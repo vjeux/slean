@@ -119,3 +119,12 @@ lean_obj::global! {
     /// `Lean.Elab.instInhabitedFixedParamPerms.default`
     pub static DEFAULT: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms = "l_Lean_Elab_instInhabitedFixedParamPerms_default";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.exprDependsOn._at_.Lean.Elab.getParamRevDeps.spec_0` (calls-aux.txt)
+    pub fn expr_depends_on_at_get_param_rev_deps(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr, fvar_id: lean_types::lean::expr::FVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_exprDependsOn___at___00Lean_Elab_getParamRevDeps_spec__0"(e, fvar_id, m..4);
+    /// `panic._at_.Lean.Elab.getFixedParamPerms.spec_0` (calls-aux.txt)
+    pub fn panic_at_get_fixed_param_perms(m: &mut lean_types::monad::MetaM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, lean_types::lean::exception::Exception> = "l_panic___at___00Lean_Elab_getFixedParamPerms_spec__0"(msg, m..4);
+    /// `Lean.Meta.transform._at_.Lean.Elab.getFixedParamsInfo.spec_8` (calls-aux.txt)
+    pub fn transform_at_get_fixed_params_info(m: &mut lean_types::monad::MetaM<'_>, input: lean_types::lean::expr::Expr, pre: lean_obj::Obj, post: lean_obj::Obj, used_let_only: bool, skip_const_in_app: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_transform___at___00Lean_Elab_getFixedParamsInfo_spec__8"(input, pre, post, used_let_only, skip_const_in_app, m..4);
+}

@@ -904,17 +904,12 @@ fn quote_client_loop(
     )
 }
 
-lean_obj::import! {
-    /// `idbgServer siteId exprJson`: the TCP exchange with the running program (still compiled).
-    fn idbg_server_compiled(site_id: &LString, json: Json) -> core::result::Result<LOption<LString>, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgServer";
-}
-
-/// `idbgServer siteId exprJson`.
+/// `idbgServer siteId exprJson` (the TCP exchange below).
 fn idbg_server(
     site_id: &LString,
     json: Json,
 ) -> Result<LOption<LString>, lean_types::init::system::io_error::Error> {
-    idbg_server_compiled(site_id, json)
+    idbg_server_port(site_id, json)
 }
 
 /// `throwUnsupportedSyntax`.
@@ -956,4 +951,212 @@ pub fn idbg_load_env(
             load(LArray::from_vec(v))
         }
     }
+}
+
+// ------------------------------------------------------------------ the TCP exchange
+
+type IoErr = lean_types::init::system::io_error::Error;
+
+lean_obj::import! {
+    /// `Std.Internal.UV.TCP.Socket.new`.
+    fn uv_tcp_new() -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_new";
+    /// `Std.Internal.UV.TCP.Socket.bind socket addr`.
+    fn uv_tcp_bind(s: &Obj, addr: &lean_types::lean_std::net::addr::SocketAddress) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_bind";
+    /// `Std.Internal.UV.TCP.Socket.listen socket backlog`.
+    fn uv_tcp_listen(s: &Obj, backlog: u32) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_listen";
+    /// `Std.Internal.UV.TCP.Socket.accept socket`: a promise of the client socket.
+    fn uv_tcp_accept(s: &Obj) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_accept";
+    /// `Std.Internal.UV.TCP.Socket.send socket data`: a promise of the send's outcome.
+    fn uv_tcp_send(s: &Obj, data: LArray<lean_types::ByteArray>) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_send";
+    /// `Std.Internal.UV.TCP.Socket.recv? socket size`: a promise of the bytes (`none` at the end).
+    fn uv_tcp_recv(s: &Obj, size: u64) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_recv";
+    /// `Std.Internal.UV.TCP.Socket.shutdown socket`.
+    fn uv_tcp_shutdown(s: &Obj) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_shutdown";
+    /// `IO.Promise.result? promise`.
+    fn promise_result_opt(p: &Obj) -> Obj = "lean_io_promise_result_opt";
+    /// `IO.wait task` (a `BaseIO` value).
+    fn io_wait(t: Obj) -> Obj = "lean_io_wait"(t, _);
+    /// `IO.sleep ms`.
+    fn io_sleep(ms: u32) -> Obj = "l_IO_sleep"(ms, _);
+    /// `Std.Net.IPv4Addr.ofParts a b c d`.
+    fn ipv4_of_parts(a: u8, b: u8, c: u8, d: u8) -> lean_types::lean_std::net::addr::IPv4Addr = "l_Std_Net_IPv4Addr_ofParts";
+}
+
+/// `(Async.ofPromise action).toIO >>= AsyncTask.block`: the promise's value, its error, or Lean's
+/// error for a dropped promise.
+fn await_promise(action: core::result::Result<Obj, IoErr>) -> core::result::Result<Obj, IoErr> {
+    use lean_types::init::system::io_error::ErrorApi;
+    let p = action?;
+    let r = LOption::<Except<IoErr, Obj>>::from_obj(io_wait(promise_result_opt(&p)));
+    match r.get() {
+        None => Err(IoErr::user_error(LString::new(
+            "the promise linked to the Async was dropped",
+        ))),
+        Some(e) => match e.view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+        },
+    }
+}
+
+/// A `ByteArray`'s bytes.
+fn bytes_of(b: &lean_types::ByteArray) -> Vec<u8> {
+    use lean_types::BoxedApi;
+    lean_calls::init::prelude::data(b.clone())
+        .iter()
+        .map(|x| x.get())
+        .collect()
+}
+
+/// A `ByteArray` of `bytes`.
+fn byte_array(bytes: &[u8]) -> lean_types::ByteArray {
+    use lean_types::BoxedApi;
+    lean_calls::init::prelude::byte_array_mk(LArray::from_vec(
+        bytes.iter().map(|b| lean_types::Boxed::new(*b)).collect(),
+    ))
+}
+
+fn user_error(msg: &str) -> IoErr {
+    use lean_types::init::system::io_error::ErrorApi;
+    IoErr::user_error(LString::new(msg))
+}
+
+/// `String.toNat? s` (digits with single `_` separators between them).
+fn string_to_nat_q(s: &str) -> Option<Nat> {
+    let mut last_was_digit = false;
+    for c in s.chars() {
+        if c == '_' {
+            if !last_was_digit {
+                return None;
+            }
+            last_was_digit = false;
+        } else if c.is_ascii_digit() {
+            last_was_digit = true;
+        } else {
+            return None;
+        }
+    }
+    if !last_was_digit {
+        return None;
+    }
+    let ten = Nat::from_u64(10);
+    let mut n = Nat::from_u64(0);
+    for c in s.chars().filter(|c| *c != '_') {
+        n = n.mul(&ten).add(&Nat::from_u64(c as u64 - '0' as u64));
+    }
+    Some(n)
+}
+
+/// `sendMsg client msg`: the message's byte length and a newline, then its bytes.
+pub fn send_msg(
+    client: &lean_types::lean_std::r#async::tcp::Client,
+    msg: LString,
+) -> core::result::Result<(), IoErr> {
+    let client = client.as_obj();
+    let bytes = lean_calls::init::prelude::string_to_byte_array(msg);
+    let size = bytes_of(&bytes).len();
+    let header =
+        lean_calls::init::prelude::string_to_byte_array(LString::new(&format!("{size}\n")));
+    await_promise(uv_tcp_send(client, LArray::from_vec(vec![header, bytes])))?;
+    Ok(())
+}
+
+/// `recvMsg client`: a message `sendMsg` framed.
+pub fn recv_msg(
+    client: &lean_types::lean_std::r#async::tcp::Client,
+) -> core::result::Result<LString, IoErr> {
+    let client = client.as_obj();
+    let recv = |size: u64| -> core::result::Result<Option<lean_types::ByteArray>, IoErr> {
+        let r =
+            LOption::<lean_types::ByteArray>::from_obj(await_promise(uv_tcp_recv(client, size))?);
+        Ok(r.get().cloned())
+    };
+    // the decimal length, up to a newline
+    let mut header: Vec<u8> = Vec::new();
+    loop {
+        let Some(chunk) = recv(1)? else {
+            return Err(user_error("idbg: connection closed"));
+        };
+        let chunk = bytes_of(&chunk);
+        // `chunk[0]!` (0 when empty)
+        if chunk.first().copied().unwrap_or(0) == b'\n' {
+            break;
+        }
+        header.extend_from_slice(&chunk);
+    }
+    let Some(len_str) = lean_calls::init::data::string::basic::from_utf8_q(byte_array(&header))
+        .get()
+        .cloned()
+    else {
+        return Err(user_error("idbg: invalid header"));
+    };
+    let Some(len) = string_to_nat_q(len_str.as_str()) else {
+        return Err(user_error("idbg: invalid length"));
+    };
+    let mut payload: Vec<u8> = Vec::new();
+    while Nat::from_u64(payload.len() as u64) < len {
+        // `(len - payload.size).toUInt64`
+        let want = len.sub(&Nat::from_u64(payload.len() as u64));
+        // `Nat.toUInt64`: modulo 2^64
+        let want = want
+            .modulo(&Nat::from_u64(u64::MAX).add(&Nat::from_u64(1)))
+            .to_u64()
+            .expect("below 2^64");
+        let Some(chunk) = recv(want)? else {
+            return Err(user_error("idbg: connection closed"));
+        };
+        payload.extend_from_slice(&bytes_of(&chunk));
+    }
+    match lean_calls::init::data::string::basic::from_utf8_q(byte_array(&payload))
+        .get()
+        .cloned()
+    {
+        Some(s) => Ok(s),
+        None => Err(user_error("idbg: invalid UTF-8")),
+    }
+}
+
+/// `idbgServer siteId exprJson`: a server on the site's port (retried for up to 10 s while a
+/// cancelled server still holds it), one client sent the expression and its result received.
+pub fn idbg_server_port(
+    site_id: &LString,
+    expr_json: Json,
+) -> core::result::Result<LOption<LString>, IoErr> {
+    use lean_types::lean_std::net::addr::{
+        SocketAddress, SocketAddressApi, SocketAddressV4, SocketAddressV4Api,
+    };
+    let port = idbg_port(site_id);
+    let addr = SocketAddress::v4(SocketAddressV4::mk(ipv4_of_parts(127, 0, 0, 1), port));
+    let mut server: Option<Obj> = None;
+    for _ in 0..100 {
+        let attempt = (|| -> core::result::Result<Obj, IoErr> {
+            let s = uv_tcp_new()?;
+            uv_tcp_bind(&s, &addr)?;
+            uv_tcp_listen(&s, 1)?;
+            Ok(s)
+        })();
+        match attempt {
+            Ok(s) => {
+                server = Some(s);
+                break;
+            }
+            Err(_) => {
+                io_sleep(100);
+            }
+        }
+    }
+    let Some(server) = server else {
+        return Ok(LOption::none());
+    };
+    // `Client.ofNative` (a one-field structure: the socket itself)
+    let client = lean_types::lean_std::r#async::tcp::Client::from_obj(await_promise(
+        uv_tcp_accept(&server),
+    )?);
+    send_msg(
+        &client,
+        lean_calls::lean::data::json::printer::compress(expr_json),
+    )?;
+    let result = recv_msg(&client)?;
+    await_promise(uv_tcp_shutdown(client.as_obj()))?;
+    Ok(LOption::some(result))
 }
