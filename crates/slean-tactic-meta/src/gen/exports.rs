@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9a6947cc7eacb12c
+//! ports.txt fingerprint: 6c4d055298485d3f
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1783,6 +1783,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Try_withOriginalHeartbeats(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TryTacticM<'_>;
         boxed l_Lean_Elab_Tactic_Try_withOriginalHeartbeats___boxed;
         red_arg l_Lean_Elab_Tactic_Try_withOriginalHeartbeats___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Try_withOriginalHeartbeats___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Try.evalTryTraceWith" = crate::elab::tactic::r#try::exports::eval_try_trace_with {
+        fn l_Lean_Elab_Tactic_Try_evalTryTraceWith(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Try_evalTryTraceWith___boxed;
     }
 }
 

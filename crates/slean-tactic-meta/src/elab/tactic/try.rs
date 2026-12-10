@@ -83,6 +83,7 @@ slean_sym::name! {
     SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
     OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
     K_TRY_TRACE = "Lean.Parser.Tactic.tryTrace",
+    K_TRY_TRACE_WITH = "Lean.Parser.Tactic.tryTraceWith",
     TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry",
     TACTIC_DONE = "Lean.Parser.Tactic.done",
     TACTIC_SKIP = "Lean.Parser.Tactic.skip",
@@ -2945,6 +2946,55 @@ fn eval_try_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     )
 }
 
+/// `evalTryTraceWith` (`try? => tacs`): the script `(tacs)` evaluated with unlimited heartbeats
+/// (`try?`'s own limit recorded for the candidates), its suggestions reported.
+fn eval_try_trace_with(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use crate::quote::{atom, node};
+    if !syntax::is_of_kind(stx, K_TRY_TRACE_WITH.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let config = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tac = syntax::arg(stx, 3);
+    if !syntax::is_of_kind(&tac, TACTIC_SEQ.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tk = syntax::arg(stx, 0);
+    slean_tactic::elab::tactic::basic::focus(t, |t| {
+        slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+            let config = lean_calls::lean::elab::tactic::r#try::elab_try_config(
+                t,
+                config,
+                default_try_config(),
+                true,
+            )?;
+            let original = get_max_heartbeats(t);
+            let i = ref_info(meta(t).inner());
+            let tac = tsyntax(node(
+                &i,
+                PAREN.get(),
+                vec![atom(&i, "("), tac, atom(&i, ")")],
+            ));
+            with_unlimited_heartbeats(t, |t| {
+                if config.wrap_with_by() {
+                    eval_and_suggest_with_by(
+                        t,
+                        &tk,
+                        &tac,
+                        &original,
+                        &config,
+                        lean_calls::lean::message::NIL.get().clone(),
+                    )
+                } else {
+                    eval_and_suggest(t, &tk, &tac, &original, &config)
+                }
+            })
+        })
+    })
+}
+
 /// A `TryTacticM` computation `x` run at `m`.
 fn call_try(
     m: &mut lean_types::monad::TryTacticM<'_>,
@@ -2963,6 +3013,12 @@ pub mod exports {
     pub fn eval_try_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_try_trace(t, &stx)
+    }
+
+    /// `evalTryTraceWith` (the `try? => tacs` tactic).
+    pub fn eval_try_trace_with(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_try_trace_with(t, &stx)
     }
 
     /// `withNonTerminal x`: `x` with the context's `terminal` false.

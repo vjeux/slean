@@ -279,3 +279,4 @@ _private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandField = elab::tactic::
 # pending (batch off until the landing gate): Lean.Elab.Tactic.Try.focus = elab::tactic::r#try::exports::focus
 # pending (batch off until the landing gate): Lean.Elab.Tactic.Try.observing = elab::tactic::r#try::exports::observing
 # pending (batch off until the landing gate): Lean.Elab.Tactic.Try.withOriginalHeartbeats = elab::tactic::r#try::exports::with_original_heartbeats
+# pending (batch off until the landing gate): Lean.Elab.Tactic.Try.evalTryTraceWith = elab::tactic::r#try::exports::eval_try_trace_with
