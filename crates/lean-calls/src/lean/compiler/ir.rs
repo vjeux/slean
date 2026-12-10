@@ -2,4 +2,5 @@
 pub mod basic;
 pub mod compiler_m;
 pub mod format;
+pub mod llvm_bindings;
 pub mod unbox_result;

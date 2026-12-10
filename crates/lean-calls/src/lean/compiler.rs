@@ -15,4 +15,5 @@ pub mod mod_pkg_ext;
 pub mod name_mangling;
 pub mod never_extract_attr;
 pub mod noncomputable_attr;
+pub mod options;
 pub mod specialize;

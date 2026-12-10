@@ -21,9 +21,23 @@ pub mod compiler {
     pub mod inline_attrs;
     pub mod ir {
         pub mod basic;
+        pub mod checker;
+        pub mod compiler_m;
+        pub mod emit_util;
+        pub mod format;
+        pub mod meta;
+        pub mod norm_ids;
+        pub mod sorry;
+        pub mod to_ir;
+        pub mod to_ir_type;
+        pub mod unbox_result;
     }
+    /// `Lean.Compiler.IR` (the root module of `Lean/Compiler/IR/`).
+    #[path = "ir_root.rs"]
+    pub mod ir_root;
     pub mod meta_attr;
     pub mod mod_pkg_ext;
+    pub mod name_demangling;
     pub mod name_mangling;
     pub mod never_extract_attr;
     pub mod noncomputable_attr;
@@ -99,33 +113,6 @@ pub(crate) fn throw_error_at<T>(
     slean_core::rt::core_m::CoreOps::with_ref(m, r, |m| throw_error(m, msg))
 }
 
-/// `Array.binSearch as k lt` (Init/Data/Array/BinSearch.lean, `binSearchAux` with
-/// `lo := 0`, `hi := as.size - 1`): the element equivalent to `k` in the sorted `as`.
-pub(crate) fn bin_search<'a, T>(as_: &'a [T], k: &T, lt: impl Fn(&T, &T) -> bool) -> Option<&'a T> {
-    if as_.is_empty() {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, as_.len() - 1);
-    loop {
-        let m = (lo + hi) / 2;
-        let a = &as_[m];
-        if lt(a, k) {
-            if m + 1 <= hi {
-                lo = m + 1;
-            } else {
-                return None;
-            }
-        } else if lt(k, a) {
-            if m == 0 || m - 1 < lo {
-                return None;
-            }
-            hi = m - 1;
-        } else {
-            return Some(a);
-        }
-    }
-}
-
 /// `Array.binSearch` over a Lean array of objects, comparing through `key`.
 pub(crate) fn bin_search_by<'a, T: Value, K>(
     as_: &'a lean_obj::LArray<T>,
@@ -155,5 +142,52 @@ pub(crate) fn bin_search_by<'a, T: Value, K>(
         } else {
             return Some(a);
         }
+    }
+}
+
+/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean): Lean's in-place quicksort, with its
+/// median-of-three pivot and partition, so that elements `lt` does not order end up where Lean's
+/// put them.
+pub(crate) fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
+    if v.is_empty() {
+        return;
+    }
+    let hi = v.len() - 1;
+    qsort_sort(v, lt, 0, hi);
+}
+
+/// `Array.qpartition`: the pivot's final index.
+fn qpartition<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
+    let mid = (lo + hi) / 2;
+    if lt(&v[mid], &v[lo]) {
+        v.swap(lo, mid);
+    }
+    if lt(&v[hi], &v[lo]) {
+        v.swap(lo, hi);
+    }
+    if lt(&v[mid], &v[hi]) {
+        v.swap(mid, hi);
+    }
+    // The pivot stays at `hi` during the loop: every swap is below it.
+    let mut i = lo;
+    for k in lo..hi {
+        if lt(&v[k], &v[hi]) {
+            v.swap(i, k);
+            i += 1;
+        }
+    }
+    v.swap(i, hi);
+    i
+}
+
+/// `Array.qsort.sort`.
+fn qsort_sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
+    if lo < hi {
+        let mid = qpartition(v, lt, lo, hi);
+        if mid >= hi {
+            return;
+        }
+        qsort_sort(v, lt, lo, mid);
+        qsort_sort(v, lt, mid + 1, hi);
     }
 }

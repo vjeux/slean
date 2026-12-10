@@ -794,3 +794,15 @@ Lean.Compiler.FFI
 Lean.Compiler.IR.UnboxResult
 Lean.Compiler.IR.Basic
 Lean.Compiler.IR.Format
+Lean.Compiler.LCNF.PassManager
+Lean.Compiler.LCNF.PublicDeclsExt
+Lean.Compiler.LCNF.SimpCase
+Lean.Compiler.LCNF.MonadScope
+Lean.Compiler.LCNF.LiveVars
+Lean.Compiler.LCNF.Irrelevant
+Lean.Compiler.LCNF.FVarUtil
+Lean.Compiler.LCNF.ElimDead
+Lean.Compiler.LCNF.DependsOn
+Lean.Compiler.IR.LLVMBindings
+Lean.Compiler.Options
+Lean.Compiler.LCNF.Main
