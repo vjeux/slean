@@ -1906,14 +1906,18 @@ pub fn add_pure_trace(
     m.finish(Ok(Obj::boxed(0)))
 }
 
-/// `addPureTrace args caption` of an array of strings within a running port: `Hash.ofHashable`
-/// of the array (`mixHash` from 7 over the strings' hashes, then mixed into `Hash.nil`) and its
-/// `#[a, b]` form.
+/// `addPureTrace args caption` of an array of strings within a running port. The pure hash is
+/// `computeArrayHash`: `Hash.nil` mixed left to right with each string's `Hash.ofHashable`
+/// (`Hash.nil` mixed with `String.hash`). That instance wins over `Hashable (Array α)`'s. The
+/// caption is the `#[a, b]` form.
 pub(crate) fn add_pure_strings_trace(m: &mut JobM<'_>, args: &[String], caption: &str) {
-    let arr = args.iter().fold(7u64, |r, s| {
-        trace::hash_mix(r, lean_calls::init::prelude::hash(&LString::new(s)))
+    let hash = args.iter().fold(trace::NIL, |acc, s| {
+        let h = trace::hash_mix(
+            trace::NIL,
+            lean_calls::init::prelude::hash(&LString::new(s)),
+        );
+        trace::hash_mix(acc, h)
     });
-    let hash = trace::hash_mix(1723, arr);
     let caption = format!("{caption}: #[{}]", args.join(", "));
     m.add_trace(trace::of_hash(hash, LString::new(&caption)));
 }
