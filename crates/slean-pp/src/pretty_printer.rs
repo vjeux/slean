@@ -72,12 +72,8 @@ pub fn pp_category(m: &mut CoreM<'_>, cat_name: Name, stx: Syntax) -> Result<For
             .fst()
             .clone(),
     );
-    let stx = lean_calls::lean::pretty_printer::parenthesizer::parenthesize_category(
-        m,
-        cat_name.clone(),
-        stx,
-    )?;
-    lean_calls::lean::pretty_printer::formatter::format_category(m, cat_name, stx)
+    let stx = crate::parenthesizer::parenthesize_category(m, cat_name.clone(), stx)?;
+    crate::formatter::format_category(m, cat_name, stx)
 }
 
 /// Port entries of the category printers.
@@ -236,11 +232,7 @@ pub fn pp_const_name_with_infos(
             .fst()
             .clone(),
     );
-    let fmt = lean_calls::lean::pretty_printer::formatter::format_category(
-        m.inner_mut(),
-        cat(&["term"]),
-        stx,
-    )?;
+    let fmt = crate::formatter::format_category(m.inner_mut(), cat(&["term"]), stx)?;
     Ok(FormatWithInfos::mk(fmt, InfoMap::empty()))
 }
 

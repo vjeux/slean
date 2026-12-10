@@ -369,3 +369,9 @@ Lean.PrettyPrinter.formatTerm = formatter::entries6::format_term
 Lean.PrettyPrinter.formatTactic = formatter::entries6::format_tactic
 Lean.PrettyPrinter.formatCommand = formatter::entries6::format_command
 Lean.PrettyPrinter.delabCore = delab_basic::entries7::delab_core
+# PrettyPrinter: ppUsing, ppExpr, ppExprWithInfos, ppConstNameWithInfos, ppSignature (batch switched on after its landing gate):
+Lean.PrettyPrinter.ppUsing = pretty_printer::entries3::pp_using
+Lean.PrettyPrinter.ppExpr = pretty_printer::entries3::pp_expr
+Lean.PrettyPrinter.ppExprWithInfos = pretty_printer::entries3::pp_expr_with_infos
+Lean.PrettyPrinter.ppConstNameWithInfos = pretty_printer::entries3::pp_const_name_with_infos
+Lean.PrettyPrinter.ppSignature = pretty_printer::entries3::pp_signature

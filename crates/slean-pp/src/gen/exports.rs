@@ -19,22 +19,12 @@ lean_obj::export! {
         l_Lean_MessageData_ofConst(O) -> O; // Lean.MessageData.ofConst def (Object) : Object
         l_Lean_MessageData_ofFormatWithInfosM(O) -> O; // Lean.MessageData.ofFormatWithInfosM def (Object) : Object
         l_Lean_MessageData_signature(O) -> O; // Lean.MessageData.signature def (TObject) : Object
-        l_Lean_PrettyPrinter_ppConstNameWithInfos(O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppConstNameWithInfos def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_ppConstNameWithInfos___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppConstNameWithInfos (boxed)
-        l_Lean_PrettyPrinter_ppExpr(O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExpr def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_ppExprLegacy(O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExprLegacy def (Object, Object, Object, Object, Object, Void) : Object
         l_Lean_PrettyPrinter_ppExprLegacy___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExprLegacy (boxed)
-        l_Lean_PrettyPrinter_ppExprWithInfos(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExprWithInfos def (Object, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_ppExprWithInfos___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExprWithInfos (boxed)
-        l_Lean_PrettyPrinter_ppExpr___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExpr (boxed)
         l_Lean_PrettyPrinter_ppLevel(O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppLevel def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_ppLevel___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppLevel (boxed)
         l_Lean_PrettyPrinter_ppModule(O, O, O) -> O; // Lean.PrettyPrinter.ppModule def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_ppModule___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.ppModule (boxed)
-        l_Lean_PrettyPrinter_ppSignature(O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppSignature def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_ppSignature___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppSignature (boxed)
-        l_Lean_PrettyPrinter_ppUsing(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppUsing def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_ppUsing___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppUsing (boxed)
         l_Lean_PrettyPrinter_registerParserCompilers() -> O; // Lean.PrettyPrinter.registerParserCompilers def (Void) : Object
         l_Lean_PrettyPrinter_registerParserCompilers___boxed(O) -> O; // Lean.PrettyPrinter.registerParserCompilers (boxed)
     ];
@@ -59,6 +49,26 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.ppCommand" = crate::pretty_printer::entries2::pp_command {
         fn l_Lean_PrettyPrinter_ppCommand(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::CoreM<'_>;
         boxed l_Lean_PrettyPrinter_ppCommand___boxed;
+    }
+    port "Lean.PrettyPrinter.ppUsing" = crate::pretty_printer::entries3::pp_using {
+        fn l_Lean_PrettyPrinter_ppUsing(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_ppUsing___boxed;
+    }
+    port "Lean.PrettyPrinter.ppExpr" = crate::pretty_printer::entries3::pp_expr {
+        fn l_Lean_PrettyPrinter_ppExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_ppExpr___boxed;
+    }
+    port "Lean.PrettyPrinter.ppExprWithInfos" = crate::pretty_printer::entries3::pp_expr_with_infos {
+        fn l_Lean_PrettyPrinter_ppExprWithInfos(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::util::pp_ext::FormatWithInfos via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_ppExprWithInfos___boxed;
+    }
+    port "Lean.PrettyPrinter.ppConstNameWithInfos" = crate::pretty_printer::entries3::pp_const_name_with_infos {
+        fn l_Lean_PrettyPrinter_ppConstNameWithInfos(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::util::pp_ext::FormatWithInfos via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_ppConstNameWithInfos___boxed;
+    }
+    port "Lean.PrettyPrinter.ppSignature" = crate::pretty_printer::entries3::pp_signature {
+        fn l_Lean_PrettyPrinter_ppSignature(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::util::pp_ext::FormatWithInfos via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_ppSignature___boxed;
     }
 }
 

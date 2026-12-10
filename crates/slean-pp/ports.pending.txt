@@ -1,6 +1,0 @@
-# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
-Lean.PrettyPrinter.ppUsing = pretty_printer::entries3::pp_using
-Lean.PrettyPrinter.ppExpr = pretty_printer::entries3::pp_expr
-Lean.PrettyPrinter.ppExprWithInfos = pretty_printer::entries3::pp_expr_with_infos
-Lean.PrettyPrinter.ppConstNameWithInfos = pretty_printer::entries3::pp_const_name_with_infos
-Lean.PrettyPrinter.ppSignature = pretty_printer::entries3::pp_signature
