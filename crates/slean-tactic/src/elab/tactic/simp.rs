@@ -1853,18 +1853,36 @@ pub mod exports {
             .collect()
     }
 
+    pub fn tactic_to_discharge(
+        t: &mut TacticM<'_>,
+        tactic_code: Syntax,
+    ) -> TacticResult<lean_types::Prod<Obj, Obj>> {
+        super::tactic_to_discharge(t, &tactic_code).map(|(r, d)| lean_types::Prod::new(r, d))
+    }
+
+    pub fn elab_simp_config(
+        t: &mut TacticM<'_>,
+        opt_config: Syntax,
+        kind: SimpKind,
+    ) -> TacticResult<lean_types::lean::elab::tactic::simp::SimpConfigWithOptions> {
+        super::elab_simp_config(t, &opt_config, kind)
+    }
+
     pub fn mk_discharge_wrapper(
         t: &mut TacticM<'_>,
-        opt_discharge_syntax: Syntax,
+        opt_discharge_syntax: &Syntax,
     ) -> TacticResult<DischargeWrapper> {
-        super::mk_discharge_wrapper(t, &opt_discharge_syntax)
+        super::mk_discharge_wrapper(t, opt_discharge_syntax)
     }
 
     pub fn resolve_simp_id_theorem_q(
         m: &mut lean_types::monad::TermM<'_>,
-        simp_arg_term: Syntax,
+        simp_arg_term: lean_types::init::prelude::TSyntax,
     ) -> TacticResult<lean_types::lean::elab::tactic::simp::ResolveSimpIdResult> {
-        super::resolve_simp_id_theorem_q(m, &simp_arg_term)
+        {
+            use lean_types::init::prelude::TSyntaxApi as _;
+            super::resolve_simp_id_theorem_q(m, simp_arg_term.raw())
+        }
     }
 
     pub fn resolve_simp_id_theorem_q_is_simproc_q(
@@ -1937,10 +1955,10 @@ pub mod exports {
 
     pub fn elab_simp_args_to_zeta_delta_set(
         t: &mut TacticM<'_>,
-        stx: Syntax,
-        ctx: SimpContext,
+        stx: &Syntax,
+        ctx: &SimpContext,
     ) -> TacticResult<lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>> {
-        super::elab_simp_args_to_zeta_delta_set(t, &stx, &ctx)
+        super::elab_simp_args_to_zeta_delta_set(t, stx, ctx)
     }
 
     pub fn elab_simp_locals(
@@ -1953,38 +1971,38 @@ pub mod exports {
 
     pub fn mk_simp_context(
         t: &mut TacticM<'_>,
-        stx: Syntax,
+        stx: &Syntax,
         erase_local: bool,
         kind: SimpKind,
         ignore_star_arg: bool,
         simp_theorems: Obj,
     ) -> TacticResult<MkSimpContextResult> {
-        super::mk_simp_context_full(t, &stx, erase_local, kind, ignore_star_arg, &simp_theorems)
+        super::mk_simp_context_full(t, stx, erase_local, kind, ignore_star_arg, &simp_theorems)
             .map(|(r, _)| r)
     }
 
     pub fn mk_simp_only(
         m: &mut MetaM<'_>,
         stx: Syntax,
-        used_simps: lean_types::lean::meta::tactic::simp::types::UsedSimps,
+        used_simps: &lean_types::lean::meta::tactic::simp::types::UsedSimps,
     ) -> MetaResult<Syntax> {
-        super::mk_simp_only(m, &stx, &used_simps)
+        super::mk_simp_only(m, &stx, used_simps)
     }
 
     pub fn trace_simp_call(
         m: &mut MetaM<'_>,
         stx: Syntax,
-        used_simps: lean_types::lean::meta::tactic::simp::types::UsedSimps,
-    ) -> MetaResult<Obj> {
-        super::trace_simp_call(m, &stx, &used_simps).map(|()| Obj::boxed(0))
+        used_simps: &lean_types::lean::meta::tactic::simp::types::UsedSimps,
+    ) -> MetaResult<()> {
+        super::trace_simp_call(m, &stx, used_simps)
     }
 
     pub fn warn_unused_simp_args(
         m: &mut MetaM<'_>,
-        simp_args: LArray<lean_types::Prod<Syntax, ElabSimpArgResult>>,
-        used_simps: lean_types::lean::meta::tactic::simp::types::UsedSimps,
-    ) -> MetaResult<Obj> {
-        super::warn_unused_simp_args(m, &args_vec(&simp_args), &used_simps).map(|()| Obj::boxed(0))
+        simp_args: &LArray<lean_types::Prod<Syntax, ElabSimpArgResult>>,
+        used_simps: &lean_types::lean::meta::tactic::simp::types::UsedSimps,
+    ) -> MetaResult<()> {
+        super::warn_unused_simp_args(m, &args_vec(simp_args), used_simps)
     }
 
     pub fn warn_unused_simp_args_used_thm_id_of_simp_theorem(
@@ -1994,12 +2012,12 @@ pub mod exports {
         super::warn_unused_simp_args_used_thm_id_of_simp_theorem(m, &thm)
     }
 
-    pub fn eval_simp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<Obj> {
-        super::eval_simp(t, &stx).map(|()| Obj::boxed(0))
+    pub fn eval_simp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        super::eval_simp(t, &stx)
     }
 
-    pub fn eval_simp_all(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<Obj> {
-        super::eval_simp_all(t, &stx).map(|()| Obj::boxed(0))
+    pub fn eval_simp_all(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        super::eval_simp_all(t, &stx)
     }
 
     pub fn is_simp_only(stx: lean_types::init::prelude::TSyntax) -> bool {
