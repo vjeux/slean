@@ -2383,3 +2383,119 @@ pub fn render(h: Html) -> LString {
     render_into(&mut acc, &h);
     LString::new(&acc)
 }
+
+// Lean/Data/Html/Basic.lean: `rewritePost` and the `Quote Html` instance's `q`.
+
+fn html_name(c: &str) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::NameApi as _;
+    let n = lean_types::init::prelude::Name::str(
+        lean_types::init::prelude::Name::anonymous(),
+        LString::new("Lean"),
+    );
+    let n = lean_types::init::prelude::Name::str(n, LString::new("Html"));
+    lean_types::init::prelude::Name::str(n, LString::new(c))
+}
+
+fn name2(a: &str, b: &str) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::NameApi as _;
+    let n = lean_types::init::prelude::Name::str(
+        lean_types::init::prelude::Name::anonymous(),
+        LString::new(a),
+    );
+    lean_types::init::prelude::Name::str(n, LString::new(b))
+}
+
+fn c_app(
+    f: lean_types::init::prelude::Name,
+    args: Vec<lean_types::init::prelude::TSyntax>,
+) -> lean_types::init::prelude::TSyntax {
+    lean_calls::init::meta::defs::mk_c_app(f, lean_obj::Value::into_obj(LArray::from_vec(args)))
+}
+
+fn str_lit(s: &LString) -> lean_types::init::prelude::TSyntax {
+    use lean_types::init::prelude::SourceInfoApi as _;
+    lean_calls::init::meta::defs::mk_str_lit(
+        s.clone(),
+        lean_types::init::prelude::SourceInfo::none(),
+    )
+}
+
+/// `quoteList` (Init/Meta/Defs.lean) with the elements quoted by `q`.
+fn quote_list<T>(
+    xs: &[T],
+    q: &dyn Fn(&T) -> lean_types::init::prelude::TSyntax,
+) -> lean_types::init::prelude::TSyntax {
+    match xs.split_first() {
+        None => lean_calls::init::meta::defs::mk_c_ident(name2("List", "nil")),
+        Some((x, rest)) => c_app(name2("List", "cons"), vec![q(x), quote_list(rest, q)]),
+    }
+}
+
+/// `quoteArray` (Init/Meta/Defs.lean): `Array.mkArrayN` applied to the elements up to 8 of them,
+/// else `List.toArray` of the quoted list.
+fn quote_array<T: lean_obj::Value>(
+    xs: &LArray<T>,
+    q: &dyn Fn(&T) -> lean_types::init::prelude::TSyntax,
+) -> lean_types::init::prelude::TSyntax {
+    let items: Vec<T> = xs.iter().cloned().collect();
+    if items.len() <= 8 {
+        let args = items.iter().map(q).collect();
+        c_app(name2("Array", &format!("mkArray{}", items.len())), args)
+    } else {
+        c_app(name2("List", "toArray"), vec![quote_list(&items, q)])
+    }
+}
+
+/// `Lean.Html.instQuoteMkStr1.q h`: the term building `h`.
+pub fn quote_html(h: Html) -> lean_types::init::prelude::TSyntax {
+    match h.view() {
+        HtmlView::Element {
+            tag,
+            attrs,
+            children,
+        } => {
+            let quote_attr = |a: &lean_types::Prod<LString, LString>| {
+                use lean_types::ProdApi as _;
+                c_app(
+                    name2("Prod", "mk"),
+                    vec![str_lit(a.fst()), str_lit(a.snd())],
+                )
+            };
+            c_app(
+                html_name("element"),
+                vec![
+                    str_lit(tag),
+                    quote_array(attrs, &quote_attr),
+                    quote_html(children.clone()),
+                ],
+            )
+        }
+        HtmlView::Text { a0 } => c_app(html_name("text"), vec![str_lit(a0)]),
+        HtmlView::Raw { a0 } => c_app(html_name("raw"), vec![str_lit(a0)]),
+        HtmlView::Seq { a0 } => c_app(
+            html_name("seq"),
+            vec![quote_array(a0, &|h: &Html| quote_html(h.clone()))],
+        ),
+        _ => unreachable!("Html: four constructors"),
+    }
+}
+
+/// `Lean.Html.rewritePost fn h`: `fn` applied to every node, children first (`rewritePostM` in
+/// `Id`).
+pub fn rewrite_post(f: lean_obj::closure::Closure, h: Html) -> Html {
+    fn go(f: &lean_obj::closure::Closure, h: Html) -> Html {
+        let h = match h.view() {
+            HtmlView::Element {
+                tag,
+                attrs,
+                children,
+            } => Html::element(tag.clone(), attrs.clone(), go(f, children.clone())),
+            HtmlView::Seq { a0 } => Html::seq(LArray::from_vec(
+                a0.iter().map(|c| go(f, c.clone())).collect(),
+            )),
+            _ => h,
+        };
+        Html::from_obj(f.apply1(h.into_obj()))
+    }
+    go(&f, h)
+}

@@ -1526,3 +1526,5 @@ _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCas
 # pending (batch off until the landing gate): Lean.Lsp.Ipc.expandModuleHierarchyImportedBy = data::lsp_ipc::expand_module_hierarchy_imported_by
 # pending (batch off until the landing gate): _private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandModuleHierarchyImportedBy.go = data::lsp_ipc::expand_module_hierarchy_imported_by_go
 # pending (batch off until the landing gate): Lean.Lsp.Ipc.runWith = data::lsp_ipc::run_with
+# pending (batch off until the landing gate): Lean.Html.instQuoteMkStr1.q = data::html::quote_html
+# pending (batch off until the landing gate): Lean.Html.rewritePost = data::html::rewrite_post
