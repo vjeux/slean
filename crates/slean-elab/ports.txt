@@ -721,3 +721,5 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplici
 # pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwTooManyScopeComponents = builtin_command::throw_too_many_scope_components
 # pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwScopeNameMismatch = builtin_command::throw_scope_name_mismatch
 # pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwUnnecessaryScopeName = builtin_command::throw_unnecessary_scope_name
+# pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.elabChoiceAux = builtin_command::elab_choice_aux
+# pending (builtin-command batch): Lean.Elab.Command.elabChoice = builtin_command::elab_choice

@@ -1097,3 +1097,42 @@ pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> Comma
     );
     throw_msg(m, msg)
 }
+
+/// `elabChoiceAux choiceStx i`: the first alternative from `i` on that elaborates without
+/// unsupported syntax, recorded as the chosen one.
+pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: &Nat) -> CommandResult<()> {
+    use lean_types::lean::elab::info_tree::types::{
+        ChoiceResolutionInfo, ChoiceResolutionInfoApi as _, Info, InfoApi as _,
+    };
+    let n = lean_calls::init::prelude::get_num_args(&choice_stx);
+    let mut i = i.clone();
+    loop {
+        if !(i < n) {
+            return throw_unsupported();
+        }
+        let r = (|| -> CommandResult<()> {
+            lean_calls::lean::elab::command::elab_command(
+                m,
+                lean_calls::init::prelude::get_arg(&choice_stx, &i),
+            )?;
+            let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
+                choice_stx.clone(),
+                i.clone(),
+            ));
+            crate::info_tree::main::push_info_leaf(m, info);
+            Ok(())
+        })();
+        match r {
+            Ok(()) => return Ok(()),
+            Err(ex) if crate::exception::is_unsupported_syntax_exception(&ex) => {
+                i = i.add(&Nat::from_u64(1));
+            }
+            Err(ex) => return Err(ex),
+        }
+    }
+}
+
+/// `elabChoice stx`.
+pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    elab_choice_aux(m, stx, &Nat::from_u64(0))
+}
