@@ -28,6 +28,7 @@ pub mod match_discr_only;
 pub mod order;
 pub mod pp;
 pub mod simp;
+pub mod simp_util;
 pub mod solve;
 pub mod split;
 pub mod theorems;
