@@ -2651,3 +2651,4 @@ _private.Lake.Build.Common.0.Lake.SavedTrace.replayIfUpToDate'.replay = build::c
 # pending (batch off until the landing gate): Lake.moduleDataDecl = build::consts::dsl::module_data_decl
 # pending (batch off until the landing gate): Lake.libraryDataDecl = build::consts::dsl::library_data_decl
 # pending (batch off until the landing gate): Lake.customDataDecl = build::consts::dsl::custom_data_decl
+# pending (batch off until the landing gate): Lake.instMonadWorkspaceJobM = build::consts::job_monad::inst_monad_workspace_job_m

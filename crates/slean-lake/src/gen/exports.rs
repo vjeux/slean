@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7e118b1876b7ae2c
+//! ports.txt fingerprint: 3be6c7ed70c53e56
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -10609,6 +10609,7 @@ lean_obj::export! {
         fn l___private_Lake_Build_Common_0__Lake_SavedTrace_replayIfUpToDate_x27_replay(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_types::Option<lean_obj::Obj>, x3: &lean_obj::Obj, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
         boxed l___private_Lake_Build_Common_0__Lake_SavedTrace_replayIfUpToDate_x27_replay___boxed;
     }
+    global l_Lake_instMonadWorkspaceJobM = crate::build::consts::job_monad::inst_monad_workspace_job_m;
 }
 
 lean_obj::export! {
