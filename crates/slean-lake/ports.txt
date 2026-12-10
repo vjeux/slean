@@ -2736,3 +2736,6 @@ Lake.JsonObject.insertSome = util::json_object::insert_some
 # pending (batch off until the landing gate): _private.Lake.Load.Resolve.0.Lake.UpdateT.run = load::resolve::update_t_run
 # pending (batch off until the landing gate): _private.Lake.Load.Resolve.0.Lake.ToolchainState.replace = load::resolve::toolchain_state_replace
 # pending (batch off until the landing gate): _private.Lake.Load.Resolve.0.Lake.ToolchainState.addClash = load::resolve::toolchain_state_add_clash
+# pending (batch off until the landing gate): Lake.CacheMap.insert = config::cache::cache_map_insert
+# pending (batch off until the landing gate): Lake.CacheRef.insert = config::cache::cache_ref_insert
+# pending (batch off until the landing gate): Lake.Cache.writeOutputs = config::cache::cache_write_outputs

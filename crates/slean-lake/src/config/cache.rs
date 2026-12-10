@@ -695,9 +695,8 @@ pub fn cache_ref_get_q(h: u64, cache: &Obj) -> LOption<Json> {
 
 // ----- Cache map files, artifact transfers and revision outputs: `LogIO` (a function of the log,
 // `crate::util::elog`) and `LoggerIO` (a function of the logger, `crate::load::resolve::Logger`)
-// over JSON Lines files and curl. `CacheMap.insert`, `CacheRef.insert`, `Cache.writeOutputs`
-// (generic in `ToJson`) and the monad-generic `parseCacheEntry` are the original's; the Rust
-// callers use plain helpers for the last.
+// over JSON Lines files and curl. The monad-generic `parseCacheEntry` is the original's; the
+// Rust callers use plain helpers.
 //
 // A `TransferInfo` holds `url`, `path`, `extraPaths` and the `hash` scalar; a `TransferDict`
 // `infos`, `indices` (a `Std.HashMap Hash Nat`); a `TransferConfig` `scope`, `infos`, `key` and the
@@ -2487,4 +2486,75 @@ pub fn inst_inhabited_cache() -> Obj {
 /// `⟨Json.null, none, none⟩`.
 pub fn inst_inhabited_cache_output() -> Obj {
     Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0), Obj::boxed(0)], 0).finish()
+}
+
+// ----- The instance-parameterized wrappers (`[ToJson α]`: the instance is the method's
+// closure).
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.take`.
+    fn st_ref_take(r: &Obj) -> Obj = "lean_st_ref_take";
+    /// `ST.Prim.Ref.put`.
+    fn st_ref_put(r: &Obj, a: Obj) -> Obj = "lean_st_ref_put";
+}
+
+use lean_types::lean::data::json::from_to_json::basic::ToJson;
+
+fn to_json_with(inst: &Obj, v: Obj) -> Json {
+    Json::from_obj(lean_obj::closure::Closure::cast_ref(inst).apply(vec![v]))
+}
+
+/// `Lake.CacheMap.insert inputHash val cache platformIndependent`: `cache.insertCore inputHash
+/// (toJson val) platformIndependent`.
+pub fn cache_map_insert(
+    inst: ToJson<Obj>,
+    h: u64,
+    val: Obj,
+    cache: CacheMap,
+    platform_independent: bool,
+) -> CacheMap {
+    cache_map_insert_core(
+        h,
+        to_json_with(inst.as_obj(), val),
+        cache,
+        platform_independent,
+    )
+}
+
+/// `Lake.CacheRef.insert inputHash val cache platformIndependent`: the reference's map updated
+/// with `CacheMap.insert`.
+pub fn cache_ref_insert(
+    inst: ToJson<Obj>,
+    h: u64,
+    val: Obj,
+    cache: &Obj,
+    platform_independent: bool,
+) {
+    let m = CacheMap::from_obj(st_ref_take(cache));
+    let m = cache_map_insert(inst, h, val, m, platform_independent);
+    drop(st_ref_put(cache, m.into_obj()));
+}
+
+/// `Lake.Cache.writeOutputs cache scope inputHash outputs service? remoteScope? overwrite`:
+/// `cache.writeOutputsCore scope inputHash (toJson outputs) service? remoteScope? overwrite`.
+#[allow(clippy::too_many_arguments)]
+pub fn cache_write_outputs(
+    inst: ToJson<Obj>,
+    cache: Obj,
+    scope: LString,
+    h: u64,
+    outputs: Obj,
+    service: LOption<Obj>,
+    remote_scope: LOption<Obj>,
+    overwrite: bool,
+) -> Result<(), IoError> {
+    write_outputs_core(
+        cache,
+        scope,
+        h,
+        to_json_with(inst.as_obj(), outputs),
+        service,
+        remote_scope,
+        overwrite,
+    )
 }
