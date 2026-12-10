@@ -263,3 +263,152 @@ pub fn entry_rw_fix_eq_with(
 ) -> Res<MVarId> {
     rw_fix_eq_with(m, &decl_name_non_rec, &fix_eq, &num_fixed, &mvar_id)
 }
+
+type PfEqnInfo = lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo;
+type PreDef = lean_types::lean::elab::pre_definition::basic::PreDefinition;
+type PfType = lean_types::Boxed<
+    lean_types::lean::elab::pre_definition::termination_hint::PartialFixpointType,
+>;
+
+/// `registerEqnsInfo preDefs declNameNonRec fixedParamPerms fixpointType`: the equation
+/// information of a partial fixpoint recorded in `eqnInfoExt`.
+pub fn register_eqns_info(
+    m: &mut MetaM<'_>,
+    pre_defs: &[PreDef],
+    decl_name_non_rec: &Name,
+    fpp: &lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+    fixpoint_type: &LArray<PfType>,
+) -> Res<()> {
+    use lean_containers::Key;
+    use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
+    for p in pre_defs {
+        lean_calls::lean::meta::eqns::ensure_eqn_reserved_names_available(
+            m.inner_mut(),
+            p.decl_name().clone(),
+        )?;
+    }
+    if pre_defs.iter().all(|p| p.kind() as u8 == 2) {
+        return Ok(());
+    }
+    let mut all_prop = true;
+    for p in pre_defs {
+        if !slean_meta::infer_type::is_prop(m, p.r#type())? {
+            all_prop = false;
+            break;
+        }
+    }
+    if all_prop {
+        return Ok(());
+    }
+    let decl_names = LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
+    let first = match pre_defs.first() {
+        Some(p) => p.decl_name().clone(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            lean_calls::lean::elab::pre_definition::basic::INST_INHABITED_PRE_DEFINITION
+                .get()
+                .default()
+                .decl_name()
+                .clone()
+        }
+    };
+    let fix_eq = if !decl_name_non_rec.key_eq(&first) {
+        lean_types::Option::some(
+            lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::mk_fix_eq(
+                m,
+                decl_name_non_rec.clone(),
+            )?,
+        )
+    } else {
+        lean_types::Option::none()
+    };
+    let ext = lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
+        .get()
+        .clone();
+    let infos: Vec<(Name, PfEqnInfo)> = pre_defs
+        .iter()
+        .map(|p| {
+            (
+                p.decl_name().clone(),
+                <PfEqnInfo as lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi>::mk(
+                    p.decl_name().clone(),
+                    p.level_params().clone(),
+                    p.r#type().clone(),
+                    p.value().clone(),
+                    decl_names.clone(),
+                    decl_name_non_rec.clone(),
+                    fpp.clone(),
+                    fixpoint_type.clone(),
+                    fix_eq.clone(),
+                ),
+            )
+        })
+        .collect();
+    slean_meta::imports::meta_modify_env(m, move |env| {
+        infos.into_iter().fold(env, |env, (n, info)| {
+            lean_calls::lean::env_extension::insert(ext.clone(), env, n, info, false)
+        })
+    });
+    Ok(())
+}
+
+/// `getUnfoldFor? declName`: the unfold theorem of a partial fixpoint, realized on demand.
+pub fn get_unfold_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Option<Name>> {
+    use lean_types::lean::env_extension::MapDeclarationExtensionApi;
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    let name = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+        env.clone(),
+        decl_name.clone(),
+        lean_obj::LString::new("eq_def"),
+    );
+    if lean_calls::lean::environment::contains(env.clone(), name.clone(), true) {
+        return Ok(Some(name));
+    }
+    let ext = lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
+        .get()
+        .clone();
+    let inst =
+        lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::INST_INHABITED_EQN_INFO
+            .get()
+            .clone();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    let Some(info) =
+        lean_calls::lean::env_extension::find_q(inst, &ext, env, decl_name.clone(), &mode, 0)
+            .get()
+            .cloned()
+    else {
+        return Ok(None);
+    };
+    Ok(Some(
+        lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::mk_unfold_eq(
+            m,
+            decl_name.clone(),
+            info,
+        )?,
+    ))
+}
+
+/// `registerEqnsInfo preDefs declNameNonRec fixedParamPerms fixpointType`.
+pub fn entry_register_eqns_info(
+    m: &mut MetaM<'_>,
+    pre_defs: LArray<PreDef>,
+    decl_name_non_rec: Name,
+    fpp: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+    fixpoint_type: LArray<PfType>,
+) -> Res<()> {
+    let p: Vec<PreDef> = pre_defs.iter().cloned().collect();
+    register_eqns_info(m, &p, &decl_name_non_rec, &fpp, &fixpoint_type)
+}
+
+/// `getUnfoldFor? declName`.
+pub fn entry_get_unfold_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Option<Name>> {
+    Ok(lean_types::Option::from_option(get_unfold_for_q(
+        m, &decl_name,
+    )?))
+}
