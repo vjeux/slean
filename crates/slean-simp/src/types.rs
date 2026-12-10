@@ -1235,16 +1235,13 @@ fn update_used_simps_with_zeta_delta_core(
 /// indices set) and the state, inside `withSimpContext` (the context's `etaStruct`, its
 /// zeta-delta set tracked, reducible transparency); the final state's used theorems also get
 /// the zeta-delta variables used.
-pub fn simp_m_run(
+pub fn simp_m_run_with<T>(
     m: &mut MetaM<'_>,
     ctx: Context,
     s: lean_types::lean::meta::tactic::simp::types::State,
     methods: lean_types::lean::meta::tactic::simp::types::Methods,
-    k: lean_obj::Obj,
-) -> R<(
-    lean_obj::Obj,
-    lean_types::lean::meta::tactic::simp::types::State,
-)> {
+    k: impl FnOnce(&mut SimpM<'_>) -> R<T>,
+) -> R<(T, lean_types::lean::meta::tactic::simp::types::State)> {
     use lean_obj::monad::MonadHandle as _;
     use lean_types::init::meta_types::SimpConfigApi as _;
     use lean_types::lean::meta::basic::ConfigApi as _;
@@ -1261,9 +1258,9 @@ pub fn simp_m_run(
             m.with_reducible(|m| {
                 let (r, s) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |layer| {
                     let mut sm = lean_obj::monad::ReaderLayer::new(&methods, layer.reborrow());
-                    lean_obj::closure::Closure::cast_ref(&k).call(&mut sm, vec![])
+                    k(&mut sm)
                 });
-                let r = r.map_err(lean_types::lean::exception::Exception::from_obj)?;
+                let r = r?;
                 if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_SIMP_NUM_STEPS.get())
                 {
                     let msg = slean_core::rt::message::of_format(
@@ -1288,6 +1285,24 @@ pub fn simp_m_run(
                 Ok((r, s.with_diag(diag).with_used_theorems(used)))
             })
         })
+    })
+}
+
+/// `SimpM.run ctx s methods k` for a compiled `SimpM` action `k`.
+pub fn simp_m_run(
+    m: &mut MetaM<'_>,
+    ctx: Context,
+    s: lean_types::lean::meta::tactic::simp::types::State,
+    methods: lean_types::lean::meta::tactic::simp::types::Methods,
+    k: lean_obj::Obj,
+) -> R<(
+    lean_obj::Obj,
+    lean_types::lean::meta::tactic::simp::types::State,
+)> {
+    simp_m_run_with(m, ctx, s, methods, |sm| {
+        lean_obj::closure::Closure::cast_ref(&k)
+            .call(sm, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
 
