@@ -4266,4 +4266,34 @@ pub mod constants {
             &["Lean", "Doc", "commandView"],
         )
     }
+
+    mod paps {
+        lean_obj::import! {
+            /// The method of `instToMessageDataDocArg`.
+            pub pap fn to_message_data_doc_arg() -> lean_obj::closure::Closure = "l_Lean_Doc_instToMessageDataDocArg___lam__0" / 1;
+        }
+    }
+
+    /// `instToMessageDataDocArg`'s method (`toMessageData`): the argument's syntax.
+    pub fn inst_to_message_data_doc_arg_lam_0(a: lean_obj::Obj) -> lean_obj::Obj {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        use lean_types::lean::elab::doc_string::{DocArg, DocArgView};
+        let a = DocArg::from_obj(a);
+        let stx = match a.view() {
+            DocArgView::Ident { val } | DocArgView::Num { val } | DocArgView::Str { val } => {
+                val.raw().clone()
+            }
+            DocArgView::_Phantom(..) => unreachable!(),
+        };
+        lean_calls::lean::message::of_syntax(stx).into_obj()
+    }
+
+    /// `instToMessageDataDocArg`.
+    pub fn inst_to_message_data_doc_arg()
+    -> lean_types::lean::message::ToMessageData<lean_types::lean::elab::doc_string::DocArg> {
+        use lean_obj::Value as _;
+        lean_types::lean::message::ToMessageData::from_obj(
+            paps::to_message_data_doc_arg().into_obj(),
+        )
+    }
 }

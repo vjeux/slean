@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c34079ce3baae717
+//! ports.txt fingerprint: 7275049560fbb053
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1158,6 +1158,10 @@ lean_obj::export! {
     global l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec = crate::elab::doc_string::constants::directive_view_spec;
     global l___private_Lean_Elab_DocString_0__Lean_Doc_codeBlockViewSpec = crate::elab::doc_string::constants::code_block_view_spec;
     global l___private_Lean_Elab_DocString_0__Lean_Doc_commandViewSpec = crate::elab::doc_string::constants::command_view_spec;
+    port "Lean.Doc.instToMessageDataDocArg._lam_0" = crate::elab::doc_string::constants::inst_to_message_data_doc_arg_lam_0 {
+        fn l_Lean_Doc_instToMessageDataDocArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_instToMessageDataDocArg = crate::elab::doc_string::constants::inst_to_message_data_doc_arg;
 }
 
 lean_obj::export! {

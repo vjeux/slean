@@ -211,3 +211,5 @@ _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.runCommand = elab::doc_stri
 # pending (constants): _private.Lean.Elab.DocString.0.Lean.Doc.directiveViewSpec = elab::doc_string::constants::directive_view_spec
 # pending (constants): _private.Lean.Elab.DocString.0.Lean.Doc.codeBlockViewSpec = elab::doc_string::constants::code_block_view_spec
 # pending (constants): _private.Lean.Elab.DocString.0.Lean.Doc.commandViewSpec = elab::doc_string::constants::command_view_spec
+# pending (constants): Lean.Doc.instToMessageDataDocArg._lam_0 = elab::doc_string::constants::inst_to_message_data_doc_arg_lam_0
+# pending (constants): Lean.Doc.instToMessageDataDocArg = elab::doc_string::constants::inst_to_message_data_doc_arg
