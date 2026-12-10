@@ -324,4 +324,6 @@ lean_obj::import! {
     pub fn is_incremental_elab_at_elab_command_using(m: &mut lean_types::monad::CommandM<'_>, decl: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Elab_isIncrementalElab___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__2"(decl, m..2);
     /// `Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0` (calls-aux.txt)
     pub fn command_throw_error(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__0"(_, msg, m..2);
+    /// `Lean.Elab.throwAlreadyDeclaredUniverseLevel._at_.Lean.Elab.Command.addUnivLevel.spec_1._redArg` (calls-aux.txt)
+    pub fn throw_already_declared_universe_level_at_add_univ_level(m: &mut lean_types::monad::CommandM<'_>, id: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_throwAlreadyDeclaredUniverseLevel___at___00Lean_Elab_Command_addUnivLevel_spec__1___redArg"(id, m..2);
 }

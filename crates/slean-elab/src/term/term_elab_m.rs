@@ -3331,3 +3331,104 @@ pub fn adapt_expander(
     )?;
     Ok(Expr::from_obj(r))
 }
+
+static AUTO_IMPLICIT: LeanLazy<Name> = LeanLazy::new(|| crate::options::name_of(&["autoImplicit"]));
+
+/// `withAutoBoundImplicit k`: `k` with auto-bound implicits enabled (when the option allows):
+/// an unbound identifier makes `k` start over with a new implicit local for it.
+pub fn with_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
+    use lean_types::lean::elab::auto_bound::{
+        AutoBoundImplicitContext, AutoBoundImplicitContextApi,
+    };
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let enabled = crate::options::get_bool_option(&opts, AUTO_IMPLICIT.get(), true);
+    let empty = lean_calls::lean::data::persistent_array::empty::<Expr>().into_obj();
+    let init_ctx = AutoBoundImplicitContext::mk(enabled, empty);
+    if enabled {
+        let s = save_state(m)?;
+        with_auto_bound_implicit_loop(m, k, s, init_ctx)
+    } else {
+        let ctx = m
+            .ctx()
+            .clone()
+            .with_auto_bound_implicit_context(LOption::some(init_ctx));
+        m.with_ctx(&ctx, |m| {
+            Closure::cast_ref(&k)
+                .call(m, vec![])
+                .map_err(Exception::from_obj)
+        })
+    }
+}
+
+/// `withAutoBoundImplicit.loop k s ctx`.
+pub fn with_auto_bound_implicit_loop(
+    m: &mut TermM<'_>,
+    k: Obj,
+    s: lean_types::lean::elab::term::term_elab_m::TermSavedState,
+    ctx: lean_types::lean::elab::auto_bound::AutoBoundImplicitContext,
+) -> TermResult<Obj> {
+    with_inc_rec_depth(m, move |m| {
+        lean_calls::lean::core_m::check_system(
+            m.inner_mut().inner_mut(),
+            LString::new("auto-implicit"),
+        )?;
+        let tctx = m
+            .ctx()
+            .clone()
+            .with_auto_bound_implicit_context(LOption::some(ctx.clone()));
+        let k2 = k.clone();
+        let r = m.with_ctx(&tctx, |m| {
+            lean_calls::lean::elab::term::term_elab_m::with_save_auto_implicit_info_context_at_with_auto_bound_implicit_loop(m, k2)
+        });
+        match r {
+            Ok(v) => Ok(v),
+            Err(ex)
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+            {
+                Err(ex)
+            }
+            Err(ex) => {
+                use lean_types::OptionApi;
+                let Some(n) =
+                    lean_calls::lean::elab::exception::is_auto_bound_implicit_local_exception_q(
+                        &ex,
+                    )
+                    .get()
+                    .cloned()
+                else {
+                    return Err(ex);
+                };
+                saved_state_restore(m, s.clone(), true)?;
+                let ty = lean_calls::lean::meta::basic::mk_fresh_type_m_var(
+                    m.inner_mut(),
+                    0,
+                    Name::anonymous(),
+                )?;
+                let (k3, ctx3) = (k.clone(), ctx.clone());
+                let cont =
+                    Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+                        let x = Expr::from_obj(args[0].clone());
+                        (|| -> TermResult<Obj> {
+                            let s2 = save_state(m)?;
+                            with_auto_bound_implicit_loop(
+                                m,
+                                k3.clone(),
+                                s2,
+                                crate::auto_bound::push(ctx3.clone(), x),
+                            )
+                        })()
+                        .map_err(|e| e.into_obj())
+                    });
+                lean_calls::lean::elab::term::term_elab_m::with_local_decl_at_elab_implicit_lambda_loop(
+                    m,
+                    n,
+                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    ty,
+                    cont.into_obj(),
+                    lean_types::lean::local_context::LocalDeclKind::Default as u8,
+                )
+            }
+        }
+    })
+}
