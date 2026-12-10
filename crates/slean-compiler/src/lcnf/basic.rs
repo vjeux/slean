@@ -905,3 +905,48 @@ pub fn instantiate_rev_range_args(
         lean_calls::lean::expr::instantiate_rev_range(e, begin_idx, end_idx, &subst)
     }
 }
+
+/// An auto-param's tactic as `declareTacticSyntax` stores it (Lean/Elab/Binders.lean,
+/// `quoteAutoTactic`: no source information, atoms by `mkAtom`): `binderTactic`'s tactic sequence,
+/// `Tactic.tacticSeq (Tactic.tacticSeq1Indented [tac])` for a single tactic `tac`.
+pub fn auto_tactic_seq(
+    tac: lean_types::init::prelude::Syntax,
+) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{SourceInfo, Syntax};
+    let null = Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["null"]),
+        LArray::from_vec(vec![tac]),
+    );
+    let seq1 = Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]),
+        LArray::from_vec(vec![null]),
+    );
+    Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Parser", "Tactic", "tacticSeq"]),
+        LArray::from_vec(vec![seq1]),
+    )
+}
+
+/// The name with components `cs`.
+pub fn auto_kind(cs: &[&str]) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::Name;
+    cs.iter().fold(Name::anonymous(), |n, c| {
+        Name::str(n, lean_obj::LString::new(c))
+    })
+}
+
+/// The value of the 32 `_auto_N` constants of LCNF/Basic.lean: the tactic of its `(h : pu = …
+/// := by purity_tac)` constructor fields. `purity_tac` is `scoped macro "purity_tac" : tactic` in
+/// `Lean.Compiler.LCNF`, so its node kind is `Lean.Compiler.LCNF.tacticPurity_tac`.
+pub fn purity_tac_auto() -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{SourceInfo, Syntax};
+    let atom = Syntax::atom(SourceInfo::none(), lean_obj::LString::new("purity_tac"));
+    auto_tactic_seq(Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Compiler", "LCNF", "tacticPurity_tac"]),
+        LArray::from_vec(vec![atom]),
+    ))
+}

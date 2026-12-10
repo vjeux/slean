@@ -234,3 +234,29 @@ pub fn decl_save(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> CoreResult<Ob
     record_save(m.ctx().phase(), &decl);
     unrecorded(|| orig::decl_save(m, pu as u8, decl))
 }
+
+/// The value of `mkDeclExt._auto_1` and `mkSigDeclExt._auto_1` (PhaseExt.lean): the tactic of
+/// their `(name : Name := by exact decl_name%)` parameters, `exact` being `syntax (name := exact)
+/// "exact " term : tactic` (Init/Tactics.lean) and `decl_name%` the builtin term parser
+/// `Lean.Parser.Term.declName`.
+pub fn exact_decl_name_auto() -> lean_types::init::prelude::Syntax {
+    use crate::lcnf::basic::{auto_kind, auto_tactic_seq};
+    use lean_obj::{LArray, LString};
+    use lean_types::init::prelude::{SourceInfo, Syntax};
+    let decl_name = Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Parser", "Term", "declName"]),
+        LArray::from_vec(vec![Syntax::atom(
+            SourceInfo::none(),
+            LString::new("decl_name%"),
+        )]),
+    );
+    auto_tactic_seq(Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Parser", "Tactic", "exact"]),
+        LArray::from_vec(vec![
+            Syntax::atom(SourceInfo::none(), LString::new("exact")),
+            decl_name,
+        ]),
+    ))
+}

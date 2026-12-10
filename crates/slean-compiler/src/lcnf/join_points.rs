@@ -1020,3 +1020,31 @@ pub fn common_join_point_args() -> lean_types::lean::compiler::lcnf::pass_manage
         lean_obj::Nat::small(0),
     )
 }
+
+/// The value of `extendJoinPointContext._auto_1` (JoinPoints.lean): the tactic of its `(_h : phase
+/// ≠ .base := by simp)` parameter. `simp` is `syntax (name := simp) "simp" optConfig (discharger)?
+/// (&" only")? (" [" … "]")? (location)? : tactic` (Init/Tactics.lean): with no options, an empty
+/// `optConfig` and four absent optionals (empty null nodes).
+pub fn simp_auto() -> lean_types::init::prelude::Syntax {
+    use crate::lcnf::basic::{auto_kind, auto_tactic_seq};
+    use lean_obj::{LArray, LString};
+    use lean_types::init::prelude::{SourceInfo, Syntax};
+    let null = || Syntax::node(SourceInfo::none(), auto_kind(&["null"]), LArray::new());
+    let opt_config = Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Parser", "Tactic", "optConfig"]),
+        LArray::from_vec(vec![null()]),
+    );
+    auto_tactic_seq(Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Parser", "Tactic", "simp"]),
+        LArray::from_vec(vec![
+            Syntax::atom(SourceInfo::none(), LString::new("simp")),
+            opt_config,
+            null(),
+            null(),
+            null(),
+            null(),
+        ]),
+    ))
+}
