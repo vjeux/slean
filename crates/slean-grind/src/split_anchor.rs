@@ -242,3 +242,65 @@ pub fn entry_split_anchor_ref_info_to_syntax(
 ) -> Res<Syntax> {
     Ok(split_anchor_ref_info_to_syntax(m, &r))
 }
+
+slean_sym::name! {
+    FALSE_ELIM = "False.elim",
+    FALSE_CASES_ON = "False.casesOn",
+    ID = "id",
+}
+
+/// `Action.getFalseProof?.go proof` (private): the proof of `False` under the subgoal's
+/// leading lambdas, when it does not use them.
+fn get_false_proof_go(m: &mut lean_types::monad::MetaM<'_>, proof: Expr) -> Res<Option<Expr>> {
+    use lean_types::lean::expr::ExprView;
+    use slean_meta::expr_match::safe::app_args;
+    let mut proof = proof;
+    loop {
+        let d = slean_meta::offset::instantiate_mvars_if_mvar_app(m, &proof);
+        if let Some(a) = app_args(&d, FALSE_ELIM.get(), 2) {
+            return Ok(Some(a[1].clone()));
+        }
+        if let Some(a) = app_args(&d, FALSE_CASES_ON.get(), 2) {
+            return Ok(Some(a[1].clone()));
+        }
+        if let Some(a) = app_args(&d, ID.get(), 2) {
+            return Ok(if lean_calls::lean::expr::is_false(a[0].clone()) {
+                Some(a[1].clone())
+            } else {
+                None
+            });
+        }
+        let ExprView::Lam { body, .. } = proof.view() else {
+            return Ok(None);
+        };
+        if body.loose_bvar_range() > 0 {
+            return Ok(None);
+        }
+        let b = body.clone();
+        proof = b;
+    }
+}
+
+/// `Action.getFalseProof? mvarId` (private): the subgoal's proof of `False` that does not depend
+/// on its new hypotheses (none when the proof has a synthetic `sorry`).
+pub fn get_false_proof_q(
+    m: &mut lean_types::monad::MetaM<'_>,
+    mvar_id: &lean_types::lean::expr::MVarId,
+) -> Res<Option<Expr>> {
+    use slean_meta::basic::MetaOps;
+    m.with_mvar_context(mvar_id, |m| {
+        let proof = m.instantiate_mvars(Expr::mvar(mvar_id.clone()));
+        if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&proof) {
+            return Ok(None);
+        }
+        get_false_proof_go(m, proof)
+    })
+}
+
+/// `Action.getFalseProof?`'s C entry signature.
+pub fn entry_get_false_proof_q(
+    m: &mut lean_types::monad::MetaM<'_>,
+    mvar_id: lean_types::lean::expr::MVarId,
+) -> Res<LOption<Expr>> {
+    Ok(LOption::from_option(get_false_proof_q(m, &mvar_id)?))
+}
