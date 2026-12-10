@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2e9e8dabd14c54d8
+//! ports.txt fingerprint: c80700b8ceb697d5
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1701,6 +1701,18 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.TryThis.addHaveSuggestion" = crate::meta::tactic::try_this::exports::add_have_suggestion {
         fn l_Lean_Meta_Tactic_TryThis_addHaveSuggestion(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::prelude::Name>, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::lean::expr::Expr, x4: lean_types::Option<lean_types::init::prelude::Syntax>, x5: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Meta_Tactic_TryThis_addHaveSuggestion___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_config_pending;
+    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandFieldName" = crate::elab::tactic::config::expand_field_name {
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandFieldName(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandFieldName___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandField" = crate::elab::tactic::config::expand_field {
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandField(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandField___boxed;
     }
 }
 
