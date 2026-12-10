@@ -1,5 +1,5 @@
 //! Port of `Lean.Server.Test.Cancel` (`src/Lean/Server/Test/Cancel.lean`): the test helpers'
-//! references and promises. The tactic and command elaborators stay compiled for now.
+//! references and promises, and its tactic and command elaborators.
 
 use lean_containers::hash_map::raw as hm;
 use lean_containers::key::KeyOps;
@@ -269,4 +269,434 @@ fn unreachable_panic() -> TResult<Obj> {
         &LString::new("unreachable code has been reached"),
     );
     Ok(Obj::boxed(0))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The elaborators with snapshots and logs: `wait_for_cancel_once`, `wait_for_unblock`,
+// `wait_for_unblock_async`, `wait_for_cancel_once_async`, `wait_for_main_cancel_once_async` and
+// the command `wait_for_cancel_once_command`.
+
+use lean_types::Task;
+use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::lean::elab::term::term_elab_m::{
+    TacticParsedSnapshot, TacticParsedSnapshotApi, TacticParsedSnapshotInner,
+    TacticParsedSnapshotInnerApi,
+};
+use lean_types::lean::language::basic::{
+    Diagnostics, Snapshot, SnapshotApi, SnapshotBundleApi, SnapshotTask, SnapshotTaskApi,
+    SnapshotTree, TransformedSnap, TransformedSnapApi,
+};
+use lean_types::lean::message::{MessageData, MessageDataApi, MessageDataContextApi};
+use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+use lean_types::monad::{CommandM, MetaM, TermFamily, TermM};
+
+const MODULE: &str = "Lean.Server.Test.Cancel";
+
+/// The elaborator's declaration name (`decl_name%`), for the snapshots' descriptions and panics.
+fn decl(elab: &str) -> String {
+    format!(
+        "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_{elab}"
+    )
+}
+
+fn meta<'a, 'b>(t: &'b mut TacticM<'a>) -> &'b mut MetaM<'a> {
+    t.inner_mut().inner_mut()
+}
+
+/// `MessageData` of a string literal (the coercion `.ofFormat (.text s)`).
+fn msg_of_str(s: &str) -> MessageData {
+    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+}
+
+/// `log msg` (severity `error`) in a monad over `MetaM` (`TacticM`, `TermElabM`): `logAt` at the
+/// reference with `addMessageContextFull`'s context (the environment, the metavariable and local
+/// contexts and the options), then CoreM's `MonadLog`, which these monads lift.
+fn log_meta(m: &mut MetaM<'_>, msg: &str) -> TResult<()> {
+    let lctx = m.ctx().lctx().clone();
+    let mctx = m.get_state().mctx().clone();
+    let core = m.inner_mut();
+    let env = core.get_state().env().clone();
+    let opts = core.ctx().to_cold().options().clone();
+    let r = core.ctx().r#ref().clone();
+    let data = MessageData::with_context(
+        lean_types::lean::message::MessageDataContext::mk(env, mctx, lctx, opts),
+        msg_of_str(msg),
+    );
+    // The context is in `data` already, so logAt's `addMessageContext` is the identity.
+    let id_ctx = Value::from_obj(
+        Closure::from_fn(4, |a| {
+            est_out(Ok(a.into_iter().next().expect("the message")))
+        })
+        .into_obj(),
+    );
+    use lean_calls::lean::core_m as cm;
+    let act = lean_calls::lean::log::log_at::<Obj>(
+        cm::INST_MONAD_CORE_M.get().clone(),
+        cm::INST_MONAD_LOG_CORE_M.get().clone(),
+        id_ctx,
+        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        r,
+        data,
+        2, // MessageSeverity.error
+        false,
+    );
+    Closure::from_obj(act)
+        .call(core, vec![])
+        .map(drop)
+        .map_err(Exception::from_obj)
+}
+
+/// `logInfo msg` in `CoreM`.
+fn log_info_core(core: &mut CoreM<'_>, msg: &str) -> TResult<()> {
+    use lean_calls::lean::core_m as cm;
+    let act = lean_calls::lean::log::log_info::<Obj>(
+        cm::INST_MONAD_CORE_M.get().clone(),
+        cm::INST_MONAD_LOG_CORE_M.get().clone(),
+        cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
+        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        msg_of_str(msg),
+    );
+    Closure::from_obj(act)
+        .call(core, vec![])
+        .map(drop)
+        .map_err(Exception::from_obj)
+}
+
+/// `unreachable!` at `line:col` of `elab` in a `TermElabM`-based or `CoreM` monad: the panic
+/// message, then the monad's `default` action, which throws the default exception.
+fn unreachable_at<T>(elab: &str, line: usize, col: usize) -> TResult<T> {
+    let inst: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(Obj::boxed(0));
+    let _: Obj = lean_calls::init::util::panic_with_pos_with_decl(
+        &inst,
+        &LString::new(MODULE),
+        &LString::new(&decl(elab)),
+        lean_obj::Nat::small(line),
+        lean_obj::Nat::small(col),
+        &LString::new("unreachable code has been reached"),
+    );
+    // `instInhabitedException`: `Inhabited` is a one-field structure, so the instance is its value.
+    Err(Exception::from_obj(
+        lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .clone()
+            .into_obj(),
+    ))
+}
+
+/// `onceRef.modifyGet (fun old => (old, old.getD prom.result!))` (the reference holds
+/// `Option (Task Unit)`).
+fn take_once(r: &Obj, prom: &Promise<Obj>) -> LOption<Task<Obj>> {
+    let r: LeanRef<LOption<Task<Obj>>> = lean_ref(r);
+    let res = pr::result_bang(prom);
+    modify_get(&r, |old| {
+        let new = old.get().cloned().unwrap_or(res);
+        (old, LOption::some(new))
+    })
+}
+
+/// `IO.sleep 30` until `tk` is set.
+fn wait_until_set(tk: impl Fn() -> CancelToken) {
+    loop {
+        if tk::is_set(&tk()) {
+            break;
+        }
+        lean_calls::init::system::io::sleep(30);
+    }
+}
+
+/// `tacSnap.new.resolve { transformed.raw := { diagnostics := …, stx := default, finished :=
+/// default } }` with the message log so far.
+fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) -> TResult<()> {
+    let Some(tac_snap) = t.inner_mut().ctx().tac_snap_q().get().cloned() else {
+        return unreachable_at(elab, line, col);
+    };
+    let log = lean_calls::lean::core_m::get_message_log(core(t))?;
+    let diagnostics: Diagnostics = lean_calls::lean::language::basic::of_message_log(log);
+    let snap = Snapshot::mk(
+        LString::new(&decl(elab)),
+        diagnostics,
+        LOption::none(),
+        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        false,
+    );
+    let finished = lean_calls::lean::language::basic::inst_inhabited_snapshot_task_default(
+        lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
+            .get()
+            .clone(),
+    );
+    let inner: TacticParsedSnapshotInner<TacticParsedSnapshot> = TacticParsedSnapshotInner::mk(
+        snap,
+        Syntax::from_obj(Obj::boxed(0)),
+        LOption::none(),
+        finished,
+    );
+    let raw = TransformedSnap::mk(
+        inner,
+        lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
+            .get()
+            .clone(),
+    );
+    let v = TacticParsedSnapshot::mk(raw, lean_obj::LArray::new());
+    let _ = pr::resolve(v, tac_snap.new());
+    Ok(())
+}
+
+/// `Core.logSnapshotTask { stx? := none, task := BaseIO.asTask (act ()), cancelTk? := tk }`.
+fn log_async(core: &mut CoreM<'_>, act: Obj, cancel_tk: CancelToken) -> TResult<()> {
+    let run = Closure::from_obj(act).apply1(Obj::boxed(0));
+    let t: Task<SnapshotTree> =
+        lean_calls::init::system::io::base_io_as_task(run, lean_obj::Nat::small(0));
+    let none = LOption::none();
+    let task = SnapshotTask::mk(
+        none.clone(),
+        lean_calls::lean::language::basic::default_reporting_range(&none),
+        LOption::some(cancel_tk),
+        t,
+    );
+    lean_calls::lean::core_m::log_snapshot_task(core, task).map(drop)
+}
+
+/// `wait_for_cancel_once`: on first use, sends "blocked", blocks until cancelled and eprints
+/// "cancelled!"; later uses wait for that.
+pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
+    const ELAB: &str = "tacticWait_for_cancel_once_1";
+    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_cancel_once")) {
+        return unsupported_syntax();
+    }
+    let prom: Promise<Obj> = pr::new();
+    if let Some(task) = take_once(refs::ONCE_REF.get(), &prom).get() {
+        let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
+        return Ok(Obj::boxed(0));
+    }
+    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("blocked!"));
+    log_meta(meta(t), "blocked")?;
+    resolve_tac_snap(t, ELAB, 44, 37)?;
+    let Some(cancel_tk) = core(t).ctx().to_cold().cancel_tk_q().get().cloned() else {
+        return unreachable_at(ELAB, 52, 39);
+    };
+    wait_until_set(|| cancel_tk.clone());
+    eprintln_t(t, "cancelled!".into())?;
+    log_meta(meta(t), "cancelled (should never be visible)")?;
+    let _ = pr::resolve(Obj::boxed(0), &prom);
+    lean_calls::lean::core_m::check_interrupted(core(t))?;
+    Ok(Obj::boxed(0))
+}
+
+/// `wait_for_unblock`: sends "blocked" and waits for `unblock`; complains if cancelled first.
+pub fn elab_wait_for_unblock(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
+    const ELAB: &str = "tacticWait_for_unblock_1";
+    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_unblock")) {
+        return unsupported_syntax();
+    }
+    let Some(cancel_tk) = core(t).ctx().to_cold().cancel_tk_q().get().cloned() else {
+        return unreachable_at(ELAB, 84, 39);
+    };
+    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("blocked!"));
+    log_meta(meta(t), "blocked")?;
+    resolve_tac_snap(t, ELAB, 89, 37)?;
+    wait_until_set(get_unblocked_cancel_tk);
+    if tk::is_set(&cancel_tk) {
+        eprintln_t(t, "cancelled!".into())?;
+        log_meta(meta(t), "cancelled (should never be visible)")?;
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `IO.eprintln s` in `TermElabM`.
+fn eprintln_term(m: &mut TermM<'_>, s: &'static str) -> TResult<()> {
+    let clo = Closure::from_fn(1, move |_| {
+        let inst =
+            Value::from_obj(Closure::from_fn(1, |a| a.into_iter().next().unwrap()).into_obj());
+        est_out(
+            lean_calls::init::system::io::eprintln::<LString>(inst, LString::new(s))
+                .map(|_| Obj::boxed(0))
+                .map_err(Value::into_obj),
+        )
+    });
+    lean_calls::lean::core_m::lift_io_core::<Obj>(m.inner_mut().inner_mut(), clo.into_obj())
+        .map(drop)
+}
+
+/// `wait_for_unblock_async`: a snapshot task that waits for `unblock`, then "blocked".
+pub fn elab_wait_for_unblock_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
+    const ELAB: &str = "tacticWait_for_unblock_async_1";
+    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_unblock_async")) {
+        return unsupported_syntax();
+    }
+    let cancel_tk = tk::new();
+    let body = Closure::from_monadic_fn::<TermFamily>(1, |m, _| {
+        let r: TResult<()> = (|| {
+            let Some(cancel_tk) = m
+                .inner_mut()
+                .inner_mut()
+                .ctx()
+                .to_cold()
+                .cancel_tk_q()
+                .get()
+                .cloned()
+            else {
+                return unreachable_at(ELAB, 113, 41);
+            };
+            wait_until_set(get_unblocked_cancel_tk);
+            if tk::is_set(&cancel_tk) {
+                eprintln_term(m, "cancelled!")?;
+                log_meta(m.inner_mut(), "cancelled (should never be visible)")?;
+            }
+            Ok(())
+        })();
+        r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    });
+    let act = lean_calls::lean::elab::term::term_elab_m::wrap_async_as_snapshot(
+        t.inner_mut(),
+        body.into_obj(),
+        LOption::some(cancel_tk.clone()),
+        LString::new(&decl(ELAB)),
+    )?;
+    log_async(core(t), act, cancel_tk)?;
+    log_meta(meta(t), "blocked")?;
+    Ok(Obj::boxed(0))
+}
+
+/// The body of the async `wait_for_*cancel_once*` tasks in `TermElabM`: waits for `cancel_tk`
+/// (or the context's token, when `None`), then eprints "cancelled!" and resolves `prom`.
+fn cancel_once_body(prom: Promise<Obj>, cancel_tk: Option<CancelToken>) -> Closure {
+    Closure::from_monadic_fn::<TermFamily>(1, move |m, _| {
+        let r: TResult<()> = (|| {
+            let tk = match &cancel_tk {
+                Some(tk) => tk.clone(),
+                None => {
+                    let Some(tk) = m
+                        .inner_mut()
+                        .inner_mut()
+                        .ctx()
+                        .to_cold()
+                        .cancel_tk_q()
+                        .get()
+                        .cloned()
+                    else {
+                        return unreachable_at("tacticWait_for_cancel_once_async_1", 147, 41);
+                    };
+                    tk
+                }
+            };
+            wait_until_set(|| tk.clone());
+            eprintln_term(m, "cancelled!")?;
+            log_meta(m.inner_mut(), "cancelled (should never be visible)")?;
+            let _ = pr::resolve(Obj::boxed(0), &prom);
+            lean_calls::lean::core_m::check_interrupted(m.inner_mut().inner_mut())?;
+            Ok(())
+        })();
+        r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+}
+
+/// `wait_for_cancel_once_async`: like `wait_for_cancel_once`, waiting in a snapshot task for that
+/// task's own cancellation.
+pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
+    const ELAB: &str = "tacticWait_for_cancel_once_async_1";
+    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_cancel_once_async")) {
+        return unsupported_syntax();
+    }
+    let prom: Promise<Obj> = pr::new();
+    if let Some(task) = take_once(refs::ONCE_REF.get(), &prom).get() {
+        let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
+        return Ok(Obj::boxed(0));
+    }
+    let cancel_tk = tk::new();
+    let act = lean_calls::lean::elab::term::term_elab_m::wrap_async_as_snapshot(
+        t.inner_mut(),
+        cancel_once_body(prom, None).into_obj(),
+        LOption::some(cancel_tk.clone()),
+        LString::new(&decl(ELAB)),
+    )?;
+    log_async(core(t), act, cancel_tk)?;
+    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("blocked!"));
+    log_meta(meta(t), "blocked")?;
+    Ok(Obj::boxed(0))
+}
+
+/// `wait_for_main_cancel_once_async`: like `wait_for_cancel_once_async`, waiting for the main
+/// thread's token.
+pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
+    const ELAB: &str = "tacticWait_for_main_cancel_once_async_1";
+    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_main_cancel_once_async")) {
+        return unsupported_syntax();
+    }
+    let prom: Promise<Obj> = pr::new();
+    if let Some(task) = take_once(refs::ONCE_REF.get(), &prom).get() {
+        let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
+        return Ok(Obj::boxed(0));
+    }
+    let Some(cancel_tk) = core(t).ctx().to_cold().cancel_tk_q().get().cloned() else {
+        return unreachable_at(ELAB, 177, 60);
+    };
+    let act = lean_calls::lean::elab::term::term_elab_m::wrap_async_as_snapshot(
+        t.inner_mut(),
+        cancel_once_body(prom, Some(cancel_tk.clone())).into_obj(),
+        LOption::none(),
+        LString::new(&decl(ELAB)),
+    )?;
+    log_async(core(t), act, cancel_tk)?;
+    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("blocked!"));
+    log_meta(meta(t), "blocked")?;
+    Ok(Obj::boxed(0))
+}
+
+/// `wait_for_cancel_once_command n`: the command form, in `liftCoreM`.
+pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> TResult<Obj> {
+    const ELAB: &str = "commandWait_for_cancel_once_command__1";
+    if !lean_calls::init::prelude::is_of_kind(
+        stx.clone(),
+        &kind("commandWait_for_cancel_once_command_"),
+    ) {
+        return unsupported_syntax();
+    }
+    let body = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |core, _| {
+        let r: TResult<()> = (|| {
+            let prom: Promise<Obj> = pr::new();
+            if let Some(task) = take_once(refs::CMD_ONCE_REF.get(), &prom).get() {
+                let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
+                return Ok(());
+            }
+            let Some(cancel_tk) = core.ctx().to_cold().cancel_tk_q().get().cloned() else {
+                return unreachable_at(ELAB, 209, 44);
+            };
+            let tk2 = cancel_tk.clone();
+            let task_body =
+                Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, move |core, _| {
+                    let r: TResult<()> = (|| {
+                        wait_until_set(|| tk2.clone());
+                        let clo = Closure::from_fn(1, |_| {
+                            let inst = Value::from_obj(
+                                Closure::from_fn(1, |a| a.into_iter().next().unwrap()).into_obj(),
+                            );
+                            est_out(
+                                lean_calls::init::system::io::eprintln::<LString>(
+                                    inst,
+                                    LString::new("cancelled!"),
+                                )
+                                .map(|_| Obj::boxed(0))
+                                .map_err(Value::into_obj),
+                            )
+                        });
+                        lean_calls::lean::core_m::lift_io_core::<Obj>(core, clo.into_obj())?;
+                        log_info_core(core, "cancelled (should never be visible)")?;
+                        let _ = pr::resolve(Obj::boxed(0), &prom);
+                        lean_calls::lean::core_m::check_interrupted(core)?;
+                        Ok(())
+                    })();
+                    r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+                });
+            let act = lean_calls::lean::core_m::wrap_async_as_snapshot(
+                core,
+                task_body.into_obj(),
+                LOption::none(),
+                LString::new(&decl(ELAB)),
+            )?;
+            log_async(core, act, cancel_tk)?;
+            log_info_core(core, "blocked")
+        })();
+        r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    });
+    lean_calls::lean::elab::command::lift_core_m::<Obj>(c, body.into_obj())
 }

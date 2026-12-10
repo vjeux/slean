@@ -564,6 +564,7 @@ _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightStringMatc
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateMatches = server::file_worker::widget_requests::advance_tagged_text_highlight_state_update_matches
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateState = server::file_worker::widget_requests::advance_tagged_text_highlight_state_update_state
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState = server::file_worker::widget_requests::advance_tagged_text_highlight_state
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightCodeWithInfos = server::file_worker::widget_requests::popups::highlight_code_with_infos_entry
 Lean.Server.Watchdog.handleWorkspaceSymbol = server::watchdog::handle_workspace_symbol
 Lean.Server.Watchdog.handleDidChangeWatchedFiles = server::watchdog::handle_did_change_watched_files
 Lean.Server.Watchdog.startLoadingReferences = server::watchdog::start_loading_references
@@ -838,6 +839,12 @@ Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Tes
 Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_test_task__1 = server::test::cancel::elab_wait_for_test_task
 Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_sync__1 = server::test::cancel::elab_wait_for_sync
 Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticBlock_until_cancelled__1 = server::test::cancel::elab_block_until_cancelled
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_cancel_once_1 = server::test::cancel::elab_wait_for_cancel_once
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_unblock_1 = server::test::cancel::elab_wait_for_unblock
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_unblock_async_1 = server::test::cancel::elab_wait_for_unblock_async
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_cancel_once_async_1 = server::test::cancel::elab_wait_for_cancel_once_async
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_main_cancel_once_async_1 = server::test::cancel::elab_wait_for_main_cancel_once_async
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_commandWait_for_cancel_once_command__1 = server::test::cancel::elab_wait_for_cancel_once_command
 Lean.Server.FileWorker.NamespaceEntry.finish = server::file_worker::request_handling::handlers::finish
 Lean.Server.FileWorker.handleHover = server::file_worker::request_handling::handlers::handle_hover
 Lean.Server.FileWorker.handleDefinition = server::file_worker::request_handling::handlers::handle_definition

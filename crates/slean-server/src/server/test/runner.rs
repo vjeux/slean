@@ -6,7 +6,7 @@ use crate::support;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
-use lean_types::init::prelude::{Name, PosRaw};
+use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::{Json, JsonApi};
 use lean_types::lean::data::lsp::diagnostics::DiagnosticWithApi;

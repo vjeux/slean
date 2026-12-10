@@ -1,6 +1,6 @@
 //! Port of `Lean/Server/FileWorker/InlayHints.lean` (the conversions to LSP and hint edits).
 
-use lean_obj::{Int, LArray, LString, Nat, Value};
+use lean_obj::{Int, LArray, LString, Nat};
 use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::lsp::basic::{Location, MarkupContent, MarkupKind, TextEdit};

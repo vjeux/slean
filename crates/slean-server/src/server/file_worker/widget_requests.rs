@@ -574,6 +574,15 @@ pub mod popups {
         (Value::from_obj(tt.into_obj()), b)
     }
 
+    /// The `highlightCodeWithInfos` export (Lean itself does not call it).
+    pub fn highlight_code_with_infos_entry(
+        query: LString,
+        c: CodeWithInfos,
+    ) -> lean_types::Prod<TT<HighlightedSubexprInfo>, lean_types::Boxed<bool>> {
+        let (tt, b) = highlight_code_with_infos(&query, &c);
+        lean_types::Prod::new(tt, lean_types::Boxed::new(b))
+    }
+
     /// `HighlightedMsgEmbed.traceChildrenOfMsgEmbed children`.
     pub(crate) fn trace_children_of_msg_embed(
         c: &WStrictOrLazy<

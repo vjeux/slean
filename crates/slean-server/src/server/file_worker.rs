@@ -2577,7 +2577,7 @@ pub mod setup {
     use lean_types::init::prelude::{Except, TSyntax};
     use lean_types::init::system::io_error::Error as IoError;
     use lean_types::lean::data::json::basic::{Json, JsonView, Structured};
-    use lean_types::lean::data::json_rpc::{Message, MessageApi, Notification, NotificationApi};
+    use lean_types::lean::data::json_rpc::{Message, MessageApi, NotificationApi};
     use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi, Range, RangeApi};
     use lean_types::lean::data::lsp::diagnostics::{
         DiagnosticSeverity, DiagnosticWith, DiagnosticWithApi,
@@ -2591,7 +2591,7 @@ pub mod setup {
     use lean_types::lean::server::file_worker::OutputMessage;
     use lean_types::lean::server::file_worker::setup_file::{FileSetupResult, FileSetupResultView};
     use lean_types::lean::server::utils::{DocumentMeta, DocumentMetaApi};
-    use lean_types::lean::setup::{ModuleHeader, ModuleHeaderApi, ModuleSetup, ModuleSetupApi};
+    use lean_types::lean::setup::{ModuleHeaderApi, ModuleSetup, ModuleSetupApi};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
     use lean_types::lean_std::sync::channel::Channel;
     use lean_types::prelude::*;
