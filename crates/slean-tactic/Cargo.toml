@@ -15,3 +15,6 @@ lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 slean-meta = { path = "../slean-meta" }
 slean-core = { path = "../slean-core" }
+slean-simp = { path = "../slean-simp" }
+slean-env = { path = "../slean-env" }
+slean-linter = { path = "../slean-linter" }
