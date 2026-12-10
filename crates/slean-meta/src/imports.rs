@@ -991,6 +991,40 @@ pub fn is_matcher_core(env: &Environment, n: &Name) -> bool {
 }
 
 /// `modifyEnv f` in `MetaM`: the Core and Meta caches are reset, as `MonadEnv MetaM` does.
+/// `withExporting (isExporting := e) x` (Lean/Environment.lean): outside a `module` file, or
+/// when the flag already has the value, `x` runs with no `modifyEnv` at all (each one would
+/// reset `Meta.State.cache`); otherwise the flag is set, and restored after `x`, error or not.
+pub fn with_exporting<T>(
+    m: &mut MetaM<'_>,
+    is_exporting: bool,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    use crate::basic::MetaOps as _;
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let (is_module, old) = {
+        let env = m.env();
+        (
+            lc::environment::header(&env).is_module(),
+            env.is_exporting(),
+        )
+    };
+    if !is_module || old == is_exporting {
+        return x(m);
+    }
+    meta_modify_env(m, |env| lc::environment::set_exporting(env, is_exporting));
+    let r = x(m);
+    meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
+    r
+}
+
+/// `withoutExporting x` (`when := true`): `withExporting (isExporting := false) x`.
+pub fn without_exporting<T>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    with_exporting(m, false, x)
+}
+
 pub fn meta_modify_env(m: &mut MetaM<'_>, f: impl FnOnce(Environment) -> Environment) {
     use lean_types::lean::meta::basic::StateApi as _;
     use slean_core::rt::core_m::CoreOps as _;

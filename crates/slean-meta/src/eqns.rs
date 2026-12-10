@@ -320,9 +320,7 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
         |m| {
             let unfold_name = mk_eq_like_name_for(&m.env(), decl_name, UNFOLD_THM_SUFFIX);
             // `withoutExporting do …`.
-            let old = lean_types::lean::environment::LeanEnvironmentApi::is_exporting(&m.env());
-            crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, false));
-            let r = (|| -> R<Option<Name>> {
+            let r = crate::imports::without_exporting(m, |m| -> R<Option<Name>> {
                 let env = m.env();
                 if lc::environment::contains(env.clone(), unfold_name.clone(), true) {
                     return Ok(Some(unfold_name.clone()));
@@ -343,8 +341,7 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
                     }
                 }
                 Ok(None)
-            })();
-            crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
+            });
             let r = r?;
             if let Some(r) = &r {
                 if *r != unfold_name {

@@ -231,11 +231,7 @@ fn without_exporting<T>(
     if !when {
         return k(m);
     }
-    let old = lean_types::lean::environment::LeanEnvironmentApi::is_exporting(&m.env());
-    crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, false));
-    let r = k(m);
-    crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
-    r
+    crate::imports::without_exporting(m, k)
 }
 
 /// `setReducibilityStatus n s` in `MetaM` (`modifyEnv`, global, no namespace).

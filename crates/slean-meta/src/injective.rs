@@ -16,7 +16,6 @@ use lean_types::lean::declaration::{
     ConstantInfoView, ConstantVal, ConstantValApi as _, ConstructorVal, ConstructorValApi as _,
     Declaration, DeclarationApi as _, InductiveValApi as _, TheoremVal, TheoremValApi as _,
 };
-use lean_types::lean::environment::LeanEnvironmentApi as _;
 use lean_types::lean::meta::tactic::injection::InjectionResultView;
 use lean_types::lean::metavar_context::MetavarKind;
 use slean_core::m;
@@ -557,11 +556,7 @@ fn with_exporting<T>(
     is_exporting: bool,
     k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
-    let old = m.env().is_exporting();
-    crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, is_exporting));
-    let r = k(m);
-    crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
-    r
+    crate::imports::with_exporting(m, is_exporting, k)
 }
 
 /// `mkInjectiveTheorems declName`.
