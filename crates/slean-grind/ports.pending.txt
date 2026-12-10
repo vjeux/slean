@@ -8,3 +8,6 @@ Lean.Meta.Grind.EMatchTheorems.getKindsFor = emt_misc::entry_ematch_theorems_get
 Lean.Meta.Grind.EMatchTheorems.containsWithSamePatterns = emt_misc::ematch_theorems_contains_with_same_patterns
 Lean.Meta.Grind.ExtensionStateArray.containsWithSamePatterns = emt_misc::extension_state_array_contains_with_same_patterns
 Lean.Meta.Grind.isMatchCongrEqDeclName = emt_misc::entry_is_match_congr_eq_decl_name
+Lean.Meta.Grind.Arith.Linear.UnsatProof.toExprProof = arith::linear::proof::entry_unsat_proof_to_expr_proof
+Lean.Meta.Grind.Arith.Linear.setInconsistent = arith::linear::proof::set_inconsistent
+Lean.Meta.Grind.Arith.Linear.propagateImpEq = arith::linear::proof::propagate_imp_eq

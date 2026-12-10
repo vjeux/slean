@@ -1338,3 +1338,441 @@ pub fn entry_ring_diseq_cnstr_to_expr_proof(
 ) -> Res<Expr> {
     ring_diseq_cnstr_to_expr_proof(m, &c)
 }
+
+// ---------------------------------------------------------------------------------------------
+// The proof context (`mkContext`, `mkRingContext`, `withProofContext`), `UnsatProof.toExprProof`,
+// `setInconsistent`, `propagateImpEq` and the decision-variable collection (`collectDecVars`).
+// ---------------------------------------------------------------------------------------------
+
+name! {
+    RARRAY = "Lean.RArray",
+    LIN_EXPR = "Lean.Grind.Linarith.Expr",
+    LIN_POLY = "Lean.Grind.Linarith.Poly",
+    CR_EXPR = "Lean.Grind.CommRing.Expr",
+    CR_POLY = "Lean.Grind.CommRing.Poly",
+    N_E = "e",
+    N_P = "p",
+    N_RE = "re",
+    N_RP = "rp",
+    N_CTX = "ctx",
+    N_RCTX = "rctx",
+    IMP_EQ = "Lean.Grind.Linarith.imp_eq",
+}
+
+type FoundVars = crate::var_rename::FoundVars;
+
+fn cnst0(n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::nil())
+}
+
+/// `mkLetOfMap m e varPrefix varType toExpr` (Grind/ProofUtil.lean): the map's declarations
+/// abstracted out of `e` and bound by `let`s, in the map's order.
+fn mk_let_of_map(
+    map: &lean_obj::Obj,
+    e: Expr,
+    var_prefix: &Name,
+    var_type: &Expr,
+    to_expr: impl Fn(&lean_obj::Obj) -> Expr,
+) -> Expr {
+    if lean_containers::hash_map::raw::size(map) == 0 {
+        return e;
+    }
+    let entries: Vec<(lean_obj::Obj, Expr)> =
+        lean_containers::hash_map::raw::fold(map, Vec::new(), |mut v, k, x| {
+            v.push((k.clone(), Expr::cast_ref(x).clone()));
+            v
+        });
+    let fvars: lean_obj::LArray<Expr> = entries.iter().map(|(_, x)| x.clone()).collect();
+    let mut e = lean_calls::lean::expr::r_abstract(&e, &fvars);
+    let mut i = entries.len();
+    for (p, _) in entries.iter().rev() {
+        let n = lean_calls::init::meta::defs::append_index_after(var_prefix.clone(), Nat::small(i));
+        e = Expr::let_e(n, var_type.clone(), to_expr(p), e, false);
+        i -= 1;
+    }
+    e
+}
+
+/// `collectMapVars m collectVars s`: the variables a map's keys mention.
+fn collect_map_vars(
+    map: &lean_obj::Obj,
+    s: FoundVars,
+    collect: impl Fn(&lean_obj::Obj, FoundVars) -> FoundVars,
+) -> FoundVars {
+    lean_containers::hash_map::raw::fold(map, s, |s, k, _| collect(k, s))
+}
+
+/// `vars'.map fun x => vars[x]!`.
+fn vars_at(
+    all: &lean_types::lean::data::persistent_array::PersistentArray<Expr>,
+    xs: &lean_obj::LArray<Nat>,
+) -> Res<lean_obj::LArray<Expr>> {
+    use lean_containers::PersistentArrayExt;
+    let mut out = Vec::with_capacity(xs.len());
+    for x in xs.iter() {
+        match x.to_small().and_then(|i| all.get(i)) {
+            Some(e) => out.push(e.clone()),
+            None => {
+                return crate::handles::panic_m(
+                    "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
+                );
+            }
+        }
+    }
+    Ok(lean_obj::LArray::from_vec(out))
+}
+
+fn proof_state(
+    m: &mut LinearProofM<'_>,
+) -> lean_types::lean::meta::tactic::grind::arith::linear::proof::State {
+    m.inner().with_state(|s| s.clone())
+}
+
+/// `mkContext h` (private): the linear polynomials and expressions declared as `let`s over `h`,
+/// their variables renamed densely, and the variable context bound when used.
+fn mk_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
+    use crate::arith::linear::var_rename as vr;
+    use crate::var_rename::{collect_var, found_vars_to_array, mk_var_rename};
+    use lean_containers::HashSetExt;
+    use lean_types::init::grind::ordered::linarith::Poly as LinPoly;
+    let st = proof_state(m);
+    let var_decls = st.var_decls().obj().clone();
+    let poly_decls = st.poly_decls().obj().clone();
+    let expr_decls = st.expr_decls().obj().clone();
+    let used = collect_map_vars(&var_decls, FoundVars::empty(), |k, s| {
+        collect_var(Nat::cast_ref(k).clone(), s)
+    });
+    let used = collect_map_vars(&poly_decls, used, |k, s| {
+        vr::poly_collect_vars(LinPoly::cast_ref(k).clone(), s)
+    });
+    let used = collect_map_vars(&expr_decls, used, |k, s| {
+        vr::expr_collect_vars(LinExpr::cast_ref(k).clone(), s)
+    });
+    let vars2 = found_vars_to_array(&used);
+    let var_rename = mk_var_rename(&vars2);
+    let s = lm::get_struct(lin(m))?;
+    let all = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(s.vars())
+        .clone();
+    let vars = vars_at(&all, &vars2)?;
+    let vd = HashMap::<Nat, Expr>::cast_ref(&var_decls);
+    let default = lean_calls::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .default()
+        .clone();
+    let var_fvars: lean_obj::LArray<Expr> = vars2
+        .iter()
+        .map(|x| vd.get(x).cloned().unwrap_or_else(|| default.clone()))
+        .collect();
+    let var_ids: lean_obj::LArray<Expr> = (0..vars2.len()).map(|i| nat_e(&Nat::small(i))).collect();
+    let h = lean_calls::lean::expr::replace_f_vars(&h, &var_fvars, &var_ids);
+    let r = var_rename.clone();
+    let h = mk_let_of_map(&expr_decls, h, N_E.get(), &cnst0(LIN_EXPR.get()), |e| {
+        crate::arith::linear::to_expr::of_lin_expr(vr::expr_rename_vars(
+            LinExpr::cast_ref(e).clone(),
+            &r,
+        ))
+    });
+    let h = mk_let_of_map(&poly_decls, h, N_P.get(), &cnst0(LIN_POLY.get()), |p| {
+        crate::arith::linear::to_expr::of_poly(vr::poly_rename_vars(
+            LinPoly::cast_ref(p).clone(),
+            &r,
+        ))
+    });
+    let c = ctx(m);
+    let h = lean_calls::lean::expr::r_abstract(&h, &lean_obj::LArray::from_vec(vec![c]));
+    if h.loose_bvar_range() > 0 {
+        let s = lm::get_struct(lin(m))?;
+        let ctx_type = Expr::app(
+            Expr::r#const(RARRAY.get().clone(), List::from_vec(vec![s.u().clone()])),
+            s.r#type().clone(),
+        );
+        let ctx_val = lean_calls::lean::meta::tactic::grind::arith::linear::proof::to_context_expr(
+            lin(m),
+            vars,
+        )?;
+        Ok(Expr::let_e(
+            N_CTX.get().clone(),
+            ctx_type,
+            ctx_val,
+            h,
+            false,
+        ))
+    } else {
+        Ok(h)
+    }
+}
+
+/// `mkRingContext h` (private): the commutative-ring declarations as `let`s, as `mkContext`.
+fn mk_ring_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
+    use crate::var_rename::{collect_var, found_vars_to_array, mk_var_rename, rename};
+    use lean_containers::HashSetExt;
+    use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly as RingPoly};
+    use slean_sym::arith::var_rename as svr;
+    if !lm::is_comm_ring(lin(m))? {
+        return Ok(h);
+    }
+    let s = lm::get_struct(lin(m))?;
+    let Some(ring_id) = s.ring_id_q().get().cloned() else {
+        return lean_calls::lean::meta::tactic::grind::arith::linear::linear_m::throw_not_comm_ring::<lean_obj::Obj>(lin(m)).map(|_| h);
+    };
+    let rctx = lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context::mk(
+        ring_id, false,
+    );
+    let all = {
+        use lean_obj::monad::MonadHandle;
+        let mut rm = lean_obj::monad::ReaderLayer::new(&rctx, goal(m).reborrow());
+        let st = crate::arith::comm_ring::ring_m::get_comm_ring_state(&mut rm)?;
+        lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
+            st.to_ring_state().vars(),
+        )
+        .clone()
+    };
+    let st = proof_state(m);
+    let ring_var_decls = st.ring_var_decls().obj().clone();
+    let ring_poly_decls = st.ring_poly_decls().obj().clone();
+    let ring_expr_decls = st.ring_expr_decls().obj().clone();
+    let used = collect_map_vars(&ring_poly_decls, FoundVars::empty(), |k, s| {
+        svr::poly_collect_vars(RingPoly::cast_ref(k), s)
+    });
+    let used = collect_map_vars(&ring_expr_decls, used, |k, s| {
+        svr::expr_collect_vars(RingExpr::cast_ref(k), s)
+    });
+    let used = collect_map_vars(&ring_var_decls, used, |k, s| {
+        collect_var(Nat::cast_ref(k).clone(), s)
+    });
+    let vars2 = found_vars_to_array(&used);
+    let var_rename = mk_var_rename(&vars2);
+    let vars = vars_at(&all, &vars2)?;
+    let r = var_rename.clone();
+    let h = mk_let_of_map(
+        &ring_expr_decls,
+        h,
+        N_RE.get(),
+        &cnst0(CR_EXPR.get()),
+        |e| {
+            slean_sym::arith::to_expr::of_ring_expr(svr::expr_rename_vars(
+                RingExpr::cast_ref(e),
+                &r,
+            ))
+        },
+    );
+    let h = mk_let_of_map(
+        &ring_poly_decls,
+        h,
+        N_RP.get(),
+        &cnst0(CR_POLY.get()),
+        |p| slean_sym::arith::to_expr::of_poly(svr::poly_rename_vars(RingPoly::cast_ref(p), &r)),
+    );
+    let entries: Vec<(Nat, Expr)> =
+        lean_containers::hash_map::raw::fold(&ring_var_decls, Vec::new(), |mut v, k, x| {
+            v.push((Nat::cast_ref(k).clone(), Expr::cast_ref(x).clone()));
+            v
+        });
+    let var_fvars: lean_obj::LArray<Expr> = entries.iter().map(|(_, x)| x.clone()).collect();
+    let var_ids: lean_obj::LArray<Expr> = entries
+        .iter()
+        .map(|(v, _)| nat_e(&rename(&var_rename, v)))
+        .collect();
+    let h = lean_calls::lean::expr::replace_f_vars(&h, &var_fvars, &var_ids);
+    let rc = ring_ctx(m);
+    let h = lean_calls::lean::expr::r_abstract(&h, &lean_obj::LArray::from_vec(vec![rc]));
+    if h.loose_bvar_range() > 0 {
+        let ctx_type = Expr::app(
+            Expr::r#const(RARRAY.get().clone(), List::from_vec(vec![s.u().clone()])),
+            s.r#type().clone(),
+        );
+        let ctx_val = lean_calls::lean::meta::tactic::grind::arith::linear::proof::to_context_expr(
+            lin(m),
+            vars,
+        )?;
+        Ok(Expr::let_e(
+            N_RCTX.get().clone(),
+            ctx_type,
+            ctx_val,
+            h,
+            false,
+        ))
+    } else {
+        Ok(h)
+    }
+}
+
+/// `withProofContext x` (private): `x` in a fresh `ProofM`, its declarations then bound by
+/// `mkRingContext` and `mkContext`.
+pub fn with_proof_context(
+    m: &mut LinearM<'_>,
+    x: impl FnOnce(&mut LinearProofM<'_>) -> Res<Expr>,
+) -> Res<Expr> {
+    use lean_obj::monad::{MonadHandle, ReaderLayer, StateLayer};
+    use lean_types::lean::meta::tactic::grind::arith::linear::proof::{
+        Context as PCtx, State as PState,
+    };
+    let meta = crate::handles::meta(m.inner_mut());
+    let c = Expr::fvar(slean_meta::basic::MetaOps::mk_fresh_fvar_id(meta));
+    let meta = crate::handles::meta(m.inner_mut());
+    let rc = Expr::fvar(slean_meta::basic::MetaOps::mk_fresh_fvar_id(meta));
+    let pctx = PCtx::mk(c, rc);
+    let e8 = || lean_containers::hash_map::raw::empty(8);
+    let init = PState::mk(
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+    );
+    let (r, _) = StateLayer::run(init, m.reborrow(), |sl| {
+        let mut pm = ReaderLayer::new(&pctx, sl.reborrow());
+        let h = x(&mut pm)?;
+        let h = mk_ring_context(&mut pm, h)?;
+        mk_context(&mut pm, h)
+    });
+    r
+}
+
+/// `UnsatProof.toExprProof h`: the proof of `False` for the unsatisfiability witness `h`.
+pub fn unsat_proof_to_expr_proof(m: &mut LinearM<'_>, h: UnsatProof) -> Res<Expr> {
+    with_proof_context(m, |pm| unsat_proof_to_expr_proof_core(pm, &h))
+}
+
+/// `setInconsistent h`: the conflict recorded while case splits are active, else the goal closed.
+pub fn set_inconsistent(m: &mut LinearM<'_>, h: UnsatProof) -> Res<()> {
+    if lm::get_struct(m)?.case_splits() {
+        lm::modify_struct_with(m, move |s| s.with_conflict_q(LOption::some(h)));
+        Ok(())
+    } else {
+        let p = unsat_proof_to_expr_proof(m, h)?;
+        crate::types_misc::close_goal(m.inner_mut(), p)
+    }
+}
+
+/// `propagateImpEq c`: `x - y = 0` turned into the equality `a = b` of the variables' terms.
+pub fn propagate_imp_eq(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
+    use lean_types::init::grind::ordered::linarith::PolyView;
+    let p = c.p().clone();
+    let (x, y) = match p.view() {
+        PolyView::Add { k, v, p: rest } if *k == Int::from_i64(1) => match rest.view() {
+            PolyView::Add {
+                k: k2,
+                v: v2,
+                p: tail,
+            } if *k2 == Int::from_i64(-1) && matches!(tail.view(), PolyView::Nil) => {
+                (v.clone(), v2.clone())
+            }
+            _ => {
+                return crate::handles::panic_m(
+                    "PANIC at Lean.Meta.Grind.Arith.Linear.propagateImpEq: unreachable code has been reached",
+                );
+            }
+        },
+        _ => {
+            return crate::handles::panic_m(
+                "PANIC at Lean.Meta.Grind.Arith.Linear.propagateImpEq: unreachable code has been reached",
+            );
+        }
+    };
+    let a = lm::get_var(m, &x)?;
+    let b = lm::get_var(m, &y)?;
+    let cc = c.clone();
+    let h = with_proof_context(m, move |pm| {
+        let h = int_mod(pm, IMP_EQ.get())?;
+        let pd = mk_poly_decl(pm, cc.p())?;
+        let xd = mk_var_decl(pm, &x)?;
+        let yd = mk_var_decl(pm, &y)?;
+        let hc = eq_cnstr_to_expr_proof(pm, &cc)?;
+        Ok(app_n(h, &[pd, xd, yd, rfl_true(), hc]))
+    })?;
+    let eq = lean_calls::lean::meta::app_builder::mk_eq(
+        crate::handles::meta(m.inner_mut()),
+        a.clone(),
+        b.clone(),
+    )?;
+    let h = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(h, eq);
+    crate::goal_types::push_eq(m.inner_mut(), a, b, h)
+}
+
+/// `CollectDecVarsM`'s state: the visited constraints (by address) and the decision variables
+/// found.
+struct DecVars {
+    visited: std::collections::HashSet<usize>,
+    found: Vec<lean_types::lean::expr::FVarId>,
+}
+
+impl DecVars {
+    /// `alreadyVisited c`.
+    fn already_visited(&mut self, o: &lean_obj::Obj) -> bool {
+        !self.visited.insert(o.addr())
+    }
+}
+
+/// `IneqCnstr.collectDecVars c`.
+fn ineq_collect(c: &IneqCnstr, st: &mut DecVars) {
+    if st.already_visited(c.obj()) {
+        return;
+    }
+    match c.h().view() {
+        IneqCnstrProofView::Combine { c1, c2 } => {
+            ineq_collect(c1, st);
+            ineq_collect(c2, st);
+        }
+        IneqCnstrProofView::Norm { c1, .. } => ineq_collect(c1, st),
+        IneqCnstrProofView::Dec { h } => st.found.push(h.clone()),
+        IneqCnstrProofView::OfDiseqSplit { dec_vars, .. } => {
+            st.found.extend(dec_vars.iter().cloned())
+        }
+        IneqCnstrProofView::Subst { c1, c2, .. } => {
+            eq_collect(c1, st);
+            ineq_collect(c2, st);
+        }
+        _ => {}
+    }
+}
+
+/// `DiseqCnstr.collectDecVars c`.
+fn diseq_collect(c: &DiseqCnstr, st: &mut DecVars) {
+    if st.already_visited(c.obj()) {
+        return;
+    }
+    match c.h().view() {
+        DiseqCnstrProofView::Neg { c } => diseq_collect(c, st),
+        DiseqCnstrProofView::Subst { c1, c2, .. } | DiseqCnstrProofView::Subst1 { c1, c2, .. } => {
+            eq_collect(c1, st);
+            diseq_collect(c2, st);
+        }
+        _ => {}
+    }
+}
+
+/// `EqCnstr.collectDecVars c`.
+fn eq_collect(c: &EqCnstr, st: &mut DecVars) {
+    if st.already_visited(c.obj()) {
+        return;
+    }
+    match c.h().view() {
+        EqCnstrProofView::Subst { c1, c2, .. } => {
+            eq_collect(c1, st);
+            eq_collect(c2, st);
+        }
+        EqCnstrProofView::Neg { c } | EqCnstrProofView::Coeff { c, .. } => eq_collect(c, st),
+        _ => {}
+    }
+}
+
+/// `CollectDecVarsM.run (h.collectDecVars) decVars`: the decision variables `h` depends on.
+pub fn unsat_proof_collect_dec_vars(h: &UnsatProof) -> Vec<lean_types::lean::expr::FVarId> {
+    let mut st = DecVars {
+        visited: std::collections::HashSet::new(),
+        found: Vec::new(),
+    };
+    match h.view() {
+        UnsatProofView::Lt { c } => ineq_collect(c, &mut st),
+        UnsatProofView::Diseq { c } => diseq_collect(c, &mut st),
+    }
+    st.found
+}
+
+/// `UnsatProof.toExprProof`'s C entry signature.
+pub fn entry_unsat_proof_to_expr_proof(m: &mut LinearM<'_>, h: UnsatProof) -> Res<Expr> {
+    unsat_proof_to_expr_proof(m, h)
+}
