@@ -50,3 +50,7 @@ memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
 # shadow memory too.
 asan = ["memcheck", "slean-rt/asan"]
+
+[dev-dependencies]
+# The runtime's C ABI, so tests can build Lean objects (as lean-types' tests do).
+slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }

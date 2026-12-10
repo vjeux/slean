@@ -60,78 +60,67 @@ fn parray_empty() -> Obj {
     lean_calls::lean::data::persistent_array::empty::<Obj>().into_obj()
 }
 
+/// `{ traces := traces, tid := 0 }`: a `TraceState` (Lean's layout: the `traces` object, then the
+/// `tid` scalar).
+pub fn empty_trace_state(traces: Obj) -> Obj {
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
+    TraceState::mk(0, Value::from_obj(traces)).into_obj()
+}
+
 /// `{env}`: the `Core.State` of an environment, every other field its default.
 pub(crate) fn core_state(env: Obj) -> Obj {
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    use lean_types::lean::core_m::{
+        Cache, CacheApi as _, DeclNameGenerator, DeclNameGeneratorApi as _, RecordedDeps,
+        RecordedDepsApi as _, State, StateApi as _,
+    };
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
         .get()
         .clone()
         .add(&Nat::from_u64(1));
-    // `{ namePrefix := `_uniq, idx := 1 }`
-    let ngen = Obj::new_ctor(
-        0,
-        [
-            Name::str(Name::anonymous(), LString::new("_uniq")).into_obj(),
-            Nat::from_u64(1).into_obj(),
-        ],
-        0,
-    )
-    .finish();
-    // `{ namePrefix := .anonymous, idx := 1, parentPrefixes := [] }`
-    let aux_ngen = Obj::new_ctor(
-        0,
-        [
-            Name::anonymous().into_obj(),
-            Nat::from_u64(1).into_obj(),
-            List::<Obj>::nil().into_obj(),
-        ],
-        0,
-    )
-    .finish();
-    // `{ traces := {}, tid := 0 }`
-    let trace_state = Obj::new_ctor(0, [parray_empty(), Nat::from_u64(0).into_obj()], 0).finish();
+    let ngen = NameGenerator::mk(
+        Name::str(Name::anonymous(), LString::new("_uniq")),
+        Nat::from_u64(1),
+    );
+    let aux_ngen = DeclNameGenerator::mk(Name::anonymous(), Nat::from_u64(1), List::nil());
+    let trace_state = empty_trace_state(parray_empty());
     // `{ instLevelType := {}, instLevelValue := {} }`
-    let cache = Obj::new_ctor(0, [phash_map_empty(), phash_map_empty()], 0).finish();
-    let options = lean_calls::lean::data::options::EMPTY
-        .get()
-        .clone()
-        .into_obj();
-    let nat0 = || Nat::from_u64(0).into_obj();
+    let cache = Cache::mk(
+        Value::from_obj(phash_map_empty()),
+        Value::from_obj(phash_map_empty()),
+    );
+    let nat0 = || Nat::from_u64(0);
     // `{ options := #[], base := {}, extGens := #[], … := 0 }`
-    let recorded_deps = Obj::new_ctor(
-        0,
-        [
-            LArray::<Obj>::new().into_obj(),
-            options,
-            LArray::<Obj>::new().into_obj(),
-            nat0(),
-            nat0(),
-            nat0(),
-        ],
-        0,
-    )
-    .finish();
-    let messages = lean_calls::lean::message::EMPTY.get().clone().into_obj();
+    let recorded_deps = RecordedDeps::mk(
+        LArray::new(),
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+        LArray::new(),
+        nat0(),
+        nat0(),
+        nat0(),
+    );
+    let messages = lean_calls::lean::message::EMPTY.get().clone();
     // `{ enabled := true, assignment := {}, lazyAssignment := {}, trees := {} }`
-    let info_state = Obj::new_ctor(0, [phash_map_empty(), phash_map_empty(), parray_empty()], 1)
-        .u8(0, 1)
-        .finish();
-    Obj::new_ctor(
-        0,
-        [
-            env,
-            next_macro_scope.into_obj(),
-            ngen,
-            aux_ngen,
-            trace_state,
-            cache,
-            recorded_deps,
-            messages,
-            info_state,
-            LArray::<Obj>::new().into_obj(),
-        ],
-        0,
+    let info_state = InfoState::mk(
+        true,
+        Value::from_obj(phash_map_empty()),
+        Value::from_obj(phash_map_empty()),
+        Value::from_obj(parray_empty()),
+    );
+    State::mk(
+        Value::from_obj(env),
+        next_macro_scope,
+        ngen,
+        aux_ngen,
+        Value::from_obj(trace_state),
+        cache,
+        recorded_deps,
+        messages,
+        info_state,
+        LArray::new(),
     )
-    .finish()
+    .into_obj()
 }
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.

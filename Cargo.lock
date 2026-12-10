@@ -1320,6 +1320,7 @@ dependencies = [
  "slean-parser",
  "slean-pp",
  "slean-rt",
+ "slean-rt-core",
  "slean-rt-std",
 ]
 
