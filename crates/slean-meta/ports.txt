@@ -770,3 +770,12 @@ _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubst
 # pending (batch off until the landing gate): Lean.Environment.setSynthCache = cache_keys::exports::environment_set_synth_cache
 # pending (batch off until the landing gate): Lean.MetavarContext.synthNormMemo? = cache_keys::exports::metavar_context_synth_norm_memo_q
 # pending (batch off until the landing gate): Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_synth_norm_memo
+# pending (batch off until the landing gate): Lean.Meta.SynthInstance.getMaxHeartbeats = synth_instance::exports::get_max_heartbeats_ported
+# pending (batch off until the landing gate): Lean.Meta.addInstanceEntry = instances::exports::add_instance_entry
+# pending (batch off until the landing gate): Lean.Meta.Instances.eraseCore = instances::exports::instances_erase_core
+# pending (batch off until the landing gate): Lean.Meta.getGlobalInstancesIndex = instances::exports::get_global_instances_index
+# pending (batch off until the landing gate): Lean.Meta.getErasedInstances = instances::exports::get_erased_instances
+# pending (batch off until the landing gate): Lean.Meta.isInstanceCore = instances::exports::is_instance_core
+# pending (batch off until the landing gate): Lean.Meta.isInstance = instances::exports::is_instance
+# pending (batch off until the landing gate): Lean.Meta.getInstancePriority? = instances::exports::get_instance_priority_q
+# pending (batch off until the landing gate): Lean.Meta.getInstanceAttrKind? = instances::exports::get_instance_attr_kind_q

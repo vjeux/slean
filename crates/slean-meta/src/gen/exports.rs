@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 341b0e6e06a509c8
+//! ports.txt fingerprint: a7db6e23715b5844
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5709,6 +5709,45 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_instances_pending;
+    port "Lean.Meta.addInstanceEntry" = crate::instances::exports::add_instance_entry {
+        fn l_Lean_Meta_addInstanceEntry(x0: lean_types::lean::meta::instances::Instances, x1: lean_types::lean::meta::instances::InstanceEntry) -> lean_types::lean::meta::instances::Instances;
+    }
+    port "Lean.Meta.Instances.eraseCore" = crate::instances::exports::instances_erase_core {
+        fn l_Lean_Meta_Instances_eraseCore(x0: lean_types::lean::meta::instances::Instances, x1: lean_types::init::prelude::Name) -> lean_types::lean::meta::instances::Instances;
+    }
+    port "Lean.Meta.getGlobalInstancesIndex" = crate::instances::exports::get_global_instances_index {
+        fn l_Lean_Meta_getGlobalInstancesIndex(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::instances::InstanceEntry> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_getGlobalInstancesIndex___boxed;
+        red_arg l_Lean_Meta_getGlobalInstancesIndex___redArg(x1 borrowed, void) boxed l_Lean_Meta_getGlobalInstancesIndex___redArg___boxed;
+    }
+    port "Lean.Meta.getErasedInstances" = crate::instances::exports::get_erased_instances {
+        fn l_Lean_Meta_getErasedInstances(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_getErasedInstances___boxed;
+        red_arg l_Lean_Meta_getErasedInstances___redArg(x1 borrowed, void) boxed l_Lean_Meta_getErasedInstances___redArg___boxed;
+    }
+    port "Lean.Meta.isInstanceCore" = crate::instances::exports::is_instance_core {
+        fn l_Lean_Meta_isInstanceCore(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Meta_isInstanceCore___boxed;
+    }
+    port "Lean.Meta.isInstance" = crate::instances::exports::is_instance {
+        fn l_Lean_Meta_isInstance(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_isInstance___boxed;
+        red_arg l_Lean_Meta_isInstance___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_isInstance___redArg___boxed;
+    }
+    port "Lean.Meta.getInstancePriority?" = crate::instances::exports::get_instance_priority_q {
+        fn l_Lean_Meta_getInstancePriority_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_getInstancePriority_x3f___boxed;
+        red_arg l_Lean_Meta_getInstancePriority_x3f___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_getInstancePriority_x3f___redArg___boxed;
+    }
+    port "Lean.Meta.getInstanceAttrKind?" = crate::instances::exports::get_instance_attr_kind_q {
+        fn l_Lean_Meta_getInstanceAttrKind_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_getInstanceAttrKind_x3f___boxed;
+        red_arg l_Lean_Meta_getInstanceAttrKind_x3f___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_getInstanceAttrKind_x3f___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_intinsttesters_pending;
     port "Lean.Meta.Structural.isInstOfNatInt" = crate::inst_testers::exports::int_s_is_inst_of_nat_int {
         fn l_Lean_Meta_Structural_isInstOfNatInt(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
@@ -5887,6 +5926,14 @@ lean_obj::export! {
     port "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve" = crate::level_def_eq::exports::solve {
         fn l___private_Lean_Meta_LevelDefEq_0__Lean_Meta_solve(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: void) -> eio u8 as lean_types::lean::data::l_bool::LBool via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_LevelDefEq_0__Lean_Meta_solve___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_synthinstance_pending;
+    port "Lean.Meta.SynthInstance.getMaxHeartbeats" = crate::synth_instance::exports::get_max_heartbeats_ported {
+        fn l_Lean_Meta_SynthInstance_getMaxHeartbeats(x0: &lean_types::lean::data::options::Options) -> lean_obj::Nat;
+        boxed l_Lean_Meta_SynthInstance_getMaxHeartbeats___boxed;
     }
 }
 

@@ -43,6 +43,22 @@ pub fn get_max_heartbeats(opts: &Options) -> Nat {
     lean::get_max_heartbeats(opts)
 }
 
+/// `SynthInstance.getMaxHeartbeats opts`: `synthInstance.maxHeartbeats.get opts * 1000`, the
+/// option read as `KVMap.get` does (`ofNat` values only, else the default). Its export; the Rust
+/// callers move to it when its batch switches on.
+pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
+    use lean_types::lean::data::options::OptionApi as _;
+    let opt = lean_calls::lean::meta::synth_instance::MAX_HEARTBEATS.get();
+    let v = match slean_core::rt::imports::options_find(opts, opt.name()).get() {
+        Some(dv) => match dv.view() {
+            DataValueView::OfNat { v } => v.clone(),
+            _ => opt.def_value().clone(),
+        },
+        None => opt.def_value().clone(),
+    };
+    v.mul(&Nat::small(1000))
+}
+
 /// `Name.mkNum `_tc i`.
 fn tc_name(i: usize) -> Name {
     Name::num(N_TC.get().clone(), Nat::small(i))
@@ -1507,6 +1523,10 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 /// The ported entry points with the signatures of their compiled declarations, for the generated
 /// exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
+
+    pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
+        super::get_max_heartbeats_ported(opts)
+    }
     use super::*;
     use lean_types::lean::data::l_option::LOption as LeanLOption;
 

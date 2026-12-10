@@ -454,8 +454,142 @@ pub fn register_instance(
     add_instance(m, decl_name, attr_kind, prio)
 }
 
+// ---------------------------------------------------------------------------------------------
+// The instance table's accessors
+
+use lean_containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::meta::instances::{InstanceEntry as Entry, Instances};
+
+fn instance_names(d: &Instances) -> PersistentHashMap<Name, Entry> {
+    lean_obj::Value::from_obj(d.instance_names().clone())
+}
+
+fn erased_set(d: &Instances) -> PersistentHashSet<Name> {
+    lean_obj::Value::from_obj(d.erased().clone())
+}
+
+/// `instanceExtension.getState (genRecorded := true) env`: the read is recorded by the caller's
+/// own `recordExtGenAccess`, as Lean's accessors assume.
+pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> Instances {
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    let ext = ScopedEnvExtension::<lean_obj::Obj, Entry, Instances>::cast_ref(
+        lc::meta::instances::INSTANCE_EXTENSION.get(),
+    );
+    let async_mode = {
+        use lean_types::lean::environment::EnvExtensionApi as _;
+        ext.ext().to_env_extension().async_mode().clone()
+    };
+    lc::scoped_env_extension::get_state(
+        lc::meta::instances::INST_INHABITED_INSTANCES.get(),
+        ext,
+        env.clone(),
+        &async_mode,
+        true,
+    )
+}
+
+/// `addInstanceEntry d e`.
+pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
+    let tree = lc::meta::discr_tree::basic::insert_key_value(
+        lc::meta::instances::INST_B_EQ_INSTANCE_ENTRY.get().clone(),
+        d.discr_tree().clone(),
+        e.keys().clone(),
+        e.clone(),
+    );
+    match e.global_name_q().get().cloned() {
+        Some(n) => {
+            let names = instance_names(&d).insert(n.clone(), e.clone());
+            let erased = erased_set(&d).erase(&n);
+            d.with_discr_tree(tree)
+                .with_instance_names(lean_obj::Value::into_obj(names))
+                .with_erased(lean_obj::Value::into_obj(erased))
+        }
+        None => d.with_discr_tree(tree),
+    }
+}
+
+/// `Instances.eraseCore d declName`.
+pub fn instances_erase_core(d: Instances, decl_name: Name) -> Instances {
+    let erased = erased_set(&d).insert(decl_name.clone());
+    let names = instance_names(&d).erase(&decl_name);
+    d.with_erased(lean_obj::Value::into_obj(erased))
+        .with_instance_names(lean_obj::Value::into_obj(names))
+}
+
+/// `isInstanceCore env declName`.
+pub fn is_instance_core(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    decl_name: &Name,
+) -> bool {
+    instance_names(&instances_state(env)).contains(decl_name)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    // The instance table's accessors.
+
+    pub fn add_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
+        super::add_instance_entry(d, e)
+    }
+    pub fn instances_erase_core(d: super::Instances, decl_name: Name) -> super::Instances {
+        super::instances_erase_core(d, decl_name)
+    }
+    pub fn get_global_instances_index(
+        c: &mut slean_core::rt::core_m::CoreM<'_>,
+    ) -> MetaResult<lean_types::lean::meta::discr_tree::types::DiscrTree<super::Entry>> {
+        use lean_types::lean::meta::instances::InstancesApi as _;
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(super::instances_state(&c.env()).discr_tree().clone())
+    }
+    pub fn get_erased_instances(
+        c: &mut slean_core::rt::core_m::CoreM<'_>,
+    ) -> MetaResult<lean_obj::Obj> {
+        use lean_types::lean::meta::instances::InstancesApi as _;
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(super::instances_state(&c.env()).erased().clone())
+    }
+    pub fn is_instance_core(
+        env: lean_types::lean::environment::LeanEnvironment,
+        decl_name: &Name,
+    ) -> bool {
+        super::is_instance_core(&env, decl_name)
+    }
+    pub fn is_instance(
+        c: &mut slean_core::rt::core_m::CoreM<'_>,
+        decl_name: &Name,
+    ) -> MetaResult<bool> {
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(super::is_instance_core(&c.env(), decl_name))
+    }
+    pub fn get_instance_priority_q(
+        c: &mut slean_core::rt::core_m::CoreM<'_>,
+        decl_name: &Name,
+    ) -> MetaResult<lean_types::Option<Nat>> {
+        use lean_types::lean::meta::instances::InstanceEntryApi as _;
+        use slean_core::rt::core_m::CoreOps as _;
+        let names = super::instance_names(&super::instances_state(&c.env()));
+        Ok(lean_types::Option::from_option(
+            names.find(decl_name).map(|e| e.priority().clone()),
+        ))
+    }
+    pub fn get_instance_attr_kind_q(
+        c: &mut slean_core::rt::core_m::CoreM<'_>,
+        decl_name: &Name,
+    ) -> MetaResult<
+        lean_types::Option<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>>,
+    > {
+        use lean_types::lean::meta::instances::InstanceEntryApi as _;
+        use slean_core::rt::core_m::CoreOps as _;
+        let names = super::instance_names(&super::instances_state(&c.env()));
+        Ok(lean_types::Option::from_option(
+            names
+                .find(decl_name)
+                .map(|e| lean_types::Boxed::new(e.attr_kind())),
+        ))
+    }
     use super::*;
 
     /// `Lean.Meta.computeSynthOrder` (private).
