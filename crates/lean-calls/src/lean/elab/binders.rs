@@ -101,7 +101,7 @@ lean_obj::import! {
     pub fn declare_tactic_syntax(m: &mut lean_types::monad::TermM<'_>, tactic0: lean_types::init::prelude::Syntax, name_q1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_declareTacticSyntax"(tactic0, name_q1, m..6);
     /// `Lean.Elab.Term.precheckFun`
     #[slot]
-    pub fn precheck_fun(a0: lean_types::init::prelude::Syntax, a1: &lean_types::lean::elab::quotation::precheck::Context, a2: &lean_types::lean::elab::term::term_elab_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_precheckFun";
+    pub fn precheck_fun(m: &mut lean_types::monad::PrecheckM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_precheckFun"(a0, m..7);
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabHaveDecl._regBuiltin.Lean.Elab.Term.elabHaveDecl_1`
     #[slot]
     pub fn elab_have_decl_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_elabHaveDecl___regBuiltin_Lean_Elab_Term_elabHaveDecl__1";
@@ -239,7 +239,7 @@ lean_obj::import! {
     pub fn elab_binder<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, binder1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabBinder"(_, binder1, x2, m..6);
     /// `Lean.Elab.Term.precheckArrow`
     #[slot]
-    pub fn precheck_arrow(a0: lean_types::init::prelude::Syntax, a1: &lean_types::lean::elab::quotation::precheck::Context, a2: &lean_types::lean::elab::term::term_elab_m::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermState>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_precheckArrow";
+    pub fn precheck_arrow(m: &mut lean_types::monad::PrecheckM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_precheckArrow"(a0, m..7);
     /// `Lean.Elab.Term.elabLetDecl`
     #[slot]
     pub fn elab_let_decl(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabLetDecl"(a0, a1, m..6);

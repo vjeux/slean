@@ -461,3 +461,39 @@ pub type DocM<'a> = lean_obj::monad::ScalarReaderLayer<
         StateLayer<'a, elab::doc_string::State, TermM<'a>>,
     >,
 >;
+/// `Lean.Elab.Term.CollectPatternVars.M := StateRefT State TermElabM`
+/// (`Lean/Elab/PatternVar.lean`; elab-decl track).
+pub type CollectPatternVarsM<'a> = StateLayer<'a, elab::pattern_var::State, TermM<'a>>;
+/// `Lean.Elab.Term.ToDepElimPattern.M := ReaderT Context (StateRefT State TermElabM)`
+/// (`Lean/Elab/Match.lean`; elab-decl track).
+pub type ToDepElimPatternM<'a> =
+    Layer<'a, elab::r#match::Context, elab::r#match::ToDepElimPatternState, TermM<'a>>;
+/// `Lean.Elab.Term.ToDepElimPattern.TopSortM := StateRefT TopSort.State TermElabM`
+/// (`Lean/Elab/Match.lean`; elab-decl track).
+pub type TopSortM<'a> = StateLayer<'a, elab::r#match::TopSortState, TermM<'a>>;
+/// `Lean.Elab.Term.Quotation.PrecheckM := ReaderT Precheck.Context TermElabM`
+/// (`Lean/Elab/Quotation/Precheck.lean`; elab-decl track).
+pub type PrecheckM<'a> = ReaderLayer<'a, elab::quotation::precheck::Context, TermM<'a>>;
+/// `Lean.Elab.ComputedFields.M := ReaderT Context MetaM` (`Lean/Elab/ComputedFields.lean`;
+/// elab-decl track).
+pub type ComputedFieldsM<'a> = ReaderLayer<'a, elab::computed_fields::Context, MetaM<'a>>;
+pub struct CollectPatternVarsFamily;
+pub struct ToDepElimPatternFamily;
+pub struct TopSortFamily;
+pub struct PrecheckFamily;
+pub struct ComputedFieldsFamily;
+impl lean_obj::closure::MonadFamily for CollectPatternVarsFamily {
+    type Handle<'a> = CollectPatternVarsM<'a>;
+}
+impl lean_obj::closure::MonadFamily for ToDepElimPatternFamily {
+    type Handle<'a> = ToDepElimPatternM<'a>;
+}
+impl lean_obj::closure::MonadFamily for TopSortFamily {
+    type Handle<'a> = TopSortM<'a>;
+}
+impl lean_obj::closure::MonadFamily for PrecheckFamily {
+    type Handle<'a> = PrecheckM<'a>;
+}
+impl lean_obj::closure::MonadFamily for ComputedFieldsFamily {
+    type Handle<'a> = ComputedFieldsM<'a>;
+}

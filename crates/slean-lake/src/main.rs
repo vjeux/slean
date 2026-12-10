@@ -38,6 +38,8 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> i32 {
     std::hint::black_box(slean_frontend::simp_entry_points());
     // And the compiler ports (Lake compiles lakefiles' definitions).
     std::hint::black_box(slean_frontend::compiler_entry_points());
+    // And the declaration elaborators' ports (Lake elaborates lakefiles' structures).
+    std::hint::black_box(slean_frontend::elab_decl_entry_points());
     // And Lake's own ports.
     std::hint::black_box(slean_lake::entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
