@@ -3771,3 +3771,33 @@ pub fn for_each_expr_with_exposed_level_mvars(
     let cache = std::rc::Rc::new(std::cell::RefCell::new(ExposedLevelMVarsCache::default()));
     for_each_expr_with_exposed_level_mvars_visit(m, &e, false, &e, &f, &cache)
 }
+
+/// The identifier a syntax quotation builds for `` `(c) `` with `c` the dotted name `parts`: the
+/// raw text, the name under the current macro scope, and (for a global) the declaration it
+/// resolved to when the quotation was elaborated.
+pub fn quoted_ident(
+    m: &TermM<'_>,
+    info: lean_types::init::prelude::SourceInfo,
+    parts: &[&str],
+    preresolved_decl: bool,
+) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let cold = m.inner().inner().ctx().to_cold().clone();
+    let n = crate::options::name_of(parts);
+    let raw = lean_calls::init::prelude::to_raw_substring_prime(LString::new(&parts.join(".")));
+    let val = lean_calls::init::prelude::lean_add_macro_scope(
+        cold.quot_context().clone(),
+        n.clone(),
+        cold.curr_macro_scope().clone(),
+    );
+    let pre = if preresolved_decl {
+        lean_types::List::from_vec(vec![Preresolved::decl(
+            n,
+            lean_types::List::from_vec(vec![]),
+        )])
+    } else {
+        lean_types::List::from_vec(vec![])
+    };
+    Syntax::ident(info, raw, val, pre)
+}

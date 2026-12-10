@@ -926,20 +926,12 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_IdentifierSuggestion, runtime_initialize_Lean_Compiler_BorrowedAnnotation] meta [runtime_initialize_Lean_Parser_Do];
     forward [
-        l_Lean_Elab_Term_elabAnonymousCtor(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabAnonymousCtor def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabAnonymousCtor___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabAnonymousCtor (boxed)
         l_Lean_Elab_Term_elabCDotFunctionAlias_x3f(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabCDotFunctionAlias? def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabCDotFunctionAlias_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabCDotFunctionAlias? (boxed)
-        l_Lean_Elab_Term_elabDebugAssert(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabDebugAssert def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabDebugAssert___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabDebugAssert (boxed)
         l_Lean_Elab_Term_elabLeadingParserMacro(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabLeadingParserMacro def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabLeadingParserMacro___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabLeadingParserMacro (boxed)
-        l_Lean_Elab_Term_elabPanic(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabPanic def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabPanic___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabPanic (boxed)
         l_Lean_Elab_Term_elabRunElab(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabRunElab def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabRunElab___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabRunElab (boxed)
-        l_Lean_Elab_Term_elabShow(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabShow def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabShow___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabShow (boxed)
         l_Lean_Elab_Term_elabSubst(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabSubst def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabSubst___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabSubst (boxed)
         l_Lean_Elab_Term_elabTrailingParserMacro(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTrailingParserMacro def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1027,6 +1019,26 @@ lean_obj::export! {
     port "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.isSubstCandidate" = crate::builtin_notation::is_subst_candidate {
         fn l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_isSubstCandidate(x0: &lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_isSubstCandidate___boxed;
+    }
+    port "Lean.Elab.Term.elabAnonymousCtor" = crate::builtin_notation::elab_anonymous_ctor {
+        fn l_Lean_Elab_Term_elabAnonymousCtor(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabAnonymousCtor___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.withLocalIdentFor" = crate::builtin_notation::with_local_ident_for {
+        fn l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_withLocalIdentFor(x0: lean_types::init::prelude::TSyntax, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_withLocalIdentFor___boxed;
+    }
+    port "Lean.Elab.Term.elabPanic" = crate::builtin_notation::elab_panic {
+        fn l_Lean_Elab_Term_elabPanic(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabPanic___boxed;
+    }
+    port "Lean.Elab.Term.elabShow" = crate::builtin_notation::elab_show {
+        fn l_Lean_Elab_Term_elabShow(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabShow___boxed;
+    }
+    port "Lean.Elab.Term.elabDebugAssert" = crate::builtin_notation::elab_debug_assert {
+        fn l_Lean_Elab_Term_elabDebugAssert(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabDebugAssert___boxed;
     }
 }
 
@@ -1485,6 +1497,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.adaptExpander" = crate::command::adapt_expander {
         fn l_Lean_Elab_Command_adaptExpander(x0: lean_obj::Obj, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_adaptExpander___boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.mkInfoTree" = crate::command::mk_info_tree {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_mkInfoTree(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Syntax, x2: lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::elab::info_tree::types::InfoTree>, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::info_tree::types::InfoTree via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_mkInfoTree___boxed;
     }
 }
 

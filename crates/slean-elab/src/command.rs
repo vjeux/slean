@@ -389,3 +389,47 @@ pub fn adapt_expander(m: &mut CommandM<'_>, exp: Obj, stx: Syntax) -> CommandRes
     with_macro_expansion(m, stx, stx2, k.into_obj())?;
     Ok(())
 }
+
+/// `mkInfoTree elaborator stx trees`: the command's info node over `trees`, in the command's
+/// context.
+pub fn mk_info_tree(
+    m: &mut CommandM<'_>,
+    elaborator: Name,
+    stx: Syntax,
+    trees: lean_types::lean::data::persistent_array::PersistentArray<
+        lean_types::lean::elab::info_tree::types::InfoTree,
+    >,
+) -> CommandResult<lean_types::lean::elab::info_tree::types::InfoTree> {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi, CommandInfo, CommandInfoApi, ElabInfo,
+        ElabInfoApi, Info, InfoApi, InfoTree, InfoTreeApi, PartialContextInfo,
+        PartialContextInfoApi,
+    };
+    let file_map = m.ctx().file_map().clone();
+    let scope = get_scope(m)?;
+    let (env, ngen) = m.with_state(|s| (s.env().clone(), s.ngen().clone()));
+    let tree = InfoTree::node(
+        Info::of_command_info(CommandInfo::mk(ElabInfo::mk(elaborator, stx))),
+        trees,
+    );
+    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        .get()
+        .default()
+        .clone();
+    let cctx = CommandContextInfo::mk(
+        env.clone(),
+        lean_types::Option::some(env),
+        file_map,
+        mctx,
+        scope.opts().clone(),
+        scope.curr_namespace().clone(),
+        scope.open_decls().clone(),
+        ngen,
+    );
+    Ok(InfoTree::context(
+        PartialContextInfo::command_ctx(cctx),
+        tree,
+    ))
+}

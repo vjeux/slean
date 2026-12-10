@@ -304,4 +304,18 @@ lean_obj::global! {
 lean_obj::import! {
     /// `Lean.exprDependsOn._at_._private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.isSubstCandidate.spec_0` (calls-aux.txt)
     pub fn expr_depends_on_at_is_subst_candidate(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr, fvar_id: lean_types::lean::expr::FVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_exprDependsOn___at___00__private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_isSubstCandidate_spec__0"(e, fvar_id, m..4);
+    /// `Lean.isInaccessiblePrivateName._at_.Lean.Elab.Term.elabAnonymousCtor.spec_9` (calls-aux.txt)
+    pub fn is_inaccessible_private_name_at_elab_anonymous_ctor(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_isInaccessiblePrivateName___at___00Lean_Elab_Term_elabAnonymousCtor_spec__9"(n, m..6);
+    /// `Lean.getConstInfoCtor._at_.Lean.Elab.Term.elabAnonymousCtor.spec_2` (calls-aux.txt)
+    pub fn get_const_info_ctor_at_elab_anonymous_ctor(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstructorVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoCtor___at___00Lean_Elab_Term_elabAnonymousCtor_spec__2"(n, m..6);
+    /// `Lean.Meta.forallTelescopeReducing._at_.Lean.Elab.Term.elabAnonymousCtor.spec_4._redArg` (calls-aux.txt)
+    pub fn forall_telescope_reducing_at_elab_anonymous_ctor(m: &mut lean_types::monad::TermM<'_>, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj, whnf_type: bool, cleanup_annotations: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forallTelescopeReducing___at___00Lean_Elab_Term_elabAnonymousCtor_spec__4___redArg"(ty, k, whnf_type, cleanup_annotations, m..6);
+    /// `Lean.logError._at_.Lean.Elab.Term.elabAnonymousCtor.spec_8` (calls-aux.txt)
+    pub fn log_error_at_elab_anonymous_ctor(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_Elab_Term_elabAnonymousCtor_spec__8"(msg, m..6);
+    /// `Lean.Elab.Term.withMacroExpansion._at_.Lean.Elab.Term.elabAnonymousCtor.spec_1._redArg` (calls-aux.txt)
+    pub fn with_macro_expansion_at_elab_anonymous_ctor(m: &mut lean_types::monad::TermM<'_>, before: lean_types::init::prelude::Syntax, after: lean_types::init::prelude::Syntax, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_withMacroExpansion___at___00Lean_Elab_Term_elabAnonymousCtor_spec__1___redArg"(before, after, x, m..6);
+    /// `Lean.Meta.withLocalDeclD._at_._private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.withLocalIdentFor.spec_0._redArg` (calls-aux.txt)
+    pub fn with_local_decl_d_at_with_local_ident_for(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withLocalDeclD___at___00__private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_withLocalIdentFor_spec__0___redArg"(n, ty, k, m..6);
+    /// `Lean.getRefPosition._at_.Lean.Elab.Term.elabPanic.spec_0` (calls-aux.txt)
+    pub fn get_ref_position_at_elab_panic(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_types::lean::data::position::Position, lean_types::lean::exception::Exception> = "l_Lean_getRefPosition___at___00Lean_Elab_Term_elabPanic_spec__0"(m..6);
 }
