@@ -1578,14 +1578,6 @@ _private.Lean.Meta.Tactic.Grind.Arith.Linear.Proof.0.Lean.Meta.Grind.Arith.Linea
 _private.Lean.Meta.Tactic.Grind.Arith.Linear.Proof.0.Lean.Meta.Grind.Arith.Linear.getRingContext = arith::linear::proof::entry_get_ring_context
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getRingContext = arith::cutsat::proof::entry_get_ring_context
 _private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.push = ac::pp::push
-Lean.Meta.Grind.Arith.CommRing.instMonadMkVarRingM._lam_0 = arith::comm_ring::instances::entry_mk_var_ring_lam (via Lean.Meta.Grind.Arith.CommRing.RingM)
-Lean.Meta.Grind.Arith.CommRing.instMonadMkVarRingM = arith::comm_ring::instances::inst_monad_mk_var_ring_m
-Lean.Meta.Grind.Arith.CommRing.instMonadMkVarSemiringM._lam_0 = arith::comm_ring::instances::entry_mk_var_semiring_lam (via Lean.Meta.Grind.Arith.CommRing.SemiringM)
-Lean.Meta.Grind.Arith.CommRing.instMonadMkVarSemiringM = arith::comm_ring::instances::inst_monad_mk_var_semiring_m
-Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._lam_0 = arith::comm_ring::instances::entry_mk_var_nc_ring_lam (via Lean.Meta.Grind.Arith.CommRing.NonCommRingM)
-Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM = arith::comm_ring::instances::inst_monad_mk_var_non_comm_ring_m
-Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommSemiringM._lam_0 = arith::comm_ring::instances::entry_mk_var_nc_semiring_lam (via Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM)
-Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommSemiringM = arith::comm_ring::instances::inst_monad_mk_var_non_comm_semiring_m
 Lean.Meta.Grind.Theorems.eraseDecl = theorems::erase_decl
 Lean.Meta.Grind.getProofWithFreshMVarLevels = theorems::get_proof_with_fresh_mvar_levels
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC = types_misc::empty_sc
