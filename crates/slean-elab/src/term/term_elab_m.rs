@@ -4386,3 +4386,37 @@ pub fn add_auto_bound_implicits_inlay_hint(
     crate::info_tree::main::push_info_leaf(m, Info::of_custom_info(custom));
     Ok(())
 }
+
+/// `wrapAsyncAsSnapshot act cancelTk? desc`: `Core.wrapAsyncAsSnapshot` of `act` run under the
+/// current term and meta contexts and (copies of) their states.
+pub fn wrap_async_as_snapshot(
+    m: &mut TermM<'_>,
+    act: Obj,
+    cancel_tk_q: LOption<lean_types::init::system::cancel_token::CancelToken>,
+    desc: LString,
+) -> TermResult<Obj> {
+    use lean_obj::monad::{Layer, MonadHandle as _};
+    let ctx = m.ctx().clone();
+    let st = m.with_state(|s| s.clone());
+    let meta_ctx = m.inner().ctx().clone();
+    let meta_st = m.inner().with_state(|s| s.clone());
+    let core_act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+        1,
+        move |core, args| {
+            let a = args[0].clone();
+            let (r, _) = Layer::run(&meta_ctx, meta_st.clone(), core.reborrow(), |meta| {
+                let (r, _) = Layer::run(&ctx, st.clone(), meta.reborrow(), |term| {
+                    lean_obj::closure::Closure::cast_ref(&act).call(term, vec![a.clone()])
+                });
+                r
+            });
+            r.map(|_| Obj::boxed(0))
+        },
+    );
+    lean_calls::lean::core_m::wrap_async_as_snapshot(
+        m.inner_mut().inner_mut(),
+        core_act.into_obj(),
+        cancel_tk_q,
+        desc,
+    )
+}
