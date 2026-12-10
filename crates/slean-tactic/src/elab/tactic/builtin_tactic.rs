@@ -65,6 +65,9 @@ pub fn init() {
     N_FUNCTOR_DISCARD.set(dotted(&["Functor", "discard"]));
     N_TACTIC_M.set(dotted(&["Lean", "Elab", "Tactic", "TacticM"]));
     N_UNIT.set(dotted(&["Unit"]));
+    KIND_REPLACE.set(dotted(&["Lean", "Parser", "Tactic", "replace"]));
+    KIND_TACTIC_HAVE.set(dotted(&["Lean", "Parser", "Tactic", "tacticHave__"]));
+    KIND_LET_CONFIG.set(dotted(&["Lean", "Parser", "Term", "letConfig"]));
     N_GO_EVEN_DECL.set(
         ["Lean", "Elab", "Tactic", "evalSepTactics", "goEven"]
             .iter()
@@ -1592,6 +1595,9 @@ static N_DISCARD: LeanStatic<Name> = LeanStatic::new();
 static N_FUNCTOR_DISCARD: LeanStatic<Name> = LeanStatic::new();
 static N_TACTIC_M: LeanStatic<Name> = LeanStatic::new();
 static N_UNIT: LeanStatic<Name> = LeanStatic::new();
+static KIND_REPLACE: LeanStatic<Name> = LeanStatic::new();
+static KIND_TACTIC_HAVE: LeanStatic<Name> = LeanStatic::new();
+static KIND_LET_CONFIG: LeanStatic<Name> = LeanStatic::new();
 
 /// `getCaseGoals.getUserName mv`.
 pub fn case_get_user_name(t: &mut TacticM<'_>, mv: &MVarId) -> TacticResult<Name> {
@@ -1857,6 +1863,41 @@ pub fn eval_run_tac(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
+/// `evalReplace`: `replace decl`, `have decl` then the hypotheses it shadows cleared.
+pub fn eval_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use slean_meta::basic::LocalDeclExt;
+    if !syntax::is_node_of(stx, KIND_REPLACE.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    let decl = syntax::arg(stx, 1);
+    crate::elab::tactic::basic::with_main_context(t, |t| {
+        let vars = lean_calls::lean::elab::r#do::legacy::get_let_decl_vars(t.inner_mut(), &decl)?;
+        let orig_lctx = meta(t).lctx().clone();
+        let q = crate::quote::Q::new(meta(t).inner().ctx());
+        let have = q.node(
+            &KIND_TACTIC_HAVE,
+            vec![
+                q.atom("have"),
+                q.node(&KIND_LET_CONFIG, vec![q.null(vec![])]),
+                decl.clone(),
+            ],
+        );
+        eval_tactic(t, have)?;
+        let mut to_clear = Vec::new();
+        for fv in vars.iter() {
+            let id = lean_calls::init::prelude::get_id(fv);
+            if let Some(d) =
+                lean_calls::lean::local_context::find_from_user_name_q(&orig_lctx, &id).get()
+            {
+                to_clear.push(d.fvar_id().clone());
+            }
+        }
+        crate::elab::tactic::basic::lift_meta_tactic1(t, |m, g| {
+            crate::meta::tactic::clear::try_clear_many(m, &g, &to_clear).map(Some)
+        })
+    })
+}
+
 pub mod exports {
     use super::*;
 
@@ -1968,6 +2009,7 @@ pub mod exports {
         elab_set_option,
         eval_open,
         eval_run_tac,
+        eval_replace,
     );
 
     pub fn find_tag_q(

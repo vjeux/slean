@@ -495,6 +495,20 @@ pub fn explicit_binder_f() -> lean_types::lean::parser::types::Parser {
 pub mod exports {
     use super::*;
 
+    pub fn without_expose_from_ctors(
+        c: &mut lean_types::monad::CommandM<'_>,
+        type_name: Name,
+        cont: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        use lean_obj::Value;
+        crate::init_ports();
+        let cont = lean_obj::closure::Closure::from_obj(cont);
+        super::cmd::without_expose_from_ctors(c, &type_name, move |c| {
+            cont.call(c, vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
     fn arr<T: lean_obj::Value>(v: Vec<T>) -> LArray<T> {
         LArray::from_vec(v)
     }
@@ -655,7 +669,7 @@ pub(crate) mod cmd {
     use lean_obj::{LArray, Obj, Value};
     use lean_types::init::prelude::{Name, Syntax};
     use lean_types::lean::elab::command::StateApi;
-    use lean_types::monad::{CommandFamily, CommandM, TermFamily, TermM};
+    use lean_types::monad::{CommandM, TermFamily, TermM};
     use slean_meta::imports::MetaResult;
 
     fn env(c: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
@@ -681,20 +695,111 @@ pub(crate) mod cmd {
         lean_calls::lean::elab::command::lift_term_elab_m::<R>(c, k.into_obj())
     }
 
-    /// `withoutExposeFromCtors typeName cont` (the compiled original).
+    lean_obj::import! {
+        // `getConstInfoInduct` and `throwError` at `CommandElabM` (this module's specializations).
+        #[slot]
+        fn get_const_info_induct_cmd(m: &mut CommandM<'_>, n: Name) -> core::result::Result<lean_types::lean::declaration::InductiveVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoInduct___at___00Lean_Elab_Deriving_withoutExposeFromCtors_spec__1"(n, m..2);
+    }
+
+    /// `· matches `(Parser.Term.attrInstance| expose)`.
+    fn is_expose_attr(a: &Syntax) -> bool {
+        use crate::syntax;
+        use lean_types::init::prelude::SyntaxView;
+        let kinds = super::expose_kinds();
+        if !syntax::is_node_of(a, &kinds.0, 2) {
+            return false;
+        }
+        let k = syntax::arg(a, 0);
+        if !syntax::is_node_of(&k, &kinds.1, 1)
+            || !syntax::is_node_of(&syntax::arg(&k, 0), syntax::null_kind(), 0)
+        {
+            return false;
+        }
+        let s = syntax::arg(a, 1);
+        if !syntax::is_node_of(&s, &kinds.2, 2)
+            || !syntax::is_node_of(&syntax::arg(&s, 1), syntax::null_kind(), 0)
+        {
+            return false;
+        }
+        match syntax::arg(&s, 0).view() {
+            SyntaxView::Ident { val, .. } => crate::calls::name_beq(
+                &lean_calls::init::prelude::erase_macro_scopes(val),
+                &kinds.3,
+            ),
+            _ => false,
+        }
+    }
+
+    /// `withoutExposeFromCtors typeName cont` (Lean/Elab/Deriving/Util.lean): `cont` without the
+    /// scope's `[expose]` attributes when the type has private constructors (an error when the
+    /// type itself is public and `@[expose]` was asked for).
     pub fn without_expose_from_ctors<R: Value>(
         c: &mut CommandM<'_>,
         type_name: &Name,
         cont: impl Fn(&mut CommandM<'_>) -> MetaResult<R> + 'static,
     ) -> MetaResult<R> {
-        let k = Closure::from_monadic_fn::<CommandFamily>(0, move |c, _| {
-            cont(c).map(|r| r.into_obj()).map_err(|e| e.into_obj())
+        use lean_types::lean::declaration::InductiveValApi;
+        use lean_types::lean::elab::command::scope::ScopeApi;
+        use lean_types::prelude::*;
+        let ind_val = get_const_info_induct_cmd(c, type_name.clone())?;
+        let mut type_infos = Vec::new();
+        for n in ind_val.all().iter() {
+            type_infos.push(get_const_info_induct_cmd(c, n.clone())?);
+        }
+        let private_ctors = type_infos.iter().any(|i| {
+            i.ctors()
+                .iter()
+                .any(lean_calls::lean::private_name::is_private_name)
         });
-        lean_calls::lean::elab::deriving::util::without_expose_from_ctors::<R>(
-            c,
-            type_name.clone(),
-            k.into_obj(),
-        )
+        if !private_ctors {
+            return cont(c);
+        }
+        let scopes = c.with_state(|s| s.scopes().clone());
+        if !lean_calls::lean::private_name::is_private_name(type_name) {
+            // `getScope`: `scopes.head!`
+            // (The default scope of an empty list has no attributes.)
+            let has_expose = match scopes.iter().next() {
+                Some(sc) => sc
+                    .attrs()
+                    .iter()
+                    .any(|a| is_expose_attr(&Syntax::from_obj(a.clone().into_obj()))),
+                None => {
+                    crate::calls::lean_panic("head of empty list");
+                    false
+                }
+            };
+            if has_expose {
+                let e = lean_calls::lean::elab::command::command_throw_error(
+                    c,
+                    slean_core::m!(
+                        "cannot use `deriving ... @[expose]` with `",
+                        lean_calls::lean::message::of_const_name(type_name.clone(), false),
+                        "` as it has one or more private constructors"
+                    ),
+                )
+                .err()
+                .expect("throwError throws");
+                return Err(e);
+            }
+        }
+        // `withScope (fun sc => { sc with attrs := sc.attrs.filter (!· matches ...) }) cont`
+        let lean_types::containers::ListView::Cons { head: h, tail: t } = scopes.view() else {
+            return cont(c);
+        };
+        let attrs: Vec<lean_types::init::prelude::TSyntax> = h
+            .attrs()
+            .iter()
+            .filter(|a| !is_expose_attr(&Syntax::from_obj((*a).clone().into_obj())))
+            .cloned()
+            .collect();
+        let h2 = h.clone().with_attrs(lean_types::List::from_vec(attrs));
+        let (h, t) = (h.clone(), t.clone());
+        c.state()
+            .update(|s| s.with_scopes(lean_types::List::cons(h2, t.clone())));
+        let r = cont(c);
+        c.state()
+            .update(|s| s.with_scopes(lean_types::List::cons(h, t)));
+        r
     }
 
     /// `withExporting x isExporting` at `CommandElabM` (Lean/Environment.lean): `x` with the
@@ -792,4 +897,15 @@ pub(crate) mod cmd {
                 _ => false,
             })
     }
+}
+
+/// The kinds `withoutExposeFromCtors` matches (`attrInstance`, `attrKind`, `Attr.simple`) and
+/// `expose`.
+fn expose_kinds() -> (Name, Name, Name, Name) {
+    (
+        super::dotted(&["Lean", "Parser", "Term", "attrInstance"]),
+        super::dotted(&["Lean", "Parser", "Term", "attrKind"]),
+        super::dotted(&["Lean", "Parser", "Attr", "simple"]),
+        super::dotted(&["expose"]),
+    )
 }

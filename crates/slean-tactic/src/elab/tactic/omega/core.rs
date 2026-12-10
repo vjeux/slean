@@ -1279,8 +1279,90 @@ pub fn prove_false_spec_auto_param() -> lean_types::init::prelude::Syntax {
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
+
+// ----- The ToString instances (Lean/Elab/Tactic/Omega/Core.lean) -----
+
+/// `toString d` of `instance : ToString FourierMotzkinData`.
+pub fn fourier_motzkin_data_to_string(d: &FourierMotzkinData) -> String {
+    let fact_line = |f: &Fact| {
+        format!(
+            "{} ∈ {}",
+            int_list_to_string(f.coeffs()),
+            constraint_to_string(f.constraint())
+        )
+    };
+    let list = |items: Vec<String>| format!("[{}]", items.join(", "));
+    let irrelevant: Vec<String> = d.irrelevant().iter().map(fact_line).collect();
+    let lower: Vec<String> = d
+        .lower_bounds()
+        .iter()
+        .map(|p| fact_line(p.fst()))
+        .collect();
+    let upper: Vec<String> = d
+        .upper_bounds()
+        .iter()
+        .map(|p| fact_line(p.fst()))
+        .collect();
+    format!(
+        "Fourier-Motzkin elimination data for variable {}\n• irrelevant: {}\n• lowerBounds: {}\n• upperBounds: {}",
+        d.var(),
+        list(irrelevant),
+        list(lower),
+        list(upper)
+    )
+}
+
+lean_obj::import! {
+    // The instances' lambdas (ported below), their fixed helper closures (unused by the Rust
+    // lambdas) passed as `()`.
+    pub pap fn fact_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Omega_Fact_instToString___lam__0" / 1;
+    pub pap fn problem_to_string_pap(f1: Obj, f2: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Omega_Problem_instToString___lam__3" / 3;
+    pub pap fn fm_data_to_string_pap(f1: Obj, f2: Obj, f3: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Omega_Problem_instToStringFourierMotzkinData___lam__2" / 4;
+}
+
+/// `instance : ToString Fact` (`toString f.justification`).
+pub fn inst_to_string_fact() -> Obj {
+    fact_to_string_pap().into_obj()
+}
+
+/// `instance : ToString Problem`.
+pub fn inst_to_string_problem() -> Obj {
+    problem_to_string_pap(Obj::boxed(0), Obj::boxed(0)).into_obj()
+}
+
+/// `instance : ToString FourierMotzkinData`.
+pub fn inst_to_string_fourier_motzkin_data() -> Obj {
+    fm_data_to_string_pap(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0)).into_obj()
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn fact_to_string_lam(f: Obj) -> Obj {
+        crate::init_ports();
+        let f = Fact::from_obj(f);
+        lean_obj::LString::new(&super::justification_to_string(
+            f.constraint(),
+            f.coeffs(),
+            f.justification(),
+        ))
+        .into_obj()
+    }
+
+    pub fn problem_to_string_lam(f1: Obj, f2: Obj, p: Obj) -> Obj {
+        crate::init_ports();
+        let _ = (f1, f2);
+        lean_obj::LString::new(&super::problem_to_string(&Problem::from_obj(p))).into_obj()
+    }
+
+    pub fn fm_data_to_string_lam(f1: Obj, f2: Obj, f3: Obj, d: Obj) -> Obj {
+        crate::init_ports();
+        let _ = (f1, f2, f3);
+        lean_obj::LString::new(&super::fourier_motzkin_data_to_string(
+            &FourierMotzkinData::from_obj(d),
+        ))
+        .into_obj()
+    }
 
     pub fn tidy_proof(s: &Constraint, x: &Coeffs, v: Expr, prf: Expr) -> Expr {
         crate::init_ports();

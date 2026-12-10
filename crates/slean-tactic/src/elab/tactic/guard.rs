@@ -413,6 +413,57 @@ pub fn eval_guard_expr_cmd(
 pub mod exports {
     use super::*;
 
+    fn mk_of_lean(mk: &lean_types::lean::elab::tactic::guard::MatchKind) -> MatchKind {
+        use lean_types::lean::elab::tactic::guard::MatchKindView;
+        match mk.view() {
+            MatchKindView::Syntactic => MatchKind::Syntactic,
+            MatchKindView::DefEq { red } => MatchKind::DefEq(red),
+            _ => MatchKind::AlphaEq,
+        }
+    }
+
+    fn mk_to_lean(mk: MatchKind) -> lean_types::lean::elab::tactic::guard::MatchKind {
+        use lean_types::lean::elab::tactic::guard::{MatchKind as L, MatchKindApi};
+        match mk {
+            MatchKind::Syntactic => L::syntactic(),
+            MatchKind::DefEq(red) => L::def_eq(red),
+            MatchKind::AlphaEq => L::alpha_eq(),
+        }
+    }
+
+    pub fn match_kind_is_eq(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        b: Expr,
+        mk: &lean_types::lean::elab::tactic::guard::MatchKind,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::match_kind_is_eq(m, mk_of_lean(mk), &a, &b)
+    }
+
+    pub fn equal_to_match_kind(
+        stx: lean_types::init::prelude::TSyntax,
+    ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
+        crate::init_ports();
+        lean_types::Option::from_option(
+            super::to_match_kind(&Syntax::from_obj(stx.into_obj()), "equal").map(mk_to_lean),
+        )
+    }
+
+    pub fn elab_and_eval_match_kind(
+        t: &mut TermM<'_>,
+        mk: lean_types::lean::elab::tactic::guard::MatchKind,
+        a: lean_types::init::prelude::TSyntax,
+        b: lean_types::init::prelude::TSyntax,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let (a, b) = (
+            Syntax::from_obj(a.into_obj()),
+            Syntax::from_obj(b.into_obj()),
+        );
+        super::elab_and_eval_match_kind(t, mk_of_lean(&mk), &a, &b)
+    }
+
     pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> MetaResult<()> {
         crate::init_ports();
         super::eval_guard_cmd(c, &stx)

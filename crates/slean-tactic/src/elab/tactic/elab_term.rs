@@ -36,6 +36,7 @@ use slean_core::rt::message::indent_expr;
 use slean_meta::basic::{MetaOps, TransparencyMode};
 
 static KIND_EXACT: LeanStatic<Name> = LeanStatic::new();
+static KIND_RENAME: LeanStatic<Name> = LeanStatic::new();
 static KIND_REFINE: LeanStatic<Name> = LeanStatic::new();
 static KIND_REFINE_PRIME: LeanStatic<Name> = LeanStatic::new();
 static KIND_SPECIALIZE: LeanStatic<Name> = LeanStatic::new();
@@ -57,6 +58,7 @@ fn dotted(parts: &[&str]) -> Name {
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     KIND_EXACT.set(dotted(&["Lean", "Parser", "Tactic", "exact"]));
+    KIND_RENAME.set(dotted(&["Lean", "Parser", "Tactic", "rename"]));
     KIND_REFINE.set(dotted(&["Lean", "Parser", "Tactic", "refine"]));
     KIND_REFINE_PRIME.set(dotted(&["Lean", "Parser", "Tactic", "refine'"]));
     KIND_SPECIALIZE.set(dotted(&["Lean", "Parser", "Tactic", "specialize"]));
@@ -579,6 +581,12 @@ pub fn eval_with_reducible_and_instances(t: &mut TacticM<'_>, stx: &Syntax) -> T
     t.with_transparency_tactic(TransparencyMode::Instances, |t| eval_tactic(t, tac))
 }
 
+/// `evalWithImplicit`: `with_implicit tac`.
+pub fn eval_with_implicit(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let tac = syntax::arg(stx, 1);
+    t.with_transparency_tactic(TransparencyMode::Implicit, |t| eval_tactic(t, tac))
+}
+
 /// `evalWithUnfoldingAll`: `with_unfolding_all tac`.
 pub fn eval_with_unfolding_all(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let tac = syntax::arg(stx, 1);
@@ -719,6 +727,61 @@ pub fn eval_constructor(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         true,
     )?;
     eval_constructor_core(t, stx, first)
+}
+
+/// `evalRename`: `rename t => h`, the last hypothesis (not an implementation detail) whose type is
+/// definitionally `t` renamed `h`.
+pub fn eval_rename(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use crate::runtime::TacticOps;
+    use lean_types::init::prelude::SyntaxView;
+    use slean_meta::basic::LocalDeclExt;
+    if !syntax::is_node_of(stx, KIND_RENAME.get(), 4)
+        || !matches!(syntax::arg(stx, 3).view(), SyntaxView::Ident { .. })
+    {
+        return throw_unsupported_syntax();
+    }
+    let (type_stx, h) = (syntax::arg(stx, 1), syntax::arg(stx, 3));
+    crate::elab::tactic::basic::with_main_context(t, |t| {
+        // `withoutModifyingState <| withNewMCtxDepth <| withoutRecover do ...`
+        let saved = crate::elab::tactic::basic::save_state(t)?;
+        let r = (|| -> TacticResult<FVarId> {
+            let (mctx, postponed) =
+                meta(t).with_state(|s| (s.mctx().clone(), s.postponed().clone()));
+            meta(t).state().update(|s| {
+                let m = s.mctx().clone();
+                s.with_mctx(lean_calls::lean::metavar_context::inc_depth(m, false))
+                    .with_postponed(slean_core::rt::imports::persistent_array_empty())
+            });
+            let r = t.without_recover(|t| {
+                let ty = elab_term(t, &type_stx, None, true)?;
+                let lctx = meta(t).lctx().clone();
+                let decls = crate::calls::lctx_decls(&lctx);
+                for d in decls.iter().rev() {
+                    if !d.is_implementation_detail()
+                        && meta(t).is_def_eq(ty.clone(), d.type_().clone())?
+                    {
+                        return Ok(d.fvar_id().clone());
+                    }
+                }
+                crate::meta::tactic::util::throw_error(
+                    meta(t),
+                    m!(
+                        "Failed to find a hypothesis with type",
+                        slean_core::rt::message::indent_expr(&ty)
+                    ),
+                )
+            });
+            meta(t)
+                .state()
+                .update(|s| s.with_mctx(mctx).with_postponed(postponed));
+            r
+        })();
+        crate::elab::tactic::basic::saved_state_restore(t, &saved, false)?;
+        let fvar_id = r?;
+        let g = crate::elab::tactic::basic::get_main_goal(t)?;
+        let g2 = crate::meta::tactic::rename::rename(meta(t), &g, &fvar_id, syntax::get_id(&h))?;
+        crate::elab::tactic::basic::replace_main_goal(t, &List::cons(g2, List::nil()))
+    })
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
@@ -893,6 +956,16 @@ pub mod exports {
     pub fn eval_apply(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply(t, &stx)
+    }
+
+    pub fn eval_rename(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_rename(t, &stx)
+    }
+
+    pub fn eval_with_implicit(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_with_implicit(t, stx)
     }
 
     pub fn eval_with_reducible(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {

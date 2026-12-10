@@ -3,9 +3,10 @@
 //!
 //! Not ported yet (the compiled originals run): the two command elaborators (CommandElabM).
 
+use crate::syntax;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Value};
-use lean_types::init::prelude::Syntax;
+use lean_obj::{LArray, LeanStatic, Value};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::discr_tree::types::Key;
 use lean_types::monad::{MetaFamily, MetaM, TermM};
@@ -83,9 +84,89 @@ pub fn get_type(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
     )
 }
 
+lean_obj::import! {
+    // `logInfo msg` at `TermElabM` (this module's specialization).
+    #[slot]
+    fn log_info_term(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00Lean_Elab_Tactic_DiscrTreeKey_evalDiscrTreeKeyCmd_spec__1"(msg, m..6);
+}
+
+/// `evalDiscrTreeKeyCmd` / `evalDiscrTreeSimpKeyCmd`: `#discr_tree_key t` and
+/// `#discr_tree_simp_key t`, the key of `t`'s type logged as a pattern.
+fn eval_key_cmd(
+    c: &mut lean_types::monad::CommandM<'_>,
+    stx: &Syntax,
+    kind: &'static LeanStatic<Name>,
+    simp: bool,
+) -> MetaResult<()> {
+    let stx = stx.clone();
+    crate::elab::deriving::util::cmd::lift_term(c, move |t| {
+        if !syntax::is_node_of(&stx, kind.get(), 2) {
+            return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+        }
+        let ty = get_type(t, &syntax::arg(&stx, 1))?;
+        let keys = mk_key(t.inner_mut(), &ty, simp)?;
+        let msg = lean_calls::lean::meta::discr_tree::basic::keys_as_pattern(
+            t.inner_mut().inner_mut(),
+            keys,
+        )?;
+        log_info_term(t, msg)?;
+        Ok(crate::elab::deriving::util::cmd::unit())
+    })
+    .map(drop)
+}
+
+/// `evalDiscrTreeKeyCmd`.
+pub fn eval_discr_tree_key_cmd(
+    c: &mut lean_types::monad::CommandM<'_>,
+    stx: &Syntax,
+) -> MetaResult<()> {
+    eval_key_cmd(c, stx, &KIND_KEY_CMD, false)
+}
+
+/// `evalDiscrTreeSimpKeyCmd`.
+pub fn eval_discr_tree_simp_key_cmd(
+    c: &mut lean_types::monad::CommandM<'_>,
+    stx: &Syntax,
+) -> MetaResult<()> {
+    eval_key_cmd(c, stx, &KIND_SIMP_KEY_CMD, true)
+}
+
+static KIND_KEY_CMD: LeanStatic<Name> = LeanStatic::new();
+static KIND_SIMP_KEY_CMD: LeanStatic<Name> = LeanStatic::new();
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND_KEY_CMD.set(crate::elab::deriving::dotted(&[
+        "Lean",
+        "Parser",
+        "discrTreeKeyCmd",
+    ]));
+    KIND_SIMP_KEY_CMD.set(crate::elab::deriving::dotted(&[
+        "Lean",
+        "Parser",
+        "discrTreeSimpKeyCmd",
+    ]));
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn eval_discr_tree_key_cmd(
+        c: &mut lean_types::monad::CommandM<'_>,
+        stx: Syntax,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::eval_discr_tree_key_cmd(c, &stx)
+    }
+
+    pub fn eval_discr_tree_simp_key_cmd(
+        c: &mut lean_types::monad::CommandM<'_>,
+        stx: Syntax,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::eval_discr_tree_simp_key_cmd(c, &stx)
+    }
 
     pub fn mk_key(m: &mut MetaM<'_>, e: Expr, simp: bool) -> MetaResult<LArray<Key>> {
         crate::init_ports();
