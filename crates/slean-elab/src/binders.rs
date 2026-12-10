@@ -1406,3 +1406,70 @@ pub fn check_match_alt_pattern_counts(
     }
     Ok(())
 }
+
+/// `expandWhereDecls whereDecls body`: `body where decls` is `let rec decls,*; body` (just
+/// `body` without declarations).
+pub fn expand_where_decls(
+    where_decls: Syntax,
+    body: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    use crate::quot::{arg, args, is_none, is_of_kind, matches_null, name};
+    let term = |k: &str| name(&["Lean", "Parser", "Term", k]);
+    let m = MacroM::new(ctx, st);
+    let r: MResult<Syntax> = (|| {
+        if !is_of_kind(&where_decls, &term("whereDecls")) {
+            return m.throw_unsupported();
+        }
+        // `$[$_:whereFinally]?`
+        let fin = arg(&where_decls, 2);
+        let finally_ok = is_none(&fin)
+            || (matches_null(&fin, 1) && is_of_kind(&arg(&fin, 0), &term("whereFinally")));
+        let decls_stx = arg(&where_decls, 1);
+        if matches_null(&decls_stx, 0) && finally_ok {
+            return Ok(body);
+        }
+        let decls: Vec<Syntax> = args(&decls_stx).into_iter().step_by(2).collect();
+        if !decls.iter().all(|d| is_of_kind(d, &term("letRecDecl"))) || !finally_ok {
+            return m.throw_unsupported();
+        }
+        let q = m.quot();
+        // `Syntax.SepArray.ofElems ","`: separators without source information.
+        let mut sep = Vec::with_capacity(decls.len() * 2);
+        for (i, d) in decls.into_iter().enumerate() {
+            if i > 0 {
+                use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _};
+                sep.push(Syntax::atom(SourceInfo::none(), LString::new(",")));
+            }
+            sep.push(d);
+        }
+        let let_rec = q.node(name(&["group"]), vec![q.atom("let"), q.atom("rec")]);
+        let decls = q.node(term("letRecDecls"), vec![q.null(sep)]);
+        Ok(q.node(term("letrec"), vec![let_rec, decls, q.atom(";"), body]))
+    })();
+    m.finish(r)
+}
+
+/// `expandWhereDeclsOpt whereDeclsOpt body`: `expandWhereDecls` of the optional `where`.
+pub fn expand_where_decls_opt(
+    where_decls_opt: &Syntax,
+    body: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use lean_types::init::prelude::ResultApi as _;
+    if crate::quot::is_none(where_decls_opt) {
+        return lean_types::init::prelude::Result::ok(body, st);
+    }
+    expand_where_decls(crate::quot::arg(where_decls_opt, 0), body, ctx, st)
+}
