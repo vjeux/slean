@@ -44,6 +44,7 @@ pub mod nat_inst_testers;
 pub mod native;
 pub mod offset;
 pub mod p_prod_n;
+pub mod prod_n;
 pub mod rec_ext;
 pub mod recursor_info;
 pub mod reduce;

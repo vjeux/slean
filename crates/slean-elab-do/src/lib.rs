@@ -1,0 +1,21 @@
+//! Lean's `do`-notation elaborator (`src/Lean/Elab/Do`, `src/Lean/Elab/BuiltinDo`), ported to
+//! safe Rust over lean-types (PORT-DESIGN.md, SAFETY.md tier 3; owner: elab-do). One Rust file
+//! per Lean file, one function per definition, same names and order. Ported declarations are
+//! listed in `ports.txt`; `cargo xtask abi-gen --exports` generates their C entries in
+//! `gen/exports.rs`.
+
+#![forbid(unsafe_code)]
+
+pub mod dm;
+pub mod do_ {
+    pub mod basic;
+    pub mod control;
+}
+
+#[path = "gen/exports.rs"]
+pub mod exports;
+
+/// Every port's exported symbols, referenced from the binary so the linker keeps them.
+pub fn entry_points() -> Vec<*const ()> {
+    exports::entry_points()
+}

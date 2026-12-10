@@ -43,6 +43,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(meta_entry_points());
     std::hint::black_box(kernel_entry_points());
     std::hint::black_box(legacy_entry_points());
+    std::hint::black_box(do_entry_points());
     std::hint::black_box(parser_entry_points());
     std::hint::black_box(tactic_entry_points());
     std::hint::black_box(simp_entry_points());
@@ -129,6 +130,12 @@ pub fn kernel_entry_points() -> Vec<*const ()> {
     v.extend(slean_grind_elab::entry_points());
     v.extend(slean_sym::entry_points());
     v
+}
+
+/// The elab-do track's ports of the `do` elaborator (slean-elab-do: `Lean.Elab.Do.*`,
+/// `Lean.Elab.BuiltinDo.*`). A reference from code the binary runs keeps them in the link.
+pub fn do_entry_points() -> Vec<*const ()> {
+    slean_elab_do::entry_points()
 }
 
 /// The first attempt's module ports (slean-elab's `legacy`) and slean-lean-core's, referenced so
