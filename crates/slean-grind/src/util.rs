@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Util.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0), part one: the goal transformations grind's preprocessing applies,
 //! the `MatchCond`/`ite`/binary-operator recognizers, `eraseIrrelevantMData`,
-//! `replacePreMatchCond` and the `reducePreMatchCond` dsimproc. `instantiateGoalMVars`,
-//! `abstractMVars` and `addPreMatchCondSimproc` stay Lean's.
+//! `replacePreMatchCond` and the `reducePreMatchCond` dsimproc, and (tactic-meta track)
+//! `instantiateGoalMVars` and `abstractMVars`, and `addPreMatchCondSimproc`.
 //!
 //! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
 //! lean-calls; entries from export!.
@@ -402,4 +402,73 @@ pub fn add_pre_match_cond_simproc(
             lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
         });
     lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, n, false)
+}
+
+/// `mvarId.instantiateGoalMVars` (tactic-meta track): the goal with the metavariables of its
+/// target and hypotheses instantiated, as a fresh synthetic-opaque goal.
+pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
+    let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, mvar_id.clone())?;
+    let lctx = lean_calls::lean::meta::tactic::grind::util::instantiate_lctx_mvars_at_instantiate_goal_mvars(
+        m,
+        decl.lctx().clone(),
+    )?;
+    let ty = m.instantiate_mvars(decl.r#type().clone());
+    let mvar_new = lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+        m,
+        lctx,
+        decl.local_instances().clone(),
+        ty,
+        2, // `.syntheticOpaque`
+        decl.user_name().clone(),
+        Nat::small(0),
+    )?;
+    assign(m, &mvar_id, mvar_new.clone());
+    Ok(new_mvar_id(&mvar_new))
+}
+
+/// `mvarId.abstractMVars` (tactic-meta track): the goal with the metavariables of its target
+/// abstracted as universally quantified variables.
+pub fn mvar_id_abstract_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
+    use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
+    check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
+    let ty = get_type(m, mvar_id.clone())?;
+    let ty = m.instantiate_mvars(ty);
+    if !ty.has_expr_mvar() {
+        return Ok(mvar_id);
+    }
+    let id = mvar_id.clone();
+    m.with_mvar_context(&id, |m| {
+        let r = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m, ty, false)?;
+        let ty_new = slean_meta::imports::lambda_telescope_imp(
+            m,
+            r.expr().clone(),
+            true,
+            false,
+            true,
+            false,
+            None,
+            false,
+            |m, xs, body| {
+                lean_calls::lean::meta::basic::mk_forall_f_vars(
+                    m,
+                    &lean_obj::LArray::from_vec(xs.to_vec()),
+                    body,
+                    false,
+                    true,
+                    true,
+                    1, // `.implicit`
+                )
+            },
+        )?;
+        let tag = get_tag(m, mvar_id.clone())?;
+        let mvar_new = mk_fresh_expr_synthetic_opaque_m_var(m, ty_new, tag)?;
+        let val = r
+            .mvars()
+            .iter()
+            .fold(mvar_new.clone(), |f, a| Expr::app(f, a.clone()));
+        assign(m, &mvar_id, val);
+        Ok(new_mvar_id(&mvar_new))
+    })
 }

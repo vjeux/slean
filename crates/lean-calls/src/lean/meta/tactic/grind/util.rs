@@ -72,3 +72,8 @@ lean_obj::import! {
     #[slot]
     pub fn unfold_reducible(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<lean_types::lean::expr::MVarId, lean_types::lean::exception::Exception> = "l_Lean_MVarId_unfoldReducible"(mvar_id0, m..4);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.instantiateLCtxMVars._at_.Lean.MVarId.instantiateGoalMVars.spec_0` (calls-aux.txt)
+    pub fn instantiate_lctx_mvars_at_instantiate_goal_mvars(m: &mut lean_types::monad::MetaM<'_>, lctx: lean_types::lean::local_context::LocalContext) -> core::result::Result<lean_types::lean::local_context::LocalContext, lean_types::lean::exception::Exception> = "l_Lean_instantiateLCtxMVars___at___00Lean_MVarId_instantiateGoalMVars_spec__0"(lctx, m..4);
+}
