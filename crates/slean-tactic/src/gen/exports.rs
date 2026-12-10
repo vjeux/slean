@@ -2195,38 +2195,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_meta_tactic_clear = "Lean.Meta.Tactic.Clear";
-    initializers runtime_initialize_Lean_Meta_Tactic_Clear, meta_initialize_Lean_Meta_Tactic_Clear, initialize_Lean_Meta_Tactic_Clear;
-    imports [
-        Lean_Meta_Tactic_Util: runtime_initialize_Lean_Meta_Tactic_Util, initialize_Lean_Meta_Tactic_Util;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Util, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
-    forward [
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    port "Lean.MVarId.clear" = crate::meta::tactic::clear::exports::clear {
-        fn l_Lean_MVarId_clear(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_MVarId_clear___boxed;
-    }
-    port "Lean.MVarId.tryClear" = crate::meta::tactic::clear::exports::try_clear {
-        fn l_Lean_MVarId_tryClear(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_MVarId_tryClear___boxed;
-    }
-    port "Lean.MVarId.tryClearMany" = crate::meta::tactic::clear::exports::try_clear_many {
-        fn l_Lean_MVarId_tryClearMany(x0: lean_types::lean::expr::MVarId, x1: &lean_obj::LArray<lean_types::lean::expr::FVarId>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_MVarId_tryClearMany___boxed;
-    }
-    port "Lean.MVarId.tryClearMany'" = crate::meta::tactic::clear::exports::try_clear_many_prime {
-        fn l_Lean_MVarId_tryClearMany_x27(x0: lean_types::lean::expr::MVarId, x1: lean_obj::LArray<lean_types::lean::expr::FVarId>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::lean::expr::MVarId, lean_obj::LArray<lean_types::lean::expr::FVarId>> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_MVarId_tryClearMany_x27___boxed;
-    }
-}
-
-lean_obj::export! {
     module lean_meta_tactic_congr = "Lean.Meta.Tactic.Congr";
     initializers runtime_initialize_Lean_Meta_Tactic_Congr, meta_initialize_Lean_Meta_Tactic_Congr, initialize_Lean_Meta_Tactic_Congr;
     imports [
@@ -3780,5 +3748,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_tactic_basic, lean_elab_tactic_builtintactic, lean_elab_tactic_change, lean_elab_tactic_congr, lean_elab_tactic_conv_basic, lean_elab_tactic_conv_change, lean_elab_tactic_conv_congr, lean_elab_tactic_conv_delta, lean_elab_tactic_conv_lets, lean_elab_tactic_conv_pattern, lean_elab_tactic_conv_rewrite, lean_elab_tactic_conv_simp, lean_elab_tactic_conv_unfold, lean_elab_tactic_decide, lean_elab_tactic_delta, lean_elab_tactic_elabterm, lean_elab_tactic_exposenames, lean_elab_tactic_ext, lean_elab_tactic_falseorbycontra, lean_elab_tactic_generalize, lean_elab_tactic_guard, lean_elab_tactic_induction, lean_elab_tactic_injection, lean_elab_tactic_lets, lean_elab_tactic_librarysearch, lean_elab_tactic_location, lean_elab_tactic_monotonicity, lean_elab_tactic_normcast, lean_elab_tactic_rcases, lean_elab_tactic_repeat, lean_elab_tactic_rewrite, lean_elab_tactic_rfl, lean_elab_tactic_show, lean_elab_tactic_solvebyelim, lean_elab_tactic_split, lean_elab_tactic_symm, lean_elab_tactic_unfold, lean_meta_tactic_ac_main, lean_meta_tactic_acyclic, lean_meta_tactic_apply, lean_meta_tactic_assert, lean_meta_tactic_assumption, lean_meta_tactic_backtrack, lean_meta_tactic_cases, lean_meta_tactic_casesonstucklhs, lean_meta_tactic_cleanup, lean_meta_tactic_clear, lean_meta_tactic_congr, lean_meta_tactic_constructor, lean_meta_tactic_contradiction, lean_meta_tactic_delta, lean_meta_tactic_eliminfo, lean_meta_tactic_exposenames, lean_meta_tactic_fvarsubst, lean_meta_tactic_funindcollect, lean_meta_tactic_funindinfo, lean_meta_tactic_generalize, lean_meta_tactic_induction, lean_meta_tactic_injection, lean_meta_tactic_intro, lean_meta_tactic_lets, lean_meta_tactic_librarysearch, lean_meta_tactic_normcast, lean_meta_tactic_refl, lean_meta_tactic_rename, lean_meta_tactic_repeat, lean_meta_tactic_replace, lean_meta_tactic_revert, lean_meta_tactic_rewrite, lean_meta_tactic_rewrites, lean_meta_tactic_rfl, lean_meta_tactic_solvebyelim, lean_meta_tactic_split, lean_meta_tactic_splitif, lean_meta_tactic_subst, lean_meta_tactic_symm, lean_meta_tactic_unfold, lean_meta_tactic_unifyeq, lean_meta_tactic_util];
+    entry_points [lean_elab_tactic_basic, lean_elab_tactic_builtintactic, lean_elab_tactic_change, lean_elab_tactic_congr, lean_elab_tactic_conv_basic, lean_elab_tactic_conv_change, lean_elab_tactic_conv_congr, lean_elab_tactic_conv_delta, lean_elab_tactic_conv_lets, lean_elab_tactic_conv_pattern, lean_elab_tactic_conv_rewrite, lean_elab_tactic_conv_simp, lean_elab_tactic_conv_unfold, lean_elab_tactic_decide, lean_elab_tactic_delta, lean_elab_tactic_elabterm, lean_elab_tactic_exposenames, lean_elab_tactic_ext, lean_elab_tactic_falseorbycontra, lean_elab_tactic_generalize, lean_elab_tactic_guard, lean_elab_tactic_induction, lean_elab_tactic_injection, lean_elab_tactic_lets, lean_elab_tactic_librarysearch, lean_elab_tactic_location, lean_elab_tactic_monotonicity, lean_elab_tactic_normcast, lean_elab_tactic_rcases, lean_elab_tactic_repeat, lean_elab_tactic_rewrite, lean_elab_tactic_rfl, lean_elab_tactic_show, lean_elab_tactic_solvebyelim, lean_elab_tactic_split, lean_elab_tactic_symm, lean_elab_tactic_unfold, lean_meta_tactic_ac_main, lean_meta_tactic_acyclic, lean_meta_tactic_apply, lean_meta_tactic_assert, lean_meta_tactic_assumption, lean_meta_tactic_backtrack, lean_meta_tactic_cases, lean_meta_tactic_casesonstucklhs, lean_meta_tactic_cleanup, lean_meta_tactic_congr, lean_meta_tactic_constructor, lean_meta_tactic_contradiction, lean_meta_tactic_delta, lean_meta_tactic_eliminfo, lean_meta_tactic_exposenames, lean_meta_tactic_fvarsubst, lean_meta_tactic_funindcollect, lean_meta_tactic_funindinfo, lean_meta_tactic_generalize, lean_meta_tactic_induction, lean_meta_tactic_injection, lean_meta_tactic_intro, lean_meta_tactic_lets, lean_meta_tactic_librarysearch, lean_meta_tactic_normcast, lean_meta_tactic_refl, lean_meta_tactic_rename, lean_meta_tactic_repeat, lean_meta_tactic_replace, lean_meta_tactic_revert, lean_meta_tactic_rewrite, lean_meta_tactic_rewrites, lean_meta_tactic_rfl, lean_meta_tactic_solvebyelim, lean_meta_tactic_split, lean_meta_tactic_splitif, lean_meta_tactic_subst, lean_meta_tactic_symm, lean_meta_tactic_unfold, lean_meta_tactic_unifyeq, lean_meta_tactic_util];
 }
