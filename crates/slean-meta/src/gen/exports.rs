@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7e09642c1c969efb
+//! ports.txt fingerprint: 1b9ff8643549c606
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5302,6 +5302,11 @@ lean_obj::export! {
     port "_private.Lean.Meta.Basic.0.Lean.Meta.lambdaMetaTelescope.process" = crate::meta_telescope::exports::lambda_meta_telescope_process {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaMetaTelescope_process(x0: &lean_types::Option<lean_obj::Nat>, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, x3: &lean_obj::Nat, x4: &lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaMetaTelescope_process___boxed;
+    }
+    port "Lean.Meta.throwIsDefEqStuck" = crate::basic_misc::exports::throw_is_def_eq_stuck_obj {
+        fn l_Lean_Meta_throwIsDefEqStuck(x0: _ O, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_throwIsDefEqStuck___boxed;
+        red_arg l_Lean_Meta_throwIsDefEqStuck___redArg(void) boxed l_Lean_Meta_throwIsDefEqStuck___redArg___boxed;
     }
 }
 

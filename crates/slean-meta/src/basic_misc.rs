@@ -285,8 +285,22 @@ fn to_lean_loption(
     }
 }
 
+/// `throwIsDefEqStuck`: `throw <| Exception.internal isDefEqStuckExceptionId` (no extra data).
+pub fn throw_is_def_eq_stuck<T>() -> MetaResult<T> {
+    use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
+    use lean_types::lean::exception::{Exception, ExceptionApi as _};
+    let id = lean_calls::lean::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
+        .get()
+        .clone();
+    Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())))
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn throw_is_def_eq_stuck_obj(_m: &mut MetaM<'_>) -> MetaResult<lean_obj::Obj> {
+        super::throw_is_def_eq_stuck()
+    }
 
     pub fn get_theorem_info(
         m: &mut MetaM<'_>,
