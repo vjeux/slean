@@ -245,7 +245,7 @@ pub fn mk_pprod_snd_m(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 }
 
 /// `PProdN.genMk mk xs` (`xs.pop.foldrM mk xs.back!`).
-fn gen_mk(
+pub fn gen_mk(
     m: &mut MetaM<'_>,
     mk: fn(&mut MetaM<'_>, &Expr, &Expr) -> R<Expr>,
     xs: &[Expr],

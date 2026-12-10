@@ -2249,6 +2249,33 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_simp_diagnostics = "Lean.Meta.Tactic.Simp.Diagnostics";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_Diagnostics, meta_initialize_Lean_Meta_Tactic_Simp_Diagnostics, initialize_Lean_Meta_Tactic_Simp_Diagnostics;
+    imports [
+        Lean_Meta_Diagnostics: runtime_initialize_Lean_Meta_Diagnostics, initialize_Lean_Meta_Diagnostics;
+        Lean_Meta_Tactic_Simp_Types: runtime_initialize_Lean_Meta_Tactic_Simp_Types, initialize_Lean_Meta_Tactic_Simp_Types;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Diagnostics, runtime_initialize_Lean_Meta_Tactic_Simp_Types] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Simp.reportDiag" = crate::diagnostics::exports::report_diag {
+        fn l_Lean_Meta_Simp_reportDiag(x0: lean_types::lean::meta::tactic::simp::types::Diagnostics, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Simp_reportDiag___boxed;
+    }
+    port "Lean.Meta.Simp.mkDiagMessages" = crate::diagnostics::exports::mk_diag_messages {
+        fn l_Lean_Meta_Simp_mkDiagMessages(x0: &lean_types::lean::meta::tactic::simp::types::Diagnostics, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::message::MessageData> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Simp_mkDiagMessages___boxed;
+    }
+    port "Lean.Meta.Simp.mkSimpDiagSummary" = crate::diagnostics::exports::mk_simp_diag_summary {
+        fn l_Lean_Meta_Simp_mkSimpDiagSummary(x0: &lean_obj::Obj, x1: &lean_types::Option<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::diagnostics::DiagSummary via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Simp_mkSimpDiagSummary___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_simp_main = "Lean.Meta.Tactic.Simp.Main";
     initializers runtime_initialize_Lean_Meta_Tactic_Simp_Main, meta_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
     imports [
@@ -3222,5 +3249,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_simp_arith_int_basic, lean_meta_tactic_simp_arith_int_simp, lean_meta_tactic_simp_arith_nat_basic, lean_meta_tactic_simp_arith_nat_simp, lean_meta_tactic_simp_arith_util, lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
+    entry_points [lean_meta_tactic_simp_arith_int_basic, lean_meta_tactic_simp_arith_int_simp, lean_meta_tactic_simp_arith_nat_basic, lean_meta_tactic_simp_arith_nat_simp, lean_meta_tactic_simp_arith_util, lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_diagnostics, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
 }

@@ -407,8 +407,8 @@ fn try_theorem_core_go(
                 indent_expr(&rhs)
             )
         })?;
-        let rhs = if lc::meta::binder_name_hint::has_binder_name_hint(ty) {
-            lc::meta::binder_name_hint::resolve_binder_name_hint(m.meta_m().inner_mut(), rhs)?
+        let rhs = if slean_meta::binder_name_hint::has_binder_name_hint(ty) {
+            slean_meta::binder_name_hint::resolve_binder_name_hint(m.meta_m().inner_mut(), &rhs)?
         } else {
             rhs
         };

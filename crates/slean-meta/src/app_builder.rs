@@ -717,7 +717,7 @@ fn mk_app_m_args(m: &mut MetaM<'_>, f: Expr, f_type: Expr, xs: &[Expr]) -> MetaR
 }
 
 /// `toMessageData (xs : Array Expr)`: a list `[a, b]`.
-fn msg_exprs(es: &[Expr]) -> MessageData {
+pub fn msg_exprs(es: &[Expr]) -> MessageData {
     let mut l = List::nil();
     for e in es.iter().rev() {
         l = List::cons(of_expr(e), l);

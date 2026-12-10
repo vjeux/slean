@@ -1,13 +1,22 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/FunInfo.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on SAFETY.md's safe API: `getFunInfo`/`getFunInfoNArgs` answer from the `MetaM` cache
 //! (`checkFunInfoCache`'s lookup) in Rust; a miss runs the compiled `getFunInfoAux`, which computes
-//! the information (through `realizeValue` for constants) and caches it.
+//! the information (through `realizeValue` for constants) and caches it. The ported entries
+//! (`exports`) run the analysis itself in Rust (`compute`), as the continuation of Lean's compiled
+//! `checkFunInfoCache`.
+
+#![forbid(unsafe_code)]
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
 use lean_calls::lean as lc;
 use lean_containers::PersistentHashMapExt as _;
-use lean_obj::Nat;
+use lean_obj::{LArray, Nat, Value};
+use lean_types::init::meta_types::TransparencyMode;
+use lean_types::lean::meta::basic::{ParamInfo, ParamInfoApi as _};
+use slean_leanobj::fx::FxHashSet;
+
+type R<T> = MetaResult<T>;
 use lean_types::lean::meta::basic::{
     CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, FunInfo, FunInfoApi as _, InfoCacheKey,
     InfoCacheKeyApi as _, StateApi as _,
@@ -24,7 +33,250 @@ pub fn get_fun_info_aux(m: &mut MetaM<'_>, f: &Expr, max_args: Option<Nat>) -> M
     if let Some(info) = m.with_state(|s| s.cache().fun_info().find(&key).cloned()) {
         return Ok(info);
     }
-    lc::meta::fun_info::get_fun_info_aux(m, f.clone(), lean_types::Option::from_option(max_args))
+    get_fun_info_aux_ported(m, f, max_args)
+}
+
+slean_core::static_name! {
+    N_DECIDABLE = "Decidable";
+}
+
+/// `collectDeps fvars e`: the positions in `fvars` of the free variables of `e`, ascending.
+fn collect_deps(fvars: &[Expr], e: &Expr) -> Vec<usize> {
+    fn visit(fvars: &[Expr], e: &Expr, deps: &mut Vec<usize>) {
+        match e.view() {
+            ExprView::App { r#fn, arg } => {
+                if e.has_fvar() {
+                    visit(fvars, r#fn, deps);
+                    visit(fvars, arg, deps);
+                }
+            }
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                if e.has_fvar() {
+                    visit(fvars, binder_type, deps);
+                    visit(fvars, body, deps);
+                }
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                if e.has_fvar() {
+                    visit(fvars, r#type, deps);
+                    visit(fvars, value, deps);
+                    visit(fvars, body, deps);
+                }
+            }
+            ExprView::Proj { r#struct, .. } => visit(fvars, r#struct, deps),
+            ExprView::Mdata { expr, .. } => visit(fvars, expr, deps),
+            ExprView::Fvar { .. } => {
+                if let Some(i) = fvars.iter().position(|x| x == e) {
+                    if !deps.contains(&i) {
+                        deps.push(i);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut deps = Vec::new();
+    visit(fvars, e, &mut deps);
+    deps.sort_unstable();
+    deps
+}
+
+struct PInfo {
+    binder_info: BinderInfo,
+    has_fwd_deps: bool,
+    back_deps: Vec<usize>,
+    is_prop: bool,
+    is_dec_inst: bool,
+    is_instance: bool,
+    higher_order_out_param: bool,
+    depends_on_higher_order_out_param: bool,
+}
+
+/// `updateHasFwdDeps pinfo backDeps`.
+fn update_has_fwd_deps(pinfo: &mut [PInfo], back_deps: &[usize]) {
+    if back_deps.is_empty() {
+        return;
+    }
+    for (i, info) in pinfo.iter_mut().enumerate() {
+        if !info.has_fwd_deps && back_deps.contains(&i) {
+            info.has_fwd_deps = true;
+        }
+    }
+}
+
+/// `(e.find? fun e => e.isFVar && set.contains e.fvarId!).isSome`.
+fn mentions_fvar_in(e: &Expr, set: &FxHashSet<usize>, ids: &[Expr]) -> bool {
+    let mut seen: FxHashSet<usize> = FxHashSet::default();
+    let mut todo = vec![e.clone()];
+    while let Some(s) = todo.pop() {
+        if !seen.insert(s.as_obj().addr()) {
+            continue;
+        }
+        match s.view() {
+            ExprView::Fvar { .. } => {
+                if ids.iter().any(|x| *x == s) {
+                    return true;
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                todo.push(arg.clone());
+                todo.push(r#fn.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                todo.push(body.clone());
+                todo.push(binder_type.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                todo.push(body.clone());
+                todo.push(value.clone());
+                todo.push(r#type.clone());
+            }
+            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
+            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
+            _ => {}
+        }
+    }
+    let _ = set;
+    false
+}
+
+/// The analysis `getFunInfoAux` caches.
+fn compute(m: &mut MetaM<'_>, f: &Expr, max_args: Option<usize>) -> R<FunInfo> {
+    let fn_type = m.infer_type(f.clone())?;
+    let body = |m: &mut MetaM<'_>| {
+        m.forall_telescope_reducing_aux(fn_type, max_args, false, false, |m, fvars, ty| {
+            let mut param_info: Vec<PInfo> = Vec::with_capacity(fvars.len());
+            // `higherOrderOutParams`, as the free variables themselves.
+            let mut hoop: Vec<Expr> = Vec::new();
+            for fvar in fvars {
+                let decl = m.get_fvar_local_decl(fvar)?;
+                let decl_type = lc::local_context::r_type(&decl);
+                let binder_info = BinderInfo::from_repr(lc::local_context::binder_info(&decl));
+                let back_deps = collect_deps(fvars, &decl_type);
+                let depends = !hoop.is_empty() && mentions_fvar_in(&decl_type, &FxHashSet::default(), &hoop);
+                let class_name = m.is_class(decl_type.clone())?;
+                let is_instance = class_name.is_some() && binder_info != BinderInfo::Default;
+                update_has_fwd_deps(&mut param_info, &back_deps);
+                let is_prop = crate::infer_type::is_prop(m, &decl_type)?;
+                let is_dec_inst = m.forall_telescope_reducing(decl_type.clone(), false, true, |_, _, t| {
+                    Ok(matches!(t.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == N_DECIDABLE.get()))
+                })?;
+                param_info.push(PInfo {
+                    binder_info,
+                    has_fwd_deps: false,
+                    back_deps,
+                    is_prop,
+                    is_dec_inst,
+                    is_instance,
+                    higher_order_out_param: false,
+                    depends_on_higher_order_out_param: depends,
+                });
+                if is_instance {
+                    let class_name = class_name.expect("an instance has a class");
+                    if let Some(positions) = lc::class::get_out_param_positions_q(m.env(), &class_name).get() {
+                        if !positions.is_empty() {
+                            let args = decl_type.get_app_args();
+                            for (i, arg) in args.iter().enumerate() {
+                                if positions.iter().any(|p| p.to_u64() == Some(i as u64)) {
+                                    if let Some(idx) = fvars.iter().position(|x| x == arg) {
+                                        let t = m.infer_type(arg.clone())?;
+                                        if m.whnf(t)?.is_forall() {
+                                            if let Some(info) = param_info.get_mut(idx) {
+                                                info.higher_order_out_param = true;
+                                            }
+                                            if !hoop.contains(arg) {
+                                                hoop.push(arg.clone());
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let result_deps = collect_deps(fvars, &ty);
+            update_has_fwd_deps(&mut param_info, &result_deps);
+            let pis: Vec<ParamInfo> = param_info
+                .into_iter()
+                .map(|p| {
+                    ParamInfo::mk(
+                        p.binder_info,
+                        p.has_fwd_deps,
+                        LArray::from_vec(p.back_deps.into_iter().map(Nat::small).collect()),
+                        p.is_prop,
+                        p.is_dec_inst,
+                        p.is_instance,
+                        p.higher_order_out_param,
+                        p.depends_on_higher_order_out_param,
+                    )
+                })
+                .collect();
+            Ok(FunInfo::mk(
+                LArray::from_vec(pis),
+                LArray::from_vec(result_deps.into_iter().map(Nat::small).collect()),
+            ))
+        })
+    };
+    // `withAtLeastTransparency .default`.
+    if crate::imports::transparency_lt(m.transparency(), TransparencyMode::Default) {
+        m.with_transparency(TransparencyMode::Default, body)
+    } else {
+        body(m)
+    }
+}
+
+/// `getFunInfoAux fn maxArgs?` with the analysis in Rust: the cache lookup, then Lean's compiled
+/// `checkFunInfoCache` with `compute` as its continuation.
+pub fn get_fun_info_aux_ported(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    max_args: Option<Nat>,
+) -> MetaResult<FunInfo> {
+    use lean_obj::closure::Closure;
+    use lean_types::monad::MetaFamily;
+    let key = InfoCacheKey::mk(
+        m.context().keyed_config().key(),
+        f.clone(),
+        lean_types::Option::from_option(max_args.clone()),
+    );
+    if let Some(info) = m.with_state(|s| s.cache().fun_info().find(&key).cloned()) {
+        return Ok(info);
+    }
+    let ma = max_args
+        .as_ref()
+        .map(|n| n.to_u64().unwrap_or(u64::MAX) as usize);
+    let f2 = f.clone();
+    let k = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match compute(m, &f2, ma) {
+        Ok(v) => Ok(v.into_obj()),
+        Err(e) => Err(e.into_obj()),
+    });
+    lc::meta::fun_info::check_fun_info_cache(
+        m,
+        f.clone(),
+        lean_types::Option::from_option(max_args),
+        k.into_obj(),
+    )
 }
 
 /// `getFunInfo fn maxArgs?`.
@@ -55,5 +307,21 @@ pub mod exports {
     }
     pub fn get_fun_info_n_args(m: &mut MetaM<'_>, f: Expr, nargs: Nat) -> MetaResult<FunInfo> {
         super::get_fun_info_aux(m, &f, Some(nargs))
+    }
+    /// The ported `getFunInfo` (the analysis in Rust).
+    pub fn get_fun_info_ported(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        max_args: lean_types::Option<Nat>,
+    ) -> MetaResult<FunInfo> {
+        super::get_fun_info_aux_ported(m, &f, max_args.get().cloned())
+    }
+    /// The ported `getFunInfoNArgs` (the analysis in Rust).
+    pub fn get_fun_info_n_args_ported(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        nargs: Nat,
+    ) -> MetaResult<FunInfo> {
+        super::get_fun_info_aux_ported(m, &f, Some(nargs))
     }
 }

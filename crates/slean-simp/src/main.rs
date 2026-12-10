@@ -1023,7 +1023,7 @@ pub fn try_simp_congr_theorem_q(
                 slean_meta::meta_basic::mk_const_with_fresh_mvar_levels(m.meta_m(), &thm_name)?;
             let thm_type = m.meta_m().infer_type(thm.clone())?;
             let thm_has_binder_name_hint =
-                lc::meta::binder_name_hint::has_binder_name_hint(&thm_type);
+                slean_meta::binder_name_hint::has_binder_name_hint(&thm_type);
             let t = lc::meta::basic::forall_meta_telescope_reducing(
                 m.meta_m(),
                 thm_type,
@@ -1063,9 +1063,9 @@ pub fn try_simp_congr_theorem_q(
                 let h_type = m.meta_m().infer_type(h.clone())?;
                 let h_type = m.meta_m().instantiate_mvars(h_type);
                 let h_type = if thm_has_binder_name_hint {
-                    lc::meta::binder_name_hint::resolve_binder_name_hint(
+                    slean_meta::binder_name_hint::resolve_binder_name_hint(
                         m.meta_m().inner_mut(),
-                        h_type,
+                        &h_type,
                     )?
                 } else {
                     h_type

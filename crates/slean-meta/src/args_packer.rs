@@ -858,8 +858,7 @@ pub fn curry(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr) -> R<Expr> {
 pub mod exports {
     use super::*;
     use lean_types::Prod;
-
-    type Packer = LArray<LArray<Name>>;
+    use lean_types::lean::meta::args_packer::basic::ArgsPacker;
 
     fn v(a: &LArray<Expr>) -> Vec<Expr> {
         a.iter().cloned().collect()
@@ -870,15 +869,18 @@ pub mod exports {
     fn n(x: &Nat) -> usize {
         x.to_u64().unwrap_or(u64::MAX) as usize
     }
+    fn vn(p: &ArgsPacker) -> Vec<Vec<Name>> {
+        var_namess(p.var_namess())
+    }
 
     pub fn unary_pack_type(m: &mut MetaM<'_>, xs: LArray<Expr>) -> R<Expr> {
         unary::pack_type(m, &v(&xs))
     }
-    pub fn unary_pack(ty: Expr, args: LArray<Expr>) -> Expr {
-        unary::pack(&ty, &v(&args))
+    pub fn unary_pack(ty: &Expr, args: &LArray<Expr>) -> Expr {
+        unary::pack(ty, &v(args))
     }
-    pub fn unary_unpack(arity: Nat, e: Expr) -> lean_types::Option<LArray<Expr>> {
-        lean_types::Option::from_option(unary::unpack(n(&arity), &e).map(LArray::from_vec))
+    pub fn unary_unpack(arity: &Nat, e: Expr) -> lean_types::Option<LArray<Expr>> {
+        lean_types::Option::from_option(unary::unpack(n(arity), &e).map(LArray::from_vec))
     }
     pub fn unary_uncurry_type(m: &mut MetaM<'_>, var_names: LArray<Name>, ty: Expr) -> R<Expr> {
         unary::uncurry_type(m, &names(&var_names), &ty)
@@ -891,16 +893,16 @@ pub mod exports {
     }
     pub fn mutual_pack(
         m: &mut MetaM<'_>,
-        num_funcs: Nat,
+        num_funcs: &Nat,
         domain: Expr,
-        fidx: Nat,
+        fidx: &Nat,
         arg: Expr,
     ) -> R<Expr> {
-        mutual::pack(m, n(&num_funcs), &domain, n(&fidx), &arg)
+        mutual::pack(m, n(num_funcs), &domain, n(fidx), &arg)
     }
-    pub fn mutual_unpack(num_funcs: Nat, e: Expr) -> lean_types::Option<Prod<Nat, Expr>> {
+    pub fn mutual_unpack(num_funcs: &Nat, e: Expr) -> lean_types::Option<Prod<Nat, Expr>> {
         lean_types::Option::from_option(
-            mutual::unpack(n(&num_funcs), &e).map(|(i, e)| Prod::new(Nat::small(i), e)),
+            mutual::unpack(n(num_funcs), &e).map(|(i, e)| Prod::new(Nat::small(i), e)),
         )
     }
     pub fn mutual_mk_codomain(m: &mut MetaM<'_>, types: LArray<Expr>, x: Expr) -> R<Expr> {
@@ -925,48 +927,47 @@ pub mod exports {
     pub fn mutual_uncurry_nd(m: &mut MetaM<'_>, es: LArray<Expr>) -> R<Expr> {
         mutual::uncurry_nd(m, &v(&es))
     }
-    pub fn mutual_curry_type(m: &mut MetaM<'_>, k: Nat, ty: Expr) -> R<LArray<Expr>> {
-        Ok(LArray::from_vec(mutual::curry_type(m, n(&k), &ty)?))
+    pub fn mutual_curry_type(m: &mut MetaM<'_>, k: &Nat, ty: Expr) -> R<LArray<Expr>> {
+        Ok(LArray::from_vec(mutual::curry_type(m, n(k), &ty)?))
     }
     pub fn pack(
         m: &mut MetaM<'_>,
-        p: Packer,
+        p: &ArgsPacker,
         domain: Expr,
         fidx: Nat,
-        args: LArray<Expr>,
+        args: &LArray<Expr>,
     ) -> R<Expr> {
-        super::pack(m, &var_namess(&p), &domain, n(&fidx), &v(&args))
+        super::pack(m, &vn(p), &domain, n(&fidx), &v(args))
     }
-    pub fn unpack(p: Packer, e: Expr) -> lean_types::Option<Prod<Nat, LArray<Expr>>> {
+    pub fn unpack(p: &ArgsPacker, e: Expr) -> lean_types::Option<Prod<Nat, LArray<Expr>>> {
         lean_types::Option::from_option(
-            super::unpack(&var_namess(&p), &e)
-                .map(|(i, a)| Prod::new(Nat::small(i), LArray::from_vec(a))),
+            super::unpack(&vn(p), &e).map(|(i, a)| Prod::new(Nat::small(i), LArray::from_vec(a))),
         )
     }
-    pub fn uncurry_type(m: &mut MetaM<'_>, p: Packer, types: LArray<Expr>) -> R<Expr> {
-        super::uncurry_type(m, &var_namess(&p), &v(&types))
+    pub fn uncurry_type(m: &mut MetaM<'_>, p: &ArgsPacker, types: &LArray<Expr>) -> R<Expr> {
+        super::uncurry_type(m, &vn(p), &v(types))
     }
-    pub fn uncurry(m: &mut MetaM<'_>, p: Packer, es: LArray<Expr>) -> R<Expr> {
-        super::uncurry(m, &var_namess(&p), &v(&es))
+    pub fn uncurry(m: &mut MetaM<'_>, p: &ArgsPacker, es: &LArray<Expr>) -> R<Expr> {
+        super::uncurry(m, &vn(p), &v(es))
     }
     pub fn uncurry_with_type(
         m: &mut MetaM<'_>,
-        p: Packer,
+        p: &ArgsPacker,
         result_type: Expr,
-        es: LArray<Expr>,
+        es: &LArray<Expr>,
     ) -> R<Expr> {
-        super::uncurry_with_type(m, &var_namess(&p), &result_type, &v(&es))
+        super::uncurry_with_type(m, &vn(p), &result_type, &v(es))
     }
-    pub fn uncurry_nd(m: &mut MetaM<'_>, p: Packer, es: LArray<Expr>) -> R<Expr> {
-        super::uncurry_nd(m, &var_namess(&p), &v(&es))
+    pub fn uncurry_nd(m: &mut MetaM<'_>, p: &ArgsPacker, es: &LArray<Expr>) -> R<Expr> {
+        super::uncurry_nd(m, &vn(p), &v(es))
     }
-    pub fn curry_proj(m: &mut MetaM<'_>, p: Packer, e: Expr, i: Nat) -> R<Expr> {
-        super::curry_proj(m, &var_namess(&p), &e, n(&i))
+    pub fn curry_proj(m: &mut MetaM<'_>, p: &ArgsPacker, e: Expr, i: Nat) -> R<Expr> {
+        super::curry_proj(m, &vn(p), &e, n(&i))
     }
-    pub fn curry_type(m: &mut MetaM<'_>, p: Packer, t: Expr) -> R<LArray<Expr>> {
-        Ok(LArray::from_vec(super::curry_type(m, &var_namess(&p), &t)?))
+    pub fn curry_type(m: &mut MetaM<'_>, p: &ArgsPacker, t: Expr) -> R<LArray<Expr>> {
+        Ok(LArray::from_vec(super::curry_type(m, &vn(p), &t)?))
     }
-    pub fn curry(m: &mut MetaM<'_>, p: Packer, e: Expr) -> R<Expr> {
-        super::curry(m, &var_namess(&p), &e)
+    pub fn curry(m: &mut MetaM<'_>, p: &ArgsPacker, e: Expr) -> R<Expr> {
+        super::curry(m, &vn(p), &e)
     }
 }

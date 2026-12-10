@@ -246,11 +246,11 @@ pub mod exports {
         a.iter().cloned().collect()
     }
 
-    pub fn mk_has_not_bit(e: Expr, ns: LArray<Nat>) -> Expr {
-        super::mk_has_not_bit(&e, &nats(&ns))
+    pub fn mk_has_not_bit(e: Expr, ns: &LArray<Nat>) -> Expr {
+        super::mk_has_not_bit(&e, &nats(ns))
     }
-    pub fn mk_has_not_bit_proof(m: &mut MetaM<'_>, e: Expr, ns: LArray<Nat>) -> R<Expr> {
-        super::mk_has_not_bit_proof(m, &e, &nats(&ns))
+    pub fn mk_has_not_bit_proof(m: &mut MetaM<'_>, e: Expr, ns: &LArray<Nat>) -> R<Expr> {
+        super::mk_has_not_bit_proof(m, &e, &nats(ns))
     }
     pub fn is_has_not_bit_q(e: Expr) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::is_has_not_bit_q(&e))
@@ -260,12 +260,12 @@ pub mod exports {
             super::refutable_has_not_bit_q(m, &e)?,
         ))
     }
-    pub fn mk_nat_lookup_table(m: &mut MetaM<'_>, i: Expr, ty: Expr, es: LArray<Expr>) -> R<Expr> {
+    pub fn mk_nat_lookup_table(m: &mut MetaM<'_>, i: Expr, ty: Expr, es: &LArray<Expr>) -> R<Expr> {
         let es: Vec<Expr> = es.iter().cloned().collect();
         super::mk_nat_lookup_table(m, &i, &ty, &es)
     }
-    pub fn occurs_or_in_type(lctx: LocalContext, e: Expr, t: Expr) -> bool {
-        super::occurs_or_in_type(&lctx, &e, &t)
+    pub fn occurs_or_in_type(lctx: LocalContext, e: Expr, t: &Expr) -> bool {
+        super::occurs_or_in_type(&lctx, &e, t)
     }
     pub fn occurs_in_ctor_type_mask(
         m: &mut MetaM<'_>,
