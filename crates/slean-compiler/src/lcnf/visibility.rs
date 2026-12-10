@@ -1,0 +1,405 @@
+//! Port of `Lean.Compiler.LCNF.Visibility` (`src/Lean/Compiler/LCNF/Visibility.lean`, Copyright
+//! Lean FRO, Apache 2.0) on lean-obj's safe API: the module system's visibility inference for
+//! compiled declarations (`markDeclPublicRec`, the `inferVisibility` pass), the phase-distinction
+//! check `checkMeta`, and `checkTemplateVisibility`.
+
+use crate::lcnf::basic::alt_code;
+use crate::lcnf::compiler_m::CompilerTrace;
+use lean_obj::{LArray, LString, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::SignatureApi as _;
+use lean_types::lean::compiler::lcnf::basic::{
+    CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValueView, FunDeclApi as _,
+    LetDeclApi as _, LetValueView, Purity,
+};
+use lean_types::lean::environment::{
+    EffectiveImportApi as _, EnvironmentHeaderApi as _, LeanEnvironment,
+};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::setup::ImportApi as _;
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use slean_core::rt::core_m::CoreOps;
+
+type Res<T> = Result<T, Exception>;
+
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+lean_obj::import! {
+    fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment = "l_Lean_Compiler_LCNF_setDeclPublic";
+    fn is_decl_public(env: LeanEnvironment, decl_name: &Name) -> bool = "l_Lean_Compiler_LCNF_isDeclPublic";
+}
+
+/// `collectUsedDecls code`: the constants `code` references, in `NameSet` order.
+fn collect_used_decls(code: &Code) -> Vec<Name> {
+    fn go(code: &Code, s: &mut Vec<Name>) {
+        match code.view() {
+            CodeView::Let { decl, k } => {
+                match decl.value().view() {
+                    LetValueView::Const { decl_name, .. }
+                    | LetValueView::Fap {
+                        r#fn: decl_name, ..
+                    }
+                    | LetValueView::Pap {
+                        r#fn: decl_name, ..
+                    } => s.push(decl_name.clone()),
+                    _ => {}
+                }
+                go(k, s);
+            }
+            CodeView::Jp { decl, k } | CodeView::Fun { decl, k, .. } => {
+                go(k, s);
+                go(decl.value(), s);
+            }
+            CodeView::Cases { cases } => {
+                for alt in cases.alts().iter() {
+                    go(alt_code(alt), s);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut s = Vec::new();
+    go(code, &mut s);
+    s.sort_by(lean_containers::name::quick_cmp);
+    s.dedup_by(|a, b| lean_containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal);
+    s
+}
+
+fn decl_code(decl: &Decl) -> Option<Code> {
+    match decl.value().view() {
+        DeclValueView::Code { code } => Some(code.clone()),
+        _ => None,
+    }
+}
+
+/// `shouldExportBody decl`.
+fn should_export_body(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<bool> {
+    if lean_calls::lean::compiler::lcnf::basic::is_template_like(
+        m.inner_mut(),
+        pu as u8,
+        decl.clone(),
+    )? {
+        return Ok(true);
+    }
+    let Some(code) = decl_code(decl) else {
+        return Ok(false);
+    };
+    let env = lean_calls::lean::environment::set_exporting(m.inner().env().clone(), true);
+    let is_defn =
+        lean_calls::lean::environment::find_async_q(env, decl.to_signature().name().clone(), false)
+            .get()
+            .is_some_and(|c| c.kind() == lean_types::lean::environment::ConstantKind::Defn);
+    let small =
+        slean_core::rt::options::get_nat(m.inner().options(), &name(&["compiler", "small"]), 1);
+    Ok(is_defn && crate::lcnf::basic::size_le(pu, &code, &Nat::small(small)))
+}
+
+/// `markDeclPublicRec phase decl`.
+pub fn mark_decl_public_rec(m: &mut CompilerM<'_>, pu: Purity, phase: u8, decl: &Decl) -> Res<()> {
+    let dn = decl.to_signature().name().clone();
+    m.inner_mut()
+        .modify_env(|env| set_decl_public(env, dn.clone()));
+    if should_export_body(m, pu, decl)? {
+        let env = m.inner().env().clone();
+        if !lean_calls::lean::compiler::lcnf::phase_ext::is_decl_transparent(env, phase, &dn) {
+            let cls = name(&["Compiler", "inferVisibility"]);
+            slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls, || {
+                slean_core::m!(
+                    "Marking ",
+                    dn.clone(),
+                    " as transparent because it is opaque and its body looks relevant"
+                )
+            })?;
+            m.inner_mut().modify_env(|env| {
+                lean_calls::lean::compiler::lcnf::phase_ext::set_decl_transparent(
+                    env,
+                    phase,
+                    dn.clone(),
+                )
+            });
+        }
+        if let Some(code) = decl_code(decl) {
+            for r in collect_used_decls(&code) {
+                let found =
+                    lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_at_q(m, &r, phase)?;
+                if let Some(ref_decl) = found.get().cloned() {
+                    if !is_decl_public(m.inner().env().clone(), &r) {
+                        let cls = name(&["Compiler", "inferVisibility"]);
+                        slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls, || {
+                            slean_core::m!(
+                                "Marking ",
+                                r.clone(),
+                                " as opaque because it is used by transparent ",
+                                dn.clone()
+                            )
+                        })?;
+                        mark_decl_public_rec(m, pu, phase, &ref_decl)?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::of_const_name(n.clone(), false)
+}
+
+/// `env.header.modules[modIdx]?.any (!·.isExported)`.
+fn module_not_exported(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
+    let header = lean_calls::lean::environment::header(env);
+    let i = mod_idx.to_small();
+    i.and_then(|i| {
+        header
+            .modules()
+            .iter()
+            .nth(i)
+            .map(|imp| !imp.to_import().is_exported())
+    })
+    .unwrap_or(false)
+}
+
+/// `env.header.moduleNames[modIdx]!`.
+fn module_name(env: &LeanEnvironment, mod_idx: &Nat) -> Name {
+    let header = lean_calls::lean::environment::header(env);
+    mod_idx
+        .to_small()
+        .and_then(|i| header.module_names().iter().nth(i).cloned())
+        .unwrap_or_else(Name::anonymous)
+}
+
+fn throw<T>(m: &mut CompilerM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
+    crate::lcnf::compiler_m::throw_error(m, msg)
+}
+
+/// `checkMeta origDecl`.
+pub fn check_meta(m: &mut CompilerM<'_>, pu: Purity, orig_decl: &Decl) -> Res<()> {
+    let env = m.inner().env().clone();
+    let opts = m.inner().options().clone();
+    if !lean_calls::lean::environment::header(&env).is_module()
+        || slean_core::rt::options::get_bool(&opts, &name(&["compiler", "inLeanIR"]), false)
+        || !slean_core::rt::options::get_bool(&opts, &name(&["compiler", "checkMeta"]), true)
+    {
+        return Ok(());
+    }
+    // `IRPhases`: runtime, comptime, all.
+    let ir_phases = lean_calls::lean::compiler::meta_attr::get_ir_phases(
+        env,
+        orig_decl.to_signature().name().clone(),
+    );
+    if ir_phases == 2 {
+        return Ok(());
+    }
+    let is_public =
+        !lean_calls::lean::private_name::is_private_name(orig_decl.to_signature().name());
+    let mut visited: Vec<Name> = Vec::new();
+    check_meta_go(
+        m,
+        pu,
+        orig_decl,
+        ir_phases == 1,
+        is_public,
+        orig_decl,
+        &mut visited,
+    )
+}
+
+fn check_meta_go(
+    m: &mut CompilerM<'_>,
+    pu: Purity,
+    orig_decl: &Decl,
+    is_meta: bool,
+    is_public: bool,
+    decl: &Decl,
+    visited: &mut Vec<Name>,
+) -> Res<()> {
+    let Some(code) = decl_code(decl) else {
+        return Ok(());
+    };
+    let orig = orig_decl.to_signature().name().clone();
+    for r in collect_used_decls(&code) {
+        if visited.contains(&r) {
+            continue;
+        }
+        visited.push(r.clone());
+        let env = m.inner().env().clone();
+        if is_meta && is_public {
+            if let Some(mod_idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &r)
+                .get()
+                .cloned()
+            {
+                if lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), r.clone()) {
+                    if module_not_exported(&env, &mod_idx) {
+                        let msg = slean_core::m!(
+                            "Invalid public `meta` definition `",
+                            of_const_name(&orig),
+                            "`, `",
+                            of_const_name(&r),
+                            "` is not accessible here; consider adding `public import ",
+                            module_name(&env, &mod_idx),
+                            "`"
+                        );
+                        return throw(m, msg);
+                    }
+                } else if module_not_exported(&env, &mod_idx) {
+                    let msg = slean_core::m!(
+                        "Invalid public `meta` definition `",
+                        of_const_name(&orig),
+                        "`, `",
+                        of_const_name(&r),
+                        "` is not accessible here; consider adding `public meta import ",
+                        module_name(&env, &mod_idx),
+                        "`"
+                    );
+                    return throw(m, msg);
+                }
+            }
+        }
+        let opts = m.inner().options().clone();
+        let relaxed_check = slean_core::rt::options::get_bool(
+            &opts,
+            &name(&["compiler", "relaxedMetaCheck"]),
+            false,
+        ) && !lean_calls::lean::environment::is_imported_const(&env, &r);
+        let ir_phases =
+            lean_calls::lean::compiler::meta_attr::get_ir_phases(env.clone(), r.clone());
+        if !relaxed_check && ir_phases == 0 && is_meta {
+            if let Some(mod_idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &r)
+                .get()
+                .cloned()
+            {
+                let msg = slean_core::m!(
+                    "Invalid `meta` definition `",
+                    of_const_name(&orig),
+                    "`, `",
+                    of_const_name(&r),
+                    "` is not accessible here; consider adding `public meta import ",
+                    module_name(&env, &mod_idx),
+                    "`"
+                );
+                return throw(m, msg);
+            }
+            let msg = slean_core::m!(
+                "Invalid `meta` definition `",
+                of_const_name(&orig),
+                "`, `",
+                of_const_name(&r),
+                "` not marked `meta`"
+            );
+            return throw(m, msg);
+        }
+        if !relaxed_check && ir_phases == 1 && !is_meta {
+            if let Some(mod_idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &r)
+                .get()
+                .cloned()
+            {
+                if !lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), r.clone()) {
+                    let msg = slean_core::m!(
+                        "Invalid definition `",
+                        of_const_name(&orig),
+                        "`, may not access declaration `",
+                        of_const_name(&r),
+                        "` imported as `meta`; consider adding `import ",
+                        module_name(&env, &mod_idx),
+                        "`"
+                    );
+                    return throw(m, msg);
+                }
+            }
+            let msg = slean_core::m!(
+                "Invalid definition `",
+                of_const_name(&orig),
+                "`, may not access declaration `",
+                of_const_name(&r),
+                "` marked as `meta`"
+            );
+            return throw(m, msg);
+        }
+        if ir_phases == 2 || (is_public && lean_calls::lean::private_name::is_private_name(&r)) {
+            let found = lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_q(m, &r)?;
+            if let Some(sigma) = found.get().cloned() {
+                // `refDecl.castPurity! pu`.
+                let ref_decl = cast_purity(&sigma, pu);
+                check_meta_go(m, pu, orig_decl, is_meta, is_public, &ref_decl, visited)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `refDecl.castPurity! pu` for a `(pu : Purity) × Decl pu`.
+fn cast_purity(
+    sigma: &lean_types::init::core::Sigma<lean_types::Boxed<Purity>, lean_obj::Obj>,
+    pu: Purity,
+) -> Decl {
+    let d = <Decl as lean_obj::Value>::cast_ref(sigma.snd()).clone();
+    lean_calls::lean::compiler::lcnf::basic::cast_purity_bang(sigma.fst().get() as u8, &d, pu as u8)
+}
+
+/// `inferVisibility phase`'s `run decls`.
+pub fn infer_visibility_run(
+    m: &mut CompilerM<'_>,
+    phase: u8,
+    decls: LArray<Decl>,
+) -> Res<LArray<Decl>> {
+    let pu = if phase == 2 {
+        Purity::Impure
+    } else {
+        Purity::Pure
+    };
+    if lean_calls::lean::environment::header(&m.inner().env().clone()).is_module() {
+        for decl in decls.iter() {
+            let env = lean_calls::lean::environment::set_exporting(m.inner().env().clone(), true);
+            if lean_calls::lean::environment::contains(
+                env,
+                decl.to_signature().name().clone(),
+                true,
+            ) {
+                let cls = name(&["Compiler", "inferVisibility"]);
+                let dn = decl.to_signature().name().clone();
+                slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls, || {
+                    slean_core::m!(
+                        "Marking ",
+                        dn.clone(),
+                        " as opaque because it is a public def"
+                    )
+                })?;
+                mark_decl_public_rec(m, pu, phase, decl)?;
+            }
+        }
+    }
+    Ok(decls)
+}
+
+/// Port entries of `Lean.Compiler.LCNF.Visibility`.
+pub mod entries {
+    use super::*;
+
+    /// `markDeclPublicRec`.
+    pub fn mark_decl_public_rec(
+        m: &mut CompilerM<'_>,
+        pu: Purity,
+        phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+        decl: Decl,
+    ) -> Res<()> {
+        super::mark_decl_public_rec(m, pu, phase as u8, &decl)
+    }
+    /// `checkMeta`.
+    pub fn check_meta(m: &mut CompilerM<'_>, pu: Purity, orig_decl: Decl) -> Res<()> {
+        super::check_meta(m, pu, &orig_decl)
+    }
+    /// `inferVisibility`'s pass function.
+    pub fn infer_visibility_lam_0(
+        m: &mut CompilerM<'_>,
+        phase: u8,
+        decls: LArray<Decl>,
+    ) -> Res<LArray<Decl>> {
+        super::infer_visibility_run(m, phase, decls)
+    }
+}

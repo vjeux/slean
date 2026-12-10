@@ -176,7 +176,7 @@ pub mod entries {
         super::ensure_has_default(&alts)
     }
     /// `filterUnreachable`.
-    pub fn filter_unreachable(alts: LArray<Alt>) -> LArray<Alt> {
-        LArray::from_vec(super::filter_unreachable(&alts))
+    pub fn filter_unreachable(alts: &LArray<Alt>) -> LArray<Alt> {
+        LArray::from_vec(super::filter_unreachable(alts))
     }
 }

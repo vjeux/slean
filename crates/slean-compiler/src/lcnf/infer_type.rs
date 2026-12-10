@@ -876,7 +876,7 @@ pub mod entries {
         m: &mut CompilerM<'_>,
         pu: Purity,
         params: LArray<Param>,
-        ty: Expr,
+        ty: &Expr,
     ) -> Res<Expr> {
         if !pure(pu) {
             return Ok(impure_unimplemented(
@@ -884,7 +884,7 @@ pub mod entries {
                 295,
             ));
         }
-        super::mk_forall_params(m, &params, ty)
+        super::mk_forall_params(m, &params, ty.clone())
     }
     /// `mkAuxFunDeclAux` (private).
     pub fn mk_aux_fun_decl_aux(
@@ -895,7 +895,7 @@ pub mod entries {
         prefix_name: Name,
     ) -> Res<FunDecl> {
         let code_ty = code_infer_type(m, pu, code.clone())?;
-        let ty = mk_forall_params(m, pu, params.clone(), code_ty)?;
+        let ty = mk_forall_params(m, pu, params.clone(), &code_ty)?;
         let n = lean_calls::lean::compiler::lcnf::compiler_m::mk_fresh_binder_name(m, prefix_name)?;
         lean_calls::lean::compiler::lcnf::compiler_m::mk_fun_decl(m, pu as u8, n, ty, params, code)
     }
@@ -965,7 +965,7 @@ pub mod entries {
         super::infer_const_type(m, &decl_name, &us)
     }
     /// `InferType.Pure.inferLitValueType`.
-    pub fn infer_lit_value_type(v: LitValue) -> Expr {
-        super::infer_lit_value_type(&v)
+    pub fn infer_lit_value_type(v: &LitValue) -> Expr {
+        super::infer_lit_value_type(v)
     }
 }

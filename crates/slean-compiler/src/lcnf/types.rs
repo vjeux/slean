@@ -320,35 +320,35 @@ pub mod entries {
         super::is_prop_former_type_quick(e)
     }
     /// `joinTypes`.
-    pub fn join_types(a: &Expr, b: &Expr) -> Expr {
-        super::join_types(a, b)
+    pub fn join_types(a: Expr, b: Expr) -> Expr {
+        super::join_types(&a, &b)
     }
     /// `joinTypes?`.
-    pub fn join_types_q(a: &Expr, b: &Expr) -> lean_types::Option<Expr> {
-        match super::join_types_q(a, b) {
+    pub fn join_types_q(a: Expr, b: Expr) -> lean_types::Option<Expr> {
+        match super::join_types_q(&a, &b) {
             Some(e) => lean_types::Option::some(e),
             None => lean_types::Option::none(),
         }
     }
     /// `isTypeFormerType`.
-    pub fn is_type_former_type(e: &Expr) -> bool {
-        super::is_type_former_type(e)
+    pub fn is_type_former_type(e: Expr) -> bool {
+        super::is_type_former_type(&e)
     }
     /// `instantiateForall`.
     pub fn instantiate_forall(
         m: &mut CoreM<'_>,
         ty: Expr,
-        ps: lean_obj::LArray<Expr>,
+        ps: &lean_obj::LArray<Expr>,
     ) -> Result<Expr, Exception> {
         super::instantiate_forall(m, &ty, &ps.iter().cloned().collect::<Vec<_>>())
     }
     /// `isPredicateType`.
-    pub fn is_predicate_type(e: &Expr) -> bool {
-        super::is_predicate_type(e)
+    pub fn is_predicate_type(e: Expr) -> bool {
+        super::is_predicate_type(&e)
     }
     /// `maybeTypeFormerType`.
-    pub fn maybe_type_former_type(e: &Expr) -> bool {
-        super::maybe_type_former_type(e)
+    pub fn maybe_type_former_type(e: Expr) -> bool {
+        super::maybe_type_former_type(&e)
     }
     /// `isClass?`.
     pub fn is_class_q(m: &mut CoreM<'_>, ty: &Expr) -> Result<lean_types::Option<Name>, Exception> {
@@ -360,16 +360,16 @@ pub mod entries {
     /// `isArrowClass?`.
     pub fn is_arrow_class_q(
         m: &mut CoreM<'_>,
-        ty: &Expr,
+        ty: Expr,
     ) -> Result<lean_types::Option<Name>, Exception> {
-        Ok(match super::is_arrow_class_q(m, ty) {
+        Ok(match super::is_arrow_class_q(m, &ty) {
             Some(n) => lean_types::Option::some(n),
             None => lean_types::Option::none(),
         })
     }
     /// `getArrowArity`.
-    pub fn get_arrow_arity(e: &Expr) -> Nat {
-        super::get_arrow_arity(e)
+    pub fn get_arrow_arity(e: Expr) -> Nat {
+        super::get_arrow_arity(&e)
     }
     /// `isInductiveWithNoCtors`.
     pub fn is_inductive_with_no_ctors(m: &mut CoreM<'_>, ty: &Expr) -> Result<bool, Exception> {
