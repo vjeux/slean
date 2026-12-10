@@ -1356,3 +1356,4 @@ Lean.Elab.ConfigEval.runConfigElab = config_eval::basic::run_config_elab
 Lean.Elab.ConfigEval.EvalExpr.instOption = config_eval::instances::inst_option
 Lean.Elab.ConfigEval.EvalExpr.instList = config_eval::instances::inst_list
 # pending (batch off until the landing gate): Lean.Elab.wfRecursion = pre_definition::wf::main::wf_recursion
+Lean.Elab.wfRecursion = pre_definition::wf::main::wf_recursion
