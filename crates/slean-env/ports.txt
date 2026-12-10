@@ -372,6 +372,7 @@ Lean.compileDecls._lam_0 = core_m_ops::cd_lam_0 (via Lean.Core.CoreM)
 Lean.compileDecls._lam_1 = core_m_ops::cd_lam_1 (via Lean.Core.CoreM)
 Lean.compileDecls = core_m_ops::compile_decls
 Lean.Core.throwMaxHeartbeat = core_m_ops::throw_max_heartbeat
+Lean.ImportM.runCoreM = core_m_ops::import_m_run_core_m
 Lean.getBuiltinAttributeImpl = attributes::get_builtin_attribute_impl
 Lean.ensureAttrDeclIsPublic = attributes::ensure_attr_decl_is_public
 Lean.ensureAttrDeclIsMeta = attributes::ensure_attr_decl_is_meta
