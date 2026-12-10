@@ -1625,3 +1625,115 @@ lean_obj::import! {
 pub fn inst_to_json_file_change_type() -> lean_obj::Obj {
     inst_to_json_file_change_type_pap().into_obj()
 }
+
+// ### Instance constants closed over other values: built here too.
+
+/// `Array.toJson` at the element instance `inst`: `.arr (a.map toJson)`.
+fn array_to_json(inst: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    let f = lean_obj::closure::Closure::cast_ref(inst);
+    let a = LArray::<lean_obj::Obj>::from_obj(a);
+    Json::arr(LArray::from_vec(
+        a.iter()
+            .map(|x| Json::from_obj(f.apply1(x.clone())))
+            .collect(),
+    ))
+    .into_obj()
+}
+
+/// `Array.fromJson?` at the element instance `inst`: `mapM fromJson?` of an array, else
+/// ``expected JSON array, got '{j}'``.
+fn array_from_json(inst: &lean_obj::Obj, j: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::init::prelude::{Except, ExceptView};
+    use lean_types::lean::data::json::basic::{Json, JsonView};
+    let j = Json::from_obj(j);
+    let JsonView::Arr { elems } = j.view() else {
+        return err(format!("expected JSON array, got '{}'", show(&j)));
+    };
+    let f = lean_obj::closure::Closure::cast_ref(inst);
+    let mut out = Vec::with_capacity(elems.len());
+    for e in elems.iter() {
+        match Except::<LString, lean_obj::Obj>::from_obj(f.apply1(e.clone().into_obj())).view() {
+            ExceptView::Ok { a0 } => out.push(a0.clone()),
+            ExceptView::Error { a0 } => {
+                return Except::<LString, lean_obj::Obj>::error(a0.clone()).into_obj();
+            }
+            _ => unreachable!(),
+        }
+    }
+    ok(LArray::from_vec(out).into_obj())
+}
+
+fn closure1(f: impl Fn(lean_obj::Obj) -> lean_obj::Obj + 'static) -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_fn(1, move |a| f(a[0].clone())).into_obj()
+}
+
+/// `Lean.Lsp.instToJsonTextEditBatch`: `⟨@toJson (Array TextEdit) _⟩`.
+pub fn inst_to_json_text_edit_batch() -> lean_obj::Obj {
+    let inst = lean_calls::lean::data::lsp::basic::INST_TO_JSON_TEXT_EDIT
+        .get()
+        .clone()
+        .into_obj();
+    closure1(move |a| array_to_json(&inst, a))
+}
+/// `Lean.Lsp.instFromJsonTextEditBatch`: `⟨@fromJson? (Array TextEdit) _⟩`.
+pub fn inst_from_json_text_edit_batch() -> lean_obj::Obj {
+    let inst = lean_calls::lean::data::lsp::basic::INST_FROM_JSON_TEXT_EDIT
+        .get()
+        .clone()
+        .into_obj();
+    closure1(move |j| array_from_json(&inst, j))
+}
+/// `Lean.Lsp.instToJsonDocumentSelector`: `⟨@toJson (Array DocumentFilter) _⟩`.
+pub fn inst_to_json_document_selector() -> lean_obj::Obj {
+    let inst = lean_calls::lean::data::lsp::basic::INST_TO_JSON_DOCUMENT_FILTER
+        .get()
+        .clone()
+        .into_obj();
+    closure1(move |a| array_to_json(&inst, a))
+}
+/// `Lean.Lsp.instFromJsonDocumentSelector`: `⟨@fromJson? (Array DocumentFilter) _⟩`.
+pub fn inst_from_json_document_selector() -> lean_obj::Obj {
+    let inst = lean_calls::lean::data::lsp::basic::INST_FROM_JSON_DOCUMENT_FILTER
+        .get()
+        .clone()
+        .into_obj();
+    closure1(move |j| array_from_json(&inst, j))
+}
+/// `Lean.Lsp.instEmptyCollectionTextEditBatch`: `⟨#[]⟩`.
+pub fn inst_empty_collection_text_edit_batch() -> LArray<TextEdit> {
+    LArray::from_vec(vec![])
+}
+/// `Lean.Lsp.WorkspaceEdit.instEmptyCollection`: `⟨{}⟩`.
+pub fn workspace_edit_inst_empty_collection() -> WorkspaceEdit {
+    WorkspaceEdit::mk(
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    )
+}
+/// `Lean.Lsp.instFromJsonDeclInfo`: its function's closure (the `Inhabited Json` default it is
+/// closed over is only for `xs[i]!`).
+pub fn inst_from_json_decl_info() -> lean_obj::Obj {
+    closure1(|j| {
+        from_json_decl_info(
+            &lean_types::lean::data::json::basic::Json::null().into_obj(),
+            j,
+        )
+    })
+}
+
+lean_obj::import! {
+    pap fn json_get_str_pap() -> lean_obj::closure::Closure = "l_Lean_Json_getStr_x3f" / 1;
+}
+
+/// `Lean.Lsp.instFromJsonTextDocumentContentChangeEvent`: its function closed over the `String`
+/// and `Range` decoders.
+pub fn inst_from_json_text_document_content_change_event() -> lean_obj::Obj {
+    let s = json_get_str_pap().into_obj();
+    let r = lean_calls::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE
+        .get()
+        .clone()
+        .into_obj();
+    closure1(move |j| from_json_text_document_content_change_event(s.clone(), r.clone(), j))
+}
