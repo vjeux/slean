@@ -417,6 +417,45 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_assertexists = "Lean.Elab.AssertExists";
+    initializers runtime_initialize_Lean_Elab_AssertExists, meta_initialize_Lean_Elab_AssertExists, initialize_Lean_Elab_AssertExists;
+    imports [
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Command] meta [];
+    forward [
+        l_Lean_Elab_Command_addAssertExistsEntry(u8, O, O, O, O) -> O; // Lean.Elab.Command.addAssertExistsEntry def (UInt8, TObject, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Command_addAssertExistsEntry___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Command.addAssertExistsEntry (boxed)
+        l_Lean_Elab_Command_addAssertExistsEntry___redArg(u8, O, O, O) -> O; // Lean.Elab.Command.addAssertExistsEntry._redArg def (UInt8, TObject, TObject, @& TObject, Void) : Object
+        l_Lean_Elab_Command_addAssertExistsEntry___redArg___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.addAssertExistsEntry._redArg (boxed)
+        l_Lean_Elab_Command_elabAssertNotExists(O, O, O) -> O; // Lean.Elab.Command.elabAssertNotExists def (@& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Command_elabAssertNotExists___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabAssertNotExists (boxed)
+        l_Lean_Elab_Command_elabAssertNotImported(O, O, O) -> O; // Lean.Elab.Command.elabAssertNotImported def (@& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Command_elabAssertNotImported___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabAssertNotImported (boxed)
+        l_Lean_Elab_Command_elabCheckAssertions(O, O, O) -> O; // Lean.Elab.Command.elabCheckAssertions def (@& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Command_elabCheckAssertions___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabCheckAssertions (boxed)
+        l_Lean_Elab_Command_elabImportPath(O, O, O) -> O; // Lean.Elab.Command.elabImportPath def (@& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Command_elabImportPath___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabImportPath (boxed)
+        l_Lean_Elab_Command_getSortedAssertExists(O) -> O; // Lean.Elab.Command.getSortedAssertExists def (Object) : Object
+        l_Lean_Elab_Command_instBEqAssertExists_beq(O, O) -> u8; // Lean.Elab.Command.instBEqAssertExists.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Elab_Command_instBEqAssertExists_beq___boxed(O, O) -> O; // Lean.Elab.Command.instBEqAssertExists.beq (boxed)
+        l_Lean_Elab_Command_instHashableAssertExists_hash(O) -> u64; // Lean.Elab.Command.instHashableAssertExists.hash def (@& Object) : UInt64
+        l_Lean_Elab_Command_instHashableAssertExists_hash___boxed(O) -> O; // Lean.Elab.Command.instHashableAssertExists.hash (boxed)
+    ];
+    aliases [l_Lean_Elab_Command_instBEqAssertExists, l_Lean_Elab_Command_instHashableAssertExists];
+    globals [l_Lean_Elab_Command_assertExistsExt];
+    scalar_globals [];
+    port "Lean.Environment.importPath" = crate::assert_exists::environment_import_path {
+        fn l_Lean_Environment_importPath(x0: &lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lean_Environment_importPath___boxed;
+    }
+    port "Lean.Elab.Command.importPathMessage" = crate::assert_exists::import_path_message {
+        fn l_Lean_Elab_Command_importPathMessage(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat) -> lean_types::lean::message::MessageData;
+        boxed l_Lean_Elab_Command_importPathMessage___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_autobound = "Lean.Elab.AutoBound";
     initializers runtime_initialize_Lean_Elab_AutoBound, meta_initialize_Lean_Elab_AutoBound, initialize_Lean_Elab_AutoBound;
     imports [
@@ -1181,6 +1220,35 @@ lean_obj::export! {
     port "Lean.Elab.Term.elabCalc" = crate::calc::elab_calc {
         fn l_Lean_Elab_Term_elabCalc(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_elabCalc___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_checktactic = "Lean.Elab.CheckTactic";
+    initializers runtime_initialize_Lean_Elab_CheckTactic, meta_initialize_Lean_Elab_CheckTactic, initialize_Lean_Elab_CheckTactic;
+    imports [
+        Lean_Elab_Tactic_ElabTerm: runtime_initialize_Lean_Elab_Tactic_ElabTerm, initialize_Lean_Elab_Tactic_ElabTerm;
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+        Lean_Elab_Tactic_Meta: runtime_initialize_Lean_Elab_Tactic_Meta, initialize_Lean_Elab_Tactic_Meta;
+        Lean_Meta_CheckTactic: runtime_initialize_Lean_Meta_CheckTactic, initialize_Lean_Meta_CheckTactic;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_ElabTerm, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Tactic_Meta, runtime_initialize_Lean_Meta_CheckTactic] meta [];
+    forward [
+        l_Lean_Elab_CheckTactic_elabCheckTactic(O, O, O) -> O; // Lean.Elab.CheckTactic.elabCheckTactic def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_CheckTactic_elabCheckTacticFailure(O, O, O) -> O; // Lean.Elab.CheckTactic.elabCheckTacticFailure def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_CheckTactic_elabCheckTacticFailure___boxed(O, O, O, O) -> O; // Lean.Elab.CheckTactic.elabCheckTacticFailure (boxed)
+        l_Lean_Elab_CheckTactic_elabCheckTactic___boxed(O, O, O, O) -> O; // Lean.Elab.CheckTactic.elabCheckTactic (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Elab.CheckTactic.expandCheckSimp" = crate::check_tactic::expand_check_simp {
+        fn l_Lean_Elab_CheckTactic_expandCheckSimp(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Elab_CheckTactic_expandCheckSimp___boxed;
+    }
+    port "Lean.Elab.CheckTactic.expandCheckSimpFailure" = crate::check_tactic::expand_check_simp_failure {
+        fn l_Lean_Elab_CheckTactic_expandCheckSimpFailure(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Elab_CheckTactic_expandCheckSimpFailure___boxed;
     }
 }
 
@@ -2534,6 +2602,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_infotrees = "Lean.Elab.InfoTrees";
+    initializers runtime_initialize_Lean_Elab_InfoTrees, meta_initialize_Lean_Elab_InfoTrees, initialize_Lean_Elab_InfoTrees;
+    imports [
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Command] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Elab.Tactic.InfoTrees.elabInfoTrees" = crate::info_trees::elab_info_trees {
+        fn l_Lean_Elab_Tactic_InfoTrees_elabInfoTrees(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Tactic_InfoTrees_elabInfoTrees___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_letrec = "Lean.Elab.LetRec";
     initializers runtime_initialize_Lean_Elab_LetRec, meta_initialize_Lean_Elab_LetRec, initialize_Lean_Elab_LetRec;
     imports [
@@ -3509,6 +3595,36 @@ lean_obj::export! {
     port "Lean.Elab.WF.floatRecApp" = crate::pre_definition::wf::float_rec_app::float_rec_app {
         fn l_Lean_Elab_WF_floatRecApp(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_WF_floatRecApp___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_quotation_util = "Lean.Elab.Quotation.Util";
+    initializers runtime_initialize_Lean_Elab_Quotation_Util, meta_initialize_Lean_Elab_Quotation_Util, initialize_Lean_Elab_Quotation_Util;
+    imports [
+        Lean_Elab_Term: runtime_initialize_Lean_Elab_Term, initialize_Lean_Elab_Term;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Term] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Elab_Term_Quotation_hygiene];
+    scalar_globals [];
+    port "Lean.Elab.Term.Quotation.getAntiquotationIds" = crate::quotation::util::get_antiquotation_ids {
+        fn l_Lean_Elab_Term_Quotation_getAntiquotationIds(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::TSyntax> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Quotation_getAntiquotationIds___boxed;
+    }
+    port "Lean.Elab.Term.Quotation.getPatternVars" = crate::quotation::util::get_pattern_vars {
+        fn l_Lean_Elab_Term_Quotation_getPatternVars(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Syntax> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Quotation_getPatternVars___boxed;
+    }
+    port "Lean.Elab.Term.Quotation.getPatternsVars" = crate::quotation::util::get_patterns_vars {
+        fn l_Lean_Elab_Term_Quotation_getPatternsVars(x0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Syntax> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Quotation_getPatternsVars___boxed;
+    }
+    port "Lean.Elab.Term.Quotation.getAntiquotKindSpec?" = crate::quotation::util::get_antiquot_kind_spec_q {
+        fn l_Lean_Elab_Term_Quotation_getAntiquotKindSpec_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Elab_Term_Quotation_getAntiquotKindSpec_x3f___boxed;
     }
 }
 
@@ -4563,6 +4679,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_time = "Lean.Elab.Time";
+    initializers runtime_initialize_Lean_Elab_Time, meta_initialize_Lean_Elab_Time, initialize_Lean_Elab_Time;
+    imports [
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Command] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Elab.Time.elabTimeCmd" = crate::time::elab_time_cmd {
+        fn l_Lean_Elab_Time_elabTimeCmd(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Time_elabTimeCmd___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_util = "Lean.Elab.Util";
     initializers runtime_initialize_Lean_Elab_Util, meta_initialize_Lean_Elab_Util, initialize_Lean_Elab_Util;
     imports [
@@ -4823,5 +4957,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_app, lean_elab_arg, lean_elab_autobound, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_errorutils, lean_elab_exception, lean_elab_extra, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_letrec, lean_elab_level, lean_elab_match, lean_elab_mutualdef, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_recappsyntax, lean_elab_structinst, lean_elab_syntheticmvars, lean_elab_term_termelabm, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
+    entry_points [lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_autobound, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_errorutils, lean_elab_exception, lean_elab_extra, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_match, lean_elab_mutualdef, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_structinst, lean_elab_syntheticmvars, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
 }

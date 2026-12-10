@@ -9,6 +9,7 @@
 
 pub mod app;
 pub mod arg;
+pub mod assert_exists;
 pub mod auto_bound;
 pub mod binders;
 pub mod binders_util;
@@ -69,6 +70,9 @@ pub mod pre_definition {
 }
 pub mod macro_m;
 pub mod quot;
+pub mod quotation {
+    pub mod util;
+}
 pub mod rec_app_syntax;
 pub mod struct_inst;
 pub mod time;
