@@ -1015,7 +1015,6 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
         );
     };
     let alpha = m.whnf_d(alpha)?;
-    // `matchConstInduct α.getAppFn`: an inductive the current transparency can see.
     let fail = |m: &mut MetaM<'_>, alpha: &Expr| {
         throw_app_builder_exception(
             m,
@@ -1027,7 +1026,8 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
         return fail(m, &alpha);
     };
     let (decl_name, us) = (decl_name.clone(), us.clone());
-    let ind_val = match crate::get_unfoldable_const::get_unfoldable_const_q(m, &decl_name)? {
+    // `matchConstInduct` (MonadEnv's `matchConst`): `env.find?`, whatever the transparency.
+    let ind_val = match crate::imports::environment_find_q(&m.env(), &decl_name) {
         Some(info) => match info.view() {
             lean_types::lean::declaration::ConstantInfoView::InductInfo { val } => val.clone(),
             _ => return fail(m, &alpha),
