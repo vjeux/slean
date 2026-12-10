@@ -16,6 +16,9 @@ use slean_core::rt::views::*;
 
 slean_core::static_name! {
     N_ID = "id";
+    N_NO_CONFUSION_OP = "noConfusion";
+    N_NO_CONFUSION_OF_NAT = "noConfusion_of_Nat";
+    N_P = "P";
     N_EQ = "Eq";
     N_HEQ = "HEq";
     N_EQ_REFL = "Eq.refl";
@@ -994,6 +997,206 @@ pub fn mk_eq_mpr(m: &mut MetaM<'_>, eq_proof: Expr, pr: Expr) -> MetaResult<Expr
     mk_app_m(m, N_EQ_MPR.get(), &[eq_proof, pr])
 }
 
+/// `mkNoConfusion target h`: from `h : a = b` between constructor applications, a proof of
+/// `target`. Different constructors go through `ctorIdx` and `noConfusion_of_Nat`; the same
+/// constructor goes through its `noConfusion`, applied to reflexivity proofs for the index
+/// equalities it expects and to `h` (as a `HEq` when the last domain is one).
+pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<Expr> {
+    use lean_types::lean::declaration::{
+        ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+    };
+    let ty = m.infer_type(h.clone())?;
+    let ty = m.whnf(ty)?;
+    let Some((alpha, a, b)) = eq_q(&ty) else {
+        return throw_app_builder_exception(
+            m,
+            N_NO_CONFUSION_OP.get(),
+            m!("equality expected", has_type_msg(&h, &ty)),
+        );
+    };
+    let alpha = m.whnf_d(alpha)?;
+    // `matchConstInduct α.getAppFn`: an inductive the current transparency can see.
+    let fail = |m: &mut MetaM<'_>, alpha: &Expr| {
+        throw_app_builder_exception(
+            m,
+            N_NO_CONFUSION_OP.get(),
+            m!("inductive type expected", indent_expr(alpha)),
+        )
+    };
+    let ExprView::Const { decl_name, us } = alpha.get_app_fn().view() else {
+        return fail(m, &alpha);
+    };
+    let (decl_name, us) = (decl_name.clone(), us.clone());
+    let ind_val = match crate::get_unfoldable_const::get_unfoldable_const_q(m, &decl_name)? {
+        Some(info) => match info.view() {
+            lean_types::lean::declaration::ConstantInfoView::InductInfo { val } => val.clone(),
+            _ => return fail(m, &alpha),
+        },
+        None => return fail(m, &alpha),
+    };
+    let u = get_level(m, &target)?;
+    let ctor_a = crate::dec_level::constructor_app_prime_q(m, &a)?;
+    if let Some((ctor_a, ys1)) = ctor_a {
+        if let Some((ctor_b, ys2)) = crate::dec_level::constructor_app_prime_q(m, &b)? {
+            let env = m.env();
+            if ctor_a.cidx() != ctor_b.cidx() {
+                let ctor_idx_name = lean_types::init::prelude::Name::str(
+                    ind_val.to_constant_val().name().clone(),
+                    LString::new("ctorIdx"),
+                );
+                if lc::environment::contains(env.clone(), ctor_idx_name.clone(), true)
+                    && lc::environment::contains(env, N_NO_CONFUSION_OF_NAT.get().clone(), true)
+                {
+                    let ctor_idx = mk_app_n(
+                        Expr::r#const(ctor_idx_name, us.clone()),
+                        &alpha.get_app_args(),
+                    );
+                    let v = get_level(m, &alpha)?;
+                    return Ok(Expr::app(
+                        Expr::app(mk_const(N_FALSE_ELIM.get(), vec![u]), target),
+                        mk_app_n(
+                            mk_const(N_NO_CONFUSION_OF_NAT.get(), vec![v]),
+                            &[alpha, ctor_idx, a, b, h],
+                        ),
+                    ));
+                }
+                return lean::throw_error_meta(
+                    m,
+                    m!(
+                        "mkNoConfusion: Missing ",
+                        of_name(&ctor_idx_name),
+                        " or ",
+                        of_name(N_NO_CONFUSION_OF_NAT.get())
+                    ),
+                );
+            }
+            // The same constructor: its own `noConfusion`.
+            if ctor_a.num_fields().is_zero() {
+                return m.with_local_decl(
+                    N_P.get().clone(),
+                    lean_types::lean::expr::BinderInfo::Default,
+                    target,
+                    |m, p| {
+                        crate::binding::mk_lambda_fvars(
+                            m,
+                            &LArray::from_vec(vec![p.clone()]),
+                            p,
+                            false,
+                            true,
+                            false,
+                            true,
+                            lean_types::lean::expr::BinderInfo::Implicit,
+                        )
+                    },
+                );
+            }
+            let no_confusion_name = lean_types::init::prelude::Name::str(
+                ctor_a.to_constant_val().name().clone(),
+                LString::new("noConfusion"),
+            );
+            if !lc::environment::contains(env, no_confusion_name.clone(), true) {
+                return lean::throw_error_meta(
+                    m,
+                    m!("mkNoConfusion: Missing ", of_name(&no_confusion_name)),
+                );
+            }
+            let no_confusion_info = lc::meta::infer_type::get_const_val_at_infer_const_type(
+                m,
+                no_confusion_name.clone(),
+            )?;
+            let num_params = ctor_a
+                .num_params()
+                .to_u64()
+                .map_or(usize::MAX, |n| n as usize);
+            let alpha_args = alpha.get_app_args();
+            let xs = &alpha_args[..num_params.min(alpha_args.len())];
+            let mut lvls = vec![u];
+            lvls.extend(us.iter().cloned());
+            let no_confusion = mk_app_n(mk_const(&no_confusion_name, lvls), xs);
+            let fields1 = &ys1[num_params.min(ys1.len())..];
+            let fields2 = &ys2[num_params.min(ys2.len())..];
+            let mut args = vec![target];
+            args.extend(fields1.iter().cloned());
+            args.extend(fields2.iter().cloned());
+            let mut e = mk_app_n(no_confusion, &args);
+            let arity = lc::expr::get_num_head_foralls(no_confusion_info.r#type());
+            let used = Nat::small(xs.len() + fields1.len() + fields2.len() + 3);
+            if arity < used {
+                return panic_assert(
+                    511,
+                    10,
+                    "assertion violation: arity \u{2265} xs.size + fields1.size + fields2.size + 3\n          ",
+                );
+            }
+            // The index equalities this constructor's noConfusion expects (fewer than the
+            // inductive's indices when the constructor fixes some).
+            let num_ind_eqs = arity.sub(&used).to_u64().map_or(usize::MAX, |n| n as usize);
+            for _ in 0..num_ind_eqs {
+                let te = m.infer_type(e.clone())?;
+                let te = whnf_forall(m, te)?;
+                let eq = m.whnf(lc::expr::binding_domain_bang(&te))?;
+                if let Some((_, i, _, _)) = heq_q(&eq) {
+                    let r = mk_heq_refl(m, i)?;
+                    e = Expr::app(e, r);
+                } else if let Some((_, i, _)) = eq_q(&eq) {
+                    let r = mk_eq_refl(m, i)?;
+                    e = Expr::app(e, r);
+                } else {
+                    let te = m.infer_type(e.clone())?;
+                    return lean::throw_error_meta(
+                        m,
+                        m!(
+                            "mkNoConfusion: unexpected equality `",
+                            of_expr(&eq),
+                            "` as next argument to",
+                            lc::message::inline_expr(te, Nat::small(30))
+                        ),
+                    );
+                }
+            }
+            let te = m.infer_type(e.clone())?;
+            let te = whnf_forall(m, te)?;
+            let eq = lc::expr::binding_domain_bang(&te);
+            let last = if is_app_of_arity(&eq, N_HEQ.get(), 4) {
+                mk_heq_of_eq(m, h)?
+            } else {
+                h
+            };
+            return Ok(Expr::app(e, last));
+        }
+    }
+    lean::throw_error_meta(
+        m,
+        m!(
+            "mkNoConfusion: No manifest constructors in ",
+            of_expr(&a),
+            " = ",
+            of_expr(&b)
+        ),
+    )
+}
+
+/// `whnfForall e`.
+fn whnf_forall(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    let e2 = m.whnf(e.clone())?;
+    Ok(if e2.is_forall() { e2 } else { e })
+}
+
+/// A failed `assert!` in this module's MetaM code: Lean's panic message, then the default
+/// exception the `Inhabited (MetaM α)` instance throws.
+fn panic_assert<T>(line: usize, col: usize, msg: &str) -> MetaResult<T> {
+    let text = format!("PANIC at Lean.Meta.mkNoConfusion Lean.Meta.AppBuilder:{line}:{col}: {msg}");
+    let _: Nat = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+        LString::new(&text),
+    );
+    use lean_types::init::prelude::InhabitedApi as _;
+    Err(lc::exception::INST_INHABITED_EXCEPTION
+        .get()
+        .default()
+        .clone())
+}
+
 /// `mkPure monad e`.
 pub fn mk_pure(m: &mut MetaM<'_>, monad: Expr, e: Expr) -> MetaResult<Expr> {
     mk_app_opt_m(m, N_PURE.get(), &[Some(monad), None, None, Some(e)])
@@ -1326,6 +1529,10 @@ fn mk_and_intro_n_go(m: &mut MetaM<'_>, hs: &[Expr]) -> MetaResult<(Expr, Expr)>
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<Expr> {
+        super::mk_no_confusion(m, target, h)
+    }
 
     // The helpers' own entries (the module's sweep).
 
