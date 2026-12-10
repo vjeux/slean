@@ -2,3 +2,4 @@
 pub mod basic;
 pub mod deprecated;
 pub mod unused_variables;
+pub mod init;
