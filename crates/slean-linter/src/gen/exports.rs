@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 35b9c25227df0570
+//! ports.txt fingerprint: b813cd64a2b1a891
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -482,8 +482,6 @@ lean_obj::export! {
         l_Lean_Linter_LinterOptions_get_x3f___boxed(O, O, O, O) -> O; // Lean.Linter.LinterOptions.get? (boxed)
         l_Lean_Linter_LinterOptions_get_x3f___redArg(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg def (Object, @& Object, @& TObject) : TObject
         l_Lean_Linter_LinterOptions_get_x3f___redArg___boxed(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg (boxed)
-        l_Lean_Linter_getEnvLinterSnapshotEntry_x3f(O, O, O) -> O; // Lean.Linter.getEnvLinterSnapshotEntry? def (Object, TObject, @& TObject) : TObject
-        l_Lean_Linter_getEnvLinterSnapshotEntry_x3f___boxed(O, O, O) -> O; // Lean.Linter.getEnvLinterSnapshotEntry? (boxed)
         l_Lean_Linter_getLinterOptions(O, O, O, O) -> O; // Lean.Linter.getLinterOptions def (Erased, Object, Object, Object) : TObject
         l_Lean_Linter_getLinterOptions___redArg(O, O, O) -> O; // Lean.Linter.getLinterOptions._redArg def (Object, Object, Object) : TObject
         l_Lean_Linter_logLint(O, O, O, O, O, O, O, O) -> O; // Lean.Linter.logLint def (Erased, Object, Object, TObject, Object, Object, TObject, Object) : TObject
@@ -528,6 +526,10 @@ lean_obj::export! {
     port "Lean.MessageData.isLinterMessage" = crate::init::tag_entries::is_linter_message {
         fn l_Lean_MessageData_isLinterMessage(x0: lean_types::lean::message::MessageData) -> bool;
         boxed l_Lean_MessageData_isLinterMessage___boxed;
+    }
+    port "Lean.Linter.getEnvLinterSnapshotEntry?" = crate::init::get_env_linter_snapshot_entry_q {
+        fn l_Lean_Linter_getEnvLinterSnapshotEntry_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l_Lean_Linter_getEnvLinterSnapshotEntry_x3f___boxed;
     }
 }
 
@@ -946,14 +948,6 @@ lean_obj::export! {
     }
     port "Lean.Linter.getNewDecls" = crate::util::entries::get_new_decls {
         fn l_Lean_Linter_getNewDecls(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::init::prelude::Name>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_linter_init_pending;
-    port "Lean.Linter.getEnvLinterSnapshotEntry?" = crate::init::get_env_linter_snapshot_entry_q {
-        fn l_Lean_Linter_getEnvLinterSnapshotEntry_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Boxed<bool>>;
-        boxed l_Lean_Linter_getEnvLinterSnapshotEntry_x3f___boxed;
     }
 }
 

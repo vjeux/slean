@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1ef4d0e563dda7f5
+//! ports.txt fingerprint: d25bd22b2185773d
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -3222,10 +3222,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Term_Basic, runtime_initialize_Lean_Parser_Term_Doc, runtime_initialize_Lean_DocString_Parser, runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Formatter] meta [];
     forward [
-        l_Lean_Parser_Command_commentBody_formatter(O, O, O, O) -> O; // Lean.Parser.Command.commentBody.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_commentBody_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.commentBody.formatter (boxed)
-        l_Lean_Parser_Command_versoCommentBody_formatter(O, O, O, O) -> O; // Lean.Parser.Command.versoCommentBody.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_versoCommentBody_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.versoCommentBody.formatter (boxed)
     ];
     aliases [];
     globals [l_Lean_Parser_Term_doubleQuotedName_formatter___closed__3___boxed__const__1];
@@ -4893,6 +4889,14 @@ lean_obj::export! {
     port "Lean.Parser.Command.docCommentOpen._lam_1" = crate::command_hand::doc_comment_open_entries::run {
         fn l_Lean_Parser_Command_docCommentOpen___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lean.Parser.Command.commentBody.formatter" = ::slean_pp::formatter::comment_body_formatter {
+        fn l_Lean_Parser_Command_commentBody_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_commentBody_formatter___boxed;
+    }
+    port "Lean.Parser.Command.versoCommentBody.formatter" = crate::pp_hand::verso_comment_body_formatter {
+        fn l_Lean_Parser_Command_versoCommentBody_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_versoCommentBody_formatter___boxed;
+    }
     port "Lean.Parser.Command.versoCommentBodyFn" = ::slean_parser::safe::term_comments::verso_comment_body_fn_entry {
         fn l_Lean_Parser_Command_versoCommentBodyFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
@@ -5241,18 +5245,6 @@ lean_obj::export! {
     port "Lean.Parser.Term.binderDefault.parenthesizer" = crate::pp_hand::binder_default_parenthesizer {
         fn l_Lean_Parser_Term_binderDefault_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderDefault_parenthesizer___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_term_pending;
-    port "Lean.Parser.Command.commentBody.formatter" = ::slean_pp::formatter::comment_body_formatter {
-        fn l_Lean_Parser_Command_commentBody_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
-        boxed l_Lean_Parser_Command_commentBody_formatter___boxed;
-    }
-    port "Lean.Parser.Command.versoCommentBody.formatter" = crate::pp_hand::verso_comment_body_formatter {
-        fn l_Lean_Parser_Command_versoCommentBody_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
-        boxed l_Lean_Parser_Command_versoCommentBody_formatter___boxed;
     }
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 48618d9cb74b1718
+//! ports.txt fingerprint: 420023fafc566450
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -554,14 +554,6 @@ lean_obj::export! {
         l_Lean_Doc_Parser_UnorderedListType_plus_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim (boxed)
         l_Lean_Doc_Parser_UnorderedListType_plus_elim___redArg(O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim._redArg def (@& TObject) : TObject
         l_Lean_Doc_Parser_UnorderedListType_plus_elim___redArg___boxed(O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim._redArg (boxed)
-        l_Lean_Doc_Parser_ifVersoModuleDocs_formatter(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocs.formatter def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_Parser_ifVersoModuleDocs_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocs.formatter (boxed)
-        l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer (boxed)
-        l_Lean_Doc_Parser_ifVerso_formatter(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.formatter def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_Parser_ifVerso_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.formatter (boxed)
-        l_Lean_Doc_Parser_ifVerso_parenthesizer(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.parenthesizer def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_Parser_ifVerso_parenthesizer___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.parenthesizer (boxed)
         l_Lean_Doc_Parser_instBEqOrderedListType_beq(u8, u8) -> u8; // Lean.Doc.Parser.instBEqOrderedListType.beq def (UInt8, UInt8) : UInt8
         l_Lean_Doc_Parser_instBEqOrderedListType_beq___boxed(O, O) -> O; // Lean.Doc.Parser.instBEqOrderedListType.beq (boxed)
         l_Lean_Doc_Parser_instBEqUnorderedListType_beq(u8, u8) -> u8; // Lean.Doc.Parser.instBEqUnorderedListType.beq def (UInt8, UInt8) : UInt8
@@ -577,8 +569,6 @@ lean_obj::export! {
         l_Lean_Doc_Parser_instReprOrderedListType_repr___boxed(O, O) -> O; // Lean.Doc.Parser.instReprOrderedListType.repr (boxed)
         l_Lean_Doc_Parser_instReprUnorderedListType_repr(u8, O) -> O; // Lean.Doc.Parser.instReprUnorderedListType.repr def (UInt8, @& TObject) : TObject
         l_Lean_Doc_Parser_instReprUnorderedListType_repr___boxed(O, O) -> O; // Lean.Doc.Parser.instReprUnorderedListType.repr (boxed)
-        l_Lean_Doc_Parser_locateError(O, O, O) -> O; // Lean.Doc.Parser.locateError def (@& Object, TObject, Object) : Object
-        l_Lean_Doc_Parser_locateError___boxed(O, O, O) -> O; // Lean.Doc.Parser.locateError (boxed)
     ];
     aliases [l_Lean_Doc_Parser_documentInfo, l_Lean_Doc_Parser_instBEqOrderedListType, l_Lean_Doc_Parser_instBEqUnorderedListType, l_Lean_Doc_Parser_instInhabitedBlockCtxt, l_Lean_Doc_Parser_instInhabitedBlockCtxt_default, l_Lean_Doc_Parser_instInhabitedInlineCtxt, l_Lean_Doc_Parser_instInhabitedInlineCtxt_default, l_Lean_Doc_Parser_instOrdOrderedListType, l_Lean_Doc_Parser_instOrdUnorderedListType, l_Lean_Doc_Parser_instReprBlockCtxt, l_Lean_Doc_Parser_instReprOrderedListType, l_Lean_Doc_Parser_instReprUnorderedListType];
     globals [l_Lean_Doc_Parser_documentKinds, l_Lean_Doc_Parser_metadataContents, l_Lean_Doc_Parser_blockOpenerFn___lam__1___boxed__const__1, l_Lean_Doc_Parser_blockOpenerFn___lam__3___boxed__const__1, l_Lean_Doc_Parser_blockOpenerFn___lam__4___closed__3___boxed__const__1, l_Lean_Doc_Parser_headerFn___lam__6___closed__1___boxed__const__1, l_Lean_Doc_Parser_linkFn___lam__0___closed__0___boxed__const__1, l_Lean_Doc_Parser_roleFn___lam__1___closed__0___boxed__const__1, l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockCommandFn_intro___lam__0___boxed__const__1, l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_emphLike___lam__3___closed__1___boxed__const__1, l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_roleFn_bracketed___closed__0___boxed__const__1, l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_roleFn_bracketed___lam__2___boxed__const__1, l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipBlock_nonEmptyLine___closed__2___boxed__const__1];
@@ -1128,6 +1118,26 @@ lean_obj::export! {
     port "Lean.Doc.Parser.metadataContents.parenthesizer" = crate::gen_pp_doc_parser::lean_doc_parser_metadata_contents_parenthesizer {
         fn l_Lean_Doc_Parser_metadataContents_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Doc_Parser_metadataContents_parenthesizer___boxed;
+    }
+    port "Lean.Doc.Parser.locateError" = crate::safe::doc::locate_error {
+        fn l_Lean_Doc_Parser_locateError(x0: &lean_types::lean::parser::types::InputContext, x1: lean_types::init::prelude::PosRaw, x2: lean_types::lean::parser::types::Error) -> lean_types::Prod<lean_types::init::prelude::PosRaw, lean_types::Prod<lean_types::Option<lean_types::init::prelude::PosRaw>, lean_types::lean::parser::types::Error>>;
+        boxed l_Lean_Doc_Parser_locateError___boxed;
+    }
+    port "Lean.Doc.Parser.ifVerso.formatter" = crate::safe::doc::if_verso_formatter {
+        fn l_Lean_Doc_Parser_ifVerso_formatter(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Doc_Parser_ifVerso_formatter___boxed;
+    }
+    port "Lean.Doc.Parser.ifVerso.parenthesizer" = crate::safe::doc::if_verso_parenthesizer {
+        fn l_Lean_Doc_Parser_ifVerso_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Doc_Parser_ifVerso_parenthesizer___boxed;
+    }
+    port "Lean.Doc.Parser.ifVersoModuleDocs.formatter" = crate::safe::doc::if_verso_module_docs_formatter {
+        fn l_Lean_Doc_Parser_ifVersoModuleDocs_formatter(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Doc_Parser_ifVersoModuleDocs_formatter___boxed;
+    }
+    port "Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer" = crate::safe::doc::if_verso_module_docs_parenthesizer {
+        fn l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer___boxed;
     }
 }
 

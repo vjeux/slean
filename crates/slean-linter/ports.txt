@@ -139,4 +139,4 @@ Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter = constants:
 Lean.Linter.MissingDocs.handleIn = missing_docs::run_entries::handle_in
 Lean.Linter.MissingDocs.getHandlers = missing_docs::get_handlers
 Lean.Linter.getUnusedVariablesIgnoreFns = unused_variables::get_unused_variables_ignore_fns
-# pending (runtime, reached batch 6): Lean.Linter.getEnvLinterSnapshotEntry? = init::get_env_linter_snapshot_entry_q
+Lean.Linter.getEnvLinterSnapshotEntry? = init::get_env_linter_snapshot_entry_q

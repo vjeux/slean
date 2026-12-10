@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2cdc4e4ccceb48d5
+//! ports.txt fingerprint: 9626cf83ba8f27ae
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -124,7 +124,6 @@ lean_obj::export! {
         l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___boxed(O, O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor (boxed)
         l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg(O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor._redArg def (Object, TObject, @& Object, @& TObject, Void) : Object
         l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed(O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor._redArg (boxed)
-        l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor(O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.setDeclFor def (Object, Object, TObject, TObject) : Object
     ];
     aliases [];
     globals [l_Lean_ParserCompiler_instInhabitedCombinatorAttribute, l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default, l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1];
@@ -136,6 +135,9 @@ lean_obj::export! {
     port "Lean.ParserCompiler.registerCombinatorAttribute" = crate::parser_compiler::register_combinator_attribute {
         fn l_Lean_ParserCompiler_registerCombinatorAttribute(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::init::prelude::Name, x3: void) -> eio lean_types::lean::parser_compiler::attribute::CombinatorAttribute;
         boxed l_Lean_ParserCompiler_registerCombinatorAttribute___boxed;
+    }
+    port "Lean.ParserCompiler.CombinatorAttribute.setDeclFor" = crate::parser_compiler::combinator_attribute_set_decl_for {
+        fn l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor(x0: lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name, x3: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
     }
 }
 
@@ -2170,13 +2172,6 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_2" = crate::delab_consts::trav_entries::par_modify_get {
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parsercompiler_attribute_pending;
-    port "Lean.ParserCompiler.CombinatorAttribute.setDeclFor" = crate::parser_compiler::combinator_attribute_set_decl_for {
-        fn l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor(x0: lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name, x3: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
     }
 }
 
