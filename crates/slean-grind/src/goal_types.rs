@@ -688,3 +688,111 @@ pub fn entry_get_congr_root(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 pub fn entry_goal_is_congruent(goal: &Goal, a: Expr, b: Expr) -> bool {
     goal_is_congruent(goal, &a, &b)
 }
+
+// ---------------------------------------------------------------------------------------------
+// E-node traversals (`Types.lean`), their callbacks Lean closures in `GoalM`.
+// ---------------------------------------------------------------------------------------------
+
+fn call_enode_k(g: &mut GoalM<'_>, f: &lean_obj::Obj, n: &ENode) -> Res<lean_obj::Obj> {
+    lean_obj::closure::Closure::cast_ref(f)
+        .call(g, vec![n.clone().into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+fn bool_of(o: &lean_obj::Obj) -> bool {
+    lean_types::Boxed::<bool>::cast_ref(o).get()
+}
+
+/// `traverseEqc e f`: `f` on each node of `e`'s equivalence class.
+pub fn traverse_eqc(g: &mut GoalM<'_>, e: &Expr, f: &lean_obj::Obj) -> Res<()> {
+    let mut curr = e.clone();
+    loop {
+        let n = get_enode(g, &curr)?;
+        call_enode_k(g, f, &n)?;
+        if n.next().ptr_eq(e) {
+            return Ok(());
+        }
+        curr = n.next().clone();
+    }
+}
+
+/// `findEqc e f`: whether `f` holds on some node of `e`'s equivalence class (stopping at the
+/// first).
+pub fn find_eqc(g: &mut GoalM<'_>, e: &Expr, f: &lean_obj::Obj) -> Res<bool> {
+    let mut curr = e.clone();
+    loop {
+        let n = get_enode(g, &curr)?;
+        if bool_of(&call_enode_k(g, f, &n)?) {
+            return Ok(true);
+        }
+        if n.next().ptr_eq(e) {
+            return Ok(false);
+        }
+        curr = n.next().clone();
+    }
+}
+
+fn exprs_vec(g: &mut GoalM<'_>) -> Res<Vec<Expr>> {
+    let es = get_exprs(g)?;
+    Ok(es.foldl(Vec::new(), |mut v, e| {
+        v.push(e.clone());
+        v
+    }))
+}
+
+/// `forEachENode f`: `f` on the node of every internalized term.
+pub fn for_each_enode(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
+    for e in exprs_vec(g)? {
+        let n = get_enode(g, &e)?;
+        call_enode_k(g, f, &n)?;
+    }
+    Ok(())
+}
+
+/// `filterENodes p`: the nodes of the internalized terms satisfying `p`.
+pub fn filter_enodes(g: &mut GoalM<'_>, p: &lean_obj::Obj) -> Res<Vec<ENode>> {
+    let mut out = Vec::new();
+    for e in exprs_vec(g)? {
+        let n = get_enode(g, &e)?;
+        if bool_of(&call_enode_k(g, p, &n)?) {
+            out.push(n);
+        }
+    }
+    Ok(out)
+}
+
+/// `forEachEqcRoot f`: `f` on the root of every equivalence class.
+pub fn for_each_eqc_root(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
+    for e in exprs_vec(g)? {
+        let n = get_enode(g, &e)?;
+        if n.self_().ptr_eq(n.root()) {
+            call_enode_k(g, f, &n)?;
+        }
+    }
+    Ok(())
+}
+
+/// `traverseEqc`'s C entry signature.
+pub fn entry_traverse_eqc(g: &mut GoalM<'_>, e: &Expr, f: &lean_obj::Obj) -> Res<()> {
+    traverse_eqc(g, e, f)
+}
+
+/// `findEqc`'s C entry signature.
+pub fn entry_find_eqc(g: &mut GoalM<'_>, e: &Expr, f: &lean_obj::Obj) -> Res<bool> {
+    find_eqc(g, e, f)
+}
+
+/// `forEachENode`'s C entry signature.
+pub fn entry_for_each_enode(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
+    for_each_enode(g, f)
+}
+
+/// `filterENodes`'s C entry signature.
+pub fn entry_filter_enodes(g: &mut GoalM<'_>, p: &lean_obj::Obj) -> Res<lean_obj::LArray<ENode>> {
+    Ok(lean_obj::LArray::from_vec(filter_enodes(g, p)?))
+}
+
+/// `forEachEqcRoot`'s C entry signature.
+pub fn entry_for_each_eqc_root(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
+    for_each_eqc_root(g, f)
+}
