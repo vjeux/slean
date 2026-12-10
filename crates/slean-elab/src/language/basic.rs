@@ -4,7 +4,7 @@
 //! through the runtime's `BaseIO.asTask`/`bindTask`, with the closures compiled Lean builds
 //! (import!'s `pap` form); `SnapshotTask.map` through `lean_task_map_core` (lean.h's inline
 //! `lean_task_map` has no symbol). Still compiled: the `[ToSnapshotTree α]`-generic `cancelRec`, the
-//! `[Monad m]`-generic `forM`/`foldM`, `DynamicSnapshot.toTyped?` (`TypeName`), the instances, the
+//! `[Monad m]`-generic `forM`/`foldM`, `DynamicSnapshot.toTyped?` (`TypeName`), the generic instances, the
 //! options and `Snapshot.desc`'s auto-param syntax.
 
 use lean_calls::init::data::to_string::name::to_string as name_to_string;
@@ -499,4 +499,62 @@ pub fn dynamic_snapshot_of_typed(
     let dynamic = lean_types::Prod::<Obj, Obj>::new(inst_type_name.into_obj(), val.clone());
     let tree = Closure::cast_ref(inst_to_tree.as_obj()).apply1(val);
     DynamicSnapshot::mk(dynamic.into_obj(), Value::from_obj(tree))
+}
+
+/// The `toSnapshotTreeM` of `instToSnapshotTreeSnapshotLeaf` (its `_lam_0`): the leaf's snapshot
+/// transformed, without children.
+pub fn inst_to_snapshot_tree_snapshot_leaf_fn(s: Obj, trans: &Obj) -> Obj {
+    use lean_types::lean::language::basic::{
+        SnapshotLeaf, SnapshotLeafApi as _, SnapshotTree, SnapshotTreeApi as _,
+    };
+    let leaf = SnapshotLeaf::from_obj(s);
+    let snap = snapshot_transform(
+        leaf.to_snapshot().clone(),
+        SnapshotTreeTransform::cast_ref(trans),
+    );
+    SnapshotTree::mk(Value::from_obj(snap), LArray::new()).into_obj()
+}
+
+/// The `toSnapshotTreeM` of `instToSnapshotTreeDynamicSnapshot` (its `_lam_0`): the snapshot's own
+/// tree function applied to the transformation.
+pub fn inst_to_snapshot_tree_dynamic_snapshot_fn(s: Obj, trans: &Obj) -> Obj {
+    use lean_types::lean::language::basic::{DynamicSnapshot, DynamicSnapshotApi as _};
+    let d = DynamicSnapshot::from_obj(s);
+    Closure::cast_ref(d.to_snapshot_tree_m()).apply1(trans.clone())
+}
+
+/// The `monadLift` of `instMonadLiftProcessingMProcessingTIO` (its `_lam_0`): the `BaseIO` action
+/// run under the context, its value as `IO`'s result.
+pub fn inst_monad_lift_processing_m_fn(act: Obj, ctx: Obj) -> Obj {
+    let v = Closure::cast_ref(&act).apply2(ctx, Obj::boxed(0));
+    lean_obj::closure::est_out(Ok(v))
+}
+
+mod snapshot_tree_paps {
+    lean_obj::import! {
+        pub pap fn leaf() -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeSnapshotLeaf___lam__0___boxed" / 2;
+        pub pap fn dynamic() -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeDynamicSnapshot___lam__0___boxed" / 2;
+        pub pap fn tree() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
+        pub pap fn monad_lift() -> lean_obj::closure::Closure = "l_Lean_Language_instMonadLiftProcessingMProcessingTIO___lam__0___boxed" / 4;
+    }
+}
+
+/// `instToSnapshotTreeSnapshotLeaf`.
+pub fn inst_to_snapshot_tree_snapshot_leaf() -> Obj {
+    snapshot_tree_paps::leaf().into_obj()
+}
+
+/// `instToSnapshotTreeDynamicSnapshot`.
+pub fn inst_to_snapshot_tree_dynamic_snapshot() -> Obj {
+    snapshot_tree_paps::dynamic().into_obj()
+}
+
+/// `instToSnapshotTreeSnapshotTree`: `SnapshotTree.transform`.
+pub fn inst_to_snapshot_tree_snapshot_tree() -> Obj {
+    snapshot_tree_paps::tree().into_obj()
+}
+
+/// `instMonadLiftProcessingMProcessingTIO`.
+pub fn inst_monad_lift_processing_m_processing_t_io() -> Obj {
+    snapshot_tree_paps::monad_lift().into_obj()
 }
