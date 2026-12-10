@@ -702,3 +702,6 @@ Lean.Meta.Simp.dsimpMain = main::exports::dsimp_main
 # pending (batch off until the landing gate): Lean.Meta.simpGoal = main::exports::simp_goal
 # pending (batch off until the landing gate): Lean.Meta.simpTargetStar = main::exports::simp_target_star
 # pending (batch off until the landing gate): Lean.Meta.dsimpGoal = main::exports::dsimp_goal
+# pending (batch off until the landing gate): Lean.Meta.simpCore = main::exports::meta_simp_core
+# pending (batch off until the landing gate): Lean.Meta.simp = main::exports::meta_simp
+# pending (batch off until the landing gate): Lean.Meta.dsimp = main::exports::meta_dsimp

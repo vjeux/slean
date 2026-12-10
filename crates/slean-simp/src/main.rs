@@ -1733,7 +1733,34 @@ fn is_true(e: &Expr) -> bool {
 
 type Stats = lean_types::lean::meta::tactic::simp::types::Stats;
 
-/// `Lean.Meta.simp e ctx simprocs discharge? stats` (compiled: it runs under `profileitM`).
+/// `Lean.Meta.simpCore e ctx simprocs discharge? s`: `Simp.mainCore` under `profileitM "simp"`,
+/// with the default methods, or with `discharge?` (not well behaved) when one is given.
+pub fn meta_simp_core(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    discharge_q: lean_types::Option<lean_obj::Obj>,
+    s: lean_types::lean::meta::tactic::simp::types::State,
+) -> R<(
+    SimpResult,
+    lean_types::lean::meta::tactic::simp::types::State,
+)> {
+    let opts = slean_core::rt::core_m::CoreOps::options(m.inner()).clone();
+    let r = slean_meta::imports::profileit_meta(m, "simp", &opts, Name::anonymous(), move |m| {
+        let methods = match discharge_q.get() {
+            None => crate::rewrite::mk_default_methods_core(simprocs.clone()),
+            Some(d) => crate::rewrite::mk_methods(simprocs.clone(), d.clone(), false),
+        };
+        let (r, s) = main_core(m, e.clone(), ctx.clone(), s.clone(), methods)?;
+        Ok(Some(lean_types::Prod::new(r, s)))
+    })?;
+    let p = r.expect("profileitM: the action's result");
+    Ok((p.fst().clone(), p.snd().clone()))
+}
+
+/// `Lean.Meta.simp e ctx simprocs discharge? stats`: `simpCore` from the statistics, under
+/// `profileitM "simp"`.
 fn meta_simp(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -1742,11 +1769,25 @@ fn meta_simp(
     discharge_q: lean_types::Option<lean_obj::Obj>,
     stats: &Stats,
 ) -> R<(SimpResult, Stats)> {
-    let r = lc::meta::tactic::simp::main::simp(m, e, ctx, simprocs, discharge_q, stats)?;
-    Ok((r.fst().clone(), r.snd().clone()))
+    let opts = slean_core::rt::core_m::CoreOps::options(m.inner()).clone();
+    let stats = stats.clone();
+    let r = slean_meta::imports::profileit_meta(m, "simp", &opts, Name::anonymous(), move |m| {
+        let (r, s) = meta_simp_core(
+            m,
+            e.clone(),
+            ctx.clone(),
+            simprocs.clone(),
+            discharge_q.clone(),
+            state_of_stats(&stats),
+        )?;
+        Ok(Some(lean_types::Prod::new(r, stats_of_state(&s))))
+    })?;
+    let p = r.expect("profileitM: the action's result");
+    Ok((p.fst().clone(), p.snd().clone()))
 }
 
-/// `Lean.Meta.dsimp e ctx simprocs stats` (compiled: `profileitM`).
+/// `Lean.Meta.dsimp e ctx simprocs stats`: `Simp.dsimpMain` with the default methods, under
+/// `profileitM "dsimp"`.
 fn meta_dsimp(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -1754,8 +1795,14 @@ fn meta_dsimp(
     simprocs: crate::simproc::SimprocsArray,
     stats: Stats,
 ) -> R<(Expr, Stats)> {
-    let r = lc::meta::tactic::simp::main::dsimp(m, e, ctx, simprocs, stats)?;
-    Ok((r.fst().clone(), r.snd().clone()))
+    let opts = slean_core::rt::core_m::CoreOps::options(m.inner()).clone();
+    let r = slean_meta::imports::profileit_meta(m, "dsimp", &opts, Name::anonymous(), move |m| {
+        let methods = crate::rewrite::mk_default_methods_core(simprocs.clone());
+        let (r, s) = dsimp_main(m, e.clone(), ctx.clone(), stats.clone(), methods)?;
+        Ok(Some(lean_types::Prod::new(r, s)))
+    })?;
+    let p = r.expect("profileitM: the action's result");
+    Ok((p.fst().clone(), p.snd().clone()))
 }
 
 /// `simpTargetCore mvarId ctx simprocs discharge? mayCloseGoal stats`: the instantiated target
@@ -2162,6 +2209,39 @@ pub fn dsimp_goal(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn meta_simp_core(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        ctx: Context,
+        simprocs: crate::simproc::SimprocsArray,
+        discharge_q: lean_types::Option<lean_obj::Obj>,
+        s: lean_types::lean::meta::tactic::simp::types::State,
+    ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::State>> {
+        let (r, s) = super::meta_simp_core(m, e, ctx, simprocs, discharge_q, s)?;
+        Ok(lean_types::Prod::new(r, s))
+    }
+    pub fn meta_simp(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        ctx: Context,
+        simprocs: crate::simproc::SimprocsArray,
+        discharge_q: lean_types::Option<lean_obj::Obj>,
+        stats: &lean_types::lean::meta::tactic::simp::types::Stats,
+    ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::Stats>> {
+        let (r, s) = super::meta_simp(m, e, ctx, simprocs, discharge_q, stats)?;
+        Ok(lean_types::Prod::new(r, s))
+    }
+    pub fn meta_dsimp(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        ctx: Context,
+        simprocs: crate::simproc::SimprocsArray,
+        stats: lean_types::lean::meta::tactic::simp::types::Stats,
+    ) -> R<lean_types::Prod<Expr, lean_types::lean::meta::tactic::simp::types::Stats>> {
+        let (r, s) = super::meta_dsimp(m, e, ctx, simprocs, stats)?;
+        Ok(lean_types::Prod::new(r, s))
+    }
 
     type SimprocsArray = crate::simproc::SimprocsArray;
     type StatsT = lean_types::lean::meta::tactic::simp::types::Stats;
