@@ -266,3 +266,89 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
 pub fn entry_init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> Res<Goal> {
     init_core(m, mvar_id)
 }
+
+/// `(e.collectMVars {}).result`: the metavariables of `e` in first-occurrence order.
+fn collect_mvars_of(e: &Expr) -> Vec<lean_types::lean::expr::MVarId> {
+    use lean_containers::HashSetExt;
+    use lean_types::lean::util::collect_m_vars::{State, StateApi};
+    let s0 = State::mk(
+        lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
+        lean_obj::LArray::from_vec(Vec::new()),
+    );
+    slean_data::util::collect_mvars::collect_mvars(s0, e.clone())
+        .result()
+        .iter()
+        .cloned()
+        .collect()
+}
+
+/// `resolveDelayedMVarAssignments.go e` (private): every delayed assignment at the current depth
+/// whose pending metavariable is assigned turned into an assignment (its value resolved first),
+/// then `e` instantiated.
+fn resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::lean::metavar_context::{
+        DelayedMetavarAssignmentApi, MetavarContextApi, MetavarDeclApi,
+    };
+    use slean_meta::basic::MetaOps;
+    let mctx = m.mctx();
+    for mvar_id in collect_mvars_of(&e) {
+        let Some(decl) = lean_calls::lean::metavar_context::find_decl_q(&mctx, &mvar_id)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        if decl.depth() != mctx.depth() {
+            continue;
+        }
+        let Some(d) = m.mctx().d_assignment().find(&mvar_id).cloned() else {
+            continue;
+        };
+        let pending = d.mvar_id_pending().clone();
+        let Some(val) = m.get_expr_mvar_assignment(&pending) else {
+            continue;
+        };
+        let pending_decl = m.get_mvar_decl(&pending)?;
+        let val = crate::handles::instantiate_mvars(m, val);
+        let val = resolve_delayed_go(m, val)?;
+        let lam = lean_calls::lean::local_context::mk_lambda(
+            pending_decl.lctx().clone(),
+            d.fvars(),
+            &val,
+            true,
+            false,
+        );
+        slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), lam)?;
+    }
+    Ok(crate::handles::instantiate_mvars(m, e))
+}
+
+/// `resolveDelayedMVarAssignments e` (private): `e` with the delayed assignments at the current
+/// depth resolved (`withProtectedMCtx`'s proof), an unresolved one at that depth an error.
+pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    use lean_types::lean::metavar_context::{MetavarContextApi, MetavarDeclApi};
+    use slean_meta::basic::MetaOps;
+    if !(e.has_expr_mvar() || e.has_level_mvar()) {
+        return Ok(e);
+    }
+    let e = resolve_delayed_go(m, e)?;
+    let mctx = m.mctx();
+    for mvar_id in collect_mvars_of(&e) {
+        if let Some(decl) = lean_calls::lean::metavar_context::find_decl_q(&mctx, &mvar_id).get() {
+            if decl.depth() == mctx.depth() {
+                let msg = slean_core::m!(
+                    "`grind` failed, proof contains unresolved internal metavariable ",
+                    Expr::mvar(mvar_id.clone())
+                );
+                return slean_meta::synth_instance::throw_error(m, msg);
+            }
+        }
+    }
+    Ok(e)
+}
+
+/// `resolveDelayedMVarAssignments.go`'s C entry signature.
+pub fn entry_resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    resolve_delayed_go(m, e)
+}
