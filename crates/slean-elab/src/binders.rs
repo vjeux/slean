@@ -2233,3 +2233,69 @@ pub fn expand_binder_modifier(
     }
     Err(crate::exception::unsupported_syntax_exception())
 }
+
+/// `elabFun`: `fun binders => body` elaborated with `elabFunBinders` (its binders normalized by
+/// `expandFunBinders`), the body against the remaining expected type.
+pub fn elab_fun(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use crate::quot::{arg, args, is_of_kind, matches_null};
+    let f = arg(&stx, 1);
+    if !is_of_kind(&stx, &mt_term_kind("fun"))
+        || !is_of_kind(&f, &mt_term_kind("basicFun"))
+        || !matches_null(&arg(&f, 1), 0)
+    {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let binders = LArray::from_vec(args(&arg(&f, 0)));
+    let body = arg(&f, 3);
+    // `liftMacroM <| expandFunBinders binders body`
+    let act = Closure::from_fn(2, move |a| {
+        use lean_types::init::prelude::{Context, State};
+        expand_fun_binders(
+            &binders,
+            body.clone(),
+            &Context::from_obj(a[0].clone()),
+            State::from_obj(a[1].clone()),
+        )
+        .into_obj()
+    });
+    let r = lean_calls::lean::elab::binders::lift_macro_m_at_expand_match_alts_where_decls(
+        m,
+        act.into_obj(),
+    )?;
+    use lean_types::ProdApi as _;
+    let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(r);
+    let (binders, body) = (r.fst().clone(), r.snd().fst().clone());
+    let k = Closure::from_monadic_fn::<TermFamily>(2, move |m, a| {
+        let xs = LArray::<Expr>::from_obj(a[0].clone());
+        let expected_type_q = LOption::<Expr>::from_obj(a[1].clone());
+        (|| -> TermResult<Expr> {
+            let e = crate::term::term_elab_m::elab_term_ensuring_type(
+                m,
+                body.clone(),
+                expected_type_q,
+                true,
+                true,
+                LOption::none(),
+            )?;
+            // `BinderInfo.implicit` = 1 for metavariables.
+            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                m.inner_mut(),
+                &xs,
+                e,
+                false,
+                true,
+                false,
+                true,
+                1,
+            )
+        })()
+        .map(Value::into_obj)
+        .map_err(|e| e.into_obj())
+    });
+    let r = elab_fun_binders(m, &binders, expected_type_q, k.into_obj())?;
+    Ok(Expr::from_obj(r))
+}
