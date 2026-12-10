@@ -1511,3 +1511,5 @@ _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCas
 # pending (batch off until the landing gate): Lean.PtrMap.insert = util::ptr_set::ptr_map_insert
 # pending (batch off until the landing gate): Lean.PtrMap.contains = util::ptr_set::ptr_map_contains
 # pending (batch off until the landing gate): Lean.PtrMap.find? = util::ptr_set::ptr_map_find_q
+# pending (batch off until the landing gate): Lean.Lsp.SemanticTokenType.toNat = data::lsp_language_features::semantic_token_type_to_nat
+# pending (batch off until the landing gate): Lean.Lsp.SemanticTokenModifier.toNat = data::lsp_language_features::semantic_token_modifier_to_nat
