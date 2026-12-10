@@ -5,11 +5,13 @@
 
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  startup [--slean BIN] [--write]
+pub const USAGE: &str = "  startup [--slean BIN] [--write | --bisect [--off M,...]]
       `lean` on an empty file: the fewest retired user-space instructions of 3 runs after 2
       warm-up runs (the import image), against main's count in perf/startup.txt; fails over +5%
       (the landing gate runs the same check). --write records the count in perf/startup.txt.
-      BIN defaults to target/slean-toolchain/bin/lean.
+      --bisect switches groups of ported modules off (SLEAN_RUST) and names the modules that
+      cost startup instructions (every ported module but --off on is the reference). BIN
+      defaults to target/slean-toolchain/bin/lean.
 ";
 
 /// The allowed growth over main's count, in percent.
@@ -21,6 +23,11 @@ pub const BASELINE: &str = "perf/startup.txt";
 /// The fewest retired user-space instructions of `lean` (`slean`) on an empty file over 3 runs,
 /// after 2 warm-up runs that build and load the import image.
 pub fn measure(slean: &Path) -> Result<u64, String> {
+    measure_with(slean, None)
+}
+
+/// [`measure`] with `SLEAN_RUST` set to `rust` when given.
+pub fn measure_with(slean: &Path, rust: Option<&str>) -> Result<u64, String> {
     let dir = std::env::temp_dir().join(format!("slean-startup-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("empty.lean");
@@ -28,12 +35,16 @@ pub fn measure(slean: &Path) -> Result<u64, String> {
     let out = dir.join("perf.txt");
     let mut best: Option<u64> = None;
     for run in 0..5 {
-        let o = std::process::Command::new("perf")
-            .args(["stat", "-x,", "-e", "instructions:u", "-o"])
+        let mut cmd = std::process::Command::new("perf");
+        cmd.args(["stat", "-x,", "-e", "instructions:u", "-o"])
             .arg(&out)
             .arg(slean)
             .arg(&file)
-            .current_dir(&dir)
+            .current_dir(&dir);
+        if let Some(r) = rust {
+            cmd.env("SLEAN_RUST", r);
+        }
+        let o = cmd
             .output()
             .map_err(|e| format!("perf stat (the startup check needs perf): {e}"))?;
         if !o.status.success() {
@@ -91,6 +102,79 @@ pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
         .and_then(|t| read_baseline(&t));
     verdict(measured, baseline)
 }
+/// `--bisect [--off M,...]`: which ported modules cost startup instructions. Every ported module
+/// but `--off` on is the reference; each group of 8 is switched off in turn (SLEAN_RUST) and
+/// groups saving more than 20 M instructions split down to single modules.
+fn bisect(slean: &Path, off: &[String]) -> Result<(), String> {
+    let o = std::process::Command::new(slean)
+        .arg("--slean-ported")
+        .output()
+        .map_err(|e| format!("{}: {e}", slean.display()))?;
+    let mut modules: Vec<String> = String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter(|v| v["ported"] == true)
+        .filter_map(|v| v["module"].as_str().map(String::from))
+        .filter(|m| !off.contains(m))
+        .collect();
+    modules.sort();
+    modules.dedup();
+    let on = |ms: &[String]| -> Result<u64, String> {
+        let list = if ms.is_empty() {
+            "none".to_string()
+        } else {
+            ms.join(",")
+        };
+        measure_with(slean, Some(&list))
+    };
+    let all = on(&modules)?;
+    let none = on(&[])?;
+    println!(
+        "startup bisect: {} ports on: {:.3} G; every port off: {:.3} G",
+        modules.len(),
+        all as f64 / 1e9,
+        none as f64 / 1e9
+    );
+    let threshold: u64 = 20_000_000;
+    let mut queue: Vec<Vec<String>> = vec![modules.clone()];
+    let mut found: Vec<(String, u64)> = vec![];
+    while let Some(group) = queue.pop() {
+        let size = group.len().div_ceil(8).max(1);
+        for part in group.chunks(size) {
+            let rest: Vec<String> = modules
+                .iter()
+                .filter(|m| !part.contains(m))
+                .cloned()
+                .collect();
+            let saved = all.saturating_sub(on(&rest)?);
+            if saved < threshold {
+                continue;
+            }
+            if part.len() == 1 {
+                found.push((part[0].clone(), saved));
+            } else {
+                println!(
+                    "startup bisect: {} ports ({} … {}) save {:.3} G",
+                    part.len(),
+                    part[0],
+                    part[part.len() - 1],
+                    saved as f64 / 1e9
+                );
+                queue.push(part.to_vec());
+            }
+        }
+    }
+    found.sort_by_key(|(_, s)| std::cmp::Reverse(*s));
+    println!("\n| module | owner | startup instructions saved off |\n|---|---|--:|");
+    for (m, s) in found {
+        println!(
+            "| {m} | {} | {:.0} M |",
+            crate::porting::owner(&m),
+            s as f64 / 1e6
+        );
+    }
+    Ok(())
+}
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
@@ -103,6 +187,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             || root.join("target/slean-toolchain/bin/lean"),
             PathBuf::from,
         );
+    if args.iter().any(|a| a == "--bisect") {
+        let off: Vec<String> = args
+            .iter()
+            .position(|a| a == "--off")
+            .and_then(|i| args.get(i + 1))
+            .map(|s| s.split(',').map(String::from).collect())
+            .unwrap_or_default();
+        return bisect(&slean, &off);
+    }
     if args.iter().any(|a| a == "--write") {
         let n = measure(&slean)?;
         let head = std::process::Command::new("git")
