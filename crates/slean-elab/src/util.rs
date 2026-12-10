@@ -1,5 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Util.lean` (Copyright Microsoft Corporation, Apache
-//! 2.0): `MacroScopesView.equalScope` and `getBetterRef`. The rest of the module stays compiled.
+//! 2.0): `MacroScopesView.equalScope`/`format`, `getBetterRef`, `Syntax.prettyPrint`, `mkUnusedBaseName`,
+//! `expandOptNamedPrio`, `checkSyntaxNodeKindAtCurrentNamespaces` and `syntaxNodeKindOfAttrParam`. The
+//! rest of the module stays compiled.
 
 use lean_calls::init::prelude::syntax_get_pos_q;
 use lean_obj::{HashEq, Value};
@@ -47,4 +49,166 @@ pub(crate) fn meta_with_ref<R>(
     let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
+}
+
+type Format = lean_types::init::data::format::basic::Format;
+type MacroResult<T> = lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    T,
+>;
+
+/// `Syntax.prettyPrint stx`: the reprinted source (trailing whitespace dropped), else the
+/// syntax tree.
+pub fn syntax_pretty_print(stx: Syntax) -> Format {
+    let unset = lean_calls::init::meta::defs::unset_trailing(stx.clone());
+    match lean_calls::lean::syntax::reprint(unset).get().cloned() {
+        Some(s) => lean_calls::init::data::format::instances::to_format(s),
+        None => lean_calls::init::data::format::syntax::format_stx(
+            stx,
+            lean_types::Option::none(),
+            false,
+        ),
+    }
+}
+
+/// `MacroScopesView.format view mainModule`: the name with its macro scopes (the context
+/// omitted when it is the main module).
+pub fn macro_scopes_view_format(view: MacroScopesView, main_module: &Name) -> Format {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::init::prelude::NameApi as _;
+    let append = |a: &Name, b: &Name| lean_calls::init::prelude::name_append(a.clone(), b.clone());
+    let scopes: Vec<lean_obj::Nat> = view.scopes().iter().cloned().collect();
+    let n = if scopes.is_empty() {
+        view.name().clone()
+    } else {
+        let base = append(view.name(), view.imported());
+        let base = if name_beq(view.ctx(), main_module) {
+            base
+        } else {
+            append(&base, view.ctx())
+        };
+        scopes.into_iter().fold(base, |acc, s| Name::num(acc, s))
+    };
+    Format::text(lean_calls::init::data::to_string::name::to_string(n, true))
+}
+
+/// `mkUnusedBaseName.loop baseName currNamespace idx` (private in Lean): the first
+/// `baseName_idx'` (from `idx` on) not declared in the current namespace.
+pub fn mk_unused_base_name_loop(
+    base_name: Name,
+    curr_namespace: Name,
+    idx: lean_obj::Nat,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResult<Name> {
+    use lean_types::BoxedApi as _;
+    use lean_types::init::prelude::ResultApi as _;
+    let mut m = lean_types::monad::MacroM::new(ctx, st);
+    let mut idx = idx;
+    loop {
+        let name = lean_calls::init::meta::defs::append_index_after(base_name.clone(), idx.clone());
+        let full = lean_calls::init::prelude::name_append(curr_namespace.clone(), name.clone());
+        match lean_calls::init::prelude::has_decl_m(&mut m, full) {
+            Ok(b) if b.get() => idx = idx.add(&lean_obj::Nat::from_u64(1)),
+            Ok(_) => return MacroResult::ok(name, m.take_state()),
+            Err(e) => return MacroResult::error(e, m.take_state()),
+        }
+    }
+}
+
+/// `mkUnusedBaseName baseName`: `baseName`, or `baseName_i` for the first `i` that is not declared
+/// in the current namespace.
+pub fn mk_unused_base_name(
+    base_name: Name,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResult<Name> {
+    use lean_types::BoxedApi as _;
+    use lean_types::init::prelude::ResultApi as _;
+    let mut m = lean_types::monad::MacroM::new(ctx, st);
+    let ns = match lean_calls::init::prelude::get_curr_namespace_m(&mut m) {
+        Ok(ns) => ns,
+        Err(e) => return MacroResult::error(e, m.take_state()),
+    };
+    match lean_calls::init::prelude::has_decl_m(
+        &mut m,
+        lean_calls::init::prelude::name_append(ns.clone(), base_name.clone()),
+    ) {
+        Ok(b) if b.get() => mk_unused_base_name_loop(
+            base_name,
+            ns,
+            lean_obj::Nat::from_u64(1),
+            ctx,
+            m.take_state(),
+        ),
+        Ok(_) => MacroResult::ok(base_name, m.take_state()),
+        Err(e) => MacroResult::error(e, m.take_state()),
+    }
+}
+
+/// `expandOptNamedPrio stx`: the priority of `(priority := p)`, the default (1000) when absent.
+pub fn expand_opt_named_prio(
+    stx: &Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResult<lean_obj::Nat> {
+    use lean_types::init::prelude::ResultApi as _;
+    if crate::quot::is_none(stx) {
+        return MacroResult::ok(lean_obj::Nat::from_u64(1000), st);
+    }
+    let p = crate::quot::arg(stx, 0);
+    if !crate::quot::is_of_kind(
+        &p,
+        &crate::quot::name(&["Lean", "Parser", "Command", "namedPrio"]),
+    ) {
+        return lean_calls::init::prelude::throw_unsupported::<lean_obj::Nat>(ctx, st);
+    }
+    lean_calls::init::meta::defs::eval_prio(crate::quot::arg(&p, 3), ctx, st)
+}
+
+/// `checkSyntaxNodeKindAtCurrentNamespaces k`: `k` resolved as a syntax node kind in the current
+/// namespace or one of its parents.
+pub fn check_syntax_node_kind_at_current_namespaces(
+    m: &mut lean_types::monad::CoreM<'_>,
+    k: Name,
+) -> core::result::Result<Name, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let ns = m.ctx().to_cold().curr_namespace().clone();
+    lean_calls::lean::elab::util::check_syntax_node_kind_at_namespaces_at_current(m, k, ns)
+}
+
+/// `syntaxNodeKindOfAttrParam defaultParserNamespace stx`: the syntax node kind an attribute
+/// argument names, in the current namespaces or the default parser namespace.
+pub fn syntax_node_kind_of_attr_param(
+    m: &mut lean_types::monad::CoreM<'_>,
+    default_parser_namespace: Name,
+    stx: Syntax,
+) -> core::result::Result<Name, lean_types::lean::exception::Exception> {
+    let recoverable = |e: &lean_types::lean::exception::Exception| {
+        !lean_calls::lean::exception::is_interrupt(e)
+            && !lean_calls::lean::core_m::is_runtime(e.clone())
+    };
+    let k = lean_calls::lean::attributes::get_id(m, stx)?;
+    match check_syntax_node_kind_at_current_namespaces(m, k.clone()) {
+        Err(e) if recoverable(&e) => {}
+        r => return r,
+    }
+    let full = lean_calls::init::prelude::name_append(default_parser_namespace, k.clone());
+    match lean_calls::lean::elab::util::check_syntax_node_kind_at_current(m, full) {
+        Err(e) if recoverable(&e) => {}
+        r => return r,
+    }
+    use lean_types::lean::message::MessageDataApi as _;
+    let text =
+        |s: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s));
+    let msg = lean_types::lean::message::MessageData::compose(
+        lean_types::lean::message::MessageData::compose(
+            text("invalid syntax node kind `"),
+            lean_calls::lean::message::of_name(k),
+        ),
+        text("`"),
+    );
+    lean_calls::lean::elab::util::throw_error_at_syntax_node_kind(m, msg)?;
+    unreachable!("throwError returns no value")
 }

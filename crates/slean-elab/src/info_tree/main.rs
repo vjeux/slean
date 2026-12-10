@@ -634,11 +634,11 @@ pub fn info_format(
         V::OfCustomInfo { i } => Ok(custom_info_format(i.clone())),
         V::OfFVarAliasInfo { i } => Ok(fvar_alias_info_format(i.clone())),
         V::OfFieldRedeclInfo { i } => Ok(field_redecl_info_format(ctx, i)),
-        V::OfDelabTermInfo { i } => lc::delab_term_info_format(ctx, i.clone()),
+        V::OfDelabTermInfo { i } => delab_term_info_format(ctx, i.clone()),
         V::OfChoiceInfo { i } => Ok(choice_info_format(ctx, i.clone())),
         V::OfChoiceResolutionInfo { i } => Ok(choice_resolution_info_format(ctx, i.clone())),
         V::OfDocInfo { i } => Ok(doc_info_format(ctx, i.clone())),
-        V::OfDocElabInfo { i } => Ok(lc::doc_elab_info_format(ctx, i.clone())),
+        V::OfDocElabInfo { i } => Ok(doc_elab_info_format(ctx, i.clone())),
         _ => unreachable!("Info has eighteen constructors"),
     }
 }
@@ -970,4 +970,101 @@ pub fn completion_info_format(
             ))
         }
     }
+}
+
+/// `DocElabInfo.format ctx info`: `[DocElab] name (kind) @ range`.
+pub fn doc_elab_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::DocElabInfo,
+) -> Format {
+    use lean_types::lean::elab::info_tree::types::DocElabInfoApi as _;
+    let kind = lean_calls::lean::elab::info_tree::types::repr(info.kind() as u8, &Nat::from_u64(0));
+    let f = fapp(
+        fapp(
+            fapp(ftext("[DocElab] "), fname(info.name().clone())),
+            ftext(" ("),
+        ),
+        kind,
+    );
+    fapp(
+        fapp(f, ftext(") @ ")),
+        format_elab_info(ctx, info.to_elab_info().clone()),
+    )
+}
+
+/// `DelabTermInfo.docString? ppCtx info`: the hover docstring, `[Error: …]` when computing it fails.
+pub fn delab_term_info_doc_string_q(
+    pp_ctx: lean_types::lean::data::pp_context::PPContext,
+    info: lean_types::lean::elab::info_tree::types::DelabTermInfo,
+) -> IoResult<LOption<LString>> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::info_tree::types::DelabTermInfoApi as _;
+    let Some(act) = info.mk_doc_string_q().get().cloned() else {
+        return Ok(LOption::none());
+    };
+    let r = lean_obj::closure::Closure::cast_ref(&act)
+        .apply2(pp_ctx.into_obj(), lean_obj::Obj::boxed(0));
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(s) => Ok(LOption::some(LString::from_obj(s))),
+        Err(e) => {
+            let msg = lean_calls::init::system::io_error::to_string(
+                lean_types::init::system::io_error::Error::from_obj(e),
+            );
+            Ok(LOption::some(LString::new(&format!(
+                "[Error: {}]",
+                msg.as_str()
+            ))))
+        }
+    }
+}
+
+/// `DelabTermInfo.format ctx info`: the term info with its location, docstring and explicitness.
+pub fn delab_term_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::DelabTermInfo,
+) -> IoResult<Format> {
+    use lean_types::lean::data::declaration_range::{
+        DeclarationLocationApi as _, DeclarationRangeApi as _,
+    };
+    use lean_types::lean::data::position::PositionApi as _;
+    use lean_types::lean::elab::info_tree::types::{DelabTermInfoApi as _, TermInfoApi as _};
+    let pos = |p: &lean_types::lean::data::position::Position| {
+        fapp(
+            fapp(
+                fapp(fapp(ftext("⟨"), fnat(p.line())), ftext(", ")),
+                fnat(p.column()),
+            ),
+            ftext("⟩"),
+        )
+    };
+    let loc = match info.location_q().get() {
+        Some(l) => {
+            let r = l.range();
+            let f = fapp(fapp(fname(l.module().clone()), ftext(" ")), pos(r.pos()));
+            fapp(fapp(f, ftext("-")), pos(r.end_pos()))
+        }
+        None => ftext("none"),
+    };
+    let term = info.to_term_info().clone();
+    let doc = delab_term_info_doc_string_q(
+        context_info_to_pp_context(&ctx, term.lctx().clone()),
+        info.clone(),
+    )?;
+    let tf = term_info_format(ctx, term)?;
+    let f = fapp(
+        fapp(
+            fapp(fapp(ftext("[DelabTerm] @ "), tf), ftext("\nLocation: ")),
+            loc,
+        ),
+        ftext("\nDocstring: "),
+    );
+    let doc = lean_calls::lean::elab::info_tree::main::option_string_repr_at_delab_term_info_format(
+        doc,
+        &Nat::from_u64(0),
+    );
+    let explicit = if info.explicit() { "true" } else { "false" };
+    Ok(fapp(
+        fapp(fapp(f, doc), ftext("\nExplicit: ")),
+        ftext(explicit),
+    ))
 }

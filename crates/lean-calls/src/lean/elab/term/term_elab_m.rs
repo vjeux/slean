@@ -812,4 +812,6 @@ lean_obj::import! {
     pub fn lift_macro_m_at_elab_term_aux(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabTermAux_spec__0___redArg"(x, m..6);
     /// `Std.DTreeMap.Internal.Impl.Const.get?._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.MVarErrorInfo.logError.addArgName.spec_0._redArg` (calls-aux.txt)
     pub fn mvar_arg_names_find_at_add_arg_name(names: &lean_obj::Obj, mvar_id: &lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_MVarErrorInfo_logError_addArgName_spec__0___redArg"(names, mvar_id);
+    /// `Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0._redArg` (calls-aux.txt)
+    pub fn throw_error_at_throw_error_if_errors(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0___redArg"(msg, m..6);
 }

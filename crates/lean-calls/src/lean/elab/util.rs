@@ -140,3 +140,12 @@ lean_obj::global! {
     /// `Lean.Elab.pp.macroStack`
     pub static MACRO_STACK: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_pp_macroStack";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Elab.checkSyntaxNodeKindAtNamespaces._at_.Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces.spec_0` (calls-aux.txt)
+    pub fn check_syntax_node_kind_at_namespaces_at_current(m: &mut lean_types::monad::CoreM<'_>, k: lean_types::init::prelude::Name, ns: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___at___00Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces_spec__0"(k, ns, m..2);
+    /// `Lean.Elab.checkSyntaxNodeKind._at_.Lean.Elab.checkSyntaxNodeKindAtNamespaces._at_.Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces.spec_0.spec_0` (calls-aux.txt)
+    pub fn check_syntax_node_kind_at_current(m: &mut lean_types::monad::CoreM<'_>, k: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkSyntaxNodeKind___at___00Lean_Elab_checkSyntaxNodeKindAtNamespaces___at___00Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces_spec__0_spec__0"(k, m..2);
+    /// `Lean.throwError._at_.Lean.Elab.checkSyntaxNodeKindAtNamespaces._at_.Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces.spec_0.spec_1._redArg` (calls-aux.txt)
+    pub fn throw_error_at_syntax_node_kind(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_checkSyntaxNodeKindAtNamespaces___at___00Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces_spec__0_spec__1___redArg"(msg, m..2);
+}

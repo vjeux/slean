@@ -1066,3 +1066,89 @@ pub fn lift_core_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
         _ => unreachable!("Except has two constructors"),
     }
 }
+
+/// `elabCommand stx`: the command elaborated (`elabCommand.go`, compiled), the trace messages
+/// logged afterwards whatever happened (`finally addTraceAsMessages`; its error wins).
+pub fn elab_command(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    let r = lean_calls::lean::elab::command::elab_command_go(m, stx);
+    lean_calls::lean::elab::command::add_trace_as_messages_at_wrap_async_as_snapshot(m)?;
+    r.map(|_| ())
+}
+
+/// `withoutCommandIncrementality cond act`: `act` with incremental reuse switched off when
+/// `cond` (the old snapshot's elaboration cancelled, the snapshot bundle dropped from the context;
+/// under `trace.Elab.reuse` the dropped reuse is reported on stderr).
+pub fn without_command_incrementality(
+    m: &mut CommandM<'_>,
+    cond: bool,
+    act: Obj,
+) -> CommandResult<Obj> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::language::basic::{SnapshotBundleApi as _, SyntaxGuardedApi as _};
+    let opts = get_scope(m)?.opts().clone();
+    let ctx = m.ctx().clone();
+    let snap = ctx.snap_q().get().cloned();
+    if cond {
+        if let Some(old) = snap.as_ref().and_then(|s| s.old_q().get().cloned()) {
+            let inst = lean_calls::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
+                .get()
+                .clone();
+            lean_calls::lean::language::basic::cancel_rec(inst, old.val().clone());
+        }
+    }
+    let snap = snap.filter(|s| {
+        if let Some(old) = s.old_q().get() {
+            let reuse = crate::quot::name(&["trace", "Elab", "reuse"]);
+            if cond && lean_calls::lean::data::options::options_get_bool(&opts, &reuse, false) {
+                let f = lean_calls::init::data::format::syntax::format_stx(
+                    old.stx().clone(),
+                    lean_types::Option::none(),
+                    false,
+                );
+                let s = lean_calls::init::data::format::basic::pretty(
+                    f,
+                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                    Nat::from_u64(0),
+                    Nat::from_u64(0),
+                );
+                let msg = lean_obj::LString::new(&format!(
+                    "reuse stopped: guard failed at {}",
+                    s.as_str()
+                ));
+                let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
+                let _: Obj = lean_calls::init::util::dbg_trace(msg, k.into_obj());
+            }
+        }
+        !cond
+    });
+    let ctx = ctx.with_snap_q(match snap {
+        Some(s) => lean_types::Option::some(s),
+        None => lean_types::Option::none(),
+    });
+    m.with_ctx(&ctx, |m| run(m, &act))
+}
+
+fn linters_ref(r: &lean_obj::Obj) -> lean_obj::monad::LeanRef<lean_obj::LArray<Obj>> {
+    lean_obj::monad::LeanRef::<lean_obj::LArray<Obj>>::new(r.clone())
+        .expect("the linters are a reference")
+}
+
+/// `addLinter l`: `l` appended to the registered linters.
+pub fn add_linter(
+    l: lean_types::lean::elab::command::Linter,
+) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
+    let r = linters_ref(lean_calls::lean::elab::command::LINTERS_REF.get());
+    let ls = r.get();
+    r.set(ls.push(l.into_obj()));
+    Ok(())
+}
+
+/// `addModuleLinter l`: `l` appended to the registered module linters.
+pub fn add_module_linter(
+    l: lean_types::lean::elab::command::ModuleLinter,
+) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
+    let r = linters_ref(lean_calls::lean::elab::command::MODULE_LINTERS_REF.get());
+    let ls = r.get();
+    r.set(ls.push(l.into_obj()));
+    Ok(())
+}

@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Arg.lean` (Copyright Microsoft Corporation, Apache
-//! 2.0): named and positional application arguments. The `ToString`/`ToMessageData` instances
-//! stay compiled.
+//! 2.0): named and positional application arguments, and their `ToString`/`ToMessageData`
+//! instances (built from exported Rust functions).
 
 use lean_calls::init::prelude::{
     erase_macro_scopes, get_arg, get_args, get_id, get_kind, replace_ref,
@@ -120,4 +120,101 @@ pub fn expand_app(
 ) -> MetaResult<Prod<Syntax, Prod<LArray<NamedArg>, Prod<LArray<Arg>, Boxed<bool>>>>> {
     let r = expand_args(m, get_args(&get_arg(stx, &Nat::from_u64(1))))?;
     Ok(Prod::new(get_arg(stx, &Nat::from_u64(0)), r))
+}
+
+fn arg_to_string(a: &Arg) -> LString {
+    use lean_types::lean::elab::arg::ArgView;
+    match a.view() {
+        ArgView::Stx { val } => {
+            let f = lean_calls::init::data::format::syntax::format_stx(
+                val.clone(),
+                lean_types::Option::none(),
+                false,
+            );
+            lean_calls::init::data::format::basic::pretty(
+                f,
+                lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                Nat::from_u64(0),
+                Nat::from_u64(0),
+            )
+        }
+        ArgView::Expr { val } => lean_calls::lean::expr::dbg_to_string(val),
+        _ => unreachable!("Arg has two constructors"),
+    }
+}
+
+fn arg_to_message_data(a: &Arg) -> MessageData {
+    use lean_types::lean::elab::arg::ArgView;
+    match a.view() {
+        ArgView::Stx { val } => lean_calls::lean::message::of_syntax(val.clone()),
+        ArgView::Expr { val } => lean_calls::lean::message::of_expr(val.clone()),
+        _ => unreachable!("Arg has two constructors"),
+    }
+}
+
+/// The function of `instToStringArg`: the syntax pretty-printed, or the expression's debug form.
+pub fn inst_to_string_arg_fn(a: lean_obj::Obj) -> lean_obj::Obj {
+    arg_to_string(&Arg::from_obj(a)).into_obj()
+}
+
+/// The function of `instToMessageDataArg`.
+pub fn inst_to_message_data_arg_fn(a: lean_obj::Obj) -> lean_obj::Obj {
+    arg_to_message_data(&Arg::from_obj(a)).into_obj()
+}
+
+/// The function of `instToStringNamedArg`: `(name := val)`.
+pub fn inst_to_string_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
+    let s = NamedArg::from_obj(s);
+    let n = lean_calls::init::data::to_string::name::to_string(s.name().clone(), true);
+    LString::new(&format!(
+        "({} := {})",
+        n.as_str(),
+        arg_to_string(s.val()).as_str()
+    ))
+    .into_obj()
+}
+
+/// The function of `instToMessageDataNamedArg`: `(name := val)`.
+pub fn inst_to_message_data_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
+    let s = NamedArg::from_obj(s);
+    use lean_types::lean::message::MessageDataApi as _;
+    let text = |t: &str| string_to_message_data(LString::new(t));
+    let m = MessageData::compose(
+        MessageData::compose(text("("), of_name(s.name().clone())),
+        text(" := "),
+    );
+    MessageData::compose(
+        MessageData::compose(m, arg_to_message_data(s.val())),
+        text(")"),
+    )
+    .into_obj()
+}
+
+mod inst_paps {
+    lean_obj::import! {
+        pub pap fn to_string_arg() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instToStringArg___lam__0" / 1;
+        pub pap fn to_message_data_arg() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instToMessageDataArg___lam__0" / 1;
+        pub pap fn to_string_named_arg() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instToStringNamedArg___lam__0" / 1;
+        pub pap fn to_message_data_named_arg() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instToMessageDataNamedArg___lam__0" / 1;
+    }
+}
+
+/// `instToStringArg : ToString Arg` (a one-method class: the instance is its function).
+pub fn inst_to_string_arg() -> lean_obj::Obj {
+    inst_paps::to_string_arg().into_obj()
+}
+
+/// `instToMessageDataArg : ToMessageData Arg`.
+pub fn inst_to_message_data_arg() -> lean_obj::Obj {
+    inst_paps::to_message_data_arg().into_obj()
+}
+
+/// `instToStringNamedArg : ToString NamedArg`.
+pub fn inst_to_string_named_arg() -> lean_obj::Obj {
+    inst_paps::to_string_named_arg().into_obj()
+}
+
+/// `instToMessageDataNamedArg : ToMessageData NamedArg`.
+pub fn inst_to_message_data_named_arg() -> lean_obj::Obj {
+    inst_paps::to_message_data_named_arg().into_obj()
 }

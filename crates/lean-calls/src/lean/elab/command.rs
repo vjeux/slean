@@ -337,4 +337,8 @@ lean_obj::import! {
     pub fn syntax_node_kind_set_contains_at_record_used_syntax_kinds(set: &lean_obj::Obj, kind: &lean_types::init::prelude::Name) -> bool = "l_Lean_PersistentHashMap_contains___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_recordUsedSyntaxKinds_spec__1___redArg"(set, kind);
     /// `Lean.recordExtraModUseFromDecl._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommand.go.spec_2.spec_4` (calls-aux.txt)
     pub fn record_extra_mod_use_from_decl_at_elab_command_go(m: &mut lean_types::monad::CommandM<'_>, decl_name: lean_types::init::prelude::Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommand_go_spec__2_spec__4"(decl_name, is_meta, m..2);
+    /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommand.go` (calls-aux.txt)
+    pub fn elab_command_go(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommand_go"(stx, m..2);
+    /// `Lean.addTraceAsMessages._at_.Lean.Elab.Command.wrapAsyncAsSnapshot.spec_0` (calls-aux.txt)
+    pub fn add_trace_as_messages_at_wrap_async_as_snapshot(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addTraceAsMessages___at___00Lean_Elab_Command_wrapAsyncAsSnapshot_spec__0"(m..2);
 }

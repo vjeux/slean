@@ -182,4 +182,6 @@ lean_obj::import! {
     pub fn expr_list_to_string_at_partial_context_info_format(xs: &lean_types::List<lean_types::lean::expr::Expr>) -> lean_obj::LString = "l_List_toString___at___00Lean_Elab_PartialContextInfo_format_spec__0"(xs);
     /// `Option.format._at_.Lean.Elab.CompletionInfo.format.spec_0` (calls-aux.txt)
     pub fn option_expr_format_at_completion_info_format(e: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::init::data::format::basic::Format = "l_Option_format___at___00Lean_Elab_CompletionInfo_format_spec__0"(e);
+    /// `Option.repr._at_.Lean.Elab.DelabTermInfo.format.spec_0` (calls-aux.txt)
+    pub fn option_string_repr_at_delab_term_info_format(s: lean_types::Option<lean_obj::LString>, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Option_repr___at___00Lean_Elab_DelabTermInfo_format_spec__0"(s, prec);
 }
