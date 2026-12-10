@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 214421b2f24ed90d
+//! ports.txt fingerprint: 3df6b9b74dbf3e06
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -424,12 +424,6 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_Cbv_addCbvSimprocAttr___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.Cbv.addCbvSimprocAttr (boxed)
         l_Lean_Meta_Tactic_Cbv_getCbvSimprocFromDeclImpl(O, O) -> O; // Lean.Meta.Tactic.Cbv.getCbvSimprocFromDeclImpl def (TObject, @& Object, Void) : Object
         l_Lean_Meta_Tactic_Cbv_getCbvSimprocFromDeclImpl___boxed(O, O, O) -> O; // Lean.Meta.Tactic.Cbv.getCbvSimprocFromDeclImpl (boxed)
-        l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase_beq(u8, u8) -> u8; // Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase_beq___boxed(O, O) -> O; // Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase.beq (boxed)
-        l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase_hash(u8) -> u64; // Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase.hash def (UInt8) : UInt64
-        l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase_hash___boxed(O) -> O; // Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase.hash (boxed)
-        l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase_repr(u8, O) -> O; // Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase_repr___boxed(O, O) -> O; // Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase.repr (boxed)
         l_Lean_Meta_Tactic_Cbv_toCbvSimprocEntry(O, O) -> O; // Lean.Meta.Tactic.Cbv.toCbvSimprocEntry def (Object, @& Object, Void) : Object
         l_Lean_Meta_Tactic_Cbv_toCbvSimprocEntry___boxed(O, O, O) -> O; // Lean.Meta.Tactic.Cbv.toCbvSimprocEntry (boxed)
     ];
@@ -494,6 +488,18 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.Cbv.cbvSimprocDispatch" = crate::meta::tactic::cbv::cbv_simproc::exports::cbv_simproc_dispatch {
         fn l_Lean_Meta_Tactic_Cbv_cbvSimprocDispatch(x0: &lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocEntry>, x1: &lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Tactic_Cbv_cbvSimprocDispatch___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase.beq" = crate::derived::lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase_beq {
+        fn l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase_beq(x0: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x1: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase) -> bool;
+        boxed l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase_beq___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase.hash" = crate::derived::lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase_hash {
+        fn l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase_hash(x0: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase) -> u64;
+        boxed l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase_hash___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase.repr" = crate::derived::lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase_repr {
+        fn l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase_repr(x0: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase_repr___boxed;
     }
 }
 

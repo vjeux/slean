@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-data = { path = "../slean-data" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 lean-glue = { path = "../lean-glue" }
@@ -15,6 +16,5 @@ lean-types = { path = "../lean-types" }
 slean-core = { path = "../slean-core" }
 slean-sym = { path = "../slean-sym" }
 slean-meta = { path = "../slean-meta" }
-slean-data = { path = "../slean-data" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }

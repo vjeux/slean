@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 55a8bfbf4550f25d
+//! ports.txt fingerprint: 11a292da0766d117
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -211,14 +211,10 @@ lean_obj::export! {
         l_Lean_Doc_directiveView___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.directiveView (boxed)
         l_Lean_Doc_directiveView___redArg(O, O, O, O, O, O) -> O; // Lean.Doc.directiveView._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_directiveView___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.directiveView._redArg (boxed)
-        l_Lean_Doc_instBEqSuggestionMode_beq(u8, u8) -> u8; // Lean.Doc.instBEqSuggestionMode.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Doc_instBEqSuggestionMode_beq___boxed(O, O) -> O; // Lean.Doc.instBEqSuggestionMode.beq (boxed)
         l_Lean_Doc_instFromDocArgOption(O, O) -> O; // Lean.Doc.instFromDocArgOption def (Erased, Object) : Object
         l_Lean_Doc_instFromDocArgOption___redArg(O) -> O; // Lean.Doc.instFromDocArgOption._redArg def (Object) : Object
         l_Lean_Doc_instFromDocArgWithSyntax(O, O) -> O; // Lean.Doc.instFromDocArgWithSyntax def (Erased, Object) : Object
         l_Lean_Doc_instFromDocArgWithSyntax___redArg(O) -> O; // Lean.Doc.instFromDocArgWithSyntax._redArg def (Object) : Object
-        l_Lean_Doc_instReprSuggestionMode_repr(u8, O) -> O; // Lean.Doc.instReprSuggestionMode.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Doc_instReprSuggestionMode_repr___boxed(O, O) -> O; // Lean.Doc.instReprSuggestionMode.repr (boxed)
         l_Lean_Doc_noMoreArgs(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.noMoreArgs def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_noMoreArgs___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.noMoreArgs (boxed)
         l_Lean_Doc_roleView(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.roleView def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -483,6 +479,14 @@ lean_obj::export! {
         boxed l_Lean_Doc_instFromDocArgWithSyntax___private__1___boxed;
         red_arg l_Lean_Doc_instFromDocArgWithSyntax___private__1___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Doc_instFromDocArgWithSyntax___private__1___redArg___boxed;
     }
+    port "Lean.Doc.instBEqSuggestionMode.beq" = crate::derived::lean_doc_inst_beq_suggestion_mode_beq {
+        fn l_Lean_Doc_instBEqSuggestionMode_beq(x0: u8 as lean_types::lean::elab::doc_string::SuggestionMode, x1: u8 as lean_types::lean::elab::doc_string::SuggestionMode) -> bool;
+        boxed l_Lean_Doc_instBEqSuggestionMode_beq___boxed;
+    }
+    port "Lean.Doc.instReprSuggestionMode.repr" = crate::derived::lean_doc_inst_repr_suggestion_mode_repr {
+        fn l_Lean_Doc_instReprSuggestionMode_repr(x0: u8 as lean_types::lean::elab::doc_string::SuggestionMode, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_instReprSuggestionMode_repr___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -518,9 +522,6 @@ lean_obj::export! {
         l_Lean_Doc_Data_instReprModuleName_repr(O, O) -> O; // Lean.Doc.Data.instReprModuleName.repr def (TObject, @& TObject) : TObject
         l_Lean_Doc_Data_instReprModuleName_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprModuleName.repr (boxed)
         l_Lean_Doc_Data_instReprModuleName_repr___redArg(O) -> O; // Lean.Doc.Data.instReprModuleName.repr._redArg def (TObject) : TObject
-        l_Lean_Doc_Data_instReprOption_repr(O, O) -> O; // Lean.Doc.Data.instReprOption.repr def (Object, @& TObject) : TObject
-        l_Lean_Doc_Data_instReprOption_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprOption.repr (boxed)
-        l_Lean_Doc_Data_instReprOption_repr___redArg(O) -> O; // Lean.Doc.Data.instReprOption.repr._redArg def (Object) : TObject
         l_Lean_Doc_Data_instReprSyntaxCat_repr(O, O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr def (TObject, @& TObject) : TObject
         l_Lean_Doc_Data_instReprSyntaxCat_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr (boxed)
         l_Lean_Doc_Data_instReprSyntaxCat_repr___redArg(O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr._redArg def (TObject) : TObject
@@ -793,6 +794,11 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_flagHint(x0: lean_types::lean::message::MessageData, x1: lean_obj::LArray<lean_obj::LString>, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::lean::message::MessageData> via lean_types::monad::DocM<'_>;
         boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_flagHint___boxed;
         red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_flagHint___redArg(x0, x1, x4 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_flagHint___redArg___boxed;
+    }
+    port "Lean.Doc.Data.instReprOption.repr" = crate::derived::lean_doc_data_inst_repr_option_repr {
+        fn l_Lean_Doc_Data_instReprOption_repr(x0: lean_types::lean::elab::doc_string::builtin::Option, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_Data_instReprOption_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprOption_repr___redArg(x0);
     }
 }
 

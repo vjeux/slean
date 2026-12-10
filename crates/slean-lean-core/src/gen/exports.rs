@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fee794b7f15684fe
+//! ports.txt fingerprint: 2d2bce1f0e19bd15
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -263,12 +263,6 @@ lean_obj::export! {
         l_Lean_getAuxParentProjectionInfo_x3f___redArg(O, O, O) -> O; // Lean.getAuxParentProjectionInfo?._redArg def (Object, Object, TObject) : TObject
         l_Lean_getProjectionFnInfo_x3f(O, O, O, O) -> O; // Lean.getProjectionFnInfo? def (Erased, Object, Object, TObject) : TObject
         l_Lean_getProjectionFnInfo_x3f___redArg(O, O, O) -> O; // Lean.getProjectionFnInfo?._redArg def (Object, Object, TObject) : TObject
-        l_Lean_instReprAuxParentProjectionInfo_repr(O, O) -> O; // Lean.instReprAuxParentProjectionInfo.repr def (Object, @& TObject) : TObject
-        l_Lean_instReprAuxParentProjectionInfo_repr___boxed(O, O) -> O; // Lean.instReprAuxParentProjectionInfo.repr (boxed)
-        l_Lean_instReprAuxParentProjectionInfo_repr___redArg(O) -> O; // Lean.instReprAuxParentProjectionInfo.repr._redArg def (Object) : TObject
-        l_Lean_instReprProjectionFunctionInfo_repr(O, O) -> O; // Lean.instReprProjectionFunctionInfo.repr def (Object, @& TObject) : TObject
-        l_Lean_instReprProjectionFunctionInfo_repr___boxed(O, O) -> O; // Lean.instReprProjectionFunctionInfo.repr (boxed)
-        l_Lean_instReprProjectionFunctionInfo_repr___redArg(O) -> O; // Lean.instReprProjectionFunctionInfo.repr._redArg def (Object) : TObject
         l_Lean_isProjectionFn(O, O, O, O) -> O; // Lean.isProjectionFn def (Erased, Object, Object, TObject) : TObject
         l_Lean_isProjectionFn___redArg(O, O, O) -> O; // Lean.isProjectionFn._redArg def (Object, Object, TObject) : TObject
     ];
@@ -295,6 +289,16 @@ lean_obj::export! {
     }
     port "Lean.Environment.getAuxParentProjectionInfo?" = crate::proj_fns::get_aux_parent_projection_info_q {
         fn l_Lean_Environment_getAuxParentProjectionInfo_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::proj_fns::AuxParentProjectionInfo>;
+    }
+    port "Lean.instReprAuxParentProjectionInfo.repr" = crate::derived::lean_inst_repr_aux_parent_projection_info_repr {
+        fn l_Lean_instReprAuxParentProjectionInfo_repr(x0: lean_types::lean::proj_fns::AuxParentProjectionInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprAuxParentProjectionInfo_repr___boxed;
+        red_arg l_Lean_instReprAuxParentProjectionInfo_repr___redArg(x0);
+    }
+    port "Lean.instReprProjectionFunctionInfo.repr" = crate::derived::lean_inst_repr_projection_function_info_repr {
+        fn l_Lean_instReprProjectionFunctionInfo_repr(x0: lean_types::lean::proj_fns::ProjectionFunctionInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprProjectionFunctionInfo_repr___boxed;
+        red_arg l_Lean_instReprProjectionFunctionInfo_repr___redArg(x0);
     }
 }
 

@@ -82,11 +82,9 @@ deriving instance Inhabited for Lean.ModuleArtifacts
 deriving instance Inhabited for Lean.ModuleHeader
 deriving instance Inhabited for Lean.Plugin
 deriving instance Inhabited for Lean.Position
+deriving instance Inhabited for Lean.PrintImportResult
 deriving instance Inhabited for Lean.Server.FileWorker.AbsoluteLspSemanticToken
 deriving instance Inhabited for Lean.Server.GoToKind
-deriving instance Inhabited for Lean.Server.Test.Runner.Client.GetGoToLocationParams
-deriving instance Inhabited for Lean.Server.Test.Runner.Client.HighlightedSubexprInfo
-deriving instance Inhabited for Lean.Server.Test.Runner.Client.SubexprInfo
 deriving instance Inhabited for Lean.Server.Test.Runner.Client.WidgetInstance
 deriving instance Inhabited for Lean.Server.Watchdog.CallHierarchyItemData
 deriving instance Inhabited for Lean.SubExpr.GoalLocation
@@ -169,11 +167,9 @@ deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 #eval toJson (default : Lean.ModuleHeader)
 #eval toJson (default : Lean.Plugin)
 #eval toJson (default : Lean.Position)
+#eval toJson (default : Lean.PrintImportResult)
 #eval toJson (default : Lean.Server.FileWorker.AbsoluteLspSemanticToken)
 #eval toJson (default : Lean.Server.GoToKind)
-#eval toJson (default : Lean.Server.Test.Runner.Client.GetGoToLocationParams)
-#eval toJson (default : Lean.Server.Test.Runner.Client.HighlightedSubexprInfo)
-#eval toJson (default : Lean.Server.Test.Runner.Client.SubexprInfo)
 #eval toJson (default : Lean.Server.Test.Runner.Client.WidgetInstance)
 #eval toJson (default : Lean.Server.Watchdog.CallHierarchyItemData)
 #eval toJson (default : Lean.SubExpr.GoalLocation)
@@ -544,21 +540,6 @@ deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Server.GoToKind) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.str "nope") : Except String Lean.Server.GoToKind) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Server.GoToKind) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (toJson (default : Lean.Server.Test.Runner.Client.GetGoToLocationParams)) : Except String Lean.Server.Test.Runner.Client.GetGoToLocationParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Server.Test.Runner.Client.GetGoToLocationParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Server.Test.Runner.Client.GetGoToLocationParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Server.Test.Runner.Client.GetGoToLocationParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Server.Test.Runner.Client.GetGoToLocationParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (toJson (default : Lean.Server.Test.Runner.Client.HighlightedSubexprInfo)) : Except String Lean.Server.Test.Runner.Client.HighlightedSubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Server.Test.Runner.Client.HighlightedSubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Server.Test.Runner.Client.HighlightedSubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Server.Test.Runner.Client.HighlightedSubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Server.Test.Runner.Client.HighlightedSubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (toJson (default : Lean.Server.Test.Runner.Client.SubexprInfo)) : Except String Lean.Server.Test.Runner.Client.SubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Server.Test.Runner.Client.SubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Server.Test.Runner.Client.SubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Server.Test.Runner.Client.SubexprInfo) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Server.Test.Runner.Client.SubexprInfo) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (toJson (default : Lean.Server.Test.Runner.Client.WidgetInstance)) : Except String Lean.Server.Test.Runner.Client.WidgetInstance) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? Json.null : Except String Lean.Server.Test.Runner.Client.WidgetInstance) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Server.Test.Runner.Client.WidgetInstance) with | .ok v => toString (toJson v) | .error e => e
