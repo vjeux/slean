@@ -48,7 +48,7 @@ fn with_mvar_context<R>(
     )
 }
 
-fn empty_lemma_state() -> LemmaState {
+pub(crate) fn empty_lemma_state() -> LemmaState {
     use lean_containers::HashMapExt;
     LemmaState::mk(
         LArray::from_vec(Vec::new()),

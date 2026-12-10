@@ -5,6 +5,7 @@ pub mod attr;
 pub mod counterexample;
 pub mod external;
 pub mod lrat;
+pub mod main;
 pub mod normalize;
 pub mod prover;
 pub mod reflect;

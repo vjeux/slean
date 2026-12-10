@@ -882,3 +882,37 @@ pub(crate) fn empty_theorems() -> lean_types::lean::meta::sym::simp::theorems::T
         Value::from_obj(empty_phash()),
     )
 }
+
+/// `{ target }`: `PreProcessM.run`'s initial state (empty caches, type analysis and hypotheses).
+pub fn initial_state(
+    target: Target,
+) -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessState {
+    use lean_containers::{HashMapExt, HashSetExt, PersistentHashMapExt};
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+        PreProcessState, PreProcessStateApi,
+    };
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+        TypeAnalysis, TypeAnalysisApi,
+    };
+    use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi};
+    use lean_types::lean_std::data::hash_set::basic::HashSet;
+    let phm = || {
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty()
+            .into_obj()
+    };
+    let caches = Caches::mk(
+        Value::from_obj(phm()),
+        Value::from_obj(phm()),
+        Value::from_obj(phm()),
+        Value::from_obj(phm()),
+    );
+    let type_analysis = TypeAnalysis::mk(
+        HashSet::<Name>::empty(),
+        HashSet::<Name>::empty(),
+        Value::from_obj(
+            lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::empty().into_obj(),
+        ),
+        HashSet::<Name>::empty(),
+    );
+    PreProcessState::mk(caches, type_analysis, target, LArray::new(), false)
+}
