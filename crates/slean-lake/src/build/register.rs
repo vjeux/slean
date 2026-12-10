@@ -289,3 +289,58 @@ pub(crate) fn ensure_job_rs(kind: Obj, log: Obj, run: impl FnOnce(Obj) -> Obj) -
     let (job, log) = ensure(kind, log, run);
     eresult(0, job, log)
 }
+
+// ----- `registerJob`, monad-generic.
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.modifyUnsafe r f` (over the erased types).
+    pap fn st_ref_modify_unsafe_pap(s: Obj, a: Obj, r: Obj, f: Obj) -> lean_obj::closure::Closure = "l_ST_Prim_Ref_modifyUnsafe___boxed" / 5;
+}
+
+/// `Lake.registerJob caption job optional` in a monad with a lift of `ST IO.RealWorld` and a
+/// build context (`MonadBuild`, whose `read` is the instance itself): the job, captioned and
+/// marked optional, pushed (opaque) onto the context's registered jobs, then renewed.
+#[allow(clippy::too_many_arguments)]
+pub fn register_job_m(
+    monad: impl Value,
+    lift: impl Value,
+    build: impl Value,
+    caption: LString,
+    job: Obj,
+    optional: bool,
+) -> Obj {
+    use lean_obj::closure::Closure;
+    let m = monad.as_obj().ctor().expect("a Monad");
+    let (bind, pure) = (
+        m.field(1).clone(),
+        m.field(0).ctor().expect("an Applicative").field(1).clone(),
+    );
+    let mut job = job;
+    {
+        let mut c = job.make_mut().expect("a Job");
+        c.set(2, caption.into_obj());
+        c.set_u8(0, u8::from(optional));
+    }
+    let s = lean_obj::Shared::new;
+    let (js, bs, ps, ls) = (s(job), s(bind.clone()), s(pure), s(lift.into_obj()));
+    let k = Closure::from_fn(1, move |args| {
+        let jobs = args[0].ctor().expect("a BuildContext").field(4).clone();
+        let j = s(js.get().clone());
+        let push = Closure::from_fn(1, move |a| {
+            lean_obj::LArray::<Obj>::from_obj(a[0].clone())
+                .push(crate::build::job_basic::to_opaque(j.get().clone()))
+                .into_obj()
+        })
+        .into_obj();
+        let modify = st_ref_modify_unsafe_pap(Obj::boxed(0), Obj::boxed(0), jobs, push).into_obj();
+        let x = Closure::cast_ref(ls.get()).apply2(Obj::boxed(0), modify);
+        let (js2, ps2) = (js.clone(), ps.clone());
+        let renew = Closure::from_fn(1, move |_| {
+            Closure::cast_ref(ps2.get()).apply2(Obj::boxed(0), job_renew(js2.get().clone()))
+        })
+        .into_obj();
+        Closure::cast_ref(bs.get()).apply(vec![Obj::boxed(0), Obj::boxed(0), x, renew])
+    })
+    .into_obj();
+    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), build.into_obj(), k])
+}

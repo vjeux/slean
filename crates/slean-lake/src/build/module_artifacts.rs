@@ -80,3 +80,106 @@ pub fn module_output_descrs_to_json(d: Obj) -> lean_types::lean::data::json::bas
     }
     jo::to_json(obj)
 }
+
+/// `Lake.ModuleOutputDescrs.fromJson? val`: the descriptions from `{"m"?, "o", "i", "rs"?, "r"?,
+/// "c"?, "b"?, "l"?}` (`JsonObject.get`/`get?`, whose errors name the property), with at least
+/// one `o` hash (the `.olean`, then the server and private ones). `m` defaults to whether there
+/// is more than one `o` hash.
+pub fn module_output_descrs_from_json_q(
+    val: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<lean_obj::LString, Obj> {
+    use crate::util::json_object as jo;
+    use lean_obj::LString;
+    use lean_types::init::prelude::{Except, ExceptApi};
+    use lean_types::lean::data::json::basic::Json;
+    fn except<T: Value>(r: T) -> Result<Obj, LString> {
+        let c = r.as_obj().ctor().expect("an Except");
+        if c.tag() == 0 {
+            Err(LString::cast_ref(c.field(0)).clone())
+        } else {
+            Ok(c.field(0).clone())
+        }
+    }
+    fn descr(j: Json) -> Result<Obj, LString> {
+        except(crate::config::artifact::artifact_descr_from_json_q(j))
+    }
+    fn tagged<T>(prop: &str, r: Result<T, LString>) -> Result<T, LString> {
+        r.map_err(|e| LString::new(&format!("{prop}: {}", e.as_str())))
+    }
+    let run = || -> Result<Obj, LString> {
+        let obj = match except(jo::from_json_q(val))
+            .map(lean_types::lean_std::data::tree_map::raw::basic::Raw::<LString, Json>::from_obj)
+        {
+            Ok(o) => o,
+            Err(e) => return Err(e),
+        };
+        let get = |prop: &str| {
+            jo::get_json_q(&obj, &LString::new(prop))
+                .get()
+                .map(|j| Json::from_obj(j.clone()))
+        };
+        // `obj.get "o" : Array ArtifactDescr`.
+        let o = match get("o") {
+            None => return Err(LString::new("property not found: o")),
+            Some(j) => tagged(
+                "o",
+                match j.as_obj().ctor() {
+                    Some(c) if c.tag() == 4 => LArray::<Obj>::cast_ref(c.field(0))
+                        .iter()
+                        .map(|x| descr(Json::from_obj(x.clone())))
+                        .collect::<Result<Vec<Obj>, LString>>(),
+                    _ => {
+                        let s = lean_calls::lean::data::json::printer::pretty(
+                            j.clone(),
+                            &lean_obj::Nat::from_u64(80),
+                        );
+                        Err(LString::new(&format!(
+                            "expected JSON array, got '{}'",
+                            s.as_str()
+                        )))
+                    }
+                },
+            )?,
+        };
+        let Some(olean) = o.first().cloned() else {
+            return Err(LString::new("expected at least one 'o' (.olean) hash"));
+        };
+        // `obj.get? "m" : Option Bool` (a JSON `null` is `none`).
+        let m = match get("m") {
+            None => None,
+            Some(j) => match j.as_obj().ctor() {
+                None if j.as_obj().unbox() == Some(0) => None,
+                Some(c) if c.tag() == 1 => Some(c.u8(0) != 0),
+                _ => return Err(LString::new("m: Bool expected")),
+            },
+        };
+        let is_module = m.unwrap_or(o.len() > 1);
+        let ilean = match get("i") {
+            None => return Err(LString::new("property not found: i")),
+            Some(j) => tagged("i", descr(j))?,
+        };
+        // `obj.get? p : Option ArtifactDescr`.
+        let opt = |prop: &str| -> Result<Obj, LString> {
+            match get(prop) {
+                None => Ok(Obj::boxed(0)),
+                Some(j) if j.as_obj().unbox() == Some(0) => Ok(Obj::boxed(0)),
+                Some(j) => tagged(prop, descr(j)).map(|d| Obj::new_ctor(1, [d], 0).finish()),
+            }
+        };
+        let (rs, r, c, b, l) = (opt("rs")?, opt("r")?, opt("c")?, opt("b")?, opt("l")?);
+        let some = |x: Option<&Obj>| {
+            x.map_or(Obj::boxed(0), |d| Obj::new_ctor(1, [d.clone()], 0).finish())
+        };
+        Ok(Obj::new_ctor(
+            0,
+            [olean, some(o.get(1)), some(o.get(2)), ilean, rs, r, c, b, l],
+            1,
+        )
+        .u8(0, u8::from(is_module))
+        .finish())
+    };
+    match run() {
+        Ok(d) => Except::ok(d),
+        Err(e) => Except::error(e),
+    }
+}

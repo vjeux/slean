@@ -2927,3 +2927,87 @@ pub fn replay_or_fetch_if_up_to_date(
     let b = replay_cached_in(&mut m, input_hash, saved);
     m.finish(Ok(Obj::boxed(usize::from(b))))
 }
+
+// ----- `cacheArtifact`, monad-generic.
+
+lean_obj::import! {
+    /// `Cache.saveArtifact cache file ext text exe useLocalFile` (`IO`).
+    pap fn save_artifact_pap(cache: Obj, file: Obj, ext: Obj, text: Obj, exe: Obj, local: Obj) -> lean_obj::closure::Closure = "l_Lake_Cache_saveArtifact___boxed" / 7;
+}
+
+/// `Lake.cacheArtifact file ext text exe useLocalFile` in a monad with a workspace and a lift of
+/// `IO`: `(← getLakeCache).saveArtifact file ext text exe useLocalFile`.
+#[allow(clippy::too_many_arguments)]
+pub fn cache_artifact_m(
+    ws: impl Value,
+    lift: impl Value,
+    monad: impl Value,
+    file: impl Value,
+    ext: impl Value,
+    text: bool,
+    exe: bool,
+    local: bool,
+) -> Obj {
+    use lean_obj::closure::Closure;
+    let m = monad.as_obj().ctor().expect("a Monad");
+    let bind = m.field(1).clone();
+    let map = m
+        .field(0)
+        .ctor()
+        .expect("an Applicative")
+        .field(0)
+        .ctor()
+        .expect("a Functor")
+        .field(0)
+        .clone();
+    let lake_cache = Closure::from_fn(1, |args| {
+        args[0].ctor().expect("a Workspace").field(2).clone()
+    })
+    .into_obj();
+    let cache = Closure::cast_ref(&map).apply(vec![
+        Obj::boxed(0),
+        Obj::boxed(0),
+        lake_cache,
+        ws.into_obj(),
+    ]);
+    let s = lean_obj::Shared::new;
+    let (fs, es, ls) = (s(file.into_obj()), s(ext.into_obj()), s(lift.into_obj()));
+    let k = Closure::from_fn(1, move |args| {
+        let b = |v: bool| Obj::boxed(usize::from(v));
+        let save = save_artifact_pap(
+            args[0].clone(),
+            fs.get().clone(),
+            es.get().clone(),
+            b(text),
+            b(exe),
+            b(local),
+        )
+        .into_obj();
+        Closure::cast_ref(ls.get()).apply2(Obj::boxed(0), save)
+    })
+    .into_obj();
+    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), cache, k])
+}
+
+/// `SavedTrace.replayIfUpToDate'.replay log` (`log.replay` in `JobM`): each entry of the saved log
+/// pushed onto the job's log.
+#[allow(clippy::too_many_arguments)]
+pub fn replay_if_up_to_date_replay(
+    log: &Obj,
+    _fetch: &Obj,
+    _pkg: &impl Value,
+    _stack: &Obj,
+    _store: &impl Value,
+    _ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut state = state;
+    let cur = LArray::<Obj>::cast_ref(state.ctor().expect("a JobState").field(0)).clone();
+    let mut v: Vec<Obj> = cur.iter().cloned().collect();
+    v.extend(LArray::<Obj>::cast_ref(log).iter().cloned());
+    state
+        .make_mut()
+        .expect("a JobState")
+        .set(0, LArray::from_vec(v).into_obj());
+    Obj::new_ctor(0, [Obj::boxed(0), state], 0).finish()
+}

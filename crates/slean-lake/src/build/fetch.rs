@@ -390,3 +390,138 @@ pub fn fetch_t_run(
         ctx.as_obj().clone(),
     ])
 }
+
+// ----- `RecBuildT.run` and `run'` in any monad with a lift of `ST IO.RealWorld` (the Monad
+// instance is `[toApplicative, toBind]`).
+
+lean_obj::import! {
+    /// `ST.Prim.mkRef a` (over the erased types).
+    pap fn st_mk_ref_pap(s: Obj, a: Obj, v: Obj) -> Closure = "l_ST_Prim_mkRef___boxed" / 4;
+    /// `ST.Prim.Ref.get r` (over the erased types).
+    pap fn st_ref_get_pap(s: Obj, a: Obj, r: Obj) -> Closure = "l_ST_Prim_Ref_get___boxed" / 4;
+}
+
+fn m_bind(bind: &Obj, x: Obj, k: Obj) -> Obj {
+    Closure::cast_ref(bind).apply(vec![Obj::boxed(0), Obj::boxed(0), x, k])
+}
+
+fn m_lift(lift: &Obj, x: Obj) -> Obj {
+    Closure::cast_ref(lift).apply2(Obj::boxed(0), x)
+}
+
+/// `Lake.RecBuildT.run stack store build`: `build none stack |>.run store` — a reference made
+/// with the store, the build run over it, then the store read back: `(a, store')`.
+pub fn rec_build_t_run(
+    monad: impl Value,
+    lift: impl Value,
+    stack: impl Value,
+    store: impl Value,
+    build: Obj,
+    ctx: &Obj,
+) -> Obj {
+    let m = monad.as_obj().ctor().expect("a Monad");
+    let (bind, pure) = (
+        m.field(1).clone(),
+        m.field(0).ctor().expect("an Applicative").field(1).clone(),
+    );
+    let lift = lift.into_obj();
+    let s = lean_obj::Shared::new;
+    let (bs, ps, ls, builds, stacks, ctxs) = (
+        s(bind.clone()),
+        s(pure),
+        s(lift.clone()),
+        s(build),
+        s(stack.into_obj()),
+        s(ctx.clone()),
+    );
+    let k_ref = Closure::from_fn(1, move |args| {
+        let r = args[0].clone();
+        let b = Closure::cast_ref(builds.get()).apply(vec![
+            Obj::boxed(0),
+            stacks.get().clone(),
+            r.clone(),
+            ctxs.get().clone(),
+        ]);
+        let (bs2, ps2, ls2, rs) = (bs.clone(), ps.clone(), ls.clone(), s(r));
+        let k_a = Closure::from_fn(1, move |args| {
+            let a = s(args[0].clone());
+            let get = m_lift(
+                ls2.get(),
+                st_ref_get_pap(Obj::boxed(0), Obj::boxed(0), rs.get().clone()).into_obj(),
+            );
+            let ps3 = ps2.clone();
+            let k_s = Closure::from_fn(1, move |args| {
+                let pair = Obj::new_ctor(0, [a.get().clone(), args[0].clone()], 0).finish();
+                Closure::cast_ref(ps3.get()).apply2(Obj::boxed(0), pair)
+            })
+            .into_obj();
+            m_bind(bs2.get(), get, k_s)
+        })
+        .into_obj();
+        m_bind(bs.get(), b, k_a)
+    })
+    .into_obj();
+    let mk = m_lift(
+        &lift,
+        st_mk_ref_pap(Obj::boxed(0), Obj::boxed(0), store.into_obj()).into_obj(),
+    );
+    m_bind(&bind, mk, k_ref)
+}
+
+/// `Lake.RecBuildT.run' build`: `(·.1) <$> build.run {} {}`.
+pub fn rec_build_t_run_p(monad: impl Value, lift: impl Value, build: Obj, ctx: &Obj) -> Obj {
+    let monad = monad.into_obj();
+    let map = monad
+        .ctor()
+        .expect("a Monad")
+        .field(0)
+        .ctor()
+        .expect("an Applicative")
+        .field(0)
+        .ctor()
+        .expect("a Functor")
+        .field(0)
+        .clone();
+    let r = rec_build_t_run(monad, lift, Obj::boxed(0), Obj::boxed(1), build, ctx);
+    let fst =
+        Closure::from_fn(1, |args| args[0].ctor().expect("a pair").field(0).clone()).into_obj();
+    Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), fst, r])
+}
+
+// ----- `MonadCycleOf BuildKey (RecBuildT m)`, built from the transformers' instances.
+
+lean_obj::import! {
+    /// `ReaderT.instMonad`.
+    fn reader_t_inst_monad(m: Obj) -> Obj = "l_ReaderT_instMonad___redArg";
+    /// `StateRefT'.instMonad`.
+    fn state_ref_t_inst_monad(m: Obj) -> Obj = "l_StateRefT_x27_instMonad___redArg";
+    /// `Lake.instMonadCallStackOfCallStackTOfMonad`.
+    fn call_stack_t_inst(m: Obj) -> Obj = "l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg";
+    /// `Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor`.
+    fn lifted_call_stack_inst(lift: Obj, functor: Obj, inst: Obj) -> Obj = "l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg";
+    /// `ReaderT`'s `MonadLift` (its lambda).
+    pap fn reader_t_monad_lift_pap() -> Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    /// `ReaderT`'s `MonadFunctor` (its lambda).
+    pap fn reader_t_monad_functor_pap() -> Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
+}
+
+/// `Lake.instMonadCycleOfBuildKeyRecBuildT…`: the call stack of `RecBuildT m` (through
+/// `ReaderT`, `StateRefT'` and `CallStackT`), and `throwCycle cycle := error (buildCycleError
+/// cycle)` through the `MonadError` instance (the readers unused).
+pub fn inst_monad_cycle_rec_build_t(monad: impl Value, err: impl Value) -> Obj {
+    let stack = lifted_call_stack_inst(
+        reader_t_monad_lift_pap().into_obj(),
+        reader_t_monad_functor_pap().into_obj(),
+        call_stack_t_inst(state_ref_t_inst_monad(reader_t_inst_monad(
+            monad.into_obj(),
+        ))),
+    );
+    let e = lean_obj::Shared::new(err.into_obj());
+    // `(α, cycle, pkg, stack, store, ctx)`.
+    let throw = Closure::from_fn(6, move |args| {
+        let msg = build_cycle_error(args[1].clone());
+        Closure::cast_ref(e.get()).apply2(Obj::boxed(0), msg.into_obj())
+    })
+    .into_obj();
+    Obj::new_ctor(0, [stack, throw], 0).finish()
+}

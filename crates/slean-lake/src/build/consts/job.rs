@@ -122,3 +122,41 @@ lean_obj::import! {
     /// `Function.const`.
     pap fn function_const_pap(a: Obj, b: Obj, x: Obj) -> Closure = "l_Function_const___boxed" / 4;
 }
+
+// ----- Instance functions of `Job` (erased type parameters).
+
+lean_obj::import! {
+    /// `Job.toOpaque` (over the erased type).
+    pap fn job_to_opaque_pap(erased: Obj) -> Closure = "l_Lake_Job_toOpaque" / 2;
+    /// `JobTask.toOpaqueImpl` (over the erased type).
+    pap fn job_task_to_opaque_pap(erased: Obj) -> Closure = "l___private_Lake_Build_Job_Basic_0__Lake_JobTask_toOpaqueImpl___boxed" / 2;
+}
+
+/// `Lake.instCoeOutJobOpaqueJob`: `⟨Job.toOpaque⟩`.
+pub fn inst_coe_out_job_opaque_job() -> Obj {
+    job_to_opaque_pap(Obj::boxed(0)).into_obj()
+}
+
+/// `Lake.instCoeOutJobTaskOpaqueJobTask`: `⟨JobTask.toOpaque⟩`.
+pub fn inst_coe_out_job_task_opaque_job_task() -> Obj {
+    job_task_to_opaque_pap(Obj::boxed(0)).into_obj()
+}
+
+static JOB_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
+    // `default : JobTask α` is `.pure (.error 0 default)`.
+    let r = Obj::new_ctor(
+        1,
+        [Nat::from_u64(0).into_obj(), JOB_STATE_DEFAULT.get().clone()],
+        0,
+    )
+    .finish();
+    let task = lean_types::Task::<Obj>::pure(r).into_obj();
+    Obj::new_ctor(0, [task, Obj::boxed(0), LString::new("").into_obj()], 1)
+        .u8(0, 0)
+        .finish()
+});
+
+/// `Lake.instInhabitedJob`: `⟨{task := default, caption := default, kind := .anonymous}⟩`.
+pub fn inst_inhabited_job() -> Obj {
+    JOB_DEFAULT.get().clone()
+}
