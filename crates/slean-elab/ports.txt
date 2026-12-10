@@ -1006,3 +1006,4 @@ Lean.Elab.Command.withInitQuotContext = command::with_init_quot_context
 # pending (Rust closure captures Lean objects that reach other threads unmarked; gate31 crashes): Lean.Elab.Term.wrapAsyncAsSnapshot = term::term_elab_m::wrap_async_as_snapshot
 _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefaultInstance = synthetic_m_vars::synthesize_using_default_prio_synthesize_using_default_instance
 _private.Lean.Elab.Binders.0.Lean.Elab.Term.checkMatchAltPatternCounts = binders::check_match_alt_pattern_counts
+_private.Lean.Elab.App.0.Lean.Elab.Term.findMethod? = app::find_method_q

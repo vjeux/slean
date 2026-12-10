@@ -3794,3 +3794,98 @@ fn ambiguous_candidate_info(
     crate::term::term_elab_m::saved_state_restore(m, saved, false)?;
     out
 }
+
+/// `findMethod? structName fieldName` (private in Lean): the structure in `structName`'s
+/// resolution order whose namespace has a declaration `fieldName` (and that declaration).
+pub fn find_method_q(
+    m: &mut MetaM<'_>,
+    struct_name: Name,
+    field_name: Name,
+) -> Result<LOption<lean_types::Prod<Name, Name>>> {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().with_state(|s| s.env().clone());
+    if let Some(r) = find_method_in(m, &struct_name, &field_name)? {
+        return Ok(LOption::some(r));
+    }
+    let order = if lean_calls::lean::structure::is_structure(env, struct_name.clone()) {
+        lean_calls::lean::elab::app::get_structure_resolution_order_at_find_method(m, struct_name)?
+    } else {
+        LArray::from_vec(vec![struct_name])
+    };
+    for ns in order.iter().skip(1) {
+        if let Some(r) = find_method_in(m, ns, &field_name)? {
+            return Ok(LOption::some(r));
+        }
+    }
+    Ok(LOption::none())
+}
+
+/// `findMethod?.find? structName'`: the unique declaration `structName'.fieldName` (resolved
+/// without the current namespace).
+fn find_method_in(
+    m: &mut MetaM<'_>,
+    struct_name: &Name,
+    field_name: &Name,
+) -> Result<Option<lean_types::Prod<Name, Name>>> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let full = lean_calls::init::prelude::name_append(
+        lean_calls::lean::private_name::private_to_user_name(struct_name.clone()),
+        field_name.clone(),
+    );
+    let core_ctx = m.inner().ctx().clone();
+    let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
+    let new_ctx = core_ctx
+        .clone()
+        .with_to_cold(core_ctx.to_cold().clone().with_curr_namespace(anonymous));
+    let full2 = full.clone();
+    let resolved = m.with_inner(
+        |core| core.reborrow_with_ctx(&new_ctx),
+        |meta| lean_calls::lean::elab::app::resolve_global_name_at_find_method(meta, full2, true),
+    )?;
+    let candidates: Vec<Name> = resolved
+        .iter()
+        .filter(|p| p.snd().iter().next().is_none())
+        .map(|p| p.fst().clone())
+        .collect();
+    match candidates.len() {
+        0 => Ok(None),
+        1 => Ok(Some(lean_types::Prod::new(
+            struct_name.clone(),
+            candidates[0].clone(),
+        ))),
+        _ => {
+            let text = |s: &str| string_to_message_data(LString::new(s));
+            let shown = lean_calls::lean::message::join_sep(
+                List::from_vec(
+                    candidates
+                        .into_iter()
+                        .map(|c| {
+                            MessageData::compose(
+                                MessageData::compose(
+                                    text("`"),
+                                    lean_calls::lean::message::of_const_name(c, false),
+                                ),
+                                text("`"),
+                            )
+                        })
+                        .collect(),
+                ),
+                text(", "),
+            );
+            let msg = [
+                text("Field name `"),
+                lean_calls::lean::message::of_name(field_name.clone()),
+                text("` is ambiguous: `"),
+                lean_calls::lean::message::of_name(full),
+                text("` has possible interpretations "),
+                shown,
+            ]
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("nonempty");
+            lean_calls::lean::elab::app::throw_error_at_get_elab_elim_expr_info(m, msg)?;
+            unreachable!("throwError returns no value")
+        }
+    }
+}

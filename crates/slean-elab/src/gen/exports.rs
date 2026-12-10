@@ -417,6 +417,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppAux(x0: lean_types::init::prelude::Syntax, x1: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x2: lean_obj::LArray<lean_types::lean::elab::arg::Arg>, x3: bool, x4: lean_types::Option<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppAux___boxed;
     }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.findMethod?" = crate::app::find_method_q {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_findMethod_x3f(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_findMethod_x3f___boxed;
+    }
 }
 
 lean_obj::export! {
