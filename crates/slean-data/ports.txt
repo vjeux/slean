@@ -1365,3 +1365,8 @@ Lean.Widget.instToJsonGetWidgetSourceParams.toJson = derived::lean_widget_inst_t
 Lean.Widget.instFromJsonUserWidgetDefinition.fromJson = derived::lean_widget_inst_from_json_user_widget_definition_from_json
 Lean.Widget.instToJsonUserWidgetDefinition.toJson = derived::lean_widget_inst_to_json_user_widget_definition_to_json
 # ---- end of derived instances ----
+Lean.enableInitializersExecution = util::importing_flag::enable_initializers_execution
+Lean.isInitializerExecutionEnabled = util::importing_flag::is_initializer_execution_enabled
+Lean.initializing = util::importing_flag::initializing
+Lean.withImporting = util::importing_flag::with_importing
+_private.Lean.ImportingFlag.0.Lean.setInitializing = util::importing_flag::set_initializing
