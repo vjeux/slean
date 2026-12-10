@@ -1330,7 +1330,7 @@ pub fn resume_postponed(
                             crate::term::term_elab_m::saved_state_restore(m, s, true)?;
                             Ok(false)
                         } else {
-                            lean_calls::lean::elab::synthetic_m_vars::log_exception_at_resume_postponed(m, ex)?;
+                            lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
                             Ok(true)
                         }
                     }
@@ -1777,7 +1777,7 @@ fn run_tactic_exporting(
                 for mv in mvars.iter() {
                     lean_calls::lean::meta::tactic::util::admit(m.inner_mut(), mv.clone(), true)?;
                 }
-                lean_calls::lean::elab::synthetic_m_vars::log_exception_at_resume_postponed(m, ex)?;
+                lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
                 Ok(())
             } else {
                 Err(ex)

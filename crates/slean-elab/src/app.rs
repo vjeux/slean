@@ -3695,7 +3695,7 @@ pub fn elab_app_aux(
             .into_iter()
             .reduce(MessageData::compose)
             .expect("nonempty");
-            lean_calls::lean::elab::app::throw_error_at_elab_app_aux(m, &f3, msg)?;
+            lean_calls::lean::elab::app::throw_error_at_throw_invalid_named_arg(m, &f3, msg)?;
             unreachable!("throwErrorAt returns no value")
         },
         move |_m| {
@@ -3971,7 +3971,7 @@ pub fn elab_app_args_elab_as_elim_q(
         })();
         r.map(Value::into_obj).map_err(|e| e.into_obj())
     });
-    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim(
+    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
         m,
         fty,
         k.into_obj(),

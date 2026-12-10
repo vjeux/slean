@@ -2677,9 +2677,7 @@ pub fn synthesize_inst_mvar_core(
         LOptionView::Some { a0: val } => {
             let val = val.clone();
             let mvar = Expr::mvar(inst_mvar.clone());
-            if lean_calls::lean::elab::term::term_elab_m::is_assigned_at_synthesize_inst_mvar_core(
-                m, &inst_mvar,
-            )? {
+            if lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned(m, &inst_mvar)? {
                 let old_val =
                     lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, mvar)?;
                 if !lean_calls::lean::meta::basic::is_expr_def_eq(

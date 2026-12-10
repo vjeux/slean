@@ -1772,7 +1772,7 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
             ),
             hint,
         );
-        lean_calls::lean::elab::builtin_command::log_warning_at_builtin_command(m, msg)?;
+        lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(m, msg)?;
     }
     let entry = SyntaxDeprecationEntry::mk(kind, text_q, since_q);
     m.state().update(move |s| {
@@ -1967,7 +1967,7 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         false,
     ));
     if st.get().is_some() {
-        lean_calls::lean::elab::builtin_command::log_warning_at_builtin_command(
+        lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(
             m,
             str_coe("module is already marked as deprecated"),
         )?;
@@ -1983,7 +1983,7 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
             ),
             hint,
         );
-        lean_calls::lean::elab::builtin_command::log_warning_at_builtin_command(m, msg)?;
+        lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(m, msg)?;
     }
     let entry = DeprecatedModuleEntry::mk(message_q, since_q);
     m.state().update(move |s| {
