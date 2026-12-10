@@ -96,10 +96,7 @@ pub fn postprocess(m: &mut PreProcessM<'_>, goal: &MVarId) -> Res<bool> {
             m,
             default_methods(),
         )?;
-        let methods =
-            lean_calls::lean::meta::tactic::bv_decide::normalize::type_analysis::add_default_type_analysis_lemmas(
-                m, methods,
-            )?;
+        let methods = super::type_analysis::add_default_type_analysis_lemmas(m, methods)?;
         let cfg = m.ctx().config().clone();
         let config = Config::mk(cfg.max_steps().clone(), Nat::small(2));
         map_simp_hyps(m, &methods, &config)

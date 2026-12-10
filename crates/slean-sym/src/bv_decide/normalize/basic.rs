@@ -260,13 +260,12 @@ pub(crate) fn run_simp(
     lean_types::lean::meta::sym::simp::simp_m::State,
 )> {
     use lean_types::monad::SimpFamily;
-    let x =
-        Closure::from_monadic_fn::<SimpFamily>(0, move |d, _| {
-            match crate::simp::simp_m::simp(d, ty.clone()) {
-                Ok(r) => Ok(r.into_obj()),
-                Err(e) => Err(e.into_obj()),
-            }
-        });
+    let x = Closure::from_monadic_fn_with::<SimpFamily>(vec![ty.into_obj()], 0, |d, caps, _| {
+        match crate::simp::simp_m::simp(d, Expr::from_obj(caps[0].clone())) {
+            Ok(r) => Ok(r.into_obj()),
+            Err(e) => Err(e.into_obj()),
+        }
+    });
     let p = lean_calls::lean::meta::sym::simp::simp_m::run::<
         lean_types::lean::meta::sym::simp::simp_m::Result,
     >(sym(m), x.into_obj(), methods.clone(), config.clone(), state)?;
@@ -285,14 +284,12 @@ fn run_dsimp(
     lean_types::lean::meta::sym::d_simp::d_simp_m::State,
 )> {
     use lean_types::monad::DSimpFamily;
-    let x =
-        Closure::from_monadic_fn::<DSimpFamily>(
-            0,
-            move |d, _| match crate::d_simp::d_simp_m::dsimp(d, ty.clone()) {
-                Ok(r) => Ok(r.into_obj()),
-                Err(e) => Err(e.into_obj()),
-            },
-        );
+    let x = Closure::from_monadic_fn_with::<DSimpFamily>(vec![ty.into_obj()], 0, |d, caps, _| {
+        match crate::d_simp::d_simp_m::dsimp(d, Expr::from_obj(caps[0].clone())) {
+            Ok(r) => Ok(r.into_obj()),
+            Err(e) => Err(e.into_obj()),
+        }
+    });
     let p = lean_calls::lean::meta::sym::d_simp::d_simp_m::run::<
         lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
     >(sym(m), x.into_obj(), methods.clone(), config.clone(), state)?;
@@ -766,4 +763,115 @@ pub fn entry_close_target(m: &mut PreProcessM<'_>, false_proof: Expr) -> Res<()>
 /// `PreProcessM.dropPassCaches`.
 pub fn entry_drop_pass_caches(m: &mut PreProcessM<'_>) -> Res<()> {
     drop_pass_caches(m)
+}
+
+// ----- Simprocs (`Sym.Simp.Simproc` values built by the passes' lemma sets)
+
+/// A simproc closure applied to `e` in `SimpM`.
+pub(crate) fn call_simproc(
+    d: &mut lean_types::monad::SimpM<'_>,
+    f: &Obj,
+    e: Expr,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Result> {
+    Closure::from_obj(f.clone())
+        .call(d, vec![e.into_obj()])
+        .map(Value::from_obj)
+        .map_err(Exception::from_obj)
+}
+
+/// `(f >> g) e₁` (`Simproc.andThen`): `g` on `f`'s result unless `f` is done, the steps chained
+/// by `Eq.trans` and context dependence kept.
+fn simproc_and_then_go(
+    d: &mut lean_types::monad::SimpM<'_>,
+    f: &Obj,
+    g: &Obj,
+    e1: Expr,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Result> {
+    use lean_types::lean::meta::sym::simp::simp_m::ResultView;
+    let r = call_simproc(d, f, e1.clone())?;
+    match r.view() {
+        ResultView::Step { done: true, .. } | ResultView::Rfl { done: true, .. } => Ok(r.clone()),
+        ResultView::Rfl {
+            done: false,
+            context_dependent: cd1,
+        } => {
+            let r2 = call_simproc(d, g, e1)?;
+            Ok(
+                if cd1 && !crate::simp::simp_m::result_is_context_dependent(&r2) {
+                    crate::simp::simp_m::result_with_context_dependent(r2)
+                } else {
+                    r2
+                },
+            )
+        }
+        ResultView::Step {
+            e_prime: e2,
+            proof: h1,
+            done: false,
+            context_dependent: cd1,
+        } => {
+            let (e2, h1) = (e2.clone(), h1.clone());
+            let r2 = call_simproc(d, g, e2.clone())?;
+            crate::simp::result::mk_eq_trans_result(
+                d.inner_mut().inner_mut(),
+                &e1,
+                e2,
+                h1,
+                &r2,
+                cd1,
+            )
+        }
+        ResultView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `f >> g` on simprocs.
+pub(crate) fn simproc_and_then(f: Obj, g: Obj) -> Obj {
+    Closure::from_monadic_fn_with::<lean_types::monad::SimpFamily>(
+        vec![f, g],
+        1,
+        |d, caps, mut args| {
+            let e1 = Expr::from_obj(args.pop().expect("one argument"));
+            simproc_and_then_go(d, &caps[0], &caps[1], e1)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    )
+    .into_obj()
+}
+
+lean_obj::import! {
+    /// `Sym.Simp.dischargeNone` as a closure.
+    pap fn discharge_none_pap() -> Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
+}
+
+/// `thms.rewrite` (with `dischargeNone`) as a simproc.
+pub(crate) fn theorems_rewrite_simproc(
+    thms: lean_types::lean::meta::sym::simp::theorems::Theorems,
+) -> Obj {
+    Closure::from_monadic_fn_with::<lean_types::monad::SimpFamily>(
+        vec![thms.into_obj(), discharge_none_pap().into_obj()],
+        1,
+        |d, caps, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            lean_calls::lean::meta::sym::simp::rewrite::theorems_rewrite(
+                d,
+                lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
+                caps[1].clone(),
+                e,
+            )
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+        },
+    )
+    .into_obj()
+}
+
+/// `({} : Sym.Simp.Theorems)`.
+pub(crate) fn empty_theorems() -> lean_types::lean::meta::sym::simp::theorems::Theorems {
+    use lean_types::lean::meta::sym::simp::theorems::{Theorems, TheoremsApi};
+    Theorems::mk(
+        Value::from_obj(empty_phash()),
+        Value::from_obj(empty_phash()),
+    )
 }

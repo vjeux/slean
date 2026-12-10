@@ -138,12 +138,17 @@ pub fn embedded_constraint_body(m: &mut lean_types::monad::PreProcessM<'_>) -> R
             Some(ptr) => map.clone().erase(ptr),
             None => map.clone(),
         };
-        let pre = Closure::from_monadic_fn::<SimpFamily>(1, move |d, mut args| {
-            let e = Expr::from_obj(args.pop().expect("one argument"));
-            embedded_constraint_proc(d, min_depth, &relevant, &e)
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        });
+        let pre = Closure::from_monadic_fn_with::<SimpFamily>(
+            vec![relevant.into_obj()],
+            1,
+            move |d, caps, mut args| {
+                let e = Expr::from_obj(args.pop().expect("one argument"));
+                let relevant = PersistentHashMap::<ExprPtr, HypInfo>::cast_ref(&caps[0]);
+                embedded_constraint_proc(d, min_depth, relevant, &e)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+            },
+        );
         let post = Closure::from_monadic_fn::<SimpFamily>(1, |_d, _args| {
             Ok(R::rfl(false, false).into_obj())
         });

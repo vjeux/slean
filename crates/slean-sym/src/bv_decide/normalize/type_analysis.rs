@@ -312,3 +312,38 @@ pub fn entry_analyze_structure(m: &mut AnalysisM<'_>, n: Name) -> Res<bool> {
 pub fn entry_type_cases_relevant(m: &mut AnalysisM<'_>, e: &Expr) -> Res<bool> {
     type_cases_relevant(m, e)
 }
+
+crate::name! {
+    DITE_EQ_ITE = "dite_eq_ite",
+    GET_ELEM_EQ_GET_LSBD = "Std.Tactic.BVDecide.Normalize.BitVec.getElem_eq_getLsbD",
+}
+
+/// `addDefaultTypeAnalysisLemmas methods`: `dite_eq_ite` and `getElem_eq_getLsbD` rewritten
+/// after the methods' `pre`.
+pub fn add_default_type_analysis_lemmas(
+    m: &mut PreProcessM<'_>,
+    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    use lean_types::lean::meta::sym::simp::simp_m::MethodsApi;
+    let mut lemmas = super::basic::empty_theorems();
+    for name in [DITE_EQ_ITE.get(), GET_ELEM_EQ_GET_LSBD.get()] {
+        let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(
+            m.meta_m_mut(),
+            name.clone(),
+        )?;
+        lemmas = lean_calls::lean::meta::sym::simp::theorems::insert(lemmas, thm);
+    }
+    let pre = super::basic::simproc_and_then(
+        methods.pre().clone(),
+        super::basic::theorems_rewrite_simproc(lemmas),
+    );
+    Ok(methods.with_pre(pre))
+}
+
+/// `addDefaultTypeAnalysisLemmas methods`.
+pub fn entry_add_default_type_analysis_lemmas(
+    m: &mut PreProcessM<'_>,
+    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    add_default_type_analysis_lemmas(m, methods)
+}
