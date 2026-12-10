@@ -733,3 +733,5 @@ Init.Data.String.Basic
 Init.Data.Array.Basic
 Init.Data.List.Basic
 Init.System.FilePath
+Lean.Setup
+Lean.LoadDynlib

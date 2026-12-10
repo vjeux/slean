@@ -1,0 +1,248 @@
+//! Port of `Lean.Server.Completion.CompletionInfoSelection`
+//! (`src/Lean/Server/Completion/CompletionInfoSelection.lean`): the completion infos at a
+//! position. The prioritization (`computePrioritizedCompletionPartitions`,
+//! `findPrioritizedCompletionPartitionsAt`) stays compiled: it orders the groups of a
+//! `Std.HashMap`.
+
+use crate::support;
+use lean_calls::init::prelude as prelude_calls;
+use lean_calls::lean::data::position as position_calls;
+use lean_calls::lean::elab::info_tree::util as info_util;
+use lean_calls::lean::expr as expr_calls;
+use lean_calls::lean::server::completion::synthetic_completion as synthetic_calls;
+use lean_calls::lean::syntax as syntax_calls;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
+use lean_types::init::prelude::{PosRaw, Syntax};
+use lean_types::lean::data::position::FileMap;
+use lean_types::lean::elab::info_tree::types::{
+    CompletionInfo, CompletionInfoView, ContextInfo, Info, InfoTree, InfoView,
+};
+use lean_types::lean::server::completion::completion_utils::{
+    ContextualizedCompletionInfo, HoverInfo,
+};
+use lean_types::prelude::*;
+use lean_types::{Boxed, Prod};
+
+fn eq_with_info(a: &Syntax, b: &Syntax) -> bool {
+    syntax_calls::eq_with_info(a.clone(), b.clone())
+}
+
+/// `Lean.Server.Completion.filterDuplicateCompletionInfos.eq i₁ i₂`: whether two completion infos
+/// are the same completion (syntax with its source info, and the identifiers).
+pub fn filter_duplicate_completion_infos_eq(a: CompletionInfo, b: CompletionInfo) -> bool {
+    match (a.view(), b.view()) {
+        (
+            CompletionInfoView::Dot { term_info: t1, .. },
+            CompletionInfoView::Dot { term_info: t2, .. },
+        ) => {
+            eq_with_info(t1.to_elab_info().stx(), t2.to_elab_info().stx())
+                && expr_calls::eqv(t1.expr(), t2.expr())
+        }
+        (
+            CompletionInfoView::Id {
+                stx: s1, id: i1, ..
+            },
+            CompletionInfoView::Id {
+                stx: s2, id: i2, ..
+            },
+        )
+        | (
+            CompletionInfoView::DotId {
+                stx: s1, id: i1, ..
+            },
+            CompletionInfoView::Id {
+                stx: s2, id: i2, ..
+            },
+        ) => eq_with_info(s1, s2) && i1 == i2,
+        (
+            CompletionInfoView::FieldId {
+                stx: s1,
+                id: i1,
+                struct_name: n1,
+                ..
+            },
+            CompletionInfoView::FieldId {
+                stx: s2,
+                id: i2,
+                struct_name: n2,
+                ..
+            },
+        ) => eq_with_info(s1, s2) && i1.get() == i2.get() && n1 == n2,
+        (
+            CompletionInfoView::NamespaceId { stx: s1 },
+            CompletionInfoView::NamespaceId { stx: s2 },
+        )
+        | (CompletionInfoView::Option { stx: s1 }, CompletionInfoView::Option { stx: s2 })
+        | (
+            CompletionInfoView::ErrorName { stx: s1, .. },
+            CompletionInfoView::ErrorName { stx: s2, .. },
+        )
+        | (
+            CompletionInfoView::EndSection { stx: s1, .. },
+            CompletionInfoView::EndSection { stx: s2, .. },
+        )
+        | (CompletionInfoView::Tactic { stx: s1 }, CompletionInfoView::Tactic { stx: s2 }) => {
+            eq_with_info(s1, s2)
+        }
+        _ => false,
+    }
+}
+
+/// `Lean.Server.Completion.filterDuplicateCompletionInfos infos`: the first of each group of
+/// equal completion infos.
+pub fn filter_duplicate_completion_infos(
+    infos: &LArray<ContextualizedCompletionInfo>,
+) -> LArray<ContextualizedCompletionInfo> {
+    let mut deduplicated: Vec<ContextualizedCompletionInfo> = Vec::new();
+    for i in infos.iter() {
+        if deduplicated
+            .iter()
+            .any(|di| filter_duplicate_completion_infos_eq(di.info().clone(), i.info().clone()))
+        {
+            continue;
+        }
+        deduplicated.push(i.clone());
+    }
+    LArray::from_vec(deduplicated)
+}
+
+/// `o.get!` of a position.
+fn get_bang(o: lean_types::Option<PosRaw>) -> PosRaw {
+    match o.get() {
+        Some(p) => p.clone(),
+        None => {
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Init.Data.Option.BasicAux"),
+                &LString::new("Option.get!"),
+                Nat::small(22),
+                Nat::small(14),
+                &LString::new("value is none"),
+            );
+            lean_calls::init::prelude::panic_core::<PosRaw>(
+                &lean_types::init::prelude::Inhabited::from_obj(
+                    PosRaw::mk(Nat::small(0)).into_obj(),
+                ),
+                msg,
+            )
+        }
+    }
+}
+
+/// `Lean.Server.Completion.findCompletionInfosAt fileMap hoverPos cmdStx infoTree`: the
+/// completion infos on the hover position's line containing it (synthetic ones when there are
+/// none, then incomplete), duplicates removed.
+pub fn find_completion_infos_at(
+    file_map: FileMap,
+    hover_pos: PosRaw,
+    cmd_stx: Syntax,
+    info_tree: InfoTree,
+) -> Prod<LArray<ContextualizedCompletionInfo>, Boxed<bool>> {
+    let hover_line = position_calls::to_position(file_map.clone(), &hover_pos)
+        .line()
+        .clone();
+    let mut is_complete = true;
+    let (fm, hp, hl) = (
+        Shared::new(file_map.clone()),
+        Shared::new(hover_pos.clone()),
+        Shared::new(hover_line),
+    );
+    let go = Closure::from_fn(3, move |args| {
+        let mut a = args.into_iter();
+        let (ctx, info, best) = (
+            ContextInfo::from_obj(a.next().unwrap()),
+            Info::from_obj(a.next().unwrap()),
+            LArray::<ContextualizedCompletionInfo>::from_obj(a.next().unwrap()),
+        );
+        find_completion_infos_at_go(fm.get().clone(), hp.get(), hl.get(), ctx, info, best)
+            .into_obj()
+    });
+    let mut candidates: LArray<ContextualizedCompletionInfo> =
+        lean_calls::lean::elab::info_tree::util::fold_info(
+            go.into_obj(),
+            LArray::new(),
+            info_tree.clone(),
+        );
+    if candidates.is_empty() {
+        candidates =
+            synthetic_calls::find_synthetic_completions(file_map, hover_pos, cmd_stx, info_tree);
+        is_complete = false;
+    }
+    Prod::new(
+        filter_duplicate_completion_infos(&candidates),
+        Boxed::new(is_complete),
+    )
+}
+
+/// `Lean.Server.Completion.findCompletionInfosAt.go hoverLine ctx info best`: `best` with the
+/// node's completion info when it contains the hover position on its line.
+pub fn find_completion_infos_at_go(
+    file_map: FileMap,
+    hover_pos: &PosRaw,
+    hover_line: &Nat,
+    ctx: ContextInfo,
+    info: Info,
+    best: LArray<ContextualizedCompletionInfo>,
+) -> LArray<ContextualizedCompletionInfo> {
+    let InfoView::OfCompletionInfo { i: completion_info } = info.view() else {
+        return best;
+    };
+    if !find_completion_infos_at_contains_hover_pos(hover_pos, completion_info.clone()) {
+        return best;
+    }
+    let head_pos = get_bang(info_util::pos_q(&info));
+    let tail_pos = get_bang(info_util::tail_pos_q(&info));
+    let hover_info = if hover_pos.byte_idx() < tail_pos.byte_idx() {
+        HoverInfo::inside(hover_pos.byte_idx().sub(head_pos.byte_idx()))
+    } else {
+        HoverInfo::after()
+    };
+    let head_line = position_calls::to_position(file_map.clone(), &head_pos)
+        .line()
+        .clone();
+    let tail_line = position_calls::to_position(file_map, &get_bang(info_util::tail_pos_q(&info)))
+        .line()
+        .clone();
+    if head_line != *hover_line || head_line != tail_line {
+        return best;
+    }
+    best.push(ContextualizedCompletionInfo::mk(
+        hover_info,
+        ctx,
+        completion_info.clone(),
+    ))
+}
+
+/// `Lean.Server.Completion.findCompletionInfosAt.containsHoverPos i`: an option without a value
+/// or an `end` without a name counts its trailing whitespace.
+pub fn find_completion_infos_at_contains_hover_pos(hover_pos: &PosRaw, i: CompletionInfo) -> bool {
+    match i.view() {
+        CompletionInfoView::Option { stx }
+            if prelude_calls::is_missing(&prelude_calls::get_arg(stx, &Nat::small(1))) =>
+        {
+            let Some(range) = syntax_calls::syntax_get_range_with_trailing_q(stx, true)
+                .get()
+                .cloned()
+            else {
+                return false;
+            };
+            return syntax_calls::contains(&range, hover_pos, false);
+        }
+        CompletionInfoView::EndSection { stx, id_q, .. } if id_q.get().is_none() => {
+            let Some(range) = syntax_calls::syntax_get_range_with_trailing_q(stx, true)
+                .get()
+                .cloned()
+            else {
+                return false;
+            };
+            return syntax_calls::contains(&range, hover_pos, false);
+        }
+        _ => {}
+    }
+    info_util::occurs_in_or_on_boundary(&Info::of_completion_info(i), hover_pos)
+}
+
+#[allow(dead_code)]
+fn _unused(_: Obj) {
+    let _ = support::world;
+}
