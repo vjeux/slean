@@ -61,7 +61,7 @@ fn parray_empty() -> Obj {
 }
 
 /// `{env}`: the `Core.State` of an environment, every other field its default.
-fn core_state(env: Obj) -> Obj {
+pub(crate) fn core_state(env: Obj) -> Obj {
     let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
         .get()
         .clone()
@@ -135,7 +135,7 @@ fn core_state(env: Obj) -> Obj {
 }
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
-fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
     let options = lean_calls::lean::data::options::EMPTY.get().clone();
     // `maxRecDepth.get {}`: the option's default value.
     let max_rec_depth = field(

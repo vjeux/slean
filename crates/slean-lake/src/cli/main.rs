@@ -2474,13 +2474,6 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
 
 // ----- `lake lint`
 
-lean_obj::import! {
-    /// `Lake.BuiltinLint.leanOptOverrides args`
-    fn builtin_lint_lean_opt_overrides(args: &Obj) -> Obj = "l_Lake_BuiltinLint_leanOptOverrides";
-    /// `Lake.BuiltinLint.run args`
-    fn builtin_lint_run(args: Obj) -> Result<Obj, IoError> = "l_Lake_BuiltinLint_run";
-}
-
 /// `toString n` of a name (escaped).
 fn name_string(n: &Name) -> String {
     lean_calls::init::data::to_string::name::to_string(n.clone(), true)
@@ -2546,7 +2539,7 @@ fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
         .collect();
     let build_mods: Vec<LString> = build_mods.iter().map(|s| LString::new(s)).collect();
     let specs = parse_target_specs(ws, &str_list(&build_mods)).map_err(Halt::Cli)?;
-    let lint_opts = builtin_lint_lean_opt_overrides(&args);
+    let lint_opts = crate::cli::builtin_lint::lean_opt_overrides(&args);
     // `lintOpts.values` (`LeanOptions` is a trivial structure): empty is a leaf.
     let mut overrides = Obj::boxed(1);
     if lint_opts.ctor().is_some() {
@@ -2574,8 +2567,7 @@ fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
         SEARCH_PATH_REF.get(),
         ws_augmented_lean_path(ws),
     ));
-    let rc = io(builtin_lint_run(args))?;
-    Ok(rc.unbox().expect("an exit code") as u32)
+    io(crate::cli::builtin_lint::run(args))
 }
 
 /// `Lake.lake.lint` (private): the builtin linter and/or the root package's lint driver.
