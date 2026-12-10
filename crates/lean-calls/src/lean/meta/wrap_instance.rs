@@ -6,4 +6,6 @@ lean_obj::import! {
     pub fn mk_aux_decl_name_at_wrap_instance(m: &mut lean_types::monad::MetaM<'_>, kind: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_mkAuxDeclName___at___00__private_Lean_Meta_WrapInstance_0__Lean_Meta_wrapInstance_go_spec__1"(kind, m..4);
     /// `Lean.recordExtraModUseFromDecl._at_._private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go.spec_13` (calls-aux.txt)
     pub fn record_extra_mod_use_from_decl_at_wrap_instance(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Meta_WrapInstance_0__Lean_Meta_wrapInstance_go_spec__13"(decl_name, is_meta, m..4);
+    /// `Lean.Meta.wrapInstance` (calls-aux.txt)
+    pub fn wrap_instance(m: &mut lean_types::monad::MetaM<'_>, inst: lean_types::lean::expr::Expr, expected_type: lean_types::lean::expr::Expr, compile: bool, log_compile_errors: bool, is_meta: bool, expose_aux: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_wrapInstance"(inst, expected_type, compile, log_compile_errors, is_meta, expose_aux, m..4);
 }

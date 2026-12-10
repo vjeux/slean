@@ -433,3 +433,107 @@ pub fn mk_info_tree(
         tree,
     ))
 }
+
+/// `runTermElabM elabFn`: `elabFn xs` lifted to `CommandElabM`, with `xs` the scope's `variable`s
+/// elaborated as free variables (auto-bound implicits allowed, the section's messages not
+/// repeated).
+pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj> {
+    use lean_types::monad::TermFamily;
+    let scope = get_scope(m)?;
+    let var_decls = scope.var_decls().clone();
+    let var_uids = scope.var_u_ids().clone();
+    let body = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+        let xs = lean_obj::LArray::<lean_types::lean::expr::Expr>::from_obj(args[0].clone());
+        run_term_elab_m_body(m, &var_uids, &elab_fn, xs).map_err(|e| e.into_obj())
+    });
+    let binders = lean_obj::LArray::from_vec(
+        var_decls
+            .iter()
+            .map(|d| Syntax::from_obj(d.clone().into_obj()))
+            .collect(),
+    );
+    let with_binders = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        lean_calls::lean::elab::binders::elab_binders::<Obj>(
+            m,
+            binders.clone(),
+            body.clone().into_obj(),
+        )
+        .map_err(|e| e.into_obj())
+    });
+    let x = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        crate::term::term_elab_m::with_auto_bound_implicit(m, with_binders.clone().into_obj())
+            .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(m, x.into_obj())
+}
+
+/// The body of `runTermElabM` under the scope's binders `xs`.
+fn run_term_elab_m_body(
+    m: &mut lean_types::monad::TermM<'_>,
+    var_uids: &lean_obj::LArray<Name>,
+    elab_fn: &Obj,
+    xs: lean_obj::LArray<lean_types::lean::expr::Expr>,
+) -> CommandResult<Obj> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::expr::Expr;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
+    let mut fvars = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Expr>::empty();
+    for (uid, x) in var_uids.iter().zip(xs.iter()) {
+        fvars = fvars.insert(lean_containers::name::quick_cmp, uid.clone(), x.clone());
+    }
+    let ctx = m.ctx().clone().with_section_f_vars(fvars.into_obj());
+    let elab_fn = elab_fn.clone();
+    m.with_ctx(&ctx, move |m| {
+        lean_calls::lean::core_m::reset_message_log(m.inner_mut().inner_mut())?;
+        let xs =
+            crate::term::term_elab_m::add_auto_bound_implicits(m, &xs, lean_types::Option::none())?;
+        if xs.iter().all(lean_calls::lean::expr::is_f_var) {
+            let f = elab_fn.clone();
+            let k =
+                Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+                    Closure::cast_ref(&f).call(m, vec![xs.clone().into_obj()])
+                });
+            return crate::term::term_elab_m::without_auto_bound_implicit(m, k.into_obj());
+        }
+        let sort0 =
+            lean_calls::lean::expr::mk_sort(lean_calls::lean::level::LEVEL_ZERO.get().clone());
+        let ctx_type = lean_calls::lean::meta::for_each_expr::mk_forall_f_vars_prime(
+            m.inner_mut(),
+            xs.clone(),
+            sort0,
+        )?;
+        // `fun xs _ => withoutAutoBoundImplicit <| elabFn xs`
+        let f = elab_fn.clone();
+        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, args| {
+            let ys = args[0].clone();
+            let f2 = f.clone();
+            let inner =
+                Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+                    Closure::cast_ref(&f2).call(m, vec![ys.clone()])
+                });
+            crate::term::term_elab_m::without_auto_bound_implicit(m, inner.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        let n = Nat::from_u64(xs.len() as u64);
+        let telescope =
+            Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+                lean_calls::lean::elab::command::forall_bounded_telescope_at_run_term_elab_m(
+                    m,
+                    ctx_type.clone(),
+                    lean_types::Option::some(n.clone()),
+                    k.clone().into_obj(),
+                    false,
+                    false,
+                )
+                .map_err(|e| e.into_obj())
+            });
+        let empty_insts = lean_obj::LArray::<Obj>::new().into_obj();
+        lean_calls::lean::elab::command::with_lctx_at_run_term_elab_m(
+            m,
+            lean_calls::lean::local_context::EMPTY.get().clone(),
+            empty_insts,
+            telescope.into_obj(),
+        )
+    })
+}

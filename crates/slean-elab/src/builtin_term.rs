@@ -1224,21 +1224,39 @@ pub fn elab_decl_name(
 
 /// `Lean.isNoncomputable env declName` at its default `asyncMode`
 /// (`noncomputableExt.toEnvExtension.asyncMode`).
-pub fn is_noncomputable_decl(env: lean_types::lean::environment::LeanEnvironment, decl_name: Name) -> bool {
+pub fn is_noncomputable_decl(
+    env: lean_types::lean::environment::LeanEnvironment,
+    decl_name: Name,
+) -> bool {
     let ext = lean_calls::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT.get();
-    let env_ext = ext.ctor().expect("noncomputableExt is a structure").field(0).clone();
-    let mode = env_ext.ctor().expect("EnvExtension is a structure").field(2).clone();
+    let env_ext = ext
+        .ctor()
+        .expect("noncomputableExt is a structure")
+        .field(0)
+        .clone();
+    let mode = env_ext
+        .ctor()
+        .expect("EnvExtension is a structure")
+        .field(2)
+        .clone();
     let mode = lean_types::lean::environment::AsyncMode::from_obj(mode);
     lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(env, decl_name, &mode)
 }
 
 /// `elabPrivateDecl`: `private_decl% e`: while exporting, `e` elaborated into a private auxiliary
 /// definition (inlined, compiled) and referenced; otherwise `e` itself.
-pub fn elab_private_decl(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> core::result::Result<Expr, Exception> {
+pub fn elab_private_decl(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> core::result::Result<Expr, Exception> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     use slean_core::rt::core_m::CoreOps as _;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &name_of(&["Lean", "Parser", "Term", "privateDecl"])) {
+    if !lean_calls::init::prelude::is_of_kind(
+        stx.clone(),
+        &name_of(&["Lean", "Parser", "Term", "privateDecl"]),
+    ) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let e = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(1));
@@ -1246,27 +1264,204 @@ pub fn elab_private_decl(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOptio
     if !env.is_exporting() {
         return tem::elab_term(m, e, expected_type_q, true, true);
     }
-    let name = lean_calls::lean::elab::builtin_term::mk_aux_decl_name_at_elab_private_decl(m, name_of(&["_private"]))?;
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
-        (|| -> core::result::Result<Expr, Exception> {
-            let v = lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(m, e.clone(), expected_type_q.clone())?;
-            let v = lean_calls::lean::meta::closure::mk_aux_definition_for(m.inner_mut(), name.clone(), v, false, false, true)?;
-            // `InlineAttributeKind.inline` = 0.
-            lean_calls::lean::meta::basic::set_inline_attribute(m.inner_mut(), name.clone(), 0)?;
-            let decl_name_q = m.ctx().decl_name_q().clone();
-            let env = m.inner().inner().with_state(|s| s.env().clone());
-            if decl_name_q.get().is_some_and(|d| lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())) {
-                let n = name.clone();
-                m.inner_mut().inner_mut().modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, n));
-            }
-            let env = m.inner().inner().with_state(|s| s.env().clone());
-            let log = !m.ctx().is_noncomputable_section() && !decl_name_q.get().is_some_and(|d| is_noncomputable_decl(env.clone(), d.clone()));
-            lean_calls::lean::core_m::compile_decls(m.inner_mut().inner_mut(), lean_obj::LArray::from_vec(vec![name.clone()]), log)?;
-            Ok(v)
-        })()
-        .map(Value::into_obj)
-        .map_err(|e| e.into_obj())
-    });
-    let r = lean_calls::lean::elab::builtin_term::without_exporting_at_elab_double_quoted_name(m, k.into_obj(), true)?;
+    let name = lean_calls::lean::elab::builtin_term::mk_aux_decl_name_at_elab_private_decl(
+        m,
+        name_of(&["_private"]),
+    )?;
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            (|| -> core::result::Result<Expr, Exception> {
+                let v = lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(
+                    m,
+                    e.clone(),
+                    expected_type_q.clone(),
+                )?;
+                let v = lean_calls::lean::meta::closure::mk_aux_definition_for(
+                    m.inner_mut(),
+                    name.clone(),
+                    v,
+                    false,
+                    false,
+                    true,
+                )?;
+                // `InlineAttributeKind.inline` = 0.
+                lean_calls::lean::meta::basic::set_inline_attribute(
+                    m.inner_mut(),
+                    name.clone(),
+                    0,
+                )?;
+                let decl_name_q = m.ctx().decl_name_q().clone();
+                let env = m.inner().inner().with_state(|s| s.env().clone());
+                if decl_name_q.get().is_some_and(|d| {
+                    lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
+                }) {
+                    let n = name.clone();
+                    m.inner_mut()
+                        .inner_mut()
+                        .modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, n));
+                }
+                let env = m.inner().inner().with_state(|s| s.env().clone());
+                let log = !m.ctx().is_noncomputable_section()
+                    && !decl_name_q
+                        .get()
+                        .is_some_and(|d| is_noncomputable_decl(env.clone(), d.clone()));
+                lean_calls::lean::core_m::compile_decls(
+                    m.inner_mut().inner_mut(),
+                    lean_obj::LArray::from_vec(vec![name.clone()]),
+                    log,
+                )?;
+                Ok(v)
+            })()
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let r = lean_calls::lean::elab::builtin_term::without_exporting_at_elab_double_quoted_name(
+        m,
+        k.into_obj(),
+        true,
+    )?;
     Ok(Expr::from_obj(r))
+}
+
+/// `elabInferInstanceAs`: `inferInstanceAs T`: the instance of `T` synthesized and (with
+/// `backward.inferInstanceAs.wrap`, the default) wrapped so its type is the expected type exactly.
+pub fn elab_infer_instance_as(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    expected_type_q: LOption<Expr>,
+) -> core::result::Result<Expr, Exception> {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
+    let n = lean_calls::init::prelude::get_num_args(stx);
+    let last = n.to_u64().unwrap_or(0).saturating_sub(1);
+    let type_stx = lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(last));
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let wrap = slean_core::rt::options::get_bool(
+        &opts,
+        &name_of(&["backward", "inferInstanceAs", "wrap"]),
+        true,
+    );
+    if !wrap {
+        // `(_root_.inferInstanceAs $typeStx)`
+        let r#ref = m.inner().inner().ctx().r#ref().clone();
+        let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+        let cold = m.inner().inner().ctx().to_cold().clone();
+        let val = lean_calls::init::prelude::lean_add_macro_scope(
+            cold.quot_context().clone(),
+            name_of(&["_root_", "inferInstanceAs"]),
+            cold.curr_macro_scope().clone(),
+        );
+        let pre = lean_types::List::from_vec(vec![Preresolved::decl(
+            name_of(&["inferInstanceAs"]),
+            lean_types::List::from_vec(vec![]),
+        )]);
+        let raw = lean_calls::init::prelude::to_raw_substring_prime(LString::new(
+            "_root_.inferInstanceAs",
+        ));
+        let ident = Syntax::ident(info.clone(), raw, val, pre);
+        let args = lean_calls::init::prelude::node1(info.clone(), name_of(&["null"]), type_stx);
+        let app = lean_calls::init::prelude::node2(
+            info,
+            name_of(&["Lean", "Parser", "Term", "app"]),
+            ident,
+            args,
+        );
+        return tem::elab_term(m, app, expected_type_q, true, true);
+    }
+    let Some(expected_type) = tem::try_postpone_if_has_mvars_q(m, expected_type_q.clone())?
+        .get()
+        .cloned()
+    else {
+        let shown = match expected_type_q.get() {
+            Some(e) => lean_calls::lean::message::of_expr(e.clone()),
+            None => lean_calls::lean::message::of_format(Format::text(LString::new("none"))),
+        };
+        let note = lean_calls::lean::message::note(lean_calls::lean::message::of_format(
+            Format::text(LString::new(
+                "`inferInstanceAs` requires full knowledge of the expected (\"target\") type to do its instance translation. If you do not intend to transport instances between two types, consider using `inferInstance` or `(inferInstance : expectedType)` instead.",
+            )),
+        ));
+        let msg = MessageData::compose(
+            MessageData::compose(
+                string_to_message_data(LString::new(
+                    "`inferInstanceAs` failed, expected type contains metavariables",
+                )),
+                lean_calls::lean::message::indent_d(shown),
+            ),
+            note,
+        );
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        unreachable!("throwError returns no value")
+    };
+    let (ts, et) = (type_stx.clone(), expected_type.clone());
+    let k1 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            (|| -> core::result::Result<Expr, Exception> {
+                let ty = tem::elab_type(m, ts.clone())?;
+                lean_calls::lean::meta::basic::is_expr_def_eq(
+                    m.inner_mut(),
+                    ty.clone(),
+                    et.clone(),
+                )?;
+                Ok(ty)
+            })()
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let ty = Expr::from_obj(crate::synthetic_m_vars::with_synthesize_imp(
+        m,
+        k1.into_obj(),
+        PostponeBehavior::No,
+    )?);
+    let k2 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            resynth_inst_implicit_args(m, ty.clone())
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let ty = Expr::from_obj(crate::synthetic_m_vars::with_synthesize_imp(
+        m,
+        k2.into_obj(),
+        PostponeBehavior::No,
+    )?);
+    let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
+    let inst = lean_calls::lean::meta::synth_instance::meta_synth_instance(
+        m.inner_mut(),
+        ty.clone(),
+        LOption::none(),
+    )?;
+    let decl_name_q = m.ctx().decl_name_q().clone();
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let log = !m.ctx().is_noncomputable_section()
+        && !decl_name_q
+            .get()
+            .is_some_and(|d| is_noncomputable_decl(env.clone(), d.clone()));
+    let is_meta = decl_name_q.get().is_some_and(|d| {
+        lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
+    });
+    let exposed = lean_calls::lean::elab::builtin_term::with_exporting_is_def_eq_guarded_at_elab_infer_instance_as(m.inner_mut(), ty, expected_type.clone(), true)?;
+    let inst = lean_calls::lean::meta::wrap_instance::wrap_instance(
+        m.inner_mut(),
+        inst,
+        expected_type,
+        true,
+        log,
+        is_meta,
+        exposed,
+    )?;
+    lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+        m,
+        expected_type_q,
+        inst,
+        LOption::none(),
+        LOption::none(),
+    )
 }

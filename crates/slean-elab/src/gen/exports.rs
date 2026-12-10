@@ -1084,10 +1084,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_elabIncludeStr___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabIncludeStr (boxed)
         l_Lean_Elab_Term_elabIncludeStr___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabIncludeStr._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabIncludeStr___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabIncludeStr._redArg (boxed)
-        l_Lean_Elab_Term_elabInferInstanceAs(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabInferInstanceAs def (@& TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabInferInstanceAs___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabInferInstanceAs (boxed)
-        l_Lean_Elab_Term_elabPrivateDecl(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabPrivateDecl def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabPrivateDecl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabPrivateDecl (boxed)
         l_Lean_Elab_Term_elabSetOption(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabSetOption def (@& TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabSetOption___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabSetOption (boxed)
     ];
@@ -1265,6 +1261,14 @@ lean_obj::export! {
         fn l_Lean_Elab_Term_elabDeclName(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_elabDeclName___boxed;
     }
+    port "Lean.Elab.Term.elabPrivateDecl" = crate::builtin_term::elab_private_decl {
+        fn l_Lean_Elab_Term_elabPrivateDecl(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabPrivateDecl___boxed;
+    }
+    port "Lean.Elab.Term.elabInferInstanceAs" = crate::builtin_term::elab_infer_instance_as {
+        fn l_Lean_Elab_Term_elabInferInstanceAs(x0: &lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabInferInstanceAs___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1275,12 +1279,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_App] meta [];
     forward [
-        l_Lean_Elab_Term_annotateFirstHoleWithType(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.annotateFirstHoleWithType def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_annotateFirstHoleWithType___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.annotateFirstHoleWithType (boxed)
-        l_Lean_Elab_Term_mkCalcFirstStepView(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkCalcFirstStepView def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_mkCalcFirstStepView___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkCalcFirstStepView (boxed)
-        l_Lean_Elab_Term_mkCalcStepViews(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkCalcStepViews def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_mkCalcStepViews___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkCalcStepViews (boxed)
     ];
     aliases [l_Lean_Elab_Term_instInhabitedCalcStepView, l_Lean_Elab_Term_instInhabitedCalcStepView_default];
     globals [];
@@ -1310,6 +1308,18 @@ lean_obj::export! {
     port "Lean.Elab.Term.elabCalc" = crate::calc::elab_calc {
         fn l_Lean_Elab_Term_elabCalc(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_elabCalc___boxed;
+    }
+    port "Lean.Elab.Term.mkCalcFirstStepView" = crate::calc::mk_calc_first_step_view {
+        fn l_Lean_Elab_Term_mkCalcFirstStepView(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::calc::CalcStepView via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_mkCalcFirstStepView___boxed;
+    }
+    port "Lean.Elab.Term.mkCalcStepViews" = crate::calc::mk_calc_step_views {
+        fn l_Lean_Elab_Term_mkCalcStepViews(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::elab::calc::CalcStepView> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_mkCalcStepViews___boxed;
+    }
+    port "Lean.Elab.Term.annotateFirstHoleWithType" = crate::calc::annotate_first_hole_with_type {
+        fn l_Lean_Elab_Term_annotateFirstHoleWithType(x0: lean_types::init::prelude::TSyntax, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_annotateFirstHoleWithType___boxed;
     }
 }
 

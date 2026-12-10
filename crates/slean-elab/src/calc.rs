@@ -434,3 +434,167 @@ pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
         )
     })
 }
+
+/// `mkCalcFirstStepView step0`: the first `calc` step's view; a bare `term` becomes
+/// `term = _` proved by `rfl`.
+pub fn mk_calc_first_step_view(
+    m: &mut TermM<'_>,
+    step0: lean_types::init::prelude::TSyntax,
+) -> Result<CalcStepView> {
+    use lean_calls::init::prelude::{get_arg, is_of_kind, matches_null, node1, node3};
+    use lean_types::init::prelude::SyntaxApi;
+    use lean_types::lean::core_m::ContextApi as _;
+    let stx = Syntax::from_obj(step0.into_obj());
+    let tsyn = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
+    if !is_of_kind(
+        stx.clone(),
+        &crate::options::name_of(&["Lean", "calcFirstStep"]),
+    ) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let term = get_arg(&stx, &Nat::from_u64(0));
+    let rest = get_arg(&stx, &Nat::from_u64(1));
+    if matches_null(rest.clone(), &Nat::from_u64(0)) {
+        // `withRef step0`: `$term = _` and ``(rfl)``.
+        let old = m.inner().inner().ctx().r#ref().clone();
+        let r#ref = lean_calls::init::prelude::replace_ref(&stx, &old);
+        let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+        let hole = node1(
+            info.clone(),
+            crate::options::name_of(&["Lean", "Parser", "Term", "hole"]),
+            Syntax::atom(info.clone(), LString::new("_")),
+        );
+        let eq = node3(
+            info.clone(),
+            crate::options::name_of(&["term_=_"]),
+            term,
+            Syntax::atom(info.clone(), LString::new("=")),
+            hole,
+        );
+        let rfl = crate::term::term_elab_m::quoted_ident(m, info, &["rfl"], true);
+        return Ok(CalcStepView::mk(stx, tsyn(eq), tsyn(rfl)));
+    }
+    if matches_null(rest.clone(), &Nat::from_u64(2)) {
+        let proof = get_arg(&rest, &Nat::from_u64(1));
+        return Ok(CalcStepView::mk(stx, tsyn(term), tsyn(proof)));
+    }
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+/// `mkCalcStepViews steps`: the views of a `calc` block's steps.
+pub fn mk_calc_step_views(
+    m: &mut TermM<'_>,
+    steps: lean_types::init::prelude::TSyntax,
+) -> Result<LArray<CalcStepView>> {
+    use lean_calls::init::prelude::{get_arg, get_args, is_of_kind};
+    let stx = Syntax::from_obj(steps.into_obj());
+    let tsyn = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
+    if !is_of_kind(
+        stx.clone(),
+        &crate::options::name_of(&["Lean", "calcSteps"]),
+    ) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let step0 = get_arg(&stx, &Nat::from_u64(0));
+    if !is_of_kind(
+        step0.clone(),
+        &crate::options::name_of(&["Lean", "calcFirstStep"]),
+    ) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let rest = get_args(&get_arg(&stx, &Nat::from_u64(1)));
+    let mut views = vec![mk_calc_first_step_view(m, tsyn(step0))?];
+    for step in rest.iter() {
+        if !is_of_kind(
+            step.clone(),
+            &crate::options::name_of(&["Lean", "calcStep"]),
+        ) {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+        let term = get_arg(step, &Nat::from_u64(0));
+        let proof = get_arg(step, &Nat::from_u64(2));
+        views.push(CalcStepView::mk(step.clone(), tsyn(term), tsyn(proof)));
+    }
+    Ok(LArray::from_vec(views))
+}
+
+/// `annotateFirstHoleWithType t type`: `t` with a hole at its very beginning annotated with
+/// `type`, so coercions can trigger (lean4#2040).
+pub fn annotate_first_hole_with_type(
+    m: &mut TermM<'_>,
+    t: lean_types::init::prelude::TSyntax,
+    ty: Expr,
+) -> Result<lean_types::init::prelude::TSyntax> {
+    let mut annotate = true;
+    let r = annotate_first_hole_go(m, &ty, Syntax::from_obj(t.into_obj()), &mut annotate)?;
+    Ok(lean_types::init::prelude::TSyntax::from_obj(r.into_obj()))
+}
+
+/// `annotateFirstHoleWithType.go`: the state is whether the next hole is still to be annotated.
+fn annotate_first_hole_go(
+    m: &mut TermM<'_>,
+    ty: &Expr,
+    t: Syntax,
+    annotate: &mut bool,
+) -> Result<Syntax> {
+    use lean_calls::init::prelude::{node1, node2, node5};
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi, SyntaxView};
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    if !*annotate {
+        return Ok(t);
+    }
+    let name_of = crate::options::name_of;
+    let (info, kind, args) = match t.view() {
+        SyntaxView::Node { info, kind, args } => (info.clone(), kind.clone(), args.clone()),
+        _ => {
+            *annotate = false;
+            return Ok(t);
+        }
+    };
+    let hole = name_of(&["Lean", "Parser", "Term", "hole"]);
+    if lean_containers::name::quick_cmp(&kind, &hole) != std::cmp::Ordering::Equal {
+        let mut new_args = Vec::with_capacity(args.len());
+        for a in args.iter() {
+            new_args.push(annotate_first_hole_go(m, ty, a.clone(), annotate)?);
+        }
+        return Ok(Syntax::node(info, kind, LArray::from_vec(new_args)));
+    }
+    *annotate = false;
+    // `(($t : $(← exprToSyntax type)))`
+    let ty_stx = crate::term::term_elab_m::expr_to_syntax(m, ty.clone())?;
+    let r#ref = m.inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let cold = m.inner().inner().ctx().to_cold().clone();
+    let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
+    // The hygiene ident of `hygienicLParen`, with the quotation site's open namespaces.
+    let hyg_name = lean_calls::init::prelude::lean_add_macro_scope(
+        cold.quot_context().clone(),
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
+        cold.curr_macro_scope().clone(),
+    );
+    let pre = List::from_vec(vec![
+        Preresolved::namespace(name_of(&["Lean", "Elab", "Term"])),
+        Preresolved::namespace(name_of(&["Lean", "Meta"])),
+    ]);
+    let hyg = Syntax::ident(
+        info.clone(),
+        lean_calls::init::prelude::to_raw_substring(LString::new("")),
+        hyg_name,
+        pre,
+    );
+    let lparen = node2(
+        info.clone(),
+        name_of(&["Lean", "Parser", "Term", "hygienicLParen"]),
+        atom("("),
+        node1(info.clone(), name_of(&["hygieneInfo"]), hyg),
+    );
+    Ok(node5(
+        info.clone(),
+        name_of(&["Lean", "Parser", "Term", "typeAscription"]),
+        lparen,
+        t,
+        atom(":"),
+        node1(info.clone(), name_of(&["null"]), ty_stx),
+        atom(")"),
+    ))
+}
