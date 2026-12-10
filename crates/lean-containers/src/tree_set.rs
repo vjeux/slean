@@ -1,7 +1,9 @@
 //! `Std.TreeSet` (Std/Data/TreeSet/Basic.lean): a `Std.TreeMap α Unit cmp` (`TreeSet` has one
 //! field), each key with the value `()` (the scalar 0). `NameSet` is `TreeSet Name Name.quickCmp`.
 
-use crate::tree_map::{empty_obj, erase_obj, foldl_obj, get_entry_obj, insert_obj, size_obj};
+use crate::tree_map::{
+    empty_obj, erase_obj, foldl_obj, get_entry_obj, insert_obj, min_key_obj, size_obj,
+};
 use lean_obj::{Obj, Value};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use std::cmp::Ordering;
@@ -26,6 +28,8 @@ pub trait TreeSetExt<K: Value>: Sized {
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self;
     /// `s.foldl f init`, in key order.
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K) -> A) -> A;
+    /// `t.min?`: the least key.
+    fn min(&self) -> Option<&K>;
 }
 
 impl<K: Value> TreeSetExt<K> for TreeSet<K> {
@@ -52,5 +56,8 @@ impl<K: Value> TreeSetExt<K> for TreeSet<K> {
     }
     fn foldl<A>(&self, init: A, mut f: impl FnMut(A, &K) -> A) -> A {
         foldl_obj::<K, Obj, A>(self.obj(), init, &mut |acc, k, _| f(acc, k))
+    }
+    fn min(&self) -> Option<&K> {
+        min_key_obj(self.obj()).map(K::cast_ref)
     }
 }
