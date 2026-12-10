@@ -24,7 +24,11 @@ fn head_beta(e: &Expr) -> Expr {
 fn levels_eqv(us: &lean_types::List<Level>, vs: &lean_types::List<Level>) -> bool {
     let us: Vec<Level> = us.iter().cloned().collect();
     let vs: Vec<Level> = vs.iter().cloned().collect();
-    us.len() == vs.len() && us.iter().zip(vs.iter()).all(|(u, v)| lean_calls::lean::level::is_equiv(u, v))
+    us.len() == vs.len()
+        && us
+            .iter()
+            .zip(vs.iter())
+            .all(|(u, v)| lean_calls::lean::level::is_equiv(u, v))
 }
 
 /// `compatibleTypesQuick a b`: `true` only when the types are compatible (incomplete: no eta).
@@ -44,12 +48,38 @@ pub fn compatible_types_quick(a: &Expr, b: &Expr) -> bool {
         (ExprView::App { r#fn: f, arg: x }, ExprView::App { r#fn: g, arg: y }) => {
             compatible_types_quick(f, g) && compatible_types_quick(x, y)
         }
-        (ExprView::ForallE { binder_type: d1, body: b1, .. }, ExprView::ForallE { binder_type: d2, body: b2, .. })
-        | (ExprView::Lam { binder_type: d1, body: b1, .. }, ExprView::Lam { binder_type: d2, body: b2, .. }) => {
-            compatible_types_quick(d1, d2) && compatible_types_quick(b1, b2)
-        }
+        (
+            ExprView::ForallE {
+                binder_type: d1,
+                body: b1,
+                ..
+            },
+            ExprView::ForallE {
+                binder_type: d2,
+                body: b2,
+                ..
+            },
+        )
+        | (
+            ExprView::Lam {
+                binder_type: d1,
+                body: b1,
+                ..
+            },
+            ExprView::Lam {
+                binder_type: d2,
+                body: b2,
+                ..
+            },
+        ) => compatible_types_quick(d1, d2) && compatible_types_quick(b1, b2),
         (ExprView::Sort { u }, ExprView::Sort { u: v }) => lean_calls::lean::level::is_equiv(u, v),
-        (ExprView::Const { decl_name: n, us }, ExprView::Const { decl_name: n2, us: vs }) => *n == *n2 && levels_eqv(us, vs),
+        (
+            ExprView::Const { decl_name: n, us },
+            ExprView::Const {
+                decl_name: n2,
+                us: vs,
+            },
+        ) => *n == *n2 && levels_eqv(us, vs),
         _ => false,
     }
 }
@@ -58,7 +88,12 @@ pub fn compatible_types_quick(a: &Expr, b: &Expr) -> bool {
 fn eta_expand_q(m: &mut CompilerM<'_>, lctx: &LocalContext, e: &Expr) -> Res<Option<Expr>> {
     let t = head_beta(&infer_type_in(m, lctx, e)?);
     Ok(match t.view() {
-        ExprView::ForallE { binder_name, binder_type, binder_info, .. } => Some(Expr::lam(
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            binder_info,
+            ..
+        } => Some(Expr::lam(
             binder_name.clone(),
             binder_type.clone(),
             Expr::app(e.clone(), Expr::bvar(lean_obj::Nat::small(0))),
@@ -69,7 +104,12 @@ fn eta_expand_q(m: &mut CompilerM<'_>, lctx: &LocalContext, e: &Expr) -> Res<Opt
 }
 
 /// `compatibleTypesFull a b` (InferTypeM): the complete check, eta-expanding type formers.
-pub fn compatible_types_full(m: &mut CompilerM<'_>, lctx: &LocalContext, a: &Expr, b: &Expr) -> Res<bool> {
+pub fn compatible_types_full(
+    m: &mut CompilerM<'_>,
+    lctx: &LocalContext,
+    a: &Expr,
+    b: &Expr,
+) -> Res<bool> {
     if is_erased(a) || is_erased(b) {
         return Ok(true);
     }
@@ -86,12 +126,30 @@ pub fn compatible_types_full(m: &mut CompilerM<'_>, lctx: &LocalContext, a: &Exp
             Ok(compatible_types_full(m, lctx, f, g)? && compatible_types_full(m, lctx, x, y)?)
         }
         (
-            ExprView::ForallE { binder_name: n, binder_type: d1, body: b1, binder_info: bi },
-            ExprView::ForallE { binder_type: d2, body: b2, .. },
+            ExprView::ForallE {
+                binder_name: n,
+                binder_type: d1,
+                body: b1,
+                binder_info: bi,
+            },
+            ExprView::ForallE {
+                binder_type: d2,
+                body: b2,
+                ..
+            },
         )
         | (
-            ExprView::Lam { binder_name: n, binder_type: d1, body: b1, binder_info: bi },
-            ExprView::Lam { binder_type: d2, body: b2, .. },
+            ExprView::Lam {
+                binder_name: n,
+                binder_type: d1,
+                body: b1,
+                binder_info: bi,
+            },
+            ExprView::Lam {
+                binder_type: d2,
+                body: b2,
+                ..
+            },
         ) => {
             if !compatible_types_full(m, lctx, d1, d2)? {
                 return Ok(false);
@@ -106,8 +164,16 @@ pub fn compatible_types_full(m: &mut CompilerM<'_>, lctx: &LocalContext, a: &Exp
                 )
             })
         }
-        (ExprView::Sort { u }, ExprView::Sort { u: v }) => Ok(lean_calls::lean::level::is_equiv(u, v)),
-        (ExprView::Const { decl_name: n, us }, ExprView::Const { decl_name: n2, us: vs }) => Ok(*n == *n2 && levels_eqv(us, vs)),
+        (ExprView::Sort { u }, ExprView::Sort { u: v }) => {
+            Ok(lean_calls::lean::level::is_equiv(u, v))
+        }
+        (
+            ExprView::Const { decl_name: n, us },
+            ExprView::Const {
+                decl_name: n2,
+                us: vs,
+            },
+        ) => Ok(*n == *n2 && levels_eqv(us, vs)),
         (ExprView::Mdata { expr, .. }, _) => compatible_types_full(m, lctx, expr, b),
         (_, ExprView::Mdata { expr, .. }) => compatible_types_full(m, lctx, a, expr),
         _ => {
@@ -129,7 +195,12 @@ pub fn compatible_types_full(m: &mut CompilerM<'_>, lctx: &LocalContext, a: &Exp
 }
 
 /// `compatibleTypes a b` (InferTypeM).
-pub fn compatible_types(m: &mut CompilerM<'_>, lctx: &LocalContext, a: &Expr, b: &Expr) -> Res<bool> {
+pub fn compatible_types(
+    m: &mut CompilerM<'_>,
+    lctx: &LocalContext,
+    a: &Expr,
+    b: &Expr,
+) -> Res<bool> {
     if compatible_types_quick(a, b) {
         return Ok(true);
     }
@@ -145,11 +216,21 @@ pub mod entries {
         super::compatible_types_quick(&a, &b)
     }
     /// `InferType.Pure.compatibleTypesFull` (InferTypeM).
-    pub fn compatible_types_full(m: &mut CompilerM<'_>, a: Expr, b: Expr, lctx: &LocalContext) -> Res<bool> {
+    pub fn compatible_types_full(
+        m: &mut CompilerM<'_>,
+        a: Expr,
+        b: Expr,
+        lctx: &LocalContext,
+    ) -> Res<bool> {
         super::compatible_types_full(m, lctx, &a, &b)
     }
     /// `InferType.Pure.compatibleTypes` (InferTypeM).
-    pub fn compatible_types(m: &mut CompilerM<'_>, a: Expr, b: Expr, lctx: &LocalContext) -> Res<bool> {
+    pub fn compatible_types(
+        m: &mut CompilerM<'_>,
+        a: Expr,
+        b: Expr,
+        lctx: &LocalContext,
+    ) -> Res<bool> {
         super::compatible_types(m, lctx, &a, &b)
     }
     #[allow(dead_code)]

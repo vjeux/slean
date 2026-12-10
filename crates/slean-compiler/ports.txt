@@ -140,3 +140,4 @@ Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save
 # pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.InferType.Pure.compatibleTypes = lcnf::compatible_types::entries::compatible_types
 # pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.toposortDecls = lcnf::toposort::entries::toposort_decls
 # pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.splitScc = lcnf::split_scc::entries::split_scc
+# pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.Code.isFVarLiveIn = lcnf::live_vars::entries::code_is_fvar_live_in

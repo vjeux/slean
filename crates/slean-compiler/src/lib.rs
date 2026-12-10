@@ -24,6 +24,7 @@ pub mod lcnf {
     pub mod internalize;
     pub mod join_points;
     pub mod lambda_lifting;
+    pub mod live_vars;
     pub mod mono_types;
     pub mod phase_ext;
     pub mod pull_fun_decls;
