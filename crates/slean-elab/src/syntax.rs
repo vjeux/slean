@@ -1803,3 +1803,134 @@ pub mod cat_entries {
         super::elab_declare_syntax_cat(m, &stx)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Syntax abbreviations (Syntax.lean: elabSyntaxAbbrev)
+
+mod sa_imports {
+    lean_obj::import! {
+        /// `fun _ => Term.toParserDescr val Name.anonymous` (`elabSyntaxAbbrev._lam_0`), as a
+        /// closure.
+        pub pap fn to_parser_descr_lam(val: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabSyntaxAbbrev___lam__0___boxed" / 9;
+        /// `toString (n : Name)` (`Name.toString n (escape := true)`), as compiled code specializes it.
+        pub fn name_to_string(n: lean_types::init::prelude::Name, escape: bool) -> lean_obj::LString =
+            "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
+    }
+}
+
+/// `elabSyntaxAbbrev stx`: `syntax n := ps` as a `meta def n : Lean.ParserDescr` with
+/// `ParserDescr.nodeWithAntiquot`.
+pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    if !is_of_kind(stx, &cmd_k("syntaxAbbrev")) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let Some(doc) = opt_node(&arg(stx, 0), &cmd_k("docComment")) else {
+        return Err(crate::exception::unsupported_syntax_exception());
+    };
+    let v = arg(stx, 1);
+    let vis = if is_none(&v) {
+        None
+    } else if matches_null(&v, 1) {
+        Some(arg(&v, 0))
+    } else {
+        return Err(crate::exception::unsupported_syntax_exception());
+    };
+    let decl_name = arg(stx, 3);
+    if !is_of_kind(&decl_name, &name(&["ident"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let ps = args(&arg(stx, 5));
+    let sc = crate::command::get_scope(m)?;
+    let exporting = match &vis {
+        None => sc.is_public(),
+        Some(v) => is_of_kind(v, &cmd_k("public")),
+    };
+    crate::macro_rules::cmd_with_exporting(m, exporting, |m| {
+        let val_stx =
+            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(ps.clone()));
+        let r =
+            es_imports::run_term_elab_m(m, sa_imports::to_parser_descr_lam(val_stx).into_obj())?;
+        let pr: lean_types::Prod<Syntax, lean_types::Option<Nat>> = lean_types::Prod::from_obj(r);
+        let val = pr.fst().clone();
+        let id = crate::quot::get_id(&decl_name);
+        let ns = curr_namespace(m)?;
+        let kind = lean_calls::init::prelude::name_append(ns, id.clone());
+        let q = crate::macro_arg_util::command_quot(m);
+        let modifiers = q.node(
+            cmd_k("declModifiers"),
+            vec![
+                q.null(doc.clone().into_iter().collect()),
+                q.null(vec![]),
+                q.null(vis.clone().into_iter().collect()),
+                q.null(vec![]),
+                q.null(vec![q.node(cmd_k("meta"), vec![q.atom("meta")])]),
+                q.null(vec![]),
+                q.null(vec![]),
+            ],
+        );
+        let n = name(&["Lean", "ParserDescr"]);
+        let ty = q.ident_pre(
+            "Lean.ParserDescr",
+            n.clone(),
+            vec![
+                Preresolved::decl(n.clone(), lean_types::List::nil()),
+                Preresolved::namespace(n),
+            ],
+        );
+        let body = app(
+            &q,
+            pd_ident(&q, "nodeWithAntiquot"),
+            vec![
+                quote_str(&sa_imports::name_to_string(id, true)),
+                crate::quot::quote_name(&kind),
+                val,
+            ],
+        );
+        let def = q.node(
+            cmd_k("definition"),
+            vec![
+                q.atom("def"),
+                q.node(cmd_k("declId"), vec![decl_name.clone(), q.null(vec![])]),
+                q.node(
+                    cmd_k("optDeclSig"),
+                    vec![
+                        q.null(vec![]),
+                        q.null(vec![q.node(term_k("typeSpec"), vec![q.atom(":"), ty])]),
+                    ],
+                ),
+                q.node(
+                    cmd_k("declValSimple"),
+                    vec![
+                        q.atom(":="),
+                        body,
+                        q.node(
+                            name(&["Lean", "Parser", "Termination", "suffix"]),
+                            vec![q.null(vec![]), q.null(vec![])],
+                        ),
+                        q.null(vec![]),
+                    ],
+                ),
+                q.null(vec![]),
+            ],
+        );
+        let stx2 = q.node(cmd_k("declaration"), vec![modifiers, def]);
+        es_imports::with_macro_expansion(
+            m,
+            stx.clone(),
+            stx2.clone(),
+            es_imports::elab_command_pap(stx2).into_obj(),
+        )?;
+        Ok(())
+    })
+}
+
+/// Port entry of `elabSyntaxAbbrev`.
+pub mod sa_entries {
+    use super::*;
+
+    /// `elabSyntaxAbbrev` (a `CommandElab`).
+    pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
+        super::elab_syntax_abbrev(m, &stx)
+    }
+}
