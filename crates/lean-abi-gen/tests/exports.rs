@@ -110,3 +110,48 @@ fn transformers_and_abbreviations_get_handles() {
         "{ext}"
     );
 }
+
+/// spec 016 FR24: an export whose codomain is `StateT σ m α` over a monad with a handle
+/// (`Lean.Doc.takeFlag : Name → Bool → StateT (Array (TSyntax `doc_arg)) DocM Bool`) takes the
+/// state as its own argument and has `m`'s handle, with the result `α × σ`.
+#[test]
+fn state_t_exports_take_the_state_as_an_argument() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )
+    .expect("the environment opens");
+    let ir = lean_abi_gen::calls::module_ir(&search, "Lean.Elab.DocString").expect("its IR loads");
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    let port = |lean: &str, rust: &str| Port {
+        lean: lean.into(),
+        rust: rust.into(),
+        unchecked: false,
+        value_only: false,
+        via: None,
+    };
+    let items = port_items(
+        &tdb,
+        &env,
+        &mut st,
+        "Lean.Elab.DocString",
+        &ir.decls,
+        &[port("Lean.Doc.takeFlag", "take_flag")],
+    )
+    .expect("the entry generates");
+    assert!(
+        items.code.contains("fn l_Lean_Doc_takeFlag(x0: &lean_types::init::prelude::Name, x1: bool, x2: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x3: slot scalar u8,"),
+        "{}",
+        items.code
+    );
+    assert!(
+        items.code.contains("-> eio lean_types::Prod<lean_types::Boxed<bool>, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;"),
+        "{}",
+        items.code
+    );
+}

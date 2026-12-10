@@ -182,6 +182,36 @@ pub fn signature(
     ty: ExprId,
     arity: usize,
 ) -> Option<Signature> {
+    signature_with(tdb, st, ty, arity, false)
+}
+
+/// The monad `m` of a `StateT σ m α` application `e`, when `m` is a constant with a handle.
+fn state_t_over_handle(tdb: &crate::types::TypeDb, st: &mut Local, e: ExprId) -> Option<NameId> {
+    let mut args = Vec::new();
+    let mut head = e;
+    while let ExprView::App(f, a) = st.expr_view(head) {
+        args.push(a);
+        head = f;
+    }
+    args.reverse();
+    let m = crate::calls::head_const(st, *args.get(1)?)?;
+    let n = tdb.name(m);
+    super::skeleton::IMPORT_HANDLES
+        .iter()
+        .any(|(h, _, _, _)| *h == n)
+        .then_some(m)
+}
+
+/// [`signature`], where with `state_t_args` a `StateT σ m α` codomain over a monad `m` with a
+/// handle (`StateT (Array arg) DocM α`) takes its state as an explicit argument and has `m`'s
+/// handle, with the result `α × σ` (an export's form; imports keep the unfolded slots).
+pub fn signature_with(
+    tdb: &crate::types::TypeDb,
+    st: &mut Local,
+    ty: ExprId,
+    arity: usize,
+    state_t_args: bool,
+) -> Option<Signature> {
     let mut e = ty;
     let mut params = Vec::new();
     let mut monad = None;
@@ -206,6 +236,15 @@ pub fn signature(
                     // `ExceptT ε m α := m (Except ε α)`): the monad is the one it transforms, so
                     // that its handle applies, with the transformed result.
                     if matches!(name.as_deref(), Some("OptionT" | "ExceptT")) {
+                        e = unfold_step(tdb, st, e)?;
+                        continue;
+                    }
+                    // `StateT σ m α := σ → m (α × σ)` over a monad with a handle, for an export: the
+                    // state is the function's own argument, and the monad is `m`.
+                    if state_t_args
+                        && name.as_deref() == Some("StateT")
+                        && state_t_over_handle(tdb, st, e).is_some()
+                    {
                         e = unfold_step(tdb, st, e)?;
                         continue;
                     }

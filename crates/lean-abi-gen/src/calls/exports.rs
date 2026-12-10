@@ -6,7 +6,7 @@
 //! then the declaration's own parameters, owned or `&` as the IR borrows them, returning `Result`
 //! for an `EIO` result.
 
-use super::sig::signature;
+use super::sig::signature_with;
 use super::skeleton::{IMPORT_HANDLES, Ret, lt, red_args, ret_of, spine};
 use crate::types::{RustTy, TypeDb};
 use slean_ir::fileenv::FileEnv;
@@ -184,7 +184,7 @@ pub fn port_items(
             ));
         }
         let ty = slean_term::ExprId(tdb.db.consts()[rec as usize].ty);
-        let sig = signature(tdb, st, ty, d.params().len())
+        let sig = signature_with(tdb, st, ty, d.params().len(), true)
             .ok_or_else(|| format!("{}: its type does not unfold to its IR parameters", p.lean))?;
         let arity = d.params().len() as u32;
         let monad = sig.monad.map(|m| tdb.name(m));
