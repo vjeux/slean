@@ -39,20 +39,15 @@ name! {
 }
 
 /// `unassigned` (private): the placeholder of an unassigned pattern variable. Compared by pointer
-/// (`isSameExpr`), so Rust and Lean share one object: the compiled constant until the global port
-/// below is switched on.
+/// (`isSameExpr`): Rust and Lean share this object through the global port.
 pub(crate) fn unassigned() -> Expr {
-    lean_calls::lean::meta::tactic::grind::e_match::UNASSIGNED
-        .get()
-        .clone()
+    unassigned_value()
 }
 
 /// `delayedEqProof` (private): the placeholder of a generalized pattern's delayed proof (shared
 /// like `unassigned`).
 pub(crate) fn delayed_eq_proof() -> Expr {
-    lean_calls::lean::meta::tactic::grind::e_match::DELAYED_EQ_PROOF
-        .get()
-        .clone()
+    delayed_eq_proof_value()
 }
 
 /// `unassigned`'s value built in Rust (`mkConst (Name.mkSimple "[grind_unassigned]")`), for its

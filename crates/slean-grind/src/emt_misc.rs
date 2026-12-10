@@ -395,8 +395,8 @@ pub fn inst_hashable_ematch_theorem_ptr_lam(k: &lean_obj::Obj) -> u64 {
 }
 
 /// `instBEqEMatchTheoremPtr`'s lambda: `fun k₁ k₂ => isSameEMatchTheoremPtr k₁.thm k₂.thm`.
-pub fn inst_beq_ematch_theorem_ptr_lam(k1: &lean_obj::Obj, k2: &lean_obj::Obj) -> bool {
-    k1.addr() == k2.addr()
+pub fn inst_beq_ematch_theorem_ptr_lam(k1: &lean_obj::Obj, k2: &lean_obj::Obj) -> u8 {
+    u8::from(k1.addr() == k2.addr())
 }
 
 mod ptr_paps {
