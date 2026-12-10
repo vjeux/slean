@@ -3238,3 +3238,79 @@ pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Ob
     EResult::<Exception, lean_types::lean::elab::term::term_elab_m::TermSavedState, Expr>::ok(e, s)
         .into_obj()
 }
+
+/// `elabExplicit`: `@f`: an identifier, projection or dotted identifier elaborated as an atom
+/// (with explicit arguments); any other term elaborated without implicit lambdas.
+pub fn elab_explicit(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_calls::init::prelude::{get_arg, is_of_kind, matches_ident};
+    let term = |s: &str| crate::options::name_of(&["Lean", "Parser", "Term", s]);
+    let ident = crate::options::name_of(&["ident"]);
+    let n = |i: u64| Nat::from_u64(i);
+    if !is_of_kind(stx.clone(), &term("explicit")) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let a = get_arg(&stx, &n(1));
+    let is = |s: &Syntax, k: &Name| is_of_kind(s.clone(), k);
+    // Whether `@a` names a constant (an atom); otherwise `Some(t)` is the term to elaborate.
+    let atom: bool;
+    let mut inner = a.clone();
+    if is(&a, &ident) {
+        atom = true;
+    } else if is(&a, &term("explicitUniv")) {
+        let b = get_arg(&a, &n(0));
+        atom = if is(&b, &ident) {
+            true
+        } else if is(&b, &term("proj")) {
+            is(&get_arg(&b, &n(2)), &ident)
+        } else if is(&b, &term("dotIdent")) {
+            is(&get_arg(&b, &n(1)), &ident)
+        } else {
+            false
+        };
+    } else if is(&a, &term("proj")) {
+        let c = get_arg(&a, &n(2));
+        atom = is(&c, &crate::options::name_of(&["fieldIdx"])) || is(&c, &ident);
+    } else if is(&a, &term("dotIdent")) {
+        atom = is(&get_arg(&a, &n(1)), &ident);
+    } else {
+        atom = false;
+        if is(&a, &term("paren")) {
+            let p0 = get_arg(&a, &n(0));
+            if is(&p0, &term("hygienicLParen")) {
+                let h = get_arg(&p0, &n(1));
+                if is(&h, &crate::options::name_of(&["hygieneInfo"]))
+                    && matches_ident(
+                        &get_arg(&h, &n(0)),
+                        &<Name as lean_types::init::prelude::NameApi>::anonymous(),
+                    )
+                {
+                    inner = get_arg(&a, &n(1));
+                }
+            }
+        }
+    }
+    if atom {
+        elab_atom(m, stx, expected_type_q)
+    } else {
+        crate::term::term_elab_m::elab_term(m, inner, expected_type_q, true, false)
+    }
+}
+
+/// `mkTupleHint.prodArity type`: the number of nested `Prod`s in `type`'s second components.
+pub fn mk_tuple_hint_prod_arity(ty: &Expr) -> Nat {
+    use lean_types::ProdApi;
+    let mut n: u64 = 0;
+    let mut t = ty.clone();
+    while let Some(p) = lean_calls::lean::util::recognizers::prod_q(&t)
+        .get()
+        .cloned()
+    {
+        n += 1;
+        t = p.snd().clone();
+    }
+    Nat::from_u64(n)
+}
