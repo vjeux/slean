@@ -1027,12 +1027,10 @@ pub fn push_let_recs(
             modifiers.compute_kind(),
             lean_types::lean::elab::decl_modifiers::ComputeKind::Meta
         ) {
-            use lean_types::lean::core_m::StateApi as _;
             let n = to_lift.decl_name().clone();
-            m.inner_mut().state().update(|s| {
-                let env = lean_calls::lean::compiler::meta_attr::mark_meta(s.env().clone(), n);
-                s.with_env(env)
-            });
+            use slean_core::rt::core_m::CoreOps as _;
+            m.inner_mut()
+                .modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, n));
         }
         let mods = modifiers
             .clone()

@@ -318,4 +318,10 @@ lean_obj::import! {
     pub fn with_local_decl_d_at_with_local_ident_for(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withLocalDeclD___at___00__private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_withLocalIdentFor_spec__0___redArg"(n, ty, k, m..6);
     /// `Lean.getRefPosition._at_.Lean.Elab.Term.elabPanic.spec_0` (calls-aux.txt)
     pub fn get_ref_position_at_elab_panic(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_types::lean::data::position::Position, lean_types::lean::exception::Exception> = "l_Lean_getRefPosition___at___00Lean_Elab_Term_elabPanic_spec__0"(m..6);
+    /// `panic._at_.Lean.Elab.Term.elabUnsafe.spec_2` (calls-aux.txt)
+    pub fn panic_at_elab_unsafe(m: &mut lean_types::monad::TermM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_panic___at___00Lean_Elab_Term_elabUnsafe_spec__2"(msg, m..6);
+    /// `Lean.getConstInfo._at_.Lean.Elab.Term.elabUnsafe.spec_0` (calls-aux.txt)
+    pub fn get_const_info_at_elab_unsafe(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> = "l_Lean_getConstInfo___at___00Lean_Elab_Term_elabUnsafe_spec__0"(n, m..6);
+    /// `Lean.setImplementedBy._at_.Lean.Elab.Term.elabUnsafe.spec_1` (calls-aux.txt)
+    pub fn set_implemented_by_at_elab_unsafe(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, impl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_setImplementedBy___at___00Lean_Elab_Term_elabUnsafe_spec__1"(decl_name, impl_name, m..6);
 }

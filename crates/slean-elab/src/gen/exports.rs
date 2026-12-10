@@ -936,8 +936,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_elabSubst___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabSubst (boxed)
         l_Lean_Elab_Term_elabTrailingParserMacro(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTrailingParserMacro def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabTrailingParserMacro___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTrailingParserMacro (boxed)
-        l_Lean_Elab_Term_elabUnsafe(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabUnsafe def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabUnsafe___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabUnsafe (boxed)
         l_Lean_Elab_Term_expandAssert(O, O, O) -> O; // Lean.Elab.Term.expandAssert def (TObject, @& Object, Object) : Object
         l_Lean_Elab_Term_expandAssert___boxed(O, O, O) -> O; // Lean.Elab.Term.expandAssert (boxed)
         l_Lean_Elab_Term_expandCDot_x3f(O, O, O, O) -> O; // Lean.Elab.Term.expandCDot? def (TObject, @& TObject, @& Object, Object) : Object
@@ -1039,6 +1037,10 @@ lean_obj::export! {
     port "Lean.Elab.Term.elabDebugAssert" = crate::builtin_notation::elab_debug_assert {
         fn l_Lean_Elab_Term_elabDebugAssert(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_elabDebugAssert___boxed;
+    }
+    port "Lean.Elab.Term.elabUnsafe" = crate::builtin_notation::elab_unsafe {
+        fn l_Lean_Elab_Term_elabUnsafe(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabUnsafe___boxed;
     }
 }
 

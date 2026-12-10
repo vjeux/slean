@@ -793,3 +793,111 @@ pub fn elab_debug_assert(
     );
     crate::term::term_elab_m::adapt_expander(m, exp.into_obj(), stx, expected_type_q)
 }
+
+/// `elabUnsafe`: `unsafe e`: `e` moved into an auxiliary unsafe definition, called through an
+/// opaque safe constant implemented by it.
+pub fn elab_unsafe(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use lean_calls::init::prelude::{get_arg, is_of_kind};
+    use lean_types::OptionApi;
+    use lean_types::lean::declaration::{
+        ConstantInfoView, ConstantVal, ConstantValApi, Declaration, DeclarationApi,
+        DefinitionValApi as _, OpaqueVal, OpaqueValApi,
+    };
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::expr::ExprView;
+    use slean_core::rt::core_m::CoreOps as _;
+    if !is_of_kind(stx.clone(), &name_of(&["Lean", "Parser", "Term", "unsafe"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let t = get_arg(&stx, &Nat::from_u64(1));
+    let t = crate::synthetic_m_vars::elab_term_and_synthesize(m, t, expected_type_q)?;
+    let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(m.inner_mut(), t.clone())?;
+    if crate::term::term_elab_m::log_unassigned_using_error_infos(m, &mvars, LOption::none())? {
+        return Err(crate::exception::abort_term_exception());
+    }
+    let aux = crate::term::term_elab_m::mk_aux_name(m, name_of(&["unsafe"]))?;
+    let t = lean_calls::lean::meta::closure::mk_aux_definition_for(
+        m.inner_mut(),
+        aux,
+        t,
+        false,
+        false,
+        true,
+    )?;
+    let panic_at = |m: &mut TermM<'_>, line: u64, col: u64| -> TermResult<Expr> {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Lean.Elab.BuiltinNotation"),
+            &LString::new("Lean.Elab.Term.elabUnsafe"),
+            Nat::from_u64(line),
+            Nat::from_u64(col),
+            &LString::new("unreachable code has been reached"),
+        );
+        lean_calls::lean::elab::builtin_notation::panic_at_elab_unsafe(m, msg)
+    };
+    let head = lean_calls::lean::expr::get_app_fn(&t);
+    let (unsafe_fn, unsafe_lvls) = match head.view() {
+        ExprView::Const { decl_name, us } => (decl_name.clone(), us.clone()),
+        _ => return panic_at(m, 563, 54),
+    };
+    let info = lean_calls::lean::elab::builtin_notation::get_const_info_at_elab_unsafe(
+        m,
+        unsafe_fn.clone(),
+    )?;
+    let unsafe_defn = match info.view() {
+        ConstantInfoView::DefnInfo { val } => val.clone(),
+        _ => return panic_at(m, 564, 55),
+    };
+    let impl_name = crate::term::term_elab_m::mk_aux_name(m, name_of(&["unsafe_impl"]))?;
+    let decl_name_q = m.ctx().decl_name_q().clone();
+    if let Some(d) = decl_name_q.get() {
+        let env = m.inner().inner().env();
+        if lean_calls::lean::compiler::meta_attr::is_marked_meta(env, d.clone()) {
+            let (f1, f2) = (unsafe_fn.clone(), impl_name.clone());
+            m.inner_mut()
+                .inner_mut()
+                .modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, f1));
+            m.inner_mut()
+                .inner_mut()
+                .modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, f2));
+        }
+    }
+    // `InlineAttributeKind.alwaysInline` is constructor 4.
+    lean_calls::lean::meta::basic::set_inline_attribute(m.inner_mut(), unsafe_fn.clone(), 4)?;
+    lean_calls::lean::core_m::compile_decls(
+        m.inner_mut().inner_mut(),
+        LArray::from_vec(vec![unsafe_fn.clone()]),
+        true,
+    )?;
+    let cval = unsafe_defn.to_constant_val();
+    let value =
+        lean_calls::lean::meta::app_builder::mk_of_nonempty(m.inner_mut(), cval.r#type().clone())?;
+    let opaque = OpaqueVal::mk(
+        ConstantVal::mk(
+            impl_name.clone(),
+            cval.level_params().clone(),
+            cval.r#type().clone(),
+        ),
+        value,
+        false,
+        lean_types::List::from_vec(vec![impl_name.clone()]),
+    );
+    lean_calls::lean::add_decl::lean_add_decl(
+        m.inner_mut().inner_mut(),
+        Declaration::opaque_decl(opaque),
+        false,
+    )?;
+    lean_calls::lean::elab::builtin_notation::set_implemented_by_at_elab_unsafe(
+        m,
+        impl_name.clone(),
+        unsafe_fn,
+    )?;
+    let args = lean_calls::lean::expr::get_app_args(t);
+    Ok(lean_calls::lean::expr::mk_app_n(
+        Expr::r#const(impl_name, unsafe_lvls),
+        &args,
+    ))
+}

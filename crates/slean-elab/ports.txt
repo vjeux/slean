@@ -968,3 +968,4 @@ _private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.withLocalIdentFor = builtin_
 Lean.Elab.Term.elabPanic = builtin_notation::elab_panic
 Lean.Elab.Term.elabShow = builtin_notation::elab_show
 Lean.Elab.Term.elabDebugAssert = builtin_notation::elab_debug_assert
+Lean.Elab.Term.elabUnsafe = builtin_notation::elab_unsafe
