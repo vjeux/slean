@@ -1,6 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Split.lean`, the anchors of case-split
 //! candidates (`getSplitCandidateAnchors`, `mkSplitAnchorRefInfo`), with `Anchor.lean`'s
-//! `getNumDigitsForAnchors`. `SplitAnchorRefInfo.toSyntax` (a syntax quotation) stays Lean's.
+//! `getNumDigitsForAnchors`, `mkAnchorSyntaxFromPrefix` and `mkAnchorSyntax`, and the quotation
+//! `SplitAnchorRefInfo.toSyntax`.
 //!
 //! Safe code over the `GoalM` handle and lean-types views; entries from export!.
 
@@ -143,4 +144,101 @@ pub fn entry_mk_split_anchor_ref_info(
     candidates: LOption<List<SplitInfo>>,
 ) -> Res<SplitAnchorRefInfo> {
     mk_split_anchor_ref_info(g, &c, candidates.get().cloned())
+}
+
+// The syntax quotations, built as Lean elaborates them (kinds and atoms from the compiled
+// quotations; the atoms' `SourceInfo.fromRef ref (canonical := false)`).
+
+slean_sym::name! {
+    HEXNUM = "hexnum",
+    ANCHOR_KIND = "Lean.Parser.Tactic.anchor",
+    CASES_KIND = "Lean.Parser.Tactic.Grind.cases",
+    REF_ORD_KIND = "Lean.Parser.Tactic.Grind.grind_ref__/__",
+    REF_KIND = "Lean.Parser.Tactic.Grind.grind_ref_",
+}
+
+use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax, SyntaxApi};
+use lean_types::monad::CoreM;
+
+fn ref_info(m: &mut CoreM<'_>) -> SourceInfo {
+    let r = slean_core::rt::core_m::CoreOps::ref_(m);
+    lean_calls::init::prelude::from_ref(&r, false)
+}
+
+fn node(info: &SourceInfo, kind: &lean_types::init::prelude::Name, args: Vec<Syntax>) -> Syntax {
+    Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
+}
+
+fn atom(info: &SourceInfo, s: &str) -> Syntax {
+    Syntax::atom(info.clone(), lean_obj::LString::new(s))
+}
+
+/// `mkAnchorSyntaxFromPrefix numDigits anchorPrefix` (`Anchor.lean`): `` `(anchor| #$hexnum) ``.
+pub fn mk_anchor_syntax_from_prefix(
+    m: &mut CoreM<'_>,
+    num_digits: &Nat,
+    anchor_prefix: u64,
+) -> Syntax {
+    let s = crate::types_misc2::anchor_prefix_to_string(num_digits, anchor_prefix);
+    let none = SourceInfo::none();
+    let hexnum = node(&none, HEXNUM.get(), vec![Syntax::atom(none.clone(), s)]);
+    let info = ref_info(m);
+    node(&info, ANCHOR_KIND.get(), vec![atom(&info, "#"), hexnum])
+}
+
+/// `mkAnchorSyntax numDigits anchor` (`Anchor.lean`): the anchor's leading `numDigits` digits.
+pub fn mk_anchor_syntax(m: &mut CoreM<'_>, num_digits: &Nat, anchor: u64) -> Syntax {
+    // `anchor >>> (64 - 4*numDigits.toUInt64)`: wrapping `UInt64` arithmetic, the shift modulo 64.
+    let nd = num_digits.to_u64().unwrap_or_else(|| {
+        let m64 = Nat::from_u64(u64::MAX).add(&Nat::small(1));
+        num_digits.modulo(&m64).to_u64().unwrap_or(0)
+    });
+    let shift = 64u64.wrapping_sub(nd.wrapping_mul(4)) % 64;
+    mk_anchor_syntax_from_prefix(m, num_digits, anchor >> shift)
+}
+
+/// `SplitAnchorRefInfo.toSyntax info`: `` `(grind| cases $anchor) ``, or
+/// `` `(grind| cases $anchor/$(ordinal+1)) `` for a candidate after the first with its prefix.
+pub fn split_anchor_ref_info_to_syntax(m: &mut CoreM<'_>, r: &SplitAnchorRefInfo) -> Syntax {
+    let anchor_stx = mk_anchor_syntax(m, r.num_digits(), r.anchor());
+    let info = ref_info(m);
+    if *r.ordinal() != Nat::small(0) {
+        let n = r.ordinal().add(&Nat::small(1));
+        let num = lean_calls::init::meta::defs::mk_num_lit(
+            lean_obj::LString::new(&n.to_string()),
+            SourceInfo::none(),
+        );
+        let num = Syntax::from_obj(num.into_obj());
+        let r = node(
+            &info,
+            REF_ORD_KIND.get(),
+            vec![anchor_stx, atom(&info, "/"), num],
+        );
+        node(&info, CASES_KIND.get(), vec![atom(&info, "cases"), r])
+    } else {
+        let r = node(&info, REF_KIND.get(), vec![anchor_stx]);
+        node(&info, CASES_KIND.get(), vec![atom(&info, "cases"), r])
+    }
+}
+
+/// `mkAnchorSyntaxFromPrefix`'s C entry signature.
+pub fn entry_mk_anchor_syntax_from_prefix(
+    m: &mut CoreM<'_>,
+    num_digits: &Nat,
+    anchor_prefix: u64,
+) -> Res<Syntax> {
+    Ok(mk_anchor_syntax_from_prefix(m, num_digits, anchor_prefix))
+}
+
+/// `mkAnchorSyntax`'s C entry signature.
+pub fn entry_mk_anchor_syntax(m: &mut CoreM<'_>, num_digits: &Nat, anchor: u64) -> Res<Syntax> {
+    Ok(mk_anchor_syntax(m, num_digits, anchor))
+}
+
+/// `SplitAnchorRefInfo.toSyntax`'s C entry signature.
+pub fn entry_split_anchor_ref_info_to_syntax(
+    m: &mut CoreM<'_>,
+    r: SplitAnchorRefInfo,
+) -> Res<Syntax> {
+    Ok(split_anchor_ref_info_to_syntax(m, &r))
 }
