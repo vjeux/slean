@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 40b6b7025171fce9
+//! ports.txt fingerprint: 4fe7936e1d48a79a
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5895,6 +5895,23 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.SatAtBVLogical.proveFalse" = crate::bv_decide::reflect::reify::entry_prove_false {
         fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_wf_guesslex_pending;
+    port "Lean.Elab.WF.GuessLex.withRecApps" = crate::elab::pre_definition::wf::guess_lex::with_rec_apps {
+        fn l_Lean_Elab_WF_GuessLex_withRecApps(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_obj::Nat, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_GuessLex_withRecApps___boxed;
+        red_arg l_Lean_Elab_WF_GuessLex_withRecApps___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_WF_GuessLex_withRecApps___redArg___boxed;
+    }
+    port "Lean.Elab.WF.GuessLex.collectRecCalls" = crate::elab::pre_definition::wf::guess_lex::collect_rec_calls {
+        fn l_Lean_Elab_WF_GuessLex_collectRecCalls(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x2: lean_types::lean::meta::args_packer::basic::ArgsPacker, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_GuessLex_collectRecCalls___boxed;
+    }
+    port "Lean.Elab.WF.guessLex" = crate::elab::pre_definition::wf::guess_lex::guess_lex {
+        fn l_Lean_Elab_WF_guessLex(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: lean_types::lean::elab::pre_definition::basic::PreDefinition, x2: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x3: lean_types::lean::meta::args_packer::basic::ArgsPacker, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_guessLex___boxed;
     }
 }
 

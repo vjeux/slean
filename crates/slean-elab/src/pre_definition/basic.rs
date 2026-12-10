@@ -451,9 +451,9 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
 }
 
 /// `Format.text s` as a message (`m!"{s}"` of a string literal).
+/// An `m!` literal chunk: `stringToMessageData s`.
 fn text(s: &str) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
 }
 
 fn io_err(m: &TermM<'_>, e: lean_types::init::system::io_error::Error) -> Exception {

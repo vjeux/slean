@@ -791,3 +791,6 @@ Lean.Elab.WF.GuessLex.reportTerminationMeasures = elab::pre_definition::wf::gues
 Lean.Elab.WF.GuessLex.complexMeasures = elab::pre_definition::wf::guess_lex::complex_measures
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.unReplaceRecApps = elab::pre_definition::partial_fixpoint::main::un_replace_rec_apps
 Lean.Elab.WF.mkUnfoldEq = elab::pre_definition::wf::unfold::mk_unfold_eq
+# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.withRecApps = elab::pre_definition::wf::guess_lex::with_rec_apps
+# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.collectRecCalls = elab::pre_definition::wf::guess_lex::collect_rec_calls
+# pending (batch off until the landing gate): Lean.Elab.WF.guessLex = elab::pre_definition::wf::guess_lex::guess_lex

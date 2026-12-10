@@ -172,9 +172,9 @@ lean_obj::import! {
     fn wf_recursion(m: &mut TermM<'_>, doc_ctx: DocCtx, pre_defs: LArray<PreDefinition>, term_measures: LArray<LOption<TerminationMeasure>>) -> MetaResult<Obj> = "l_Lean_Elab_wfRecursion"(doc_ctx, pre_defs, term_measures, m..6);
 }
 
+/// An `m!` literal chunk: `stringToMessageData s`.
 fn text(s: &str) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
 }
 
 fn msg_cat(parts: &[MessageData]) -> MessageData {

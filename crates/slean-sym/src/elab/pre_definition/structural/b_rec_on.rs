@@ -429,13 +429,13 @@ pub fn to_below(
 
 /// `replaceRecApps`' `containsRecFn`: whether `e` mentions one of the functions, memoized by
 /// pointer (`HasConstCache`).
-struct HasConst<'n> {
-    names: &'n [Name],
-    cache: HashMap<usize, (Expr, bool)>,
+pub(crate) struct HasConst<'n> {
+    pub(crate) names: &'n [Name],
+    pub(crate) cache: HashMap<usize, (Expr, bool)>,
 }
 
 impl HasConst<'_> {
-    fn contains(&mut self, e: &Expr) -> bool {
+    pub(crate) fn contains(&mut self, e: &Expr) -> bool {
         let key = e.as_obj().addr();
         if let Some((_, r)) = self.cache.get(&key) {
             return *r;

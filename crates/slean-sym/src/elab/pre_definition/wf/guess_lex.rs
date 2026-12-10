@@ -1,9 +1,8 @@
-//! Port of `originalVarNames`, `mayOmitSizeOf`, `withUserNames`, `simpleMeasures`, `isNatCmp`,
-//! `GuessLexRel.toNatRel`, `mkProdElem` and `toTerminationMeasures` from Lean v4.36.0's
-//! `src/Lean/Elab/PreDefinition/WF/GuessLex.lean` (Copyright (c) 2023 Joachim Breitner, Apache
-//! 2.0): the candidate termination measures of `guessLex` and the measure it reports. The
-//! recursive-call collection, the evaluation of calls by the decreasing tactic, the search and
-//! the explanations stay compiled.
+//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/GuessLex.lean` (Copyright (c) 2023
+//! Joachim Breitner, Apache 2.0): `guessLex`, the search for a lexicographic order of termination
+//! measures: the recursive calls (`withRecApps`, `collectRecCalls`), the candidate measures, the
+//! evaluation of calls by the decreasing tactic, the search (`solve`), the explanations and the
+//! report of the inferred measure.
 
 use crate::elab::pre_definition::structural::b_rec_on::{lambda_telescope, mk_lambda_fvars};
 use crate::elab::pre_definition::util::{NatExt, Res, caught};
@@ -1556,4 +1555,553 @@ fn fvar_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarI
 
 crate::name! {
     WF_TRACE_CLS = "Elab.definition.wf",
+}
+
+// ------------------------------------------------------------------ recursive calls
+
+/// `withRecApps`' traversal state: the `HasConstCache` and the continuation's results.
+struct RecApps<'a, T> {
+    rec_fn_name: &'a Name,
+    fixed_prefix_size: usize,
+    has_const: crate::elab::pre_definition::structural::b_rec_on::HasConst<'a>,
+    out: Vec<T>,
+    k: &'a mut dyn FnMut(&mut MetaM<'_>, Expr, LArray<Expr>) -> Res<T>,
+}
+
+impl<T> RecApps<'_, T> {
+    /// `withRecApps.processRec param e`: a saturated call goes to `k`, an unsaturated one is
+    /// eta-expanded first.
+    fn process_rec(&mut self, m: &mut MetaM<'_>, param: &Expr, e: &Expr) -> Res<()> {
+        let n = lean_calls::lean::expr::get_app_num_args(e);
+        if n.to_u64()
+            .map(|n| (n as usize) < self.fixed_prefix_size + 1)
+            .unwrap_or(false)
+        {
+            let e2 = lean_calls::lean::meta::basic::eta_expand(m, e.clone())?;
+            return self.r#loop(m, param, &e2);
+        }
+        let args =
+            LArray::from_vec(crate::elab::pre_definition::structural::b_rec_on::get_app(e).1);
+        let a = (self.k)(m, param.clone(), args)?;
+        self.out.push(a);
+        Ok(())
+    }
+
+    /// `withRecApps.processApp param e`.
+    fn process_app(&mut self, m: &mut MetaM<'_>, param: &Expr, e: &Expr) -> Res<()> {
+        let (f, args) = crate::elab::pre_definition::structural::b_rec_on::get_app(e);
+        for a in &args {
+            self.r#loop(m, param, a)?;
+        }
+        if lean_calls::lean::expr::is_const_of(&f, self.rec_fn_name) {
+            self.process_rec(m, param, e)
+        } else {
+            self.r#loop(m, param, &f)
+        }
+    }
+
+    /// `withRecApps.loop param e`.
+    fn r#loop(&mut self, m: &mut MetaM<'_>, param: &Expr, e: &Expr) -> Res<()> {
+        use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
+        if !self.has_const.contains(e) {
+            return Ok(());
+        }
+        match e.view() {
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            }
+            | ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let (n, d, b, bi) = (
+                    binder_name.clone(),
+                    binder_type.clone(),
+                    body.clone(),
+                    binder_info,
+                );
+                self.r#loop(m, param, &d)?;
+                m.with_local_decl(n, bi, d, |m, x| {
+                    let b = lean_calls::lean::expr::instantiate1(&b, &x);
+                    self.r#loop(m, param, &b)
+                })
+            }
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep,
+            } => {
+                let (n, t, v, b, nd) = (
+                    decl_name.clone(),
+                    r#type.clone(),
+                    value.clone(),
+                    body.clone(),
+                    nondep,
+                );
+                self.r#loop(m, param, &t)?;
+                self.r#loop(m, param, &v)?;
+                m.with_let_decl(n, t, v, nd, 0, |m, x| {
+                    let b = lean_calls::lean::expr::instantiate1(&b, &x);
+                    self.r#loop(m, param, &b)
+                })
+            }
+            ExprView::Mdata { expr, .. } => {
+                let b = expr.clone();
+                if let Some(stx) = lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(e)
+                    .get()
+                    .cloned()
+                {
+                    crate::elab::pre_definition::structural::b_rec_on::with_ref(m, &stx, |m| {
+                        self.r#loop(m, param, &b)
+                    })
+                } else {
+                    self.r#loop(m, param, &b)
+                }
+            }
+            ExprView::Proj { r#struct, .. } => {
+                let x = r#struct.clone();
+                self.r#loop(m, param, &x)
+            }
+            ExprView::Const { .. } => {
+                if lean_calls::lean::expr::is_const_of(e, self.rec_fn_name) {
+                    self.process_rec(m, param, e)
+                } else {
+                    Ok(())
+                }
+            }
+            ExprView::App { .. } => {
+                let matcher = lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+                    m,
+                    e.clone(),
+                    true,
+                )?;
+                let Some(matcher_app) = matcher.get().cloned() else {
+                    return self.process_app(m, param, e);
+                };
+                let refined =
+                    lean_calls::lean::meta::r#match::matcher_app::transform::refine_through_q(
+                        m,
+                        matcher_app.clone(),
+                        param.clone(),
+                    )?;
+                let Some(alt_params) = refined.get().cloned() else {
+                    return self.process_app(m, param, e);
+                };
+                for d in matcher_app.discrs().iter() {
+                    self.r#loop(m, param, d)?;
+                }
+                let alts: Vec<Expr> = matcher_app.alts().iter().cloned().collect();
+                let nums: Vec<Nat> = lean_calls::lean::meta::r#match::matcher_info::alt_num_params(
+                    matcher_app.to_matcher_info().clone(),
+                )
+                .iter()
+                .cloned()
+                .collect();
+                let aps: Vec<Expr> = alt_params.iter().cloned().collect();
+                for ((alt, num), alt_param) in alts.iter().zip(nums.iter()).zip(aps.iter()) {
+                    let num_u = num.to_u64().unwrap_or(u64::MAX) as usize;
+                    crate::elab::pre_definition::structural::b_rec_on::lambda_bounded_telescope(
+                        m,
+                        alt_param.clone(),
+                        num_u,
+                        |m, xs, alt_param2| {
+                            if num.to_u64() != Some(xs.len() as u64) {
+                                let msg = crate::elab::pre_definition::util::c(
+                                    crate::elab::pre_definition::util::c(
+                                        crate::elab::pre_definition::util::c(
+                                            slean_core::rt::message::of_str(
+                                                "unexpected `casesOn` application alternative",
+                                            ),
+                                            slean_core::rt::message::indent_expr(alt),
+                                        ),
+                                        slean_core::rt::message::of_str("\nat application"),
+                                    ),
+                                    slean_core::rt::message::indent_expr(e),
+                                );
+                                return crate::elab::pre_definition::util::throw(m, msg);
+                            }
+                            let alt_body = lean_calls::lean::expr::beta(
+                                alt.clone(),
+                                LArray::from_vec(xs.to_vec()),
+                            );
+                            self.r#loop(m, &alt_param2, &alt_body)
+                        },
+                    )?;
+                }
+                for r in matcher_app.remaining().iter() {
+                    self.r#loop(m, param, r)?;
+                }
+                Ok(())
+            }
+            _ => {
+                lean_calls::lean::elab::pre_definition::basic::ensure_no_rec_fn(
+                    m,
+                    LArray::from_vec(vec![self.rec_fn_name.clone()]),
+                    e.clone(),
+                )?;
+                Ok(())
+            }
+        }
+    }
+}
+
+/// `withRecApps recFnName fixedPrefixSize param e k` for a Rust `k`: `k param args` at every
+/// saturated call of `recFnName`, `param` refined under matchers and `casesOn`.
+fn with_rec_apps_with<T>(
+    m: &mut MetaM<'_>,
+    rec_fn_name: &Name,
+    fixed_prefix_size: usize,
+    param: Expr,
+    e: Expr,
+    k: &mut dyn FnMut(&mut MetaM<'_>, Expr, LArray<Expr>) -> Res<T>,
+) -> Res<Vec<T>> {
+    use crate::elab::pre_definition::util::c;
+    use slean_core::rt::message::{indent_expr, of_expr, of_str};
+    slean_core::rt::trace::trace(m, WF_TRACE_CLS.get(), || {
+        c(
+            c(
+                c(of_str("withRecApps (param "), of_expr(&param)),
+                of_str("): "),
+            ),
+            indent_expr(&e),
+        )
+    })?;
+    let names = [rec_fn_name.clone()];
+    let mut st = RecApps {
+        rec_fn_name,
+        fixed_prefix_size,
+        has_const: crate::elab::pre_definition::structural::b_rec_on::HasConst {
+            names: &names,
+            cache: std::collections::HashMap::new(),
+        },
+        out: Vec::new(),
+        k,
+    };
+    st.r#loop(m, &param, &e)?;
+    Ok(st.out)
+}
+
+/// `withRecApps recFnName fixedPrefixSize param e k`.
+pub fn with_rec_apps(
+    m: &mut MetaM<'_>,
+    rec_fn_name: Name,
+    fixed_prefix_size: Nat,
+    param: Expr,
+    e: Expr,
+    k: lean_obj::Obj,
+) -> Res<LArray<lean_obj::Obj>> {
+    let k = lean_obj::closure::Closure::from_obj(k);
+    let n = fixed_prefix_size.to_u64().unwrap_or(u64::MAX) as usize;
+    let out = with_rec_apps_with(m, &rec_fn_name, n, param, e, &mut |m, p, args| {
+        k.call(m, vec![p.into_obj(), args.into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })?;
+    Ok(LArray::from_vec(out))
+}
+
+/// `collectRecCalls unaryPreDef fixedParamPerms argsPacker`: each recursive call of the unary
+/// function with its saved context (state left unchanged).
+pub fn collect_rec_calls(
+    m: &mut MetaM<'_>,
+    unary_pre_def: PreDefinition,
+    fixed_param_perms: FixedParamPerms,
+    args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker,
+) -> Res<LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>> {
+    use crate::elab::pre_definition::util::c;
+    use slean_core::rt::message::{indent_expr, of_expr, of_str};
+    let s = lean_calls::lean::meta::basic::save_state(m)?;
+    let r = (|| -> Res<LArray<_>> {
+        lean_calls::lean::elab::pre_definition::basic::add_as_axiom(m, &unary_pre_def)?;
+        let num_fixed = fixed_param_perms.num_fixed().to_u64().unwrap_or(u64::MAX) as usize;
+        crate::elab::pre_definition::structural::b_rec_on::lambda_bounded_telescope(
+            m,
+            unary_pre_def.value().clone(),
+            num_fixed.saturating_add(1),
+            |m, xs, body| {
+                if xs.len() != num_fixed + 1 {
+                    return crate::elab::pre_definition::util::throw(
+                        m,
+                        of_str("Unexpected number of lambdas in unary pre-definition"),
+                    );
+                }
+                let ys = LArray::from_vec(xs[..num_fixed].to_vec());
+                let param = xs[num_fixed].clone();
+                let name = unary_pre_def.decl_name().clone();
+                let calls = with_rec_apps_with(
+                    m,
+                    &name,
+                    num_fixed,
+                    param,
+                    body,
+                    &mut |m, param, args| {
+                        if args.len() < num_fixed + 1 {
+                            return crate::elab::pre_definition::util::throw(
+                                m,
+                                of_str("Insufficient arguments in recursive call"),
+                            );
+                        }
+                        let arg = args.get(num_fixed).cloned().expect("checked");
+                        slean_core::rt::trace::trace(m, WF_TRACE_CLS.get(), || {
+                            let n = lean_calls::lean::message::of_name(name.clone());
+                            c(
+                                c(
+                                    c(
+                                        c(
+                                            c(
+                                                c(
+                                                    c(of_str("collectRecCalls: "), n.clone()),
+                                                    of_str(" ("),
+                                                ),
+                                                of_expr(&param),
+                                            ),
+                                            of_str(") → "),
+                                        ),
+                                        n,
+                                    ),
+                                    c(of_str(" ("), of_expr(&arg)),
+                                ),
+                                of_str(")"),
+                            )
+                        })?;
+                        let Some(unpacked) =
+                            lean_calls::lean::meta::args_packer::args_packer_unpack(
+                                &args_packer,
+                                param.clone(),
+                            )
+                            .get()
+                            .cloned()
+                        else {
+                            return crate::elab::pre_definition::util::throw(
+                                m,
+                                c(
+                                    of_str("Cannot unpack param, unexpected expression:"),
+                                    indent_expr(&param),
+                                ),
+                            );
+                        };
+                        let Some(unpacked_arg) =
+                            lean_calls::lean::meta::args_packer::args_packer_unpack(
+                                &args_packer,
+                                arg.clone(),
+                            )
+                            .get()
+                            .cloned()
+                        else {
+                            return crate::elab::pre_definition::util::throw(
+                                m,
+                                c(
+                                    of_str("Cannot unpack arg, unexpected expression:"),
+                                    indent_expr(&arg),
+                                ),
+                            );
+                        };
+                        use lean_types::ProdApi;
+                        let (caller, params) = (unpacked.fst().clone(), unpacked.snd().clone());
+                        let (callee, cargs) =
+                            (unpacked_arg.fst().clone(), unpacked_arg.snd().clone());
+                        let caller_params =
+                            lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
+                                perm_bang(
+                                    &fixed_param_perms,
+                                    caller.to_u64().unwrap_or(u64::MAX) as usize,
+                                ),
+                                &ys,
+                                params,
+                            );
+                        let callee_args =
+                            lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
+                                perm_bang(
+                                    &fixed_param_perms,
+                                    callee.to_u64().unwrap_or(u64::MAX) as usize,
+                                ),
+                                &ys,
+                                cargs,
+                            );
+                        use lean_types::lean::core_m::ContextApi;
+                        let r = m.inner().ctx().r#ref().clone();
+                        rec_call_with_context_create(
+                            m,
+                            r,
+                            caller,
+                            caller_params,
+                            callee,
+                            callee_args,
+                        )
+                    },
+                )?;
+                Ok(LArray::from_vec(calls))
+            },
+        )
+    })();
+    lean_calls::lean::meta::basic::restore(m, s)?;
+    r
+}
+
+/// `solve measures calls` (its `go`): the first measure each remaining call decreases strictly
+/// or keeps, with at least one strict decrease, repeatedly; `None` when none is left.
+fn solve(
+    m: &mut MetaM<'_>,
+    measures: Vec<MutualMeasure>,
+    calls: Vec<usize>,
+    call: &mut dyn FnMut(&mut MetaM<'_>, usize, &MutualMeasure) -> Res<GuessLexRel>,
+) -> Res<Option<Vec<MutualMeasure>>> {
+    let mut measures = measures;
+    let mut calls = calls;
+    let mut acc: Vec<MutualMeasure> = Vec::new();
+    'go: loop {
+        if calls.is_empty() {
+            return Ok(Some(acc));
+        }
+        for measure_idx in 0..measures.len() {
+            let measure = measures[measure_idx].clone();
+            let mut has_lt = false;
+            let mut all_le = true;
+            let mut todo: Vec<usize> = Vec::new();
+            for &c in &calls {
+                let entry = call(m, c, &measure)?;
+                if entry == GuessLexRel::Lt {
+                    has_lt = true;
+                } else {
+                    todo.push(c);
+                    if entry != GuessLexRel::Le && entry != GuessLexRel::Eq {
+                        all_le = false;
+                        break;
+                    }
+                }
+            }
+            // no progress: the next measure
+            if !(has_lt && all_le) {
+                continue;
+            }
+            measures.remove(measure_idx);
+            calls = todo;
+            acc.push(measure);
+            continue 'go;
+        }
+        return Ok(None);
+    }
+}
+
+/// `guessLex preDefs unaryPreDef fixedParamPerms argsPacker`: a lexicographic order of basic
+/// measures every recursive call decreases, reported to the user, or the failure explained.
+pub fn guess_lex(
+    m: &mut MetaM<'_>,
+    pre_defs: LArray<PreDefinition>,
+    unary_pre_def: PreDefinition,
+    fixed_param_perms: FixedParamPerms,
+    args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker,
+) -> Res<LArray<TerminationMeasure>> {
+    use crate::elab::pre_definition::util::c;
+    use lean_types::lean::meta::args_packer::basic::ArgsPackerApi;
+    use slean_core::rt::message::{of_str, of_text};
+    let mut user_var_namess: Vec<LArray<Name>> = Vec::new();
+    for names in args_packer.var_namess().iter() {
+        user_var_namess.push(nary_var_names(m, names)?);
+    }
+    slean_core::rt::trace::trace(m, WF_TRACE_CLS.get(), || {
+        // `toMessageData (Array (Array Name))`: nested lists of names
+        use crate::elab::pre_definition::util::list_msg;
+        let inner: Vec<lean_types::lean::message::MessageData> = user_var_namess
+            .iter()
+            .map(|ns| {
+                list_msg(
+                    ns.iter()
+                        .map(|n| lean_calls::lean::message::of_name(n.clone()))
+                        .collect(),
+                )
+            })
+            .collect();
+        c(of_str("varNames is: "), list_msg(inner))
+    })?;
+    // the recursive calls and their contexts
+    let rec_calls = collect_rec_calls(m, unary_pre_def, fixed_param_perms.clone(), args_packer)?;
+    let rec_calls = filter_subsumed(&rec_calls);
+    // per function, the measures to use (one per non-forbidden argument)
+    let pre_defs_v: Vec<PreDefinition> = pre_defs.iter().cloned().collect();
+    let basic1 = simple_measures(m, &pre_defs_v, &fixed_param_perms, &user_var_namess)?;
+    let basic2 = complex_measures(
+        m,
+        pre_defs.clone(),
+        &fixed_param_perms,
+        &LArray::from_vec(user_var_namess.clone()),
+        &rec_calls,
+    )?;
+    let basic: Vec<LArray<BasicMeasure>> = basic1
+        .into_iter()
+        .zip(basic2.iter())
+        .map(|(a, b)| {
+            let mut v = a;
+            v.extend(b.iter().cloned());
+            LArray::from_vec(v)
+        })
+        .collect();
+    // the measures, the function-ordering ones last
+    let sizes: Vec<usize> = basic.iter().map(|b| b.len()).collect();
+    let mutual_measures = generate_measures(&sizes);
+    // only one plausible measure: that one
+    if mutual_measures.len() == 1 {
+        let tms = to_termination_measures(
+            m,
+            &pre_defs_v,
+            &fixed_param_perms,
+            &user_var_namess,
+            &basic,
+            &mutual_measures,
+        )?;
+        report_termination_measures(m, &pre_defs, tms.clone())?;
+        return Ok(tms);
+    }
+    use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
+    let fun_names = LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
+    let decr = LArray::from_vec(
+        pre_defs
+            .iter()
+            .map(|p| p.termination().decreasing_by_q().clone())
+            .collect(),
+    );
+    let basic_arr = LArray::from_vec(basic.clone());
+    let rcs: Vec<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache> = rec_calls
+        .iter()
+        .map(|rc| rec_call_cache_mk(&fun_names, &decr, &basic_arr, rc.clone()))
+        .collect();
+    let calls: Vec<usize> = (0..rcs.len()).collect();
+    let solution = solve(m, mutual_measures, calls, &mut |m, i, measure| {
+        inspect_call(m, &rcs[i], measure)
+    })?;
+    match solution {
+        Some(solution) => {
+            let tms = to_termination_measures(
+                m,
+                &pre_defs_v,
+                &fixed_param_perms,
+                &user_var_namess,
+                &basic,
+                &solution,
+            )?;
+            report_termination_measures(m, &pre_defs, tms.clone())?;
+            Ok(tms)
+        }
+        None => {
+            let names: Vec<Name> = fun_names.iter().cloned().collect();
+            let explanation = explain_failure(m, &names, &basic, &rcs)?;
+            let msg = c(
+                c(
+                    c(
+                        of_text("Could not find a decreasing measure.\n"),
+                        lean_calls::lean::message::of_format(explanation),
+                    ),
+                    of_text("\n"),
+                ),
+                of_text("Please use `termination_by` to specify a decreasing measure."),
+            );
+            crate::elab::pre_definition::util::throw(m, msg)
+        }
+    }
 }
