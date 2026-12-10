@@ -233,7 +233,7 @@ pub fn remove_parentheses(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
     let hi = arg(&lp, 1);
     if is_of_kind(stx, &term_kind("paren"))
         && is_of_kind(&lp, &term_kind("hygienicLParen"))
-        && is_of_kind(&hi, &term_kind("hygieneInfo"))
+        && is_of_kind(&hi, &name(&["hygieneInfo"]))
     {
         let e = arg(stx, 1);
         let hyg = lean_calls::init::meta::defs::get_hygiene_info(
@@ -493,7 +493,7 @@ pub fn mk_unexpander(
                 term_kind("hygienicLParen"),
                 vec![
                     q.atom("("),
-                    q.node(term_kind("hygieneInfo"), vec![q.hygiene_ident(OPENS)]),
+                    q.node(name(&["hygieneInfo"]), vec![q.hygiene_ident(OPENS)]),
                 ],
             ),
             q.null(vec![]),
