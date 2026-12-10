@@ -20,3 +20,4 @@ Lean.Meta.Grind.Result.hasFailed = main_result::entry_result_has_failed
 Lean.Meta.Grind.Result.toMessageData = main_result::entry_result_to_message_data
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.countersToMessageData = main_result::entry_counters_to_message_data
 Lean.Meta.Grind.processHypotheses = main_hyps::entry_process_hypotheses
+Lean.Meta.Grind.assertExtra = main_hyps::assert_extra
