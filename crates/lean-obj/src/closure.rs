@@ -225,7 +225,16 @@ impl Closure {
             Box::new(move |mut args: Vec<Obj>| {
                 // The world token, then the context arguments, follow the own arguments.
                 let ctx: Vec<Obj> = args.split_off(arity);
-                let slots: Vec<*mut lean_object> = ctx[..n].iter().map(Obj::as_raw).collect();
+                let scalars = <M::Handle<'static> as MonadHandle>::SCALARS;
+                // A scalar context argument arrives boxed; the handle takes its unboxed word.
+                let slots: Vec<*mut lean_object> = ctx[..n]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, o)| match (scalars >> i & 1 == 1, o.unbox()) {
+                        (true, Some(w)) => w as *mut lean_object,
+                        _ => o.as_raw(),
+                    })
+                    .collect();
                 // SAFETY: Lean applied the closure to `M`'s context arguments in compiled order;
                 // `ctx` keeps them alive while the handle is used.
                 let mut m = unsafe { <M::Handle<'_> as FromArgs<'_>>::from_args(&slots) };
@@ -243,7 +252,12 @@ impl Closure {
         let mut a = AbiArgs::new();
         m.push_args(&mut a);
         let mut all: Vec<*mut lean_object> = args.into_iter().map(Obj::into_raw).collect();
-        for &p in a.as_slice() {
+        for (i, &p) in a.as_slice().iter().enumerate() {
+            if M::SCALARS >> i & 1 == 1 {
+                // Closure application takes a scalar context argument boxed.
+                all.push(Obj::boxed(p as usize).into_raw());
+                continue;
+            }
             // SAFETY: the context arguments are borrowed by the handle; the application consumes
             // its arguments, so each gets one more reference.
             unsafe { lean_inc(p) };

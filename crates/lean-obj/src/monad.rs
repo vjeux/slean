@@ -95,6 +95,9 @@ pub struct Layer<'a, C: Value, S: Value, I> {
 pub trait MonadHandle {
     /// The number of trailing arguments a compiled function in this monad takes.
     const ARGS: usize;
+    /// Bit `i` set: context argument `i` is an unboxed scalar in direct calls, which closure
+    /// application passes boxed, like every other argument.
+    const SCALARS: u64 = 0;
     /// The handle with a shorter lifetime.
     type Reborrowed<'b>: MonadHandle
     where
@@ -178,6 +181,7 @@ impl<'a> FromArgs<'a> for Io<'a> {
 
 impl<'a, C: Value, S: Value, I: MonadHandle> MonadHandle for Layer<'a, C, S, I> {
     const ARGS: usize = 2 + I::ARGS;
+    const SCALARS: u64 = I::SCALARS << 2;
     type Reborrowed<'b>
         = Layer<'b, C, S, I::Reborrowed<'b>>
     where
@@ -420,6 +424,7 @@ pub struct StateLayer<'a, S: Value, I> {
 
 impl<'a, C: Value, I: MonadHandle> MonadHandle for ReaderLayer<'a, C, I> {
     const ARGS: usize = 1 + I::ARGS;
+    const SCALARS: u64 = I::SCALARS << 1;
     type Reborrowed<'b>
         = ReaderLayer<'b, C, I::Reborrowed<'b>>
     where
@@ -492,6 +497,7 @@ impl<'a, C: Value, I: MonadHandle> ReaderLayer<'a, C, I> {
 
 impl<'a, S: Value, I: MonadHandle> MonadHandle for StateLayer<'a, S, I> {
     const ARGS: usize = 1 + I::ARGS;
+    const SCALARS: u64 = I::SCALARS << 1;
     type Reborrowed<'b>
         = StateLayer<'b, S, I::Reborrowed<'b>>
     where
@@ -654,6 +660,7 @@ pub struct ScalarReaderLayer<T: ScalarArg, I> {
 
 impl<T: ScalarArg, I: MonadHandle> MonadHandle for ScalarReaderLayer<T, I> {
     const ARGS: usize = 1 + I::ARGS;
+    const SCALARS: u64 = 1 | (I::SCALARS << 1);
     type Reborrowed<'b>
         = ScalarReaderLayer<T, I::Reborrowed<'b>>
     where

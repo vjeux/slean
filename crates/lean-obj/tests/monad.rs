@@ -316,3 +316,43 @@ fn lean_lazy_is_heartbeat_neutral() {
     let _x = state(12);
     assert!(slean_rt::lean::get_num_heartbeats() > before);
 }
+
+type ScalarM<'a> = lean_obj::monad::ScalarReaderLayer<u8, TestM<'a>>;
+
+struct ScalarFamily;
+impl MonadFamily for ScalarFamily {
+    type Handle<'a> = ScalarM<'a>;
+}
+
+/// spec 021 FR7, FR8: a scalar context argument (a `ReaderT` over a `TransparencyMode`, say) is
+/// unboxed in direct calls but boxed in closure application, both when Rust applies a Lean
+/// closure and when Lean applies a Rust closure.
+#[test]
+fn closure_scalar_context_is_boxed() {
+    let [ctx, st] = cell(1);
+    let f = Closure::from_monadic_fn::<ScalarFamily>(0, |m, _| Ok(Obj::boxed(m.val() as usize)));
+    for v in [2u8, 3] {
+        let slots = [v as usize as *mut lean_object, ctx, st];
+        // SAFETY: the slots are a scalar, then a context and a state cell the test owns.
+        let mut m: ScalarM<'_> = unsafe { FromArgs::from_args(&slots) };
+        assert_eq!(
+            f.call(&mut m, Vec::new()).unwrap().unbox(),
+            Some(v as usize)
+        );
+        // As compiled Lean applies it: every argument boxed, then the world. The application
+        // consumes one more reference to the state cell; the test keeps its own.
+        // SAFETY: the test owns a reference to the cell, given back by the `forget` below.
+        let owned = unsafe { lean_obj::ffi::from_raw::<Obj>(st) };
+        let cell_ref = owned.clone();
+        std::mem::forget(owned);
+        let args = vec![
+            Obj::boxed(v as usize),
+            Obj::boxed(0),
+            cell_ref,
+            Obj::boxed(0),
+        ];
+        let out = lean_obj::closure::decode_est_out(f.apply(args));
+        assert_eq!(out.unwrap().unbox(), Some(v as usize));
+    }
+    release([ctx, st]);
+}
