@@ -63,7 +63,7 @@ fn type_dep_on(s: &FVarSet, e: &Expr) -> bool {
     false
 }
 
-fn arg_dep_on(s: &FVarSet, a: &Arg) -> bool {
+pub(crate) fn arg_dep_on(s: &FVarSet, a: &Arg) -> bool {
     match a.view() {
         ArgView::Erased => false,
         ArgView::Fvar { fvar_id } => fvar_dep_on(s, fvar_id),

@@ -5,7 +5,8 @@
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Code, CodeView, Decl, DeclApi as _, DeclValueView, LetDeclApi as _, LetValueView, SignatureApi as _,
+    Code, CodeView, Decl, DeclApi as _, DeclValueView, LetDeclApi as _, LetValueView,
+    SignatureApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CompilerM;
@@ -81,10 +82,18 @@ impl<'d> Topo<'d> {
                 self.visit_const(&c);
             }
         }
-        let init = lean_calls::lean::compiler::init_attr::get_builtin_init_fn_name_for_q(self.env.clone(), n.clone());
+        let init = lean_calls::lean::compiler::init_attr::get_builtin_init_fn_name_for_q(
+            self.env.clone(),
+            n.clone(),
+        );
         let init = match init.get() {
             Some(i) => Some(i.clone()),
-            None => lean_calls::lean::compiler::init_attr::get_init_fn_name_for_q(self.env.clone(), n.clone()).get().cloned(),
+            None => lean_calls::lean::compiler::init_attr::get_init_fn_name_for_q(
+                self.env.clone(),
+                n.clone(),
+            )
+            .get()
+            .cloned(),
         };
         if let Some(i) = init {
             self.visit_const(&i);
@@ -108,7 +117,12 @@ pub fn toposort(m: &mut CompilerM<'_>, decls: &[Decl]) -> Vec<Decl> {
     for d in decls {
         decls_map.insert(decl_name(d), d);
     }
-    let mut t = Topo { decls_map, seen: HashSet::new(), order: Vec::with_capacity(decls.len()), env: m.inner().env() };
+    let mut t = Topo {
+        decls_map,
+        seen: HashSet::new(),
+        order: Vec::with_capacity(decls.len()),
+        env: m.inner().env(),
+    };
     for d in decls {
         t.process(d);
     }
@@ -120,7 +134,11 @@ pub mod entries {
     use super::*;
 
     /// `toposortDecls` (the pass's `run`).
-    pub fn toposort_decls(m: &mut CompilerM<'_>, _pu: lean_types::lean::compiler::lcnf::basic::Purity, decls: LArray<Decl>) -> Result<LArray<Decl>, Exception> {
+    pub fn toposort_decls(
+        m: &mut CompilerM<'_>,
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        decls: LArray<Decl>,
+    ) -> Result<LArray<Decl>, Exception> {
         let v: Vec<Decl> = decls.iter().cloned().collect();
         Ok(LArray::from_vec(super::toposort(m, &v)))
     }

@@ -7,7 +7,9 @@ use crate::lcnf::toposort::{code_for_each, let_called_const};
 use lean_containers::hash_set::HashSetExt;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::{Decl, DeclApi as _, DeclValueView, SignatureApi as _};
+use lean_types::lean::compiler::lcnf::basic::{
+    Decl, DeclApi as _, DeclValueView, SignatureApi as _,
+};
 use lean_types::lean::exception::Exception;
 use lean_types::lean_std::data::hash_set::basic::HashSet as LeanHashSet;
 use lean_types::monad::CompilerM;
@@ -93,7 +95,14 @@ pub fn scc(vertices: &[Name], successors_of: &dyn Fn(&Name) -> Vec<Name>) -> Vec
         s.stack.push(a.clone());
         let i = s.next_index;
         s.next_index += 1;
-        s.data.insert(a.clone(), Data { index: Some(i), lowlink: Some(i), on_stack: true });
+        s.data.insert(
+            a.clone(),
+            Data {
+                index: Some(i),
+                lowlink: Some(i),
+                on_stack: true,
+            },
+        );
         for b in succ(a) {
             let bd = get(s, &b);
             if bd.index.is_none() {
@@ -109,7 +118,12 @@ pub fn scc(vertices: &[Name], successors_of: &dyn Fn(&Name) -> Vec<Name>) -> Vec
             add_scc(s, a);
         }
     }
-    let mut s = State { stack: Vec::new(), next_index: 0, data: HashMap::new(), sccs: Vec::new() };
+    let mut s = State {
+        stack: Vec::new(),
+        next_index: 0,
+        data: HashMap::new(),
+        sccs: Vec::new(),
+    };
     for a in vertices {
         if get(&s, a).index.is_none() {
             aux(&mut s, successors_of, a);
@@ -135,13 +149,17 @@ pub fn split_scc(m: &mut CompilerM<'_>, scc_decls: &[Decl]) -> Result<Vec<Vec<De
     }
     let names: Vec<Name> = scc_decls.iter().map(decl_name).collect();
     let new_sccs = scc(&names, &|n| callers.get(n).cloned().unwrap_or_default());
-    let cls = ["Compiler", "splitSCC"].iter().fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+    let cls = ["Compiler", "splitSCC"]
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
     slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls, || {
         let lists: Vec<lean_types::lean::message::MessageData> = new_sccs
             .iter()
             .map(|scc| {
                 lean_calls::lean::message::of_list(lean_types::List::from_vec(
-                    scc.iter().map(|n| lean_calls::lean::message::of_name(n.clone())).collect(),
+                    scc.iter()
+                        .map(|n| lean_calls::lean::message::of_name(n.clone()))
+                        .collect(),
                 ))
             })
             .collect();
@@ -151,7 +169,10 @@ pub fn split_scc(m: &mut CompilerM<'_>, scc_decls: &[Decl]) -> Result<Vec<Vec<De
         )
     })?;
     // `declMap.get!`.
-    Ok(new_sccs.iter().map(|scc| scc.iter().map(|n| decl_map[n].clone()).collect()).collect())
+    Ok(new_sccs
+        .iter()
+        .map(|scc| scc.iter().map(|n| decl_map[n].clone()).collect())
+        .collect())
 }
 
 /// Port entries of `Lean.Compiler.LCNF.SplitSCC`.
@@ -159,9 +180,15 @@ pub mod entries {
     use super::*;
 
     /// `splitScc`.
-    pub fn split_scc(m: &mut CompilerM<'_>, _pu: lean_types::lean::compiler::lcnf::basic::Purity, scc: LArray<Decl>) -> Result<LArray<LArray<Decl>>, Exception> {
+    pub fn split_scc(
+        m: &mut CompilerM<'_>,
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        scc: LArray<Decl>,
+    ) -> Result<LArray<LArray<Decl>>, Exception> {
         let v: Vec<Decl> = scc.iter().cloned().collect();
         let r = super::split_scc(m, &v)?;
-        Ok(LArray::from_vec(r.into_iter().map(LArray::from_vec).collect()))
+        Ok(LArray::from_vec(
+            r.into_iter().map(LArray::from_vec).collect(),
+        ))
     }
 }
