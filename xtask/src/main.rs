@@ -7,6 +7,7 @@ mod c_closed;
 mod c_scan;
 mod callgrind;
 mod ci_watch;
+mod closure_audit;
 mod compiler_diff;
 mod core_selftest;
 mod downstream;
@@ -85,6 +86,7 @@ fn usage() -> String {
         remaining::USAGE,
         stall::USAGE,
         startup::USAGE,
+        closure_audit::USAGE,
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
@@ -155,6 +157,7 @@ fn main() {
         Some("remaining") => remaining::run(args),
         Some("stall-check") => stall::run(args),
         Some("startup") => startup::run(args),
+        Some("closure-audit") => closure_audit::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
         Some("perf-ports") => perf_ports::run(args),
