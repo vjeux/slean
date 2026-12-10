@@ -6,3 +6,4 @@ _private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalEx
 _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.getIndType = config_eval::derive_helpers::entries::get_ind_type
 _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.useCtor = config_eval::derive_helpers::entries::use_ctor
 _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.extraDeps = config_eval::derive_helpers::entries::extra_deps
+_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.getBracketedBinderArgs = config_eval::builtins::binder_entries::get_bracketed_binder_args

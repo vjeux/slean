@@ -336,3 +336,92 @@ pub mod def_entries {
         super::elab_def_eval_config_item_cmd(m, &stx)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Builtins.lean: getBracketedBinderArgs
+
+lean_obj::import! {
+    /// `Macro.throwErrorAt ref msg` (MacroM, its type argument erased).
+    fn macro_throw_error_at(r#ref: &Syntax, msg: lean_obj::LString, ctx: &lean_types::init::prelude::Context, st: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, Obj> =
+        "l_Lean_Macro_throwErrorAt___redArg";
+}
+
+/// `getBracketedBinderArgs stx` (private): the arguments a bracketed binder's names stand for
+/// (`_` for an anonymous instance binder).
+pub fn get_bracketed_binder_args(
+    m: &mut crate::macro_m::MacroM,
+    stx: &Syntax,
+) -> crate::macro_m::MResult<Vec<Syntax>> {
+    let term = |k: &str| name(&["Lean", "Parser", "Term", k]);
+    let ident = name(&["ident"]);
+    let ids = |s: &Syntax| -> Option<Vec<Syntax>> {
+        let xs = crate::quot::args(&arg(s, 1));
+        xs.iter().all(|x| is_of_kind(x, &ident)).then_some(xs)
+    };
+    let found =
+        if is_of_kind(stx, &term("explicitBinder")) || is_of_kind(stx, &term("implicitBinder")) {
+            let t = arg(stx, 2);
+            if is_none(&t) || matches_null(&t, 2) {
+                ids(stx)
+            } else {
+                None
+            }
+        } else if is_of_kind(stx, &term("strictImplicitBinder")) {
+            if matches_null(&arg(stx, 2), 2) {
+                ids(stx)
+            } else {
+                None
+            }
+        } else if is_of_kind(stx, &term("instBinder")) {
+            let o = arg(stx, 1);
+            if matches_null(&o, 2) {
+                let id = arg(&o, 0);
+                is_of_kind(&id, &ident).then(|| vec![id])
+            } else if matches_null(&o, 0) {
+                Some(vec![
+                    lean_calls::init::meta::defs::mk_hole(stx, false)
+                        .raw()
+                        .clone(),
+                ])
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+    match found {
+        Some(v) => Ok(v),
+        None => {
+            let r = m.call(|ctx, st| {
+                macro_throw_error_at(stx, lean_obj::LString::new("Unsupported binder"), ctx, st)
+            })?;
+            let _ = r;
+            unreachable!("Macro.throwErrorAt returned")
+        }
+    }
+}
+
+/// Port entry of `getBracketedBinderArgs`.
+pub mod binder_entries {
+    use super::*;
+    use lean_types::init::prelude::{
+        Context, Exception as MacroException, Result as EResult, State,
+    };
+
+    /// `getBracketedBinderArgs` (private, MacroM).
+    pub fn get_bracketed_binder_args(
+        stx: Syntax,
+        ctx: &Context,
+        st: State,
+    ) -> EResult<MacroException, State, lean_obj::LArray<lean_types::init::prelude::TSyntax>> {
+        let mut m = crate::macro_m::MacroM::new(ctx, st);
+        let r = super::get_bracketed_binder_args(&mut m, &stx).map(|v| {
+            lean_obj::LArray::from_vec(
+                v.into_iter()
+                    .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
+                    .collect(),
+            )
+        });
+        m.finish(r)
+    }
+}
