@@ -48,6 +48,13 @@ fn range((start, end): (BuiltinPos, BuiltinPos)) -> DeclarationRange {
     )
 }
 
+/// The value with its object graph multi-threaded (`lean_obj::Shared`): what a registration stores
+/// in a builtin table is read from every thread, as the originals' closed terms (persistent
+/// objects) are.
+fn shared<T: Value>(v: T) -> T {
+    lean_obj::Shared::new(v).into_inner()
+}
+
 /// What the original registered at `decl` in the builtin `IO.Ref (NameMap _)` global `map`.
 fn registered(map: &Obj, decl: &Name) -> Option<Obj> {
     let m = lean_obj::monad::LeanRef::<Obj>::new(map.clone())
@@ -62,7 +69,7 @@ fn registered(map: &Obj, decl: &Name) -> Option<Obj> {
 /// (`SLEAN_BUILTIN_CHECK`) a doc string or declaration ranges must equal what the original, run
 /// first, registered.
 pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
-    let decl = name(e.decl);
+    let decl = shared(name(e.decl));
     let checking = lean_obj::builtin::checking();
     let r = match &e.data {
         BuiltinData::Keyed {
@@ -71,11 +78,11 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             boxed,
             arity,
         } => {
-            let value = lean_obj::builtin::decl_closure(boxed, *arity);
-            add_builtin(table(*t), name(key), decl, value.into_obj())
+            let value = shared(lean_obj::builtin::decl_closure(boxed, *arity));
+            add_builtin(table(*t), shared(name(key)), decl, value.into_obj())
         }
         BuiltinData::DocString { doc } => {
-            let doc = LString::new(doc);
+            let doc = shared(LString::new(doc));
             if checking {
                 let original = registered(BUILTIN_DOC_STRINGS.get(), &decl);
                 let ours = doc.clone().into_obj();
@@ -87,7 +94,7 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             range: r,
             selection: s,
         } => {
-            let ranges = DeclarationRanges::mk(range(*r), range(*s));
+            let ranges = shared(DeclarationRanges::mk(range(*r), range(*s)));
             if checking {
                 let original = registered(BUILTIN_DECL_RANGES.get(), &decl);
                 let ours = ranges.clone().into_obj();
