@@ -265,23 +265,22 @@ pub fn elab_axiom(
     let decl_id = get_arg(&stx, &Nat::from_u64(1));
     let sig = crate::decl_util::expand_decl_sig(&get_arg(&stx, &Nat::from_u64(2)));
     let (binders, type_stx) = (sig.fst().clone(), sig.snd().clone());
-    let elab_fn = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-        1,
-        move |m, args| {
+    let ax = SharedAxiom {
+        modifiers: lean_obj::Shared::new(modifiers),
+        stx: lean_obj::Shared::new(stx),
+        decl_id: lean_obj::Shared::new(decl_id),
+        binders: lean_obj::Shared::new(binders),
+        type_stx: lean_obj::Shared::new(type_stx),
+        vars: lean_obj::Shared::new(LArray::new()),
+    };
+    let elab_fn =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
             let vars = LArray::<lean_types::lean::expr::Expr>::from_obj(args[0].clone());
-            let ax = AxiomElab {
-                modifiers: modifiers.clone(),
-                stx: stx.clone(),
-                decl_id: decl_id.clone(),
-                binders: binders.clone(),
-                type_stx: type_stx.clone(),
-                vars,
-            };
+            let ax = AxiomElab { vars, ..ax.get() };
             elab_axiom_body(m, std::rc::Rc::new(ax))
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
-        },
-    );
+        });
     lean_calls::lean::elab::command::run_term_elab_m::<lean_obj::Obj>(m, elab_fn.into_obj())?;
     Ok(())
 }
@@ -296,12 +295,45 @@ struct AxiomElab {
     vars: LArray<lean_types::lean::expr::Expr>,
 }
 
+/// An [`AxiomElab`] marked multi-threaded, for the Lean closures that capture it.
+struct SharedAxiom {
+    modifiers: lean_obj::Shared<lean_types::lean::elab::decl_modifiers::Modifiers>,
+    stx: lean_obj::Shared<Syntax>,
+    decl_id: lean_obj::Shared<Syntax>,
+    binders: lean_obj::Shared<Syntax>,
+    type_stx: lean_obj::Shared<Syntax>,
+    vars: lean_obj::Shared<LArray<lean_types::lean::expr::Expr>>,
+}
+
+impl SharedAxiom {
+    fn new(ax: &AxiomElab) -> SharedAxiom {
+        SharedAxiom {
+            modifiers: lean_obj::Shared::new(ax.modifiers.clone()),
+            stx: lean_obj::Shared::new(ax.stx.clone()),
+            decl_id: lean_obj::Shared::new(ax.decl_id.clone()),
+            binders: lean_obj::Shared::new(ax.binders.clone()),
+            type_stx: lean_obj::Shared::new(ax.type_stx.clone()),
+            vars: lean_obj::Shared::new(ax.vars.clone()),
+        }
+    }
+
+    fn get(&self) -> AxiomElab {
+        AxiomElab {
+            modifiers: self.modifiers.get().clone(),
+            stx: self.stx.get().clone(),
+            decl_id: self.decl_id.get().clone(),
+            binders: self.binders.get().clone(),
+            type_stx: self.type_stx.get().clone(),
+            vars: self.vars.get().clone(),
+        }
+    }
+}
+
 /// The `runTermElabM` body of `elabAxiom`.
 fn elab_axiom_body(
     m: &mut lean_types::monad::TermM<'_>,
     ax: std::rc::Rc<AxiomElab>,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
-    use lean_obj::closure::Closure;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::elab::attributes::AttributeApi as _;
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi as _};
@@ -332,64 +364,74 @@ fn elab_axiom_body(
     });
     // `elabBinders binders.getArgs fun xs => ...`
     let (ax2, dn, sl, ul, dq) = (
-        ax.clone(),
-        decl_name.clone(),
-        scope_level_names.clone(),
-        all_user_level_names.clone(),
-        doc_q.clone(),
+        SharedAxiom::new(&ax),
+        lean_obj::Shared::new(decl_name.clone()),
+        lean_obj::Shared::new(scope_level_names.clone()),
+        lean_obj::Shared::new(all_user_level_names.clone()),
+        lean_obj::Shared::new(doc_q.clone()),
     );
-    let main = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let main = crate::port_util::closure_monadic_fn::<TermFamily>(1, move |m, args| {
         let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(args[0].clone());
-        elab_axiom_main(m, &ax2, &sl, &ul, &dn, &dq, xs)
+        elab_axiom_main(m, &ax2.get(), sl.get(), ul.get(), dn.get(), dq.get(), xs)
             .map(|()| lean_obj::Obj::boxed(0))
             .map_err(|e| e.into_obj())
     });
-    let binder_args = lean_calls::init::prelude::get_args(&ax.binders);
-    let with_binders = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+    let main = lean_obj::Shared::new(main.into_obj());
+    let binder_args = lean_obj::Shared::new(lean_calls::init::prelude::get_args(&ax.binders));
+    let with_binders = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |m, _args| {
         lean_calls::lean::elab::binders::elab_binders::<lean_obj::Obj>(
             m,
-            binder_args.clone(),
-            main.clone().into_obj(),
+            binder_args.get().clone(),
+            main.get().clone(),
         )
         .map_err(|e| e.into_obj())
     });
-    let ul2 = all_user_level_names.clone();
-    let with_levels = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+    let with_binders = lean_obj::Shared::new(with_binders.into_obj());
+    let ul2 = lean_obj::Shared::new(all_user_level_names.clone());
+    let with_levels = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |m, _args| {
         lean_calls::lean::elab::term::term_elab_m::with_level_names::<lean_obj::Obj>(
             m,
-            ul2.clone(),
-            with_binders.clone().into_obj(),
+            ul2.get().clone(),
+            with_binders.get().clone(),
         )
         .map_err(|e| e.into_obj())
     });
+    let with_levels = lean_obj::Shared::new(with_levels.into_obj());
     // `withDeprecationContextFromAttrs modifiers.attrs <| withDeclName declName <| ...`
-    let dn2 = decl_name.clone();
-    let with_decl = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+    let dn2 = lean_obj::Shared::new(decl_name.clone());
+    let with_decl = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |m, _args| {
         if deprecated {
             let ctx = m.ctx().clone().with_check_deprecated(false);
             m.with_ctx(&ctx, |m| {
                 crate::term::term_elab_m::with_decl_name(
                     m,
-                    dn2.clone(),
-                    with_levels.clone().into_obj(),
+                    dn2.get().clone(),
+                    with_levels.get().clone(),
                 )
             })
         } else {
-            crate::term::term_elab_m::with_decl_name(m, dn2.clone(), with_levels.clone().into_obj())
+            crate::term::term_elab_m::with_decl_name(
+                m,
+                dn2.get().clone(),
+                with_levels.get().clone(),
+            )
         }
         .map_err(|e| e.into_obj())
     });
-    let pred = Closure::from_fn(1, move |args| {
+    let with_decl = lean_obj::Shared::new(with_decl.into_obj());
+    let short_name = lean_obj::Shared::new(short_name);
+    let pred = crate::port_util::closure_fn(1, move |args| {
         let n = Name::from_obj(args[0].clone());
         lean_obj::Obj::boxed(
-            (lean_containers::name::quick_cmp(&short_name, &n) == std::cmp::Ordering::Equal)
+            (lean_containers::name::quick_cmp(short_name.get(), &n) == std::cmp::Ordering::Equal)
                 as usize,
         )
     });
-    let forbidden = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+    let pred = lean_obj::Shared::new(pred.into_obj());
+    let forbidden = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |m, _args| {
         lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred::<
             lean_obj::Obj,
-        >(m, pred.clone().into_obj(), with_decl.clone().into_obj())
+        >(m, pred.get().clone(), with_decl.get().clone())
         .map_err(|e| e.into_obj())
     });
     crate::term::term_elab_m::with_auto_bound_implicit(m, forbidden.into_obj())?;
@@ -444,7 +486,7 @@ fn elab_axiom_main(
         true,
         1,
     )?;
-    let never = lean_obj::closure::Closure::from_fn(1, |_args| lean_obj::Obj::boxed(0));
+    let never = crate::port_util::closure_fn(1, |_args| lean_obj::Obj::boxed(0));
     let ty =
         lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(m, ty, never.into_obj())?;
     let empty = {
@@ -509,10 +551,14 @@ fn elab_axiom_main(
         )?;
     }
     lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(m, decl_name.clone(), attrs, 1)?;
-    let (decl_id, dn) = (ax.decl_id.clone(), decl_name.clone());
-    let info = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let (decl_id, dn) = (
+        lean_obj::Shared::new(ax.decl_id.clone()),
+        lean_obj::Shared::new(decl_name.clone()),
+    );
+    let info = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
         0,
         move |m, _args| {
+            let (decl_id, dn) = (decl_id.get(), dn.get());
             (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
                 let c =
                     lean_calls::lean::elab::declaration::mk_const_with_level_params_at_elab_axiom(
@@ -550,21 +596,22 @@ pub fn elab_mutual(
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let is_public = crate::command::get_scope(m)?.is_public();
     let def_like = is_mutual_def_like(&stx);
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+    let stx = lean_obj::Shared::new(stx);
+    let k = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
-            let elems = lean_calls::init::prelude::get_args(&get_arg(&stx, &Nat::from_u64(1)));
+            let elems = lean_calls::init::prelude::get_args(&get_arg(stx.get(), &Nat::from_u64(1)));
             if def_like {
                 return lean_calls::lean::elab::mutual_def::command_elab_mutual_def(m, elems)
                     .map_err(|e| e.into_obj());
             }
             let stx2 = stx.clone();
-            let act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+            let act = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
                 0,
                 move |m, _args| {
                     (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-                if lean_calls::lean::elab::declaration::is_mutual_inductive_at_elab_mutual(m, &stx2)? {
-                    let elems = lean_calls::init::prelude::get_args(&get_arg(&stx2, &Nat::from_u64(1)));
+                if lean_calls::lean::elab::declaration::is_mutual_inductive_at_elab_mutual(m, stx2.get())? {
+                    let elems = lean_calls::init::prelude::get_args(&get_arg(stx2.get(), &Nat::from_u64(1)));
                     lean_calls::lean::elab::mutual_inductive::elab_mutual_inductive(m, elems)
                 } else {
                     let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
@@ -945,24 +992,28 @@ pub fn elab_declaration(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
-    use lean_obj::closure::Closure;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::monad::CommandFamily;
     let is_public = crate::command::get_scope(m)?.is_public();
-    let k = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
-        let modifiers = arg(&stx, 0);
-        let decl = arg(&stx, 1);
+    let stx = lean_obj::Shared::new(stx);
+    let k = crate::port_util::closure_monadic_fn::<CommandFamily>(0, move |m, _| {
+        let modifiers = arg(stx.get(), 0);
+        let decl = arg(stx.get(), 1);
         if crate::def_view::is_def_like(decl.clone()) {
             return crate::mutual_def::command_elab_mutual_def(
                 m,
-                LArray::from_vec(vec![stx.clone()]),
+                LArray::from_vec(vec![stx.get().clone()]),
             )
             .map(|_| lean_obj::Obj::boxed(0))
             .map_err(|e| e.into_obj());
         }
         let stx2 = stx.clone();
-        let act = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
-            let hint = get_decl_name_q(stx2.clone())
+        let (modifiers, decl) = (
+            lean_obj::Shared::new(modifiers),
+            lean_obj::Shared::new(decl),
+        );
+        let act = crate::port_util::closure_monadic_fn::<CommandFamily>(0, move |m, _| {
+            let hint = get_decl_name_q(stx2.get().clone())
                 .get()
                 .map(|n| lean_types::Boxed::new(lean_calls::lean::data::name::hash_ex(n.clone())));
             let hint = match hint {
@@ -970,8 +1021,8 @@ pub fn elab_declaration(
                 None => LOption::none(),
             };
             let (modifiers, decl) = (modifiers.clone(), decl.clone());
-            let body = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
-                elab_declaration_body(m, modifiers.clone(), decl.clone())
+            let body = crate::port_util::closure_monadic_fn::<CommandFamily>(0, move |m, _| {
+                elab_declaration_body(m, modifiers.get().clone(), decl.get().clone())
                     .map(|_| lean_obj::Obj::boxed(0))
                     .map_err(|e| e.into_obj())
             });
@@ -1001,7 +1052,6 @@ fn elab_declaration_body(
     modifiers: Syntax,
     decl: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
-    use lean_obj::closure::Closure;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::elab::decl_modifiers::{ComputeKind, ModifiersApi as _};
     use lean_types::monad::CommandFamily;
@@ -1017,8 +1067,13 @@ fn elab_declaration_body(
     let env = m.with_state(|s| s.env().clone());
     let exporting =
         lean_calls::lean::elab::decl_modifiers::modifiers_is_inferred_public(&env, &modifiers);
-    let k = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
-        let decl_kind = kind(&decl);
+    let (modifiers, decl) = (
+        lean_obj::Shared::new(modifiers),
+        lean_obj::Shared::new(decl),
+    );
+    let k = crate::port_util::closure_monadic_fn::<CommandFamily>(0, move |m, _| {
+        let (modifiers, decl) = (modifiers.get(), decl.get());
+        let decl_kind = kind(decl);
         let r = if name_beq(&decl_kind, &cmd("axiom")) {
             elab_axiom(m, modifiers.clone(), decl.clone())
         } else if name_beq(&decl_kind, &cmd("inductive"))
@@ -1061,7 +1116,6 @@ pub fn elab_attr(
     stx: &Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use lean_obj::Value as _;
-    use lean_obj::closure::Closure;
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::monad::TermFamily;
     let mut attr_insts: Vec<Syntax> = Vec::new();
@@ -1102,9 +1156,13 @@ pub fn elab_attr(
     let to_erase = LArray::from_vec(to_erase);
     for ident in lean_calls::init::prelude::get_args(&arg(stx, 4)).iter() {
         let r = ident.clone();
-        let (ident, attrs, to_erase) = (ident.clone(), attrs.clone(), to_erase.clone());
-        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
-            elab_attr_ident(t, &ident, &attrs, &to_erase)
+        let (ident, attrs, to_erase) = (
+            lean_obj::Shared::new(ident.clone()),
+            lean_obj::Shared::new(attrs.clone()),
+            lean_obj::Shared::new(to_erase.clone()),
+        );
+        let k = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
+            elab_attr_ident(t, ident.get(), attrs.get(), to_erase.get())
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -1125,7 +1183,6 @@ fn elab_attr_ident(
     to_erase: &LArray<Name>,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use lean_obj::Value as _;
-    use lean_obj::closure::Closure;
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::elab::attributes::AttributeApi as _;
     use lean_types::monad::TermFamily;
@@ -1164,11 +1221,11 @@ fn elab_attr_ident(
     )?;
     let exporting = !lean_calls::lean::private_name::is_private_name(&decl_name)
         && attrs.iter().any(|a| a.kind() != AttributeKind::Local);
-    let n = decl_name.clone();
-    let rec = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+    let n = lean_obj::Shared::new(decl_name.clone());
+    let rec = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
         lean_calls::lean::elab::doc_string::builtin::term_record_extra_mod_use_from_decl(
             t,
-            n.clone(),
+            n.get().clone(),
             false,
         )
         .map_err(|e| e.into_obj())
@@ -1417,7 +1474,6 @@ pub fn elab_initialize(
     stx: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use lean_obj::Value as _;
-    use lean_obj::closure::Closure;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let unsupported = || Err(crate::exception::unsupported_syntax_exception());
     let is = |s: &Syntax, k: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), k);
@@ -1461,16 +1517,28 @@ pub fn elab_initialize(
             .raw()
             .clone()
     };
-    let k = Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
-        let r = match (&id_q, &type_q) {
-            (Some(id), Some(ty)) => {
-                elab_initialize_named(m, &decl_modifiers, &attr_id, id, ty, &do_seq)
-            }
-            _ => elab_initialize_unnamed(m, &decl_modifiers, &attr_id, &do_seq),
-        };
-        r.map(|()| lean_obj::Obj::boxed(0))
-            .map_err(|e| e.into_obj())
-    });
+    let (id_q, type_q) = (
+        id_q.map(lean_obj::Shared::new),
+        type_q.map(lean_obj::Shared::new),
+    );
+    let (decl_modifiers, attr_id, do_seq) = (
+        lean_obj::Shared::new(decl_modifiers),
+        lean_obj::Shared::new(attr_id),
+        lean_obj::Shared::new(do_seq),
+    );
+    let k =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
+            let (decl_modifiers, attr_id, do_seq) =
+                (decl_modifiers.get(), attr_id.get(), do_seq.get());
+            let r = match (&id_q, &type_q) {
+                (Some(id), Some(ty)) => {
+                    elab_initialize_named(m, decl_modifiers, attr_id, id.get(), ty.get(), do_seq)
+                }
+                _ => elab_initialize_unnamed(m, decl_modifiers, attr_id, do_seq),
+            };
+            r.map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
     lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
         m,
         k.into_obj(),

@@ -62,13 +62,13 @@ fn is_lit_kind(k: &Name) -> bool {
 fn deepest_nodes_at(trees: &PersistentArray<InfoTree>, stx: &Syntax) -> Vec<(ContextInfo, Info)> {
     use lean_containers::persistent_array::PersistentArrayExt as _;
     let stx = stx.clone();
-    let f = lean_obj::closure::Closure::from_fn(3, move |mut args| {
+    let f = lean_obj::closure::Closure::from_fn_with(vec![stx.into_obj()], 3, |caps, mut args| {
         args.pop();
         let i = Info::from_obj(args.pop().expect("the info"));
         let ci = args.pop().expect("the context info");
         if lean_calls::init::meta::defs::struct_eq(
             &lean_calls::lean::elab::info_tree::basic::info_stx(&i),
-            &stx,
+            Syntax::cast_ref(&caps[0]),
         ) {
             LOption::some(Prod::new(ContextInfo::from_obj(ci), i)).into_obj()
         } else {
@@ -97,11 +97,14 @@ fn run_meta<T: lean_obj::Value + 'static>(
     m: &mut DocM<'_>,
     ci: &ContextInfo,
     lctx: lean_types::lean::local_context::LocalContext,
-    x: impl Fn(&mut MetaM<'_>) -> R<T> + 'static,
+    caps: Vec<Obj>,
+    x: impl Fn(&mut MetaM<'_>, &[Obj]) -> R<T> + Send + Sync + 'static,
 ) -> R<T> {
-    let k = lean_obj::closure::Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-        x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
-    });
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<MetaFamily>(
+        caps,
+        0,
+        move |m, caps, _| x(m, caps).map(|v| v.into_obj()).map_err(|e| e.into_obj()),
+    );
     let r = lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<T>(
         ci.clone(),
         lctx,
@@ -128,12 +131,14 @@ fn type_from_info(
 ) -> R<LOption<lean_types::init::data::format::basic::Format>> {
     for (ci, i) in infos {
         let lctx = lean_calls::lean::elab::info_tree::util::lctx(&i);
-        let i2 = i.clone();
         let ty: LOption<lean_types::init::data::format::basic::Format> =
-            run_meta(m, &ci, lctx, move |m| {
-                match crate::elab::doc_string::builtin::highlight::info_type_q(m, i2.clone())?
-                    .get()
-                    .cloned()
+            run_meta(m, &ci, lctx, vec![i.clone().into_obj()], |m, caps| {
+                match crate::elab::doc_string::builtin::highlight::info_type_q(
+                    m,
+                    Info::from_obj(caps[0].clone()),
+                )?
+                .get()
+                .cloned()
                 {
                     Some(t) => Ok(LOption::some(lean_calls::lean::pretty_printer::pp_expr(
                         m, t,
@@ -165,8 +170,8 @@ fn to_doc_info(m: &mut DocM<'_>, infos: Vec<(ContextInfo, Info)>) -> R<LOption<D
                   lctx,
                   n: Name|
      -> R<lean_types::init::data::format::basic::Format> {
-        let sig = run_meta(m, ci, lctx, move |m| {
-            lean_calls::lean::pretty_printer::pp_signature(m, n.clone())
+        let sig = run_meta(m, ci, lctx, vec![n.into_obj()], |m, caps| {
+            lean_calls::lean::pretty_printer::pp_signature(m, Name::from_obj(caps[0].clone()))
         })?;
         use lean_types::lean::util::pp_ext::FormatWithInfosApi as _;
         Ok(sig.fmt_().clone())
@@ -192,9 +197,14 @@ fn to_doc_info(m: &mut DocM<'_>, infos: Vec<(ContextInfo, Info)>) -> R<LOption<D
                             best = LOption::some(DocHighlight::r#const(n, sig));
                         }
                         ExprView::Fvar { fvar_id } => {
-                            let fvid = fvar_id.clone();
-                            let doc_info: LOption<DocHighlight> =
-                                run_meta(m, &ci, ti.lctx().clone(), move |m| {
+                            let doc_info: LOption<DocHighlight> = run_meta(
+                                m,
+                                &ci,
+                                ti.lctx().clone(),
+                                vec![fvar_id.clone().into_obj()],
+                                |m, caps| {
+                                    let fvid =
+                                        lean_types::lean::expr::FVarId::from_obj(caps[0].clone());
                                     use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
                                     let lctx = m.lctx().clone();
                                     match lean_calls::lean::local_context::find_q(
@@ -217,7 +227,8 @@ fn to_doc_info(m: &mut DocM<'_>, infos: Vec<(ContextInfo, Info)>) -> R<LOption<D
                                         }
                                         None => Ok(LOption::none()),
                                     }
-                                })?;
+                                },
+                            )?;
                             if doc_info.get().is_some() {
                                 best = doc_info;
                             }

@@ -386,3 +386,23 @@ pub(crate) fn lambda_bounded_telescope_ctx(
         )
     })
 }
+
+/// `Closure::from_fn` over a function whose captures are `Send + Sync` (Lean values only as
+/// `lean_obj::Shared`, marked multi-threaded): a Lean closure can cross threads, and
+/// `lean_mark_mt` cannot see what a Rust closure captures (spec 003 FR13, the bound lean-obj's
+/// `from_fn` is getting).
+pub(crate) fn closure_fn(
+    arity: usize,
+    f: impl Fn(Vec<Obj>) -> Obj + Send + Sync + 'static,
+) -> Closure {
+    Closure::from_fn(arity, f)
+}
+
+/// `Closure::from_monadic_fn` over a function whose captures are `Send + Sync`, as
+/// [`closure_fn`].
+pub(crate) fn closure_monadic_fn<M: lean_obj::closure::MonadFamily>(
+    arity: usize,
+    f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
+) -> Closure {
+    Closure::from_monadic_fn::<M>(arity, f)
+}

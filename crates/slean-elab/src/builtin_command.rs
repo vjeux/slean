@@ -594,14 +594,11 @@ pub fn contains_id(ids: &lean_obj::LArray<TSyntax>, id: &TSyntax) -> bool {
 /// `elabInitQuot`: `init_quot`: the quotient primitives added to the environment.
 pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::declaration::{Declaration, DeclarationApi};
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
-        0,
-        |m, _args| {
-            lean_calls::lean::add_decl::lean_add_decl(m, Declaration::quot_decl(), false)
-                .map(|_| Obj::boxed(0))
-                .map_err(|e| e.into_obj())
-        },
-    );
+    let k = crate::port_util::closure_monadic_fn::<lean_types::monad::CoreFamily>(0, |m, _args| {
+        lean_calls::lean::add_decl::lean_add_decl(m, Declaration::quot_decl(), false)
+            .map(|_| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+    });
     lean_calls::lean::elab::command::lift_core_m::<Obj>(m, lean_obj::Value::into_obj(k))?;
     Ok(())
 }
@@ -678,11 +675,12 @@ pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<(
     ) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let cmd = get_arg(&stx, &Nat::from_u64(1));
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+    let cmd = lean_obj::Shared::new(get_arg(&stx, &Nat::from_u64(1)));
+    let k = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
-            lean_calls::lean::elab::command::elab_command(m, cmd.clone()).map_err(|e| e.into_obj())
+            lean_calls::lean::elab::command::elab_command(m, cmd.get().clone())
+                .map_err(|e| e.into_obj())
         },
     );
     lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
@@ -756,10 +754,11 @@ pub fn elab_check(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 
 /// `elabSynth`: `#synth C`: the instance found for `C`, logged (the environment left unchanged).
 pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
-    let term = get_arg(stx, &Nat::from_u64(1));
-    let body = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let term = lean_obj::Shared::new(get_arg(stx, &Nat::from_u64(1)));
+    let body = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
         0,
         move |m, _args| {
+            let term = term.get();
             (|| -> CommandResult<()> {
                 let inst = crate::term::term_elab_m::elab_term(
                     m,
@@ -786,25 +785,24 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
             .map_err(|e| e.into_obj())
         },
     );
-    let elab_fn = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let body = lean_obj::Shared::new(lean_obj::Value::into_obj(body));
+    let elab_fn = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
         1,
         move |m, _args| {
             crate::term::term_elab_m::with_decl_name(
                 m,
                 name_of(&["_synth_cmd"]),
-                lean_obj::Value::into_obj(body.clone()),
+                body.get().clone(),
             )
             .map_err(|e| e.into_obj())
         },
     );
-    let run = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+    let elab_fn = lean_obj::Shared::new(lean_obj::Value::into_obj(elab_fn));
+    let run = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
-            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(
-                m,
-                lean_obj::Value::into_obj(elab_fn.clone()),
-            )
-            .map_err(|e| e.into_obj())
+            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, elab_fn.get().clone())
+                .map_err(|e| e.into_obj())
         },
     );
     let env = m.with_state(|s| s.env().clone());
@@ -829,11 +827,12 @@ pub fn elab_check_core(
     ) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let tk = get_arg(&stx, &Nat::from_u64(0));
-    let term = get_arg(&stx, &Nat::from_u64(1));
-    let body = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let tk = lean_obj::Shared::new(get_arg(&stx, &Nat::from_u64(0)));
+    let term = lean_obj::Shared::new(get_arg(&stx, &Nat::from_u64(1)));
+    let body = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
         0,
         move |m, _args| {
+            let (tk, term) = (tk.get(), term.get());
             (|| -> CommandResult<()> {
                 use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
                 use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -891,7 +890,7 @@ pub fn elab_check_core(
                     lean_calls::lean::meta::check::meta_check(m.inner_mut(), e2, 0).map(|_| ())
                 })?;
                 let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
-                let never = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
+                let never = crate::port_util::closure_fn(1, |_args| Obj::boxed(0));
                 let e = lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(
                     m,
                     e,
@@ -915,25 +914,20 @@ pub fn elab_check_core(
             .map_err(|e| e.into_obj())
         },
     );
-    let elab_fn = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let body = lean_obj::Shared::new(lean_obj::Value::into_obj(body));
+    let elab_fn = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
         1,
         move |m, _args| {
-            crate::term::term_elab_m::with_decl_name(
-                m,
-                name_of(&["_check"]),
-                lean_obj::Value::into_obj(body.clone()),
-            )
-            .map_err(|e| e.into_obj())
+            crate::term::term_elab_m::with_decl_name(m, name_of(&["_check"]), body.get().clone())
+                .map_err(|e| e.into_obj())
         },
     );
-    let run = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+    let elab_fn = lean_obj::Shared::new(lean_obj::Value::into_obj(elab_fn));
+    let run = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
-            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(
-                m,
-                lean_obj::Value::into_obj(elab_fn.clone()),
-            )
-            .map_err(|e| e.into_obj())
+            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, elab_fn.get().clone())
+                .map_err(|e| e.into_obj())
         },
     );
     let env = m.with_state(|s| s.env().clone());
@@ -953,13 +947,13 @@ static VERSO_COMMENT_BODY: LeanLazy<Name> =
 /// `runTermElabM fun _ => x` with a Rust body.
 fn run_term_elab_m_r(
     m: &mut CommandM<'_>,
-    f: impl Fn(&mut lean_types::monad::TermM<'_>) -> CommandResult<Obj> + 'static,
+    f: impl Fn(&mut lean_types::monad::TermM<'_>) -> CommandResult<Obj> + Send + Sync + 'static,
 ) -> CommandResult<Obj> {
     use lean_obj::Value as _;
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-        1,
-        move |m, _| f(m).map_err(|e| e.into_obj()),
-    );
+    let k =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _| {
+            f(m).map_err(|e| e.into_obj())
+        });
     lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, k.into_obj())
 }
 
@@ -1030,20 +1024,24 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 lean_calls::lean::doc_string::add::of(&TSyntax::from_obj(stx.clone().into_obj()));
             match view.markup().view() {
                 VersoDocstringMarkupView::ParseFailure { .. } => {
+                    let view = lean_obj::Shared::new(view.clone());
                     run_term_elab_m_r(m, move |m| {
                         lean_calls::lean::doc_string::add::report_verso_parse_failure(
                             m.inner_mut().inner_mut(),
-                            &view,
+                            view.get(),
                         )
                     })?;
                 }
                 VersoDocstringMarkupView::Document { doc } => {
-                    let doc = doc.clone();
+                    let (doc, range) = (
+                        lean_obj::Shared::new(doc.clone()),
+                        lean_obj::Shared::new(range.clone()),
+                    );
                     run_term_elab_m_r(m, move |m| {
                         lean_calls::lean::doc_string::add::add_verso_mod_doc_string(
                             m,
-                            range.clone(),
-                            &doc,
+                            range.get().clone(),
+                            doc.get(),
                         )
                     })?;
                 }
@@ -1250,23 +1248,22 @@ fn lift_hint(
     prefix: &str,
 ) -> CommandResult<lean_types::lean::message::MessageData> {
     use lean_obj::Value as _;
-    let suggestions = lean_obj::LArray::from_vec(suggestions);
-    let prefix = LString::new(prefix);
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
-        0,
-        move |m, _| {
+    let suggestions = lean_obj::Shared::new(lean_obj::LArray::from_vec(suggestions));
+    let prefix = lean_obj::Shared::new(LString::new(prefix));
+    let msg = lean_obj::Shared::new(msg);
+    let k =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::CoreFamily>(0, move |m, _| {
             lean_calls::lean::meta::hint::hint(
                 m,
-                msg.clone(),
-                &suggestions,
+                msg.get().clone(),
+                suggestions.get(),
                 LOption::none(),
-                LOption::some(prefix.clone()),
+                LOption::some(prefix.get().clone()),
                 false,
             )
             .map(|d| d.into_obj())
             .map_err(|e| e.into_obj())
-        },
-    );
+        });
     lean_calls::lean::elab::command::lift_core_m::<lean_types::lean::message::MessageData>(
         m,
         k.into_obj(),
@@ -1349,13 +1346,13 @@ fn core_hint(
 /// `liftCoreM x` with a Rust body.
 fn lift_core_r<T: lean_obj::Value + 'static>(
     m: &mut CommandM<'_>,
-    f: impl Fn(&mut lean_types::monad::CoreM<'_>) -> CommandResult<T> + 'static,
+    f: impl Fn(&mut lean_types::monad::CoreM<'_>) -> CommandResult<T> + Send + Sync + 'static,
 ) -> CommandResult<T> {
     use lean_obj::Value as _;
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
-        0,
-        move |m, _| f(m).map(|d| d.into_obj()).map_err(|e| e.into_obj()),
-    );
+    let k =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::CoreFamily>(0, move |m, _| {
+            f(m).map(|d| d.into_obj()).map_err(|e| e.into_obj())
+        });
     lean_calls::lean::elab::command::lift_core_m::<T>(m, k.into_obj())
 }
 
@@ -1394,8 +1391,9 @@ pub fn throw_too_many_scope_components(
     header: Name,
     scopes: List<Scope>,
 ) -> CommandResult<()> {
-    let sc = scopes.clone();
+    let sc = lean_obj::Shared::new(scopes.clone());
     let hint = lift_core_r(m, move |m| {
+        let sc = sc.get();
         if let Some(hint) = mk_single_scope_replacement_hint_q(m, sc.clone())?.get() {
             return Ok(hint.clone());
         }
@@ -1433,12 +1431,13 @@ pub fn throw_scope_name_mismatch(
     let len = Nat::from_u64(scopes.iter().count() as u64);
     let all_scopes = name_of_scopes(scopes.clone(), &len);
     let (sc, h, c, a) = (
-        scopes.clone(),
-        header.clone(),
-        corresponding.clone(),
-        all_scopes.clone(),
+        lean_obj::Shared::new(scopes.clone()),
+        lean_obj::Shared::new(header.clone()),
+        lean_obj::Shared::new(corresponding.clone()),
+        lean_obj::Shared::new(all_scopes.clone()),
     );
     let help = lift_core_r(m, move |m| {
+        let (sc, h, c, a) = (sc.get(), h.get(), c.get(), a.get());
         use lean_types::lean::core_m::ContextApi as _;
         if let Some(hint) = mk_single_scope_replacement_hint_q(m, sc.clone())?.get() {
             return Ok(hint.clone());
@@ -1530,14 +1529,20 @@ pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<(
         if lean_calls::init::prelude::get_kind(x.clone()) != *IDENT_KIND.get() {
             continue;
         }
-        let xi = x.clone();
+        let xi = lean_obj::Shared::new(x.clone());
         let decl_name: Name = lift_core_r(m, move |m| {
-            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(m, xi.clone())
+            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                m,
+                xi.get().clone(),
+            )
         })?;
-        let (xr, dn) = (x.clone(), decl_name.clone());
+        let (xr, dn) = (
+            lean_obj::Shared::new(x.clone()),
+            lean_obj::Shared::new(decl_name.clone()),
+        );
         run_term_elab_m_r(m, move |m| {
-            crate::term::term_elab_m::with_ref(m, &xr, |m| {
-                lean_calls::lean::doc_string::add::make_doc_string_verso(m, dn.clone())
+            crate::term::term_elab_m::with_ref(m, xr.get(), |m| {
+                lean_calls::lean::doc_string::add::make_doc_string_verso(m, dn.get().clone())
             })
         })?;
         lean_calls::lean::elab::builtin_command::add_const_info_at_elab_docs_to_verso(
@@ -1683,9 +1688,9 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
         return throw_unsupported();
     }
     let id = arg(&stx, 2);
-    let idc = id.clone();
+    let idc = lean_obj::Shared::new(id.clone());
     let decl_name: Name = lift_core_r(m, move |m| {
-        crate::info_tree::main::realize_global_const_no_overload_with_info(m, &idc, None)
+        crate::info_tree::main::realize_global_const_no_overload_with_info(m, idc.get(), None)
     })?;
     let env = m.with_state(|s| s.env().clone());
     if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
@@ -1712,13 +1717,14 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
             &id,
         )?;
     }
-    let doc = TSyntax::from_obj(doc.into_obj());
+    let doc = lean_obj::Shared::new(TSyntax::from_obj(doc.into_obj()));
+    let decl_name = lean_obj::Shared::new(decl_name);
     run_term_elab_m_r(m, move |m| {
         lean_calls::lean::doc_string::add::add_doc_string(
             m,
-            decl_name.clone(),
+            decl_name.get().clone(),
             lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new()),
-            doc.clone(),
+            doc.get().clone(),
         )
     })?;
     Ok(())
@@ -1733,12 +1739,13 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let id = arg(&stx, 1);
     let ns = get_scope(m)?.curr_namespace().clone();
-    let k = lean_calls::init::prelude::get_id(&id);
+    let k = lean_obj::Shared::new(lean_calls::init::prelude::get_id(&id));
+    let ns = lean_obj::Shared::new(ns);
     let kind: Name = lift_core_r(m, move |m| {
         lean_calls::lean::elab::builtin_command::check_syntax_node_kind_at_namespaces_at_elab_deprecated_syntax(
             m,
-            k.clone(),
-            ns.clone(),
+            k.get().clone(),
+            ns.get().clone(),
         )
     })?;
     let str_lit = |s: &Syntax| lean_calls::init::meta::defs::is_str_lit_q(s);
@@ -1755,9 +1762,9 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         str_lit(&arg(&a3, 3))
     };
     if since_q.get().is_none() {
-        let s = stx.clone();
+        let s = lean_obj::Shared::new(stx.clone());
         let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
-            lean_calls::lean::linter::deprecated::mk_since_hint(m, s.clone())
+            lean_calls::lean::linter::deprecated::mk_since_hint(m, s.get().clone())
         })?;
         let msg = compose(
             sm(
@@ -1966,9 +1973,9 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         )?;
     }
     if since_q.get().is_none() {
-        let s = stx.clone();
+        let s = lean_obj::Shared::new(stx.clone());
         let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
-            lean_calls::lean::linter::deprecated::mk_since_hint(m, s.clone())
+            lean_calls::lean::linter::deprecated::mk_since_hint(m, s.get().clone())
         })?;
         let msg = compose(
             sm(
@@ -2010,13 +2017,16 @@ pub fn elab_check_failure(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()
         Syntax::atom(info, LString::new("#check")),
         term,
     );
-    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
-        0,
-        move |m, _| {
-            lean_calls::lean::elab::builtin_command::elab_check_core(m, false, check_stx.clone())
-                .map_err(|e| e.into_obj())
-        },
-    );
+    let check_stx = lean_obj::Shared::new(check_stx);
+    let x =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
+            lean_calls::lean::elab::builtin_command::elab_check_core(
+                m,
+                false,
+                check_stx.get().clone(),
+            )
+            .map_err(|e| e.into_obj())
+        });
     fail_if_succeeds(m, x.into_obj())
 }
 
@@ -2205,23 +2215,25 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     }
     let raw: LArray<Syntax> = LArray::from_vec(binders.iter().map(|b| b.raw().clone()).collect());
     // Try to elaborate `binders` for sanity checking.
+    let (tk, raw) = (lean_obj::Shared::new(tk), lean_obj::Shared::new(raw));
     run_term_elab_m_r(m, move |t| {
         let tk = tk.clone();
         let raw = raw.clone();
-        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+        let k = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
             let tk = tk.clone();
-            let k = Closure::from_monadic_fn::<TermFamily>(1, move |t, args| {
+            let k = crate::port_util::closure_monadic_fn::<TermFamily>(1, move |t, args| {
                 let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(
                     args.into_iter().next().expect("the binders' variables"),
                 );
-                let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(&tk, true);
+                let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(tk.get(), true);
                 crate::term::term_elab_m::add_auto_bound_implicits(t, &xs, pos)
                     .map(|_| Obj::boxed(0))
                     .map_err(|e| e.into_obj())
             });
+            let k = lean_obj::Shared::new(k.into_obj());
             let raw = raw.clone();
-            let body = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
-                crate::binders::elab_binders(t, raw.clone(), k.clone().into_obj())
+            let body = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
+                crate::binders::elab_binders(t, raw.get().clone(), k.get().clone())
                     .map_err(|e| e.into_obj())
             });
             crate::term::term_elab_m::with_auto_bound_implicit(t, body.into_obj())
@@ -2244,9 +2256,14 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 fresh,
             ));
         }
-        let f = Closure::from_fn(1, move |mut args| {
+        let caps = vec![binder.into_obj(), LArray::from_vec(uids).into_obj()];
+        let f = Closure::from_fn_with(caps, 1, |caps, mut args| {
             let s = Scope::from_obj(args.pop().expect("the scope"));
-            let decls = s.var_decls().clone().push(binder.clone());
+            let decls = s
+                .var_decls()
+                .clone()
+                .push(TSyntax::from_obj(caps[0].clone()));
+            let uids = LArray::<Name>::from_obj(caps[1].clone());
             let mut all: Vec<Name> = s.var_u_ids().iter().cloned().collect();
             all.extend(uids.iter().cloned());
             s.with_var_decls(decls)
@@ -2520,10 +2537,15 @@ pub fn replace_binder_annotation(
     if modified_var_decls {
         use lean_types::lean::elab::command::scope::Scope;
         let decls: LArray<TSyntax> = LArray::from_vec(var_decls_new.into_iter().rev().collect());
-        let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
-            let s = Scope::from_obj(args.pop().expect("the scope"));
-            s.with_var_decls(decls.clone()).into_obj()
-        });
+        let f = lean_obj::closure::Closure::from_fn_with(
+            vec![decls.into_obj()],
+            1,
+            |caps, mut args| {
+                let s = Scope::from_obj(args.pop().expect("the scope"));
+                s.with_var_decls(LArray::from_obj(caps[0].clone()))
+                    .into_obj()
+            },
+        );
         crate::command::modify_scope(m, f.into_obj())?;
     }
     if binder_ids.len() != binder_ids_ini_size {
@@ -2549,18 +2571,19 @@ pub fn replace_binder_annotation(
 /// newBinder fun _ => pure ()`.
 fn check_inst_binder(m: &mut CommandM<'_>, new_binder: Syntax) -> CommandResult<()> {
     use lean_obj::Value as _;
-    use lean_obj::closure::Closure;
     use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
     use lean_types::monad::TermFamily;
+    let new_binder = lean_obj::Shared::new(new_binder);
     run_term_elab_m_r(m, move |t| {
         let nb = new_binder.clone();
-        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+        let k = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
             let nb = nb.clone();
-            let body = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
-                let cont = Closure::from_monadic_fn::<TermFamily>(1, |_, _| Ok(Obj::boxed(0)));
+            let body = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
+                let cont =
+                    crate::port_util::closure_monadic_fn::<TermFamily>(1, |_, _| Ok(Obj::boxed(0)));
                 crate::binders::elab_binders(
                     t,
-                    lean_obj::LArray::from_vec(vec![nb.clone()]),
+                    lean_obj::LArray::from_vec(vec![nb.get().clone()]),
                     cont.into_obj(),
                 )
                 .map_err(|e| e.into_obj())
@@ -2588,18 +2611,18 @@ fn run_term_elab_m_vars(
         &mut lean_types::monad::TermM<'_>,
         lean_obj::LArray<lean_types::lean::expr::Expr>,
     ) -> CommandResult<Obj>
+    + Send
+    + Sync
     + 'static,
 ) -> CommandResult<Obj> {
     use lean_obj::Value as _;
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-        1,
-        move |m, args| {
+    let k =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
             let vars = lean_obj::LArray::<lean_types::lean::expr::Expr>::from_obj(
                 args.into_iter().next().expect("the section variables"),
             );
             f(m, vars).map_err(|e| e.into_obj())
-        },
-    );
+        });
     lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, k.into_obj())
 }
 
@@ -2616,11 +2639,13 @@ pub fn elab_omit(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         .iter()
         .cloned()
         .collect();
+    let omits = lean_obj::Shared::new(LArray::from_vec(omits));
     let omitted = run_term_elab_m_vars(m, move |t, vars| {
+        let omits: Vec<Syntax> = omits.get().iter().cloned().collect();
         omitted_vars(t, &omits, &vars).map(|v| LArray::from_vec(v).into_obj())
     })?;
-    let omitted = LArray::<Name>::from_obj(omitted);
-    let f = Closure::from_fn(1, move |mut args| {
+    let f = Closure::from_fn_with(vec![omitted], 1, |caps, mut args| {
+        let omitted = LArray::<Name>::from_obj(caps[0].clone());
         let s = Scope::from_obj(args.pop().expect("the scope"));
         let mut all: Vec<Name> = s.omitted_vars().iter().cloned().collect();
         all.extend(omitted.iter().cloned());
@@ -2669,13 +2694,13 @@ fn omitted_vars(
                     &a, 0,
                 ))));
             } else if lean_calls::init::prelude::matches_null(a, &Nat::from_u64(0)) {
-                let ty = arg(o, 2);
-                let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                let ty = lean_obj::Shared::new(arg(o, 2));
+                let k = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
                     0,
                     move |t, _| {
                         crate::synthetic_m_vars::elab_term_and_synthesize(
                             t,
-                            ty.clone(),
+                            ty.get().clone(),
                             LOption::none(),
                         )
                         .map(|e| e.into_obj())
@@ -3213,84 +3238,103 @@ fn elab_reduce_go(
     cfg: lean_types::init::meta_types::ReduceConfig,
 ) -> CommandResult<()> {
     use lean_obj::Value as _;
-    use lean_obj::closure::Closure;
     use lean_types::init::meta_types::ReduceConfigApi as _;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use slean_meta::basic::MetaOps as _;
-    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
-        (|| -> CommandResult<()> {
-            let e =
-                crate::term::term_elab_m::elab_term(t, term.clone(), LOption::none(), true, true)?;
-            crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
-                t,
-                cfg.ignore_stuck_tc(),
-            )?;
-            let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
-            if cfg.check() {
-                // Users might be testing out buggy elaborators: typecheck before proceeding.
+    let (tk, term, cfg) = (
+        lean_obj::Shared::new(tk),
+        lean_obj::Shared::new(term),
+        lean_obj::Shared::new(cfg),
+    );
+    let body =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+            let (tk, term, cfg) = (tk.get(), term.get(), cfg.get());
+            (|| -> CommandResult<()> {
+                let e = crate::term::term_elab_m::elab_term(
+                    t,
+                    term.clone(),
+                    LOption::none(),
+                    true,
+                    true,
+                )?;
+                crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
+                    t,
+                    cfg.ignore_stuck_tc(),
+                )?;
+                let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
+                if cfg.check() {
+                    // Users might be testing out buggy elaborators: typecheck before proceeding.
+                    let tk = tk.clone();
+                    let e = e.clone();
+                    crate::port_util::with_core_ctx_t(
+                        t,
+                        move |ctx| {
+                            let r = lean_calls::init::prelude::replace_ref(&tk, ctx.r#ref());
+                            ctx.with_ref(r)
+                        },
+                        move |t| {
+                            lean_calls::lean::meta::check::meta_check(t.inner_mut(), e, 0).map(drop)
+                        },
+                    )?;
+                }
+                let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
+                let never = crate::port_util::closure_fn(1, |_args| Obj::boxed(0));
+                let e = lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(
+                    t,
+                    e,
+                    never.into_obj(),
+                )?;
+                let smart = cfg.smart_unfolding();
                 let tk = tk.clone();
-                let e = e.clone();
+                let cfg = cfg.clone();
                 crate::port_util::with_core_ctx_t(
                     t,
                     move |ctx| {
-                        let r = lean_calls::init::prelude::replace_ref(&tk, ctx.r#ref());
-                        ctx.with_ref(r)
+                        let opts = lean_calls::lean::data::options::set_bool(
+                            ctx.to_cold().options().clone(),
+                            SMART_UNFOLDING.get().clone(),
+                            smart,
+                        );
+                        lean_calls::lean::core_m::set_options(ctx, opts)
                     },
-                    move |t| {
-                        lean_calls::lean::meta::check::meta_check(t.inner_mut(), e, 0).map(drop)
+                    move |t| -> CommandResult<()> {
+                        let e = t.inner_mut().with_transparency(cfg.transparency(), |m| {
+                            lean_calls::lean::meta::reduce::reduce(
+                                m,
+                                e,
+                                !cfg.implicits(),
+                                !cfg.types(),
+                                !cfg.proofs(),
+                            )
+                        })?;
+                        lean_calls::lean::elab::builtin_command::log_info_at_elab_check_core(
+                            t,
+                            &tk,
+                            lean_calls::lean::message::of_expr(e),
+                        )?;
+                        Ok(())
                     },
-                )?;
-            }
-            let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
-            let never = Closure::from_fn(1, |_args| Obj::boxed(0));
-            let e = lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(
-                t,
-                e,
-                never.into_obj(),
-            )?;
-            let smart = cfg.smart_unfolding();
-            let tk = tk.clone();
-            let cfg = cfg.clone();
-            crate::port_util::with_core_ctx_t(
-                t,
-                move |ctx| {
-                    let opts = lean_calls::lean::data::options::set_bool(
-                        ctx.to_cold().options().clone(),
-                        SMART_UNFOLDING.get().clone(),
-                        smart,
-                    );
-                    lean_calls::lean::core_m::set_options(ctx, opts)
-                },
-                move |t| -> CommandResult<()> {
-                    let e = t.inner_mut().with_transparency(cfg.transparency(), |m| {
-                        lean_calls::lean::meta::reduce::reduce(
-                            m,
-                            e,
-                            !cfg.implicits(),
-                            !cfg.types(),
-                            !cfg.proofs(),
-                        )
-                    })?;
-                    lean_calls::lean::elab::builtin_command::log_info_at_elab_check_core(
-                        t,
-                        &tk,
-                        lean_calls::lean::message::of_expr(e),
-                    )?;
-                    Ok(())
-                },
-            )
-        })()
-        .map(|()| Obj::boxed(0))
-        .map_err(|e| e.into_obj())
-    });
-    let elab_fn = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |t, _args| {
-        crate::term::term_elab_m::with_decl_name(t, name_of(&["_reduce"]), body.clone().into_obj())
+                )
+            })()
+            .map(|()| Obj::boxed(0))
             .map_err(|e| e.into_obj())
-    });
-    let run = Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _args| {
-        lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, elab_fn.clone().into_obj())
-            .map_err(|e| e.into_obj())
-    });
+        });
+    let body = lean_obj::Shared::new(body.into_obj());
+    let elab_fn = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |t, _args| {
+            crate::term::term_elab_m::with_decl_name(t, name_of(&["_reduce"]), body.get().clone())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let elab_fn = lean_obj::Shared::new(elab_fn.into_obj());
+    let run = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
+        0,
+        move |m, _args| {
+            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, elab_fn.get().clone())
+                .map_err(|e| e.into_obj())
+        },
+    );
     let env = m.with_state(|s| s.env().clone());
     lean_calls::lean::elab::builtin_command::with_env_at_elab_check_core(
         m,

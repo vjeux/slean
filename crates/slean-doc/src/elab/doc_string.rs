@@ -2736,9 +2736,13 @@ pub fn check_suggester(
         return term_throw(t, msg);
     };
     let ty = lean_calls::lean::declaration::r_type(&ci);
-    let dn = decl_name.clone();
+    let (dn, rt) = (
+        lean_obj::Shared::new(decl_name.clone()),
+        lean_obj::Shared::new(ret_type.clone()),
+    );
     term_forall_telescope(t, ty, move |t, args, ret| {
-        let decl_name = dn.clone();
+        let ret_type = rt.get();
+        let decl_name = dn.get().clone();
         if args.len() != 1 {
             let msg = m!(
                 "Expected exactly one parameter to `",
@@ -2784,6 +2788,8 @@ fn term_forall_telescope(
         LArray<lean_types::lean::expr::Expr>,
         lean_types::lean::expr::Expr,
     ) -> R<Obj>
+    + Send
+    + Sync
     + 'static,
 ) -> R<Obj> {
     let clo = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
@@ -2854,13 +2860,19 @@ pub fn gen_wrapper(
     };
     let arg_spec = {
         let (decl_name, arg_type, ret_type, view_q) = (
-            decl_name.clone(),
-            arg_type.clone(),
-            ret_type.clone(),
-            view_q.clone(),
+            lean_obj::Shared::new(decl_name.clone()),
+            lean_obj::Shared::new(arg_type.clone()),
+            lean_obj::Shared::new(ret_type.clone()),
+            lean_obj::Shared::new(view_q.clone()),
         );
         let ty = lean_calls::lean::declaration::r_type(&ci);
         term_forall_telescope(t, ty, move |t, args, ret| {
+            let (decl_name, arg_type, ret_type, view_q) = (
+                decl_name.get(),
+                arg_type.get(),
+                ret_type.get(),
+                view_q.get(),
+            );
             let ofc = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
             let mut arg_spec: Vec<ArgSpec> = Vec::new();
             let params: Vec<Expr> = if arg_type.get().is_some() {

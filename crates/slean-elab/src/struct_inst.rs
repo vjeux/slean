@@ -334,7 +334,7 @@ pub fn r#loop(m: &mut StructInstM<'_>) -> Result<Expr> {
 }
 
 fn loop_closure() -> Obj {
-    Closure::from_monadic_fn::<lean_types::monad::StructInstFamily>(0, |m, _| {
+    crate::port_util::closure_monadic_fn::<lean_types::monad::StructInstFamily>(0, |m, _| {
         r#loop(m).map(Value::into_obj).map_err(|e| e.into_obj())
     })
     .into_obj()
@@ -1321,13 +1321,18 @@ pub fn get_field_default_value_q(
     .cloned() else {
         return Ok(LOption::none());
     };
-    let field_map = m.with_state(|s| s.field_map().clone());
+    let field_map = lean_obj::Shared::new(m.with_state(|s| s.field_map().clone()));
     // `pure ∘ fieldMap.find?`.
-    let field_val_q =
-        Closure::from_monadic_fn::<lean_types::monad::StructInstFamily>(1, move |_, args| {
+    let field_val_q = crate::port_util::closure_monadic_fn::<lean_types::monad::StructInstFamily>(
+        1,
+        move |_, args| {
             let n = Name::cast_ref(&args[0]);
-            Ok(lean_calls::lean::data::name_map::basic::find_q::<Expr>(&field_map, n).into_obj())
-        });
+            Ok(
+                lean_calls::lean::data::name_map::basic::find_q::<Expr>(field_map.get(), n)
+                    .into_obj(),
+            )
+        },
+    );
     let levels = m.ctx().levels().clone();
     let params = m.ctx().params().clone();
     let r = lean_calls::lean::elab::struct_inst::instantiate_struct_default_value_fn_q_at_get_field_default_value_q(
@@ -1645,9 +1650,12 @@ fn eta_struct_reduce_in(
     names: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
     e: Expr,
 ) -> Result<Expr> {
-    let p = Closure::from_fn(1, move |args| {
+    let names = lean_obj::Shared::new(names);
+    let p = crate::port_util::closure_fn(1, move |args| {
         let n = Name::cast_ref(&args[0]);
-        Obj::boxed(lean_calls::lean::data::name_map::basic::name_set_contains(&names, n) as usize)
+        Obj::boxed(
+            lean_calls::lean::data::name_map::basic::name_set_contains(names.get(), n) as usize,
+        )
     });
     lean_calls::lean::meta::structure::eta_struct_reduce(m, e, p.into_obj())
 }
@@ -2362,15 +2370,26 @@ fn process_field_proj(
     });
     let k = {
         let (l, fname, fty, pname, fid) = (
-            r#loop.clone(),
-            field_name.clone(),
-            field_type.clone(),
-            parent_struct_name.clone(),
-            fvar_id.clone(),
+            lean_obj::Shared::new(r#loop.clone()),
+            lean_obj::Shared::new(field_name.clone()),
+            lean_obj::Shared::new(field_type.clone()),
+            lean_obj::Shared::new(parent_struct_name.clone()),
+            lean_obj::Shared::new(fvar_id.clone()),
         );
-        Closure::from_monadic_fn::<lean_types::monad::StructInstFamily>(0, move |m, _| {
-            process_proj_aux(m, &l, &fname, &fty, &pname, fid.clone()).map_err(|e| e.into_obj())
-        })
+        crate::port_util::closure_monadic_fn::<lean_types::monad::StructInstFamily>(
+            0,
+            move |m, _| {
+                process_proj_aux(
+                    m,
+                    l.get(),
+                    fname.get(),
+                    fty.get(),
+                    pname.get(),
+                    fid.get().clone(),
+                )
+                .map_err(|e| e.into_obj())
+            },
+        )
     };
     lean_calls::lean::elab::struct_inst::struct_inst_with_existing_local_decls_process_field(
         m,
@@ -3760,18 +3779,24 @@ pub fn elab_struct_inst(
         .get()
         .cloned()
     {
-        let (s, e) = (stx_new.clone(), expected_type_q.clone());
-        let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-            lean_calls::lean::elab::term::term_elab_m::elab_term(
-                m,
-                s.clone(),
-                e.clone(),
-                true,
-                true,
-            )
-            .map(|e| e.into_obj())
-            .map_err(|ex| ex.into_obj())
-        });
+        let (s, e) = (
+            lean_obj::Shared::new(stx_new.clone()),
+            lean_obj::Shared::new(expected_type_q.clone()),
+        );
+        let x = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
+            0,
+            move |m, _| {
+                lean_calls::lean::elab::term::term_elab_m::elab_term(
+                    m,
+                    s.get().clone(),
+                    e.get().clone(),
+                    true,
+                    true,
+                )
+                .map(|e| e.into_obj())
+                .map_err(|ex| ex.into_obj())
+            },
+        );
         return lean_calls::lean::elab::struct_inst::with_macro_expansion_at_elab_modify_op(
             m,
             stx,
@@ -3797,12 +3822,15 @@ pub fn elab_struct_inst(
     let r = get_struct_name(m, expected_type_q, &sources_view)?;
     let (struct_name, struct_type_q) = (r.fst().clone(), r.snd().clone());
     let mk = {
-        let (s, sv) = (stx.clone(), sources_view.clone());
-        Closure::from_fn(2, move |args: Vec<Obj>| {
+        let (s, sv) = (
+            lean_obj::Shared::new(stx.clone()),
+            lean_obj::Shared::new(sources_view.clone()),
+        );
+        crate::port_util::closure_fn(2, move |args: Vec<Obj>| {
             let mut args = args.into_iter();
             let ctx = MacroContext::from_obj(args.next().expect("macro context"));
             let st = MacroState::from_obj(args.next().expect("macro state"));
-            mk_struct_view(s.clone(), sv.clone(), &ctx, st).into_obj()
+            mk_struct_view(s.get().clone(), sv.get().clone(), &ctx, st).into_obj()
         })
     };
     let s = lean_types::lean::elab::struct_inst::StructInstView::from_obj(

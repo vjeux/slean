@@ -512,22 +512,24 @@ pub fn parser_fn(
 
 /// `p >> q` on `ParserFn`s (`andthenFn p q`).
 pub fn andthen(p: Obj, q: Obj) -> Obj {
-    lean_obj::closure::Closure::from_fn(2, move |args| {
+    lean_obj::closure::Closure::from_fn_with(vec![p, q], 2, |caps, args| {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        lean_calls::lean::parser::basic::andthen_fn(p.clone(), q.clone(), c, s).into_obj()
+        lean_calls::lean::parser::basic::andthen_fn(caps[0].clone(), caps[1].clone(), c, s)
+            .into_obj()
     })
     .into_obj()
 }
 
 /// `categoryParserFn cat` as a `ParserFn` value.
 pub fn category_parser_fn(cat: Name) -> Obj {
-    lean_obj::closure::Closure::from_fn(2, move |args| {
+    lean_obj::closure::Closure::from_fn_with(vec![cat.into_obj()], 2, |caps, args| {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        lean_calls::lean::parser::basic::category_parser_fn(cat.clone(), c, s).into_obj()
+        lean_calls::lean::parser::basic::category_parser_fn(Name::from_obj(caps[0].clone()), c, s)
+            .into_obj()
     })
     .into_obj()
 }
@@ -2069,11 +2071,11 @@ pub fn suggest_lean_block(
     let cmd = lean_calls::lean::parser::extension::command_parser(Nat::small(0))
         .r#fn()
         .clone();
-    let many1 = lean_obj::closure::Closure::from_fn(2, move |args| {
+    let many1 = lean_obj::closure::Closure::from_fn_with(vec![cmd], 2, |caps, args| {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        lean_calls::lean::parser::basic::many1_fn(cmd.clone(), c, s).into_obj()
+        lean_calls::lean::parser::basic::many1_fn(caps[0].clone(), c, s).into_obj()
     })
     .into_obj();
     let p = andthen(
@@ -2323,18 +2325,22 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                             .r#fn()
                             .clone();
                         let null = NULL_KIND.get().clone();
-                        let p = lean_obj::closure::Closure::from_fn(2, move |args| {
-                            let mut it = args.into_iter();
-                            let c = Value::from_obj(it.next().unwrap());
-                            let st = Value::from_obj(it.next().unwrap());
-                            lean_calls::lean::parser::basic::node_fn(
-                                null.clone(),
-                                id_fn.clone(),
-                                c,
-                                st,
-                            )
-                            .into_obj()
-                        })
+                        let p = lean_obj::closure::Closure::from_fn_with(
+                            vec![null.into_obj(), id_fn],
+                            2,
+                            |caps, args| {
+                                let mut it = args.into_iter();
+                                let c = Value::from_obj(it.next().unwrap());
+                                let st = Value::from_obj(it.next().unwrap());
+                                lean_calls::lean::parser::basic::node_fn(
+                                    Name::from_obj(caps[0].clone()),
+                                    caps[1].clone(),
+                                    c,
+                                    st,
+                                )
+                                .into_obj()
+                            },
+                        )
                         .into_obj();
                         let res = parsing::parse_verso_code_prime(m, &p, &s)?;
                         let (stx, err) = (res.fst().clone(), res.snd().get());
@@ -3263,17 +3269,21 @@ pub fn lean(
         if let Some(x) = name.get() {
             let key = lean_calls::init::meta::defs::get_id(x);
             let out = LArray::from_vec(output.clone());
-            let f = lean_obj::closure::Closure::from_fn(1, move |args| {
-                let cmp = |a: &Obj, b: &Obj| {
-                    lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
-                };
-                lean_containers::tree_map::raw::insert(
-                    &cmp,
-                    args[0].clone(),
-                    key.clone().into_obj(),
-                    out.clone().into_obj(),
-                )
-            });
+            let f = lean_obj::closure::Closure::from_fn_with(
+                vec![key.into_obj(), out.into_obj()],
+                1,
+                |caps, args| {
+                    let cmp = |a: &Obj, b: &Obj| {
+                        lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+                    };
+                    lean_containers::tree_map::raw::insert(
+                        &cmp,
+                        args[0].clone(),
+                        caps[0].clone(),
+                        caps[1].clone(),
+                    )
+                },
+            );
             let ext = c::LEAN_OUTPUT_EXT.get().clone();
             let env = ds::get_env(m);
             use lean_types::lean::environment::EnvExtensionApi as _;

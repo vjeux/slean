@@ -186,11 +186,16 @@ fn parser_module_context(
 
 /// `Doc.Parser.documentFn blockContext` as a `ParserFn` value.
 fn document_fn(block_context: BlockCtxt) -> Obj {
-    Closure::from_fn(2, move |args| {
+    Closure::from_fn_with(vec![block_context.into_obj()], 2, |caps, args| {
         let mut args = args.into_iter();
         let c = Value::from_obj(args.next().unwrap());
         let s = Value::from_obj(args.next().unwrap());
-        lean_calls::lean::doc_string::parser::document_fn(block_context.clone(), c, s).into_obj()
+        lean_calls::lean::doc_string::parser::document_fn(
+            BlockCtxt::from_obj(caps[0].clone()),
+            c,
+            s,
+        )
+        .into_obj()
     })
     .into_obj()
 }
@@ -943,10 +948,13 @@ pub fn remove_doc_string_core_term(
         LString,
     >;
     // A `MapDeclarationExtension`'s state is the `NameMap` itself.
-    let f = Closure::from_fn(1, move |mut args| {
+    let f = Closure::from_fn_with(vec![decl_name.into_obj()], 1, |caps, mut args| {
         let state = NameMap::from_obj(args.pop().expect("one argument"));
         state
-            .erase(lean_containers::name::quick_cmp, &decl_name)
+            .erase(
+                lean_containers::name::quick_cmp,
+                lean_types::init::prelude::Name::cast_ref(&caps[0]),
+            )
             .into_obj()
     });
     term_modify_env(t, |env| {
