@@ -43,6 +43,7 @@ pub mod info_tree {
 pub mod let_rec;
 pub mod level;
 pub mod match_elab;
+pub mod match_expr;
 pub mod mutual_closure;
 pub mod mutual_def;
 pub(crate) mod options;
