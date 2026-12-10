@@ -872,13 +872,14 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .join(", ")
             );
             // init!: a module with a ported constant that its compiled initializer computes (and
-            // would register) initializes through `init!` steps instead (spec 016 FR22).
+            // would register) initializes through `init!` steps instead (spec 016 FR22), and so does
+            // a module whose every computed constant has Rust behind it (FR37).
             let ported: BTreeSet<&str> = items
                 .lines()
                 .filter_map(|l| l.trim().strip_prefix("global "))
                 .filter_map(|r| r.split(' ').next())
                 .collect();
-            if !ported.is_empty() {
+            {
                 use lean_abi_gen::calls::Step;
                 use slean_ir::interp::Env as _;
                 let schedule = lean_abi_gen::calls::init_schedule(&search, module)?;
@@ -926,7 +927,17 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                         Step::Init(e) => reads_ported(e.init_fn.as_ref().unwrap_or(&e.decl)),
                         Step::Constant { .. } => false,
                     });
-                if computed {
+                // spec 016 FR37: init! with no interpreter once every computed constant has Rust
+                // behind it (a global port or a boxed literal; no step at all included): the init
+                // entries call their functions through their symbols, ported or not.
+                let all_rust = schedule.iter().all(|s| match s {
+                    Step::Constant { name, .. } => {
+                        ported.contains(c(name).as_str())
+                            || by_name.get(name).copied().and_then(boxed_literal).is_some()
+                    }
+                    Step::Init(_) => true,
+                });
+                if computed || all_rust {
                     let render = |meta: bool| -> Result<String, String> {
                         let mut steps = Vec::new();
                         for s in schedule.iter().filter(|s| s.meta() == meta) {

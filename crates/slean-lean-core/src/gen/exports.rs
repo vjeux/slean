@@ -25,6 +25,7 @@ lean_obj::export! {
     aliases [l_Lean_instInhabitedNoConfusionInfo, l_Lean_instInhabitedNoConfusionInfo_default];
     globals [l_Lean_auxRecExt, l_Lean_noConfusionExt, l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_4193738739____hygCtx___hyg_2_ -> l_Lean_auxRecExt, init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_163548097____hygCtx___hyg_2_ -> l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt, init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_3873369295____hygCtx___hyg_2_ -> l_Lean_noConfusionExt] meta [];
     global l_Lean_casesOnSuffix = crate::aux_recursor::cases_on_suffix;
     global l_Lean_recOnSuffix = crate::aux_recursor::rec_on_suffix;
     global l_Lean_brecOnSuffix = crate::aux_recursor::brec_on_suffix;
@@ -124,6 +125,7 @@ lean_obj::export! {
     aliases [l_Lean_instBEqHeadIndex, l_Lean_instHashableHeadIndex, l_Lean_instInhabitedHeadIndex, l_Lean_instInhabitedHeadIndex_default, l_Lean_instReprHeadIndex];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.HeadIndex.hash" = crate::head_index::hash {
         fn l_Lean_HeadIndex_hash(x0: &lean_types::lean::head_index::HeadIndex) -> u64;
         boxed l_Lean_HeadIndex_hash___boxed;
@@ -164,6 +166,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_protectedExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Modifiers_0__Lean_initFn_00___x40_Lean_Modifiers_2938752216____hygCtx___hyg_2_ -> l_Lean_protectedExt] meta [];
     port "Lean.addProtected" = crate::modifiers::add_protected {
         fn l_Lean_addProtected(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
     }
@@ -190,6 +193,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_OriginalConstKind_0__Lean_privateConstKindsExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_OriginalConstKind_0__Lean_initFn_00___x40_Lean_OriginalConstKind_661381987____hygCtx___hyg_2_ -> l___private_Lean_OriginalConstKind_0__Lean_privateConstKindsExt] meta [];
     port "Lean.getOriginalConstKind?" = crate::original_const_kind::get_original_const_kind_q {
         fn l_Lean_getOriginalConstKind_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>;
     }
@@ -216,6 +220,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     global l_Lean_privateHeader = crate::private_name::private_header;
     port "Lean.mkPrivateNameCore" = crate::private_name::mk_private_name_core {
         fn l_Lean_mkPrivateNameCore(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
@@ -275,6 +280,7 @@ lean_obj::export! {
     aliases [l_Lean_instInhabitedAuxParentProjectionInfo, l_Lean_instInhabitedAuxParentProjectionInfo_default, l_Lean_instInhabitedProjectionFunctionInfo, l_Lean_instInhabitedProjectionFunctionInfo_default, l_Lean_instReprAuxParentProjectionInfo, l_Lean_instReprProjectionFunctionInfo];
     globals [l_Lean_auxParentProjInfoExt, l_Lean_projectionFnInfoExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_ProjFns_0__Lean_initFn_00___x40_Lean_ProjFns_2949225815____hygCtx___hyg_2_ -> l_Lean_projectionFnInfoExt, init l___private_Lean_ProjFns_0__Lean_initFn_00___x40_Lean_ProjFns_2425873161____hygCtx___hyg_2_ -> l_Lean_auxParentProjInfoExt] meta [];
     port "Lean.addProjectionFnInfo" = crate::proj_fns::add_projection_fn_info {
         fn l_Lean_addProjectionFnInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: bool) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_addProjectionFnInfo___boxed;
@@ -320,6 +326,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_maxCtorNumObjs "Lean.maxCtorNumObjs", constant l_Lean_maxCtorScalarsSize "Lean.maxCtorScalarsSize", constant l_Lean_maxCtorTag "Lean.maxCtorTag", constant l_Lean_usizeSize "Lean.usizeSize", constant l_Lean_closureMaxArgs "Lean.closureMaxArgs", constant l_Lean_maxSmallNat "Lean.maxSmallNat", constant l_Lean_libUVVersion "Lean.libUVVersion", constant l_Lean_openSSLVersion "Lean.openSSLVersion"] meta [];
     global l_Lean_maxCtorNumObjs = crate::runtime::max_ctor_num_objs;
     global l_Lean_maxCtorScalarsSize = crate::runtime::max_ctor_scalars_size;
     global l_Lean_maxCtorTag = crate::runtime::max_ctor_tag;
@@ -342,6 +349,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_instToLevel "Lean.instToLevel"] meta [];
     global l_Lean_instToLevel = crate::to_level::inst_to_level;
     port "Lean.instToLevel_1" = crate::to_level::inst_to_level_1 {
         fn l_Lean_instToLevel__1(x0: lean_types::lean::to_level::ToLevel) -> lean_types::lean::to_level::ToLevel;
