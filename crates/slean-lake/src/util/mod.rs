@@ -20,6 +20,7 @@ pub mod name;
 pub mod native_lib;
 pub mod opaque;
 pub mod proc;
+pub mod rb_array;
 pub mod reservoir;
 pub mod string;
 pub mod url;
