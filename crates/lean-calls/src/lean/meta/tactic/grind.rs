@@ -32,6 +32,7 @@ pub mod match_discr_only;
 pub mod norm_sym;
 pub mod order;
 pub mod pp;
+pub mod propagator_attr;
 pub mod simp;
 pub mod simp_util;
 pub mod solve;

@@ -89,6 +89,7 @@ Lean.Elab.Deriving.Util
 Lean.Meta.Tactic.Grind.Types
 Lean.Meta.Tactic.Grind.Main
 Lean.Meta.Tactic.Grind.SimpUtil
+Lean.Meta.Tactic.Grind.PropagatorAttr
 Lean.Meta.Tactic.Grind.ExtAttr
 Lean.Meta.Tactic.Grind.Injective
 Lean.Meta.Tactic.Grind.Action
@@ -936,6 +937,7 @@ Lean.Meta.Sym.Simp.Variant
 Lean.Meta.Sym.DSimp.Variant
 Lean.Meta.Tactic.Grind.NormSym
 Lean.Meta.Tactic.Grind.SimpUtil
+Lean.Meta.Tactic.Grind.PropagatorAttr
 Lean.Meta.Sym.Simp.Attr
 Lean.Meta.Sym.Simp.Goal
 Std.Time.Format

@@ -1638,3 +1638,4 @@ _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_2 = attr
 # pending: Lean.Meta.Grind.registerNormTheorems = simp_util::register_norm_theorems
 # pending: Lean.Meta.Grind.addHomoPredAttr = homomorphism::add_homo_pred_attr
 # pending: Lean.Meta.Grind.addHomoAttr = homomorphism::add_homo_attr
+# pending: Lean.Meta.Grind.mkMethods = main_driver::mk_methods
