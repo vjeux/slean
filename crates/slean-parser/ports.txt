@@ -875,3 +875,4 @@ Lean.Doc.FootnoteRefView.getName = safe::view::getters::footnote_ref_view_get_na
 Lean.Doc.MetadataView.fields = safe::view::getters::metadata_view_fields
 Lean.Doc.VersoInline.view = safe::view::getters::verso_inline_view
 Lean.Doc.VersoBlock.view = safe::view::getters::verso_block_view
+# pending (runtime, reached batch 4): Lean.Parser.parseHeader = safe::module::parse_header

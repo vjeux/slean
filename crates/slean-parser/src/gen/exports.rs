@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a569774165c688bb
+//! ports.txt fingerprint: 8783bc8c079cf0d6
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3363,6 +3363,14 @@ lean_obj::export! {
     port "Lean.Parser.registerBuiltinParserAttribute" = crate::safe::extension::register_builtin_parser_attribute {
         fn l_Lean_Parser_registerBuiltinParserAttribute(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x3: lean_types::init::prelude::Name, x4: void) -> eio ();
         boxed l_Lean_Parser_registerBuiltinParserAttribute___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_module_pending;
+    port "Lean.Parser.parseHeader" = crate::safe::module::parse_header {
+        fn l_Lean_Parser_parseHeader(x0: lean_types::lean::parser::types::InputContext, x1: void) -> eio lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>>;
+        boxed l_Lean_Parser_parseHeader___boxed;
     }
 }
 

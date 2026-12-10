@@ -260,3 +260,131 @@ pub fn parse_command(
 pub fn module_kind() -> Name {
     b::name(&["Lean", "Parser", "Module", "module"])
 }
+
+/// `mkError ref msg` of `parseHeader`: an error spanning `ref`.
+fn header_error(
+    c: &InputContext,
+    r#ref: &Syntax,
+    msg: &str,
+) -> BaseMessage<lean_types::lean::message::MessageData> {
+    let p = lean_calls::init::prelude::syntax_get_pos_q(r#ref, false)
+        .get()
+        .cloned()
+        .unwrap_or_else(|| pos(0));
+    let end = lean_calls::init::prelude::syntax_get_tail_pos_q(r#ref, false)
+        .get()
+        .cloned()
+        .unwrap_or_else(|| p.clone());
+    let to_position =
+        |p: &PosRaw| lean_calls::lean::data::position::to_position(c.file_map().clone(), p);
+    BaseMessage::mk(
+        c.file_name().clone(),
+        to_position(&p),
+        LOption::some(to_position(&end)),
+        true,
+        MessageSeverity::Error,
+        false,
+        LString::new(""),
+        lean_calls::lean::message::string_to_message_data(LString::new(msg)),
+    )
+}
+
+/// The node's arguments when `stx` is a node of kind `k` with `n` arguments (a quotation pattern).
+fn node_args_of(stx: &Syntax, k: &[&str], n: usize) -> Option<Vec<Syntax>> {
+    let args = b::node_args(stx);
+    (args.len() == n && b::is_of_kind(stx, &b::name(k))).then(|| args.iter().cloned().collect())
+}
+
+/// The token of an optional `$[tk%$x]?` part: the null node's first argument, if any.
+fn opt_tk(stx: &Syntax) -> Option<Syntax> {
+    b::node_args(stx).get(0).cloned()
+}
+
+/// `parseHeader inputCtx : IO (TSyntax ``Module.header × ModuleParserState × MessageLog)`
+/// (src/Lean/Parser/Module.lean): the header parsed in an empty environment with the header's
+/// tokens, its errors, and the import modifiers that need `module`.
+pub fn parse_header(
+    c: InputContext,
+) -> Result<
+    Prod<Syntax, Prod<ModuleParserState, MessageLog>>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::ProdApi as _;
+    let dummy_env = lean_calls::lean::environment::mk_empty_environment(0)?;
+    let tokens = update_tokens(lean_calls::lean::parser::extension::get_token_table(
+        dummy_env.clone(),
+    ));
+    let pmctx = ParserModuleContext::mk(
+        dummy_env,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+        Name::anonymous(),
+        List::nil(),
+    );
+    let ctx = run_context(&c, &pmctx, tokens);
+    // `andthenFn whitespace Module.header.fn`, from `mkParserState inputCtx.inputString`
+    let s = b::whitespace(&ctx, initial_state(&c, pos(0)));
+    let s = if has_error(&s) {
+        s
+    } else {
+        let header = lean_calls::lean::parser::module::syntax::HEADER.get();
+        super::types::run(&b::pfn(header), &ctx, s)
+    };
+    let stx = if state_stack_size(&s) == 0 {
+        Syntax::missing()
+    } else {
+        stack_back(s.stx_stack())
+    };
+    let mut messages = lean_calls::lean::message::EMPTY.get().clone();
+    // `s.allErrors`: the recovered errors, then the final one
+    for r in s.recovered_errors().iter() {
+        let r: &Prod<PosRaw, Prod<SyntaxStack, Error>> = r;
+        messages = lean_calls::lean::message::add(
+            mk_error_message(&c, r.fst(), r.snd().fst(), r.snd().snd()),
+            messages,
+        );
+    }
+    if let Some(e) = s.error_msg().get() {
+        messages = lean_calls::lean::message::add(
+            mk_error_message(&c, s.pos(), s.stx_stack(), e),
+            messages,
+        );
+    }
+    // `(Module.header| $[module%$moduleTk?]? $[prelude]? $importsStx*)`
+    if let Some(h) = node_args_of(&stx, &["Lean", "Parser", "Module", "header"], 3) {
+        let module_tk = opt_tk(&h[0]);
+        for imp in b::node_args(&h[2]).iter() {
+            // `(Module.import| $[public%$pubTk?]? $[meta%$metaTk?]? import $[all%$allTk?]? $mod)`
+            let Some(i) = node_args_of(imp, &["Lean", "Parser", "Module", "import"], 5) else {
+                continue;
+            };
+            let (pub_tk, meta_tk, all_tk) = (opt_tk(&i[0]), opt_tk(&i[1]), opt_tk(&i[3]));
+            let add = |messages: MessageLog, tk: &Syntax, msg: &str| {
+                lean_calls::lean::message::add(header_error(&c, tk, msg), messages)
+            };
+            if module_tk.is_none() {
+                if let Some(tk) = &pub_tk {
+                    messages = add(messages, tk, "cannot use `public import` without `module`");
+                }
+                if let Some(tk) = &meta_tk {
+                    messages = add(messages, tk, "cannot use `meta import` without `module`");
+                }
+                if let Some(tk) = &all_tk {
+                    messages = add(messages, tk, "cannot use `import all` without `module`");
+                }
+            } else if let (Some(tk), Some(_)) = (&all_tk, &pub_tk) {
+                let m = lean_calls::init::data::to_string::name::to_string(
+                    lean_calls::init::prelude::get_id(&i[4]),
+                    true,
+                );
+                let msg = format!(
+                    "cannot use `all` with `public import`; consider using separate `public import {m}` and `import all {m}` directives in order to import public data into the public scope and private data into the private scope.",
+                    m = m.as_str()
+                );
+                messages = add(messages, tk, &msg);
+            }
+        }
+    }
+    let (stx, is_leading_set) = set_start_of_file_leading(stx);
+    let mps = ModuleParserState::mk(s.pos().clone(), has_error(&s), !is_leading_set);
+    Ok(Prod::new(stx, Prod::new(mps, messages)))
+}
