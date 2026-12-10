@@ -1513,3 +1513,16 @@ _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCas
 # pending (batch off until the landing gate): Lean.PtrMap.find? = util::ptr_set::ptr_map_find_q
 # pending (batch off until the landing gate): Lean.Lsp.SemanticTokenType.toNat = data::lsp_language_features::semantic_token_type_to_nat
 # pending (batch off until the landing gate): Lean.Lsp.SemanticTokenModifier.toNat = data::lsp_language_features::semantic_token_modifier_to_nat
+# pending (batch off until the landing gate): Lean.Lsp.Ipc.collectDiagnostics = data::lsp_ipc::collect_diagnostics
+# pending (batch off until the landing gate): _private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.collectDiagnostics.loop = data::lsp_ipc::collect_diagnostics_loop
+# pending (batch off until the landing gate): Lean.Lsp.Ipc.waitForILeans = data::lsp_ipc::wait_for_i_leans
+# pending (batch off until the landing gate): Lean.Lsp.Ipc.waitForWatchdogILeans = data::lsp_ipc::wait_for_watchdog_i_leans
+# pending (batch off until the landing gate): Lean.Lsp.Ipc.expandIncomingCallHierarchy = data::lsp_ipc::expand_incoming_call_hierarchy
+# pending (batch off until the landing gate): _private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandIncomingCallHierarchy.go = data::lsp_ipc::expand_incoming_call_hierarchy_go
+# pending (batch off until the landing gate): Lean.Lsp.Ipc.expandOutgoingCallHierarchy = data::lsp_ipc::expand_outgoing_call_hierarchy
+# pending (batch off until the landing gate): _private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandOutgoingCallHierarchy.go = data::lsp_ipc::expand_outgoing_call_hierarchy_go
+# pending (batch off until the landing gate): Lean.Lsp.Ipc.expandModuleHierarchyImports = data::lsp_ipc::expand_module_hierarchy_imports
+# pending (batch off until the landing gate): _private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandModuleHierarchyImports.go = data::lsp_ipc::expand_module_hierarchy_imports_go
+# pending (batch off until the landing gate): Lean.Lsp.Ipc.expandModuleHierarchyImportedBy = data::lsp_ipc::expand_module_hierarchy_imported_by
+# pending (batch off until the landing gate): _private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandModuleHierarchyImportedBy.go = data::lsp_ipc::expand_module_hierarchy_imported_by_go
+# pending (batch off until the landing gate): Lean.Lsp.Ipc.runWith = data::lsp_ipc::run_with

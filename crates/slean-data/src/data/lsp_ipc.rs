@@ -1,6 +1,7 @@
 //! Lean/Data/Lsp/Ipc.lean: the test client's side of the server protocol (`IpcM`, a reader of
 //! the server process): its streams, typed requests and responses, `shutdown`, waiting for the
-//! process, and merging diagnostics notifications.
+//! process, merging diagnostics notifications, waiting for diagnostics and ILeans, and expanding
+//! the call and module hierarchies.
 
 use crate::data::stream_io::{
     read_lsp_message, read_lsp_request_as, write_lsp_notification, write_lsp_request,
@@ -160,4 +161,621 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
             return Ok(Obj::boxed(0));
         }
     }
+}
+
+// The rest of Lean/Data/Lsp/Ipc.lean: waiting for diagnostics and ILeans, and expanding the call
+// and module hierarchies.
+
+use lean_containers::TreeSetExt as _;
+use lean_obj::LArray;
+use lean_types::lean::data::lsp::basic::{
+    TextDocumentIdentifier, TextDocumentIdentifierApi as _, TextDocumentPositionParams,
+    TextDocumentPositionParamsApi as _,
+};
+use lean_types::lean::data::lsp::basic_aux::{Position as LspPosition, Range as LspRange};
+use lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams;
+use lean_types::lean::data::lsp::extra::{
+    LeanImport, LeanImportApi as _, LeanImportKind, LeanImportKindApi as _, LeanImportMetaKind,
+    LeanModule, LeanModuleApi as _, LeanModuleHierarchyImportedByParams,
+    LeanModuleHierarchyImportedByParamsApi as _, LeanModuleHierarchyImportsParams,
+    LeanModuleHierarchyImportsParamsApi as _, LeanPrepareModuleHierarchyParams,
+    LeanPrepareModuleHierarchyParamsApi as _, WaitForDiagnosticsParams,
+    WaitForDiagnosticsParamsApi as _, WaitForILeansParams, WaitForILeansParamsApi as _,
+};
+use lean_types::lean::data::lsp::ipc::{
+    CallHierarchy, CallHierarchyApi as _, ModuleHierarchy, ModuleHierarchyApi as _,
+};
+use lean_types::lean::data::lsp::language_features::{
+    CallHierarchyIncomingCall, CallHierarchyIncomingCallApi as _, CallHierarchyIncomingCallsParams,
+    CallHierarchyIncomingCallsParamsApi as _, CallHierarchyItem, CallHierarchyItemApi as _,
+    CallHierarchyOutgoingCall, CallHierarchyOutgoingCallApi as _, CallHierarchyOutgoingCallsParams,
+    CallHierarchyOutgoingCallsParamsApi as _, CallHierarchyPrepareParams,
+    CallHierarchyPrepareParamsApi as _,
+};
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::prelude::*;
+
+type LOpt<T> = lean_types::Option<T>;
+
+/// A `Nat` request number as a request id (`RequestID.num`).
+fn num_id(n: &Nat) -> RequestID {
+    RequestID::num(lean_calls::lean::data::json::basic::from_nat(n.clone()))
+}
+
+fn same_id(a: &RequestID, b: &RequestID) -> bool {
+    lean_calls::lean::data::json_rpc::inst_b_eq_request_id_beq(a, b)
+}
+
+/// `writeRequest ⟨id, method, param⟩` with `param`'s `ToJson` instance.
+fn write_typed_request<P: Value>(
+    inst: Obj,
+    id: RequestID,
+    method: &str,
+    param: P,
+    child: &Child,
+) -> IoResult<Obj> {
+    write_request(
+        ToJson::from_obj(inst),
+        Request::mk(id, LString::new(method), param.into_obj()),
+        child,
+    )
+}
+
+/// `FromJson (Option (Array α))` from `α`'s instance.
+fn option_array_inst(inst: Obj) -> FromJson<Obj> {
+    use lean_calls::lean::data::json::from_to_json::basic as fj;
+    let arr = fj::inst_from_json_array::<Obj>(FromJson::from_obj(inst));
+    FromJson::from_obj(fj::inst_from_json_option(arr).into_obj())
+}
+
+fn string_set_contains(s: &TreeSet<LString>, k: &LString) -> bool {
+    s.contains(|a: &LString, b: &LString| a.as_str().cmp(b.as_str()), k)
+}
+
+fn string_set_insert(s: TreeSet<LString>, k: LString) -> TreeSet<LString> {
+    s.insert(|a: &LString, b: &LString| a.as_str().cmp(b.as_str()), k)
+}
+
+/// `Ipc.collectDiagnostics waitForDiagnosticsId target version`: the accumulated diagnostics of
+/// the document's version, once the server answers `textDocument/waitForDiagnostics`.
+pub fn collect_diagnostics(
+    wait_for_diagnostics_id: RequestID,
+    target: LString,
+    version: Nat,
+    child: &Child,
+) -> IoResult<LOpt<Notification<PublishDiagnosticsParams>>> {
+    write_typed_request(
+        lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_DIAGNOSTICS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        wait_for_diagnostics_id.clone(),
+        "textDocument/waitForDiagnostics",
+        WaitForDiagnosticsParams::mk(target, version),
+        child,
+    )?;
+    collect_diagnostics_loop(&wait_for_diagnostics_id, LOpt::none(), child)
+}
+
+/// `Ipc.collectDiagnostics.loop accumulated?` (private): messages read until the response,
+/// `publishDiagnostics` notifications merged in.
+pub fn collect_diagnostics_loop(
+    wait_for_diagnostics_id: &RequestID,
+    accumulated: LOpt<PublishDiagnosticsParams>,
+    child: &Child,
+) -> IoResult<LOpt<Notification<PublishDiagnosticsParams>>> {
+    let mut accumulated = accumulated;
+    loop {
+        let m = read_message(child)?;
+        match m.view() {
+            MessageView::Response { id, .. } => {
+                if same_id(id, wait_for_diagnostics_id) {
+                    return Ok(match accumulated.get() {
+                        Some(p) => LOpt::some(Notification::mk(
+                            LString::new("textDocument/publishDiagnostics"),
+                            crate::data::lsp::normalize_publish_diagnostics_params(p.clone()),
+                        )),
+                        None => LOpt::none(),
+                    });
+                }
+            }
+            MessageView::ResponseError { id, message, .. } => {
+                if same_id(id, wait_for_diagnostics_id) {
+                    return Err(user_error(format!(
+                        "Waiting for diagnostics failed: {}",
+                        message.as_str()
+                    )));
+                }
+            }
+            MessageView::Notification { method, params_q } => {
+                if method.as_str() != "textDocument/publishDiagnostics" {
+                    continue;
+                }
+                let Some(param) = params_q.get() else {
+                    continue;
+                };
+                // `fromJson? (toJson param)`.
+                let j = lean_obj::closure::Closure::cast_ref(
+                    lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                        .get()
+                        .as_obj(),
+                )
+                .apply1(param.clone().into_obj());
+                let r = lean_obj::closure::Closure::cast_ref(
+                    lean_calls::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+                        .get()
+                        .as_obj(),
+                )
+                .apply1(j);
+                let r = lean_types::init::prelude::Except::<LString, PublishDiagnosticsParams>::from_obj(r);
+                match r.view() {
+                    lean_types::init::prelude::ExceptView::Ok { a0 } => {
+                        accumulated =
+                            LOpt::some(crate::data::lsp::merge_publish_diagnostics_params(
+                                accumulated,
+                                a0.clone(),
+                            ));
+                    }
+                    lean_types::init::prelude::ExceptView::Error { a0 } => {
+                        return Err(user_error(format!(
+                            "Cannot decode publishDiagnostics parameters\n{}",
+                            a0.as_str()
+                        )));
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The loop of `waitForILeans`/`waitForWatchdogILeans`: messages read until the response.
+fn wait_for_i_leans_response(id_: &RequestID, child: &Child) -> IoResult<Obj> {
+    loop {
+        let m = read_message(child)?;
+        match m.view() {
+            MessageView::Response { id, .. } if same_id(id, id_) => return Ok(Obj::boxed(0)),
+            MessageView::ResponseError { id, message, .. } if same_id(id, id_) => {
+                return Err(user_error(format!(
+                    "Waiting for ILeans failed: {}",
+                    message.as_str()
+                )));
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `Ipc.waitForILeans waitForILeansId target version`.
+pub fn wait_for_i_leans(
+    wait_for_i_leans_id: RequestID,
+    target: LString,
+    version: Nat,
+    child: &Child,
+) -> IoResult<Obj> {
+    write_typed_request(
+        lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        wait_for_i_leans_id.clone(),
+        "$/lean/waitForILeans",
+        WaitForILeansParams::mk(LOpt::some(target), LOpt::some(version)),
+        child,
+    )?;
+    wait_for_i_leans_response(&wait_for_i_leans_id, child)
+}
+
+/// `Ipc.waitForWatchdogILeans waitForILeansId`.
+pub fn wait_for_watchdog_i_leans(wait_for_i_leans_id: RequestID, child: &Child) -> IoResult<Obj> {
+    write_typed_request(
+        lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        wait_for_i_leans_id.clone(),
+        "$/lean/waitForILeans",
+        WaitForILeansParams::mk(LOpt::none(), LOpt::none()),
+        child,
+    )?;
+    wait_for_i_leans_response(&wait_for_i_leans_id, child)
+}
+
+/// `textDocument/prepareCallHierarchy` at `pos`: the hierarchy's roots.
+fn prepare_call_hierarchy(
+    request_no: &Nat,
+    uri: LString,
+    pos: LspPosition,
+    child: &Child,
+) -> IoResult<LArray<CallHierarchyItem>> {
+    use lean_calls::lean::data::lsp::language_features as lf;
+    write_typed_request(
+        lf::INST_TO_JSON_CALL_HIERARCHY_PREPARE_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        num_id(request_no),
+        "textDocument/prepareCallHierarchy",
+        CallHierarchyPrepareParams::mk(TextDocumentPositionParams::mk(
+            TextDocumentIdentifier::mk(uri),
+            pos,
+        )),
+        child,
+    )?;
+    let r = read_response_as(
+        num_id(request_no),
+        option_array_inst(
+            lf::INST_FROM_JSON_CALL_HIERARCHY_ITEM
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        child,
+    )?;
+    let roots = LOpt::<LArray<CallHierarchyItem>>::from_obj(r.result().clone());
+    Ok(roots.get().cloned().unwrap_or_else(LArray::new))
+}
+
+/// `Ipc.expandIncomingCallHierarchy requestNo uri pos`.
+pub fn expand_incoming_call_hierarchy(
+    request_no: Nat,
+    uri: LString,
+    pos: LspPosition,
+    child: &Child,
+) -> IoResult<lean_types::Prod<LArray<CallHierarchy>, Nat>> {
+    let roots = prepare_call_hierarchy(&request_no, uri, pos, child)?;
+    let mut request_no = request_no.add(&Nat::small(1));
+    let mut hierarchies = Vec::new();
+    for root in roots.iter() {
+        let r = expand_incoming_call_hierarchy_go(
+            request_no,
+            root.clone(),
+            LArray::new(),
+            TreeSet::empty(),
+            child,
+        )?;
+        request_no = r.snd().clone();
+        hierarchies.push(r.fst().clone());
+    }
+    Ok(lean_types::Prod::new(
+        LArray::from_vec(hierarchies),
+        request_no,
+    ))
+}
+
+/// `Ipc.expandIncomingCallHierarchy.go requestNo item fromRanges visited` (private).
+pub fn expand_incoming_call_hierarchy_go(
+    request_no: Nat,
+    item: CallHierarchyItem,
+    from_ranges: LArray<LspRange>,
+    visited: TreeSet<LString>,
+    child: &Child,
+) -> IoResult<lean_types::Prod<CallHierarchy, Nat>> {
+    use lean_calls::lean::data::lsp::language_features as lf;
+    if string_set_contains(&visited, item.name()) {
+        return Ok(lean_types::Prod::new(
+            CallHierarchy::mk(item, LArray::new(), LArray::new()),
+            request_no,
+        ));
+    }
+    write_typed_request(
+        lf::INST_TO_JSON_CALL_HIERARCHY_INCOMING_CALLS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        num_id(&request_no),
+        "callHierarchy/incomingCalls",
+        CallHierarchyIncomingCallsParams::mk(item.clone()),
+        child,
+    )?;
+    let r = read_response_as(
+        num_id(&request_no),
+        option_array_inst(
+            lf::INST_FROM_JSON_CALL_HIERARCHY_INCOMING_CALL
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        child,
+    )?;
+    let visited = string_set_insert(visited, item.name().clone());
+    let mut request_no = request_no.add(&Nat::small(1));
+    let children = LOpt::<LArray<CallHierarchyIncomingCall>>::from_obj(r.result().clone());
+    let mut child_hierarchies = Vec::new();
+    for c in children.get().cloned().unwrap_or_else(LArray::new).iter() {
+        let r = expand_incoming_call_hierarchy_go(
+            request_no,
+            c.from().clone(),
+            c.from_ranges().clone(),
+            visited.clone(),
+            child,
+        )?;
+        child_hierarchies.push(r.fst().clone());
+        request_no = r.snd().clone();
+    }
+    Ok(lean_types::Prod::new(
+        CallHierarchy::mk(item, from_ranges, LArray::from_vec(child_hierarchies)),
+        request_no,
+    ))
+}
+
+/// `Ipc.expandOutgoingCallHierarchy requestNo uri pos`.
+pub fn expand_outgoing_call_hierarchy(
+    request_no: Nat,
+    uri: LString,
+    pos: LspPosition,
+    child: &Child,
+) -> IoResult<lean_types::Prod<LArray<CallHierarchy>, Nat>> {
+    let roots = prepare_call_hierarchy(&request_no, uri, pos, child)?;
+    let mut request_no = request_no.add(&Nat::small(1));
+    let mut hierarchies = Vec::new();
+    for root in roots.iter() {
+        let r = expand_outgoing_call_hierarchy_go(
+            request_no,
+            root.clone(),
+            LArray::new(),
+            TreeSet::empty(),
+            child,
+        )?;
+        request_no = r.snd().clone();
+        hierarchies.push(r.fst().clone());
+    }
+    Ok(lean_types::Prod::new(
+        LArray::from_vec(hierarchies),
+        request_no,
+    ))
+}
+
+/// `Ipc.expandOutgoingCallHierarchy.go requestNo item fromRanges visited` (private).
+pub fn expand_outgoing_call_hierarchy_go(
+    request_no: Nat,
+    item: CallHierarchyItem,
+    from_ranges: LArray<LspRange>,
+    visited: TreeSet<LString>,
+    child: &Child,
+) -> IoResult<lean_types::Prod<CallHierarchy, Nat>> {
+    use lean_calls::lean::data::lsp::language_features as lf;
+    if string_set_contains(&visited, item.name()) {
+        return Ok(lean_types::Prod::new(
+            CallHierarchy::mk(item, LArray::new(), LArray::new()),
+            request_no,
+        ));
+    }
+    write_typed_request(
+        lf::INST_TO_JSON_CALL_HIERARCHY_OUTGOING_CALLS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        num_id(&request_no),
+        "callHierarchy/outgoingCalls",
+        CallHierarchyOutgoingCallsParams::mk(item.clone()),
+        child,
+    )?;
+    let r = read_response_as(
+        num_id(&request_no),
+        option_array_inst(
+            lf::INST_FROM_JSON_CALL_HIERARCHY_OUTGOING_CALL
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        child,
+    )?;
+    let visited = string_set_insert(visited, item.name().clone());
+    let mut request_no = request_no.add(&Nat::small(1));
+    let children = LOpt::<LArray<CallHierarchyOutgoingCall>>::from_obj(r.result().clone());
+    let mut child_hierarchies = Vec::new();
+    for c in children.get().cloned().unwrap_or_else(LArray::new).iter() {
+        let r = expand_outgoing_call_hierarchy_go(
+            request_no,
+            c.to().clone(),
+            c.from_ranges().clone(),
+            visited.clone(),
+            child,
+        )?;
+        child_hierarchies.push(r.fst().clone());
+        request_no = r.snd().clone();
+    }
+    Ok(lean_types::Prod::new(
+        CallHierarchy::mk(item, from_ranges, LArray::from_vec(child_hierarchies)),
+        request_no,
+    ))
+}
+
+/// `$/lean/prepareModuleHierarchy` for `uri`: the root import (`{ isAll := false, isPrivate :=
+/// false, metaKind := .full }`), if the server knows the module.
+fn prepare_module_hierarchy(
+    request_no: &Nat,
+    uri: LString,
+    child: &Child,
+) -> IoResult<Option<LeanImport>> {
+    use lean_calls::lean::data::lsp::extra as ex;
+    write_typed_request(
+        ex::INST_TO_JSON_LEAN_PREPARE_MODULE_HIERARCHY_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        num_id(request_no),
+        "$/lean/prepareModuleHierarchy",
+        LeanPrepareModuleHierarchyParams::mk(TextDocumentIdentifier::mk(uri)),
+        child,
+    )?;
+    let inst = lean_calls::lean::data::json::from_to_json::basic::inst_from_json_option(
+        ex::INST_FROM_JSON_LEAN_MODULE.get().clone(),
+    );
+    let r = read_response_as(
+        num_id(request_no),
+        FromJson::from_obj(inst.into_obj()),
+        child,
+    )?;
+    let root = LOpt::<LeanModule>::from_obj(r.result().clone());
+    Ok(root.get().map(|root| {
+        LeanImport::mk(
+            root.clone(),
+            LeanImportKind::mk(false, false, LeanImportMetaKind::Full),
+        )
+    }))
+}
+
+/// The `go` of `expandModuleHierarchyImports`/`expandModuleHierarchyImportedBy`: `method`'s
+/// answers expanded depth-first, each module once per path.
+fn expand_module_hierarchy_go(
+    method: &str,
+    params_inst: Obj,
+    mk_params: fn(LeanModule) -> Obj,
+    request_no: Nat,
+    item: LeanImport,
+    visited: TreeSet<LString>,
+    child: &Child,
+) -> IoResult<lean_types::Prod<ModuleHierarchy, Nat>> {
+    if string_set_contains(&visited, item.module().name()) {
+        return Ok(lean_types::Prod::new(
+            ModuleHierarchy::mk(item, LArray::new()),
+            request_no,
+        ));
+    }
+    write_typed_request(
+        params_inst.clone(),
+        num_id(&request_no),
+        method,
+        mk_params(item.module().clone()),
+        child,
+    )?;
+    let inst = lean_calls::lean::data::json::from_to_json::basic::inst_from_json_array(
+        lean_calls::lean::data::lsp::extra::INST_FROM_JSON_LEAN_IMPORT
+            .get()
+            .clone(),
+    );
+    let r = read_response_as(
+        num_id(&request_no),
+        FromJson::from_obj(inst.into_obj()),
+        child,
+    )?;
+    let visited = string_set_insert(visited, item.module().name().clone());
+    let mut request_no = request_no.add(&Nat::small(1));
+    let children = LArray::<LeanImport>::from_obj(r.result().clone());
+    let mut child_hierarchies = Vec::new();
+    for c in children.iter() {
+        let r = expand_module_hierarchy_go(
+            method,
+            params_inst.clone(),
+            mk_params,
+            request_no,
+            c.clone(),
+            visited.clone(),
+            child,
+        )?;
+        child_hierarchies.push(r.fst().clone());
+        request_no = r.snd().clone();
+    }
+    Ok(lean_types::Prod::new(
+        ModuleHierarchy::mk(item, LArray::from_vec(child_hierarchies)),
+        request_no,
+    ))
+}
+
+fn imports_params(m: LeanModule) -> Obj {
+    LeanModuleHierarchyImportsParams::mk(m).into_obj()
+}
+
+fn imported_by_params(m: LeanModule) -> Obj {
+    LeanModuleHierarchyImportedByParams::mk(m).into_obj()
+}
+
+/// `Ipc.expandModuleHierarchyImports.go requestNo item visited` (private).
+pub fn expand_module_hierarchy_imports_go(
+    request_no: Nat,
+    item: LeanImport,
+    visited: TreeSet<LString>,
+    child: &Child,
+) -> IoResult<lean_types::Prod<ModuleHierarchy, Nat>> {
+    expand_module_hierarchy_go(
+        "$/lean/moduleHierarchy/imports",
+        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_MODULE_HIERARCHY_IMPORTS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        imports_params,
+        request_no,
+        item,
+        visited,
+        child,
+    )
+}
+
+/// `Ipc.expandModuleHierarchyImportedBy.go requestNo item visited` (private).
+pub fn expand_module_hierarchy_imported_by_go(
+    request_no: Nat,
+    item: LeanImport,
+    visited: TreeSet<LString>,
+    child: &Child,
+) -> IoResult<lean_types::Prod<ModuleHierarchy, Nat>> {
+    expand_module_hierarchy_go(
+        "$/lean/moduleHierarchy/importedBy",
+        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_MODULE_HIERARCHY_IMPORTED_BY_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        imported_by_params,
+        request_no,
+        item,
+        visited,
+        child,
+    )
+}
+
+/// `Ipc.expandModuleHierarchyImports requestNo uri`.
+pub fn expand_module_hierarchy_imports(
+    request_no: Nat,
+    uri: LString,
+    child: &Child,
+) -> IoResult<lean_types::Prod<LOpt<ModuleHierarchy>, Nat>> {
+    let root = prepare_module_hierarchy(&request_no, uri, child)?;
+    let request_no = request_no.add(&Nat::small(1));
+    let Some(root) = root else {
+        return Ok(lean_types::Prod::new(LOpt::none(), request_no));
+    };
+    let r = expand_module_hierarchy_imports_go(request_no, root, TreeSet::empty(), child)?;
+    Ok(lean_types::Prod::new(
+        LOpt::some(r.fst().clone()),
+        r.snd().clone(),
+    ))
+}
+
+/// `Ipc.expandModuleHierarchyImportedBy requestNo uri`.
+pub fn expand_module_hierarchy_imported_by(
+    request_no: Nat,
+    uri: LString,
+    child: &Child,
+) -> IoResult<lean_types::Prod<LOpt<ModuleHierarchy>, Nat>> {
+    let root = prepare_module_hierarchy(&request_no, uri, child)?;
+    let request_no = request_no.add(&Nat::small(1));
+    let Some(root) = root else {
+        return Ok(lean_types::Prod::new(LOpt::none(), request_no));
+    };
+    let r = expand_module_hierarchy_imported_by_go(request_no, root, TreeSet::empty(), child)?;
+    Ok(lean_types::Prod::new(
+        LOpt::some(r.fst().clone()),
+        r.snd().clone(),
+    ))
+}
+
+/// `Ipc.runWith lean args test`: `test` run against a spawned `lean args` server.
+pub fn run_with(lean: LString, args: LArray<LString>, test: Obj) -> IoResult<Obj> {
+    use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi as _};
+    let spawn_args = SpawnArgs::mk(
+        lean_calls::lean::data::lsp::ipc::IPC_STDIO_CONFIG
+            .get()
+            .clone(),
+        lean,
+        args,
+        LOpt::none(),
+        LArray::new(),
+        true,
+        false,
+    );
+    let proc_ = lean_calls::init::system::io::spawn(spawn_args)?;
+    let r = lean_obj::closure::Closure::cast_ref(&test).apply2(proc_.into_obj(), Obj::boxed(0));
+    lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)
 }
