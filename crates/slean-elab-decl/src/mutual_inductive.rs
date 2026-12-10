@@ -3559,7 +3559,7 @@ pub fn acc_level_at_ctor(
     ctor_param: Expr,
     r: Level,
     r_offset: Nat,
-    type_lmvar_ids: LArray<lean_types::lean::level::LevelMVarId>,
+    type_lmvar_ids: &LArray<lean_types::lean::level::LevelMVarId>,
     s: AccLevelState,
 ) -> R<Prod<Obj, AccLevelState>> {
     let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), ctor_param.clone())?;
@@ -3609,14 +3609,8 @@ pub fn collect_universe_constraints(
                 with_meta_ctx(m, &ctx, move |m| {
                     let mut acc = acc0;
                     for p in ctor_params.iter().skip(np) {
-                        let res = acc_level_at_ctor(
-                            m,
-                            p.clone(),
-                            r2.clone(),
-                            ro.clone(),
-                            ids.clone(),
-                            acc,
-                        )?;
+                        let res =
+                            acc_level_at_ctor(m, p.clone(), r2.clone(), ro.clone(), &ids, acc)?;
                         acc = res.snd().clone();
                     }
                     Ok(acc)
