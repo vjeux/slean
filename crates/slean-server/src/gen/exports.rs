@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7144020a81366776
+//! ports.txt fingerprint: bd81c0bc38dd5ea1
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -1289,10 +1289,9 @@ lean_obj::export! {
         l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash___boxed(O) -> O; // Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken.hash (boxed)
         l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken_toJson(O) -> O; // Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default, l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instTypeNameSemanticTokensState];
-    globals [l_Lean_Server_FileWorker_instInhabitedSemanticTokensState, l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default];
+    aliases [l_Lean_Server_FileWorker_docKinds, l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default, l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instTypeNameSemanticTokensState, l_Lean_Server_FileWorker_noHighlightKinds];
+    globals [l_Lean_Server_FileWorker_instInhabitedSemanticTokensState, l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default, l_Lean_Server_FileWorker_keywordSemanticTokenMap];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Server_FileWorker_keywordSemanticTokenMap "Lean.Server.FileWorker.keywordSemanticTokenMap", constant l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default "Lean.Server.FileWorker.instInhabitedSemanticTokensState.default", constant l_Lean_Server_FileWorker_instInhabitedSemanticTokensState "Lean.Server.FileWorker.instInhabitedSemanticTokensState", init l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_SemanticHighlighting_3469202329____hygCtx___hyg_2_] meta [];
     port "Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens" = crate::server::file_worker::semantic_highlighting::compute_absolute_lsp_semantic_tokens {
         fn l_Lean_Server_FileWorker_computeAbsoluteLspSemanticTokens(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::Option<lean_types::init::prelude::PosRaw>, x3: &lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>;
         boxed l_Lean_Server_FileWorker_computeAbsoluteLspSemanticTokens___boxed;
@@ -1348,9 +1347,6 @@ lean_obj::export! {
     port "Lean.Server.FileWorker.collectInfoBasedSemanticTokens" = crate::server::file_worker::semantic_highlighting::collect_info_based_semantic_tokens {
         fn l_Lean_Server_FileWorker_collectInfoBasedSemanticTokens(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>;
     }
-    global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
-    global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
-    global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
     port "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens" = crate::server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry {
         fn l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_collectVersoTokens(x0: lean_types::init::prelude::Syntax, x1: lean_obj::Obj) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>;
     }
@@ -4554,6 +4550,13 @@ lean_obj::export! {
         fn l_Lean_Server_FileWorker_handleWaitForDiagnostics(x0: lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
         boxed l_Lean_Server_FileWorker_handleWaitForDiagnostics___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_server_fileworker_semantichighlighting_pending;
+    global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
+    global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
+    global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
 }
 
 lean_obj::export! {
