@@ -336,3 +336,73 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
 pub fn entry_nat_cast_to_int_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(nat_cast_to_int(&e))
 }
+
+slean_sym::name! {
+    CLS_LIA_MODEL = "grind.lia.model",
+}
+
+/// `mkModel goal`: a model of cutsat's constraints (the assignment over the roots of `Int` / `Nat`
+/// type, then the `natCast` and embedding chains in reverse internalization order), finalized and
+/// traced.
+pub fn mk_model(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Rat>>> {
+    use lean_calls::lean::meta::tactic::grind::arith::model_util::{
+        assign_eqc, finalize_model, trace_model,
+    };
+    use lean_containers::{HashMapExt, PersistentArrayExt};
+    use lean_obj::Value;
+    use lean_types::lean::meta::tactic::grind::types::{ENodeApi, GoalApi, GoalStateApi};
+    use lean_types::lean_std::data::hash_map::basic::HashMap;
+    use lean_types::monad::MetaFamily;
+    let exprs: Vec<Expr> =
+        lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
+            goal.to_goal_state().exprs(),
+        )
+        .foldl(Vec::new(), |mut v, e| {
+            v.push(e.clone());
+            v
+        });
+    let mut model = HashMap::<Expr, Rat>::empty();
+    for e in &exprs {
+        let node = crate::goal_types::goal_get_enode(m, goal, e.clone())?;
+        if !lean_obj::Obj::ptr_eq(node.self_().obj(), node.root().obj()) {
+            continue;
+        }
+        if is_int_nat_enode(m, node.clone())? {
+            if let Some(v) = get_assignment_q(m, goal, node.self_().clone())?.get() {
+                model = assign_eqc(goal, node.self_().clone(), v.clone(), model);
+            }
+        }
+    }
+    for e in exprs.iter().rev() {
+        let node = crate::goal_types::goal_get_enode(m, goal, e.clone())?;
+        let i = node.self_().clone();
+        let Some(n) = nat_cast_to_int(&i) else {
+            continue;
+        };
+        if model.get(&n).is_none() {
+            if let Some(v) = model.get(&i).cloned() {
+                model = assign_eqc(goal, n, v, model);
+            }
+        }
+    }
+    let is_target = lean_obj::closure::Closure::from_monadic_fn::<MetaFamily>(1, |m, args| {
+        let n = ENode::from_obj(args[0].clone());
+        is_int_nat_enode(m, n)
+            .map(|b| lean_types::Boxed::new(b).into_obj())
+            .map_err(|e| e.into_obj())
+    });
+    let r = finalize_model(m, goal, is_target.into_obj(), model)?;
+    trace_model(m, CLS_LIA_MODEL.get().clone(), &r)?;
+    Ok(r)
+}
+
+/// `mkModel`'s C entry signature.
+pub fn entry_mk_model(
+    m: &mut MetaM<'_>,
+    goal: Goal,
+) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Rat>>> {
+    mk_model(m, &goal)
+}
