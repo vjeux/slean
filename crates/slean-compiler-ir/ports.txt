@@ -285,3 +285,10 @@ _private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandRes
 # Lean.Compiler.LCNF.InferBorrow:
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = compiler::lcnf::infer_borrow::apply
+
+# Lean.Compiler.LCNF.ExplicitRC (kernel; pending until the batch's landing gate):
+# pending: _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc = compiler::lcnf::explicit_rc::decl_explicit_rc
+# pending: Lean.Compiler.LCNF.runExplicitRc = compiler::lcnf::explicit_rc::run_explicit_rc
+# pending: Lean.Compiler.LCNF.explicitRc = compiler::lcnf::explicit_rc::explicit_rc_pass
+# pending: _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc = compiler::lcnf::explicit_rc::is_first_occ
+# pending: _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam = compiler::lcnf::explicit_rc::is_borrow_param
