@@ -3,6 +3,7 @@
 pub mod as_aux_lemma;
 pub mod basic;
 pub mod builtin_tactic;
+pub mod bv_decide;
 pub mod cbv;
 pub mod change;
 pub mod congr;
