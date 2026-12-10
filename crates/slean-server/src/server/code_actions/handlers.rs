@@ -266,110 +266,19 @@ pub fn handle_code_action_resolve(
 }
 
 // ---------------------------------------------------------------------------------------------
-// `deriving ToJson, FromJson` for `CodeActionResolveData` (Lean/Elab/Deriving/FromToJson.lean's
-// structure bodies).
+// `CodeActionResolveData`'s JSON
 
-use lean_types::lean::data::json::basic::{Json, JsonNumber};
+use lean_types::lean::data::json::basic::Json;
 
-/// `toJson n` at `Name`: `toString n` as a string.
-pub(crate) fn name_to_json(n: &Name) -> Json {
-    Json::str(lean_calls::init::data::to_string::name::to_string(
-        n.clone(),
-        true,
-    ))
-}
-
-/// `toJson n` at `Nat`: `Json.num n` (`JsonNumber.fromNat`).
-pub(crate) fn nat_to_json(n: &Nat) -> Json {
-    Json::num(JsonNumber::mk(lean_obj::Int::of_nat(n), Nat::small(0)))
-}
-
-/// A derived `fromJson?` field: `Except.mapError (fun s => toString ind ++ "." ++ toString field
-/// ++ ": " ++ s) (getObjValAs? json _ key)`.
-pub(crate) fn derived_field<T: Value>(
-    json: &Json,
-    inst: lean_types::lean::data::json::from_to_json::basic::FromJson<T>,
-    ind: &str,
-    field: &str,
-    key: &str,
-) -> Result<T, LString> {
-    let r = lean_calls::lean::data::json::from_to_json::basic::get_obj_val_as_q(
-        json.clone(),
-        inst,
-        &LString::new(key),
-    );
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => Err(LString::new(&format!("{ind}.{field}: {}", a0.as_str()))),
-        _ => unreachable!(),
-    }
-}
-
-/// `instToJsonCodeActionResolveData.toJson x`.
+/// `instToJsonCodeActionResolveData.toJson x`: the derived instance, which stays compiled
+/// (derived instances come from lean-derive, never hand ports: PORTING.md).
 pub fn code_action_resolve_data_to_json(x: &CodeActionResolveData) -> Json {
-    let fields = lean_types::List::from_vec(vec![
-        Prod::new(
-            LString::new("params"),
-            lean_calls::lean::data::lsp::code_actions::inst_to_json_code_action_params_to_json(
-                x.params().clone(),
-            ),
-        ),
-        Prod::new(
-            LString::new("providerName"),
-            name_to_json(x.provider_name()),
-        ),
-        Prod::new(
-            LString::new("providerResultIndex"),
-            nat_to_json(x.provider_result_index()),
-        ),
-    ]);
-    lean_calls::lean::data::json::basic::mk_obj(&fields)
-}
-
-/// `instFromJsonCodeActionResolveData.fromJson json`.
-pub fn code_action_resolve_data_from_json(json: &Json) -> Result<CodeActionResolveData, LString> {
-    use lean_calls::lean::data::json::from_to_json::basic as fj;
-    const IND: &str = "Lean.Server.CodeActionResolveData";
-    let params = derived_field(
-        json,
-        lean_calls::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION_PARAMS
-            .get()
-            .clone(),
-        IND,
-        "params",
-        "params",
-    )?;
-    let provider_name = derived_field(
-        json,
-        fj::INST_FROM_JSON_NAME.get().clone(),
-        IND,
-        "providerName",
-        "providerName",
-    )?;
-    let idx = derived_field(
-        json,
-        fj::INST_FROM_JSON_NAT.get().clone(),
-        IND,
-        "providerResultIndex",
-        "providerResultIndex",
-    )?;
-    Ok(CodeActionResolveData::mk(params, provider_name, idx))
+    lean_calls::lean::server::code_actions::basic::to_json(x.clone())
 }
 
 /// The compiled entries.
 pub mod exports {
 
-    pub fn code_action_resolve_data_to_json(x: CodeActionResolveData) -> Json {
-        super::code_action_resolve_data_to_json(&x)
-    }
-    pub fn code_action_resolve_data_from_json(
-        json: Json,
-    ) -> lean_types::init::prelude::Except<LString, CodeActionResolveData> {
-        match super::code_action_resolve_data_from_json(&json) {
-            Ok(v) => lean_types::init::prelude::Except::ok(v),
-            Err(e) => lean_types::init::prelude::Except::error(e),
-        }
-    }
     use super::*;
 
     pub fn handle_code_action(

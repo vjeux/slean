@@ -858,11 +858,9 @@ pub mod exports {
 
     // The module's sweep: helpers and accessors.
 
-    use lean_types::init::meta_types::{SimpConfig, SimpConfigApi as _};
-    use lean_types::lean::meta::tactic::simp::types::{Context, ContextApi as _};
-    use lean_types::lean::meta::transform::{
-        TransformStep, TransformStepApi as _, TransformStepView,
-    };
+    use lean_types::init::meta_types::SimpConfig;
+    use lean_types::lean::meta::tactic::simp::types::Context;
+    use lean_types::lean::meta::transform::{TransformStep, TransformStepView};
 
     pub fn result_mk_eq_symm_e(m: &mut MetaM<'_>, e: Expr, r: SimpResult) -> Res {
         super::result_mk_eq_symm(m, e, r)

@@ -26,6 +26,7 @@ pub mod basic;
 pub mod basic_misc;
 pub mod basic_state;
 pub mod binder_name_hint;
+pub mod cache_keys;
 pub mod canonicalizer;
 pub mod cases_info;
 pub mod check;

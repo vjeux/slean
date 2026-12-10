@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1eb81a9da1656dc7
+//! ports.txt fingerprint: 7440e6ab67eba4bc
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5490,6 +5490,20 @@ lean_obj::export! {
     port "Lean.Meta.isClass?" = crate::basic_misc::exports::is_class_q {
         fn l_Lean_Meta_isClass_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_isClass_x3f___boxed;
+    }
+    port "Lean.Environment.synthCache" = crate::cache_keys::exports::environment_synth_cache {
+        fn l_Lean_Environment_synthCache(x0: &lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>;
+        boxed l_Lean_Environment_synthCache___boxed;
+    }
+    port "Lean.Environment.setSynthCache" = crate::cache_keys::exports::environment_set_synth_cache {
+        fn l_Lean_Environment_setSynthCache(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.MetavarContext.synthNormMemo?" = crate::cache_keys::exports::metavar_context_synth_norm_memo_q {
+        fn l_Lean_MetavarContext_synthNormMemo_x3f(x0: &lean_types::lean::metavar_context::MetavarContext) -> lean_types::Option<lean_types::lean::meta::basic::SynthNormClosureMemo>;
+        boxed l_Lean_MetavarContext_synthNormMemo_x3f___boxed;
+    }
+    port "Lean.MetavarContext.setSynthNormMemo" = crate::cache_keys::exports::metavar_context_set_synth_norm_memo {
+        fn l_Lean_MetavarContext_setSynthNormMemo(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::meta::basic::SynthNormClosureMemo) -> lean_types::lean::metavar_context::MetavarContext;
     }
 }
 

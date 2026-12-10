@@ -785,3 +785,7 @@ _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubst
 # pending (batch off until the landing gate): Lean.Meta.mkOfEqFalseCore = app_builder::exports::mk_of_eq_false_core_e
 # pending (batch off until the landing gate): Lean.Meta.mkOfEqTrueCore = app_builder::exports::mk_of_eq_true_core_e
 # pending (batch off until the landing gate): Lean.Meta.mkEqTrueCore = app_builder::exports::mk_eq_true_core_e
+# pending (batch off until the landing gate): Lean.Environment.synthCache = cache_keys::exports::environment_synth_cache
+# pending (batch off until the landing gate): Lean.Environment.setSynthCache = cache_keys::exports::environment_set_synth_cache
+# pending (batch off until the landing gate): Lean.MetavarContext.synthNormMemo? = cache_keys::exports::metavar_context_synth_norm_memo_q
+# pending (batch off until the landing gate): Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_synth_norm_memo
