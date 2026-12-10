@@ -1831,6 +1831,8 @@ Lean.JsonRpc.instCoeOutResponseErrorMessageOfToJson._redArg = data::json_rpc::in
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonRefInfo = data::lsp::inst_from_json_ref_info
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonModuleRefs = data::lsp::inst_to_json_module_refs
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonModuleRefs = data::lsp::inst_from_json_module_refs
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.WorkspaceEdit.instAppend = data::lsp::workspace_edit_inst_append
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonDocumentChange = data::lsp::inst_from_json_document_change
 
 # Lean.DocString.Types (docstring track)
 Lean.Doc.Inline.cast = doc_string_types::inline_cast

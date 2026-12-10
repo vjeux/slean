@@ -1112,3 +1112,136 @@ pub fn inst_from_json_module_refs() -> lean_obj::Obj {
         ilean_json::except(ilean_json::module_refs_from_json(Value::from_obj(j)))
     })
 }
+
+// ### `Lean.Data.Lsp.Basic`'s instances whose functions the compiler split: built whole.
+
+/// `TreeMap.mergeWith f t₁ t₂`: `t₂`'s entries folded into `t₁`, `f k v₁ v₂` where both have `k`.
+fn tree_merge_with(
+    t1: lean_obj::Obj,
+    t2: &lean_obj::Obj,
+    f: impl Fn(&lean_obj::Obj, &lean_obj::Obj) -> lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_containers::tree_map::raw;
+    let cmp = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
+        LString::cast_ref(a)
+            .as_str()
+            .cmp(LString::cast_ref(b).as_str())
+    };
+    raw::foldl(t2, t1, |t, k, v2| {
+        let v = match raw::get_entry(&cmp, &t, k) {
+            Some((_, v1)) => f(v1, v2),
+            None => v2.clone(),
+        };
+        raw::insert(&cmp, t, k.clone(), v)
+    })
+}
+
+/// `WorkspaceEdit.instAppend`'s `append x y`: each field of the one that has it, merged when both
+/// do (`changes?`'s batches appended, `documentChanges?` appended, `changeAnnotations?`'s right
+/// value kept).
+pub fn workspace_edit_append(x: WorkspaceEdit, y: WorkspaceEdit) -> WorkspaceEdit {
+    fn either<T: Value>(
+        a: &lean_types::Option<T>,
+        b: &lean_types::Option<T>,
+        both: impl Fn(&T, &T) -> T,
+    ) -> lean_types::Option<T> {
+        match (a.get(), b.get()) {
+            (_, None) => a.clone(),
+            (None, _) => b.clone(),
+            (Some(a), Some(b)) => lean_types::Option::some(both(a, b)),
+        }
+    }
+    let changes = either(x.changes_q(), y.changes_q(), |a, b| {
+        Value::from_obj(tree_merge_with(
+            a.clone().into_obj(),
+            b.as_obj(),
+            |v1, v2| {
+                text_edit_batch_append(LArray::from_obj(v1.clone()), LArray::cast_ref(v2))
+                    .into_obj()
+            },
+        ))
+    });
+    let document_changes = either(x.document_changes_q(), y.document_changes_q(), |a, b| {
+        let mut v: Vec<DocumentChange> = a.iter().cloned().collect();
+        v.extend(b.iter().cloned());
+        LArray::from_vec(v)
+    });
+    let change_annotations = either(
+        x.change_annotations_q(),
+        y.change_annotations_q(),
+        |a, b| {
+            Value::from_obj(tree_merge_with(
+                a.clone().into_obj(),
+                b.as_obj(),
+                |_v1, v2| v2.clone(),
+            ))
+        },
+    );
+    WorkspaceEdit::mk(changes, document_changes, change_annotations)
+}
+
+/// `Lean.Lsp.WorkspaceEdit.instAppend`.
+pub fn workspace_edit_inst_append() -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_fn(2, |a| {
+        workspace_edit_append(Value::from_obj(a[0].clone()), Value::from_obj(a[1].clone()))
+            .into_obj()
+    })
+    .into_obj()
+}
+
+/// `FromJson DocumentChange`: a file operation by its `kind`, else a text document edit.
+pub fn document_change_from_json(
+    j: &lean_types::lean::data::json::basic::Json,
+) -> Result<DocumentChange, LString> {
+    use lean_calls::lean::data::lsp::basic as b;
+    use lean_types::init::prelude::{Except, ExceptView};
+    use lean_types::lean::data::json::basic::JsonView;
+    let dec = |inst: lean_obj::Obj| -> Result<lean_obj::Obj, LString> {
+        let r = lean_obj::closure::Closure::from_obj(inst).apply1(j.clone().into_obj());
+        match Except::<LString, lean_obj::Obj>::from_obj(r).view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    };
+    let by_kind = || -> Result<DocumentChange, LString> {
+        let kind = match crate::data::json::get_obj_val_q(j.clone(), &LString::new("kind")).view() {
+            ExceptView::Ok { a0 } => a0.clone(),
+            ExceptView::Error { a0 } => return Err(a0.clone()),
+            _ => unreachable!(),
+        };
+        match kind.view() {
+            JsonView::Str { s } if s.as_str() == "create" => Ok(DocumentChange::create(
+                Value::from_obj(dec(b::INST_FROM_JSON_CREATE_FILE.get().clone().into_obj())?),
+            )),
+            JsonView::Str { s } if s.as_str() == "rename" => Ok(DocumentChange::rename(
+                Value::from_obj(dec(b::INST_FROM_JSON_RENAME_FILE.get().clone().into_obj())?),
+            )),
+            JsonView::Str { s } if s.as_str() == "delete" => Ok(DocumentChange::delete(
+                Value::from_obj(dec(b::INST_FROM_JSON_DELETE_FILE.get().clone().into_obj())?),
+            )),
+            _ => Err(LString::new(&format!("Unrecognized kind: {}", show(&kind)))),
+        }
+    };
+    // `a <|> b`: `b` when `a` fails.
+    by_kind().or_else(|_| {
+        Ok(DocumentChange::edit(Value::from_obj(dec(
+            b::INST_FROM_JSON_TEXT_DOCUMENT_EDIT
+                .get()
+                .clone()
+                .into_obj(),
+        )?)))
+    })
+}
+
+/// `Lean.Lsp.instFromJsonDocumentChange`.
+pub fn inst_from_json_document_change() -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_fn(1, |a| {
+        use lean_types::init::prelude::Except;
+        match document_change_from_json(&Value::from_obj(a[0].clone())) {
+            Ok(c) => Except::<LString, lean_obj::Obj>::ok(c.into_obj()).into_obj(),
+            Err(e) => Except::<LString, lean_obj::Obj>::error(e).into_obj(),
+        }
+    })
+    .into_obj()
+}
