@@ -11,194 +11,289 @@
 // skipped `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.initFn._closed_0._@.Lean.Elab.BuiltinNotation.3712712094._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 lean_obj::import! {
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabLeadingParserMacro._regBuiltin.Lean.Elab.Term.elabLeadingParserMacro_1`
+    #[slot]
     pub fn elab_leading_parser_macro_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabLeadingParserMacro___regBuiltin_Lean_Elab_Term_elabLeadingParserMacro__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandTuple._regBuiltin.Lean.Elab.Term.expandTuple_1`
+    #[slot]
     pub fn expand_tuple_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandTuple___regBuiltin_Lean_Elab_Term_expandTuple__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandUnreachable._regBuiltin.Lean.Elab.Term.expandUnreachable_1`
+    #[slot]
     pub fn expand_unreachable_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandUnreachable___regBuiltin_Lean_Elab_Term_expandUnreachable__1";
     /// `Lean.Elab.Term.mkPairs`
+    #[slot]
     pub fn mk_pairs(elems0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l_Lean_Elab_Term_mkPairs";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabStateRefT._regBuiltin.Lean.Elab.Term.elabStateRefT_1`
+    #[slot]
     pub fn elab_state_ref_t_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabStateRefT___regBuiltin_Lean_Elab_Term_elabStateRefT__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabRunElab.unsafe_6`
+    #[slot]
     pub fn unsafe_6(m: &mut lean_types::monad::TermM<'_>, __do_lift0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabRunElab_unsafe__6"(__do_lift0, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandSuffices._regBuiltin.Lean.Elab.Term.expandSuffices.declRange_3`
+    #[slot]
     pub fn expand_suffices_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandSuffices___regBuiltin_Lean_Elab_Term_expandSuffices_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTypeAscription._regBuiltin.Lean.Elab.Term.elabTypeAscription.declRange_3`
+    #[slot]
     pub fn elab_type_ascription_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabTypeAscription___regBuiltin_Lean_Elab_Term_elabTypeAscription_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandShow._regBuiltin.Lean.Elab.Term.expandShow_1`
+    #[slot]
     pub fn expand_show_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandShow___regBuiltin_Lean_Elab_Term_expandShow__1";
     /// `Lean.Elab.Term.expandUnreachable`
+    #[slot]
     pub fn expand_unreachable(a0: &lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandUnreachable";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabSorry._regBuiltin.Lean.Elab.Term.elabSorry.declRange_3`
+    #[slot]
     pub fn elab_sorry_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabSorry___regBuiltin_Lean_Elab_Term_elabSorry_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandAssert._regBuiltin.Lean.Elab.Term.expandAssert.declRange_3`
+    #[slot]
     pub fn expand_assert_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandAssert___regBuiltin_Lean_Elab_Term_expandAssert_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabAnonymousCtor._regBuiltin.Lean.Elab.Term.elabAnonymousCtor.declRange_3`
+    #[slot]
     pub fn elab_anonymous_ctor_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabAnonymousCtor___regBuiltin_Lean_Elab_Term_elabAnonymousCtor_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabCoe._regBuiltin.Lean.Elab.Term.elabCoe_1`
+    #[slot]
     pub fn elab_coe_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCoe___regBuiltin_Lean_Elab_Term_elabCoe__1";
     /// `Lean.Elab.Term.elabPanic`
+    #[slot]
     pub fn elab_panic(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabPanic"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabDebugAssert._regBuiltin.Lean.Elab.Term.elabDebugAssert_1`
+    #[slot]
     pub fn elab_debug_assert_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabDebugAssert___regBuiltin_Lean_Elab_Term_elabDebugAssert__1";
     /// `Lean.Elab.Term.hasCDot`
+    #[slot]
     pub fn has_c_dot(a0: lean_types::init::prelude::Syntax, a1: &lean_types::Option<lean_types::init::prelude::Name>) -> bool = "l_Lean_Elab_Term_hasCDot";
     /// `Lean.Elab.Term.elabCDotFunctionAlias?`
+    #[slot]
     pub fn elab_c_dot_function_alias_q(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabCDotFunctionAlias_x3f"(stx0, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabRunElab._regBuiltin.Lean.Elab.Term.elabRunElab_1`
+    #[slot]
     pub fn elab_run_elab_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabRunElab___regBuiltin_Lean_Elab_Term_elabRunElab__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabLeadingParserMacro._regBuiltin.Lean.Elab.Term.elabLeadingParserMacro.declRange_3`
+    #[slot]
     pub fn elab_leading_parser_macro_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabLeadingParserMacro___regBuiltin_Lean_Elab_Term_elabLeadingParserMacro_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabCoe._regBuiltin.Lean.Elab.Term.elabCoe.declRange_3`
+    #[slot]
     pub fn elab_coe_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCoe___regBuiltin_Lean_Elab_Term_elabCoe_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabStateRefT._regBuiltin.Lean.Elab.Term.elabStateRefT.declRange_3`
+    #[slot]
     pub fn elab_state_ref_t_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabStateRefT___regBuiltin_Lean_Elab_Term_elabStateRefT_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandParen._regBuiltin.Lean.Elab.Term.expandParen_1`
+    #[slot]
     pub fn expand_paren_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandParen___regBuiltin_Lean_Elab_Term_expandParen__1";
     /// `Lean.Elab.Term.mkPPairs`
+    #[slot]
     pub fn mk_p_pairs(elems0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l_Lean_Elab_Term_mkPPairs";
     /// `Lean.Elab.Term.mkMPairs`
+    #[slot]
     pub fn mk_m_pairs(elems0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l_Lean_Elab_Term_mkMPairs";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.withLocalIdentFor`
+    #[slot]
     pub fn with_local_ident_for(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::TSyntax, e1: lean_types::lean::expr::Expr, k2: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_withLocalIdentFor"(stx0, e1, k2, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandTuple._regBuiltin.Lean.Elab.Term.expandTuple.declRange_3`
+    #[slot]
     pub fn expand_tuple_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandTuple___regBuiltin_Lean_Elab_Term_expandTuple_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabSubst._regBuiltin.Lean.Elab.Term.elabSubst_1`
+    #[slot]
     pub fn elab_subst_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabSubst___regBuiltin_Lean_Elab_Term_elabSubst__1";
     /// `Lean.Elab.Term.isCDotBinderKind`
+    #[slot]
     pub fn is_c_dot_binder_kind(k0: &lean_types::init::prelude::Name) -> bool = "l_Lean_Elab_Term_isCDotBinderKind";
     /// `Lean.Elab.Term.elabCoe`
+    #[slot]
     pub fn elab_coe(m: &mut lean_types::monad::TermM<'_>, a0: &lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabCoe"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabUnsafe._regBuiltin.Lean.Elab.Term.elabUnsafe.declRange_3`
+    #[slot]
     pub fn elab_unsafe_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabUnsafe___regBuiltin_Lean_Elab_Term_elabUnsafe_declRange__3";
     /// `Lean.Elab.Term.elabTypeAscription`
+    #[slot]
     pub fn elab_type_ascription(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabTypeAscription"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabAnonymousCtor._regBuiltin.Lean.Elab.Term.elabAnonymousCtor_1`
+    #[slot]
     pub fn elab_anonymous_ctor_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabAnonymousCtor___regBuiltin_Lean_Elab_Term_elabAnonymousCtor__1";
     /// `Lean.Elab.Term.elabSorry`
+    #[slot]
     pub fn elab_sorry(m: &mut lean_types::monad::TermM<'_>, a0: &lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabSorry"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandDbgTrace._regBuiltin.Lean.Elab.Term.expandDbgTrace_1`
+    #[slot]
     pub fn expand_dbg_trace_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandDbgTrace___regBuiltin_Lean_Elab_Term_expandDbgTrace__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabCoeSortNotation._regBuiltin.Lean.Elab.Term.elabCoeSortNotation.declRange_3`
+    #[slot]
     pub fn elab_coe_sort_notation_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCoeSortNotation___regBuiltin_Lean_Elab_Term_elabCoeSortNotation_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabNoindex._regBuiltin.Lean.Elab.Term.elabNoindex.declRange_3`
+    #[slot]
     pub fn elab_noindex_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabNoindex___regBuiltin_Lean_Elab_Term_elabNoindex_declRange__3";
     /// `Lean.Elab.Term.expandShow`
+    #[slot]
     pub fn expand_show(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandShow";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.isSubstCandidate`
+    #[slot]
     pub fn is_subst_candidate(m: &mut lean_types::monad::MetaM<'_>, lhs0: &lean_types::lean::expr::Expr, rhs1: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_isSubstCandidate"(lhs0, rhs1, m..4);
     /// `Lean.Elab.Term.elabShow`
+    #[slot]
     pub fn elab_show(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabShow"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabCDotFunctionAlias?.expandCDotArg?`
+    #[slot]
     pub fn expand_c_dot_arg_q(stx0: lean_types::init::prelude::TSyntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::TSyntax>> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCDotFunctionAlias_x3f_expandCDotArg_x3f";
     /// `Lean.Elab.Term.elabCoeFunNotation`
+    #[slot]
     pub fn elab_coe_fun_notation(m: &mut lean_types::monad::TermM<'_>, a0: &lean_types::init::prelude::Syntax, a1: &lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabCoeFunNotation"(a0, a1, m..6);
     /// `Lean.Elab.Term.isCDotForInfo`
+    #[slot]
     pub fn is_c_dot_for_info(s0: lean_types::init::prelude::Syntax, hygiene_info_q1: &lean_types::Option<lean_types::init::prelude::Name>) -> bool = "l_Lean_Elab_Term_isCDotForInfo";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabSubst._regBuiltin.Lean.Elab.Term.elabSubst.declRange_3`
+    #[slot]
     pub fn elab_subst_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabSubst___regBuiltin_Lean_Elab_Term_elabSubst_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.mkPairs.loop`
+    #[slot]
     pub fn mk_pairs_r_loop(elems0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, i1: lean_obj::Nat, acc2: lean_types::init::prelude::TSyntax, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_mkPairs_loop";
     /// `Lean.Elab.Term.elabStateRefT`
+    #[slot]
     pub fn elab_state_ref_t(m: &mut lean_types::monad::TermM<'_>, a0: &lean_types::init::prelude::Syntax, a1: &lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabStateRefT"(a0, a1, m..6);
     /// `Lean.Elab.Term.elabUnsafe`
+    #[slot]
     pub fn elab_unsafe(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabUnsafe"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabCoeSortNotation._regBuiltin.Lean.Elab.Term.elabCoeSortNotation_1`
+    #[slot]
     pub fn elab_coe_sort_notation_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCoeSortNotation___regBuiltin_Lean_Elab_Term_elabCoeSortNotation__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabRunElab._regBuiltin.Lean.Elab.Term.elabRunElab.docString_3`
+    #[slot]
     pub fn doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabRunElab___regBuiltin_Lean_Elab_Term_elabRunElab_docString__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandTypeAscription._regBuiltin.Lean.Elab.Term.expandTypeAscription.declRange_3`
+    #[slot]
     pub fn expand_type_ascription_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandTypeAscription___regBuiltin_Lean_Elab_Term_expandTypeAscription_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandParen._regBuiltin.Lean.Elab.Term.expandParen.declRange_3`
+    #[slot]
     pub fn expand_paren_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandParen___regBuiltin_Lean_Elab_Term_expandParen_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabCoeFunNotation._regBuiltin.Lean.Elab.Term.elabCoeFunNotation.declRange_3`
+    #[slot]
     pub fn elab_coe_fun_notation_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCoeFunNotation___regBuiltin_Lean_Elab_Term_elabCoeFunNotation_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandDbgTrace._regBuiltin.Lean.Elab.Term.expandDbgTrace.declRange_3`
+    #[slot]
     pub fn expand_dbg_trace_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandDbgTrace___regBuiltin_Lean_Elab_Term_expandDbgTrace_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.mkMPairs.loop`
+    #[slot]
     pub fn mk_m_pairs_r_loop(elems0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, i1: lean_obj::Nat, acc2: lean_types::init::prelude::TSyntax, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_mkMPairs_loop";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandAssert._regBuiltin.Lean.Elab.Term.expandAssert_1`
+    #[slot]
     pub fn expand_assert_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandAssert___regBuiltin_Lean_Elab_Term_expandAssert__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.mkPPairs.loop`
+    #[slot]
     pub fn mk_p_pairs_r_loop(elems0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, i1: lean_obj::Nat, acc2: lean_types::init::prelude::TSyntax, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_mkPPairs_loop";
     /// `Lean.Elab.Term.elabAnonymousCtor`
+    #[slot]
     pub fn elab_anonymous_ctor(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabAnonymousCtor"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandShow._regBuiltin.Lean.Elab.Term.expandShow.declRange_3`
+    #[slot]
     pub fn expand_show_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandShow___regBuiltin_Lean_Elab_Term_expandShow_declRange__3";
     /// `Lean.Elab.Term.elabBorrowed`
+    #[slot]
     pub fn elab_borrowed(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabBorrowed"(a0, a1, m..6);
     /// `Lean.Elab.Term.expandCDot?`
+    #[slot]
     pub fn expand_c_dot_q(stx0: lean_types::init::prelude::TSyntax, hygiene_info_q1: &lean_types::Option<lean_types::init::prelude::Name>, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::TSyntax>> = "l_Lean_Elab_Term_expandCDot_x3f";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabParserMacroAux`
+    #[slot]
     pub fn elab_parser_macro_aux(m: &mut lean_types::monad::TermM<'_>, prec0: lean_types::init::prelude::TSyntax, e1: lean_types::init::prelude::TSyntax, with_anonymous_antiquot2: bool) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabParserMacroAux"(prec0, e1, with_anonymous_antiquot2, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandUnreachable._regBuiltin.Lean.Elab.Term.expandUnreachable.declRange_3`
+    #[slot]
     pub fn expand_unreachable_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandUnreachable___regBuiltin_Lean_Elab_Term_expandUnreachable_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTrailingParserMacro._regBuiltin.Lean.Elab.Term.elabTrailingParserMacro.declRange_3`
+    #[slot]
     pub fn elab_trailing_parser_macro_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabTrailingParserMacro___regBuiltin_Lean_Elab_Term_elabTrailingParserMacro_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandCDot?.go`
+    #[slot]
     pub fn go(hygiene_info_q0: &lean_types::Option<lean_types::init::prelude::Name>, stx1: lean_types::init::prelude::Syntax, a2: lean_obj::LArray<lean_types::init::prelude::TSyntax>, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Prod<lean_types::init::prelude::Syntax, lean_obj::LArray<lean_types::init::prelude::TSyntax>>> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandCDot_x3f_go";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabPanic._regBuiltin.Lean.Elab.Term.elabPanic.declRange_3`
+    #[slot]
     pub fn elab_panic_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabPanic___regBuiltin_Lean_Elab_Term_elabPanic_declRange__3";
     /// `Lean.Elab.Term.expandTypeAscription`
+    #[slot]
     pub fn expand_type_ascription(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandTypeAscription";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandTypeAscription._regBuiltin.Lean.Elab.Term.expandTypeAscription_1`
+    #[slot]
     pub fn expand_type_ascription_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandTypeAscription___regBuiltin_Lean_Elab_Term_expandTypeAscription__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandCDot?.mkVarFrom`
+    #[slot]
     pub fn mk_var_from(r_ref0: &lean_types::init::prelude::Syntax, s1: lean_obj::LString, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandCDot_x3f_mkVarFrom";
     /// `Lean.Elab.Term.elabNoindex`
+    #[slot]
     pub fn elab_noindex(m: &mut lean_types::monad::TermM<'_>, a0: &lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabNoindex"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTypeAscription._regBuiltin.Lean.Elab.Term.elabTypeAscription_1`
+    #[slot]
     pub fn elab_type_ascription_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabTypeAscription___regBuiltin_Lean_Elab_Term_elabTypeAscription__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabBorrowed._regBuiltin.Lean.Elab.Term.elabBorrowed.declRange_3`
+    #[slot]
     pub fn elab_borrowed_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabBorrowed___regBuiltin_Lean_Elab_Term_elabBorrowed_declRange__3";
     /// `Lean.Elab.Term.expandSuffices`
+    #[slot]
     pub fn expand_suffices(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandSuffices";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabUnsafe._regBuiltin.Lean.Elab.Term.elabUnsafe_1`
+    #[slot]
     pub fn elab_unsafe_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabUnsafe___regBuiltin_Lean_Elab_Term_elabUnsafe__1";
     /// `Lean.Elab.Term.expandTuple`
+    #[slot]
     pub fn expand_tuple(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandTuple";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandSuffices._regBuiltin.Lean.Elab.Term.expandSuffices_1`
+    #[slot]
     pub fn expand_suffices_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_expandSuffices___regBuiltin_Lean_Elab_Term_expandSuffices__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTrailingParserMacro._regBuiltin.Lean.Elab.Term.elabTrailingParserMacro_1`
+    #[slot]
     pub fn elab_trailing_parser_macro_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabTrailingParserMacro___regBuiltin_Lean_Elab_Term_elabTrailingParserMacro__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabNoindex._regBuiltin.Lean.Elab.Term.elabNoindex_1`
+    #[slot]
     pub fn elab_noindex_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabNoindex___regBuiltin_Lean_Elab_Term_elabNoindex__1";
     /// `Lean.Elab.Term.elabRunElab`
+    #[slot]
     pub fn elab_run_elab(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabRunElab"(a0, a1, m..6);
     /// `Lean.Elab.Term.expandDbgTrace`
+    #[slot]
     pub fn expand_dbg_trace(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandDbgTrace";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabRunElab._regBuiltin.Lean.Elab.Term.elabRunElab.declRange_5`
+    #[slot]
     pub fn decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabRunElab___regBuiltin_Lean_Elab_Term_elabRunElab_declRange__5";
     /// `Lean.Elab.Term.elabTrailingParserMacro`
+    #[slot]
     pub fn elab_trailing_parser_macro(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabTrailingParserMacro"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabSorry._regBuiltin.Lean.Elab.Term.elabSorry_1`
+    #[slot]
     pub fn elab_sorry_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabSorry___regBuiltin_Lean_Elab_Term_elabSorry__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTParserMacroAux`
+    #[slot]
     pub fn elab_t_parser_macro_aux(m: &mut lean_types::monad::TermM<'_>, prec0: lean_types::init::prelude::TSyntax, lhs_prec1: lean_types::init::prelude::TSyntax, e2: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabTParserMacroAux"(prec0, lhs_prec1, e2, m..6);
     /// `Lean.Elab.Term.expandAssert`
+    #[slot]
     pub fn expand_assert(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandAssert";
     /// `Lean.Elab.Term.elabLeadingParserMacro`
+    #[slot]
     pub fn elab_leading_parser_macro(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabLeadingParserMacro"(a0, a1, m..6);
     /// `Lean.Elab.Term.expandParen`
+    #[slot]
     pub fn expand_paren(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandParen";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabPanic._regBuiltin.Lean.Elab.Term.elabPanic_1`
+    #[slot]
     pub fn elab_panic_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabPanic___regBuiltin_Lean_Elab_Term_elabPanic__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabShow._regBuiltin.Lean.Elab.Term.elabShow.declRange_3`
+    #[slot]
     pub fn elab_show_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabShow___regBuiltin_Lean_Elab_Term_elabShow_declRange__3";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabBorrowed._regBuiltin.Lean.Elab.Term.elabBorrowed_1`
+    #[slot]
     pub fn elab_borrowed_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabBorrowed___regBuiltin_Lean_Elab_Term_elabBorrowed__1";
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabShow._regBuiltin.Lean.Elab.Term.elabShow_1`
+    #[slot]
     pub fn elab_show_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabShow___regBuiltin_Lean_Elab_Term_elabShow__1";
     /// `Lean.Elab.Term.elabCoeSortNotation`
+    #[slot]
     pub fn elab_coe_sort_notation(m: &mut lean_types::monad::TermM<'_>, a0: &lean_types::init::prelude::Syntax, a1: &lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabCoeSortNotation"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabRunElab.unsafe_3`
+    #[slot]
     pub fn unsafe_3(m: &mut lean_types::monad::TermM<'_>, e0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabRunElab_unsafe__3"(e0, m..6);
     /// `Lean.Elab.Term.elabDebugAssert`
+    #[slot]
     pub fn elab_debug_assert(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabDebugAssert"(a0, a1, m..6);
     /// `_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabCoeFunNotation._regBuiltin.Lean.Elab.Term.elabCoeFunNotation_1`
+    #[slot]
     pub fn elab_coe_fun_notation_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCoeFunNotation___regBuiltin_Lean_Elab_Term_elabCoeFunNotation__1";
     /// `Lean.Elab.Term.elabSubst`
+    #[slot]
     pub fn elab_subst(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabSubst"(a0, a1, m..6);
 }
 lean_obj::global! {

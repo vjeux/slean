@@ -31,166 +31,247 @@
 // skipped `Lean.Elab.Term.StructInst.FieldLHS.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.source.elim`
+    #[slot]
     pub fn source_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::struct_inst::ExpandedFieldVal, source3: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_source_elim"(_, t1, _, source3);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstFields._regBuiltin.Lean.Elab.Term.StructInst.expandStructInstFields.docString_3`
+    #[slot]
     pub fn expand_struct_inst_fields_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstFields___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstFields_docString__3";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.main`
+    #[slot]
     pub fn main(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_main"(m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addStructFieldMVar`
+    #[slot]
     pub fn add_struct_field_m_var(m: &mut lean_types::monad::StructInstM<'_>, field_name0: lean_types::init::prelude::Name, ty1: lean_types::lean::expr::Expr, kind2: u8) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addStructFieldMVar"(field_name0, ty1, kind2, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getParentStructType`
+    #[slot]
     pub fn get_parent_struct_type(m: &mut lean_types::monad::StructInstM<'_>, parent_struct_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Option<lean_types::init::prelude::Name>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getParentStructType"(parent_struct_name0, m..8);
     /// `Lean.Elab.Term.StructInst.expandStructInstFields`
+    #[slot]
     pub fn expand_struct_inst_fields(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_StructInst_expandStructInstFields";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstExpectedType._regBuiltin.Lean.Elab.Term.StructInst.expandStructInstExpectedType_1`
+    #[slot]
     pub fn expand_struct_inst_expected_type_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstExpectedType___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstExpectedType__1";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addStructField`
+    #[slot]
     pub fn add_struct_field(m: &mut lean_types::monad::StructInstM<'_>, field_view0: lean_types::lean::elab::struct_inst::ExpandedField, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addStructField"(field_view0, e1, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.toFieldLHS`
+    #[slot]
     pub fn to_field_lhs(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::List<lean_types::lean::elab::struct_inst::FieldLHS>> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_toFieldLHS";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processNoField`
+    #[slot]
     pub fn process_no_field<T0: lean_obj::Value>(m: &mut lean_types::monad::StructInstM<'_>, r_loop1: lean_obj::Obj, field_name2: lean_types::init::prelude::Name, binfo3: u8, field_type4: lean_types::lean::expr::Expr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField"(_, r_loop1, field_name2, binfo3, field_type4, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.replaceParentProj`
+    #[slot]
     pub fn replace_parent_proj(m: &mut lean_types::monad::StructInstM<'_>, self_0: &lean_types::lean::expr::Expr, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::transform::TransformStep, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_replaceParentProj"(self_0, e1, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInst._regBuiltin.Lean.Elab.Term.StructInst.elabStructInst.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInst___regBuiltin_Lean_Elab_Term_StructInst_elabStructInst_declRange__3";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.finalize`
+    #[slot]
     pub fn finalize(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_finalize"(m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstFields._regBuiltin.Lean.Elab.Term.StructInst.expandStructInstFields_1`
+    #[slot]
     pub fn expand_struct_inst_fields_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstFields___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstFields__1";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.SavedState.restore`
+    #[slot]
     pub fn restore(m: &mut lean_types::monad::StructInstM<'_>, s0: lean_types::lean::elab::struct_inst::SavedState) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_SavedState_restore"(s0, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.formatStruct`
+    #[slot]
     pub fn format_struct(a0: lean_types::lean::elab::struct_inst::StructInstView) -> lean_types::lean::message::MessageData = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_formatStruct";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeExpr`
+    #[slot]
     pub fn normalize_expr(m: &mut lean_types::monad::StructInstM<'_>, e0: lean_types::lean::expr::Expr, zeta_delta_impl1: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_normalizeExpr"(e0, zeta_delta_impl1, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructInstField`
+    #[slot]
     pub fn mk_struct_inst_field(lval0: lean_types::init::prelude::TSyntax, binders1: &lean_obj::Obj, type_q2: lean_types::Option<lean_types::init::prelude::TSyntax>, is_private3: bool, val4: lean_types::init::prelude::TSyntax, a5: &lean_types::init::prelude::Context, a6: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructInstField";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabModifyOp`
+    #[slot]
     pub fn elab_modify_op(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::Syntax, modify_op1: lean_types::init::prelude::Syntax, sources_view2: &lean_types::lean::elab::struct_inst::SourcesView, expected_type_q3: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabModifyOp"(stx0, modify_op1, sources_view2, expected_type_q3, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.withoutParentProj?`
+    #[slot]
     pub fn without_parent_proj_q(m: &mut lean_types::monad::StructInstM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f"(e0, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.term.elim`
+    #[slot]
     pub fn term_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::struct_inst::ExpandedFieldVal, term3: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_term_elim"(_, t1, _, term3);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.formatField`
+    #[slot]
     pub fn format_field(field0: lean_types::lean::elab::struct_inst::FieldView) -> lean_types::lean::message::MessageData = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_formatField";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInstDefault._regBuiltin.Lean.Elab.Term.StructInst.elabStructInstDefault_1`
+    #[slot]
     pub fn elab_struct_inst_default_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstDefault___regBuiltin_Lean_Elab_Term_StructInst_elabStructInstDefault__1";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstExpectedType._regBuiltin.Lean.Elab.Term.StructInst.expandStructInstExpectedType.declRange_5`
+    #[slot]
     pub fn decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstExpectedType___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstExpectedType_declRange__5";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getFieldDefaultValue?`
+    #[slot]
     pub fn get_field_default_value_q(m: &mut lean_types::monad::StructInstM<'_>, field_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValue_x3f"(field_name0, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addStructFieldAux`
+    #[slot]
     pub fn add_struct_field_aux(m: &mut lean_types::monad::StructInstM<'_>, field_name0: lean_types::init::prelude::Name, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addStructFieldAux"(field_name0, e1, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addParentInstanceFields`
+    #[slot]
     pub fn add_parent_instance_fields(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addParentInstanceFields"(m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField`
+    #[slot]
     pub fn normalize_field(m: &mut lean_types::monad::MetaM<'_>, struct_name0: lean_types::init::prelude::Name, field_view1: lean_types::lean::elab::struct_inst::FieldView) -> core::result::Result<lean_types::lean::elab::struct_inst::FieldView, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_normalizeField"(struct_name0, field_view1, m..4);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.isSuitableLocalIdent`
+    #[slot]
     pub fn is_suitable_local_ident(m: &mut lean_types::monad::TermM<'_>, term0: lean_types::init::prelude::Syntax) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_isSuitableLocalIdent"(term0, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandFields`
+    #[slot]
     pub fn expand_fields(m: &mut lean_types::monad::MetaM<'_>, struct_name0: lean_types::init::prelude::Name, field_views1: &lean_obj::LArray<lean_types::lean::elab::struct_inst::FieldView>, recover2: bool) -> core::result::Result<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandFields"(struct_name0, field_views1, recover2, m..4);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.throwUnexpectedExpectedType`
+    #[slot]
     pub fn throw_unexpected_expected_type(m: &mut lean_types::monad::TermM<'_>, r_type0: lean_types::lean::expr::Expr, kind1: lean_obj::LString) -> core::result::Result<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnexpectedExpectedType"(r_type0, kind1, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInst._regBuiltin.Lean.Elab.Term.StructInst.elabStructInst_1`
+    #[slot]
     pub fn elab_struct_inst_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInst___regBuiltin_Lean_Elab_Term_StructInst_elabStructInst__1";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.initializeState`
+    #[slot]
     pub fn initialize_state(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_initializeState"(m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkProjStx`
+    #[slot]
     pub fn mk_proj_stx(s0: lean_types::init::prelude::Syntax, field_name1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Syntax = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkProjStx";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs`
+    #[slot]
     pub fn reduce_self_projs(m: &mut lean_types::monad::StructInstM<'_>, self_0: lean_types::lean::expr::Expr, e1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs"(self_0, e1, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getFieldDefaultValueUsingInhabited`
+    #[slot]
     pub fn get_field_default_value_using_inhabited(m: &mut lean_types::monad::StructInstM<'_>, field_type0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValueUsingInhabited"(field_type0, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.isReady`
+    #[slot]
     pub fn is_ready(pending_field0: lean_types::lean::elab::struct_inst::PendingField, has_dep1: lean_obj::Obj) -> bool = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_PendingField_isReady";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getParentStructType?`
+    #[slot]
     pub fn get_parent_struct_type_q(m: &mut lean_types::monad::StructInstM<'_>, parent_struct_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Option<lean_types::init::prelude::Name>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getParentStructType_x3f"(parent_struct_name0, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.etaStructReduce'`
+    #[slot]
     pub fn eta_struct_reduce_prime(m: &mut lean_types::monad::StructInstM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27"(e0, m..8);
     /// `Lean.Elab.Term.StructInst.expandStructInstExpectedType`
+    #[slot]
     pub fn expand_struct_inst_expected_type(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_StructInst_expandStructInstExpectedType";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields.handleStuck`
+    #[slot]
     pub fn handle_stuck(m: &mut lean_types::monad::StructInstM<'_>, pending_fields0: lean_obj::LArray<lean_types::lean::elab::struct_inst::PendingField>, assign_errors1: lean_obj::LArray<lean_types::lean::message::MessageData>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields_handleStuck"(pending_fields0, assign_errors1, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkSourcesWithSyntax`
+    #[slot]
     pub fn mk_sources_with_syntax(sources0: &lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_types::init::prelude::Syntax = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkSourcesWithSyntax";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources`
+    #[slot]
     pub fn expand_non_atomic_explicit_sources(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources"(stx0, m..6);
     /// `Lean.Elab.Term.StructInst.FieldLHS.parentFieldName.elim`
+    #[slot]
     pub fn parent_field_name_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::struct_inst::FieldLHS, parent_field_name3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Term_StructInst_FieldLHS_parentFieldName_elim"(_, t1, _, parent_field_name3);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldLHS.toSyntax`
+    #[slot]
     pub fn field_lhs_to_syntax(first0: bool, a1: lean_types::lean::elab::struct_inst::FieldLHS) -> lean_types::init::prelude::Syntax = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_FieldLHS_toSyntax";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.parentProjInfo?`
+    #[slot]
     pub fn parent_proj_info_q(m: &mut lean_types::monad::StructInstM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f"(e0, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.isFieldNotSolved?`
+    #[slot]
     pub fn is_field_not_solved_q(m: &mut lean_types::monad::StructInstM<'_>, field_name0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_isFieldNotSolved_x3f"(field_name0, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkCtorHeader`
+    #[slot]
     pub fn mk_ctor_header(m: &mut lean_types::monad::TermM<'_>, ctor_val0: lean_types::lean::declaration::ConstructorVal, structure_type_q1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::elab::struct_inst::CtorHeaderResult, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkCtorHeader"(ctor_val0, structure_type_q1, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstExpectedType._regBuiltin.Lean.Elab.Term.StructInst.expandStructInstExpectedType.docString_3`
+    #[slot]
     pub fn expand_struct_inst_expected_type_doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstExpectedType___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstExpectedType_docString__3";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceFieldProjs`
+    #[slot]
     pub fn reduce_field_projs(m: &mut lean_types::monad::StructInstM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceFieldProjs"(e0, m..8);
     /// `Lean.Elab.Term.StructInst.FieldLHS.fieldName.elim`
+    #[slot]
     pub fn field_name_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::struct_inst::FieldLHS, field_name3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Term_StructInst_FieldLHS_fieldName_elim"(_, t1, _, field_name3);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructSources`
+    #[slot]
     pub fn get_struct_sources(m: &mut lean_types::monad::TermM<'_>, struct_stx0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::elab::struct_inst::SourcesView, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructSources"(struct_stx0, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedField.forRefsM`
+    #[slot]
     pub fn for_refs_m<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, field2: lean_types::lean::elab::struct_inst::ExpandedField, f3: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedField_forRefsM"(_, inst1, field2, f3);
     /// `Lean.Elab.Term.StructInst.FieldLHS.modifyOp.elim`
+    #[slot]
     pub fn modify_op_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::struct_inst::FieldLHS, modify_op3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Term_StructInst_FieldLHS_modifyOp_elim"(_, t1, _, modify_op3);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInstView`
+    #[slot]
     pub fn elab_struct_inst_view(m: &mut lean_types::monad::TermM<'_>, s0: lean_types::lean::elab::struct_inst::StructInstView, struct_name1: lean_types::init::prelude::Name, struct_type_q2: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView"(s0, struct_name1, struct_type_q2, m..6);
     /// `Lean.Elab.Term.StructInst.elabStructInst`
+    #[slot]
     pub fn elab_struct_inst(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_StructInst_elabStructInst"(a0, a1, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.val!`
+    #[slot]
     pub fn val_bang(pending_field0: &lean_types::lean::elab::struct_inst::PendingField) -> lean_types::lean::expr::Expr = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_PendingField_val_x21";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName`
+    #[slot]
     pub fn get_struct_name(m: &mut lean_types::monad::TermM<'_>, expected_type_q0: lean_types::Option<lean_types::lean::expr::Expr>, source_view1: &lean_types::lean::elab::struct_inst::SourcesView) -> core::result::Result<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName"(expected_type_q0, source_view1, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processField`
+    #[slot]
     pub fn process_field<T0: lean_obj::Value>(m: &mut lean_types::monad::StructInstM<'_>, r_loop1: lean_obj::Obj, field2: lean_types::lean::elab::struct_inst::ExpandedField, field_type3: lean_types::lean::expr::Expr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField"(_, r_loop1, field2, field_type3, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields`
+    #[slot]
     pub fn synth_opt_param_fields(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields"(m..8);
     /// `Lean.Elab.Term.StructInst.elabStructInstDefault`
+    #[slot]
     pub fn elab_struct_inst_default(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_StructInst_elabStructInstDefault"(a0, a1, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addSourceFields`
+    #[slot]
     pub fn add_source_fields(m: &mut lean_types::monad::MetaM<'_>, struct_name0: lean_types::init::prelude::Name, sources1: &lean_obj::LArray<lean_types::lean::elab::struct_inst::ExplicitSourceView>, fields2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addSourceFields"(struct_name0, sources1, fields2, m..4);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.throwUnknownExpectedType`
+    #[slot]
     pub fn throw_unknown_expected_type(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnknownExpectedType"(m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructView`
+    #[slot]
     pub fn mk_struct_view(stx0: lean_types::init::prelude::Syntax, sources1: lean_types::lean::elab::struct_inst::SourcesView, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::lean::elab::struct_inst::StructInstView> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructView";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.loop`
+    #[slot]
     pub fn r_loop(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_loop"(m..8);
     /// `Lean.Elab.Term.StructInst.FieldLHS.fieldIndex.elim`
+    #[slot]
     pub fn field_index_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::struct_inst::FieldLHS, field_index3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Term_StructInst_FieldLHS_fieldIndex_elim"(_, t1, _, field_index3);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.go`
+    #[slot]
     pub fn go(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::Syntax, sources1: lean_types::List<lean_types::init::prelude::Syntax>, sources_new2: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_go"(stx0, sources1, sources_new2, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.nested.elim`
+    #[slot]
     pub fn nested_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::struct_inst::ExpandedFieldVal, nested3: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_nested_elim"(_, t1, _, nested3);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructField`
+    #[slot]
     pub fn elab_struct_field(m: &mut lean_types::monad::StructInstM<'_>, field_name0: lean_types::init::prelude::Name, stx1: lean_types::init::prelude::TSyntax, field_type2: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructField"(field_name0, stx1, field_type2, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.useSource`
+    #[slot]
     pub fn use_source(m: &mut lean_types::monad::TermM<'_>, expected_type_q0: lean_types::Option<lean_types::lean::expr::Expr>, source_view1: &lean_types::lean::elab::struct_inst::SourcesView, a2: lean_obj::Obj) -> core::result::Result<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource"(expected_type_q0, source_view1, a2, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.registerFieldMVarError`
+    #[slot]
     pub fn register_field_m_var_error(m: &mut lean_types::monad::StructInstM<'_>, e0: &lean_types::lean::expr::Expr, r_ref1: lean_types::init::prelude::Syntax, field_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_registerFieldMVarError"(e0, r_ref1, field_name2, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldView.toSyntax`
+    #[slot]
     pub fn field_view_to_syntax(a0: lean_types::lean::elab::struct_inst::FieldView) -> lean_types::init::prelude::TSyntax = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_FieldView_toSyntax";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.ctorElim`
+    #[slot]
     pub fn expanded_field_val_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::elab::struct_inst::ExpandedFieldVal, k4: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstField`
+    #[slot]
     pub fn expand_struct_inst_field(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::Syntax>> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstField";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.saveState`
+    #[slot]
     pub fn save_state(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_types::lean::elab::struct_inst::SavedState, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_saveState"(m..8);
     /// `Lean.Elab.Term.StructInst.FieldLHS.ctorElim`
+    #[slot]
     pub fn field_lhs_ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::elab::struct_inst::FieldLHS, k4: lean_obj::Obj) -> T0 = "l_Lean_Elab_Term_StructInst_FieldLHS_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.withViewRef`
+    #[slot]
     pub fn with_view_ref<T0: lean_obj::Value>(m: &mut lean_types::monad::StructInstM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_withViewRef"(_, x1, m..8);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedField.isNested`
+    #[slot]
     pub fn is_nested(f0: &lean_types::lean::elab::struct_inst::ExpandedField) -> bool = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedField_isNested";
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.isModifyOp?`
+    #[slot]
     pub fn is_modify_op_q(m: &mut lean_types::monad::TermM<'_>, stx0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_isModifyOp_x3f"(stx0, m..6);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.proj.elim`
+    #[slot]
     pub fn proj_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::struct_inst::ExpandedFieldVal, proj3: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_proj_elim"(_, t1, _, proj3);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.zetaDeltaImplDetailsInProps`
+    #[slot]
     pub fn zeta_delta_impl_details_in_props(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_zetaDeltaImplDetailsInProps"(e0, m..4);
 }
 lean_obj::global! {

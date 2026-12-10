@@ -19,6 +19,7 @@ pub mod open;
 pub mod parse_imports_fast;
 pub mod pre_definition;
 pub mod rec_app_syntax;
+pub mod struct_inst;
 pub mod synthetic_m_vars;
 pub mod tactic;
 pub mod term;
