@@ -10,3 +10,6 @@ Lean.Elab.WF.GuessLex.explainFailure = elab::pre_definition::wf::guess_lex::entr
 Lean.Elab.TerminationMeasure.structuralArg = elab::pre_definition::termination_measure::entry_structural_arg
 Lean.Elab.WF.GuessLex.RecCallCache.prettyEntry = elab::pre_definition::wf::guess_lex::entry_pretty_entry
 Lean.Elab.WF.GuessLex.RecCallCache.eval = elab::pre_definition::wf::guess_lex::entry_rec_call_cache_eval
+# Batch Q (kernel-perf): WF.Fix's local-context ids.
+_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.getLCtxId = elab::pre_definition::wf::fix::entry_get_lctx_id
+_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.LCtxId.isValid = elab::pre_definition::wf::fix::entry_lctx_id_is_valid
