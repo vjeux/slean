@@ -948,3 +948,6 @@ _private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDe
 _private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.symByContradiction = bv_decide::normalize::collect_hyps::entry_sym_by_contradiction
 _private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.setupGrindTarget = bv_decide::normalize::collect_hyps::entry_setup_grind_target
 _private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.setupTarget = bv_decide::normalize::collect_hyps::entry_setup_target
+# pending (bv batch 2): Lean.Meta.Tactic.BVDecide.ReifyM.run = bv_decide::reflect::basic::entry_reify_m_run
+# pending (bv batch 2): Lean.Meta.Tactic.BVDecide.LemmaM.run = bv_decide::reflect::basic::entry_lemma_m_run
+# pending (bv batch 2): Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr = bv_decide::reflect::basic::entry_atoms_assignment_expr

@@ -74,14 +74,14 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
                     .inner_mut(),
                 lean_obj::LString::new("bv_decide"),
             )?;
-            // `SatAtBVLogical.of hyp`, a pap of its (exported) code as the compiled `reflectBV` builds it.
-            let x = sat_of_pap(hyp.clone().into_obj());
-            let p = lean_calls::lean::meta::tactic::bv_decide::reflect::basic::lemma_m_run::<
-                lean_types::Option<SatAtBVLogical>,
-            >(m, x.into_obj(), empty_lemma_state())?;
-            match p.fst().get() {
+            let h = hyp.clone();
+            let (reflected, lemmas) =
+                crate::bv_decide::reflect::basic::lemma_m_run(m, empty_lemma_state(), |d| {
+                    lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::of(d, h)
+                })?;
+            match reflected.get() {
                 Some(reflected) => {
-                    sats.extend(p.snd().iter().cloned());
+                    sats.extend(lemmas.iter().cloned());
                     sats.push(reflected.clone());
                 }
                 None => unused = unused.insert(hyp),
@@ -110,9 +110,4 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
 /// `reflectBV g`.
 pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> {
     reflect_bv(m, &g)
-}
-
-lean_obj::import! {
-    /// `SatAtBVLogical.of h` as a `LemmaM` action.
-    pap fn sat_of_pap(h: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_of___boxed" / 14;
 }

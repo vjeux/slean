@@ -6,7 +6,7 @@
 //! `ReifyM.run`, `atomsAssignmentExpr` (an `RArray.toExpr` closure), the `evalsAtAtoms` caches
 //! (they run stored `ReifyM` closures) and the proof combinators stay Lean's.
 
-use lean_obj::{LArray, Nat};
+use lean_obj::{LArray, Nat, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -446,4 +446,152 @@ pub fn entry_lemma_reset_lemmas(m: &mut LemmaM<'_>) -> Res<()> {
 /// `LemmaM.getLemmas`.
 pub fn entry_lemma_get_lemmas(m: &mut LemmaM<'_>) -> Res<LArray<SatAtBVLogical>> {
     Ok(lemma_get_lemmas(m))
+}
+
+// ----- Running `ReifyM` and `LemmaM`, and the atoms' assignment
+
+crate::name! {
+    PACKED_BIT_VEC = "Std.Tactic.BVDecide.BVExpr.PackedBitVec",
+    PACKED_BIT_VEC_MK = "Std.Tactic.BVDecide.BVExpr.PackedBitVec.mk",
+}
+
+/// `({} : State)`: no atoms, no caches and an empty theory state.
+fn empty_state() -> lean_types::lean::meta::tactic::bv_decide::reflect::basic::State {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
+        FunState, FunStateApi, State, StateApi, TheoryState, TheoryStateApi,
+    };
+    State::mk(
+        HashMapExt::empty(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        HashMapExt::empty(),
+        TheoryState::mk(FunState::mk(LArray::new(), LArray::new(), LArray::new())),
+    )
+}
+
+/// `ReifyM.run x hypotheses cfg`: `x` over the hypotheses (their types shared) and the
+/// configuration, from the empty state.
+pub fn reify_m_run<R>(
+    g: &mut lean_types::monad::GrindM<'_>,
+    hypotheses: &LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+    cfg: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
+    x: impl FnOnce(&mut ReifyM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_obj::monad::{Layer, MonadHandle};
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi;
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{Context, ContextApi};
+    let mut hyps = Vec::with_capacity(hypotheses.len());
+    for hyp in hypotheses.iter() {
+        let ty = crate::sym_m::share_common(g.inner_mut().inner_mut(), hyp.r#type().clone())?;
+        hyps.push(hyp.clone().with_type(ty));
+    }
+    let ctx = Context::mk(LArray::from_vec(hyps), cfg);
+    let (r, _) = Layer::run(&ctx, empty_state(), g.reborrow(), |l| x(&mut l.reborrow()));
+    r
+}
+
+/// `LemmaM.run x state`: `x` from `state`, and the lemmas it recorded.
+pub fn lemma_m_run<R>(
+    m: &mut ReifyM<'_>,
+    state: lean_types::lean::meta::tactic::bv_decide::reflect::basic::LemmaState,
+    x: impl FnOnce(&mut lean_types::monad::LemmaM<'_>) -> Res<R>,
+) -> Res<(
+    R,
+    LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical>,
+)> {
+    use lean_obj::monad::{MonadHandle, StateLayer};
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::LemmaStateApi;
+    let (r, st) = StateLayer::run(state, m.reborrow(), |l| x(&mut l.reborrow()));
+    r.map(|v| (v, st.lemmas().clone()))
+}
+
+/// `atomsAssignmentExpr`: the atoms as an `RArray` of `PackedBitVec`s, cached until the next
+/// atom.
+pub fn atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::StateApi;
+    if let Some(c) = m.with_state(|s| s.atoms_assignment_expr_cache().get().cloned()) {
+        return Ok(c);
+    }
+    update_atoms_assignment(m)
+}
+
+/// `atomsAssignmentExpr.updateAtomsAssignment`.
+fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::StateApi;
+    let atoms: Vec<lean_types::Prod<Nat, Expr>> = atoms(m)
+        .into_iter()
+        .map(|(w, e)| lean_types::Prod::new(w, e))
+        .collect();
+    if atoms.is_empty() {
+        return slean_meta::imports::throw_error_meta(
+            m.inner_mut().inner_mut().inner_mut().inner_mut(),
+            slean_core::rt::message::of_str(
+                "updateAtomsAssignment should only be called when there is an atom",
+            ),
+        );
+    }
+    let ras = lean_calls::lean::data::r_array::of_array(LArray::from_vec(atoms));
+    let packed_type = c(PACKED_BIT_VEC.get());
+    // `fun (width, expr) => mkApp2 (mkConst ``BVExpr.PackedBitVec.mk) (toExpr width) expr`
+    let pack = lean_obj::closure::Closure::from_fn(1, |args| {
+        let p = lean_types::Prod::<Nat, Expr>::from_obj(args[0].clone());
+        app(
+            c(PACKED_BIT_VEC_MK.get()),
+            &[
+                &lean_calls::lean::expr::mk_nat_lit(p.fst().clone()),
+                p.snd(),
+            ],
+        )
+        .into_obj()
+    });
+    let e = lean_calls::lean::data::r_array::to_expr(
+        m.inner_mut().inner_mut().inner_mut().inner_mut(),
+        packed_type,
+        pack.into_obj(),
+        ras,
+    )?;
+    let e = crate::sym_m::share_common(m.inner_mut().inner_mut().inner_mut(), e)?;
+    let cached = lean_types::Option::some(e.clone());
+    m.state()
+        .update(|s| s.with_atoms_assignment_expr_cache(cached));
+    Ok(e)
+}
+
+/// `ReifyM.run x hypotheses cfg`.
+pub fn entry_reify_m_run(
+    g: &mut lean_types::monad::GrindM<'_>,
+    x: lean_obj::Obj,
+    hypotheses: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+    cfg: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
+) -> Res<lean_obj::Obj> {
+    reify_m_run(g, &hypotheses, cfg, |m| {
+        lean_obj::closure::Closure::from_obj(x)
+            .call(m, Vec::new())
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `LemmaM.run x state`.
+pub fn entry_lemma_m_run(
+    m: &mut ReifyM<'_>,
+    x: lean_obj::Obj,
+    state: lean_types::lean::meta::tactic::bv_decide::reflect::basic::LemmaState,
+) -> Res<
+    lean_types::Prod<
+        lean_obj::Obj,
+        LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical>,
+    >,
+> {
+    let (r, lemmas) = lemma_m_run(m, state, |l| {
+        lean_obj::closure::Closure::from_obj(x)
+            .call(l, Vec::new())
+            .map_err(Exception::from_obj)
+    })?;
+    Ok(lean_types::Prod::new(r, lemmas))
+}
+
+/// `atomsAssignmentExpr`.
+pub fn entry_atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
+    atoms_assignment_expr(m)
 }

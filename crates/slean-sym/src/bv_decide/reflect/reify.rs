@@ -232,7 +232,7 @@ fn run_sat(m: &mut ReifyM<'_>, clo: &Obj) -> Res<Expr> {
 
 /// `ReifyM.atomsAssignmentExpr` (compiled).
 fn atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
-    lean_calls::lean::meta::tactic::bv_decide::reflect::basic::atoms_assignment_expr(m)
+    crate::bv_decide::reflect::basic::atoms_assignment_expr(m)
 }
 
 /// The `evalsAtAtoms` cache shared by the three reified kinds (Reflect/Basic.lean).
