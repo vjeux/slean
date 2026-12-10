@@ -3386,6 +3386,16 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `respectTransparencyAtTypes` in `CoreM`: both option flags set.
+    pub fn respect_transparency_at_types_core(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+    ) -> MetaResult<bool> {
+        use lean_types::lean::core_m::ContextApi as _;
+        let f = m.ctx().option_flags();
+        Ok(f & super::FLAG_RESPECT_TRANSPARENCY_TYPES != 0
+            && f & super::FLAG_RESPECT_TRANSPARENCY != 0)
+    }
+
     pub fn mk_aux_mvar(
         m: &mut MetaM<'_>,
         lctx: LocalContext,
