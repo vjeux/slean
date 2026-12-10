@@ -1420,7 +1420,11 @@ pub fn standard_axioms() -> LArray<Name> {
 
 /// `Lake.Check.checkUsedAxioms exported`: the axioms the checked modules rest on reported, any
 /// beyond `standardAxioms` rejected.
-pub fn check_used_axioms(exported: Obj, _ctx: &Obj) -> Result<(), IoError> {
+pub fn check_used_axioms(
+    exported: lean_types::lean_export::parse::ExportedEnv,
+    _ctx: &Obj,
+) -> Result<(), IoError> {
+    let exported = lean_obj::Value::into_obj(exported);
     let used = used_axioms(exported);
     // `(axiom, user)` pairs.
     let pairs: Vec<(Name, Name)> = used
@@ -1464,7 +1468,7 @@ pub fn check_project(ctx: &Obj) -> Result<(), IoError> {
     safe_check_export(ctx, |export_path| {
         run_kernels(export_path.clone(), ctx)?;
         let exported = parse_export(&export_path)?;
-        check_used_axioms(exported, ctx)
+        check_used_axioms(lean_obj::Value::from_obj(exported), ctx)
     })
 }
 
