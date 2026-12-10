@@ -240,18 +240,23 @@ fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
     a.iter().any(|c| b.contains(c))
 }
 
-/// Reruns `run`, formats, and fails when the tree then differs from what it was.
-fn regenerate(root: &Path, run: &[&Generator]) -> Result<(), String> {
-    let root = root.to_path_buf();
-    let before = git(&root, &["status", "--porcelain", "--untracked-files=all"])?;
-    let sysroot = std::env::var_os("LEAN_SYSROOT")
+/// Lean v4.36.0's toolchain for the generators: `$LEAN_SYSROOT`, else elan's.
+pub fn lean_sysroot() -> Result<std::path::PathBuf, String> {
+    std::env::var_os("LEAN_SYSROOT")
         .map(std::path::PathBuf::from)
         .or_else(|| {
             std::env::var_os("HOME")
                 .map(|h| Path::new(&h).join(".elan/toolchains/leanprover--lean4---v4.36.0"))
         })
         .filter(|p| p.is_dir())
-        .ok_or("gen-check: set LEAN_SYSROOT to Lean v4.36.0's toolchain")?;
+        .ok_or_else(|| "gen-check: set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
+}
+
+/// Reruns `run`, formats, and fails when the tree then differs from what it was.
+fn regenerate(root: &Path, run: &[&Generator]) -> Result<(), String> {
+    let root = root.to_path_buf();
+    let before = git(&root, &["status", "--porcelain", "--untracked-files=all"])?;
+    let sysroot = lean_sysroot()?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     for g in run {
         if g.args.iter().any(|a| a == "--exports") && !root.join("target/slean/obj").is_dir() {

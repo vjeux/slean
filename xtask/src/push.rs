@@ -277,10 +277,13 @@ fn rebase(dir: &Path, remote: &str) -> Result<String, String> {
         args.extend(&files);
         git(dir, &args)?;
         let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
+        // The generators read Lean's toolchain from LEAN_SYSROOT (elan's when unset, as gen-check).
+        let sysroot = crate::gen_check::lean_sysroot()?;
         for g in &owners {
             let st = Command::new(&xtask)
                 .args(&g.args)
                 .current_dir(dir)
+                .env("LEAN_SYSROOT", &sysroot)
                 .status()
                 .map_err(|e| format!("{}: {e}", g.name))?;
             if !st.success() {
