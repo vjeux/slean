@@ -2319,6 +2319,121 @@ fn impossible_by(i: &lean_types::init::prelude::SourceInfo, tac: Syntax) -> Synt
     )
 }
 
+slean_sym::name! {
+    N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo",
+    N_TACTIC_CAT = "tactic",
+}
+
+/// `expandUserTactic tac goal`: runs a user `try?` tactic on `goal` (in a fresh `TermElabM`, state
+/// restored afterwards) and returns it followed by the "Try this" suggestions it recorded in the
+/// info trees (`TryThisInfo` nodes).
+fn expand_user_tactic(
+    m: &mut MetaM<'_>,
+    tac: &TSyntax,
+    goal: &lean_types::lean::expr::MVarId,
+) -> MetaResult<Vec<TSyntax>> {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::ProdApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CustomInfoApi as _, InfoStateApi as _, InfoView,
+    };
+    use lean_types::lean::meta::try_this::{
+        SuggestionApi as _, SuggestionTextView, TryThisInfo, TryThisInfoApi as _,
+    };
+    let (tac, goal) = (tac.clone(), goal.clone());
+    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+        (|| -> MetaResult<LArray<TSyntax>> {
+            let initial_state = lean_calls::lean::elab::term::term_elab_m::save_state(t)?;
+            let trees_of = |t: &mut lean_types::monad::TermM<'_>| {
+                t.inner().inner().get_state().info_state().trees().clone()
+            };
+            let initial_tree_size = PersistentArrayExt::size(&trees_of(t));
+            let r = (|| -> MetaResult<Vec<TSyntax>> {
+                let (tac, goal) = (tac.clone(), goal.clone());
+                let run = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+                    let tac = tac.clone();
+                    let k = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+                        lean_calls::lean::elab::tactic::basic::eval_tactic(t, raw(&tac).clone())
+                            .map_err(Value::into_obj)
+                    });
+                    lean_calls::lean::elab::tactic::basic::run(t, goal.clone(), k.into_obj())
+                        .map(|_| Obj::boxed(0))
+                        .map_err(Value::into_obj)
+                });
+                let _ = orig::with_save_info_context_at_expand_user_tactic(t, run.into_obj())?;
+                let trees = trees_of(t);
+                let env = slean_core::rt::core_m::CoreOps::env(t.inner().inner());
+                let mut acc: Vec<TSyntax> = Vec::new();
+                for i in initial_tree_size..PersistentArrayExt::size(&trees) {
+                    let tree = PersistentArrayExt::get(&trees, i).expect("in bounds").clone();
+                    let env = env.clone();
+                    let f = Closure::from_fn(3, move |args| {
+                        let mut acc = LArray::<TSyntax>::from_obj(args[2].clone());
+                        let info = lean_types::lean::elab::info_tree::types::Info::from_obj(args[1].clone());
+                        if let InfoView::OfCustomInfo { i } = info.view() {
+                            if let Some(v) = slean_linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get()) {
+                                let tti = TryThisInfo::from_obj(v);
+                                match tti.suggestion().suggestion().view() {
+                                    SuggestionTextView::Tsyntax { a1, .. } => {
+                                        acc = acc.push(TSyntax::from_obj(raw(a1).clone().into_obj()));
+                                    }
+                                    SuggestionTextView::String { a0 } => {
+                                        if let lean_types::init::prelude::ExceptView::Ok { a0: stx } =
+                                            lean_calls::lean::parser::extension::run_parser_category(
+                                                env.clone(),
+                                                N_TACTIC_CAT.get().clone(),
+                                                a0.clone(),
+                                                lean_obj::LString::new("<input>"),
+                                            )
+                                            .view()
+                                        {
+                                            acc = acc.push(TSyntax::from_obj(stx.clone().into_obj()));
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                        acc.into_obj()
+                    });
+                    let out = slean_elab::info_tree::util::fold_info(
+                        f.into_obj(),
+                        LArray::from_vec(std::mem::take(&mut acc)).into_obj(),
+                        tree,
+                    );
+                    acc = LArray::<TSyntax>::from_obj(out).iter().cloned().collect();
+                }
+                Ok(acc)
+            })();
+            let result = match r {
+                Ok(v) => v,
+                Err(e) if lean_obj::except::LeanException::is_interrupt(&e) => return Err(e),
+                Err(_) => Vec::new(),
+            };
+            lean_calls::lean::elab::term::term_elab_m::restore(t, initial_state, false)?;
+            let mut out = vec![tac.clone()];
+            out.extend(result);
+            Ok(LArray::from_vec(out))
+        })()
+        .map(Value::into_obj)
+        .map_err(Value::into_obj)
+    });
+    let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let r: lean_types::Prod<LArray<TSyntax>, lean_types::lean::elab::term::term_elab_m::TermState> =
+        lean_calls::lean::elab::term::term_elab_m::run(
+            m,
+            body.into_obj(),
+            slean_meta::mk_iff::default_term_context(),
+            st,
+        )?;
+    Ok(r.fst().iter().cloned().collect())
+}
+
 /// `mkTryEvalSuggestStxUnsafe goal info`: the `try?` script: the built-in branches (simple
 /// tactics, `simp`, `grind`, `simp_all`, `impossible`, library suggestions, (function) induction,
 /// `intros` and `exact?`), then the `@[try_suggestion]` generators' tactics.
@@ -2364,7 +2479,7 @@ fn mk_try_eval_suggest_stx_unsafe(
             let suggestions = LArray::<TSyntax>::from_obj(suggestions);
             let mut acc = Vec::new();
             for user_tac in suggestions.iter() {
-                let expanded = orig::expand_user_tactic(m, user_tac.clone(), goal.clone())?;
+                let expanded = expand_user_tactic(m, &user_tac, &goal)?;
                 acc.extend(expanded.iter().cloned());
             }
             Ok(acc)
@@ -2792,6 +2907,14 @@ pub fn collect_try_core_suggestions(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn expand_user_tactic(
+        m: &mut MetaM<'_>,
+        tac: TSyntax,
+        goal: lean_types::lean::expr::MVarId,
+    ) -> MetaResult<LArray<TSyntax>> {
+        super::expand_user_tactic(m, &tac, &goal).map(LArray::from_vec)
+    }
     use lean_obj::Obj;
 
     pub fn mk_try_eval_suggest_stx_unsafe(
