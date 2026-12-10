@@ -80,6 +80,7 @@ pub mod prove_eq;
 pub mod refl_cmp;
 pub mod simp;
 pub mod simp_util;
+pub mod solver_actions;
 pub mod solver_ext;
 pub mod split;
 pub mod split_anchor;
