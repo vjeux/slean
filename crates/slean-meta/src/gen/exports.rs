@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6abfb224077de6ad
+//! ports.txt fingerprint: a9453a448127cef8
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6073,6 +6073,20 @@ lean_obj::export! {
     port "Lean.Meta.isHCongrReservedNameSuffix" = crate::congr_theorems::exports::is_hcongr_reserved_name_suffix {
         fn l_Lean_Meta_isHCongrReservedNameSuffix(x0: lean_obj::LString) -> bool;
         boxed l_Lean_Meta_isHCongrReservedNameSuffix___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_diagnostics_pending;
+    port "Lean.Meta.collectAboveThreshold" = crate::diagnostics::exports::collect_above_threshold_e {
+        fn l_Lean_Meta_collectAboveThreshold(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: &lean_obj::Obj, x4: lean_obj::Nat, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::Nat>>;
+        boxed l_Lean_Meta_collectAboveThreshold___boxed;
+        red_arg l_Lean_Meta_collectAboveThreshold___redArg(x3 borrowed, x4, x5, x6) boxed l_Lean_Meta_collectAboveThreshold___redArg___boxed;
+    }
+    port "Lean.Meta.subCounters" = crate::diagnostics::exports::sub_counters {
+        fn l_Lean_Meta_subCounters(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: &lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_subCounters___boxed;
+        red_arg l_Lean_Meta_subCounters___redArg(x1, x2, x3 borrowed, x4) boxed l_Lean_Meta_subCounters___redArg___boxed;
     }
 }
 

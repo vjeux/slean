@@ -308,6 +308,79 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `collectAboveThreshold counters threshold p lt`: the entries above the threshold that `p`
+    /// keeps, by decreasing count, ties ordered by `lt` (a total order, so the result does not
+    /// depend on the sort).
+    pub fn collect_above_threshold_e(
+        _beq: &lean_types::init::prelude::BEq<lean_obj::Obj>,
+        _hashable: &lean_types::init::prelude::Hashable<lean_obj::Obj>,
+        counters: &lean_obj::Obj,
+        threshold: lean_obj::Nat,
+        p: lean_obj::Obj,
+        lt: lean_obj::Obj,
+    ) -> lean_obj::LArray<lean_types::Prod<lean_obj::Obj, Nat>> {
+        use lean_obj::Value as _;
+        use lean_obj::closure::Closure;
+        let p = Closure::from_obj(p);
+        let lt = Closure::from_obj(lt);
+        let mut r: Vec<(lean_obj::Obj, Nat)> =
+            lean_containers::phash_map::raw::foldl(counters, Vec::new(), |mut acc, k, v| {
+                let c = Nat::cast_ref(v);
+                if *c > threshold && p.apply(vec![k.clone()]).unbox() == Some(1) {
+                    acc.push((k.clone(), c.clone()));
+                }
+                acc
+            });
+        r.sort_by(|(d1, c1), (d2, c2)| {
+            let before = if c1 == c2 {
+                lt.apply(vec![d1.clone(), d2.clone()]).unbox() == Some(1)
+            } else {
+                c1 > c2
+            };
+            let after = if c1 == c2 {
+                lt.apply(vec![d2.clone(), d1.clone()]).unbox() == Some(1)
+            } else {
+                c2 > c1
+            };
+            if before {
+                std::cmp::Ordering::Less
+            } else if after {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        });
+        r.into_iter()
+            .map(|(k, c)| lean_types::Prod::new(k, c))
+            .collect()
+    }
+    /// `subCounters newCounters oldCounters`: each new count minus the old one (Nat subtraction),
+    /// or as is when the key is new, inserted in `newCounters`' order.
+    pub fn sub_counters(
+        beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
+        hashable: lean_types::init::prelude::Hashable<lean_obj::Obj>,
+        new_counters: &lean_obj::Obj,
+        old_counters: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        use lean_obj::Value as _;
+        let (beq, hashable) = (beq.into_obj(), hashable.into_obj());
+        let ops = lean_containers::key::Instances {
+            beq: &beq,
+            hash: &hashable,
+        };
+        let empty = lean_containers::phash_map::raw::mk_empty_entries();
+        lean_containers::phash_map::raw::foldl(new_counters, empty, |acc, a, c_new| {
+            let h = lean_containers::key::KeyOps::hash(&ops, a);
+            let c_new = Nat::cast_ref(c_new);
+            let v = match lean_containers::phash_map::raw::find_entry_aux(&ops, &old_counters, h, a)
+            {
+                Some((_, c_old)) => c_new.sub(Nat::cast_ref(c_old)),
+                None => c_new.clone(),
+            };
+            lean_containers::phash_map::raw::insert_aux(&ops, acc, h, 1, a.clone(), v.into_obj())
+        })
+    }
     use super::*;
 
     pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
