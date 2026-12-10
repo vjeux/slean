@@ -246,6 +246,7 @@ Lean.Elab.Tactic.Simp
 Lean.Elab.Tactic.Conv.Cbv
 Lean.Elab.Calc
 Lean.Elab.Tactic.SimpTrace
+Lean.Elab.Tactic.Rwa
 Lean.Elab.Tactic.Simpa
 Lean.Meta.Hint
 Lean.Elab.PreDefinition.WF.Eqns
