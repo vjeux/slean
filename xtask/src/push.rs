@@ -183,6 +183,17 @@ pub(crate) fn note_retry(trigger: &str) {
     }
 }
 
+/// The main commit the push last rebased onto, which its checks compare with (`pre-push --base`):
+/// a later fetch of origin/main must not fail them (Dec 10: the check after a drift commit failed
+/// with "HEAD does not contain origin/main").
+static CHECK_BASE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+fn set_check_base(base: &str) {
+    if let Ok(mut b) = CHECK_BASE.lock() {
+        *b = base.to_string();
+    }
+}
+
 /// The retries noted so far (and clears them).
 pub(crate) fn take_retries() -> Vec<String> {
     RETRIES
@@ -589,6 +600,7 @@ pub fn push_until_landed(
 ) -> Result<String, String> {
     // The full checks, outside the lock.
     let mut checked_on = rebase(dir, remote)?;
+    set_check_base(&checked_on);
     if let Err(e) = check(None) {
         // spec 004 FR13: a pre-push that fails only because generated files drifted from the
         // commit once regenerated on the newest main (another owner's ports.txt moved a generated
@@ -711,6 +723,7 @@ pub fn push_until_landed(
             .1
             .trim()
             .to_string();
+        set_check_base(&base);
         if !pending.is_empty() {
             eprintln!(
                 "push: generated files conflicted with main ({}): releasing the push lock to regenerate them",
@@ -1045,6 +1058,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // rules) must be the tree's, not this binary's. The first attempt runs the whole
         // pre-push; a retry after a clean rebase only what the incoming commits can affect.
         let mut a = vec!["xtask", "pre-push", "--no-fetch"];
+        let base = CHECK_BASE.lock().map(|b| b.clone()).unwrap_or_default();
+        if !base.is_empty() {
+            a.push("--base");
+            a.push(&base);
+        }
         match incoming {
             None if tests => a.push("--tests"),
             None => {}
