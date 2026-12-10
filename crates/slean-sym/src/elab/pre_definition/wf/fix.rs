@@ -59,7 +59,7 @@ fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
 }
 
 /// `getLCtxId`: the last declaration of the local context.
-fn get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
+pub fn get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
     let lctx = m.lctx().clone();
     if lean_calls::lean::local_context::is_empty(&lctx) {
         return throw(m, of_str("unexpected empty local context"));
@@ -623,3 +623,19 @@ pub fn entry_is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> Res<lean_types::Op
 #[allow(dead_code)]
 fn _uses(_: Obj) {}
 use lean_obj::Obj;
+
+/// `LCtxId.isValid lctxid`: whether the declaration is still in the local context.
+pub fn lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> bool {
+    let lctx = m.lctx().clone();
+    lean_calls::lean::local_context::contains(&lctx, id)
+}
+
+/// `getLCtxId`.
+pub fn entry_get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
+    get_lctx_id(m)
+}
+
+/// `LCtxId.isValid lctxid`.
+pub fn entry_lctx_id_is_valid(m: &mut MetaM<'_>, id: FVarId) -> Res<bool> {
+    Ok(lctx_id_is_valid(m, &id))
+}
