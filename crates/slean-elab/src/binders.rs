@@ -1282,3 +1282,127 @@ pub fn mk_let_config(
     }
     Ok(config)
 }
+
+/// `checkMatchAltPatternCounts matchAlts numDiscrs expectedType` (private in Lean): errors for
+/// match alternatives with more patterns than the expected type has arrows, or with inconsistent
+/// pattern counts.
+pub fn check_match_alt_pattern_counts(
+    m: &mut lean_types::monad::MetaM<'_>,
+    match_alts: &lean_types::init::prelude::Syntax,
+    num_discrs: lean_obj::Nat,
+    expected_type: lean_types::lean::expr::Expr,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_calls::lean::message::{
+        indent_d, indent_expr, join_sep, of_syntax, string_to_message_data,
+    };
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::match_alt_view::MatchAltViewApi as _;
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
+    let sep_pats = |pats: &lean_obj::LArray<lean_types::init::prelude::Syntax>| {
+        join_sep(
+            lean_types::List::from_vec(pats.iter().map(|p| of_syntax(p.clone())).collect()),
+            text(", "),
+        )
+    };
+    let num_patterns = |n: u64| {
+        text(&format!(
+            "{n} {}",
+            if n == 1 { "pattern" } else { "patterns" }
+        ))
+    };
+    let nat = |n: u64| text(&n.to_string());
+    let cat = |parts: Vec<MessageData>| {
+        parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("nonempty")
+    };
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        2,
+        |_m, args| {
+            let xs = lean_obj::LArray::<Expr>::from_obj(args[0].clone());
+            let e = Expr::from_obj(args[1].clone());
+            let r: lean_types::Option<lean_obj::Nat> =
+                if lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn(&e)) {
+                    lean_types::Option::none()
+                } else {
+                    lean_types::Option::some(lean_obj::Nat::from_u64(xs.len() as u64))
+                };
+            Ok(r.into_obj())
+        },
+    );
+    let max_discrs_q = lean_types::Option::<lean_obj::Nat>::from_obj(
+        lean_calls::lean::elab::binders::forall_telescope_reducing_at_check_match_alt_pattern_counts(m, expected_type.clone(), k.into_obj(), false, false)?,
+    );
+    let kinds = lean_types::List::from_vec(vec![crate::options::name_of(&["term"])]);
+    let alts = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
+        match_alts,
+        &lean_obj::Nat::from_u64(0),
+    ));
+    let views: Vec<_> = alts
+        .iter()
+        .filter_map(|a| {
+            lean_calls::lean::elab::r#match::get_match_alt(&kinds, a.clone())
+                .get()
+                .cloned()
+        })
+        .collect();
+    let Some(first) = views.first() else {
+        return Ok(());
+    };
+    let n_discrs = num_discrs.to_u64().unwrap_or(u64::MAX);
+    if let Some(max) = max_discrs_q.get().and_then(|n| n.to_u64()) {
+        if n_discrs > max {
+            let msg = if max == 0 {
+                cat(vec![
+                    text("Cannot define a value of type"),
+                    indent_expr(expected_type),
+                    text("\nby pattern matching because it is not a function type"),
+                ])
+            } else {
+                cat(vec![
+                    text("Too many patterns in match alternative: At most "),
+                    num_patterns(max),
+                    text(" expected in a definition of type "),
+                    indent_expr(expected_type),
+                    text("\nbut found "),
+                    nat(n_discrs),
+                    text(":"),
+                    indent_d(sep_pats(first.patterns())),
+                ])
+            };
+            lean_calls::lean::elab::binders::throw_error_at_check_match_alt_pattern_counts(
+                m,
+                first.lhs(),
+                msg,
+            )?;
+            return Ok(());
+        }
+    }
+    for view in &views {
+        let num_pats = view.patterns().len() as u64;
+        if num_pats != n_discrs {
+            let msg = cat(vec![
+                text(
+                    "Inconsistent number of patterns in match alternatives: This alternative contains ",
+                ),
+                num_patterns(num_pats),
+                text(":"),
+                indent_d(sep_pats(view.patterns())),
+                text("\nbut a preceding alternative contains "),
+                nat(n_discrs),
+                text(":"),
+                indent_d(sep_pats(first.patterns())),
+            ]);
+            lean_calls::lean::elab::binders::throw_error_at_check_match_alt_pattern_counts(
+                m,
+                view.lhs(),
+                msg,
+            )?;
+            return Ok(());
+        }
+    }
+    Ok(())
+}
