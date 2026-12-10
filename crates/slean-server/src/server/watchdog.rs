@@ -3180,7 +3180,7 @@ pub fn init_and_run_watchdog(
         LOption::none()
     };
     let log_data = LogData::mk(log_cfg, log_chan);
-    lean_calls::lean::server::watchdog::run_message_logging_task(log_data.clone())?;
+    run_message_logging_task(log_data.clone())?;
     let ctx = ServerContext::mk(
         i,
         o,
@@ -3297,5 +3297,118 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
             _ => continue,
         }
     }
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    /// `Std.Channel.recv`
+    pub fn channel_recv<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, ch2: lean_types::lean_std::sync::channel::Channel<T0>) -> lean_types::Task<T0> = "l_Std_Channel_recv"(_, inst1, ch2);
+}
+
+/// `Option.get!` of `none`: its panic, then the default.
+fn option_get_panic<T: Value>(inhabited: &lean_types::init::prelude::Inhabited<T>) -> T {
+    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new("Init.Data.Option.BasicAux"),
+        &LString::new("Option.get!"),
+        Nat::small(22),
+        Nat::small(14),
+        &LString::new("value is none"),
+    );
+    lean_calls::init::prelude::panic_core::<T>(inhabited, msg)
+}
+
+/// `Lean.Server.Watchdog.runMessageLoggingTask logData` (IO): with logging on, a task writing
+/// every message of the log channel to the log file.
+pub fn run_message_logging_task(
+    log_data: lean_types::lean::server::watchdog::LogData,
+) -> Result<Obj, IoError> {
+    use lean_containers::hash_map::raw;
+    use lean_containers::key::Instances;
+    use lean_types::lean::server::watchdog::{LogMsg, LogMsgView};
+    let Some(ch) = log_data.chan_q().get().cloned() else {
+        return Ok(Obj::boxed(0));
+    };
+    let (log_data, ch) = (lean_obj::Shared::new(log_data), lean_obj::Shared::new(ch));
+    let act = Closure::from_fn(1, move |_| {
+        let r: Result<Obj, IoError> = (|| {
+            let (log_data, ch) = (log_data.get(), ch.get());
+            // `FS.Mode.append`.
+            let log_file = io_calls::mk(log_data.cfg().log_file(), 4)?;
+            let mut pending = raw::empty(lean_containers::hash_map::DEFAULT_CAPACITY);
+            let beq = lean_calls::lean::data::json_rpc::INST_B_EQ_REQUEST_ID
+                .get()
+                .clone()
+                .into_obj();
+            let hash = lean_calls::lean::data::json_rpc::INST_HASHABLE_REQUEST_ID
+                .get()
+                .clone()
+                .into_obj();
+            let ops = Instances {
+                beq: &beq,
+                hash: &hash,
+            };
+            loop {
+                let task = channel_recv(
+                    lean_calls::lean::server::watchdog::INST_INHABITED_LOG_MSG
+                        .get()
+                        .clone(),
+                    ch.clone(),
+                );
+                let msg: LogMsg = io_calls::io_wait(task);
+                let (direction, msg) = match msg.view() {
+                    LogMsgView::Deserialized { direction, msg } => (direction, msg.clone()),
+                    LogMsgView::Serialized { direction, msg } => {
+                        let parsed = parse_message(msg.clone()).ok();
+                        let msg = match parsed {
+                            Some(m) => m,
+                            None => {
+                                option_get_panic(&lean_types::init::prelude::Inhabited::from_obj(
+                                    lean_calls::lean::data::json_rpc::INST_INHABITED_MESSAGE
+                                        .get()
+                                        .clone()
+                                        .into_obj(),
+                                ))
+                            }
+                        };
+                        (direction, msg)
+                    }
+                    _ => unreachable!(),
+                };
+                let pending_map =
+                    lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(pending.clone());
+                lean_calls::lean::server::logging::write_log_entry(
+                    log_data.cfg(),
+                    &pending_map,
+                    &log_file,
+                    direction as u8,
+                    msg.clone(),
+                )?;
+                match msg.view() {
+                    lean_types::lean::data::json_rpc::MessageView::Request { id, .. } => {
+                        let method = match crate::server::logging::message_method_q(msg.clone()).get() {
+                            Some(m) => m.clone(),
+                            None => option_get_panic(&lean_types::init::prelude::Inhabited::from_obj(
+                                lean_calls::lean::server::logging::INST_INHABITED_MESSAGE_METHOD.get().clone().into_obj(),
+                            )),
+                        };
+                        pending = raw::insert(
+                            &ops,
+                            pending,
+                            id.clone().into_obj(),
+                            method.into_obj(),
+                            true,
+                        );
+                    }
+                    lean_types::lean::data::json_rpc::MessageView::Response { id, .. }
+                    | lean_types::lean::data::json_rpc::MessageView::ResponseError { id, .. } => {
+                        pending = raw::erase(&ops, pending, &id.clone().into_obj());
+                    }
+                    _ => {}
+                }
+            }
+        })();
+        lean_obj::closure::est_out(r.map_err(Value::into_obj))
+    });
+    let _ = crate::server::server_task::io_as_task(act.into_obj());
     Ok(Obj::boxed(0))
 }
