@@ -167,7 +167,9 @@ pub fn eval_paren(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
 }
 
 /// A grind `Action` from a Rust function of the goal and the two continuations, in `GrindM`.
-fn action(f: impl Fn(&mut GrindM<'_>, Goal, Obj, Obj) -> Res<ActionResult> + 'static) -> Closure {
+pub(crate) fn action(
+    f: impl Fn(&mut GrindM<'_>, Goal, Obj, Obj) -> Res<ActionResult> + 'static,
+) -> Closure {
     Closure::from_monadic_fn::<GrindFamily>(3, move |g, mut args| {
         let kp = args
             .pop()
@@ -890,4 +892,355 @@ pub fn show_state_at(
         )
         .map(drop),
     }
+}
+
+/// `evalFinish`: `finish items* only? [params,*]?`, the goal closed by `grind`'s search with
+/// the configuration items and parameters.
+pub fn eval_finish(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::elab::tactic::grind::basic::ContextApi;
+    crate::basic::with_main_context(t, move |t| {
+        // `(grind| finish $[$configItems]* $[only%$only]? $[[$params?,*]]?)`
+        let config_items = args(&arg(&stx, 1));
+        let only = num_args(&arg(&stx, 2)) != 0;
+        let opt = arg(&stx, 3);
+        // `params?.getD {}`, seen as `TSyntaxArray`: the elements at even positions.
+        let ps: Vec<Syntax> = if num_args(&opt) == 0 {
+            Vec::new()
+        } else {
+            args(&arg(&opt, 1)).iter().step_by(2).cloned().collect()
+        };
+        let ps = lean_obj::LArray::from_vec(ps).into_obj();
+        crate::config::with_config_items(t, config_items, move |t| {
+            let params = t.ctx().params().clone();
+            crate::param::with_params(t, params, &ps, only, |t| {
+                let goal = get_main_goal(t)?;
+                let r = lift_grind_m(t, move |g| {
+                    lean_calls::lean::meta::tactic::grind::solve::solve(g, goal)
+                })?;
+                match r.get().cloned() {
+                    Some(goal) => {
+                        let params = t.ctx().params().clone();
+                        let result = lift_grind_m(t, move |g| {
+                            lean_calls::lean::meta::tactic::grind::main::mk_result(
+                                g,
+                                &params,
+                                lean_types::Option::some(goal),
+                            )
+                        })?;
+                        let msg = lean_calls::lean::meta::tactic::grind::main::to_message_data(
+                            meta(t),
+                            result,
+                        )?;
+                        throw_error(t, m!("`finish` failed\n", msg))
+                    }
+                    None => replace_main_goal(t, List::nil()),
+                }
+            })
+        })
+    })
+}
+
+name! {
+    K_CASES = "Lean.Parser.Tactic.Grind.cases",
+    K_CASES_TRACE = "Lean.Parser.Tactic.Grind.casesTrace",
+    K_GRIND_REF = "Lean.Parser.Tactic.Grind.grind_ref_",
+    K_GRIND_REF_ORD = "Lean.Parser.Tactic.Grind.grind_ref__/__",
+    K_ANCHOR = "Lean.Parser.Tactic.anchor",
+    K_HEXNUM = "hexnum",
+    K_NUM = "num",
+    CAT_GRIND = "grind",
+}
+
+/// `split? c`: the action splitting on the ready candidate `c`, then introducing and asserting
+/// the new hypotheses (one generation up for several cases or a recursive split).
+pub fn split_q(
+    g: &mut GrindM<'_>,
+    c: lean_types::lean::meta::tactic::grind::types::SplitInfo,
+    goal: Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    use lean_types::lean::meta::tactic::grind::split::SplitStatusView;
+    let c2 = c.clone();
+    let (st, goal) = crate::basic::goal_m_run(g, goal, move |gm| {
+        lean_calls::lean::meta::tactic::grind::split::check_split_status(gm, c2)
+    })?;
+    let SplitStatusView::Ready {
+        num_cases, is_rec, ..
+    } = st.view()
+    else {
+        let e = lean_calls::lean::meta::tactic::grind::types::get_expr(&c);
+        return slean_tactic::meta::tactic::util::throw_error(
+            g.inner_mut().inner_mut().inner_mut(),
+            m!(
+                "`cases` tactic failed, case-split is not ready",
+                slean_core::rt::message::indent_expr(&e)
+            ),
+        );
+    };
+    let (num_cases, is_rec) = (num_cases.clone(), is_rec);
+    let generation = lean_calls::lean::meta::tactic::grind::types::goal_get_generation(
+        &goal,
+        &lean_calls::lean::meta::tactic::grind::types::get_expr(&c),
+    );
+    let gen_new = if num_cases > Nat::small(1) || is_rec {
+        generation.add(&Nat::small(1))
+    } else {
+        generation
+    };
+    // `Action.splitCore c numCases isRec (stopAtFirstFailure := false) (compress := false) >>
+    //   Action.intros genNew >> Action.assertAll` (`>>` associates to the right)
+    let split_core = action(move |g, goal, kna, kp| {
+        lean_calls::lean::meta::tactic::grind::split::split_core(
+            g,
+            c.clone(),
+            num_cases.clone(),
+            is_rec,
+            false,
+            false,
+            lean_types::Option::none(),
+            goal,
+            &kna,
+            kp,
+        )
+    });
+    let intros = action(move |g, goal, kna, kp| {
+        lean_calls::lean::meta::tactic::grind::intro::intros(g, gen_new.clone(), goal, kna, kp)
+    });
+    let assert_all = assert_all_action();
+    let rest = action(move |g, goal, kna, kp| {
+        lean_calls::lean::meta::tactic::grind::action::and_then(
+            g,
+            intros.clone().into_obj(),
+            assert_all.clone().into_obj(),
+            goal,
+            kna,
+            kp,
+        )
+    });
+    lean_calls::lean::meta::tactic::grind::action::and_then(
+        g,
+        split_core.into_obj(),
+        rest.into_obj(),
+        goal,
+        kna,
+        kp,
+    )
+}
+
+/// `evalCases`: `cases #anchor` or `cases #anchor/i`, the `i`-th ready candidate the anchor
+/// matches.
+pub fn eval_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::types::{GoalStateApi, SplitStateApi};
+    let r = arg(&stx, 1);
+    let anchor_node = arg(&r, 0);
+    let hex = arg(&anchor_node, 1);
+    let shape_ok = is_of_kind(&stx, K_CASES.get())
+        && is_of_kind(&anchor_node, K_ANCHOR.get())
+        && is_of_kind(&hex, K_HEXNUM.get());
+    let (anchor, ordinal) = if shape_ok && is_of_kind(&r, K_GRIND_REF.get()) {
+        (hex, Nat::small(1))
+    } else if shape_ok
+        && is_of_kind(&r, K_GRIND_REF_ORD.get())
+        && is_of_kind(&arg(&r, 2), K_NUM.get())
+    {
+        let i = arg(&r, 2);
+        let n = lean_calls::init::meta::defs::to_nat(&i);
+        if n == Nat::small(0) {
+            return crate::runtime::throw_error_at(
+                t,
+                &i,
+                m!("invalid anchor ordinal, it must be ≥ 1"),
+            );
+        }
+        (hex, n)
+    } else {
+        return throw_unsupported_syntax();
+    };
+    if drain_raw_facts(t)? {
+        return Ok(());
+    }
+    crate::basic::with_main_context(t, move |t| {
+        let anchor_t = lean_types::init::prelude::TSyntax::from_obj(anchor.clone().into_obj());
+        let anchor_ref = crate::anchor::elab_anchor_ref(crate::runtime::core(t), &anchor_t)?;
+        let ord = ordinal.clone();
+        let c = lift_goal_m(t, move |gm| {
+            let mut remaining = ord.clone();
+            let mut first = None;
+            let candidates = slean_grind::handles::get_goal(gm)
+                .to_goal_state()
+                .split()
+                .candidates()
+                .clone();
+            for c in candidates.iter() {
+                let a = lean_calls::lean::meta::tactic::grind::anchor::split_info_get_anchor(
+                    gm.inner_mut(),
+                    c,
+                )?;
+                if lean_calls::lean::meta::tactic::grind::anchor::matches(&anchor_ref, a) {
+                    if first.is_none() {
+                        first = Some(c.clone());
+                    }
+                    let st = lean_calls::lean::meta::tactic::grind::split::check_split_status(
+                        gm,
+                        c.clone(),
+                    )?;
+                    if matches!(
+                        st.view(),
+                        lean_types::lean::meta::tactic::grind::split::SplitStatusView::Ready { .. }
+                    ) {
+                        remaining = remaining.sub(&Nat::small(1));
+                        if remaining == Nat::small(0) {
+                            return Ok(Some(c.clone()));
+                        }
+                    }
+                }
+            }
+            Ok(if ord == Nat::small(1) { first } else { None })
+        })?;
+        let Some(c) = c else {
+            return throw_error(t, m!("`cases` tactic failed, invalid anchor"));
+        };
+        let goal = get_main_goal(t)?;
+        let c2 = c.clone();
+        crate::runtime::with_mvar_context(t, &goal.mvar_id().clone(), move |t| {
+            with_ref(t, &anchor, move |t| {
+                log_anchor(crate::runtime::term(t), &c2)
+            })
+        })?;
+        crate::basic::lift_action(
+            t,
+            &action(move |g, goal, kna, kp| split_q(g, c.clone(), goal, kna, kp)),
+        )
+    })
+}
+
+/// `mkCasesSuggestions candidates numDigits`: a `cases #anchor` suggestion per candidate, with
+/// an ordinal when an earlier candidate shares the displayed anchor prefix.
+pub fn mk_cases_suggestions(
+    m: &mut lean_types::monad::MetaM<'_>,
+    candidates: &lean_obj::LArray<
+        lean_types::lean::meta::tactic::grind::split::SplitCandidateWithAnchor,
+    >,
+    num_digits: &Nat,
+) -> Res<lean_obj::LArray<lean_types::lean::meta::try_this::Suggestion>> {
+    use lean_types::lean::meta::tactic::grind::split::SplitCandidateWithAnchorApi;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
+    };
+    use slean_core::rt::trace::TraceM;
+    // `(64 - 4*numDigits).toUInt64`
+    let shift: u64 = {
+        let four = num_digits
+            .to_small()
+            .map(|d| d.saturating_mul(4))
+            .unwrap_or(usize::MAX);
+        64usize.saturating_sub(four) as u64
+    };
+    let mut counts: std::collections::HashMap<u64, usize> = std::collections::HashMap::new();
+    let mut suggestions = Vec::new();
+    for cand in candidates.iter() {
+        let anchor = cand.anchor();
+        let anchor_stx = lean_calls::lean::meta::tactic::grind::anchor::mk_anchor_syntax(
+            m.inner_mut(),
+            num_digits,
+            anchor,
+        )?;
+        let anchor_stx = Syntax::from_obj(anchor_stx.into_obj());
+        // `anchor >>> shift` (UInt64 shifts are modulo 64)
+        let prefix = anchor >> (shift % 64);
+        let ordinal = counts.get(&prefix).copied().unwrap_or(0);
+        counts.insert(prefix, ordinal + 1);
+        let q = crate::quote::Quote::new(m.inner().ctx());
+        let tac = if ordinal == 0 {
+            // `(grind| cases $anchorStx:anchor)`
+            q.node(
+                K_CASES.get(),
+                vec![q.atom("cases"), q.node(K_GRIND_REF.get(), vec![anchor_stx])],
+            )
+        } else {
+            // `(grind| cases $anchorStx:anchor/$(quote (ordinal + 1)):num)`
+            let num = lean_calls::init::meta::defs::mk_num_lit(
+                lean_obj::LString::new(&(ordinal + 1).to_string()),
+                lean_types::init::prelude::SourceInfo::none(),
+            );
+            q.node(
+                K_CASES.get(),
+                vec![
+                    q.atom("cases"),
+                    q.node(
+                        K_GRIND_REF_ORD.get(),
+                        vec![anchor_stx, q.atom("/"), Syntax::from_obj(num.into_obj())],
+                    ),
+                ],
+            )
+        };
+        let msg = m.add_message_context(m!(
+            of_syntax(&tac),
+            " for",
+            slean_core::rt::message::indent_expr(cand.e())
+        ))?;
+        let tac = lean_types::init::prelude::TSyntax::from_obj(tac.into_obj());
+        suggestions.push(Suggestion::mk(
+            SuggestionText::tsyntax(CAT_GRIND.get().clone(), tac),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::some(msg),
+            lean_types::Option::none(),
+        ));
+    }
+    Ok(lean_obj::LArray::from_vec(suggestions))
+}
+
+/// `evalCasesTrace`: `cases? filter?`, a `cases` suggestion per split candidate the filter
+/// keeps.
+pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::split::SplitCandidateAnchorsApi;
+    if !is_of_kind(&stx, K_CASES_TRACE.get()) {
+        return throw_unsupported_syntax();
+    }
+    // `grindFilter := (colGt grind_filter)?`
+    let opt = arg(&arg(&stx, 1), 0);
+    let filter_q = if num_args(&opt) == 0 {
+        lean_types::Option::none()
+    } else {
+        lean_types::Option::some(lean_types::init::prelude::TSyntax::from_obj(
+            arg(&opt, 0).into_obj(),
+        ))
+    };
+    if drain_raw_facts(t)? {
+        return Ok(());
+    }
+    crate::basic::with_main_context(t, move |t| {
+        let filter = crate::filter::elab_filter(t, filter_q)?;
+        // `filter.eval`
+        let eval =
+            Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(1, move |gm, mut args| {
+                let e = lean_types::lean::expr::Expr::from_obj(args.remove(0));
+                lean_calls::lean::meta::tactic::grind::filter::eval(gm, filter.clone(), e)
+                    .map(|b| Obj::boxed(b as usize))
+                    .map_err(|e| e.into_obj())
+            });
+        let r = lift_goal_m(t, move |gm| {
+            lean_calls::lean::meta::tactic::grind::split::get_split_candidate_anchors(
+                gm,
+                eval.into_obj(),
+                lean_types::Option::none(),
+            )
+        })?;
+        let suggestions = mk_cases_suggestions(meta(t), r.candidates(), r.num_digits())?;
+        lean_calls::lean::meta::tactic::try_this::add_suggestions(
+            crate::runtime::core(t),
+            stx.clone(),
+            suggestions,
+            lean_types::Option::none(),
+            lean_obj::LString::new("Try these:"),
+            &lean_types::Option::none(),
+            lean_types::Option::none(),
+            4,
+            lean_calls::lean::message::NIL.get().clone(),
+        )
+        .map(drop)
+    })
 }
