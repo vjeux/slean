@@ -1110,19 +1110,33 @@ pub fn collect_unassigned_mvars(
     init: LArray<Expr>,
     except: Obj,
 ) -> TermResult<LArray<Expr>> {
-    use lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned;
-    use lean_calls::lean::expr::{eqv, mk_m_var};
     use lean_calls::lean::meta::collect_m_vars::get_m_vars;
-    use lean_types::lean::metavar_context::MetavarDeclApi;
     let mvar_ids = get_m_vars(m.inner_mut(), r#type)?;
     if mvar_ids.is_empty() {
         return Ok(init);
     }
+    let ids = lean_types::List::from_vec(mvar_ids.iter().cloned().collect());
+    collect_unassigned_mvars_go(m, except, ids, init.clone(), init)
+}
+
+/// `collectUnassignedMVars.go except mvarIds result visited` (private in Lean): a work list
+/// processed from the front; an unassigned metavariable whose type mentions unvisited ones is
+/// revisited after them.
+pub fn collect_unassigned_mvars_go(
+    m: &mut TermM<'_>,
+    except: Obj,
+    mvar_ids: lean_types::List<MVarId>,
+    result: LArray<Expr>,
+    visited: LArray<Expr>,
+) -> TermResult<LArray<Expr>> {
+    use lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned;
+    use lean_calls::lean::expr::{eqv, mk_m_var};
+    use lean_calls::lean::meta::collect_m_vars::get_m_vars;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
     let contains = |a: &LArray<Expr>, e: &Expr| a.iter().any(|x| eqv(x, e));
-    // `go`: a work list, processed from the front.
     let mut work: std::collections::VecDeque<MVarId> = mvar_ids.iter().cloned().collect();
-    let mut result = init.clone();
-    let mut visited = init;
+    let mut result = result;
+    let mut visited = visited;
     while let Some(mvar_id) = work.pop_front() {
         let e = mk_m_var(mvar_id.clone());
         visited = visited.push(e.clone());

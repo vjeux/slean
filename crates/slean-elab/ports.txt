@@ -1420,3 +1420,4 @@ Lean.Elab.Term.instToStringSyntheticMVarKind._lam_0 = term::term_elab_m::inst_to
 Lean.Elab.Term.instToStringLVal = term::term_elab_m::inst_to_string_lval
 Lean.Elab.Term.instToStringMVarErrorKind = term::term_elab_m::inst_to_string_mvar_error_kind
 Lean.Elab.Term.instToStringSyntheticMVarKind = term::term_elab_m::inst_to_string_synthetic_mvar_kind
+_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.collectUnassignedMVars.go = term::term_elab_m::collect_unassigned_mvars_go
