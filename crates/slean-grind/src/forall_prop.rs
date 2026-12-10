@@ -486,3 +486,349 @@ pub fn add_forall_simproc(
         lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, g("simpForall"), true)?;
     lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, g("simpExists"), true)
 }
+
+// ---------------------------------------------------------------------------------------------
+// The `simpForall` and `simpExists` simprocs.
+// ---------------------------------------------------------------------------------------------
+
+name! {
+    SP_TRUE = "True",
+    SP_FALSE = "False",
+    SP_TRUE_INTRO = "True.intro",
+    SP_OR = "Or",
+    SP_AND = "And",
+    SP_NONEMPTY = "Nonempty",
+    SP_TRUE_IMP_EQ = "Lean.Grind.true_imp_eq",
+    SP_FALSE_IMP_EQ = "Lean.Grind.false_imp_eq",
+    SP_IMPLIES_TRUE = "implies_true",
+    SP_IMP_FALSE_EQ = "Lean.Grind.imp_false_eq",
+    SP_IMP_SELF_EQ = "Lean.Grind.imp_self_eq",
+    SP_FORALL_TRUE = "Lean.Grind.forall_true",
+    SP_FORALL_FALSE = "forall_false",
+    SP_FORALL_FORALL_OR = "Lean.Grind.forall_forall_or",
+    SP_FORALL_OR_FORALL = "Lean.Grind.forall_or_forall",
+    SP_EXISTS_OR = "Lean.Grind.exists_or",
+    SP_EXISTS_AND_LEFT = "Lean.Grind.exists_and_left",
+    SP_EXISTS_AND_RIGHT = "Lean.Grind.exists_and_right",
+    SP_EXISTS_PROP = "Lean.Grind.exists_prop",
+    SP_EXISTS_CONST = "Lean.Grind.exists_const",
+    SP_A = "a",
+}
+
+type SStep = lean_types::lean::meta::tactic::simp::types::Step;
+
+fn sp_continue() -> SStep {
+    SStep::r#continue(LOption::none())
+}
+
+fn sp_done(expr: Expr, proof: Expr) -> SStep {
+    SStep::done(lean_types::lean::meta::tactic::simp::types::Result::mk(
+        expr,
+        LOption::some(proof),
+        true,
+    ))
+}
+
+fn sp_visit(expr: Expr, proof: Expr) -> SStep {
+    SStep::visit(lean_types::lean::meta::tactic::simp::types::Result::mk(
+        expr,
+        LOption::some(proof),
+        true,
+    ))
+}
+
+fn is_const_named(e: &Expr, n: &Name) -> bool {
+    let (h, a) = spine(e);
+    app_of(&h, &a, n, 0).is_some()
+}
+
+fn sp_or(a: Expr, b: Expr) -> Expr {
+    apps(c(SP_OR.get()), [a, b])
+}
+
+fn sp_and(a: Expr, b: Expr) -> Expr {
+    apps(c(SP_AND.get()), [a, b])
+}
+
+/// `isForallOrNot? e` (private): `∀ n : d, b` as `(n, d, b)`, `¬ p` as `(a, p, False)`.
+fn is_forall_or_not_q(e: &Expr) -> Option<(Name, Expr, Expr)> {
+    if let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        ..
+    } = e.view()
+    {
+        return Some((binder_name.clone(), binder_type.clone(), body.clone()));
+    }
+    if let ExprView::App { r#fn, arg } = e.view()
+        && matches!(r#fn.view(), ExprView::Const { decl_name, .. } if decl_name == NOT.get())
+    {
+        return Some((SP_A.get().clone(), arg.clone(), c(SP_FALSE.get())));
+    }
+    None
+}
+
+/// `simpForall` (simproc): the `True`/`False` implication rules, `forall_true`/`forall_false`,
+/// `forall_forall_or`/`forall_or_forall`, then `forallImpAnd?`.
+pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SStep> {
+    use slean_meta::basic::MetaOps;
+    let ExprView::ForallE {
+        binder_name: var_name,
+        binder_type: d,
+        body: b,
+        binder_info: info,
+    } = e.view()
+    else {
+        return Ok(sp_continue());
+    };
+    let (var_name, d, b, info) = (var_name.clone(), d.clone(), b.clone(), info.clone());
+    let mt = m.inner_mut().inner_mut();
+    if !has_loose_bvars(&b) {
+        if is_const_named(&d, SP_TRUE.get()) {
+            if is_prop(mt, b.clone())? {
+                return Ok(sp_done(b.clone(), Expr::app(c(SP_TRUE_IMP_EQ.get()), b)));
+            }
+        } else if is_const_named(&d, SP_FALSE.get()) {
+            if is_prop(mt, b.clone())? {
+                return Ok(sp_done(
+                    c(SP_TRUE.get()),
+                    Expr::app(c(SP_FALSE_IMP_EQ.get()), b),
+                ));
+            }
+        } else if is_const_named(&b, SP_TRUE.get()) {
+            let u = get_level(mt, d.clone())?;
+            let h = Expr::app(
+                Expr::r#const(SP_IMPLIES_TRUE.get().clone(), List::from_vec(vec![u])),
+                d,
+            );
+            return Ok(sp_done(c(SP_TRUE.get()), h));
+        } else if is_const_named(&b, SP_FALSE.get()) {
+            if is_prop(mt, d.clone())? {
+                return Ok(sp_visit(
+                    mk_not(d.clone()),
+                    Expr::app(c(SP_IMP_FALSE_EQ.get()), d),
+                ));
+            }
+        } else if is_prop(mt, d.clone())?
+            && lean_calls::lean::meta::basic::is_def_eq(mt, d.clone(), b.clone())?
+        {
+            return Ok(sp_done(
+                c(SP_TRUE.get()),
+                Expr::app(c(SP_IMP_SELF_EQ.get()), d),
+            ));
+        }
+    } else if is_const_named(&d, SP_TRUE.get()) {
+        let p_true = instantiate1(&b, &c(SP_TRUE_INTRO.get()));
+        if is_prop(mt, p_true.clone())? {
+            let p = Expr::lam(var_name.clone(), d.clone(), b.clone(), info.clone());
+            return Ok(sp_done(p_true, Expr::app(c(SP_FORALL_TRUE.get()), p)));
+        }
+    } else if is_const_named(&d, SP_FALSE.get()) {
+        let p = Expr::lam(var_name.clone(), d.clone(), b.clone(), info.clone());
+        let pt = infer_type(mt, p.clone())?;
+        let target = Expr::forall_e(
+            var_name.clone(),
+            d.clone(),
+            Expr::sort(lean_types::lean::level::Level::zero()),
+            info.clone(),
+        );
+        if lean_calls::lean::meta::basic::is_def_eq(mt, pt, target)? {
+            return Ok(sp_done(
+                c(SP_TRUE.get()),
+                Expr::app(c(SP_FORALL_FALSE.get()), p),
+            ));
+        }
+    }
+    // `forall_or_forall` / `forall_forall_or`, whether `b` is dependent or not (`b` an application
+    // to exactly two arguments).
+    if let ExprView::App {
+        r#fn: bf,
+        arg: right,
+    } = b.view()
+        && let ExprView::App {
+            r#fn: bff,
+            arg: left,
+        } = bf.view()
+        && !matches!(bff.view(), ExprView::App { .. })
+    {
+        let ExprView::Const {
+            decl_name: b_decl, ..
+        } = bff.view()
+        else {
+            return Ok(sp_continue());
+        };
+        if b_decl == SP_OR.get() {
+            let (left, right) = (left.clone(), right.clone());
+            let alpha = d.clone();
+            let pick = if let Some(x) = is_forall_or_not_q(&left) {
+                Some((x, right.clone(), true))
+            } else {
+                is_forall_or_not_q(&right).map(|x| (x, left.clone(), false))
+            };
+            if let Some(((b_name, beta_raw, q_raw), p_raw, forall_on_left)) = pick {
+                let p = Expr::lam(var_name.clone(), alpha.clone(), p_raw.clone(), info.clone());
+                let q = Expr::lam(
+                    var_name.clone(),
+                    alpha.clone(),
+                    Expr::lam(
+                        b_name.clone(),
+                        beta_raw.clone(),
+                        q_raw.clone(),
+                        BinderInfo::Default,
+                    ),
+                    info.clone(),
+                );
+                let beta = Expr::lam(
+                    var_name.clone(),
+                    alpha.clone(),
+                    beta_raw.clone(),
+                    info.clone(),
+                );
+                let u = get_level(mt, alpha.clone())?;
+                let br = beta_raw.clone();
+                let v = mt.with_local_decl(
+                    var_name.clone(),
+                    BinderInfo::Default,
+                    alpha.clone(),
+                    move |m, a| get_level(m, instantiate1(&br, &a)),
+                )?;
+                let lifted = lean_calls::lean::expr::lift_loose_b_vars(
+                    &p_raw,
+                    &Nat::small(0),
+                    &Nat::small(1),
+                );
+                let body = if forall_on_left {
+                    sp_or(q_raw, lifted)
+                } else {
+                    sp_or(lifted, q_raw)
+                };
+                let expr = Expr::forall_e(
+                    var_name.clone(),
+                    alpha.clone(),
+                    Expr::forall_e(b_name, beta_raw, body, BinderInfo::Default),
+                    info.clone(),
+                );
+                let thm = if forall_on_left {
+                    SP_FORALL_FORALL_OR.get()
+                } else {
+                    SP_FORALL_OR_FORALL.get()
+                };
+                let h = apps(
+                    Expr::r#const(thm.clone(), List::from_vec(vec![u, v])),
+                    [alpha, beta, p, q],
+                );
+                return Ok(sp_visit(expr, h));
+            }
+        }
+    }
+    if let Some(r) = crate::forall_and::forall_imp_and_q(mt, e.clone())?
+        .get()
+        .cloned()
+    {
+        use lean_types::ProdApi;
+        let (lhs, rest) = (r.fst().clone(), r.snd().clone());
+        let (rhs, h) = (rest.fst().clone(), rest.snd().clone());
+        return Ok(sp_visit(sp_and(lhs, rhs), h));
+    }
+    Ok(sp_continue())
+}
+
+/// `simpExists` (simproc): `exists_or`, `exists_and_left`/`exists_and_right`, `exists_prop` and
+/// `exists_const`.
+pub fn simp_exists(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SStep> {
+    let (h, args) = spine(&e);
+    let Some([alpha, f]) = app_of(&h, &args, EXISTS.get(), 2) else {
+        return Ok(sp_continue());
+    };
+    let (alpha, f) = (alpha.clone(), f.clone());
+    let us = match h.view() {
+        ExprView::Const { us, .. } => us.clone(),
+        _ => List::nil(),
+    };
+    let ex = h.clone();
+    let ExprView::Lam {
+        binder_name: x,
+        body: b,
+        ..
+    } = f.view()
+    else {
+        return Ok(sp_continue());
+    };
+    let (x, b) = (x.clone(), b.clone());
+    let mt = m.inner_mut().inner_mut();
+    let lam = |body: Expr| Expr::lam(x.clone(), alpha.clone(), body, BinderInfo::Default);
+    if let ExprView::App {
+        r#fn: bf,
+        arg: q_raw,
+    } = b.view()
+        && let ExprView::App {
+            r#fn: bff,
+            arg: p_raw,
+        } = bf.view()
+        && !matches!(bff.view(), ExprView::App { .. })
+    {
+        let ExprView::Const {
+            decl_name: b_decl, ..
+        } = bff.view()
+        else {
+            return Ok(sp_continue());
+        };
+        let (p_raw, q_raw) = (p_raw.clone(), q_raw.clone());
+        if b_decl == SP_OR.get() {
+            let p = lam(p_raw);
+            let q = lam(q_raw);
+            let expr = sp_or(
+                apps(ex.clone(), [alpha.clone(), p.clone()]),
+                apps(ex.clone(), [alpha.clone(), q.clone()]),
+            );
+            let h = apps(
+                Expr::r#const(SP_EXISTS_OR.get().clone(), us.clone()),
+                [alpha, p, q],
+            );
+            return Ok(sp_visit(expr, h));
+        } else if b_decl == SP_AND.get() {
+            if !has_loose_bvars(&p_raw) {
+                let bb = p_raw;
+                let p = lam(q_raw);
+                let expr = sp_and(bb.clone(), apps(ex.clone(), [alpha.clone(), p.clone()]));
+                let h = apps(
+                    Expr::r#const(SP_EXISTS_AND_LEFT.get().clone(), us.clone()),
+                    [alpha, p, bb],
+                );
+                return Ok(sp_visit(expr, h));
+            } else if !has_loose_bvars(&q_raw) {
+                let p = lam(p_raw);
+                let bb = q_raw;
+                let expr = sp_and(apps(ex.clone(), [alpha.clone(), p.clone()]), bb.clone());
+                let h = apps(
+                    Expr::r#const(SP_EXISTS_AND_RIGHT.get().clone(), us.clone()),
+                    [alpha, p, bb],
+                );
+                return Ok(sp_visit(expr, h));
+            }
+        }
+    }
+    if !has_loose_bvars(&b) {
+        if is_prop(mt, alpha.clone())? {
+            let expr = sp_and(alpha.clone(), b.clone());
+            return Ok(sp_visit(expr, apps(c(SP_EXISTS_PROP.get()), [alpha, b])));
+        }
+        let nonempty = Expr::app(
+            Expr::r#const(SP_NONEMPTY.get().clone(), us.clone()),
+            alpha.clone(),
+        );
+        if let Some(inst) =
+            lean_calls::lean::meta::synth_instance::synth_instance_q(mt, nonempty, LOption::none())?
+                .get()
+                .cloned()
+        {
+            let h = apps(
+                Expr::r#const(SP_EXISTS_CONST.get().clone(), us),
+                [alpha, inst, b.clone()],
+            );
+            return Ok(sp_visit(b, h));
+        }
+    }
+    Ok(sp_continue())
+}

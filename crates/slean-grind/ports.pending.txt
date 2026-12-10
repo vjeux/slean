@@ -84,3 +84,5 @@ Lean.Meta.Grind.NormalizePattern.PatternArgKind.isSupport = normalize_pattern::p
 Lean.Meta.Grind.Methods.toMethodsRef = solver_ext::methods_to_methods_ref
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.SolverExtension.modifyStateImpl = solver_ext::entry_solver_extension_modify_state
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.SolverExtension.getStateCoreImpl = solver_ext::entry_solver_extension_get_state_core
+Lean.Meta.Grind.simpForall = forall_prop::simp_forall
+Lean.Meta.Grind.simpExists = forall_prop::simp_exists
