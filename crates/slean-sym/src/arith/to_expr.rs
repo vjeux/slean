@@ -119,3 +119,54 @@ fn ring_expr(e: &RExpr) -> Expr {
         ExprView::Pow { a, k } => apps(konst(EXPR_POW.get()), [ring_expr(a), nat_to_expr(k)]),
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The `ToExpr` instances (spec 002 FR16: built here, each `toExpr` an `import!` pap of the
+// exported Rust function, `toTypeExpr` the type's constant).
+
+name! {
+    POWER = "Lean.Grind.CommRing.Power",
+    MON = "Lean.Grind.CommRing.Mon",
+    POLY = "Lean.Grind.CommRing.Poly",
+    COMM_RING_EXPR = "Lean.Grind.CommRing.Expr",
+}
+
+mod inst_paps {
+    lean_obj::import! {
+        pub pap fn of_power() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_ofPower" / 1;
+        pub pap fn of_mon() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_ofMon" / 1;
+        pub pap fn of_poly() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_ofPoly" / 1;
+        pub pap fn of_ring_expr() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_Sym_Arith_ofRingExpr" / 1;
+    }
+}
+
+/// A `ToExpr` instance: `toExpr` the closure, `toTypeExpr` the type's constant.
+fn to_expr_inst(
+    to_expr: lean_obj::closure::Closure,
+    type_name: &Name,
+) -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+    ToExpr::mk(to_expr.into_obj(), konst(type_name))
+}
+
+/// `instance : ToExpr Power`: `ofPower`.
+pub fn inst_to_expr_power() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
+    to_expr_inst(inst_paps::of_power(), POWER.get())
+}
+
+/// `instance : ToExpr Mon`: `ofMon`.
+pub fn inst_to_expr_mon() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
+    to_expr_inst(inst_paps::of_mon(), MON.get())
+}
+
+/// `instance : ToExpr Poly`: `ofPoly`.
+pub fn inst_to_expr_poly() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
+    to_expr_inst(inst_paps::of_poly(), POLY.get())
+}
+
+/// `instance : ToExpr CommRing.Expr`: `ofRingExpr`.
+pub fn inst_to_expr_expr() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
+    to_expr_inst(inst_paps::of_ring_expr(), COMM_RING_EXPR.get())
+}
