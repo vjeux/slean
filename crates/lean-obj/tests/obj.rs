@@ -416,3 +416,26 @@ fn a_rust_global_read_before_its_store_is_forced() {
     register_global_forcer(core::ptr::addr_of!(FORCED_SLOT), force_slot);
     assert_eq!(*G.get(), lean_obj::Nat::small(5));
 }
+
+/// The 18 arguments of [`a_pap_of_more_than_16_parameters_takes_an_args_array`]'s closure, as
+/// compiled Lean's `___boxed` form takes them above 16: one array of owned boxed objects.
+unsafe extern "C" fn sum18(
+    args: *mut *mut lean_obj::ffi::lean_object,
+) -> *mut lean_obj::ffi::lean_object {
+    // SAFETY: the closure's apply passes its 18 boxed scalars as an array.
+    let s: usize = (0..18).map(|i| unsafe { *args.add(i) } as usize >> 1).sum();
+    ((s << 1) | 1) as *mut lean_obj::ffi::lean_object
+}
+
+/// spec 016 FR21: an `import!` `pap` of more than 16 parameters (grind's 18-parameter MonadMkVar
+/// lambdas) is a closure whose function takes its arguments as one array, as compiled Lean's
+/// `___boxed` form for such a function does; it used to panic at its construction.
+#[test]
+fn a_pap_of_more_than_16_parameters_takes_an_args_array() {
+    // SAFETY: `sum18` takes all 18 arguments, boxed scalars, as one array.
+    let c = unsafe {
+        lean_obj::closure::Closure::pap(sum18 as *const core::ffi::c_void, 18, vec![Obj::boxed(1)])
+    };
+    let r = c.apply((2..=18).map(Obj::boxed).collect());
+    assert_eq!(r.unbox(), Some((1..=18).sum()));
+}
