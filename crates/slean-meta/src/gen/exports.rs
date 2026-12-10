@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d761e27a02ad8748
+//! ports.txt fingerprint: 7eadb807f1336faa
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6282,6 +6282,14 @@ lean_obj::export! {
         fn l_Lean_Meta_withSharedCtorIndices(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_withSharedCtorIndices___boxed;
         red_arg l_Lean_Meta_withSharedCtorIndices___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_withSharedCtorIndices___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_synthinstance_pending;
+    port "Lean.Meta.SynthInstance.getInstances" = crate::synth_instance::exports::get_instances {
+        fn l_Lean_Meta_SynthInstance_getInstances(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::synth_instance::Instance> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_SynthInstance_getInstances___boxed;
     }
 }
 

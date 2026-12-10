@@ -984,3 +984,4 @@ Lean.Meta.mkDiagSynthPendingFailure = diagnostics::exports::mk_diag_synth_pendin
 # pending (batch off until the landing gate): Lean.MVarId.getMVarDependencies = collect_mvars::exports::get_mvar_dependencies
 # pending (batch off until the landing gate): Lean.Meta.addUnificationHint = unification_hint::exports::add_unification_hint
 # pending (batch off until the landing gate): Lean.Meta.withSharedCtorIndices = small_utils::exports::with_shared_ctor_indices
+# pending (batch off until the landing gate): Lean.Meta.SynthInstance.getInstances = synth_instance::exports::get_instances

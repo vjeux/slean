@@ -1524,6 +1524,20 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 /// exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
 
+    /// `SynthInstance.getInstances type`.
+    pub fn get_instances(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+    ) -> MetaResult<LArray<lean_types::lean::meta::synth_instance::Instance>> {
+        use lean_types::lean::meta::synth_instance::InstanceApi as _;
+        Ok(LArray::from_vec(
+            super::get_instances(m, ty)?
+                .into_iter()
+                .map(|i| lean_types::lean::meta::synth_instance::Instance::mk(i.val, i.synth_order))
+                .collect(),
+        ))
+    }
+
     pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
         super::get_max_heartbeats_ported(opts)
     }
