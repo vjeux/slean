@@ -80,6 +80,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // one of them is stale (switching it on would define the entry twice).
     let (active, _) = crate::remaining::port_entries(&root);
     let mut stale = 0;
+    let mut perf_names: Vec<String> = vec![];
     // crate -> (perf, pending, draft)
     let mut counts: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
     let dirs = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
@@ -102,6 +103,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 }
                 Some((Off::Perf, entry)) => {
                     counts.entry(name.clone()).or_default().0 += 1;
+                    if let Some((l, _)) = entry.split_once('=') {
+                        perf_names.push(crate::port_context::display_name(l.trim()).to_string());
+                    }
                     if on {
                         out.push_str(entry.trim_end());
                         out.push('\n');
@@ -135,6 +139,37 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         r += d;
     }
     println!("| **all** | {p} | {q} | {r} |");
+    // --lines --lean-src DIR: the Lean code lines of the performance entries, beside every
+    // declaration an active entry ports.
+    if args.iter().any(|a| a == "--lines") {
+        let src = args
+            .iter()
+            .position(|a| a == "--lean-src")
+            .and_then(|i| args.get(i + 1))
+            .map_or_else(|| root.join("target/lean4/src"), std::path::PathBuf::from);
+        let index = crate::remaining::decl_index(&src)?;
+        let lines_of = |names: &mut dyn Iterator<Item = &String>| -> (usize, usize) {
+            let mut seen = std::collections::BTreeSet::new();
+            let (mut n, mut l) = (0, 0);
+            for x in names {
+                if seen.insert(x.clone())
+                    && let Some((_, k)) = index.get(x)
+                {
+                    n += 1;
+                    l += k;
+                }
+            }
+            (n, l)
+        };
+        let (pn, pl) = lines_of(&mut perf_names.iter());
+        let (an, al) = lines_of(&mut active.iter());
+        println!(
+            "off for performance: {} entries, {pn} with a source declaration, {pl} Lean code lines; on: {an} declarations, {al} lines; the performance entries are {:.1}% of the {} lines on or off for performance",
+            perf_names.len(),
+            100.0 * pl as f64 / (pl + al).max(1) as f64,
+            pl + al
+        );
+    }
     if stale > 0 {
         println!(
             "{stale} performance comment(s) name a declaration an active entry already ports (stale, left as they are)"
