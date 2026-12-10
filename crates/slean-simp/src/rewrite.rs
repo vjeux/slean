@@ -1433,8 +1433,135 @@ pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     }
 }
 
+lean_obj::import! {
+    pap fn pre_default_pap(s: SimprocsArray) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Simp_preDefault___boxed" / 10;
+    pap fn post_default_pap(s: SimprocsArray) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Simp_postDefault___boxed" / 10;
+    pap fn dpre_default_pap(s: SimprocsArray) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Simp_dpreDefault___boxed" / 10;
+    pap fn dpost_default_pap(s: SimprocsArray) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Simp_dpostDefault___boxed" / 10;
+    pap fn pre_seval_pap(s: SimprocsArray) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Simp_preSEval___boxed" / 10;
+    pap fn post_seval_pap(s: SimprocsArray) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Simp_postSEval___boxed" / 10;
+    pap fn discharge_default_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Simp_dischargeDefault_x3f___boxed" / 9;
+    pap fn discharge_ground_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Simp_dischargeGround___boxed" / 9;
+}
+
+/// `mkMethods s discharge? wellBehavedDischarge`: the default pre/post/dpre/dpost steps over the
+/// simprocs `s` (`pap`s of the compiled entries, as Lean builds them).
+pub fn mk_methods(
+    s: SimprocsArray,
+    discharge_q: Obj,
+    well_behaved_discharge: bool,
+) -> lean_types::lean::meta::tactic::simp::types::Methods {
+    use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
+    lean_types::lean::meta::tactic::simp::types::Methods::mk(
+        pre_default_pap(s.clone()).into_obj(),
+        post_default_pap(s.clone()).into_obj(),
+        dpre_default_pap(s.clone()).into_obj(),
+        dpost_default_pap(s).into_obj(),
+        discharge_q,
+        well_behaved_discharge,
+    )
+}
+
+/// `mkDefaultMethodsCore simprocs`: `dischargeDefault?`, well behaved.
+pub fn mk_default_methods_core(
+    simprocs: SimprocsArray,
+) -> lean_types::lean::meta::tactic::simp::types::Methods {
+    mk_methods(simprocs, discharge_default_pap().into_obj(), true)
+}
+
+/// `mkDefaultMethods`: the default methods over the `simp` simprocs, none when the `simprocs`
+/// option is off.
+pub fn mk_default_methods(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
+    use slean_core::rt::core_m::CoreOps as _;
+    let (name, default) =
+        slean_core::rt::imports::bool_option(lc::meta::tactic::simp::simproc::SIMPROCS.get());
+    if slean_core::rt::options::get_bool(m.options(), &name, default) {
+        let s = crate::simproc::exports::get_simprocs(m)?;
+        Ok(mk_default_methods_core(LArray::new().push(s)))
+    } else {
+        Ok(mk_default_methods_core(LArray::new()))
+    }
+}
+
+/// `mkSEvalMethods`: the `seval` steps over the `seval` simprocs, `dischargeGround`, well behaved.
+pub fn mk_seval_methods(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
+    use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
+    let s = crate::simproc::exports::get_seval_simprocs(m)?;
+    let arr: SimprocsArray = LArray::new().push(s);
+    Ok(lean_types::lean::meta::tactic::simp::types::Methods::mk(
+        pre_seval_pap(arr.clone()).into_obj(),
+        post_seval_pap(arr.clone()).into_obj(),
+        dpre_default_pap(arr.clone()).into_obj(),
+        dpost_default_pap(arr).into_obj(),
+        discharge_ground_pap().into_obj(),
+        true,
+    ))
+}
+
+/// `mkSEvalContext`: the `seval` theorems and the congruence theorems, configuration
+/// `{ ground := true }`.
+pub fn mk_seval_context(
+    m: &mut MetaM<'_>,
+) -> R<lean_types::lean::meta::tactic::simp::types::Context> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    let s = crate::attr::get_s_eval_theorems(m.inner_mut())?;
+    let c = crate::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
+    let thms = LArray::new().push(s);
+    let config = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+        .get()
+        .clone()
+        .with_ground(true);
+    Ok(crate::types::mk_context(
+        m,
+        config,
+        thms,
+        c,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+    ))
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn mk_methods(
+        s: SimprocsArray,
+        discharge_q: Obj,
+        well_behaved_discharge: bool,
+    ) -> lean_types::lean::meta::tactic::simp::types::Methods {
+        super::mk_methods(s, discharge_q, well_behaved_discharge)
+    }
+    pub fn mk_default_methods_core(
+        simprocs: SimprocsArray,
+    ) -> lean_types::lean::meta::tactic::simp::types::Methods {
+        super::mk_default_methods_core(simprocs)
+    }
+    pub fn mk_default_methods(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+    ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
+        super::mk_default_methods(m)
+    }
+    pub fn mk_seval_methods(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+    ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
+        super::mk_seval_methods(m)
+    }
+    pub fn mk_seval_context(
+        m: &mut MetaM<'_>,
+    ) -> R<lean_types::lean::meta::tactic::simp::types::Context> {
+        super::mk_seval_context(m)
+    }
 
     // The helpers' own entries (the module's sweep).
 
