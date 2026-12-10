@@ -254,3 +254,7 @@ _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mkTryEvalSuggestStxUnsafe =
 # pending (batch off until the landing gate): Lean.Elab.elabSimprocKeys = elab::tactic::simproc::exports::elab_simproc_keys
 # pending (batch off until the landing gate): Lean.Elab.checkSimprocType = elab::tactic::simproc::exports::check_simproc_type
 # pending (batch off until the landing gate): Lean.Elab.Command.elabSimprocPattern = elab::tactic::simproc::exports::command_elab_simproc_pattern
+# pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpArith = elab::tactic::simp_arith::exports::eval_simp_arith
+# pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpArithBang = elab::tactic::simp_arith::exports::eval_simp_arith_bang
+# pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpAllArith = elab::tactic::simp_arith::exports::eval_simp_all_arith
+# pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpAllArithBang = elab::tactic::simp_arith::exports::eval_simp_all_arith_bang
