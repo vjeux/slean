@@ -206,7 +206,7 @@ fn intros_assert_all(generation: Nat) -> Closure {
 }
 
 /// `Action.assertAll`.
-fn assert_all_action() -> Closure {
+pub(crate) fn assert_all_action() -> Closure {
     action(|g, goal, kna, kp| {
         lean_calls::lean::meta::tactic::grind::intro::assert_all(g, goal, &kna, kp)
     })
