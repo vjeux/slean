@@ -108,11 +108,19 @@ fn const_request(r: Result<Obj, RequestError>) -> Obj {
     .into_obj()
 }
 
+/// `Except.ok v`: the value of an `ExceptT RequestError` action that succeeded.
+fn except_ok(v: Obj) -> Obj {
+    use lean_types::init::prelude::{Except, ExceptApi as _};
+    Except::<RequestError, Obj>::ok(v).into_obj()
+}
+
 /// The `(providerName, provider)` pairs `handleCodeAction` runs: the builtins, then the
 /// declarations `codeActionProviderExt` holds, evaluated.
 fn providers(snap: &Snapshot, rc: &RequestContext) -> Result<Vec<(Name, Obj)>, RequestError> {
     use lean_types::monad::CoreFamily;
-    let c = Closure::from_monadic_fn::<CoreFamily>(0, |m, _| {
+    // A `RequestT CoreM` action (`runCoreM` applies it to the request context first), so its
+    // `CoreM` value is an `Except RequestError _`.
+    let c = Closure::from_monadic_fn::<CoreFamily>(1, |m, _| {
         let env = m.env();
         let names = code_action_provider_names(env);
         let mut caps = Vec::new();
@@ -129,7 +137,7 @@ fn providers(snap: &Snapshot, rc: &RequestContext) -> Result<Vec<(Name, Obj)>, R
                 .zip(caps)
                 .map(|(n, c)| Prod::new(n, c).into_obj()),
         );
-        Ok(LArray::from_vec(out).into_obj())
+        Ok(except_ok(LArray::from_vec(out).into_obj()))
     });
     let r = requests::request_m_run_core_m(snap.clone(), c.into_obj(), rc)?;
     Ok(LArray::<Prod<Name, Obj>>::from_obj(r)
@@ -228,8 +236,11 @@ pub fn handle_code_action_resolve(
             None => {
                 use lean_types::monad::CoreFamily;
                 let n = data.provider_name().clone();
-                let c = Closure::from_monadic_fn::<CoreFamily>(0, move |m, _| {
-                    eval_code_action_provider(m, &n).map_err(Value::into_obj)
+                // A `RequestT CoreM` action, as in `providers`.
+                let c = Closure::from_monadic_fn::<CoreFamily>(1, move |m, _| {
+                    eval_code_action_provider(m, &n)
+                        .map(except_ok)
+                        .map_err(Value::into_obj)
                 });
                 requests::request_m_run_core_m(snap.clone(), c.into_obj(), rc)?
             }
