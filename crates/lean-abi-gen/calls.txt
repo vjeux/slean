@@ -212,6 +212,7 @@ Lean.Meta.Tactic.Grind.Attr
 Lean.Meta.Tactic.UnifyEq
 Lean.Server.CodeActions.Basic
 Lean.Meta.Match.Basic
+Lean.Meta.Match.Rewrite
 Lean.Elab.Open
 Lean.Meta.Tactic.Rewrite
 Lean.ResolveName
