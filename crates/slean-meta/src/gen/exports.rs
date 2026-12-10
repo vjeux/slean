@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c72ac691d5d3e426
+//! ports.txt fingerprint: e160cdfe6e41bca3
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5547,11 +5547,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_abstractmvars_pending;
-    global l_Lean_Meta_AbstractMVars_instMonadMCtxM = crate::inst_globals::abstract_mvars_inst_monad_mctx_m;
-}
-
-lean_obj::export! {
     pending lean_meta_basic_pending;
     port "_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux" = crate::meta_telescope::exports::forall_meta_telescope_reducing_aux {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_types::Option<lean_obj::Nat>, x3: u8 as lean_types::lean::metavar_context::MetavarKind, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
@@ -5720,10 +5715,7 @@ lean_obj::export! {
     global l_Lean_Meta_instMonadLCtxMetaM = crate::inst_globals::inst_monad_lctx_meta_m;
     global l_Lean_Meta_instMonadMCtxMetaM = crate::inst_globals::inst_monad_mctx_meta_m;
     global l_Lean_Meta_instMonadEnvMetaM = crate::inst_globals::inst_monad_env_meta_m;
-    global l_Lean_Meta_instAddMessageContextMetaM = crate::inst_globals::inst_add_message_context_meta_m;
     global l_Lean_Meta_instMonadBacktrackSavedStateMetaM = crate::inst_globals::inst_monad_backtrack_saved_state_meta_m;
-    global l_Lean_Meta_instMonadMetaM = crate::inst_globals::inst_monad_meta_m;
-    global l_Lean_Meta_instAlternativeMetaM = crate::inst_globals::inst_alternative_meta_m;
     port "Lean.FVarId.throwUnknown" = crate::basic_misc::exports::fvar_id_throw_unknown {
         fn l_Lean_FVarId_throwUnknown(x0: _ O, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_FVarId_throwUnknown___boxed;
@@ -5732,6 +5724,30 @@ lean_obj::export! {
     port "Lean.Expr.replaceFVarsM" = crate::basic_misc::exports::replace_fvars_m {
         fn l_Lean_Expr_replaceFVarsM(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Expr_replaceFVarsM___boxed;
+    }
+    port "Lean.Meta.instMonadLCtxMetaM._lam_0" = crate::inst_globals::lams::get_lctx {
+        fn l_Lean_Meta_instMonadLCtxMetaM___lam__0(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instMonadLCtxMetaM___lam__0___boxed;
+    }
+    port "Lean.Meta.instMonadMCtxMetaM._lam_0" = crate::inst_globals::lams::get_mctx {
+        fn l_Lean_Meta_instMonadMCtxMetaM___lam__0(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instMonadMCtxMetaM___lam__0___boxed;
+    }
+    port "Lean.Meta.instMonadMCtxMetaM._lam_1" = crate::inst_globals::lams::modify_mctx {
+        fn l_Lean_Meta_instMonadMCtxMetaM___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instMonadMCtxMetaM___lam__1___boxed;
+    }
+    port "Lean.Meta.instMonadEnvMetaM._lam_0" = crate::inst_globals::lams::get_env {
+        fn l_Lean_Meta_instMonadEnvMetaM___lam__0(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instMonadEnvMetaM___lam__0___boxed;
+    }
+    port "Lean.Meta.instMonadEnvMetaM._lam_1" = crate::inst_globals::lams::modify_env {
+        fn l_Lean_Meta_instMonadEnvMetaM___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instMonadEnvMetaM___lam__1___boxed;
+    }
+    port "Lean.Meta.instMonadBacktrackSavedStateMetaM._lam_0" = crate::inst_globals::lams::restore_state {
+        fn l_Lean_Meta_instMonadBacktrackSavedStateMetaM___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instMonadBacktrackSavedStateMetaM___lam__0___boxed;
     }
 }
 
@@ -5747,6 +5763,13 @@ lean_obj::export! {
     pending lean_meta_coeattr_pending;
     global l_Lean_Meta_instToExprCoeFnType = crate::inst_globals::inst_to_expr_coe_fn_type;
     global l_Lean_Meta_instToExprCoeFnInfo = crate::inst_globals::inst_to_expr_coe_fn_info;
+    port "Lean.Meta.instToExprCoeFnType._lam_0" = crate::inst_globals::lams::to_expr_coe_fn_type {
+        fn l_Lean_Meta_instToExprCoeFnType___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instToExprCoeFnType___lam__0___boxed;
+    }
+    port "Lean.Meta.instToExprCoeFnInfo._lam_0" = crate::inst_globals::lams::to_expr_coe_fn_info {
+        fn l_Lean_Meta_instToExprCoeFnInfo___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -5769,6 +5792,9 @@ lean_obj::export! {
     global l_Lean_Meta_DiscrTree_instLTKey = crate::inst_globals::inst_lt_key;
     global l_Lean_Meta_DiscrTree_instToFormatKey = crate::inst_globals::inst_to_format_key;
     global l_Lean_Meta_DiscrTree_instToExprKey = crate::inst_globals::inst_to_expr_key;
+    port "Lean.Meta.DiscrTree.instToExprKey._lam_0" = crate::inst_globals::lams::to_expr_key {
+        fn l_Lean_Meta_DiscrTree_instToExprKey___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -5848,6 +5874,12 @@ lean_obj::export! {
     pending lean_meta_hint_pending;
     global l_Lean_Meta_Hint_instCoeSuggestionTextSuggestion = crate::inst_globals::hint_inst_coe_suggestion_text_suggestion;
     global l_Lean_Meta_Hint_instToMessageDataSuggestion = crate::inst_globals::hint_inst_to_message_data_suggestion;
+    port "Lean.Meta.Hint.instCoeSuggestionTextSuggestion._lam_0" = crate::inst_globals::lams::hint_coe_suggestion_text_suggestion {
+        fn l_Lean_Meta_Hint_instCoeSuggestionTextSuggestion___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Hint.instToMessageDataSuggestion._lam_0" = crate::inst_globals::lams::hint_to_message_data_suggestion {
+        fn l_Lean_Meta_Hint_instToMessageDataSuggestion___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -5891,6 +5923,9 @@ lean_obj::export! {
         fn l_Lean_Meta_addDefaultInstanceEntry(x0: lean_types::lean::meta::instances::DefaultInstances, x1: lean_types::lean::meta::instances::DefaultInstanceEntry) -> lean_types::lean::meta::instances::DefaultInstances;
     }
     global l_Lean_Meta_instToFormatInstanceEntry = crate::inst_globals::inst_to_format_instance_entry;
+    port "Lean.Meta.instToFormatInstanceEntry._lam_0" = crate::inst_globals::lams::to_format_instance_entry {
+        fn l_Lean_Meta_instToFormatInstanceEntry___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -6068,20 +6103,22 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_recursorinfo_pending;
     global l_Lean_Meta_instToStringRecursorUnivLevelPos = crate::inst_globals::inst_to_string_recursor_univ_level_pos;
-    global l_Lean_Meta_RecursorInfo_instToString = crate::inst_globals::recursor_info_inst_to_string;
+    port "Lean.Meta.instToStringRecursorUnivLevelPos._lam_0" = crate::inst_globals::lams::to_string_recursor_univ_level_pos {
+        fn l_Lean_Meta_instToStringRecursorUnivLevelPos___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
     pending lean_meta_reduceeval_pending;
-    global l_Lean_Meta_instReduceEvalNat = crate::reduce_eval::inst_reduce_eval_nat;
-    global l_Lean_Meta_instReduceEvalString = crate::reduce_eval::inst_reduce_eval_string;
-    global l_Lean_Meta_instReduceEvalName = crate::reduce_eval::inst_reduce_eval_name;
-    global l_Lean_Meta_instReduceEvalBool = crate::reduce_eval::inst_reduce_eval_bool;
-    global l_Lean_Meta_instReduceEvalBinderInfo = crate::reduce_eval::inst_reduce_eval_binder_info;
-    global l_Lean_Meta_instReduceEvalLiteral = crate::reduce_eval::inst_reduce_eval_literal;
-    global l_Lean_Meta_instReduceEvalMVarId = crate::reduce_eval::inst_reduce_eval_mvar_id;
-    global l_Lean_Meta_instReduceEvalLevelMVarId = crate::reduce_eval::inst_reduce_eval_level_mvar_id;
-    global l_Lean_Meta_instReduceEvalFVarId = crate::reduce_eval::inst_reduce_eval_fvar_id;
+    global l_Lean_Meta_instReduceEvalNat = crate::inst_globals::inst_reduce_eval_nat;
+    global l_Lean_Meta_instReduceEvalString = crate::inst_globals::inst_reduce_eval_string;
+    global l_Lean_Meta_instReduceEvalName = crate::inst_globals::inst_reduce_eval_name;
+    global l_Lean_Meta_instReduceEvalBool = crate::inst_globals::inst_reduce_eval_bool;
+    global l_Lean_Meta_instReduceEvalBinderInfo = crate::inst_globals::inst_reduce_eval_binder_info;
+    global l_Lean_Meta_instReduceEvalLiteral = crate::inst_globals::inst_reduce_eval_literal;
+    global l_Lean_Meta_instReduceEvalMVarId = crate::inst_globals::inst_reduce_eval_mvar_id;
+    global l_Lean_Meta_instReduceEvalLevelMVarId = crate::inst_globals::inst_reduce_eval_level_mvar_id;
+    global l_Lean_Meta_instReduceEvalFVarId = crate::inst_globals::inst_reduce_eval_fvar_id;
 }
 
 lean_obj::export! {
@@ -6106,7 +6143,6 @@ lean_obj::export! {
         fn l_Lean_Meta_SynthInstance_getMaxHeartbeats(x0: &lean_types::lean::data::options::Options) -> lean_obj::Nat;
         boxed l_Lean_Meta_SynthInstance_getMaxHeartbeats___boxed;
     }
-    global l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM = crate::inst_globals::mk_table_key_inst_monad_mctx_m;
 }
 
 lean_obj::export! {
@@ -6123,6 +6159,18 @@ lean_obj::export! {
     global l_Lean_Meta_Tactic_TryThis_SuggestionStyle_success = crate::inst_globals::suggestion_style_success;
     global l_Lean_Meta_Tactic_TryThis_SuggestionStyle_asHypothesis = crate::inst_globals::suggestion_style_as_hypothesis;
     global l_Lean_Meta_Tactic_TryThis_SuggestionStyle_asInaccessible = crate::inst_globals::suggestion_style_as_inaccessible;
+    port "Lean.Meta.Tactic.TryThis.instToMessageDataSuggestionText._lam_0" = crate::inst_globals::lams::try_this_to_message_data_suggestion_text {
+        fn l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestionText___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Tactic.TryThis.instCoeStringSuggestionText._lam_0" = crate::inst_globals::lams::try_this_coe_string_suggestion_text {
+        fn l_Lean_Meta_Tactic_TryThis_instCoeStringSuggestionText___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Tactic.TryThis.instToMessageDataSuggestion._lam_0" = crate::inst_globals::lams::try_this_to_message_data_suggestion {
+        fn l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestion___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Tactic.TryThis.instCoeSuggestionTextSuggestion._lam_0" = crate::inst_globals::lams::try_this_coe_suggestion_text_suggestion {
+        fn l_Lean_Meta_Tactic_TryThis_instCoeSuggestionTextSuggestion___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -6131,7 +6179,6 @@ lean_obj::export! {
         fn l_Lean_Meta_UnificationHints_add(x0: lean_types::lean::meta::unification_hint::UnificationHints, x1: lean_types::lean::meta::unification_hint::UnificationHintEntry) -> lean_types::lean::meta::unification_hint::UnificationHints;
     }
     global l___private_Lean_Meta_UnificationHint_0__Lean_Meta_config = crate::closed_terms::unification_hint_config;
-    global l_Lean_Meta_instToFormatUnificationHints = crate::inst_globals::inst_to_format_unification_hints;
 }
 
 lean_obj::export! {

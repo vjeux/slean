@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c951aa6e9d9de5b6
+//! ports.txt fingerprint: 4af5acdb96b0679a
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3499,11 +3499,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_tactic_simp_main_pending;
-    global l_Lean_Meta_Simp_instMonadSimpSimpM = crate::inst_globals::inst_monad_simp_simp_m;
-}
-
-lean_obj::export! {
     pending lean_meta_tactic_simp_simptheorems_pending;
     port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
         fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
@@ -3519,6 +3514,9 @@ lean_obj::export! {
     }
     global l_Lean_Meta_instToFormatSimpTheorem = crate::inst_globals::inst_to_format_simp_theorem;
     global l_Lean_Meta_instLTOrigin = crate::inst_globals::inst_lt_origin;
+    port "Lean.Meta.instToFormatSimpTheorem._lam_0" = crate::inst_globals::lams::to_format_simp_theorem {
+        fn l_Lean_Meta_instToFormatSimpTheorem___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -3562,6 +3560,9 @@ lean_obj::export! {
         red_arg l_Lean_Meta_Simp_isSimproc___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_isSimproc___redArg___boxed;
     }
     global l_Lean_Meta_Simp_instToFormatSimprocEntry = crate::inst_globals::inst_to_format_simproc_entry;
+    port "Lean.Meta.Simp.instToFormatSimprocEntry._lam_0" = crate::inst_globals::lams::to_format_simproc_entry {
+        fn l_Lean_Meta_Simp_instToFormatSimprocEntry___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -3576,6 +3577,14 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Simp_instAndThenSimproc = crate::inst_globals::inst_and_then_simproc;
     global l_Lean_Meta_Simp_instAndThenDSimproc = crate::inst_globals::inst_and_then_dsimproc;
+    port "Lean.Meta.Simp.instAndThenSimproc._lam_0" = crate::inst_globals::lams::and_then_simproc {
+        fn l_Lean_Meta_Simp_instAndThenSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_instAndThenSimproc___lam__0___boxed;
+    }
+    port "Lean.Meta.Simp.instAndThenDSimproc._lam_0" = crate::inst_globals::lams::and_then_dsimproc {
+        fn l_Lean_Meta_Simp_instAndThenDSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_instAndThenDSimproc___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {

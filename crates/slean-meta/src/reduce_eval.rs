@@ -244,56 +244,6 @@ fn eval_id_body(m: &mut MetaM<'_>, mk: &Name, e: &Expr) -> R<Name> {
     }
 }
 
-// -------------------------------------------------------------------------------------------------
-// The instances, built from source as the module's globals (spec 002 FR16). `ReduceEval` has one
-// method, so each instance object is its `Expr → MetaM α` closure.
-
-/// The closure of a `reduceEval` body.
-fn inst_closure(f: fn(&mut MetaM<'_>, &Expr) -> R<Obj>) -> Closure {
-    use lean_types::monad::MetaFamily;
-    Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
-        let e = Expr::from_obj(args.remove(0));
-        f(m, &e).map_err(Value::into_obj)
-    })
-}
-
-/// `instance : ReduceEval Nat`.
-pub fn inst_reduce_eval_nat() -> Closure {
-    inst_closure(|m, e| Ok(eval_nat_body(m, e)?.into_obj()))
-}
-/// `instance : ReduceEval String`.
-pub fn inst_reduce_eval_string() -> Closure {
-    inst_closure(|m, e| Ok(eval_string_body(m, e)?.into_obj()))
-}
-/// `instance : ReduceEval Name := ⟨evalName⟩`.
-pub fn inst_reduce_eval_name() -> Closure {
-    inst_closure(|m, e| Ok(eval_name(m, e)?.into_obj()))
-}
-/// `instance : ReduceEval Bool`.
-pub fn inst_reduce_eval_bool() -> Closure {
-    inst_closure(|m, e| Ok(Obj::boxed(eval_bool_body(m, e)? as usize)))
-}
-/// `instance : ReduceEval BinderInfo`.
-pub fn inst_reduce_eval_binder_info() -> Closure {
-    inst_closure(|m, e| Ok(Obj::boxed(eval_binder_info_body(m, e)? as usize)))
-}
-/// `instance : ReduceEval Literal`.
-pub fn inst_reduce_eval_literal() -> Closure {
-    inst_closure(|m, e| Ok(eval_literal_body(m, e)?.into_obj()))
-}
-/// `instance : ReduceEval MVarId` (an id is its name).
-pub fn inst_reduce_eval_mvar_id() -> Closure {
-    inst_closure(|m, e| Ok(eval_id_body(m, N_MVARID_MK.get(), e)?.into_obj()))
-}
-/// `instance : ReduceEval LevelMVarId`.
-pub fn inst_reduce_eval_level_mvar_id() -> Closure {
-    inst_closure(|m, e| Ok(eval_id_body(m, N_LMVARID_MK.get(), e)?.into_obj()))
-}
-/// `instance : ReduceEval FVarId`.
-pub fn inst_reduce_eval_fvar_id() -> Closure {
-    inst_closure(|m, e| Ok(eval_id_body(m, N_FVARID_MK.get(), e)?.into_obj()))
-}
-
 /// The compiled entries.
 pub mod exports {
     use super::*;
