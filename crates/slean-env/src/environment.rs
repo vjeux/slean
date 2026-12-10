@@ -1485,3 +1485,154 @@ pub fn take_new_entries(new_entries: List<Obj>, old_entries: &List<Obj>) -> List
     v.reverse();
     List::from_vec(v)
 }
+
+// ----- Environment branches (`asyncCtx?`) -----
+
+/// `Environment.realizingStack env`: the ongoing realizations, innermost first.
+pub fn realizing_stack(env: &LeanEnvironment) -> List<Name> {
+    use lean_types::lean::environment::AsyncContextApi;
+    match env.async_ctx_q().get() {
+        Some(ctx) => ctx.realizing_stack().clone(),
+        None => List::nil(),
+    }
+}
+fn with_async_ctx(
+    env: LeanEnvironment,
+    ctx: Option<lean_types::lean::environment::AsyncContext>,
+) -> LeanEnvironment {
+    env.with_async_ctx_q(LOption::from_option(ctx))
+}
+/// `Environment.enterAsync declName env`: an asynchronous branch for `declName`'s user name.
+pub fn enter_async(decl_name: &Name, env: LeanEnvironment) -> LeanEnvironment {
+    use lean_types::lean::environment::{AsyncContext, AsyncContextApi};
+    let erased = lean_calls::init::prelude::erase_macro_scopes(decl_name);
+    let ctx = AsyncContext::mk(private_to_user_name(&erased), realizing_stack(&env));
+    with_async_ctx(env, Some(ctx))
+}
+/// `Environment.enterAsyncRealizing declName env`: a branch realizing `declName`.
+pub fn enter_async_realizing(decl_name: Name, env: LeanEnvironment) -> LeanEnvironment {
+    use lean_types::lean::environment::{AsyncContext, AsyncContextApi};
+    let ctx = AsyncContext::mk(
+        Name::anonymous(),
+        List::cons(decl_name, realizing_stack(&env)),
+    );
+    with_async_ctx(env, Some(ctx))
+}
+/// `Environment.mkFallbackConstInfo constName kind`: a `sorry`-typed stand-in (Lean's panic for
+/// another kind is the original's).
+pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantInfo {
+    use lean_types::lean::declaration::{
+        AxiomVal, AxiomValApi, ConstantInfoApi, ConstantVal, ConstantValApi, DefinitionSafety,
+        DefinitionVal, DefinitionValApi, ReducibilityHints, ReducibilityHintsApi, TheoremVal,
+        TheoremValApi,
+    };
+    let c = |n: &str, lvls: Vec<lean_types::lean::level::Level>| {
+        lean_calls::lean::expr::mk_const(slean_data::data::options::name(n), List::from_vec(lvls))
+    };
+    let lvl = |n: u64| slean_data::vocab::level::of_nat(&Nat::from_u64(n));
+    let app2 = |f: Expr, a: Expr, b: Expr| lean_calls::lean::expr::mk_app2(f, a, b);
+    let sort0 = lean_calls::lean::expr::mk_sort(lvl(0));
+    let ty = app2(c("sorryAx", vec![lvl(1)]), sort0, c("Bool.true", vec![]));
+    let val = ConstantVal::mk(const_name.clone(), List::nil(), ty.clone());
+    let value = || {
+        app2(
+            c("sorryAx", vec![lvl(0)]),
+            ty.clone(),
+            c("Bool.true", vec![]),
+        )
+    };
+    match kind {
+        ConstantKind::Defn => ConstantInfo::defn_info(DefinitionVal::mk(
+            val,
+            value(),
+            ReducibilityHints::abbrev(),
+            DefinitionSafety::Safe,
+            List::cons(const_name, List::nil()),
+        )),
+        ConstantKind::Thm => ConstantInfo::thm_info(TheoremVal::mk(
+            val,
+            value(),
+            List::cons(const_name, List::nil()),
+        )),
+        ConstantKind::Axiom => ConstantInfo::axiom_info(AxiomVal::mk(val, false)),
+        // pending: becomes `orig::mk_fallback_const_info` when the entry is switched on (spec 016 FR26).
+        k => lean_calls::lean::environment::mk_fallback_const_info(const_name, k as u8),
+    }
+}
+
+/// `Environment.addDeclCore env maxHeartbeats maxRecDepth decl cancelTk? doCheck`: the kernel's
+/// check (or none), then each new constant registered and added to both constant tables.
+pub fn add_decl_core(
+    env: LeanEnvironment,
+    max_heartbeats: usize,
+    max_rec_depth: usize,
+    decl: &lean_types::lean::declaration::Declaration,
+    cancel_tk_q: &LOption<lean_types::init::system::cancel_token::CancelToken>,
+    do_check: bool,
+) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, LeanEnvironment> {
+    use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+    use lean_types::lean::environment::{
+        AsyncConstApi, AsyncContextApi, Exception, ExceptionApi, VisibilityMap, VisibilityMapApi,
+    };
+    if let Some(ctx) = env.async_ctx_q().get() {
+        let names = slean_data::vocab::declaration::get_top_level_names(decl.clone());
+        if let Some(n) = names.iter().find(|n| !async_context_may_contain(ctx, n)) {
+            let msg = format!(
+                "cannot add declaration {} to environment as it is restricted to the prefix {}",
+                name_str_of(n),
+                name_str_of(ctx.decl_prefix())
+            );
+            return Except::error(Exception::other(lean_obj::LString::new(&msg)));
+        }
+    }
+    let r = if do_check {
+        lean_calls::lean::environment::add_decl_check(
+            env,
+            max_heartbeats,
+            max_rec_depth,
+            decl,
+            cancel_tk_q,
+        )
+    } else {
+        lean_calls::lean::environment::environment_add_decl_without_checking(env, decl)
+    };
+    let mut env = match r.view() {
+        ExceptView::Ok { a0 } => a0.clone(),
+        _ => return r,
+    };
+    for n in slean_data::vocab::declaration::get_names(decl.clone()).iter() {
+        env = register_const_added(env, n.clone());
+        let kenv = env.checked().get().clone();
+        let Some(info) = lean_calls::lean::environment::environment_find_q(kenv, n.clone())
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        let dyn_ = lean_types::Prod::<Name, Obj>::new(
+            Name::cast_ref(
+                lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
+                    .get()
+                    .as_obj(),
+            )
+            .clone(),
+            lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+                .get()
+                .clone()
+                .into_obj(),
+        )
+        .into_obj();
+        let aconst = AsyncConst::mk(
+            aci_of_constant_info(info),
+            LOption::none(),
+            Task::pure(dyn_),
+            false,
+        );
+        let m = env.async_consts_map().clone();
+        let private = async_consts_add(m.private().clone(), aconst.clone());
+        let public = async_consts_add(m.public().clone(), aconst);
+        drop(m);
+        env = env.with_async_consts_map(VisibilityMap::mk(private, public));
+    }
+    Except::ok(env)
+}

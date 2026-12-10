@@ -5,6 +5,7 @@ pub mod collect_level_mvars;
 pub mod collect_level_params;
 pub mod collect_loose_bvars;
 pub mod collect_mvars;
+pub mod diff;
 pub mod find_level_mvar;
 pub mod find_mvar;
 pub mod fold_consts;
