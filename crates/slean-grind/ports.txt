@@ -1664,19 +1664,19 @@ Lean.Meta.Grind.Arith.CommRing.ncreify? = arith::comm_ring::reify::ncreify_q
 Lean.Meta.Grind.Arith.CommRing.sreify? = arith::comm_ring::reify::sreify_q
 Lean.Meta.Grind.Arith.CommRing.ncsreify? = arith::comm_ring::reify::ncsreify_q
 
-# kernel batch 18 (pending until the batch's landing gate)
-# pending: Lean.Meta.Grind.mkGoalCore = main_run::mk_goal_core
-# pending: Lean.Meta.Grind.mkInjectiveTheorem = injective::mk_injective_theorem
-# pending: Lean.Meta.Grind.Extension.addInjectiveAttr = injective::extension_add_injective_attr
-# pending: Lean.Meta.Grind.mkEMatchTheoremAndSuggest = emt_suggest::mk_ematch_theorem_and_suggest
-# pending: Lean.Meta.Grind.Extension.addEMatchAttrAndSuggest = emt_suggest::extension_add_ematch_attr_and_suggest
-# pending: Lean.Meta.Grind.Action.lia = solver_actions::lia
-# pending: Lean.Meta.Grind.Action.lia._lam_0 = solver_actions::entry_lia_lam_0 (via Lean.Meta.Grind.GrindM)
-# pending: Lean.Meta.Grind.Action.linarith = solver_actions::linarith
-# pending: Lean.Meta.Grind.Action.linarith._lam_0 = solver_actions::entry_linarith_lam_0 (via Lean.Meta.Grind.GrindM)
-# pending: Lean.Meta.Grind.Action.ac = solver_actions::ac
-# pending: Lean.Meta.Grind.Action.ac._lam_0 = solver_actions::entry_ac_lam_0 (via Lean.Meta.Grind.GrindM)
-# pending: Lean.Meta.Grind.validateExtAttr = ext_attr::validate_ext_attr
-# pending: Lean.Meta.Grind.ExtTheorems.eraseDecl = ext_attr::ext_theorems_erase_decl
-# pending: Lean.Meta.Grind.mkFinishTactic = collect_params::mk_finish_tactic
-# pending: Lean.Meta.Grind.mkGrindOnlyTactics = collect_params::mk_grind_only_tactics
+# kernel batch 18
+Lean.Meta.Grind.mkGoalCore = main_run::mk_goal_core
+Lean.Meta.Grind.mkInjectiveTheorem = injective::mk_injective_theorem
+Lean.Meta.Grind.Extension.addInjectiveAttr = injective::extension_add_injective_attr
+Lean.Meta.Grind.mkEMatchTheoremAndSuggest = emt_suggest::mk_ematch_theorem_and_suggest
+Lean.Meta.Grind.Extension.addEMatchAttrAndSuggest = emt_suggest::extension_add_ematch_attr_and_suggest
+Lean.Meta.Grind.Action.lia = solver_actions::lia
+Lean.Meta.Grind.Action.lia._lam_0 = solver_actions::entry_lia_lam_0 (via Lean.Meta.Grind.GrindM)
+Lean.Meta.Grind.Action.linarith = solver_actions::linarith
+Lean.Meta.Grind.Action.linarith._lam_0 = solver_actions::entry_linarith_lam_0 (via Lean.Meta.Grind.GrindM)
+Lean.Meta.Grind.Action.ac = solver_actions::ac
+Lean.Meta.Grind.Action.ac._lam_0 = solver_actions::entry_ac_lam_0 (via Lean.Meta.Grind.GrindM)
+Lean.Meta.Grind.validateExtAttr = ext_attr::validate_ext_attr
+Lean.Meta.Grind.ExtTheorems.eraseDecl = ext_attr::ext_theorems_erase_decl
+Lean.Meta.Grind.mkFinishTactic = collect_params::mk_finish_tactic
+Lean.Meta.Grind.mkGrindOnlyTactics = collect_params::mk_grind_only_tactics
