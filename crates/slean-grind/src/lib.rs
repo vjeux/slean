@@ -19,6 +19,7 @@ pub mod cases;
 pub mod cases_match;
 pub mod cast_like;
 pub mod check_result;
+pub mod collect_params;
 pub mod congr;
 pub mod core;
 pub mod ctor;
