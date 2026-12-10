@@ -46,6 +46,9 @@ lean_obj::import! {
     /// `Lean.Elab.Command.expandMutualPreamble`
     #[slot]
     pub fn expand_mutual_preamble(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Command_expandMutualPreamble";
+    /// `Lean.Elab.Command.expandMutualPreamble` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_mutual_preamble_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Command_expandMutualPreamble"(a0, m..2 value);
     /// `_private.Lean.Elab.Declaration.0.Lean.Elab.Command.expandNamespacedDeclaration._regBuiltin.Lean.Elab.Command.expandNamespacedDeclaration_1`
     #[slot]
     pub fn expand_namespaced_declaration_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_expandNamespacedDeclaration___regBuiltin_Lean_Elab_Command_expandNamespacedDeclaration__1";
@@ -73,6 +76,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Declaration.0.Lean.Elab.Command.expandDeclNamespace?`
     #[slot]
     pub fn expand_decl_namespace_q(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Syntax>>> = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_expandDeclNamespace_x3f";
+    /// `_private.Lean.Elab.Declaration.0.Lean.Elab.Command.expandDeclNamespace?` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_decl_namespace_q_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Syntax>>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_expandDeclNamespace_x3f"(stx0, m..2 value);
     /// `_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isMutualDefLike`
     #[slot]
     pub fn is_mutual_def_like(stx0: &lean_types::init::prelude::Syntax) -> bool = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_isMutualDefLike";
@@ -106,15 +112,24 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Declaration.0.Lean.Elab.Command.ensureValidNamespace`
     #[slot]
     pub fn ensure_valid_namespace(name0: lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Obj> = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_ensureValidNamespace";
+    /// `_private.Lean.Elab.Declaration.0.Lean.Elab.Command.ensureValidNamespace` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn ensure_valid_namespace_m(m: &mut lean_types::monad::MacroM<'_>, name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_ensureValidNamespace"(name0, m..2 value);
     /// `Lean.Elab.Command.elabDeclaration`
     #[slot]
     pub fn elab_declaration(m: &mut lean_types::monad::CommandM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabDeclaration"(a0, m..2);
     /// `Lean.Elab.Command.expandMutualNamespace`
     #[slot]
     pub fn expand_mutual_namespace(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Command_expandMutualNamespace";
+    /// `Lean.Elab.Command.expandMutualNamespace` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_mutual_namespace_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Command_expandMutualNamespace"(a0, m..2 value);
     /// `Lean.Elab.Command.expandNamespacedDeclaration`
     #[slot]
     pub fn expand_namespaced_declaration(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Command_expandNamespacedDeclaration";
+    /// `Lean.Elab.Command.expandNamespacedDeclaration` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_namespaced_declaration_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Command_expandNamespacedDeclaration"(a0, m..2 value);
     /// `_private.Lean.Elab.Declaration.0.Lean.Elab.Command.elabDeclaration._regBuiltin.Lean.Elab.Command.elabDeclaration_5`
     #[slot]
     pub fn elab_declaration_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_elabDeclaration___regBuiltin_Lean_Elab_Command_elabDeclaration__5";
@@ -130,6 +145,9 @@ lean_obj::import! {
     /// `Lean.Elab.Command.expandMutualElement`
     #[slot]
     pub fn expand_mutual_element(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Command_expandMutualElement";
+    /// `Lean.Elab.Command.expandMutualElement` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_mutual_element_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Command_expandMutualElement"(a0, m..2 value);
     /// `_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isNamedDecl`
     #[slot]
     pub fn is_named_decl(stx0: lean_types::init::prelude::Syntax) -> bool = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_isNamedDecl";
