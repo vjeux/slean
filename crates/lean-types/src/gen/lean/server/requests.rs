@@ -1148,6 +1148,11 @@ impl StatefulRequestHandlerApi for StatefulRequestHandler {
 pub mod kinds {
     pub struct LspResponse<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RequestContext;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::requests::RequestError as crate::lean::server::requests::RequestErrorApi>::mk(<crate::lean::data::json_rpc::ErrorCode as crate::derive::Inhabited>::default_value(), lean_obj::LString::new("")))]
+    #[lean(name = "Lean.Server.RequestError", rust = crate::lean::server::requests::RequestError, structure)]
+    #[lean(field = "code", get = code, ty = crate::lean::data::json_rpc::ErrorCode)]
+    #[lean(field = "message", get = message, ty = lean_obj::LString)]
     pub struct RequestError;
     pub struct RequestHandler;
     pub struct RequestHandlerCompleteness;

@@ -230,5 +230,10 @@ impl JpCasesInfoApi for JpCasesInfo {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct JpCasesAlt;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo as crate::lean::compiler::lcnf::simp::jp_cases::JpCasesInfoApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf())))))]
+    #[lean(name = "Lean.Compiler.LCNF.Simp.JpCasesInfo", rust = crate::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo, structure)]
+    #[lean(field = "paramIdx", get = param_idx, ty = lean_obj::Nat)]
+    #[lean(field = "ctorNames", get = ctor_names, ty = crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>)]
     pub struct JpCasesInfo;
 }

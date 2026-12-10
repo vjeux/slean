@@ -102,5 +102,10 @@ impl AutoBoundImplicitContextApi for AutoBoundImplicitContext {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::auto_bound::AutoBoundImplicitContext as crate::lean::elab::auto_bound::AutoBoundImplicitContextApi>::mk(false, lean_obj::Value::into_obj(<crate::lean::data::persistent_array::PersistentArray<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayApi<lean_obj::Obj>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayNodeApi<lean_obj::Obj>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>>::new()), <lean_obj::LArray<lean_obj::Obj>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0)))))]
+    #[lean(name = "Lean.Elab.AutoBoundImplicitContext", rust = crate::lean::elab::auto_bound::AutoBoundImplicitContext, structure)]
+    #[lean(field = "autoImplicitEnabled", get = auto_implicit_enabled, ty = bool)]
+    #[lean(field = "boundVariables", get = bound_variables, ty = lean_obj::Obj)]
     pub struct AutoBoundImplicitContext;
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e510f8498d62ce3d
+//! ports.txt fingerprint: e5390092c05bf16a
 
 lean_obj::export! {
     module lean = "Lean";
@@ -63,143 +63,6 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-}
-
-lean_obj::export! {
-    module lean_cadical_internal = "Lean.Cadical.Internal";
-    initializers runtime_initialize_Lean_Cadical_Internal, meta_initialize_Lean_Cadical_Internal, initialize_Lean_Cadical_Internal;
-    imports [
-        Init_Data_String_Bootstrap: runtime_initialize_Init_Data_String_Bootstrap, initialize_Init_Data_String_Bootstrap;
-        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
-        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
-    ];
-    phases runtime [runtime_initialize_Init_Data_String_Bootstrap, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_System_IO] meta [];
-    forward [
-        l_Lean_Cadical_Internal_Status_ctorElim(O, O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Cadical.Internal.Status.ctorElim (boxed)
-        l_Lean_Cadical_Internal_Status_ctorElim___redArg(O) -> O; // Lean.Cadical.Internal.Status.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_ctorElim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.ctorElim._redArg (boxed)
-        l_Lean_Cadical_Internal_Status_ofNat(O) -> u8; // Lean.Cadical.Internal.Status.ofNat def (@& TObject) : UInt8
-        l_Lean_Cadical_Internal_Status_ofNat___boxed(O) -> O; // Lean.Cadical.Internal.Status.ofNat (boxed)
-        l_Lean_Cadical_Internal_Status_satisfiable_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_satisfiable_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim (boxed)
-        l_Lean_Cadical_Internal_Status_satisfiable_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim._redArg def (@& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_satisfiable_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim._redArg (boxed)
-        l_Lean_Cadical_Internal_Status_toInt32(u8) -> u32; // Lean.Cadical.Internal.Status.toInt32 def (UInt8) : UInt32
-        l_Lean_Cadical_Internal_Status_toInt32___boxed(O) -> O; // Lean.Cadical.Internal.Status.toInt32 (boxed)
-        l_Lean_Cadical_Internal_Status_unknown_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.unknown.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_unknown_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.unknown.elim (boxed)
-        l_Lean_Cadical_Internal_Status_unknown_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.unknown.elim._redArg def (@& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_unknown_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.unknown.elim._redArg (boxed)
-        l_Lean_Cadical_Internal_Status_unsatisfiable_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim (boxed)
-        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim._redArg def (@& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim._redArg (boxed)
-        l_Lean_Cadical_Internal_instDecidableEqStatus(u8, u8) -> u8; // Lean.Cadical.Internal.instDecidableEqStatus def (UInt8, UInt8) : UInt8
-        l_Lean_Cadical_Internal_instDecidableEqStatus___boxed(O, O) -> O; // Lean.Cadical.Internal.instDecidableEqStatus (boxed)
-    ];
-    extern_boxed [
-        l_Lean_Cadical_Internal_Solver_active___boxed = lean_cadical_solver_active(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.active (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_add___boxed = lean_cadical_solver_add(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.add (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_assume___boxed = lean_cadical_solver_assume(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.assume (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_clause___boxed = lean_cadical_solver_clause(O borrowed, O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.clause (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_conclude___boxed = lean_cadical_solver_conclude(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.conclude (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_configurations___boxed = lean_cadical_solver_configurations(void) -> O; // Lean.Cadical.Internal.Solver.configurations (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_configure___boxed = lean_cadical_solver_configure(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.configure (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_constrain___boxed = lean_cadical_solver_constrain(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.constrain (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_constraintFailed___boxed = lean_cadical_solver_constraint_failed(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.constraintFailed (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_failed___boxed = lean_cadical_solver_failed(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.failed (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_fixed___boxed = lean_cadical_solver_fixed(O borrowed, u32, void) -> u32; // Lean.Cadical.Internal.Solver.fixed (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_flip___boxed = lean_cadical_solver_flip(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.flip (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_flippable___boxed = lean_cadical_solver_flippable(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.flippable (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_freeze___boxed = lean_cadical_solver_freeze(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.freeze (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_frozen___boxed = lean_cadical_solver_frozen(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.frozen (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_get___boxed = lean_cadical_solver_get(O borrowed, O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.get (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_inconsistent___boxed = lean_cadical_solver_inconsistent(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.inconsistent (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_irredundant___boxed = lean_cadical_solver_irredundant(O borrowed, void) -> u64; // Lean.Cadical.Internal.Solver.irredundant (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isPreprocessingOption___boxed = lean_cadical_solver_is_preprocessing_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isPreprocessingOption (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isValidConfiguration___boxed = lean_cadical_solver_is_valid_configuration(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidConfiguration (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isValidLimit___boxed = lean_cadical_solver_is_valid_limit(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.isValidLimit (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isValidLongOption___boxed = lean_cadical_solver_is_valid_long_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidLongOption (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isValidOption___boxed = lean_cadical_solver_is_valid_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidOption (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_limit___boxed = lean_cadical_solver_limit(O borrowed, O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.limit (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_lookahead___boxed = lean_cadical_solver_lookahead(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.lookahead (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_melt___boxed = lean_cadical_solver_melt(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.melt (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_new___boxed = lean_cadical_solver_new(void) -> O; // Lean.Cadical.Internal.Solver.new (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_optimize___boxed = lean_cadical_solver_optimize(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.optimize (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_phase___boxed = lean_cadical_solver_phase(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.phase (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_redundant___boxed = lean_cadical_solver_redundant(O borrowed, void) -> u64; // Lean.Cadical.Internal.Solver.redundant (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_resetAssumptions___boxed = lean_cadical_solver_reset_assumptions(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resetAssumptions (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_resetConstraint___boxed = lean_cadical_solver_reset_constraint(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resetConstraint (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_resize___boxed = lean_cadical_solver_resize(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.resize (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_resources___boxed = lean_cadical_solver_resources(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resources (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_setLongOption___boxed = lean_cadical_solver_set_long_option(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.setLongOption (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_set___boxed = lean_cadical_solver_set(O borrowed, O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.set (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_simplify___boxed = lean_cadical_solver_simplify(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.simplify (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_solve___boxed = lean_cadical_solver_solve(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.solve (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_state___boxed = lean_cadical_solver_state(O borrowed, void) -> u16; // Lean.Cadical.Internal.Solver.state (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_statistics___boxed = lean_cadical_solver_statistics(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.statistics (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_status___boxed = lean_cadical_solver_status(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.status (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_terminate___boxed = lean_cadical_solver_terminate(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.terminate (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_unphase___boxed = lean_cadical_solver_unphase(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.unphase (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_usage___boxed = lean_cadical_solver_usage(void) -> O; // Lean.Cadical.Internal.Solver.usage (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_val___boxed = lean_cadical_solver_val(O borrowed, u32, void) -> u32; // Lean.Cadical.Internal.Solver.val (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_vars___boxed = lean_cadical_solver_vars(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.vars (boxed, over its extern symbol)
-    ];
-    aliases [l_Lean_Cadical_Internal_instHashableStatus, l_Lean_Cadical_Internal_instReprStatus];
-    globals [l_Lean_Cadical_Internal_signature, l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl];
-    scalar_globals [l_Lean_Cadical_Internal_instInhabitedStatus: u8, l_Lean_Cadical_Internal_instInhabitedStatus_default: u8];
-    port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::derived::lean_cadical_internal_inst_hashable_status_hash {
-        fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
-        boxed l_Lean_Cadical_Internal_instHashableStatus_hash___boxed;
-    }
-    port "Lean.Cadical.Internal.instReprStatus.repr" = crate::derived::lean_cadical_internal_inst_repr_status_repr {
-        fn l_Lean_Cadical_Internal_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::internal::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Cadical_Internal_instReprStatus_repr___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_compiler_lcnf_simp_fundeclinfo = "Lean.Compiler.LCNF.Simp.FunDeclInfo";
-    initializers runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, meta_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo;
-    imports [
-        Lean_Compiler_LCNF_Simp_Basic: runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, initialize_Lean_Compiler_LCNF_Simp_Basic;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
-    ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Init_Data_Format_Macro] meta [];
-    forward [
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_add(O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.add def (Object, TObject) : Object
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_addHo(O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addHo def (Object, TObject) : Object
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_addMustInline(O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addMustInline def (Object, TObject) : Object
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_format(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_format___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_restore(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.restore def (Object, TObject, TObject) : Object
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_update(O, O, u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.update def (Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_update___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.update (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_many_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_many_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_many_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_many_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_mustInline_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_mustInline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_mustInline_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_mustInline_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_once_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_once_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim (boxed)
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_once_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_once_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim._redArg (boxed)
-    ];
-    aliases [l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo];
-    globals [l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap, l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap_default];
-    scalar_globals [l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfo: u8, l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfo_default: u8];
-    port "Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr" = crate::derived::lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr {
-        fn l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr(x0: u8 as lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -359,24 +222,33 @@ lean_obj::export! {
         l_Lean_instDecidableEqDeclarationRange_decEq(O, O) -> u8; // Lean.instDecidableEqDeclarationRange.decEq def (@& Object, @& Object) : UInt8
         l_Lean_instDecidableEqDeclarationRange_decEq___boxed(O, O) -> O; // Lean.instDecidableEqDeclarationRange.decEq (boxed)
     ];
-    aliases [l_Lean_instReprDeclarationLocation, l_Lean_instReprDeclarationRange, l_Lean_instReprDeclarationRanges];
-    globals [l_Lean_instInhabitedDeclarationLocation, l_Lean_instInhabitedDeclarationLocation_default, l_Lean_instInhabitedDeclarationRange, l_Lean_instInhabitedDeclarationRange_default, l_Lean_instInhabitedDeclarationRanges, l_Lean_instInhabitedDeclarationRanges_default, l_Lean_instToExprDeclarationRange, l_Lean_instToExprDeclarationRanges];
+    aliases [];
+    globals [l_Lean_instToExprDeclarationRange, l_Lean_instToExprDeclarationRanges];
     scalar_globals [];
+    global l_Lean_instInhabitedDeclarationLocation = crate::derived::lean_inst_inhabited_declaration_location;
+    global l_Lean_instInhabitedDeclarationLocation_default = crate::derived::lean_inst_inhabited_declaration_location_default;
     port "Lean.instReprDeclarationLocation.repr" = crate::derived::lean_inst_repr_declaration_location_repr {
         fn l_Lean_instReprDeclarationLocation_repr(x0: lean_types::lean::data::declaration_range::DeclarationLocation, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprDeclarationLocation_repr___boxed;
         red_arg l_Lean_instReprDeclarationLocation_repr___redArg(x0);
     }
+    global l_Lean_instReprDeclarationLocation = crate::derived::lean_inst_repr_declaration_location;
+    global l_Lean_instInhabitedDeclarationRange = crate::derived::lean_inst_inhabited_declaration_range;
+    global l_Lean_instInhabitedDeclarationRange_default = crate::derived::lean_inst_inhabited_declaration_range_default;
     port "Lean.instReprDeclarationRange.repr" = crate::derived::lean_inst_repr_declaration_range_repr {
         fn l_Lean_instReprDeclarationRange_repr(x0: lean_types::lean::data::declaration_range::DeclarationRange, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprDeclarationRange_repr___boxed;
         red_arg l_Lean_instReprDeclarationRange_repr___redArg(x0);
     }
+    global l_Lean_instReprDeclarationRange = crate::derived::lean_inst_repr_declaration_range;
+    global l_Lean_instInhabitedDeclarationRanges = crate::derived::lean_inst_inhabited_declaration_ranges;
+    global l_Lean_instInhabitedDeclarationRanges_default = crate::derived::lean_inst_inhabited_declaration_ranges_default;
     port "Lean.instReprDeclarationRanges.repr" = crate::derived::lean_inst_repr_declaration_ranges_repr {
         fn l_Lean_instReprDeclarationRanges_repr(x0: lean_types::lean::data::declaration_range::DeclarationRanges, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprDeclarationRanges_repr___boxed;
         red_arg l_Lean_instReprDeclarationRanges_repr___redArg(x0);
     }
+    global l_Lean_instReprDeclarationRanges = crate::derived::lean_inst_repr_declaration_ranges;
 }
 
 lean_obj::export! {
@@ -530,9 +402,26 @@ lean_obj::export! {
         l_Lean_Html_text_elim___redArg(O, O) -> O; // Lean.Html.text.elim._redArg def (Object, TObject) : TObject
         l_Lean_instToExprHtml_toExpr(O) -> O; // Lean.instToExprHtml.toExpr def (Object) : Object
     ];
-    aliases [l_Lean_Html_instAppend, l_Lean_Html_instCoeArray, l_Lean_Html_instCoeList, l_Lean_Html_instCoeOption, l_Lean_Html_instCoeString, l_Lean_Html_instFromJson, l_Lean_Html_instQuoteMkStr1, l_Lean_Html_instToJson, l_Lean_instBEqHtml, l_Lean_instHashableHtml, l_Lean_instInhabitedHtml, l_Lean_instInhabitedHtml_default, l_Lean_instReprHtml, l_Lean_instTypeNameHtml];
+    aliases [l_Lean_Html_instAppend, l_Lean_Html_instCoeArray, l_Lean_Html_instCoeList, l_Lean_Html_instCoeOption, l_Lean_Html_instCoeString, l_Lean_Html_instFromJson, l_Lean_Html_instQuoteMkStr1, l_Lean_Html_instToJson, l_Lean_instTypeNameHtml];
     globals [l_Lean_instToExprHtml];
     scalar_globals [];
+    port "Lean.instBEqHtml.beq" = crate::derived::lean_inst_beq_html_beq {
+        fn l_Lean_instBEqHtml_beq(x0: &lean_types::lean::data::html::basic::Html, x1: &lean_types::lean::data::html::basic::Html) -> bool;
+        boxed l_Lean_instBEqHtml_beq___boxed;
+    }
+    global l_Lean_instBEqHtml = crate::derived::lean_inst_beq_html;
+    port "Lean.instHashableHtml.hash" = crate::derived::lean_inst_hashable_html_hash {
+        fn l_Lean_instHashableHtml_hash(x0: &lean_types::lean::data::html::basic::Html) -> u64;
+        boxed l_Lean_instHashableHtml_hash___boxed;
+    }
+    global l_Lean_instHashableHtml = crate::derived::lean_inst_hashable_html;
+    global l_Lean_instInhabitedHtml = crate::derived::lean_inst_inhabited_html;
+    global l_Lean_instInhabitedHtml_default = crate::derived::lean_inst_inhabited_html_default;
+    port "Lean.instReprHtml.repr" = crate::derived::lean_inst_repr_html_repr {
+        fn l_Lean_instReprHtml_repr(x0: lean_types::lean::data::html::basic::Html, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprHtml_repr___boxed;
+    }
+    global l_Lean_instReprHtml = crate::derived::lean_inst_repr_html;
     global l_Lean_Html_empty = crate::data::html::empty;
     port "Lean.Html.isEmpty" = crate::data::html::is_empty {
         fn l_Lean_Html_isEmpty(x0: &lean_types::lean::data::html::basic::Html) -> bool;
@@ -576,18 +465,6 @@ lean_obj::export! {
     }
     port "Lean.Html.instFromJson.from?" = crate::data::html::from_json_from_q {
         fn l_Lean_Html_instFromJson_from_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::html::basic::Html>;
-    }
-    port "Lean.instBEqHtml.beq" = crate::derived::lean_inst_beq_html_beq {
-        fn l_Lean_instBEqHtml_beq(x0: &lean_types::lean::data::html::basic::Html, x1: &lean_types::lean::data::html::basic::Html) -> bool;
-        boxed l_Lean_instBEqHtml_beq___boxed;
-    }
-    port "Lean.instHashableHtml.hash" = crate::derived::lean_inst_hashable_html_hash {
-        fn l_Lean_instHashableHtml_hash(x0: &lean_types::lean::data::html::basic::Html) -> u64;
-        boxed l_Lean_instHashableHtml_hash___boxed;
-    }
-    port "Lean.instReprHtml.repr" = crate::derived::lean_inst_repr_html_repr {
-        fn l_Lean_instReprHtml_repr(x0: lean_types::lean::data::html::basic::Html, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprHtml_repr___boxed;
     }
 }
 
@@ -878,9 +755,21 @@ lean_obj::export! {
         l_Lean_Html_Syntax_text_parenthesizer___redArg(O) -> O; // Lean.Html.Syntax.text.parenthesizer._redArg def (@& TObject, Void) : Object
         l_Lean_Html_Syntax_text_parenthesizer___redArg___boxed(O, O) -> O; // Lean.Html.Syntax.text.parenthesizer._redArg (boxed)
     ];
-    aliases [l_Lean_Html_Syntax_attrKind, l_Lean_Html_Syntax_attrNameKind, l_Lean_Html_Syntax_attrValKind, l_Lean_Html_Syntax_commentKind, l_Lean_Html_Syntax_contentKind, l_Lean_Html_Syntax_elementKind, l_Lean_Html_Syntax_instBEqAttrValView, l_Lean_Html_Syntax_instBEqAttrView, l_Lean_Html_Syntax_instBEqContentItemView, l_Lean_Html_Syntax_instBEqElementView, l_Lean_Html_Syntax_instBEqTagView, l_Lean_Html_Syntax_instBEqTextCommentsView, l_Lean_Html_Syntax_instBEqValAttrView, l_Lean_Html_Syntax_instInhabitedAttrValView, l_Lean_Html_Syntax_instInhabitedAttrValView_default, l_Lean_Html_Syntax_instInhabitedAttrView, l_Lean_Html_Syntax_instInhabitedAttrView_default, l_Lean_Html_Syntax_instInhabitedContentItemView, l_Lean_Html_Syntax_instInhabitedContentItemView_default, l_Lean_Html_Syntax_instInhabitedElementView, l_Lean_Html_Syntax_instInhabitedElementView_default, l_Lean_Html_Syntax_instInhabitedTagView, l_Lean_Html_Syntax_instInhabitedTagView_default, l_Lean_Html_Syntax_instInhabitedTextCommentsView, l_Lean_Html_Syntax_instInhabitedTextCommentsView_default, l_Lean_Html_Syntax_instInhabitedValAttrView, l_Lean_Html_Syntax_instInhabitedValAttrView_default, l_Lean_Html_Syntax_instReprAttrValView, l_Lean_Html_Syntax_instReprAttrView, l_Lean_Html_Syntax_instReprContentItemView, l_Lean_Html_Syntax_instReprElementView, l_Lean_Html_Syntax_instReprTagView, l_Lean_Html_Syntax_instReprTextCommentsView, l_Lean_Html_Syntax_instReprValAttrView, l_Lean_Html_Syntax_tagNameKind, l_Lean_Html_Syntax_textKind];
+    aliases [l_Lean_Html_Syntax_attrKind, l_Lean_Html_Syntax_attrNameKind, l_Lean_Html_Syntax_attrValKind, l_Lean_Html_Syntax_commentKind, l_Lean_Html_Syntax_contentKind, l_Lean_Html_Syntax_elementKind, l_Lean_Html_Syntax_instBEqAttrValView, l_Lean_Html_Syntax_instBEqAttrView, l_Lean_Html_Syntax_instBEqContentItemView, l_Lean_Html_Syntax_instBEqElementView, l_Lean_Html_Syntax_instBEqTagView, l_Lean_Html_Syntax_instBEqTextCommentsView, l_Lean_Html_Syntax_instBEqValAttrView, l_Lean_Html_Syntax_instInhabitedTextCommentsView, l_Lean_Html_Syntax_instInhabitedTextCommentsView_default, l_Lean_Html_Syntax_instReprAttrValView, l_Lean_Html_Syntax_instReprAttrView, l_Lean_Html_Syntax_instReprContentItemView, l_Lean_Html_Syntax_instReprElementView, l_Lean_Html_Syntax_instReprTagView, l_Lean_Html_Syntax_instReprTextCommentsView, l_Lean_Html_Syntax_instReprValAttrView, l_Lean_Html_Syntax_tagNameKind, l_Lean_Html_Syntax_textKind];
     globals [l_Lean_Html_Syntax_attr, l_Lean_Html_Syntax_attrName, l_Lean_Html_Syntax_attrVal, l_Lean_Html_Syntax_comment, l_Lean_Html_Syntax_content, l_Lean_Html_Syntax_element, l_Lean_Html_Syntax_html_x25, l_Lean_Html_Syntax_tagName, l_Lean_Html_Syntax_text];
     scalar_globals [];
+    global l_Lean_Html_Syntax_instInhabitedAttrValView = crate::derived::lean_html_syntax_inst_inhabited_attr_val_view;
+    global l_Lean_Html_Syntax_instInhabitedAttrValView_default = crate::derived::lean_html_syntax_inst_inhabited_attr_val_view_default;
+    global l_Lean_Html_Syntax_instInhabitedAttrView = crate::derived::lean_html_syntax_inst_inhabited_attr_view;
+    global l_Lean_Html_Syntax_instInhabitedAttrView_default = crate::derived::lean_html_syntax_inst_inhabited_attr_view_default;
+    global l_Lean_Html_Syntax_instInhabitedContentItemView = crate::derived::lean_html_syntax_inst_inhabited_content_item_view;
+    global l_Lean_Html_Syntax_instInhabitedContentItemView_default = crate::derived::lean_html_syntax_inst_inhabited_content_item_view_default;
+    global l_Lean_Html_Syntax_instInhabitedElementView = crate::derived::lean_html_syntax_inst_inhabited_element_view;
+    global l_Lean_Html_Syntax_instInhabitedElementView_default = crate::derived::lean_html_syntax_inst_inhabited_element_view_default;
+    global l_Lean_Html_Syntax_instInhabitedTagView = crate::derived::lean_html_syntax_inst_inhabited_tag_view;
+    global l_Lean_Html_Syntax_instInhabitedTagView_default = crate::derived::lean_html_syntax_inst_inhabited_tag_view_default;
+    global l_Lean_Html_Syntax_instInhabitedValAttrView = crate::derived::lean_html_syntax_inst_inhabited_val_attr_view;
+    global l_Lean_Html_Syntax_instInhabitedValAttrView_default = crate::derived::lean_html_syntax_inst_inhabited_val_attr_view_default;
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.satisfyCharFn" = crate::data::html_syntax::satisfy_char_fn {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_satisfyCharFn(x0: lean_obj::Obj, x1: lean_types::List<lean_obj::LString>, x2: &lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_satisfyCharFn___boxed;
@@ -1114,6 +1003,10 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    port "Lean.instHashableJsonNumber.hash" = crate::derived::lean_inst_hashable_json_number_hash {
+        fn l_Lean_instHashableJsonNumber_hash(x0: &lean_types::lean::data::json::basic::JsonNumber) -> u64;
+        boxed l_Lean_instHashableJsonNumber_hash___boxed;
+    }
     port "Lean.JsonNumber.fromNat" = crate::data::json::from_nat {
         fn l_Lean_JsonNumber_fromNat(x0: lean_obj::Nat) -> lean_types::lean::data::json::basic::JsonNumber;
     }
@@ -1295,10 +1188,6 @@ lean_obj::export! {
         fn l_Lean_Json_instCoeRawStringStructured___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Json_instCoeRawStringStructured = crate::data::json::inst_coe_raw_string_structured;
-    port "Lean.instHashableJsonNumber.hash" = crate::derived::lean_inst_hashable_json_number_hash {
-        fn l_Lean_instHashableJsonNumber_hash(x0: &lean_types::lean::data::json::basic::JsonNumber) -> u64;
-        boxed l_Lean_instHashableJsonNumber_hash___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -1974,9 +1863,43 @@ lean_obj::export! {
         l_Lean_JsonRpc_instOrdRequestID_ord(O, O) -> u8; // Lean.JsonRpc.instOrdRequestID.ord def (TObject, TObject) : UInt8
         l_Lean_JsonRpc_instOrdRequestID_ord___boxed(O, O) -> O; // Lean.JsonRpc.instOrdRequestID.ord (boxed)
     ];
-    aliases [l_Lean_JsonRpc_instBEqErrorCode, l_Lean_JsonRpc_instBEqRequestID, l_Lean_JsonRpc_instFromJsonMessageDirection, l_Lean_JsonRpc_instFromJsonMessageKind, l_Lean_JsonRpc_instHashableRequestID, l_Lean_JsonRpc_instInhabitedMessage, l_Lean_JsonRpc_instInhabitedMessageMetaData, l_Lean_JsonRpc_instInhabitedMessageMetaData_default, l_Lean_JsonRpc_instInhabitedMessage_default, l_Lean_JsonRpc_instInhabitedRequestID, l_Lean_JsonRpc_instInhabitedRequestID_default, l_Lean_JsonRpc_instOrdRequestID, l_Lean_JsonRpc_instToJsonMessageDirection, l_Lean_JsonRpc_instToJsonMessageKind];
+    aliases [l_Lean_JsonRpc_instBEqRequestID, l_Lean_JsonRpc_instOrdRequestID];
     globals [];
     scalar_globals [l_Lean_JsonRpc_instInhabitedErrorCode: u8, l_Lean_JsonRpc_instInhabitedErrorCode_default: u8, l_Lean_JsonRpc_instInhabitedMessageDirection: u8, l_Lean_JsonRpc_instInhabitedMessageDirection_default: u8];
+    port "Lean.JsonRpc.instBEqErrorCode.beq" = crate::derived::lean_json_rpc_inst_beq_error_code_beq {
+        fn l_Lean_JsonRpc_instBEqErrorCode_beq(x0: u8 as lean_types::lean::data::json_rpc::ErrorCode, x1: u8 as lean_types::lean::data::json_rpc::ErrorCode) -> bool;
+        boxed l_Lean_JsonRpc_instBEqErrorCode_beq___boxed;
+    }
+    global l_Lean_JsonRpc_instBEqErrorCode = crate::derived::lean_json_rpc_inst_beq_error_code;
+    global l_Lean_JsonRpc_instInhabitedMessage = crate::derived::lean_json_rpc_inst_inhabited_message;
+    global l_Lean_JsonRpc_instInhabitedMessage_default = crate::derived::lean_json_rpc_inst_inhabited_message_default;
+    port "Lean.JsonRpc.instFromJsonMessageDirection.fromJson" = crate::derived::lean_json_rpc_inst_from_json_message_direction_from_json {
+        fn l_Lean_JsonRpc_instFromJsonMessageDirection_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>>;
+    }
+    global l_Lean_JsonRpc_instFromJsonMessageDirection = crate::derived::lean_json_rpc_inst_from_json_message_direction;
+    port "Lean.JsonRpc.instToJsonMessageDirection.toJson" = crate::derived::lean_json_rpc_inst_to_json_message_direction_to_json {
+        fn l_Lean_JsonRpc_instToJsonMessageDirection_toJson(x0: u8 as lean_types::lean::data::json_rpc::MessageDirection) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_JsonRpc_instToJsonMessageDirection_toJson___boxed;
+    }
+    global l_Lean_JsonRpc_instToJsonMessageDirection = crate::derived::lean_json_rpc_inst_to_json_message_direction;
+    port "Lean.JsonRpc.instFromJsonMessageKind.fromJson" = crate::derived::lean_json_rpc_inst_from_json_message_kind_from_json {
+        fn l_Lean_JsonRpc_instFromJsonMessageKind_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>>;
+    }
+    global l_Lean_JsonRpc_instFromJsonMessageKind = crate::derived::lean_json_rpc_inst_from_json_message_kind;
+    port "Lean.JsonRpc.instToJsonMessageKind.toJson" = crate::derived::lean_json_rpc_inst_to_json_message_kind_to_json {
+        fn l_Lean_JsonRpc_instToJsonMessageKind_toJson(x0: u8 as lean_types::lean::data::json_rpc::MessageKind) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_JsonRpc_instToJsonMessageKind_toJson___boxed;
+    }
+    global l_Lean_JsonRpc_instToJsonMessageKind = crate::derived::lean_json_rpc_inst_to_json_message_kind;
+    global l_Lean_JsonRpc_instInhabitedMessageMetaData = crate::derived::lean_json_rpc_inst_inhabited_message_meta_data;
+    global l_Lean_JsonRpc_instInhabitedMessageMetaData_default = crate::derived::lean_json_rpc_inst_inhabited_message_meta_data_default;
+    port "Lean.JsonRpc.instHashableRequestID.hash" = crate::derived::lean_json_rpc_inst_hashable_request_id_hash {
+        fn l_Lean_JsonRpc_instHashableRequestID_hash(x0: &lean_types::lean::data::json_rpc::RequestID) -> u64;
+        boxed l_Lean_JsonRpc_instHashableRequestID_hash___boxed;
+    }
+    global l_Lean_JsonRpc_instHashableRequestID = crate::derived::lean_json_rpc_inst_hashable_request_id;
+    global l_Lean_JsonRpc_instInhabitedRequestID = crate::derived::lean_json_rpc_inst_inhabited_request_id;
+    global l_Lean_JsonRpc_instInhabitedRequestID_default = crate::derived::lean_json_rpc_inst_inhabited_request_id_default;
     port "Lean.JsonRpc.RequestID.lt" = crate::data::json_rpc::request_id_lt {
         fn l_Lean_JsonRpc_RequestID_lt(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::data::json_rpc::RequestID) -> bool;
         boxed l_Lean_JsonRpc_RequestID_lt___boxed;
@@ -2156,28 +2079,6 @@ lean_obj::export! {
     global l_Lean_JsonRpc_instFromJsonMessage = crate::data::json_rpc::inst_from_json_message;
     global l_Lean_JsonRpc_RequestID_ltProp = crate::data::json_rpc::request_id_lt_prop;
     global l_Lean_JsonRpc_instLTRequestID = crate::data::json_rpc::inst_lt_request_id;
-    port "Lean.JsonRpc.instBEqErrorCode.beq" = crate::derived::lean_json_rpc_inst_beq_error_code_beq {
-        fn l_Lean_JsonRpc_instBEqErrorCode_beq(x0: u8 as lean_types::lean::data::json_rpc::ErrorCode, x1: u8 as lean_types::lean::data::json_rpc::ErrorCode) -> bool;
-        boxed l_Lean_JsonRpc_instBEqErrorCode_beq___boxed;
-    }
-    port "Lean.JsonRpc.instFromJsonMessageDirection.fromJson" = crate::derived::lean_json_rpc_inst_from_json_message_direction_from_json {
-        fn l_Lean_JsonRpc_instFromJsonMessageDirection_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>>;
-    }
-    port "Lean.JsonRpc.instToJsonMessageDirection.toJson" = crate::derived::lean_json_rpc_inst_to_json_message_direction_to_json {
-        fn l_Lean_JsonRpc_instToJsonMessageDirection_toJson(x0: u8 as lean_types::lean::data::json_rpc::MessageDirection) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_JsonRpc_instToJsonMessageDirection_toJson___boxed;
-    }
-    port "Lean.JsonRpc.instFromJsonMessageKind.fromJson" = crate::derived::lean_json_rpc_inst_from_json_message_kind_from_json {
-        fn l_Lean_JsonRpc_instFromJsonMessageKind_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>>;
-    }
-    port "Lean.JsonRpc.instToJsonMessageKind.toJson" = crate::derived::lean_json_rpc_inst_to_json_message_kind_to_json {
-        fn l_Lean_JsonRpc_instToJsonMessageKind_toJson(x0: u8 as lean_types::lean::data::json_rpc::MessageKind) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_JsonRpc_instToJsonMessageKind_toJson___boxed;
-    }
-    port "Lean.JsonRpc.instHashableRequestID.hash" = crate::derived::lean_json_rpc_inst_hashable_request_id_hash {
-        fn l_Lean_JsonRpc_instHashableRequestID_hash(x0: &lean_types::lean::data::json_rpc::RequestID) -> u64;
-        boxed l_Lean_JsonRpc_instHashableRequestID_hash___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -2232,9 +2133,11 @@ lean_obj::export! {
         l_Lean_instReprKVMap_repr___boxed(O, O) -> O; // Lean.instReprKVMap.repr (boxed)
         l_Lean_instReprKVMap_repr___redArg(O) -> O; // Lean.instReprKVMap.repr._redArg def (TObject) : TObject
     ];
-    aliases [l_Lean_KVMap_instBEq, l_Lean_KVMap_instToString, l_Lean_KVMap_instValueBool, l_Lean_KVMap_instValueDataValue, l_Lean_KVMap_instValueInt, l_Lean_KVMap_instValueName, l_Lean_KVMap_instValueNat, l_Lean_KVMap_instValueString, l_Lean_KVMap_instValueSyntax, l_Lean_instBEqDataValue, l_Lean_instCoeBoolDataValue, l_Lean_instCoeIntDataValue, l_Lean_instCoeNameDataValue, l_Lean_instCoeNatDataValue, l_Lean_instCoeStringDataValue, l_Lean_instCoeSyntaxDataValue, l_Lean_instInhabitedDataValue, l_Lean_instInhabitedDataValue_default, l_Lean_instReprDataValue, l_Lean_instReprKVMap, l_Lean_instToStringDataValue];
+    aliases [l_Lean_KVMap_instBEq, l_Lean_KVMap_instToString, l_Lean_KVMap_instValueBool, l_Lean_KVMap_instValueDataValue, l_Lean_KVMap_instValueInt, l_Lean_KVMap_instValueName, l_Lean_KVMap_instValueNat, l_Lean_KVMap_instValueString, l_Lean_KVMap_instValueSyntax, l_Lean_instBEqDataValue, l_Lean_instCoeBoolDataValue, l_Lean_instCoeIntDataValue, l_Lean_instCoeNameDataValue, l_Lean_instCoeNatDataValue, l_Lean_instCoeStringDataValue, l_Lean_instCoeSyntaxDataValue, l_Lean_instReprDataValue, l_Lean_instReprKVMap, l_Lean_instToStringDataValue];
     globals [l_Lean_KVMap_empty, l_Lean_instInhabitedKVMap, l_Lean_instInhabitedKVMap_default];
     scalar_globals [];
+    global l_Lean_instInhabitedDataValue = crate::derived::lean_inst_inhabited_data_value;
+    global l_Lean_instInhabitedDataValue_default = crate::derived::lean_inst_inhabited_data_value_default;
     port "Lean.mkBoolDataValueEx" = crate::data::kv_map::mk_bool_data_value_ex {
         fn lean_mk_bool_data_value(x0: bool) -> lean_types::lean::data::kv_map::DataValue;
         boxed l_Lean_mkBoolDataValueEx___boxed;
@@ -2391,9 +2294,14 @@ lean_obj::export! {
         l_Lean_toLBoolM(O, O, O) -> O; // Lean.toLBoolM def (Erased, Object, TObject) : TObject
         l_Lean_toLBoolM___redArg(O, O) -> O; // Lean.toLBoolM._redArg def (Object, TObject) : TObject
     ];
-    aliases [l_Lean_LBool_instToString, l_Lean_instBEqLBool];
+    aliases [l_Lean_LBool_instToString];
     globals [];
     scalar_globals [l_Lean_instInhabitedLBool: u8, l_Lean_instInhabitedLBool_default: u8];
+    port "Lean.instBEqLBool.beq" = crate::derived::lean_inst_beq_lbool_beq {
+        fn l_Lean_instBEqLBool_beq(x0: u8 as lean_types::lean::data::l_bool::LBool, x1: u8 as lean_types::lean::data::l_bool::LBool) -> bool;
+        boxed l_Lean_instBEqLBool_beq___boxed;
+    }
+    global l_Lean_instBEqLBool = crate::derived::lean_inst_beq_lbool;
     port "Lean.LBool.neg" = crate::data::l_bool::neg {
         fn l_Lean_LBool_neg(x0: u8 as lean_types::lean::data::l_bool::LBool) -> u8 as lean_types::lean::data::l_bool::LBool;
         boxed l_Lean_LBool_neg___boxed;
@@ -2409,10 +2317,6 @@ lean_obj::export! {
     port "Lean.Bool.toLBool" = crate::data::l_bool::bool_to_lbool {
         fn l_Lean_Bool_toLBool(x0: bool) -> u8 as lean_types::lean::data::l_bool::LBool;
         boxed l_Lean_Bool_toLBool___boxed;
-    }
-    port "Lean.instBEqLBool.beq" = crate::derived::lean_inst_beq_lbool_beq {
-        fn l_Lean_instBEqLBool_beq(x0: u8 as lean_types::lean::data::l_bool::LBool, x1: u8 as lean_types::lean::data::l_bool::LBool) -> bool;
-        boxed l_Lean_instBEqLBool_beq___boxed;
     }
 }
 
@@ -2541,9 +2445,136 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonWorkDoneProgressParams_toJson(O) -> O; // Lean.Lsp.instToJsonWorkDoneProgressParams.toJson def (TObject) : TObject
         l_Lean_Lsp_instToJsonWorkspaceEdit_toJson(O) -> O; // Lean.Lsp.instToJsonWorkspaceEdit.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_CreateFile_instFromJsonOptions, l_Lean_Lsp_CreateFile_instToJsonOptions, l_Lean_Lsp_DeleteFile_instFromJsonOptions, l_Lean_Lsp_DeleteFile_instToJsonOptions, l_Lean_Lsp_instBEqLocation, l_Lean_Lsp_instFromJsonApplyWorkspaceEditParams, l_Lean_Lsp_instFromJsonChangeAnnotation, l_Lean_Lsp_instFromJsonCommand, l_Lean_Lsp_instFromJsonCreateFile, l_Lean_Lsp_instFromJsonDeleteFile, l_Lean_Lsp_instFromJsonDocumentFilter, l_Lean_Lsp_instFromJsonLocation, l_Lean_Lsp_instFromJsonLocationLink, l_Lean_Lsp_instFromJsonMarkupContent, l_Lean_Lsp_instFromJsonPartialResultParams, l_Lean_Lsp_instFromJsonRenameFile, l_Lean_Lsp_instFromJsonResolveSupport, l_Lean_Lsp_instFromJsonSnippetString, l_Lean_Lsp_instFromJsonStaticRegistrationOptions, l_Lean_Lsp_instFromJsonTextDocumentEdit, l_Lean_Lsp_instFromJsonTextDocumentIdentifier, l_Lean_Lsp_instFromJsonTextDocumentItem, l_Lean_Lsp_instFromJsonTextDocumentPositionParams, l_Lean_Lsp_instFromJsonTextDocumentRegistrationOptions, l_Lean_Lsp_instFromJsonTextEdit, l_Lean_Lsp_instFromJsonVersionedTextDocumentIdentifier, l_Lean_Lsp_instFromJsonWorkDoneProgressOptions, l_Lean_Lsp_instFromJsonWorkDoneProgressParams, l_Lean_Lsp_instFromJsonWorkspaceEdit, l_Lean_Lsp_instHashableMarkupContent, l_Lean_Lsp_instHashableMarkupKind, l_Lean_Lsp_instOrdLocation, l_Lean_Lsp_instToJsonApplyWorkspaceEditParams, l_Lean_Lsp_instToJsonChangeAnnotation, l_Lean_Lsp_instToJsonCommand, l_Lean_Lsp_instToJsonCreateFile, l_Lean_Lsp_instToJsonDeleteFile, l_Lean_Lsp_instToJsonDocumentFilter, l_Lean_Lsp_instToJsonLocation, l_Lean_Lsp_instToJsonLocationLink, l_Lean_Lsp_instToJsonMarkupContent, l_Lean_Lsp_instToJsonPartialResultParams, l_Lean_Lsp_instToJsonRenameFile, l_Lean_Lsp_instToJsonResolveSupport, l_Lean_Lsp_instToJsonSnippetString, l_Lean_Lsp_instToJsonStaticRegistrationOptions, l_Lean_Lsp_instToJsonTextDocumentEdit, l_Lean_Lsp_instToJsonTextDocumentIdentifier, l_Lean_Lsp_instToJsonTextDocumentItem, l_Lean_Lsp_instToJsonTextDocumentPositionParams, l_Lean_Lsp_instToJsonTextDocumentRegistrationOptions, l_Lean_Lsp_instToJsonTextEdit, l_Lean_Lsp_instToJsonVersionedTextDocumentIdentifier, l_Lean_Lsp_instToJsonWorkDoneProgressBegin, l_Lean_Lsp_instToJsonWorkDoneProgressEnd, l_Lean_Lsp_instToJsonWorkDoneProgressOptions, l_Lean_Lsp_instToJsonWorkDoneProgressParams, l_Lean_Lsp_instToJsonWorkDoneProgressReport, l_Lean_Lsp_instToJsonWorkspaceEdit];
-    globals [l_Lean_Lsp_instInhabitedLocation, l_Lean_Lsp_instInhabitedLocation_default];
+    aliases [l_Lean_Lsp_instFromJsonApplyWorkspaceEditParams, l_Lean_Lsp_instFromJsonMarkupContent, l_Lean_Lsp_instFromJsonPartialResultParams, l_Lean_Lsp_instFromJsonResolveSupport, l_Lean_Lsp_instFromJsonSnippetString, l_Lean_Lsp_instFromJsonStaticRegistrationOptions, l_Lean_Lsp_instFromJsonTextDocumentEdit, l_Lean_Lsp_instFromJsonTextDocumentIdentifier, l_Lean_Lsp_instFromJsonTextDocumentPositionParams, l_Lean_Lsp_instFromJsonTextDocumentRegistrationOptions, l_Lean_Lsp_instFromJsonTextEdit, l_Lean_Lsp_instFromJsonWorkDoneProgressOptions, l_Lean_Lsp_instFromJsonWorkDoneProgressParams, l_Lean_Lsp_instFromJsonWorkspaceEdit, l_Lean_Lsp_instOrdLocation, l_Lean_Lsp_instToJsonApplyWorkspaceEditParams, l_Lean_Lsp_instToJsonMarkupContent, l_Lean_Lsp_instToJsonPartialResultParams, l_Lean_Lsp_instToJsonResolveSupport, l_Lean_Lsp_instToJsonSnippetString, l_Lean_Lsp_instToJsonStaticRegistrationOptions, l_Lean_Lsp_instToJsonTextDocumentEdit, l_Lean_Lsp_instToJsonTextDocumentIdentifier, l_Lean_Lsp_instToJsonTextDocumentPositionParams, l_Lean_Lsp_instToJsonTextDocumentRegistrationOptions, l_Lean_Lsp_instToJsonTextEdit, l_Lean_Lsp_instToJsonWorkDoneProgressOptions, l_Lean_Lsp_instToJsonWorkDoneProgressParams, l_Lean_Lsp_instToJsonWorkspaceEdit];
+    globals [];
     scalar_globals [];
+    port "Lean.Lsp.instFromJsonChangeAnnotation.fromJson" = crate::derived::lean_lsp_inst_from_json_change_annotation_from_json {
+        fn l_Lean_Lsp_instFromJsonChangeAnnotation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::ChangeAnnotation>;
+    }
+    global l_Lean_Lsp_instFromJsonChangeAnnotation = crate::derived::lean_lsp_inst_from_json_change_annotation;
+    port "Lean.Lsp.instToJsonChangeAnnotation.toJson" = crate::derived::lean_lsp_inst_to_json_change_annotation_to_json {
+        fn l_Lean_Lsp_instToJsonChangeAnnotation_toJson(x0: lean_types::lean::data::lsp::basic::ChangeAnnotation) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonChangeAnnotation = crate::derived::lean_lsp_inst_to_json_change_annotation;
+    port "Lean.Lsp.instFromJsonCommand.fromJson" = crate::derived::lean_lsp_inst_from_json_command_from_json {
+        fn l_Lean_Lsp_instFromJsonCommand_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::Command>;
+    }
+    global l_Lean_Lsp_instFromJsonCommand = crate::derived::lean_lsp_inst_from_json_command;
+    port "Lean.Lsp.instToJsonCommand.toJson" = crate::derived::lean_lsp_inst_to_json_command_to_json {
+        fn l_Lean_Lsp_instToJsonCommand_toJson(x0: lean_types::lean::data::lsp::basic::Command) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonCommand = crate::derived::lean_lsp_inst_to_json_command;
+    port "Lean.Lsp.instFromJsonCreateFile.fromJson" = crate::derived::lean_lsp_inst_from_json_create_file_from_json {
+        fn l_Lean_Lsp_instFromJsonCreateFile_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::CreateFile>;
+    }
+    global l_Lean_Lsp_instFromJsonCreateFile = crate::derived::lean_lsp_inst_from_json_create_file;
+    port "Lean.Lsp.instToJsonCreateFile.toJson" = crate::derived::lean_lsp_inst_to_json_create_file_to_json {
+        fn l_Lean_Lsp_instToJsonCreateFile_toJson(x0: lean_types::lean::data::lsp::basic::CreateFile) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonCreateFile = crate::derived::lean_lsp_inst_to_json_create_file;
+    port "Lean.Lsp.CreateFile.instFromJsonOptions.fromJson" = crate::derived::lean_lsp_create_file_inst_from_json_options_from_json {
+        fn l_Lean_Lsp_CreateFile_instFromJsonOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::CreateFileOptions>;
+    }
+    global l_Lean_Lsp_CreateFile_instFromJsonOptions = crate::derived::lean_lsp_create_file_inst_from_json_options;
+    port "Lean.Lsp.CreateFile.instToJsonOptions.toJson" = crate::derived::lean_lsp_create_file_inst_to_json_options_to_json {
+        fn l_Lean_Lsp_CreateFile_instToJsonOptions_toJson(x0: &lean_types::lean::data::lsp::basic::CreateFileOptions) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_CreateFile_instToJsonOptions_toJson___boxed;
+    }
+    global l_Lean_Lsp_CreateFile_instToJsonOptions = crate::derived::lean_lsp_create_file_inst_to_json_options;
+    port "Lean.Lsp.instFromJsonDeleteFile.fromJson" = crate::derived::lean_lsp_inst_from_json_delete_file_from_json {
+        fn l_Lean_Lsp_instFromJsonDeleteFile_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::DeleteFile>;
+    }
+    global l_Lean_Lsp_instFromJsonDeleteFile = crate::derived::lean_lsp_inst_from_json_delete_file;
+    port "Lean.Lsp.instToJsonDeleteFile.toJson" = crate::derived::lean_lsp_inst_to_json_delete_file_to_json {
+        fn l_Lean_Lsp_instToJsonDeleteFile_toJson(x0: lean_types::lean::data::lsp::basic::DeleteFile) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonDeleteFile = crate::derived::lean_lsp_inst_to_json_delete_file;
+    port "Lean.Lsp.DeleteFile.instFromJsonOptions.fromJson" = crate::derived::lean_lsp_delete_file_inst_from_json_options_from_json {
+        fn l_Lean_Lsp_DeleteFile_instFromJsonOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::DeleteFileOptions>;
+    }
+    global l_Lean_Lsp_DeleteFile_instFromJsonOptions = crate::derived::lean_lsp_delete_file_inst_from_json_options;
+    port "Lean.Lsp.DeleteFile.instToJsonOptions.toJson" = crate::derived::lean_lsp_delete_file_inst_to_json_options_to_json {
+        fn l_Lean_Lsp_DeleteFile_instToJsonOptions_toJson(x0: &lean_types::lean::data::lsp::basic::DeleteFileOptions) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_DeleteFile_instToJsonOptions_toJson___boxed;
+    }
+    global l_Lean_Lsp_DeleteFile_instToJsonOptions = crate::derived::lean_lsp_delete_file_inst_to_json_options;
+    port "Lean.Lsp.instFromJsonDocumentFilter.fromJson" = crate::derived::lean_lsp_inst_from_json_document_filter_from_json {
+        fn l_Lean_Lsp_instFromJsonDocumentFilter_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::DocumentFilter>;
+    }
+    global l_Lean_Lsp_instFromJsonDocumentFilter = crate::derived::lean_lsp_inst_from_json_document_filter;
+    port "Lean.Lsp.instToJsonDocumentFilter.toJson" = crate::derived::lean_lsp_inst_to_json_document_filter_to_json {
+        fn l_Lean_Lsp_instToJsonDocumentFilter_toJson(x0: lean_types::lean::data::lsp::basic::DocumentFilter) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonDocumentFilter = crate::derived::lean_lsp_inst_to_json_document_filter;
+    port "Lean.Lsp.instBEqLocation.beq" = crate::derived::lean_lsp_inst_beq_location_beq {
+        fn l_Lean_Lsp_instBEqLocation_beq(x0: &lean_types::lean::data::lsp::basic::Location, x1: &lean_types::lean::data::lsp::basic::Location) -> bool;
+        boxed l_Lean_Lsp_instBEqLocation_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqLocation = crate::derived::lean_lsp_inst_beq_location;
+    port "Lean.Lsp.instFromJsonLocation.fromJson" = crate::derived::lean_lsp_inst_from_json_location_from_json {
+        fn l_Lean_Lsp_instFromJsonLocation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::Location>;
+    }
+    global l_Lean_Lsp_instFromJsonLocation = crate::derived::lean_lsp_inst_from_json_location;
+    global l_Lean_Lsp_instInhabitedLocation = crate::derived::lean_lsp_inst_inhabited_location;
+    global l_Lean_Lsp_instInhabitedLocation_default = crate::derived::lean_lsp_inst_inhabited_location_default;
+    port "Lean.Lsp.instToJsonLocation.toJson" = crate::derived::lean_lsp_inst_to_json_location_to_json {
+        fn l_Lean_Lsp_instToJsonLocation_toJson(x0: lean_types::lean::data::lsp::basic::Location) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLocation = crate::derived::lean_lsp_inst_to_json_location;
+    port "Lean.Lsp.instFromJsonLocationLink.fromJson" = crate::derived::lean_lsp_inst_from_json_location_link_from_json {
+        fn l_Lean_Lsp_instFromJsonLocationLink_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::LocationLink>;
+    }
+    global l_Lean_Lsp_instFromJsonLocationLink = crate::derived::lean_lsp_inst_from_json_location_link;
+    port "Lean.Lsp.instToJsonLocationLink.toJson" = crate::derived::lean_lsp_inst_to_json_location_link_to_json {
+        fn l_Lean_Lsp_instToJsonLocationLink_toJson(x0: lean_types::lean::data::lsp::basic::LocationLink) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLocationLink = crate::derived::lean_lsp_inst_to_json_location_link;
+    port "Lean.Lsp.instHashableMarkupContent.hash" = crate::derived::lean_lsp_inst_hashable_markup_content_hash {
+        fn l_Lean_Lsp_instHashableMarkupContent_hash(x0: &lean_types::lean::data::lsp::basic::MarkupContent) -> u64;
+        boxed l_Lean_Lsp_instHashableMarkupContent_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableMarkupContent = crate::derived::lean_lsp_inst_hashable_markup_content;
+    port "Lean.Lsp.instHashableMarkupKind.hash" = crate::derived::lean_lsp_inst_hashable_markup_kind_hash {
+        fn l_Lean_Lsp_instHashableMarkupKind_hash(x0: u8 as lean_types::lean::data::lsp::basic::MarkupKind) -> u64;
+        boxed l_Lean_Lsp_instHashableMarkupKind_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableMarkupKind = crate::derived::lean_lsp_inst_hashable_markup_kind;
+    port "Lean.Lsp.instFromJsonRenameFile.fromJson" = crate::derived::lean_lsp_inst_from_json_rename_file_from_json {
+        fn l_Lean_Lsp_instFromJsonRenameFile_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::RenameFile>;
+    }
+    global l_Lean_Lsp_instFromJsonRenameFile = crate::derived::lean_lsp_inst_from_json_rename_file;
+    port "Lean.Lsp.instToJsonRenameFile.toJson" = crate::derived::lean_lsp_inst_to_json_rename_file_to_json {
+        fn l_Lean_Lsp_instToJsonRenameFile_toJson(x0: lean_types::lean::data::lsp::basic::RenameFile) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonRenameFile = crate::derived::lean_lsp_inst_to_json_rename_file;
+    port "Lean.Lsp.instFromJsonTextDocumentItem.fromJson" = crate::derived::lean_lsp_inst_from_json_text_document_item_from_json {
+        fn l_Lean_Lsp_instFromJsonTextDocumentItem_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::TextDocumentItem>;
+    }
+    global l_Lean_Lsp_instFromJsonTextDocumentItem = crate::derived::lean_lsp_inst_from_json_text_document_item;
+    port "Lean.Lsp.instToJsonTextDocumentItem.toJson" = crate::derived::lean_lsp_inst_to_json_text_document_item_to_json {
+        fn l_Lean_Lsp_instToJsonTextDocumentItem_toJson(x0: lean_types::lean::data::lsp::basic::TextDocumentItem) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonTextDocumentItem = crate::derived::lean_lsp_inst_to_json_text_document_item;
+    port "Lean.Lsp.instFromJsonVersionedTextDocumentIdentifier.fromJson" = crate::derived::lean_lsp_inst_from_json_versioned_text_document_identifier_from_json {
+        fn l_Lean_Lsp_instFromJsonVersionedTextDocumentIdentifier_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier>;
+    }
+    global l_Lean_Lsp_instFromJsonVersionedTextDocumentIdentifier = crate::derived::lean_lsp_inst_from_json_versioned_text_document_identifier;
+    port "Lean.Lsp.instToJsonVersionedTextDocumentIdentifier.toJson" = crate::derived::lean_lsp_inst_to_json_versioned_text_document_identifier_to_json {
+        fn l_Lean_Lsp_instToJsonVersionedTextDocumentIdentifier_toJson(x0: lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonVersionedTextDocumentIdentifier = crate::derived::lean_lsp_inst_to_json_versioned_text_document_identifier;
+    port "Lean.Lsp.instToJsonWorkDoneProgressBegin.toJson" = crate::derived::lean_lsp_inst_to_json_work_done_progress_begin_to_json {
+        fn l_Lean_Lsp_instToJsonWorkDoneProgressBegin_toJson(x0: lean_types::lean::data::lsp::basic::WorkDoneProgressBegin) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonWorkDoneProgressBegin = crate::derived::lean_lsp_inst_to_json_work_done_progress_begin;
+    port "Lean.Lsp.instToJsonWorkDoneProgressEnd.toJson" = crate::derived::lean_lsp_inst_to_json_work_done_progress_end_to_json {
+        fn l_Lean_Lsp_instToJsonWorkDoneProgressEnd_toJson(x0: lean_types::lean::data::lsp::basic::WorkDoneProgressEnd) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonWorkDoneProgressEnd = crate::derived::lean_lsp_inst_to_json_work_done_progress_end;
+    port "Lean.Lsp.instToJsonWorkDoneProgressReport.toJson" = crate::derived::lean_lsp_inst_to_json_work_done_progress_report_to_json {
+        fn l_Lean_Lsp_instToJsonWorkDoneProgressReport_toJson(x0: lean_types::lean::data::lsp::basic::WorkDoneProgressReport) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonWorkDoneProgressReport = crate::derived::lean_lsp_inst_to_json_work_done_progress_report;
     port "Lean.Lsp.WorkspaceEdit.ofTextDocumentEdit" = crate::data::lsp::workspace_edit_of_text_document_edit {
         fn l_Lean_Lsp_WorkspaceEdit_ofTextDocumentEdit(x0: lean_types::lean::data::lsp::basic::TextDocumentEdit) -> lean_types::lean::data::lsp::basic::WorkspaceEdit;
     }
@@ -2585,101 +2616,6 @@ lean_obj::export! {
     global l_Lean_Lsp_instFromJsonDocumentSelector = crate::data::lsp::inst_from_json_document_selector;
     global l_Lean_Lsp_instEmptyCollectionTextEditBatch = crate::data::lsp::inst_empty_collection_text_edit_batch;
     global l_Lean_Lsp_WorkspaceEdit_instEmptyCollection = crate::data::lsp::workspace_edit_inst_empty_collection;
-    port "Lean.Lsp.instFromJsonChangeAnnotation.fromJson" = crate::derived::lean_lsp_inst_from_json_change_annotation_from_json {
-        fn l_Lean_Lsp_instFromJsonChangeAnnotation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::ChangeAnnotation>;
-    }
-    port "Lean.Lsp.instToJsonChangeAnnotation.toJson" = crate::derived::lean_lsp_inst_to_json_change_annotation_to_json {
-        fn l_Lean_Lsp_instToJsonChangeAnnotation_toJson(x0: lean_types::lean::data::lsp::basic::ChangeAnnotation) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonCommand.fromJson" = crate::derived::lean_lsp_inst_from_json_command_from_json {
-        fn l_Lean_Lsp_instFromJsonCommand_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::Command>;
-    }
-    port "Lean.Lsp.instToJsonCommand.toJson" = crate::derived::lean_lsp_inst_to_json_command_to_json {
-        fn l_Lean_Lsp_instToJsonCommand_toJson(x0: lean_types::lean::data::lsp::basic::Command) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonCreateFile.fromJson" = crate::derived::lean_lsp_inst_from_json_create_file_from_json {
-        fn l_Lean_Lsp_instFromJsonCreateFile_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::CreateFile>;
-    }
-    port "Lean.Lsp.instToJsonCreateFile.toJson" = crate::derived::lean_lsp_inst_to_json_create_file_to_json {
-        fn l_Lean_Lsp_instToJsonCreateFile_toJson(x0: lean_types::lean::data::lsp::basic::CreateFile) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.CreateFile.instFromJsonOptions.fromJson" = crate::derived::lean_lsp_create_file_inst_from_json_options_from_json {
-        fn l_Lean_Lsp_CreateFile_instFromJsonOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::CreateFileOptions>;
-    }
-    port "Lean.Lsp.CreateFile.instToJsonOptions.toJson" = crate::derived::lean_lsp_create_file_inst_to_json_options_to_json {
-        fn l_Lean_Lsp_CreateFile_instToJsonOptions_toJson(x0: &lean_types::lean::data::lsp::basic::CreateFileOptions) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_CreateFile_instToJsonOptions_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonDeleteFile.fromJson" = crate::derived::lean_lsp_inst_from_json_delete_file_from_json {
-        fn l_Lean_Lsp_instFromJsonDeleteFile_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::DeleteFile>;
-    }
-    port "Lean.Lsp.instToJsonDeleteFile.toJson" = crate::derived::lean_lsp_inst_to_json_delete_file_to_json {
-        fn l_Lean_Lsp_instToJsonDeleteFile_toJson(x0: lean_types::lean::data::lsp::basic::DeleteFile) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.DeleteFile.instFromJsonOptions.fromJson" = crate::derived::lean_lsp_delete_file_inst_from_json_options_from_json {
-        fn l_Lean_Lsp_DeleteFile_instFromJsonOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::DeleteFileOptions>;
-    }
-    port "Lean.Lsp.DeleteFile.instToJsonOptions.toJson" = crate::derived::lean_lsp_delete_file_inst_to_json_options_to_json {
-        fn l_Lean_Lsp_DeleteFile_instToJsonOptions_toJson(x0: &lean_types::lean::data::lsp::basic::DeleteFileOptions) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_DeleteFile_instToJsonOptions_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonDocumentFilter.fromJson" = crate::derived::lean_lsp_inst_from_json_document_filter_from_json {
-        fn l_Lean_Lsp_instFromJsonDocumentFilter_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::DocumentFilter>;
-    }
-    port "Lean.Lsp.instToJsonDocumentFilter.toJson" = crate::derived::lean_lsp_inst_to_json_document_filter_to_json {
-        fn l_Lean_Lsp_instToJsonDocumentFilter_toJson(x0: lean_types::lean::data::lsp::basic::DocumentFilter) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instBEqLocation.beq" = crate::derived::lean_lsp_inst_beq_location_beq {
-        fn l_Lean_Lsp_instBEqLocation_beq(x0: &lean_types::lean::data::lsp::basic::Location, x1: &lean_types::lean::data::lsp::basic::Location) -> bool;
-        boxed l_Lean_Lsp_instBEqLocation_beq___boxed;
-    }
-    port "Lean.Lsp.instFromJsonLocation.fromJson" = crate::derived::lean_lsp_inst_from_json_location_from_json {
-        fn l_Lean_Lsp_instFromJsonLocation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::Location>;
-    }
-    port "Lean.Lsp.instToJsonLocation.toJson" = crate::derived::lean_lsp_inst_to_json_location_to_json {
-        fn l_Lean_Lsp_instToJsonLocation_toJson(x0: lean_types::lean::data::lsp::basic::Location) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonLocationLink.fromJson" = crate::derived::lean_lsp_inst_from_json_location_link_from_json {
-        fn l_Lean_Lsp_instFromJsonLocationLink_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::LocationLink>;
-    }
-    port "Lean.Lsp.instToJsonLocationLink.toJson" = crate::derived::lean_lsp_inst_to_json_location_link_to_json {
-        fn l_Lean_Lsp_instToJsonLocationLink_toJson(x0: lean_types::lean::data::lsp::basic::LocationLink) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instHashableMarkupContent.hash" = crate::derived::lean_lsp_inst_hashable_markup_content_hash {
-        fn l_Lean_Lsp_instHashableMarkupContent_hash(x0: &lean_types::lean::data::lsp::basic::MarkupContent) -> u64;
-        boxed l_Lean_Lsp_instHashableMarkupContent_hash___boxed;
-    }
-    port "Lean.Lsp.instHashableMarkupKind.hash" = crate::derived::lean_lsp_inst_hashable_markup_kind_hash {
-        fn l_Lean_Lsp_instHashableMarkupKind_hash(x0: u8 as lean_types::lean::data::lsp::basic::MarkupKind) -> u64;
-        boxed l_Lean_Lsp_instHashableMarkupKind_hash___boxed;
-    }
-    port "Lean.Lsp.instFromJsonRenameFile.fromJson" = crate::derived::lean_lsp_inst_from_json_rename_file_from_json {
-        fn l_Lean_Lsp_instFromJsonRenameFile_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::RenameFile>;
-    }
-    port "Lean.Lsp.instToJsonRenameFile.toJson" = crate::derived::lean_lsp_inst_to_json_rename_file_to_json {
-        fn l_Lean_Lsp_instToJsonRenameFile_toJson(x0: lean_types::lean::data::lsp::basic::RenameFile) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonTextDocumentItem.fromJson" = crate::derived::lean_lsp_inst_from_json_text_document_item_from_json {
-        fn l_Lean_Lsp_instFromJsonTextDocumentItem_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::TextDocumentItem>;
-    }
-    port "Lean.Lsp.instToJsonTextDocumentItem.toJson" = crate::derived::lean_lsp_inst_to_json_text_document_item_to_json {
-        fn l_Lean_Lsp_instToJsonTextDocumentItem_toJson(x0: lean_types::lean::data::lsp::basic::TextDocumentItem) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonVersionedTextDocumentIdentifier.fromJson" = crate::derived::lean_lsp_inst_from_json_versioned_text_document_identifier_from_json {
-        fn l_Lean_Lsp_instFromJsonVersionedTextDocumentIdentifier_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier>;
-    }
-    port "Lean.Lsp.instToJsonVersionedTextDocumentIdentifier.toJson" = crate::derived::lean_lsp_inst_to_json_versioned_text_document_identifier_to_json {
-        fn l_Lean_Lsp_instToJsonVersionedTextDocumentIdentifier_toJson(x0: lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instToJsonWorkDoneProgressBegin.toJson" = crate::derived::lean_lsp_inst_to_json_work_done_progress_begin_to_json {
-        fn l_Lean_Lsp_instToJsonWorkDoneProgressBegin_toJson(x0: lean_types::lean::data::lsp::basic::WorkDoneProgressBegin) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instToJsonWorkDoneProgressEnd.toJson" = crate::derived::lean_lsp_inst_to_json_work_done_progress_end_to_json {
-        fn l_Lean_Lsp_instToJsonWorkDoneProgressEnd_toJson(x0: lean_types::lean::data::lsp::basic::WorkDoneProgressEnd) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instToJsonWorkDoneProgressReport.toJson" = crate::derived::lean_lsp_inst_to_json_work_done_progress_report_to_json {
-        fn l_Lean_Lsp_instToJsonWorkDoneProgressReport_toJson(x0: lean_types::lean::data::lsp::basic::WorkDoneProgressReport) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -2695,9 +2631,61 @@ lean_obj::export! {
         l_Lean_Lsp_instOrdRange_ord(O, O) -> u8; // Lean.Lsp.instOrdRange.ord def (@& Object, @& Object) : UInt8
         l_Lean_Lsp_instOrdRange_ord___boxed(O, O) -> O; // Lean.Lsp.instOrdRange.ord (boxed)
     ];
-    aliases [l_Lean_Lsp_instBEqPosition, l_Lean_Lsp_instBEqRange, l_Lean_Lsp_instFromJsonPosition, l_Lean_Lsp_instFromJsonRange, l_Lean_Lsp_instHashablePosition, l_Lean_Lsp_instHashableRange, l_Lean_Lsp_instInhabitedPosition, l_Lean_Lsp_instInhabitedPosition_default, l_Lean_Lsp_instInhabitedRange, l_Lean_Lsp_instInhabitedRange_default, l_Lean_Lsp_instOrdPosition, l_Lean_Lsp_instOrdRange, l_Lean_Lsp_instReprPosition, l_Lean_Lsp_instReprRange, l_Lean_Lsp_instToJsonPosition, l_Lean_Lsp_instToJsonRange];
+    aliases [l_Lean_Lsp_instOrdPosition, l_Lean_Lsp_instOrdRange];
     globals [];
     scalar_globals [];
+    port "Lean.Lsp.instBEqPosition.beq" = crate::derived::lean_lsp_inst_beq_position_beq {
+        fn l_Lean_Lsp_instBEqPosition_beq(x0: &lean_types::lean::data::lsp::basic_aux::Position, x1: &lean_types::lean::data::lsp::basic_aux::Position) -> bool;
+        boxed l_Lean_Lsp_instBEqPosition_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqPosition = crate::derived::lean_lsp_inst_beq_position;
+    port "Lean.Lsp.instFromJsonPosition.fromJson" = crate::derived::lean_lsp_inst_from_json_position_from_json {
+        fn l_Lean_Lsp_instFromJsonPosition_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic_aux::Position>;
+    }
+    global l_Lean_Lsp_instFromJsonPosition = crate::derived::lean_lsp_inst_from_json_position;
+    port "Lean.Lsp.instHashablePosition.hash" = crate::derived::lean_lsp_inst_hashable_position_hash {
+        fn l_Lean_Lsp_instHashablePosition_hash(x0: &lean_types::lean::data::lsp::basic_aux::Position) -> u64;
+        boxed l_Lean_Lsp_instHashablePosition_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashablePosition = crate::derived::lean_lsp_inst_hashable_position;
+    global l_Lean_Lsp_instInhabitedPosition = crate::derived::lean_lsp_inst_inhabited_position;
+    global l_Lean_Lsp_instInhabitedPosition_default = crate::derived::lean_lsp_inst_inhabited_position_default;
+    port "Lean.Lsp.instReprPosition.repr" = crate::derived::lean_lsp_inst_repr_position_repr {
+        fn l_Lean_Lsp_instReprPosition_repr(x0: lean_types::lean::data::lsp::basic_aux::Position, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Lsp_instReprPosition_repr___boxed;
+        red_arg l_Lean_Lsp_instReprPosition_repr___redArg(x0);
+    }
+    global l_Lean_Lsp_instReprPosition = crate::derived::lean_lsp_inst_repr_position;
+    port "Lean.Lsp.instToJsonPosition.toJson" = crate::derived::lean_lsp_inst_to_json_position_to_json {
+        fn l_Lean_Lsp_instToJsonPosition_toJson(x0: lean_types::lean::data::lsp::basic_aux::Position) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonPosition = crate::derived::lean_lsp_inst_to_json_position;
+    port "Lean.Lsp.instBEqRange.beq" = crate::derived::lean_lsp_inst_beq_range_beq {
+        fn l_Lean_Lsp_instBEqRange_beq(x0: &lean_types::lean::data::lsp::basic_aux::Range, x1: &lean_types::lean::data::lsp::basic_aux::Range) -> bool;
+        boxed l_Lean_Lsp_instBEqRange_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqRange = crate::derived::lean_lsp_inst_beq_range;
+    port "Lean.Lsp.instFromJsonRange.fromJson" = crate::derived::lean_lsp_inst_from_json_range_from_json {
+        fn l_Lean_Lsp_instFromJsonRange_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic_aux::Range>;
+    }
+    global l_Lean_Lsp_instFromJsonRange = crate::derived::lean_lsp_inst_from_json_range;
+    port "Lean.Lsp.instHashableRange.hash" = crate::derived::lean_lsp_inst_hashable_range_hash {
+        fn l_Lean_Lsp_instHashableRange_hash(x0: &lean_types::lean::data::lsp::basic_aux::Range) -> u64;
+        boxed l_Lean_Lsp_instHashableRange_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableRange = crate::derived::lean_lsp_inst_hashable_range;
+    global l_Lean_Lsp_instInhabitedRange = crate::derived::lean_lsp_inst_inhabited_range;
+    global l_Lean_Lsp_instInhabitedRange_default = crate::derived::lean_lsp_inst_inhabited_range_default;
+    port "Lean.Lsp.instReprRange.repr" = crate::derived::lean_lsp_inst_repr_range_repr {
+        fn l_Lean_Lsp_instReprRange_repr(x0: lean_types::lean::data::lsp::basic_aux::Range, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Lsp_instReprRange_repr___boxed;
+        red_arg l_Lean_Lsp_instReprRange_repr___redArg(x0);
+    }
+    global l_Lean_Lsp_instReprRange = crate::derived::lean_lsp_inst_repr_range;
+    port "Lean.Lsp.instToJsonRange.toJson" = crate::derived::lean_lsp_inst_to_json_range_to_json {
+        fn l_Lean_Lsp_instToJsonRange_toJson(x0: lean_types::lean::data::lsp::basic_aux::Range) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonRange = crate::derived::lean_lsp_inst_to_json_range;
     port "Lean.Lsp.instToStringPosition._lam_0" = crate::data::lsp::to_string_position {
         fn l_Lean_Lsp_instToStringPosition___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -2706,44 +2694,6 @@ lean_obj::export! {
     global l_Lean_Lsp_instLEPosition = crate::data::lsp::inst_le_position;
     global l_Lean_Lsp_instLTRange = crate::data::lsp::inst_lt_range;
     global l_Lean_Lsp_instLERange = crate::data::lsp::inst_le_range;
-    port "Lean.Lsp.instBEqPosition.beq" = crate::derived::lean_lsp_inst_beq_position_beq {
-        fn l_Lean_Lsp_instBEqPosition_beq(x0: &lean_types::lean::data::lsp::basic_aux::Position, x1: &lean_types::lean::data::lsp::basic_aux::Position) -> bool;
-        boxed l_Lean_Lsp_instBEqPosition_beq___boxed;
-    }
-    port "Lean.Lsp.instFromJsonPosition.fromJson" = crate::derived::lean_lsp_inst_from_json_position_from_json {
-        fn l_Lean_Lsp_instFromJsonPosition_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic_aux::Position>;
-    }
-    port "Lean.Lsp.instHashablePosition.hash" = crate::derived::lean_lsp_inst_hashable_position_hash {
-        fn l_Lean_Lsp_instHashablePosition_hash(x0: &lean_types::lean::data::lsp::basic_aux::Position) -> u64;
-        boxed l_Lean_Lsp_instHashablePosition_hash___boxed;
-    }
-    port "Lean.Lsp.instReprPosition.repr" = crate::derived::lean_lsp_inst_repr_position_repr {
-        fn l_Lean_Lsp_instReprPosition_repr(x0: lean_types::lean::data::lsp::basic_aux::Position, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Lsp_instReprPosition_repr___boxed;
-        red_arg l_Lean_Lsp_instReprPosition_repr___redArg(x0);
-    }
-    port "Lean.Lsp.instToJsonPosition.toJson" = crate::derived::lean_lsp_inst_to_json_position_to_json {
-        fn l_Lean_Lsp_instToJsonPosition_toJson(x0: lean_types::lean::data::lsp::basic_aux::Position) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instBEqRange.beq" = crate::derived::lean_lsp_inst_beq_range_beq {
-        fn l_Lean_Lsp_instBEqRange_beq(x0: &lean_types::lean::data::lsp::basic_aux::Range, x1: &lean_types::lean::data::lsp::basic_aux::Range) -> bool;
-        boxed l_Lean_Lsp_instBEqRange_beq___boxed;
-    }
-    port "Lean.Lsp.instFromJsonRange.fromJson" = crate::derived::lean_lsp_inst_from_json_range_from_json {
-        fn l_Lean_Lsp_instFromJsonRange_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic_aux::Range>;
-    }
-    port "Lean.Lsp.instHashableRange.hash" = crate::derived::lean_lsp_inst_hashable_range_hash {
-        fn l_Lean_Lsp_instHashableRange_hash(x0: &lean_types::lean::data::lsp::basic_aux::Range) -> u64;
-        boxed l_Lean_Lsp_instHashableRange_hash___boxed;
-    }
-    port "Lean.Lsp.instReprRange.repr" = crate::derived::lean_lsp_inst_repr_range_repr {
-        fn l_Lean_Lsp_instReprRange_repr(x0: lean_types::lean::data::lsp::basic_aux::Range, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Lsp_instReprRange_repr___boxed;
-        red_arg l_Lean_Lsp_instReprRange_repr___redArg(x0);
-    }
-    port "Lean.Lsp.instToJsonRange.toJson" = crate::derived::lean_lsp_inst_to_json_range_to_json {
-        fn l_Lean_Lsp_instToJsonRange_toJson(x0: lean_types::lean::data::lsp::basic_aux::Range) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -2783,9 +2733,26 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonWorkspaceClientCapabilities_toJson(O) -> O; // Lean.Lsp.instToJsonWorkspaceClientCapabilities.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonWorkspaceEditClientCapabilities_toJson(O) -> O; // Lean.Lsp.instToJsonWorkspaceEditClientCapabilities.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instFromJsonChangeAnnotationSupport, l_Lean_Lsp_instFromJsonClientCapabilities, l_Lean_Lsp_instFromJsonCompletionClientCapabilities, l_Lean_Lsp_instFromJsonCompletionItemCapabilities, l_Lean_Lsp_instFromJsonLeanClientCapabilities, l_Lean_Lsp_instFromJsonLeanServerCapabilities, l_Lean_Lsp_instFromJsonServerCapabilities, l_Lean_Lsp_instFromJsonShowDocumentClientCapabilities, l_Lean_Lsp_instFromJsonTextDocumentClientCapabilities, l_Lean_Lsp_instFromJsonWindowClientCapabilities, l_Lean_Lsp_instFromJsonWorkspaceClientCapabilities, l_Lean_Lsp_instFromJsonWorkspaceEditClientCapabilities, l_Lean_Lsp_instToJsonChangeAnnotationSupport, l_Lean_Lsp_instToJsonClientCapabilities, l_Lean_Lsp_instToJsonCompletionClientCapabilities, l_Lean_Lsp_instToJsonCompletionItemCapabilities, l_Lean_Lsp_instToJsonLeanClientCapabilities, l_Lean_Lsp_instToJsonLeanServerCapabilities, l_Lean_Lsp_instToJsonServerCapabilities, l_Lean_Lsp_instToJsonShowDocumentClientCapabilities, l_Lean_Lsp_instToJsonTextDocumentClientCapabilities, l_Lean_Lsp_instToJsonWindowClientCapabilities, l_Lean_Lsp_instToJsonWorkspaceClientCapabilities, l_Lean_Lsp_instToJsonWorkspaceEditClientCapabilities];
+    aliases [l_Lean_Lsp_instFromJsonChangeAnnotationSupport, l_Lean_Lsp_instFromJsonClientCapabilities, l_Lean_Lsp_instFromJsonCompletionClientCapabilities, l_Lean_Lsp_instFromJsonCompletionItemCapabilities, l_Lean_Lsp_instFromJsonServerCapabilities, l_Lean_Lsp_instFromJsonShowDocumentClientCapabilities, l_Lean_Lsp_instFromJsonTextDocumentClientCapabilities, l_Lean_Lsp_instFromJsonWindowClientCapabilities, l_Lean_Lsp_instFromJsonWorkspaceClientCapabilities, l_Lean_Lsp_instFromJsonWorkspaceEditClientCapabilities, l_Lean_Lsp_instToJsonChangeAnnotationSupport, l_Lean_Lsp_instToJsonClientCapabilities, l_Lean_Lsp_instToJsonCompletionClientCapabilities, l_Lean_Lsp_instToJsonCompletionItemCapabilities, l_Lean_Lsp_instToJsonServerCapabilities, l_Lean_Lsp_instToJsonShowDocumentClientCapabilities, l_Lean_Lsp_instToJsonTextDocumentClientCapabilities, l_Lean_Lsp_instToJsonWindowClientCapabilities, l_Lean_Lsp_instToJsonWorkspaceClientCapabilities, l_Lean_Lsp_instToJsonWorkspaceEditClientCapabilities];
     globals [];
     scalar_globals [];
+    port "Lean.Lsp.instFromJsonLeanClientCapabilities.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_client_capabilities_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanClientCapabilities_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::capabilities::LeanClientCapabilities>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanClientCapabilities = crate::derived::lean_lsp_inst_from_json_lean_client_capabilities;
+    port "Lean.Lsp.instToJsonLeanClientCapabilities.toJson" = crate::derived::lean_lsp_inst_to_json_lean_client_capabilities_to_json {
+        fn l_Lean_Lsp_instToJsonLeanClientCapabilities_toJson(x0: &lean_types::lean::data::lsp::capabilities::LeanClientCapabilities) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonLeanClientCapabilities_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonLeanClientCapabilities = crate::derived::lean_lsp_inst_to_json_lean_client_capabilities;
+    port "Lean.Lsp.instFromJsonLeanServerCapabilities.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_server_capabilities_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanServerCapabilities_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::capabilities::LeanServerCapabilities>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanServerCapabilities = crate::derived::lean_lsp_inst_from_json_lean_server_capabilities;
+    port "Lean.Lsp.instToJsonLeanServerCapabilities.toJson" = crate::derived::lean_lsp_inst_to_json_lean_server_capabilities_to_json {
+        fn l_Lean_Lsp_instToJsonLeanServerCapabilities_toJson(x0: lean_types::lean::data::lsp::capabilities::LeanServerCapabilities) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLeanServerCapabilities = crate::derived::lean_lsp_inst_to_json_lean_server_capabilities;
     port "Lean.Lsp.ClientCapabilities.incrementalDiagnosticSupport" = crate::data::lsp::incremental_diagnostic_support {
         fn l_Lean_Lsp_ClientCapabilities_incrementalDiagnosticSupport(x0: &lean_types::lean::data::lsp::capabilities::ClientCapabilities) -> bool;
         boxed l_Lean_Lsp_ClientCapabilities_incrementalDiagnosticSupport___boxed;
@@ -2797,19 +2764,6 @@ lean_obj::export! {
     port "Lean.Lsp.ClientCapabilities.rpcWireFormat" = crate::data::lsp::rpc_wire_format {
         fn l_Lean_Lsp_ClientCapabilities_rpcWireFormat(x0: &lean_types::lean::data::lsp::capabilities::ClientCapabilities) -> u8 as lean_types::lean::server::rpc::basic::RpcWireFormat;
         boxed l_Lean_Lsp_ClientCapabilities_rpcWireFormat___boxed;
-    }
-    port "Lean.Lsp.instFromJsonLeanClientCapabilities.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_client_capabilities_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanClientCapabilities_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::capabilities::LeanClientCapabilities>;
-    }
-    port "Lean.Lsp.instToJsonLeanClientCapabilities.toJson" = crate::derived::lean_lsp_inst_to_json_lean_client_capabilities_to_json {
-        fn l_Lean_Lsp_instToJsonLeanClientCapabilities_toJson(x0: &lean_types::lean::data::lsp::capabilities::LeanClientCapabilities) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonLeanClientCapabilities_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonLeanServerCapabilities.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_server_capabilities_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanServerCapabilities_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::capabilities::LeanServerCapabilities>;
-    }
-    port "Lean.Lsp.instToJsonLeanServerCapabilities.toJson" = crate::derived::lean_lsp_inst_to_json_lean_server_capabilities_to_json {
-        fn l_Lean_Lsp_instToJsonLeanServerCapabilities_toJson(x0: lean_types::lean::data::lsp::capabilities::LeanServerCapabilities) -> lean_types::lean::data::json::basic::Json;
     }
 }
 
@@ -2824,16 +2778,18 @@ lean_obj::export! {
         l_Lean_Lsp_instFromJsonRegistrationParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonRegistrationParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instToJsonRegistrationParams_toJson(O) -> O; // Lean.Lsp.instToJsonRegistrationParams.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instFromJsonRegistration, l_Lean_Lsp_instFromJsonRegistrationParams, l_Lean_Lsp_instToJsonRegistration, l_Lean_Lsp_instToJsonRegistrationParams];
+    aliases [l_Lean_Lsp_instFromJsonRegistrationParams, l_Lean_Lsp_instToJsonRegistrationParams];
     globals [];
     scalar_globals [];
     port "Lean.Lsp.instFromJsonRegistration.fromJson" = crate::derived::lean_lsp_inst_from_json_registration_from_json {
         fn l_Lean_Lsp_instFromJsonRegistration_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::client::Registration>;
     }
+    global l_Lean_Lsp_instFromJsonRegistration = crate::derived::lean_lsp_inst_from_json_registration;
     port "Lean.Lsp.instToJsonRegistration.toJson" = crate::derived::lean_lsp_inst_to_json_registration_to_json {
         fn l_Lean_Lsp_instToJsonRegistration_toJson(x0: &lean_types::lean::data::lsp::client::Registration) -> lean_types::lean::data::json::basic::Json;
         boxed l_Lean_Lsp_instToJsonRegistration_toJson___boxed;
     }
+    global l_Lean_Lsp_instToJsonRegistration = crate::derived::lean_lsp_inst_to_json_registration;
 }
 
 lean_obj::export! {
@@ -2871,9 +2827,17 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonCodeActionParams_toJson(O) -> O; // Lean.Lsp.instToJsonCodeActionParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonCodeAction_toJson(O) -> O; // Lean.Lsp.instToJsonCodeAction.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instFromJsonCodeAction, l_Lean_Lsp_instFromJsonCodeActionClientCapabilities, l_Lean_Lsp_instFromJsonCodeActionContext, l_Lean_Lsp_instFromJsonCodeActionDisabled, l_Lean_Lsp_instFromJsonCodeActionLiteralSupport, l_Lean_Lsp_instFromJsonCodeActionLiteralSupportValueSet, l_Lean_Lsp_instFromJsonCodeActionOptions, l_Lean_Lsp_instFromJsonCodeActionParams, l_Lean_Lsp_instToJsonCodeAction, l_Lean_Lsp_instToJsonCodeActionClientCapabilities, l_Lean_Lsp_instToJsonCodeActionContext, l_Lean_Lsp_instToJsonCodeActionDisabled, l_Lean_Lsp_instToJsonCodeActionLiteralSupport, l_Lean_Lsp_instToJsonCodeActionLiteralSupportValueSet, l_Lean_Lsp_instToJsonCodeActionOptions, l_Lean_Lsp_instToJsonCodeActionParams];
+    aliases [l_Lean_Lsp_instFromJsonCodeAction, l_Lean_Lsp_instFromJsonCodeActionClientCapabilities, l_Lean_Lsp_instFromJsonCodeActionContext, l_Lean_Lsp_instFromJsonCodeActionDisabled, l_Lean_Lsp_instFromJsonCodeActionLiteralSupport, l_Lean_Lsp_instFromJsonCodeActionLiteralSupportValueSet, l_Lean_Lsp_instFromJsonCodeActionParams, l_Lean_Lsp_instToJsonCodeAction, l_Lean_Lsp_instToJsonCodeActionClientCapabilities, l_Lean_Lsp_instToJsonCodeActionContext, l_Lean_Lsp_instToJsonCodeActionDisabled, l_Lean_Lsp_instToJsonCodeActionLiteralSupport, l_Lean_Lsp_instToJsonCodeActionLiteralSupportValueSet, l_Lean_Lsp_instToJsonCodeActionParams];
     globals [];
     scalar_globals [];
+    port "Lean.Lsp.instFromJsonCodeActionOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_code_action_options_from_json {
+        fn l_Lean_Lsp_instFromJsonCodeActionOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::code_actions::CodeActionOptions>;
+    }
+    global l_Lean_Lsp_instFromJsonCodeActionOptions = crate::derived::lean_lsp_inst_from_json_code_action_options;
+    port "Lean.Lsp.instToJsonCodeActionOptions.toJson" = crate::derived::lean_lsp_inst_to_json_code_action_options_to_json {
+        fn l_Lean_Lsp_instToJsonCodeActionOptions_toJson(x0: lean_types::lean::data::lsp::code_actions::CodeActionOptions) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonCodeActionOptions = crate::derived::lean_lsp_inst_to_json_code_action_options;
     port "Lean.Lsp.instFromJsonCodeActionTriggerKind._lam_0" = crate::data::lsp::from_json_code_action_trigger_kind {
         fn l_Lean_Lsp_instFromJsonCodeActionTriggerKind___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -2883,12 +2847,6 @@ lean_obj::export! {
     }
     global l_Lean_Lsp_instFromJsonCodeActionTriggerKind = crate::data::lsp::inst_from_json_code_action_trigger_kind;
     global l_Lean_Lsp_instToJsonCodeActionTriggerKind = crate::data::lsp::inst_to_json_code_action_trigger_kind;
-    port "Lean.Lsp.instFromJsonCodeActionOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_code_action_options_from_json {
-        fn l_Lean_Lsp_instFromJsonCodeActionOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::code_actions::CodeActionOptions>;
-    }
-    port "Lean.Lsp.instToJsonCodeActionOptions.toJson" = crate::derived::lean_lsp_inst_to_json_code_action_options_to_json {
-        fn l_Lean_Lsp_instToJsonCodeActionOptions_toJson(x0: lean_types::lean::data::lsp::code_actions::CodeActionOptions) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -3067,9 +3025,48 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonDiagnosticWith_toJson___redArg(O, O) -> O; // Lean.Lsp.instToJsonDiagnosticWith.toJson._redArg def (Object, Object) : TObject
         l_Lean_Lsp_instToJsonPublishDiagnosticsParams_toJson(O) -> O; // Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instBEqDiagnosticCode, l_Lean_Lsp_instBEqDiagnosticRelatedInformation, l_Lean_Lsp_instBEqDiagnosticSeverity, l_Lean_Lsp_instBEqDiagnosticTag, l_Lean_Lsp_instBEqLeanDiagnosticTag, l_Lean_Lsp_instBEqPublishDiagnosticsParams, l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation, l_Lean_Lsp_instFromJsonPublishDiagnosticsParams, l_Lean_Lsp_instInhabitedPublishDiagnosticsParams, l_Lean_Lsp_instInhabitedPublishDiagnosticsParams_default, l_Lean_Lsp_instOrdDiagnosticCode, l_Lean_Lsp_instOrdDiagnosticRelatedInformation, l_Lean_Lsp_instOrdDiagnosticSeverity, l_Lean_Lsp_instOrdDiagnosticTag, l_Lean_Lsp_instOrdLeanDiagnosticTag, l_Lean_Lsp_instToJsonDiagnosticRelatedInformation, l_Lean_Lsp_instToJsonPublishDiagnosticsParams];
-    globals [l_Lean_Lsp_instInhabitedDiagnosticCode, l_Lean_Lsp_instInhabitedDiagnosticCode_default, l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation, l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation_default];
+    aliases [l_Lean_Lsp_instBEqPublishDiagnosticsParams, l_Lean_Lsp_instFromJsonPublishDiagnosticsParams, l_Lean_Lsp_instOrdDiagnosticCode, l_Lean_Lsp_instOrdDiagnosticRelatedInformation, l_Lean_Lsp_instOrdDiagnosticSeverity, l_Lean_Lsp_instOrdDiagnosticTag, l_Lean_Lsp_instOrdLeanDiagnosticTag, l_Lean_Lsp_instToJsonPublishDiagnosticsParams];
+    globals [];
     scalar_globals [l_Lean_Lsp_instInhabitedDiagnosticSeverity: u8, l_Lean_Lsp_instInhabitedDiagnosticSeverity_default: u8, l_Lean_Lsp_instInhabitedDiagnosticTag: u8, l_Lean_Lsp_instInhabitedDiagnosticTag_default: u8, l_Lean_Lsp_instInhabitedLeanDiagnosticTag: u8, l_Lean_Lsp_instInhabitedLeanDiagnosticTag_default: u8];
+    port "Lean.Lsp.instBEqDiagnosticCode.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_code_beq {
+        fn l_Lean_Lsp_instBEqDiagnosticCode_beq(x0: &lean_types::lean::data::lsp::diagnostics::DiagnosticCode, x1: &lean_types::lean::data::lsp::diagnostics::DiagnosticCode) -> bool;
+        boxed l_Lean_Lsp_instBEqDiagnosticCode_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqDiagnosticCode = crate::derived::lean_lsp_inst_beq_diagnostic_code;
+    global l_Lean_Lsp_instInhabitedDiagnosticCode = crate::derived::lean_lsp_inst_inhabited_diagnostic_code;
+    global l_Lean_Lsp_instInhabitedDiagnosticCode_default = crate::derived::lean_lsp_inst_inhabited_diagnostic_code_default;
+    port "Lean.Lsp.instBEqDiagnosticRelatedInformation.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_related_information_beq {
+        fn l_Lean_Lsp_instBEqDiagnosticRelatedInformation_beq(x0: &lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation, x1: &lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation) -> bool;
+        boxed l_Lean_Lsp_instBEqDiagnosticRelatedInformation_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqDiagnosticRelatedInformation = crate::derived::lean_lsp_inst_beq_diagnostic_related_information;
+    port "Lean.Lsp.instFromJsonDiagnosticRelatedInformation.fromJson" = crate::derived::lean_lsp_inst_from_json_diagnostic_related_information_from_json {
+        fn l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation>;
+    }
+    global l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation = crate::derived::lean_lsp_inst_from_json_diagnostic_related_information;
+    global l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation = crate::derived::lean_lsp_inst_inhabited_diagnostic_related_information;
+    global l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation_default = crate::derived::lean_lsp_inst_inhabited_diagnostic_related_information_default;
+    port "Lean.Lsp.instToJsonDiagnosticRelatedInformation.toJson" = crate::derived::lean_lsp_inst_to_json_diagnostic_related_information_to_json {
+        fn l_Lean_Lsp_instToJsonDiagnosticRelatedInformation_toJson(x0: lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonDiagnosticRelatedInformation = crate::derived::lean_lsp_inst_to_json_diagnostic_related_information;
+    port "Lean.Lsp.instBEqDiagnosticSeverity.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_severity_beq {
+        fn l_Lean_Lsp_instBEqDiagnosticSeverity_beq(x0: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity, x1: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity) -> bool;
+        boxed l_Lean_Lsp_instBEqDiagnosticSeverity_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqDiagnosticSeverity = crate::derived::lean_lsp_inst_beq_diagnostic_severity;
+    port "Lean.Lsp.instBEqDiagnosticTag.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_tag_beq {
+        fn l_Lean_Lsp_instBEqDiagnosticTag_beq(x0: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticTag, x1: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticTag) -> bool;
+        boxed l_Lean_Lsp_instBEqDiagnosticTag_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqDiagnosticTag = crate::derived::lean_lsp_inst_beq_diagnostic_tag;
+    port "Lean.Lsp.instBEqLeanDiagnosticTag.beq" = crate::derived::lean_lsp_inst_beq_lean_diagnostic_tag_beq {
+        fn l_Lean_Lsp_instBEqLeanDiagnosticTag_beq(x0: u8 as lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag, x1: u8 as lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag) -> bool;
+        boxed l_Lean_Lsp_instBEqLeanDiagnosticTag_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqLeanDiagnosticTag = crate::derived::lean_lsp_inst_beq_lean_diagnostic_tag;
+    global l_Lean_Lsp_instInhabitedPublishDiagnosticsParams = crate::derived::lean_lsp_inst_inhabited_publish_diagnostics_params;
+    global l_Lean_Lsp_instInhabitedPublishDiagnosticsParams_default = crate::derived::lean_lsp_inst_inhabited_publish_diagnostics_params_default;
     port "Lean.Lsp.DiagnosticWith.fullRange" = crate::data::lsp::diagnostic_full_range {
         fn l_Lean_Lsp_DiagnosticWith_fullRange(x0: _ O, x1: &lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::Obj>) -> lean_types::lean::data::lsp::basic_aux::Range;
         boxed l_Lean_Lsp_DiagnosticWith_fullRange___boxed;
@@ -3110,32 +3107,6 @@ lean_obj::export! {
     global l_Lean_Lsp_instToJsonDiagnosticSeverity = crate::data::lsp::inst_to_json_diagnostic_severity;
     global l_Lean_Lsp_instToJsonDiagnosticTag = crate::data::lsp::inst_to_json_diagnostic_tag;
     global l_Lean_Lsp_instToJsonLeanDiagnosticTag = crate::data::lsp::inst_to_json_lean_diagnostic_tag;
-    port "Lean.Lsp.instBEqDiagnosticCode.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_code_beq {
-        fn l_Lean_Lsp_instBEqDiagnosticCode_beq(x0: &lean_types::lean::data::lsp::diagnostics::DiagnosticCode, x1: &lean_types::lean::data::lsp::diagnostics::DiagnosticCode) -> bool;
-        boxed l_Lean_Lsp_instBEqDiagnosticCode_beq___boxed;
-    }
-    port "Lean.Lsp.instBEqDiagnosticRelatedInformation.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_related_information_beq {
-        fn l_Lean_Lsp_instBEqDiagnosticRelatedInformation_beq(x0: &lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation, x1: &lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation) -> bool;
-        boxed l_Lean_Lsp_instBEqDiagnosticRelatedInformation_beq___boxed;
-    }
-    port "Lean.Lsp.instFromJsonDiagnosticRelatedInformation.fromJson" = crate::derived::lean_lsp_inst_from_json_diagnostic_related_information_from_json {
-        fn l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation>;
-    }
-    port "Lean.Lsp.instToJsonDiagnosticRelatedInformation.toJson" = crate::derived::lean_lsp_inst_to_json_diagnostic_related_information_to_json {
-        fn l_Lean_Lsp_instToJsonDiagnosticRelatedInformation_toJson(x0: lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instBEqDiagnosticSeverity.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_severity_beq {
-        fn l_Lean_Lsp_instBEqDiagnosticSeverity_beq(x0: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity, x1: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity) -> bool;
-        boxed l_Lean_Lsp_instBEqDiagnosticSeverity_beq___boxed;
-    }
-    port "Lean.Lsp.instBEqDiagnosticTag.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_tag_beq {
-        fn l_Lean_Lsp_instBEqDiagnosticTag_beq(x0: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticTag, x1: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticTag) -> bool;
-        boxed l_Lean_Lsp_instBEqDiagnosticTag_beq___boxed;
-    }
-    port "Lean.Lsp.instBEqLeanDiagnosticTag.beq" = crate::derived::lean_lsp_inst_beq_lean_diagnostic_tag_beq {
-        fn l_Lean_Lsp_instBEqLeanDiagnosticTag_beq(x0: u8 as lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag, x1: u8 as lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag) -> bool;
-        boxed l_Lean_Lsp_instBEqLeanDiagnosticTag_beq___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -3191,25 +3162,17 @@ lean_obj::export! {
         l_Lean_Lsp_LeanImportMetaKind_nonMeta_elim___boxed(O, O, O, O) -> O; // Lean.Lsp.LeanImportMetaKind.nonMeta.elim (boxed)
         l_Lean_Lsp_LeanImportMetaKind_nonMeta_elim___redArg(O) -> O; // Lean.Lsp.LeanImportMetaKind.nonMeta.elim._redArg def (@& TObject) : TObject
         l_Lean_Lsp_LeanImportMetaKind_nonMeta_elim___redArg___boxed(O) -> O; // Lean.Lsp.LeanImportMetaKind.nonMeta.elim._redArg (boxed)
-        l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson___redArg() -> O; // Lean.Lsp.instFromJsonHighlightMatchesOptions.fromJson._redArg def (Void) : Object
-        l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson___redArg___boxed(O) -> O; // Lean.Lsp.instFromJsonHighlightMatchesOptions.fromJson._redArg (boxed)
         l_Lean_Lsp_instFromJsonLeanDidOpenTextDocumentParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanDidOpenTextDocumentParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonLeanFileProgressParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanFileProgressParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonLeanFileProgressProcessingInfo_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanFileProgressProcessingInfo.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonLeanModuleHierarchyImportedByParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanModuleHierarchyImportedByParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonLeanModuleHierarchyImportsParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanModuleHierarchyImportsParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonLeanPrepareModuleHierarchyParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanPrepareModuleHierarchyParams.fromJson def (TObject) : Object
-        l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson___redArg() -> O; // Lean.Lsp.instFromJsonModuleHierarchyOptions.fromJson._redArg def (Void) : Object
-        l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson___redArg___boxed(O) -> O; // Lean.Lsp.instFromJsonModuleHierarchyOptions.fromJson._redArg (boxed)
         l_Lean_Lsp_instFromJsonPlainGoalParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonPlainGoalParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonPlainTermGoalParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonPlainTermGoalParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonRpcCallParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonRpcCallParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonRpcConnectParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonRpcConnectParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonRpcConnected_fromJson(O) -> O; // Lean.Lsp.instFromJsonRpcConnected.fromJson def (TObject) : Object
-        l_Lean_Lsp_instFromJsonWaitForILeans_fromJson___redArg() -> O; // Lean.Lsp.instFromJsonWaitForILeans.fromJson._redArg def (Void) : Object
-        l_Lean_Lsp_instFromJsonWaitForILeans_fromJson___redArg___boxed(O) -> O; // Lean.Lsp.instFromJsonWaitForILeans.fromJson._redArg (boxed)
-        l_Lean_Lsp_instToJsonHighlightMatchesOptions_toJson___redArg() -> O; // Lean.Lsp.instToJsonHighlightMatchesOptions.toJson._redArg def (Void) : TObject
-        l_Lean_Lsp_instToJsonHighlightMatchesOptions_toJson___redArg___boxed(O) -> O; // Lean.Lsp.instToJsonHighlightMatchesOptions.toJson._redArg (boxed)
         l_Lean_Lsp_instToJsonLeanDidOpenTextDocumentParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanDidOpenTextDocumentParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonLeanFileProgressParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanFileProgressParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonLeanFileProgressProcessingInfo_toJson(O) -> O; // Lean.Lsp.instToJsonLeanFileProgressProcessingInfo.toJson def (Object) : TObject
@@ -3218,20 +3181,171 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonLeanModuleHierarchyImportsParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanModuleHierarchyImportsParams.toJson def (@& Object) : TObject
         l_Lean_Lsp_instToJsonLeanModuleHierarchyImportsParams_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonLeanModuleHierarchyImportsParams.toJson (boxed)
         l_Lean_Lsp_instToJsonLeanPrepareModuleHierarchyParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanPrepareModuleHierarchyParams.toJson def (Object) : TObject
-        l_Lean_Lsp_instToJsonModuleHierarchyOptions_toJson___redArg() -> O; // Lean.Lsp.instToJsonModuleHierarchyOptions.toJson._redArg def (Void) : TObject
-        l_Lean_Lsp_instToJsonModuleHierarchyOptions_toJson___redArg___boxed(O) -> O; // Lean.Lsp.instToJsonModuleHierarchyOptions.toJson._redArg (boxed)
         l_Lean_Lsp_instToJsonPlainGoalParams_toJson(O) -> O; // Lean.Lsp.instToJsonPlainGoalParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonPlainTermGoalParams_toJson(O) -> O; // Lean.Lsp.instToJsonPlainTermGoalParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonRpcCallParams_toJson(O) -> O; // Lean.Lsp.instToJsonRpcCallParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonRpcConnectParams_toJson(O) -> O; // Lean.Lsp.instToJsonRpcConnectParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonRpcConnected_toJson(u64) -> O; // Lean.Lsp.instToJsonRpcConnected.toJson def (UInt64) : TObject
         l_Lean_Lsp_instToJsonRpcConnected_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonRpcConnected.toJson (boxed)
-        l_Lean_Lsp_instToJsonWaitForILeans_toJson___redArg() -> O; // Lean.Lsp.instToJsonWaitForILeans.toJson._redArg def (Void) : TObject
-        l_Lean_Lsp_instToJsonWaitForILeans_toJson___redArg___boxed(O) -> O; // Lean.Lsp.instToJsonWaitForILeans.toJson._redArg (boxed)
     ];
-    aliases [l_Lean_Lsp_instBEqLeanFileProgressKind, l_Lean_Lsp_instFromJsonDependencyBuildMode, l_Lean_Lsp_instFromJsonHighlightMatchesOptions, l_Lean_Lsp_instFromJsonLeanDidOpenTextDocumentParams, l_Lean_Lsp_instFromJsonLeanFileProgressParams, l_Lean_Lsp_instFromJsonLeanFileProgressProcessingInfo, l_Lean_Lsp_instFromJsonLeanImport, l_Lean_Lsp_instFromJsonLeanImportKind, l_Lean_Lsp_instFromJsonLeanImportMetaKind, l_Lean_Lsp_instFromJsonLeanModule, l_Lean_Lsp_instFromJsonLeanModuleHierarchyImportedByParams, l_Lean_Lsp_instFromJsonLeanModuleHierarchyImportsParams, l_Lean_Lsp_instFromJsonLeanPrepareModuleHierarchyParams, l_Lean_Lsp_instFromJsonLineRange, l_Lean_Lsp_instFromJsonModuleHierarchyOptions, l_Lean_Lsp_instFromJsonPlainGoal, l_Lean_Lsp_instFromJsonPlainGoalParams, l_Lean_Lsp_instFromJsonPlainTermGoal, l_Lean_Lsp_instFromJsonPlainTermGoalParams, l_Lean_Lsp_instFromJsonRpcCallParams, l_Lean_Lsp_instFromJsonRpcConnectParams, l_Lean_Lsp_instFromJsonRpcConnected, l_Lean_Lsp_instFromJsonRpcKeepAliveParams, l_Lean_Lsp_instFromJsonRpcOptions, l_Lean_Lsp_instFromJsonRpcReleaseParams, l_Lean_Lsp_instFromJsonWaitForDiagnosticsParams, l_Lean_Lsp_instFromJsonWaitForILeans, l_Lean_Lsp_instFromJsonWaitForILeansParams, l_Lean_Lsp_instInhabitedLineRange, l_Lean_Lsp_instInhabitedLineRange_default, l_Lean_Lsp_instReprLineRange, l_Lean_Lsp_instToJsonDependencyBuildMode, l_Lean_Lsp_instToJsonHighlightMatchesOptions, l_Lean_Lsp_instToJsonLeanDidOpenTextDocumentParams, l_Lean_Lsp_instToJsonLeanFileProgressParams, l_Lean_Lsp_instToJsonLeanFileProgressProcessingInfo, l_Lean_Lsp_instToJsonLeanImport, l_Lean_Lsp_instToJsonLeanImportKind, l_Lean_Lsp_instToJsonLeanImportMetaKind, l_Lean_Lsp_instToJsonLeanModule, l_Lean_Lsp_instToJsonLeanModuleHierarchyImportedByParams, l_Lean_Lsp_instToJsonLeanModuleHierarchyImportsParams, l_Lean_Lsp_instToJsonLeanPrepareModuleHierarchyParams, l_Lean_Lsp_instToJsonLineRange, l_Lean_Lsp_instToJsonModuleHierarchyOptions, l_Lean_Lsp_instToJsonPlainGoal, l_Lean_Lsp_instToJsonPlainGoalParams, l_Lean_Lsp_instToJsonPlainTermGoal, l_Lean_Lsp_instToJsonPlainTermGoalParams, l_Lean_Lsp_instToJsonRpcCallParams, l_Lean_Lsp_instToJsonRpcConnectParams, l_Lean_Lsp_instToJsonRpcConnected, l_Lean_Lsp_instToJsonRpcKeepAliveParams, l_Lean_Lsp_instToJsonRpcOptions, l_Lean_Lsp_instToJsonRpcReleaseParams, l_Lean_Lsp_instToJsonWaitForDiagnosticsParams, l_Lean_Lsp_instToJsonWaitForILeans, l_Lean_Lsp_instToJsonWaitForILeansParams];
+    aliases [l_Lean_Lsp_instFromJsonLeanDidOpenTextDocumentParams, l_Lean_Lsp_instFromJsonLeanFileProgressParams, l_Lean_Lsp_instFromJsonLeanFileProgressProcessingInfo, l_Lean_Lsp_instFromJsonLeanModuleHierarchyImportedByParams, l_Lean_Lsp_instFromJsonLeanModuleHierarchyImportsParams, l_Lean_Lsp_instFromJsonLeanPrepareModuleHierarchyParams, l_Lean_Lsp_instFromJsonPlainGoalParams, l_Lean_Lsp_instFromJsonPlainTermGoalParams, l_Lean_Lsp_instFromJsonRpcCallParams, l_Lean_Lsp_instFromJsonRpcConnectParams, l_Lean_Lsp_instFromJsonRpcConnected, l_Lean_Lsp_instToJsonLeanDidOpenTextDocumentParams, l_Lean_Lsp_instToJsonLeanFileProgressParams, l_Lean_Lsp_instToJsonLeanFileProgressProcessingInfo, l_Lean_Lsp_instToJsonLeanModuleHierarchyImportedByParams, l_Lean_Lsp_instToJsonLeanModuleHierarchyImportsParams, l_Lean_Lsp_instToJsonLeanPrepareModuleHierarchyParams, l_Lean_Lsp_instToJsonPlainGoalParams, l_Lean_Lsp_instToJsonPlainTermGoalParams, l_Lean_Lsp_instToJsonRpcCallParams, l_Lean_Lsp_instToJsonRpcConnectParams, l_Lean_Lsp_instToJsonRpcConnected];
     globals [];
     scalar_globals [l_Lean_Lsp_instInhabitedDependencyBuildMode: u8, l_Lean_Lsp_instInhabitedDependencyBuildMode_default: u8, l_Lean_Lsp_instInhabitedLeanFileProgressKind: u8, l_Lean_Lsp_instInhabitedLeanFileProgressKind_default: u8, l_Lean_Lsp_instInhabitedLeanImportMetaKind: u8, l_Lean_Lsp_instInhabitedLeanImportMetaKind_default: u8];
+    port "Lean.Lsp.instFromJsonDependencyBuildMode.fromJson" = crate::derived::lean_lsp_inst_from_json_dependency_build_mode_from_json {
+        fn l_Lean_Lsp_instFromJsonDependencyBuildMode_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>>;
+    }
+    global l_Lean_Lsp_instFromJsonDependencyBuildMode = crate::derived::lean_lsp_inst_from_json_dependency_build_mode;
+    port "Lean.Lsp.instToJsonDependencyBuildMode.toJson" = crate::derived::lean_lsp_inst_to_json_dependency_build_mode_to_json {
+        fn l_Lean_Lsp_instToJsonDependencyBuildMode_toJson(x0: u8 as lean_types::lean::data::lsp::extra::DependencyBuildMode) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonDependencyBuildMode_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonDependencyBuildMode = crate::derived::lean_lsp_inst_to_json_dependency_build_mode;
+    port "Lean.Lsp.instFromJsonHighlightMatchesOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_highlight_matches_options_from_json {
+        fn l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson(x0: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::HighlightMatchesOptions>;
+        boxed l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson___boxed;
+        red_arg l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson___redArg(void) boxed l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson___redArg___boxed;
+    }
+    global l_Lean_Lsp_instFromJsonHighlightMatchesOptions = crate::derived::lean_lsp_inst_from_json_highlight_matches_options;
+    port "Lean.Lsp.instToJsonHighlightMatchesOptions.toJson" = crate::derived::lean_lsp_inst_to_json_highlight_matches_options_to_json {
+        fn l_Lean_Lsp_instToJsonHighlightMatchesOptions_toJson(x0: lean_types::lean::data::lsp::extra::HighlightMatchesOptions) -> lean_types::lean::data::json::basic::Json;
+        red_arg l_Lean_Lsp_instToJsonHighlightMatchesOptions_toJson___redArg(void) boxed l_Lean_Lsp_instToJsonHighlightMatchesOptions_toJson___redArg___boxed;
+    }
+    global l_Lean_Lsp_instToJsonHighlightMatchesOptions = crate::derived::lean_lsp_inst_to_json_highlight_matches_options;
+    port "Lean.Lsp.instBEqLeanFileProgressKind.beq" = crate::derived::lean_lsp_inst_beq_lean_file_progress_kind_beq {
+        fn l_Lean_Lsp_instBEqLeanFileProgressKind_beq(x0: u8 as lean_types::lean::data::lsp::extra::LeanFileProgressKind, x1: u8 as lean_types::lean::data::lsp::extra::LeanFileProgressKind) -> bool;
+        boxed l_Lean_Lsp_instBEqLeanFileProgressKind_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqLeanFileProgressKind = crate::derived::lean_lsp_inst_beq_lean_file_progress_kind;
+    port "Lean.Lsp.instFromJsonLeanImport.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_import_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanImport_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LeanImport>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanImport = crate::derived::lean_lsp_inst_from_json_lean_import;
+    port "Lean.Lsp.instToJsonLeanImport.toJson" = crate::derived::lean_lsp_inst_to_json_lean_import_to_json {
+        fn l_Lean_Lsp_instToJsonLeanImport_toJson(x0: lean_types::lean::data::lsp::extra::LeanImport) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLeanImport = crate::derived::lean_lsp_inst_to_json_lean_import;
+    port "Lean.Lsp.instFromJsonLeanImportKind.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_import_kind_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanImportKind_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LeanImportKind>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanImportKind = crate::derived::lean_lsp_inst_from_json_lean_import_kind;
+    port "Lean.Lsp.instToJsonLeanImportKind.toJson" = crate::derived::lean_lsp_inst_to_json_lean_import_kind_to_json {
+        fn l_Lean_Lsp_instToJsonLeanImportKind_toJson(x0: &lean_types::lean::data::lsp::extra::LeanImportKind) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonLeanImportKind_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonLeanImportKind = crate::derived::lean_lsp_inst_to_json_lean_import_kind;
+    port "Lean.Lsp.instFromJsonLeanImportMetaKind.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_import_meta_kind_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanImportMetaKind_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanImportMetaKind = crate::derived::lean_lsp_inst_from_json_lean_import_meta_kind;
+    port "Lean.Lsp.instToJsonLeanImportMetaKind.toJson" = crate::derived::lean_lsp_inst_to_json_lean_import_meta_kind_to_json {
+        fn l_Lean_Lsp_instToJsonLeanImportMetaKind_toJson(x0: u8 as lean_types::lean::data::lsp::extra::LeanImportMetaKind) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonLeanImportMetaKind_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonLeanImportMetaKind = crate::derived::lean_lsp_inst_to_json_lean_import_meta_kind;
+    port "Lean.Lsp.instFromJsonLeanModule.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_module_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanModule_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LeanModule>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanModule = crate::derived::lean_lsp_inst_from_json_lean_module;
+    port "Lean.Lsp.instToJsonLeanModule.toJson" = crate::derived::lean_lsp_inst_to_json_lean_module_to_json {
+        fn l_Lean_Lsp_instToJsonLeanModule_toJson(x0: &lean_types::lean::data::lsp::extra::LeanModule) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonLeanModule_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonLeanModule = crate::derived::lean_lsp_inst_to_json_lean_module;
+    port "Lean.Lsp.instFromJsonLineRange.fromJson" = crate::derived::lean_lsp_inst_from_json_line_range_from_json {
+        fn l_Lean_Lsp_instFromJsonLineRange_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LineRange>;
+    }
+    global l_Lean_Lsp_instFromJsonLineRange = crate::derived::lean_lsp_inst_from_json_line_range;
+    global l_Lean_Lsp_instInhabitedLineRange = crate::derived::lean_lsp_inst_inhabited_line_range;
+    global l_Lean_Lsp_instInhabitedLineRange_default = crate::derived::lean_lsp_inst_inhabited_line_range_default;
+    port "Lean.Lsp.instReprLineRange.repr" = crate::derived::lean_lsp_inst_repr_line_range_repr {
+        fn l_Lean_Lsp_instReprLineRange_repr(x0: lean_types::lean::data::lsp::extra::LineRange, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Lsp_instReprLineRange_repr___boxed;
+        red_arg l_Lean_Lsp_instReprLineRange_repr___redArg(x0);
+    }
+    global l_Lean_Lsp_instReprLineRange = crate::derived::lean_lsp_inst_repr_line_range;
+    port "Lean.Lsp.instToJsonLineRange.toJson" = crate::derived::lean_lsp_inst_to_json_line_range_to_json {
+        fn l_Lean_Lsp_instToJsonLineRange_toJson(x0: lean_types::lean::data::lsp::extra::LineRange) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLineRange = crate::derived::lean_lsp_inst_to_json_line_range;
+    port "Lean.Lsp.instFromJsonModuleHierarchyOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_module_hierarchy_options_from_json {
+        fn l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson(x0: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::ModuleHierarchyOptions>;
+        boxed l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson___boxed;
+        red_arg l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson___redArg(void) boxed l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson___redArg___boxed;
+    }
+    global l_Lean_Lsp_instFromJsonModuleHierarchyOptions = crate::derived::lean_lsp_inst_from_json_module_hierarchy_options;
+    port "Lean.Lsp.instToJsonModuleHierarchyOptions.toJson" = crate::derived::lean_lsp_inst_to_json_module_hierarchy_options_to_json {
+        fn l_Lean_Lsp_instToJsonModuleHierarchyOptions_toJson(x0: lean_types::lean::data::lsp::extra::ModuleHierarchyOptions) -> lean_types::lean::data::json::basic::Json;
+        red_arg l_Lean_Lsp_instToJsonModuleHierarchyOptions_toJson___redArg(void) boxed l_Lean_Lsp_instToJsonModuleHierarchyOptions_toJson___redArg___boxed;
+    }
+    global l_Lean_Lsp_instToJsonModuleHierarchyOptions = crate::derived::lean_lsp_inst_to_json_module_hierarchy_options;
+    port "Lean.Lsp.instFromJsonPlainGoal.fromJson" = crate::derived::lean_lsp_inst_from_json_plain_goal_from_json {
+        fn l_Lean_Lsp_instFromJsonPlainGoal_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::PlainGoal>;
+    }
+    global l_Lean_Lsp_instFromJsonPlainGoal = crate::derived::lean_lsp_inst_from_json_plain_goal;
+    port "Lean.Lsp.instToJsonPlainGoal.toJson" = crate::derived::lean_lsp_inst_to_json_plain_goal_to_json {
+        fn l_Lean_Lsp_instToJsonPlainGoal_toJson(x0: lean_types::lean::data::lsp::extra::PlainGoal) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonPlainGoal = crate::derived::lean_lsp_inst_to_json_plain_goal;
+    port "Lean.Lsp.instFromJsonPlainTermGoal.fromJson" = crate::derived::lean_lsp_inst_from_json_plain_term_goal_from_json {
+        fn l_Lean_Lsp_instFromJsonPlainTermGoal_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::PlainTermGoal>;
+    }
+    global l_Lean_Lsp_instFromJsonPlainTermGoal = crate::derived::lean_lsp_inst_from_json_plain_term_goal;
+    port "Lean.Lsp.instToJsonPlainTermGoal.toJson" = crate::derived::lean_lsp_inst_to_json_plain_term_goal_to_json {
+        fn l_Lean_Lsp_instToJsonPlainTermGoal_toJson(x0: lean_types::lean::data::lsp::extra::PlainTermGoal) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonPlainTermGoal = crate::derived::lean_lsp_inst_to_json_plain_term_goal;
+    port "Lean.Lsp.instFromJsonRpcKeepAliveParams.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_keep_alive_params_from_json {
+        fn l_Lean_Lsp_instFromJsonRpcKeepAliveParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::RpcKeepAliveParams>;
+    }
+    global l_Lean_Lsp_instFromJsonRpcKeepAliveParams = crate::derived::lean_lsp_inst_from_json_rpc_keep_alive_params;
+    port "Lean.Lsp.instToJsonRpcKeepAliveParams.toJson" = crate::derived::lean_lsp_inst_to_json_rpc_keep_alive_params_to_json {
+        fn l_Lean_Lsp_instToJsonRpcKeepAliveParams_toJson(x0: &lean_types::lean::data::lsp::extra::RpcKeepAliveParams) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonRpcKeepAliveParams_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonRpcKeepAliveParams = crate::derived::lean_lsp_inst_to_json_rpc_keep_alive_params;
+    port "Lean.Lsp.instFromJsonRpcOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_options_from_json {
+        fn l_Lean_Lsp_instFromJsonRpcOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::RpcOptions>;
+    }
+    global l_Lean_Lsp_instFromJsonRpcOptions = crate::derived::lean_lsp_inst_from_json_rpc_options;
+    port "Lean.Lsp.instToJsonRpcOptions.toJson" = crate::derived::lean_lsp_inst_to_json_rpc_options_to_json {
+        fn l_Lean_Lsp_instToJsonRpcOptions_toJson(x0: lean_types::lean::data::lsp::extra::RpcOptions) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonRpcOptions = crate::derived::lean_lsp_inst_to_json_rpc_options;
+    port "Lean.Lsp.instFromJsonRpcReleaseParams.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_release_params_from_json {
+        fn l_Lean_Lsp_instFromJsonRpcReleaseParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::RpcReleaseParams>;
+    }
+    global l_Lean_Lsp_instFromJsonRpcReleaseParams = crate::derived::lean_lsp_inst_from_json_rpc_release_params;
+    port "Lean.Lsp.instToJsonRpcReleaseParams.toJson" = crate::derived::lean_lsp_inst_to_json_rpc_release_params_to_json {
+        fn l_Lean_Lsp_instToJsonRpcReleaseParams_toJson(x0: lean_types::lean::data::lsp::extra::RpcReleaseParams) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonRpcReleaseParams = crate::derived::lean_lsp_inst_to_json_rpc_release_params;
+    port "Lean.Lsp.instFromJsonWaitForDiagnosticsParams.fromJson" = crate::derived::lean_lsp_inst_from_json_wait_for_diagnostics_params_from_json {
+        fn l_Lean_Lsp_instFromJsonWaitForDiagnosticsParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams>;
+    }
+    global l_Lean_Lsp_instFromJsonWaitForDiagnosticsParams = crate::derived::lean_lsp_inst_from_json_wait_for_diagnostics_params;
+    port "Lean.Lsp.instToJsonWaitForDiagnosticsParams.toJson" = crate::derived::lean_lsp_inst_to_json_wait_for_diagnostics_params_to_json {
+        fn l_Lean_Lsp_instToJsonWaitForDiagnosticsParams_toJson(x0: lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonWaitForDiagnosticsParams = crate::derived::lean_lsp_inst_to_json_wait_for_diagnostics_params;
+    port "Lean.Lsp.instFromJsonWaitForILeans.fromJson" = crate::derived::lean_lsp_inst_from_json_wait_for_ileans_from_json {
+        fn l_Lean_Lsp_instFromJsonWaitForILeans_fromJson(x0: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::WaitForILeans>;
+        boxed l_Lean_Lsp_instFromJsonWaitForILeans_fromJson___boxed;
+        red_arg l_Lean_Lsp_instFromJsonWaitForILeans_fromJson___redArg(void) boxed l_Lean_Lsp_instFromJsonWaitForILeans_fromJson___redArg___boxed;
+    }
+    global l_Lean_Lsp_instFromJsonWaitForILeans = crate::derived::lean_lsp_inst_from_json_wait_for_ileans;
+    port "Lean.Lsp.instToJsonWaitForILeans.toJson" = crate::derived::lean_lsp_inst_to_json_wait_for_ileans_to_json {
+        fn l_Lean_Lsp_instToJsonWaitForILeans_toJson(x0: lean_types::lean::data::lsp::extra::WaitForILeans) -> lean_types::lean::data::json::basic::Json;
+        red_arg l_Lean_Lsp_instToJsonWaitForILeans_toJson___redArg(void) boxed l_Lean_Lsp_instToJsonWaitForILeans_toJson___redArg___boxed;
+    }
+    global l_Lean_Lsp_instToJsonWaitForILeans = crate::derived::lean_lsp_inst_to_json_wait_for_ileans;
+    port "Lean.Lsp.instFromJsonWaitForILeansParams.fromJson" = crate::derived::lean_lsp_inst_from_json_wait_for_ileans_params_from_json {
+        fn l_Lean_Lsp_instFromJsonWaitForILeansParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::WaitForILeansParams>;
+    }
+    global l_Lean_Lsp_instFromJsonWaitForILeansParams = crate::derived::lean_lsp_inst_from_json_wait_for_ileans_params;
+    port "Lean.Lsp.instToJsonWaitForILeansParams.toJson" = crate::derived::lean_lsp_inst_to_json_wait_for_ileans_params_to_json {
+        fn l_Lean_Lsp_instToJsonWaitForILeansParams_toJson(x0: lean_types::lean::data::lsp::extra::WaitForILeansParams) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonWaitForILeansParams = crate::derived::lean_lsp_inst_to_json_wait_for_ileans_params;
     port "Lean.Lsp.instFromJsonLeanFileProgressKind._lam_0" = crate::data::lsp::from_json_lean_file_progress_kind {
         fn l_Lean_Lsp_instFromJsonLeanFileProgressKind___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -3250,119 +3364,6 @@ lean_obj::export! {
     global l_Lean_Lsp_instFromJsonWaitForDiagnostics = crate::data::lsp::inst_from_json_wait_for_diagnostics;
     global l_Lean_Lsp_instToJsonLeanFileProgressKind = crate::data::lsp::inst_to_json_lean_file_progress_kind;
     global l_Lean_Lsp_instToJsonWaitForDiagnostics = crate::data::lsp::inst_to_json_wait_for_diagnostics;
-    port "Lean.Lsp.instFromJsonDependencyBuildMode.fromJson" = crate::derived::lean_lsp_inst_from_json_dependency_build_mode_from_json {
-        fn l_Lean_Lsp_instFromJsonDependencyBuildMode_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>>;
-    }
-    port "Lean.Lsp.instToJsonDependencyBuildMode.toJson" = crate::derived::lean_lsp_inst_to_json_dependency_build_mode_to_json {
-        fn l_Lean_Lsp_instToJsonDependencyBuildMode_toJson(x0: u8 as lean_types::lean::data::lsp::extra::DependencyBuildMode) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonDependencyBuildMode_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonHighlightMatchesOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_highlight_matches_options_from_json {
-        fn l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson(x0: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::HighlightMatchesOptions>;
-        boxed l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson___boxed;
-    }
-    port "Lean.Lsp.instToJsonHighlightMatchesOptions.toJson" = crate::derived::lean_lsp_inst_to_json_highlight_matches_options_to_json {
-        fn l_Lean_Lsp_instToJsonHighlightMatchesOptions_toJson(x0: lean_types::lean::data::lsp::extra::HighlightMatchesOptions) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instBEqLeanFileProgressKind.beq" = crate::derived::lean_lsp_inst_beq_lean_file_progress_kind_beq {
-        fn l_Lean_Lsp_instBEqLeanFileProgressKind_beq(x0: u8 as lean_types::lean::data::lsp::extra::LeanFileProgressKind, x1: u8 as lean_types::lean::data::lsp::extra::LeanFileProgressKind) -> bool;
-        boxed l_Lean_Lsp_instBEqLeanFileProgressKind_beq___boxed;
-    }
-    port "Lean.Lsp.instFromJsonLeanImport.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_import_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanImport_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LeanImport>;
-    }
-    port "Lean.Lsp.instToJsonLeanImport.toJson" = crate::derived::lean_lsp_inst_to_json_lean_import_to_json {
-        fn l_Lean_Lsp_instToJsonLeanImport_toJson(x0: lean_types::lean::data::lsp::extra::LeanImport) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonLeanImportKind.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_import_kind_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanImportKind_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LeanImportKind>;
-    }
-    port "Lean.Lsp.instToJsonLeanImportKind.toJson" = crate::derived::lean_lsp_inst_to_json_lean_import_kind_to_json {
-        fn l_Lean_Lsp_instToJsonLeanImportKind_toJson(x0: &lean_types::lean::data::lsp::extra::LeanImportKind) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonLeanImportKind_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonLeanImportMetaKind.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_import_meta_kind_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanImportMetaKind_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>>;
-    }
-    port "Lean.Lsp.instToJsonLeanImportMetaKind.toJson" = crate::derived::lean_lsp_inst_to_json_lean_import_meta_kind_to_json {
-        fn l_Lean_Lsp_instToJsonLeanImportMetaKind_toJson(x0: u8 as lean_types::lean::data::lsp::extra::LeanImportMetaKind) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonLeanImportMetaKind_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonLeanModule.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_module_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanModule_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LeanModule>;
-    }
-    port "Lean.Lsp.instToJsonLeanModule.toJson" = crate::derived::lean_lsp_inst_to_json_lean_module_to_json {
-        fn l_Lean_Lsp_instToJsonLeanModule_toJson(x0: &lean_types::lean::data::lsp::extra::LeanModule) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonLeanModule_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonLineRange.fromJson" = crate::derived::lean_lsp_inst_from_json_line_range_from_json {
-        fn l_Lean_Lsp_instFromJsonLineRange_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LineRange>;
-    }
-    port "Lean.Lsp.instReprLineRange.repr" = crate::derived::lean_lsp_inst_repr_line_range_repr {
-        fn l_Lean_Lsp_instReprLineRange_repr(x0: lean_types::lean::data::lsp::extra::LineRange, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Lsp_instReprLineRange_repr___boxed;
-        red_arg l_Lean_Lsp_instReprLineRange_repr___redArg(x0);
-    }
-    port "Lean.Lsp.instToJsonLineRange.toJson" = crate::derived::lean_lsp_inst_to_json_line_range_to_json {
-        fn l_Lean_Lsp_instToJsonLineRange_toJson(x0: lean_types::lean::data::lsp::extra::LineRange) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonModuleHierarchyOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_module_hierarchy_options_from_json {
-        fn l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson(x0: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::ModuleHierarchyOptions>;
-        boxed l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson___boxed;
-    }
-    port "Lean.Lsp.instToJsonModuleHierarchyOptions.toJson" = crate::derived::lean_lsp_inst_to_json_module_hierarchy_options_to_json {
-        fn l_Lean_Lsp_instToJsonModuleHierarchyOptions_toJson(x0: lean_types::lean::data::lsp::extra::ModuleHierarchyOptions) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonPlainGoal.fromJson" = crate::derived::lean_lsp_inst_from_json_plain_goal_from_json {
-        fn l_Lean_Lsp_instFromJsonPlainGoal_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::PlainGoal>;
-    }
-    port "Lean.Lsp.instToJsonPlainGoal.toJson" = crate::derived::lean_lsp_inst_to_json_plain_goal_to_json {
-        fn l_Lean_Lsp_instToJsonPlainGoal_toJson(x0: lean_types::lean::data::lsp::extra::PlainGoal) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonPlainTermGoal.fromJson" = crate::derived::lean_lsp_inst_from_json_plain_term_goal_from_json {
-        fn l_Lean_Lsp_instFromJsonPlainTermGoal_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::PlainTermGoal>;
-    }
-    port "Lean.Lsp.instToJsonPlainTermGoal.toJson" = crate::derived::lean_lsp_inst_to_json_plain_term_goal_to_json {
-        fn l_Lean_Lsp_instToJsonPlainTermGoal_toJson(x0: lean_types::lean::data::lsp::extra::PlainTermGoal) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonRpcKeepAliveParams.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_keep_alive_params_from_json {
-        fn l_Lean_Lsp_instFromJsonRpcKeepAliveParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::RpcKeepAliveParams>;
-    }
-    port "Lean.Lsp.instToJsonRpcKeepAliveParams.toJson" = crate::derived::lean_lsp_inst_to_json_rpc_keep_alive_params_to_json {
-        fn l_Lean_Lsp_instToJsonRpcKeepAliveParams_toJson(x0: &lean_types::lean::data::lsp::extra::RpcKeepAliveParams) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonRpcKeepAliveParams_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonRpcOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_options_from_json {
-        fn l_Lean_Lsp_instFromJsonRpcOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::RpcOptions>;
-    }
-    port "Lean.Lsp.instToJsonRpcOptions.toJson" = crate::derived::lean_lsp_inst_to_json_rpc_options_to_json {
-        fn l_Lean_Lsp_instToJsonRpcOptions_toJson(x0: lean_types::lean::data::lsp::extra::RpcOptions) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonRpcReleaseParams.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_release_params_from_json {
-        fn l_Lean_Lsp_instFromJsonRpcReleaseParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::RpcReleaseParams>;
-    }
-    port "Lean.Lsp.instToJsonRpcReleaseParams.toJson" = crate::derived::lean_lsp_inst_to_json_rpc_release_params_to_json {
-        fn l_Lean_Lsp_instToJsonRpcReleaseParams_toJson(x0: lean_types::lean::data::lsp::extra::RpcReleaseParams) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonWaitForDiagnosticsParams.fromJson" = crate::derived::lean_lsp_inst_from_json_wait_for_diagnostics_params_from_json {
-        fn l_Lean_Lsp_instFromJsonWaitForDiagnosticsParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams>;
-    }
-    port "Lean.Lsp.instToJsonWaitForDiagnosticsParams.toJson" = crate::derived::lean_lsp_inst_to_json_wait_for_diagnostics_params_to_json {
-        fn l_Lean_Lsp_instToJsonWaitForDiagnosticsParams_toJson(x0: lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonWaitForILeans.fromJson" = crate::derived::lean_lsp_inst_from_json_wait_for_ileans_from_json {
-        fn l_Lean_Lsp_instFromJsonWaitForILeans_fromJson(x0: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::WaitForILeans>;
-        boxed l_Lean_Lsp_instFromJsonWaitForILeans_fromJson___boxed;
-    }
-    port "Lean.Lsp.instToJsonWaitForILeans.toJson" = crate::derived::lean_lsp_inst_to_json_wait_for_ileans_to_json {
-        fn l_Lean_Lsp_instToJsonWaitForILeans_toJson(x0: lean_types::lean::data::lsp::extra::WaitForILeans) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonWaitForILeansParams.fromJson" = crate::derived::lean_lsp_inst_from_json_wait_for_ileans_params_from_json {
-        fn l_Lean_Lsp_instFromJsonWaitForILeansParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::WaitForILeansParams>;
-    }
-    port "Lean.Lsp.instToJsonWaitForILeansParams.toJson" = crate::derived::lean_lsp_inst_to_json_wait_for_ileans_params_to_json {
-        fn l_Lean_Lsp_instToJsonWaitForILeansParams_toJson(x0: lean_types::lean::data::lsp::extra::WaitForILeansParams) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -3398,9 +3399,25 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonInitializeResult_toJson(O) -> O; // Lean.Lsp.instToJsonInitializeResult.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonLogConfig_toJson(O) -> O; // Lean.Lsp.instToJsonLogConfig.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instFromJsonClientInfo, l_Lean_Lsp_instFromJsonInitializationOptions, l_Lean_Lsp_instFromJsonInitializeResult, l_Lean_Lsp_instFromJsonLogConfig, l_Lean_Lsp_instFromJsonServerInfo, l_Lean_Lsp_instToJsonClientInfo, l_Lean_Lsp_instToJsonInitializationOptions, l_Lean_Lsp_instToJsonInitializeParams, l_Lean_Lsp_instToJsonInitializeResult, l_Lean_Lsp_instToJsonLogConfig, l_Lean_Lsp_instToJsonServerInfo];
+    aliases [l_Lean_Lsp_instFromJsonInitializationOptions, l_Lean_Lsp_instFromJsonInitializeResult, l_Lean_Lsp_instFromJsonLogConfig, l_Lean_Lsp_instToJsonInitializationOptions, l_Lean_Lsp_instToJsonInitializeParams, l_Lean_Lsp_instToJsonInitializeResult, l_Lean_Lsp_instToJsonLogConfig];
     globals [];
     scalar_globals [];
+    port "Lean.Lsp.instFromJsonClientInfo.fromJson" = crate::derived::lean_lsp_inst_from_json_client_info_from_json {
+        fn l_Lean_Lsp_instFromJsonClientInfo_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::init_shutdown::ClientInfo>;
+    }
+    global l_Lean_Lsp_instFromJsonClientInfo = crate::derived::lean_lsp_inst_from_json_client_info;
+    port "Lean.Lsp.instToJsonClientInfo.toJson" = crate::derived::lean_lsp_inst_to_json_client_info_to_json {
+        fn l_Lean_Lsp_instToJsonClientInfo_toJson(x0: lean_types::lean::data::lsp::init_shutdown::ClientInfo) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonClientInfo = crate::derived::lean_lsp_inst_to_json_client_info;
+    port "Lean.Lsp.instFromJsonServerInfo.fromJson" = crate::derived::lean_lsp_inst_from_json_server_info_from_json {
+        fn l_Lean_Lsp_instFromJsonServerInfo_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::init_shutdown::ServerInfo>;
+    }
+    global l_Lean_Lsp_instFromJsonServerInfo = crate::derived::lean_lsp_inst_from_json_server_info;
+    port "Lean.Lsp.instToJsonServerInfo.toJson" = crate::derived::lean_lsp_inst_to_json_server_info_to_json {
+        fn l_Lean_Lsp_instToJsonServerInfo_toJson(x0: lean_types::lean::data::lsp::init_shutdown::ServerInfo) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonServerInfo = crate::derived::lean_lsp_inst_to_json_server_info;
     port "Lean.Lsp.instFromJsonTrace._lam_0" = crate::data::lsp::from_json_trace {
         fn l_Lean_Lsp_instFromJsonTrace___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -3432,18 +3449,6 @@ lean_obj::export! {
     global l_Lean_Lsp_instToJsonInitializedParams = crate::data::lsp::inst_to_json_initialized_params;
     global l_Lean_Lsp_Trace_hasToJson = crate::data::lsp::trace_has_to_json;
     global l_Lean_Lsp_instFromJsonInitializeParams = crate::data::lsp::inst_from_json_initialize_params;
-    port "Lean.Lsp.instFromJsonClientInfo.fromJson" = crate::derived::lean_lsp_inst_from_json_client_info_from_json {
-        fn l_Lean_Lsp_instFromJsonClientInfo_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::init_shutdown::ClientInfo>;
-    }
-    port "Lean.Lsp.instToJsonClientInfo.toJson" = crate::derived::lean_lsp_inst_to_json_client_info_to_json {
-        fn l_Lean_Lsp_instToJsonClientInfo_toJson(x0: lean_types::lean::data::lsp::init_shutdown::ClientInfo) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonServerInfo.fromJson" = crate::derived::lean_lsp_inst_from_json_server_info_from_json {
-        fn l_Lean_Lsp_instFromJsonServerInfo_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::init_shutdown::ServerInfo>;
-    }
-    port "Lean.Lsp.instToJsonServerInfo.toJson" = crate::derived::lean_lsp_inst_to_json_server_info_to_json {
-        fn l_Lean_Lsp_instToJsonServerInfo_toJson(x0: lean_types::lean::data::lsp::init_shutdown::ServerInfo) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -3496,9 +3501,73 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonLeanQueryModuleResponse_toJson(O) -> O; // Lean.Lsp.instToJsonLeanQueryModuleResponse.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonLeanStaleDependencyParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanStaleDependencyParams.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_RefIdent_instFromJsonRefIdentJsonRepr, l_Lean_Lsp_RefIdent_instToJsonRefIdentJsonRepr, l_Lean_Lsp_RefInfo_instInhabitedLocation, l_Lean_Lsp_RefInfo_instInhabitedLocation_default, l_Lean_Lsp_instBEqRefIdent, l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo, l_Lean_Lsp_instFromJsonLeanDeclIdent, l_Lean_Lsp_instFromJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instFromJsonLeanIdentifier, l_Lean_Lsp_instFromJsonLeanIleanInfoParams, l_Lean_Lsp_instFromJsonLeanImportClosureParams, l_Lean_Lsp_instFromJsonLeanLocationLink, l_Lean_Lsp_instFromJsonLeanModuleQuery, l_Lean_Lsp_instFromJsonLeanQueryModuleParams, l_Lean_Lsp_instFromJsonLeanQueryModuleResponse, l_Lean_Lsp_instFromJsonLeanStaleDependencyParams, l_Lean_Lsp_instFromJsonOpenNamespace, l_Lean_Lsp_instHashableRefIdent, l_Lean_Lsp_instInhabitedImportInfo, l_Lean_Lsp_instInhabitedImportInfo_default, l_Lean_Lsp_instInhabitedLeanQueryModuleResponse, l_Lean_Lsp_instInhabitedLeanQueryModuleResponse_default, l_Lean_Lsp_instInhabitedRefIdent, l_Lean_Lsp_instInhabitedRefIdent_default, l_Lean_Lsp_instOrdRefIdent, l_Lean_Lsp_instToJsonLeanDeclIdent, l_Lean_Lsp_instToJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instToJsonLeanIdentifier, l_Lean_Lsp_instToJsonLeanIleanInfoParams, l_Lean_Lsp_instToJsonLeanImportClosureParams, l_Lean_Lsp_instToJsonLeanLocationLink, l_Lean_Lsp_instToJsonLeanModuleQuery, l_Lean_Lsp_instToJsonLeanQueryModuleParams, l_Lean_Lsp_instToJsonLeanQueryModuleResponse, l_Lean_Lsp_instToJsonLeanStaleDependencyParams, l_Lean_Lsp_instToJsonOpenNamespace];
+    aliases [l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo, l_Lean_Lsp_instFromJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instFromJsonLeanIleanInfoParams, l_Lean_Lsp_instFromJsonLeanImportClosureParams, l_Lean_Lsp_instFromJsonLeanQueryModuleParams, l_Lean_Lsp_instFromJsonLeanQueryModuleResponse, l_Lean_Lsp_instFromJsonLeanStaleDependencyParams, l_Lean_Lsp_instInhabitedLeanQueryModuleResponse, l_Lean_Lsp_instInhabitedLeanQueryModuleResponse_default, l_Lean_Lsp_instOrdRefIdent, l_Lean_Lsp_instToJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instToJsonLeanIleanInfoParams, l_Lean_Lsp_instToJsonLeanImportClosureParams, l_Lean_Lsp_instToJsonLeanQueryModuleParams, l_Lean_Lsp_instToJsonLeanQueryModuleResponse, l_Lean_Lsp_instToJsonLeanStaleDependencyParams];
     globals [l_Lean_Lsp_instEmptyCollectionDecls, l_Lean_Lsp_instEmptyCollectionModuleRefs, l_Lean_Lsp_instEmptyCollectionDecls___aux__1, l_Lean_Lsp_instEmptyCollectionModuleRefs___aux__1];
     scalar_globals [];
+    global l_Lean_Lsp_instInhabitedImportInfo = crate::derived::lean_lsp_inst_inhabited_import_info;
+    global l_Lean_Lsp_instInhabitedImportInfo_default = crate::derived::lean_lsp_inst_inhabited_import_info_default;
+    port "Lean.Lsp.instFromJsonLeanDeclIdent.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_decl_ident_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanDeclIdent_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanDeclIdent>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanDeclIdent = crate::derived::lean_lsp_inst_from_json_lean_decl_ident;
+    port "Lean.Lsp.instToJsonLeanDeclIdent.toJson" = crate::derived::lean_lsp_inst_to_json_lean_decl_ident_to_json {
+        fn l_Lean_Lsp_instToJsonLeanDeclIdent_toJson(x0: lean_types::lean::data::lsp::internal::LeanDeclIdent) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLeanDeclIdent = crate::derived::lean_lsp_inst_to_json_lean_decl_ident;
+    port "Lean.Lsp.instFromJsonLeanIdentifier.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_identifier_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanIdentifier_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanIdentifier>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanIdentifier = crate::derived::lean_lsp_inst_from_json_lean_identifier;
+    port "Lean.Lsp.instToJsonLeanIdentifier.toJson" = crate::derived::lean_lsp_inst_to_json_lean_identifier_to_json {
+        fn l_Lean_Lsp_instToJsonLeanIdentifier_toJson(x0: lean_types::lean::data::lsp::internal::LeanIdentifier) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLeanIdentifier = crate::derived::lean_lsp_inst_to_json_lean_identifier;
+    port "Lean.Lsp.instFromJsonLeanLocationLink.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_location_link_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanLocationLink_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanLocationLink>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanLocationLink = crate::derived::lean_lsp_inst_from_json_lean_location_link;
+    port "Lean.Lsp.instToJsonLeanLocationLink.toJson" = crate::derived::lean_lsp_inst_to_json_lean_location_link_to_json {
+        fn l_Lean_Lsp_instToJsonLeanLocationLink_toJson(x0: lean_types::lean::data::lsp::internal::LeanLocationLink) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLeanLocationLink = crate::derived::lean_lsp_inst_to_json_lean_location_link;
+    port "Lean.Lsp.instFromJsonLeanModuleQuery.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_module_query_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanModuleQuery_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanModuleQuery>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanModuleQuery = crate::derived::lean_lsp_inst_from_json_lean_module_query;
+    port "Lean.Lsp.instToJsonLeanModuleQuery.toJson" = crate::derived::lean_lsp_inst_to_json_lean_module_query_to_json {
+        fn l_Lean_Lsp_instToJsonLeanModuleQuery_toJson(x0: lean_types::lean::data::lsp::internal::LeanModuleQuery) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLeanModuleQuery = crate::derived::lean_lsp_inst_to_json_lean_module_query;
+    port "Lean.Lsp.instFromJsonOpenNamespace.fromJson" = crate::derived::lean_lsp_inst_from_json_open_namespace_from_json {
+        fn l_Lean_Lsp_instFromJsonOpenNamespace_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::OpenNamespace>;
+    }
+    global l_Lean_Lsp_instFromJsonOpenNamespace = crate::derived::lean_lsp_inst_from_json_open_namespace;
+    port "Lean.Lsp.instToJsonOpenNamespace.toJson" = crate::derived::lean_lsp_inst_to_json_open_namespace_to_json {
+        fn l_Lean_Lsp_instToJsonOpenNamespace_toJson(x0: lean_types::lean::data::lsp::internal::OpenNamespace) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonOpenNamespace = crate::derived::lean_lsp_inst_to_json_open_namespace;
+    port "Lean.Lsp.instBEqRefIdent.beq" = crate::derived::lean_lsp_inst_beq_ref_ident_beq {
+        fn l_Lean_Lsp_instBEqRefIdent_beq(x0: &lean_types::lean::data::lsp::internal::RefIdent, x1: &lean_types::lean::data::lsp::internal::RefIdent) -> bool;
+        boxed l_Lean_Lsp_instBEqRefIdent_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqRefIdent = crate::derived::lean_lsp_inst_beq_ref_ident;
+    port "Lean.Lsp.instHashableRefIdent.hash" = crate::derived::lean_lsp_inst_hashable_ref_ident_hash {
+        fn l_Lean_Lsp_instHashableRefIdent_hash(x0: &lean_types::lean::data::lsp::internal::RefIdent) -> u64;
+        boxed l_Lean_Lsp_instHashableRefIdent_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableRefIdent = crate::derived::lean_lsp_inst_hashable_ref_ident;
+    global l_Lean_Lsp_instInhabitedRefIdent = crate::derived::lean_lsp_inst_inhabited_ref_ident;
+    global l_Lean_Lsp_instInhabitedRefIdent_default = crate::derived::lean_lsp_inst_inhabited_ref_ident_default;
+    port "Lean.Lsp.RefIdent.instFromJsonRefIdentJsonRepr.fromJson" = crate::derived::lean_lsp_ref_ident_inst_from_json_ref_ident_json_repr_from_json {
+        fn l_Lean_Lsp_RefIdent_instFromJsonRefIdentJsonRepr_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::RefIdentJsonRepr>;
+    }
+    global l_Lean_Lsp_RefIdent_instFromJsonRefIdentJsonRepr = crate::derived::lean_lsp_ref_ident_inst_from_json_ref_ident_json_repr;
+    port "Lean.Lsp.RefIdent.instToJsonRefIdentJsonRepr.toJson" = crate::derived::lean_lsp_ref_ident_inst_to_json_ref_ident_json_repr_to_json {
+        fn l_Lean_Lsp_RefIdent_instToJsonRefIdentJsonRepr_toJson(x0: lean_types::lean::data::lsp::internal::RefIdentJsonRepr) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_RefIdent_instToJsonRefIdentJsonRepr = crate::derived::lean_lsp_ref_ident_inst_to_json_ref_ident_json_repr;
+    global l_Lean_Lsp_RefInfo_instInhabitedLocation = crate::derived::lean_lsp_ref_info_inst_inhabited_location;
+    global l_Lean_Lsp_RefInfo_instInhabitedLocation_default = crate::derived::lean_lsp_ref_info_inst_inhabited_location_default;
     port "Lean.Lsp.RefIdent.toJsonRepr" = crate::data::lsp::ref_ident_to_json_repr {
         fn l_Lean_Lsp_RefIdent_toJsonRepr(x0: lean_types::lean::data::lsp::internal::RefIdent) -> lean_types::lean::data::lsp::internal::RefIdentJsonRepr;
     }
@@ -3566,50 +3635,6 @@ lean_obj::export! {
     }
     global l_Lean_Lsp_RefIdent_instFromJson = crate::data::lsp::ref_ident_inst_from_json;
     global l_Lean_Lsp_RefIdent_instToJson = crate::data::lsp::ref_ident_inst_to_json;
-    port "Lean.Lsp.instFromJsonLeanDeclIdent.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_decl_ident_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanDeclIdent_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanDeclIdent>;
-    }
-    port "Lean.Lsp.instToJsonLeanDeclIdent.toJson" = crate::derived::lean_lsp_inst_to_json_lean_decl_ident_to_json {
-        fn l_Lean_Lsp_instToJsonLeanDeclIdent_toJson(x0: lean_types::lean::data::lsp::internal::LeanDeclIdent) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonLeanIdentifier.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_identifier_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanIdentifier_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanIdentifier>;
-    }
-    port "Lean.Lsp.instToJsonLeanIdentifier.toJson" = crate::derived::lean_lsp_inst_to_json_lean_identifier_to_json {
-        fn l_Lean_Lsp_instToJsonLeanIdentifier_toJson(x0: lean_types::lean::data::lsp::internal::LeanIdentifier) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonLeanLocationLink.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_location_link_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanLocationLink_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanLocationLink>;
-    }
-    port "Lean.Lsp.instToJsonLeanLocationLink.toJson" = crate::derived::lean_lsp_inst_to_json_lean_location_link_to_json {
-        fn l_Lean_Lsp_instToJsonLeanLocationLink_toJson(x0: lean_types::lean::data::lsp::internal::LeanLocationLink) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonLeanModuleQuery.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_module_query_from_json {
-        fn l_Lean_Lsp_instFromJsonLeanModuleQuery_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanModuleQuery>;
-    }
-    port "Lean.Lsp.instToJsonLeanModuleQuery.toJson" = crate::derived::lean_lsp_inst_to_json_lean_module_query_to_json {
-        fn l_Lean_Lsp_instToJsonLeanModuleQuery_toJson(x0: lean_types::lean::data::lsp::internal::LeanModuleQuery) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonOpenNamespace.fromJson" = crate::derived::lean_lsp_inst_from_json_open_namespace_from_json {
-        fn l_Lean_Lsp_instFromJsonOpenNamespace_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::OpenNamespace>;
-    }
-    port "Lean.Lsp.instToJsonOpenNamespace.toJson" = crate::derived::lean_lsp_inst_to_json_open_namespace_to_json {
-        fn l_Lean_Lsp_instToJsonOpenNamespace_toJson(x0: lean_types::lean::data::lsp::internal::OpenNamespace) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instBEqRefIdent.beq" = crate::derived::lean_lsp_inst_beq_ref_ident_beq {
-        fn l_Lean_Lsp_instBEqRefIdent_beq(x0: &lean_types::lean::data::lsp::internal::RefIdent, x1: &lean_types::lean::data::lsp::internal::RefIdent) -> bool;
-        boxed l_Lean_Lsp_instBEqRefIdent_beq___boxed;
-    }
-    port "Lean.Lsp.instHashableRefIdent.hash" = crate::derived::lean_lsp_inst_hashable_ref_ident_hash {
-        fn l_Lean_Lsp_instHashableRefIdent_hash(x0: &lean_types::lean::data::lsp::internal::RefIdent) -> u64;
-        boxed l_Lean_Lsp_instHashableRefIdent_hash___boxed;
-    }
-    port "Lean.Lsp.RefIdent.instFromJsonRefIdentJsonRepr.fromJson" = crate::derived::lean_lsp_ref_ident_inst_from_json_ref_ident_json_repr_from_json {
-        fn l_Lean_Lsp_RefIdent_instFromJsonRefIdentJsonRepr_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::RefIdentJsonRepr>;
-    }
-    port "Lean.Lsp.RefIdent.instToJsonRefIdentJsonRepr.toJson" = crate::derived::lean_lsp_ref_ident_inst_to_json_ref_ident_json_repr_to_json {
-        fn l_Lean_Lsp_RefIdent_instToJsonRefIdentJsonRepr_toJson(x0: lean_types::lean::data::lsp::internal::RefIdentJsonRepr) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -3654,9 +3679,17 @@ lean_obj::export! {
         l_Lean_Lsp_Ipc_writeRequest___redArg(O, O, O) -> O; // Lean.Lsp.Ipc.writeRequest._redArg def (Object, Object, @& Object, Void) : Object
         l_Lean_Lsp_Ipc_writeRequest___redArg___boxed(O, O, O, O) -> O; // Lean.Lsp.Ipc.writeRequest._redArg (boxed)
     ];
-    aliases [l_Lean_Lsp_Ipc_instFromJsonCallHierarchy, l_Lean_Lsp_Ipc_instFromJsonModuleHierarchy, l_Lean_Lsp_Ipc_instToJsonCallHierarchy, l_Lean_Lsp_Ipc_instToJsonModuleHierarchy];
+    aliases [l_Lean_Lsp_Ipc_instFromJsonCallHierarchy, l_Lean_Lsp_Ipc_instToJsonCallHierarchy];
     globals [];
     scalar_globals [];
+    port "Lean.Lsp.Ipc.instFromJsonModuleHierarchy.fromJson" = crate::derived::lean_lsp_ipc_inst_from_json_module_hierarchy_from_json {
+        fn l_Lean_Lsp_Ipc_instFromJsonModuleHierarchy_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::ipc::ModuleHierarchy>;
+    }
+    global l_Lean_Lsp_Ipc_instFromJsonModuleHierarchy = crate::derived::lean_lsp_ipc_inst_from_json_module_hierarchy;
+    port "Lean.Lsp.Ipc.instToJsonModuleHierarchy.toJson" = crate::derived::lean_lsp_ipc_inst_to_json_module_hierarchy_to_json {
+        fn l_Lean_Lsp_Ipc_instToJsonModuleHierarchy_toJson(x0: lean_types::lean::data::lsp::ipc::ModuleHierarchy) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_Ipc_instToJsonModuleHierarchy = crate::derived::lean_lsp_ipc_inst_to_json_module_hierarchy;
     port "Lean.Lsp.Ipc.normalizePublishDiagnosticsParams" = crate::data::lsp::normalize_publish_diagnostics_params {
         fn l_Lean_Lsp_Ipc_normalizePublishDiagnosticsParams(x0: lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams) -> lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams;
     }
@@ -3717,12 +3750,6 @@ lean_obj::export! {
         red_arg l_Lean_Lsp_Ipc_runWith___redArg(x1, x2, x3, void) boxed l_Lean_Lsp_Ipc_runWith___redArg___boxed;
     }
     global l_Lean_Lsp_Ipc_ipcStdioConfig = crate::data::lsp::ipc_stdio_config;
-    port "Lean.Lsp.Ipc.instFromJsonModuleHierarchy.fromJson" = crate::derived::lean_lsp_ipc_inst_from_json_module_hierarchy_from_json {
-        fn l_Lean_Lsp_Ipc_instFromJsonModuleHierarchy_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::ipc::ModuleHierarchy>;
-    }
-    port "Lean.Lsp.Ipc.instToJsonModuleHierarchy.toJson" = crate::derived::lean_lsp_ipc_inst_to_json_module_hierarchy_to_json {
-        fn l_Lean_Lsp_Ipc_instToJsonModuleHierarchy_toJson(x0: lean_types::lean::data::lsp::ipc::ModuleHierarchy) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -4197,8 +4224,6 @@ lean_obj::export! {
         l_Lean_Lsp_instBEqResolvableCompletionItemData_beq___boxed(O, O) -> O; // Lean.Lsp.instBEqResolvableCompletionItemData.beq (boxed)
         l_Lean_Lsp_instBEqResolvableCompletionItem_beq(O, O) -> u8; // Lean.Lsp.instBEqResolvableCompletionItem.beq def (@& Object, @& Object) : UInt8
         l_Lean_Lsp_instBEqResolvableCompletionItem_beq___boxed(O, O) -> O; // Lean.Lsp.instBEqResolvableCompletionItem.beq (boxed)
-        l_Lean_Lsp_instBEqSymbolTag_beq___redArg() -> u8; // Lean.Lsp.instBEqSymbolTag.beq._redArg def (Void) : UInt8
-        l_Lean_Lsp_instBEqSymbolTag_beq___redArg___boxed(O) -> O; // Lean.Lsp.instBEqSymbolTag.beq._redArg (boxed)
         l_Lean_Lsp_instDecidableEqCompletionItemKind(u8, u8) -> u8; // Lean.Lsp.instDecidableEqCompletionItemKind def (UInt8, UInt8) : UInt8
         l_Lean_Lsp_instDecidableEqCompletionItemKind___boxed(O, O) -> O; // Lean.Lsp.instDecidableEqCompletionItemKind (boxed)
         l_Lean_Lsp_instDecidableEqCompletionItemTag(O, O) -> u8; // Lean.Lsp.instDecidableEqCompletionItemTag def (Tagged, Tagged) : UInt8
@@ -4254,16 +4279,12 @@ lean_obj::export! {
         l_Lean_Lsp_instHashableCallHierarchyItem_hash___boxed(O) -> O; // Lean.Lsp.instHashableCallHierarchyItem.hash (boxed)
         l_Lean_Lsp_instHashableCompletionIdentifier_hash(O) -> u64; // Lean.Lsp.instHashableCompletionIdentifier.hash def (@& Object) : UInt64
         l_Lean_Lsp_instHashableCompletionIdentifier_hash___boxed(O) -> O; // Lean.Lsp.instHashableCompletionIdentifier.hash (boxed)
-        l_Lean_Lsp_instHashableCompletionItemTag_hash___redArg() -> u64; // Lean.Lsp.instHashableCompletionItemTag.hash._redArg def (Void) : UInt64
-        l_Lean_Lsp_instHashableCompletionItemTag_hash___redArg___boxed(O) -> O; // Lean.Lsp.instHashableCompletionItemTag.hash._redArg (boxed)
         l_Lean_Lsp_instHashableCompletionItem_hash(O) -> u64; // Lean.Lsp.instHashableCompletionItem.hash def (@& Object) : UInt64
         l_Lean_Lsp_instHashableCompletionItem_hash___boxed(O) -> O; // Lean.Lsp.instHashableCompletionItem.hash (boxed)
         l_Lean_Lsp_instHashableResolvableCompletionItemData_hash(O) -> u64; // Lean.Lsp.instHashableResolvableCompletionItemData.hash def (@& Object) : UInt64
         l_Lean_Lsp_instHashableResolvableCompletionItemData_hash___boxed(O) -> O; // Lean.Lsp.instHashableResolvableCompletionItemData.hash (boxed)
         l_Lean_Lsp_instHashableResolvableCompletionItem_hash(O) -> u64; // Lean.Lsp.instHashableResolvableCompletionItem.hash def (@& Object) : UInt64
         l_Lean_Lsp_instHashableResolvableCompletionItem_hash___boxed(O) -> O; // Lean.Lsp.instHashableResolvableCompletionItem.hash (boxed)
-        l_Lean_Lsp_instHashableSymbolTag_hash___redArg() -> u64; // Lean.Lsp.instHashableSymbolTag.hash._redArg def (Void) : UInt64
-        l_Lean_Lsp_instHashableSymbolTag_hash___redArg___boxed(O) -> O; // Lean.Lsp.instHashableSymbolTag.hash._redArg (boxed)
         l_Lean_Lsp_instToJsonCallHierarchyIncomingCall_toJson(O) -> O; // Lean.Lsp.instToJsonCallHierarchyIncomingCall.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonCallHierarchyIncomingCallsParams_toJson(O) -> O; // Lean.Lsp.instToJsonCallHierarchyIncomingCallsParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonCallHierarchyItem_toJson(O) -> O; // Lean.Lsp.instToJsonCallHierarchyItem.toJson def (Object) : TObject
@@ -4316,9 +4337,162 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonTypeDefinitionParams_toJson(O) -> O; // Lean.Lsp.instToJsonTypeDefinitionParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonWorkspaceSymbolParams_toJson(O) -> O; // Lean.Lsp.instToJsonWorkspaceSymbolParams.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instBEqCallHierarchyItem, l_Lean_Lsp_instBEqCompletionIdentifier, l_Lean_Lsp_instBEqCompletionItem, l_Lean_Lsp_instBEqInsertReplaceEdit, l_Lean_Lsp_instBEqResolvableCompletionItem, l_Lean_Lsp_instBEqResolvableCompletionItemData, l_Lean_Lsp_instBEqSemanticTokenType, l_Lean_Lsp_instBEqSymbolKind, l_Lean_Lsp_instBEqSymbolTag, l_Lean_Lsp_instFromJsonCallHierarchyIncomingCall, l_Lean_Lsp_instFromJsonCallHierarchyIncomingCallsParams, l_Lean_Lsp_instFromJsonCallHierarchyItem, l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCall, l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCallsParams, l_Lean_Lsp_instFromJsonCallHierarchyPrepareParams, l_Lean_Lsp_instFromJsonColor, l_Lean_Lsp_instFromJsonColorInformation, l_Lean_Lsp_instFromJsonCompletionItem, l_Lean_Lsp_instFromJsonCompletionList, l_Lean_Lsp_instFromJsonCompletionOptions, l_Lean_Lsp_instFromJsonCompletionParams, l_Lean_Lsp_instFromJsonDeclarationParams, l_Lean_Lsp_instFromJsonDefinitionParams, l_Lean_Lsp_instFromJsonDocumentColorOptions, l_Lean_Lsp_instFromJsonDocumentColorParams, l_Lean_Lsp_instFromJsonDocumentHighlightParams, l_Lean_Lsp_instFromJsonDocumentSymbolParams, l_Lean_Lsp_instFromJsonFoldingRangeParams, l_Lean_Lsp_instFromJsonHover, l_Lean_Lsp_instFromJsonHoverParams, l_Lean_Lsp_instFromJsonInlayHint, l_Lean_Lsp_instFromJsonInlayHintClientCapabilities, l_Lean_Lsp_instFromJsonInlayHintLabelPart, l_Lean_Lsp_instFromJsonInlayHintOptions, l_Lean_Lsp_instFromJsonInlayHintParams, l_Lean_Lsp_instFromJsonInsertReplaceEdit, l_Lean_Lsp_instFromJsonParameterInformation, l_Lean_Lsp_instFromJsonPrepareRenameParams, l_Lean_Lsp_instFromJsonReferenceContext, l_Lean_Lsp_instFromJsonReferenceParams, l_Lean_Lsp_instFromJsonRenameOptions, l_Lean_Lsp_instFromJsonRenameParams, l_Lean_Lsp_instFromJsonResolvableCompletionItem, l_Lean_Lsp_instFromJsonResolvableCompletionList, l_Lean_Lsp_instFromJsonSemanticTokenModifier, l_Lean_Lsp_instFromJsonSemanticTokenType, l_Lean_Lsp_instFromJsonSemanticTokens, l_Lean_Lsp_instFromJsonSemanticTokensLegend, l_Lean_Lsp_instFromJsonSemanticTokensOptions, l_Lean_Lsp_instFromJsonSemanticTokensParams, l_Lean_Lsp_instFromJsonSemanticTokensRangeParams, l_Lean_Lsp_instFromJsonSignatureHelp, l_Lean_Lsp_instFromJsonSignatureHelpContext, l_Lean_Lsp_instFromJsonSignatureHelpOptions, l_Lean_Lsp_instFromJsonSignatureHelpParams, l_Lean_Lsp_instFromJsonSignatureInformation, l_Lean_Lsp_instFromJsonSymbolInformation, l_Lean_Lsp_instFromJsonTypeDefinitionParams, l_Lean_Lsp_instFromJsonWorkspaceSymbolParams, l_Lean_Lsp_instHashableCallHierarchyItem, l_Lean_Lsp_instHashableCompletionIdentifier, l_Lean_Lsp_instHashableCompletionItem, l_Lean_Lsp_instHashableCompletionItemKind, l_Lean_Lsp_instHashableCompletionItemTag, l_Lean_Lsp_instHashableInsertReplaceEdit, l_Lean_Lsp_instHashableResolvableCompletionItem, l_Lean_Lsp_instHashableResolvableCompletionItemData, l_Lean_Lsp_instHashableSemanticTokenType, l_Lean_Lsp_instHashableSymbolKind, l_Lean_Lsp_instHashableSymbolTag, l_Lean_Lsp_instInhabitedCompletionItem, l_Lean_Lsp_instInhabitedCompletionItem_default, l_Lean_Lsp_instInhabitedResolvableCompletionItem, l_Lean_Lsp_instInhabitedResolvableCompletionItem_default, l_Lean_Lsp_instReprCompletionItemKind, l_Lean_Lsp_instReprCompletionItemTag, l_Lean_Lsp_instToJsonCallHierarchyIncomingCall, l_Lean_Lsp_instToJsonCallHierarchyIncomingCallsParams, l_Lean_Lsp_instToJsonCallHierarchyItem, l_Lean_Lsp_instToJsonCallHierarchyOutgoingCall, l_Lean_Lsp_instToJsonCallHierarchyOutgoingCallsParams, l_Lean_Lsp_instToJsonCallHierarchyPrepareParams, l_Lean_Lsp_instToJsonColor, l_Lean_Lsp_instToJsonColorInformation, l_Lean_Lsp_instToJsonCompletionItem, l_Lean_Lsp_instToJsonCompletionList, l_Lean_Lsp_instToJsonCompletionOptions, l_Lean_Lsp_instToJsonCompletionParams, l_Lean_Lsp_instToJsonDeclarationParams, l_Lean_Lsp_instToJsonDefinitionParams, l_Lean_Lsp_instToJsonDocumentColorOptions, l_Lean_Lsp_instToJsonDocumentColorParams, l_Lean_Lsp_instToJsonDocumentHighlight, l_Lean_Lsp_instToJsonDocumentHighlightParams, l_Lean_Lsp_instToJsonDocumentSymbolParams, l_Lean_Lsp_instToJsonFoldingRange, l_Lean_Lsp_instToJsonFoldingRangeParams, l_Lean_Lsp_instToJsonHover, l_Lean_Lsp_instToJsonHoverParams, l_Lean_Lsp_instToJsonInlayHint, l_Lean_Lsp_instToJsonInlayHintClientCapabilities, l_Lean_Lsp_instToJsonInlayHintLabelPart, l_Lean_Lsp_instToJsonInlayHintOptions, l_Lean_Lsp_instToJsonInlayHintParams, l_Lean_Lsp_instToJsonInsertReplaceEdit, l_Lean_Lsp_instToJsonParameterInformation, l_Lean_Lsp_instToJsonPrepareRenameParams, l_Lean_Lsp_instToJsonReferenceContext, l_Lean_Lsp_instToJsonReferenceParams, l_Lean_Lsp_instToJsonRenameOptions, l_Lean_Lsp_instToJsonRenameParams, l_Lean_Lsp_instToJsonResolvableCompletionItem, l_Lean_Lsp_instToJsonResolvableCompletionList, l_Lean_Lsp_instToJsonSemanticTokenModifier, l_Lean_Lsp_instToJsonSemanticTokenType, l_Lean_Lsp_instToJsonSemanticTokens, l_Lean_Lsp_instToJsonSemanticTokensLegend, l_Lean_Lsp_instToJsonSemanticTokensOptions, l_Lean_Lsp_instToJsonSemanticTokensParams, l_Lean_Lsp_instToJsonSemanticTokensRangeParams, l_Lean_Lsp_instToJsonSignatureHelp, l_Lean_Lsp_instToJsonSignatureHelpContext, l_Lean_Lsp_instToJsonSignatureHelpOptions, l_Lean_Lsp_instToJsonSignatureHelpParams, l_Lean_Lsp_instToJsonSignatureInformation, l_Lean_Lsp_instToJsonSymbolInformation, l_Lean_Lsp_instToJsonTypeDefinitionParams, l_Lean_Lsp_instToJsonWorkspaceSymbolParams];
-    globals [l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall, l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall_default, l_Lean_Lsp_instInhabitedCallHierarchyItem, l_Lean_Lsp_instInhabitedCallHierarchyItem_default, l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall, l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall_default, l_Lean_Lsp_instInhabitedCompletionItemTag, l_Lean_Lsp_instInhabitedCompletionItemTag_default, l_Lean_Lsp_instInhabitedSymbolTag, l_Lean_Lsp_instInhabitedSymbolTag_default];
+    aliases [l_Lean_Lsp_instBEqCallHierarchyItem, l_Lean_Lsp_instBEqCompletionIdentifier, l_Lean_Lsp_instBEqCompletionItem, l_Lean_Lsp_instBEqResolvableCompletionItem, l_Lean_Lsp_instBEqResolvableCompletionItemData, l_Lean_Lsp_instFromJsonCallHierarchyIncomingCall, l_Lean_Lsp_instFromJsonCallHierarchyIncomingCallsParams, l_Lean_Lsp_instFromJsonCallHierarchyItem, l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCall, l_Lean_Lsp_instFromJsonCallHierarchyOutgoingCallsParams, l_Lean_Lsp_instFromJsonCallHierarchyPrepareParams, l_Lean_Lsp_instFromJsonColor, l_Lean_Lsp_instFromJsonColorInformation, l_Lean_Lsp_instFromJsonCompletionItem, l_Lean_Lsp_instFromJsonCompletionList, l_Lean_Lsp_instFromJsonCompletionParams, l_Lean_Lsp_instFromJsonDeclarationParams, l_Lean_Lsp_instFromJsonDefinitionParams, l_Lean_Lsp_instFromJsonDocumentColorOptions, l_Lean_Lsp_instFromJsonDocumentColorParams, l_Lean_Lsp_instFromJsonDocumentHighlightParams, l_Lean_Lsp_instFromJsonDocumentSymbolParams, l_Lean_Lsp_instFromJsonFoldingRangeParams, l_Lean_Lsp_instFromJsonHover, l_Lean_Lsp_instFromJsonHoverParams, l_Lean_Lsp_instFromJsonInlayHint, l_Lean_Lsp_instFromJsonInlayHintClientCapabilities, l_Lean_Lsp_instFromJsonInlayHintLabelPart, l_Lean_Lsp_instFromJsonInlayHintParams, l_Lean_Lsp_instFromJsonParameterInformation, l_Lean_Lsp_instFromJsonPrepareRenameParams, l_Lean_Lsp_instFromJsonReferenceContext, l_Lean_Lsp_instFromJsonReferenceParams, l_Lean_Lsp_instFromJsonRenameOptions, l_Lean_Lsp_instFromJsonRenameParams, l_Lean_Lsp_instFromJsonResolvableCompletionItem, l_Lean_Lsp_instFromJsonResolvableCompletionList, l_Lean_Lsp_instFromJsonSemanticTokensParams, l_Lean_Lsp_instFromJsonSemanticTokensRangeParams, l_Lean_Lsp_instFromJsonSignatureHelp, l_Lean_Lsp_instFromJsonSignatureHelpContext, l_Lean_Lsp_instFromJsonSignatureHelpParams, l_Lean_Lsp_instFromJsonSignatureInformation, l_Lean_Lsp_instFromJsonSymbolInformation, l_Lean_Lsp_instFromJsonTypeDefinitionParams, l_Lean_Lsp_instFromJsonWorkspaceSymbolParams, l_Lean_Lsp_instHashableCallHierarchyItem, l_Lean_Lsp_instHashableCompletionIdentifier, l_Lean_Lsp_instHashableCompletionItem, l_Lean_Lsp_instHashableResolvableCompletionItem, l_Lean_Lsp_instHashableResolvableCompletionItemData, l_Lean_Lsp_instToJsonCallHierarchyIncomingCall, l_Lean_Lsp_instToJsonCallHierarchyIncomingCallsParams, l_Lean_Lsp_instToJsonCallHierarchyItem, l_Lean_Lsp_instToJsonCallHierarchyOutgoingCall, l_Lean_Lsp_instToJsonCallHierarchyOutgoingCallsParams, l_Lean_Lsp_instToJsonCallHierarchyPrepareParams, l_Lean_Lsp_instToJsonColor, l_Lean_Lsp_instToJsonColorInformation, l_Lean_Lsp_instToJsonCompletionItem, l_Lean_Lsp_instToJsonCompletionList, l_Lean_Lsp_instToJsonCompletionParams, l_Lean_Lsp_instToJsonDeclarationParams, l_Lean_Lsp_instToJsonDefinitionParams, l_Lean_Lsp_instToJsonDocumentColorOptions, l_Lean_Lsp_instToJsonDocumentColorParams, l_Lean_Lsp_instToJsonDocumentHighlight, l_Lean_Lsp_instToJsonDocumentHighlightParams, l_Lean_Lsp_instToJsonDocumentSymbolParams, l_Lean_Lsp_instToJsonFoldingRange, l_Lean_Lsp_instToJsonFoldingRangeParams, l_Lean_Lsp_instToJsonHover, l_Lean_Lsp_instToJsonHoverParams, l_Lean_Lsp_instToJsonInlayHint, l_Lean_Lsp_instToJsonInlayHintClientCapabilities, l_Lean_Lsp_instToJsonInlayHintLabelPart, l_Lean_Lsp_instToJsonInlayHintParams, l_Lean_Lsp_instToJsonParameterInformation, l_Lean_Lsp_instToJsonPrepareRenameParams, l_Lean_Lsp_instToJsonReferenceContext, l_Lean_Lsp_instToJsonReferenceParams, l_Lean_Lsp_instToJsonRenameOptions, l_Lean_Lsp_instToJsonRenameParams, l_Lean_Lsp_instToJsonResolvableCompletionItem, l_Lean_Lsp_instToJsonResolvableCompletionList, l_Lean_Lsp_instToJsonSemanticTokensParams, l_Lean_Lsp_instToJsonSemanticTokensRangeParams, l_Lean_Lsp_instToJsonSignatureHelp, l_Lean_Lsp_instToJsonSignatureHelpContext, l_Lean_Lsp_instToJsonSignatureHelpParams, l_Lean_Lsp_instToJsonSignatureInformation, l_Lean_Lsp_instToJsonSymbolInformation, l_Lean_Lsp_instToJsonTypeDefinitionParams, l_Lean_Lsp_instToJsonWorkspaceSymbolParams];
+    globals [];
     scalar_globals [l_Lean_Lsp_instInhabitedCompletionItemKind: u8, l_Lean_Lsp_instInhabitedCompletionItemKind_default: u8, l_Lean_Lsp_instInhabitedSymbolKind: u8, l_Lean_Lsp_instInhabitedSymbolKind_default: u8];
+    global l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall = crate::derived::lean_lsp_inst_inhabited_call_hierarchy_incoming_call;
+    global l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall_default = crate::derived::lean_lsp_inst_inhabited_call_hierarchy_incoming_call_default;
+    global l_Lean_Lsp_instInhabitedCallHierarchyItem = crate::derived::lean_lsp_inst_inhabited_call_hierarchy_item;
+    global l_Lean_Lsp_instInhabitedCallHierarchyItem_default = crate::derived::lean_lsp_inst_inhabited_call_hierarchy_item_default;
+    global l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall = crate::derived::lean_lsp_inst_inhabited_call_hierarchy_outgoing_call;
+    global l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall_default = crate::derived::lean_lsp_inst_inhabited_call_hierarchy_outgoing_call_default;
+    global l_Lean_Lsp_instInhabitedCompletionItem = crate::derived::lean_lsp_inst_inhabited_completion_item;
+    global l_Lean_Lsp_instInhabitedCompletionItem_default = crate::derived::lean_lsp_inst_inhabited_completion_item_default;
+    port "Lean.Lsp.instHashableCompletionItemKind.hash" = crate::derived::lean_lsp_inst_hashable_completion_item_kind_hash {
+        fn l_Lean_Lsp_instHashableCompletionItemKind_hash(x0: u8 as lean_types::lean::data::lsp::language_features::CompletionItemKind) -> u64;
+        boxed l_Lean_Lsp_instHashableCompletionItemKind_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableCompletionItemKind = crate::derived::lean_lsp_inst_hashable_completion_item_kind;
+    port "Lean.Lsp.instReprCompletionItemKind.repr" = crate::derived::lean_lsp_inst_repr_completion_item_kind_repr {
+        fn l_Lean_Lsp_instReprCompletionItemKind_repr(x0: u8 as lean_types::lean::data::lsp::language_features::CompletionItemKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Lsp_instReprCompletionItemKind_repr___boxed;
+    }
+    global l_Lean_Lsp_instReprCompletionItemKind = crate::derived::lean_lsp_inst_repr_completion_item_kind;
+    port "Lean.Lsp.instHashableCompletionItemTag.hash" = crate::derived::lean_lsp_inst_hashable_completion_item_tag_hash {
+        fn l_Lean_Lsp_instHashableCompletionItemTag_hash(x0: lean_types::lean::data::lsp::language_features::CompletionItemTag) -> u64;
+        boxed l_Lean_Lsp_instHashableCompletionItemTag_hash___boxed;
+        red_arg l_Lean_Lsp_instHashableCompletionItemTag_hash___redArg(void) boxed l_Lean_Lsp_instHashableCompletionItemTag_hash___redArg___boxed;
+    }
+    global l_Lean_Lsp_instHashableCompletionItemTag = crate::derived::lean_lsp_inst_hashable_completion_item_tag;
+    global l_Lean_Lsp_instInhabitedCompletionItemTag = crate::derived::lean_lsp_inst_inhabited_completion_item_tag;
+    global l_Lean_Lsp_instInhabitedCompletionItemTag_default = crate::derived::lean_lsp_inst_inhabited_completion_item_tag_default;
+    port "Lean.Lsp.instReprCompletionItemTag.repr" = crate::derived::lean_lsp_inst_repr_completion_item_tag_repr {
+        fn l_Lean_Lsp_instReprCompletionItemTag_repr(x0: lean_types::lean::data::lsp::language_features::CompletionItemTag, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Lsp_instReprCompletionItemTag_repr___boxed;
+        red_arg l_Lean_Lsp_instReprCompletionItemTag_repr___redArg(x1 borrowed) boxed l_Lean_Lsp_instReprCompletionItemTag_repr___redArg___boxed;
+    }
+    global l_Lean_Lsp_instReprCompletionItemTag = crate::derived::lean_lsp_inst_repr_completion_item_tag;
+    port "Lean.Lsp.instFromJsonCompletionOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_completion_options_from_json {
+        fn l_Lean_Lsp_instFromJsonCompletionOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::CompletionOptions>;
+    }
+    global l_Lean_Lsp_instFromJsonCompletionOptions = crate::derived::lean_lsp_inst_from_json_completion_options;
+    port "Lean.Lsp.instToJsonCompletionOptions.toJson" = crate::derived::lean_lsp_inst_to_json_completion_options_to_json {
+        fn l_Lean_Lsp_instToJsonCompletionOptions_toJson(x0: lean_types::lean::data::lsp::language_features::CompletionOptions) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonCompletionOptions = crate::derived::lean_lsp_inst_to_json_completion_options;
+    port "Lean.Lsp.instFromJsonInlayHintOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_inlay_hint_options_from_json {
+        fn l_Lean_Lsp_instFromJsonInlayHintOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::InlayHintOptions>;
+    }
+    global l_Lean_Lsp_instFromJsonInlayHintOptions = crate::derived::lean_lsp_inst_from_json_inlay_hint_options;
+    port "Lean.Lsp.instToJsonInlayHintOptions.toJson" = crate::derived::lean_lsp_inst_to_json_inlay_hint_options_to_json {
+        fn l_Lean_Lsp_instToJsonInlayHintOptions_toJson(x0: &lean_types::lean::data::lsp::language_features::InlayHintOptions) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonInlayHintOptions_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonInlayHintOptions = crate::derived::lean_lsp_inst_to_json_inlay_hint_options;
+    port "Lean.Lsp.instBEqInsertReplaceEdit.beq" = crate::derived::lean_lsp_inst_beq_insert_replace_edit_beq {
+        fn l_Lean_Lsp_instBEqInsertReplaceEdit_beq(x0: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit, x1: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit) -> bool;
+        boxed l_Lean_Lsp_instBEqInsertReplaceEdit_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqInsertReplaceEdit = crate::derived::lean_lsp_inst_beq_insert_replace_edit;
+    port "Lean.Lsp.instFromJsonInsertReplaceEdit.fromJson" = crate::derived::lean_lsp_inst_from_json_insert_replace_edit_from_json {
+        fn l_Lean_Lsp_instFromJsonInsertReplaceEdit_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::InsertReplaceEdit>;
+    }
+    global l_Lean_Lsp_instFromJsonInsertReplaceEdit = crate::derived::lean_lsp_inst_from_json_insert_replace_edit;
+    port "Lean.Lsp.instHashableInsertReplaceEdit.hash" = crate::derived::lean_lsp_inst_hashable_insert_replace_edit_hash {
+        fn l_Lean_Lsp_instHashableInsertReplaceEdit_hash(x0: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit) -> u64;
+        boxed l_Lean_Lsp_instHashableInsertReplaceEdit_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableInsertReplaceEdit = crate::derived::lean_lsp_inst_hashable_insert_replace_edit;
+    port "Lean.Lsp.instToJsonInsertReplaceEdit.toJson" = crate::derived::lean_lsp_inst_to_json_insert_replace_edit_to_json {
+        fn l_Lean_Lsp_instToJsonInsertReplaceEdit_toJson(x0: lean_types::lean::data::lsp::language_features::InsertReplaceEdit) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonInsertReplaceEdit = crate::derived::lean_lsp_inst_to_json_insert_replace_edit;
+    global l_Lean_Lsp_instInhabitedResolvableCompletionItem = crate::derived::lean_lsp_inst_inhabited_resolvable_completion_item;
+    global l_Lean_Lsp_instInhabitedResolvableCompletionItem_default = crate::derived::lean_lsp_inst_inhabited_resolvable_completion_item_default;
+    port "Lean.Lsp.instFromJsonSemanticTokenModifier.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_token_modifier_from_json {
+        fn l_Lean_Lsp_instFromJsonSemanticTokenModifier_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::language_features::SemanticTokenModifier>>;
+    }
+    global l_Lean_Lsp_instFromJsonSemanticTokenModifier = crate::derived::lean_lsp_inst_from_json_semantic_token_modifier;
+    port "Lean.Lsp.instToJsonSemanticTokenModifier.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_token_modifier_to_json {
+        fn l_Lean_Lsp_instToJsonSemanticTokenModifier_toJson(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenModifier) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonSemanticTokenModifier_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonSemanticTokenModifier = crate::derived::lean_lsp_inst_to_json_semantic_token_modifier;
+    port "Lean.Lsp.instBEqSemanticTokenType.beq" = crate::derived::lean_lsp_inst_beq_semantic_token_type_beq {
+        fn l_Lean_Lsp_instBEqSemanticTokenType_beq(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType, x1: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType) -> bool;
+        boxed l_Lean_Lsp_instBEqSemanticTokenType_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqSemanticTokenType = crate::derived::lean_lsp_inst_beq_semantic_token_type;
+    port "Lean.Lsp.instFromJsonSemanticTokenType.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_token_type_from_json {
+        fn l_Lean_Lsp_instFromJsonSemanticTokenType_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::language_features::SemanticTokenType>>;
+    }
+    global l_Lean_Lsp_instFromJsonSemanticTokenType = crate::derived::lean_lsp_inst_from_json_semantic_token_type;
+    port "Lean.Lsp.instHashableSemanticTokenType.hash" = crate::derived::lean_lsp_inst_hashable_semantic_token_type_hash {
+        fn l_Lean_Lsp_instHashableSemanticTokenType_hash(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType) -> u64;
+        boxed l_Lean_Lsp_instHashableSemanticTokenType_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableSemanticTokenType = crate::derived::lean_lsp_inst_hashable_semantic_token_type;
+    port "Lean.Lsp.instToJsonSemanticTokenType.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_token_type_to_json {
+        fn l_Lean_Lsp_instToJsonSemanticTokenType_toJson(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonSemanticTokenType_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonSemanticTokenType = crate::derived::lean_lsp_inst_to_json_semantic_token_type;
+    port "Lean.Lsp.instFromJsonSemanticTokens.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_tokens_from_json {
+        fn l_Lean_Lsp_instFromJsonSemanticTokens_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::SemanticTokens>;
+    }
+    global l_Lean_Lsp_instFromJsonSemanticTokens = crate::derived::lean_lsp_inst_from_json_semantic_tokens;
+    port "Lean.Lsp.instToJsonSemanticTokens.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_tokens_to_json {
+        fn l_Lean_Lsp_instToJsonSemanticTokens_toJson(x0: lean_types::lean::data::lsp::language_features::SemanticTokens) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonSemanticTokens = crate::derived::lean_lsp_inst_to_json_semantic_tokens;
+    port "Lean.Lsp.instFromJsonSemanticTokensLegend.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_tokens_legend_from_json {
+        fn l_Lean_Lsp_instFromJsonSemanticTokensLegend_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::SemanticTokensLegend>;
+    }
+    global l_Lean_Lsp_instFromJsonSemanticTokensLegend = crate::derived::lean_lsp_inst_from_json_semantic_tokens_legend;
+    port "Lean.Lsp.instToJsonSemanticTokensLegend.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_tokens_legend_to_json {
+        fn l_Lean_Lsp_instToJsonSemanticTokensLegend_toJson(x0: lean_types::lean::data::lsp::language_features::SemanticTokensLegend) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonSemanticTokensLegend = crate::derived::lean_lsp_inst_to_json_semantic_tokens_legend;
+    port "Lean.Lsp.instFromJsonSemanticTokensOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_tokens_options_from_json {
+        fn l_Lean_Lsp_instFromJsonSemanticTokensOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::SemanticTokensOptions>;
+    }
+    global l_Lean_Lsp_instFromJsonSemanticTokensOptions = crate::derived::lean_lsp_inst_from_json_semantic_tokens_options;
+    port "Lean.Lsp.instToJsonSemanticTokensOptions.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_tokens_options_to_json {
+        fn l_Lean_Lsp_instToJsonSemanticTokensOptions_toJson(x0: lean_types::lean::data::lsp::language_features::SemanticTokensOptions) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonSemanticTokensOptions = crate::derived::lean_lsp_inst_to_json_semantic_tokens_options;
+    port "Lean.Lsp.instFromJsonSignatureHelpOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_signature_help_options_from_json {
+        fn l_Lean_Lsp_instFromJsonSignatureHelpOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::SignatureHelpOptions>;
+    }
+    global l_Lean_Lsp_instFromJsonSignatureHelpOptions = crate::derived::lean_lsp_inst_from_json_signature_help_options;
+    port "Lean.Lsp.instToJsonSignatureHelpOptions.toJson" = crate::derived::lean_lsp_inst_to_json_signature_help_options_to_json {
+        fn l_Lean_Lsp_instToJsonSignatureHelpOptions_toJson(x0: lean_types::lean::data::lsp::language_features::SignatureHelpOptions) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonSignatureHelpOptions = crate::derived::lean_lsp_inst_to_json_signature_help_options;
+    port "Lean.Lsp.instBEqSymbolKind.beq" = crate::derived::lean_lsp_inst_beq_symbol_kind_beq {
+        fn l_Lean_Lsp_instBEqSymbolKind_beq(x0: u8 as lean_types::lean::data::lsp::language_features::SymbolKind, x1: u8 as lean_types::lean::data::lsp::language_features::SymbolKind) -> bool;
+        boxed l_Lean_Lsp_instBEqSymbolKind_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqSymbolKind = crate::derived::lean_lsp_inst_beq_symbol_kind;
+    port "Lean.Lsp.instHashableSymbolKind.hash" = crate::derived::lean_lsp_inst_hashable_symbol_kind_hash {
+        fn l_Lean_Lsp_instHashableSymbolKind_hash(x0: u8 as lean_types::lean::data::lsp::language_features::SymbolKind) -> u64;
+        boxed l_Lean_Lsp_instHashableSymbolKind_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableSymbolKind = crate::derived::lean_lsp_inst_hashable_symbol_kind;
+    port "Lean.Lsp.instBEqSymbolTag.beq" = crate::derived::lean_lsp_inst_beq_symbol_tag_beq {
+        fn l_Lean_Lsp_instBEqSymbolTag_beq(x0: lean_types::lean::data::lsp::language_features::SymbolTag, x1: lean_types::lean::data::lsp::language_features::SymbolTag) -> bool;
+        boxed l_Lean_Lsp_instBEqSymbolTag_beq___boxed;
+        red_arg l_Lean_Lsp_instBEqSymbolTag_beq___redArg(void) boxed l_Lean_Lsp_instBEqSymbolTag_beq___redArg___boxed;
+    }
+    global l_Lean_Lsp_instBEqSymbolTag = crate::derived::lean_lsp_inst_beq_symbol_tag;
+    port "Lean.Lsp.instHashableSymbolTag.hash" = crate::derived::lean_lsp_inst_hashable_symbol_tag_hash {
+        fn l_Lean_Lsp_instHashableSymbolTag_hash(x0: lean_types::lean::data::lsp::language_features::SymbolTag) -> u64;
+        boxed l_Lean_Lsp_instHashableSymbolTag_hash___boxed;
+        red_arg l_Lean_Lsp_instHashableSymbolTag_hash___redArg(void) boxed l_Lean_Lsp_instHashableSymbolTag_hash___redArg___boxed;
+    }
+    global l_Lean_Lsp_instHashableSymbolTag = crate::derived::lean_lsp_inst_hashable_symbol_tag;
+    global l_Lean_Lsp_instInhabitedSymbolTag = crate::derived::lean_lsp_inst_inhabited_symbol_tag;
+    global l_Lean_Lsp_instInhabitedSymbolTag_default = crate::derived::lean_lsp_inst_inhabited_symbol_tag_default;
     port "Lean.Lsp.SemanticTokenType.toNat" = crate::data::lsp_language_features::semantic_token_type_to_nat {
         fn l_Lean_Lsp_SemanticTokenType_toNat(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType) -> lean_obj::Nat;
         boxed l_Lean_Lsp_SemanticTokenType_toNat___boxed;
@@ -4441,112 +4615,6 @@ lean_obj::export! {
     global l_Lean_Lsp_instToJsonInlayHintLabel = crate::data::lsp_language_features::inst_to_json_inlay_hint_label;
     global l_Lean_Lsp_SemanticTokenType_names = crate::data::lsp_language_features::semantic_token_type_names;
     global l_Lean_Lsp_SemanticTokenModifier_names = crate::data::lsp_language_features::semantic_token_modifier_names;
-    port "Lean.Lsp.instHashableCompletionItemKind.hash" = crate::derived::lean_lsp_inst_hashable_completion_item_kind_hash {
-        fn l_Lean_Lsp_instHashableCompletionItemKind_hash(x0: u8 as lean_types::lean::data::lsp::language_features::CompletionItemKind) -> u64;
-        boxed l_Lean_Lsp_instHashableCompletionItemKind_hash___boxed;
-    }
-    port "Lean.Lsp.instReprCompletionItemKind.repr" = crate::derived::lean_lsp_inst_repr_completion_item_kind_repr {
-        fn l_Lean_Lsp_instReprCompletionItemKind_repr(x0: u8 as lean_types::lean::data::lsp::language_features::CompletionItemKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Lsp_instReprCompletionItemKind_repr___boxed;
-    }
-    port "Lean.Lsp.instHashableCompletionItemTag.hash" = crate::derived::lean_lsp_inst_hashable_completion_item_tag_hash {
-        fn l_Lean_Lsp_instHashableCompletionItemTag_hash(x0: lean_types::lean::data::lsp::language_features::CompletionItemTag) -> u64;
-        boxed l_Lean_Lsp_instHashableCompletionItemTag_hash___boxed;
-    }
-    port "Lean.Lsp.instReprCompletionItemTag.repr" = crate::derived::lean_lsp_inst_repr_completion_item_tag_repr {
-        fn l_Lean_Lsp_instReprCompletionItemTag_repr(x0: lean_types::lean::data::lsp::language_features::CompletionItemTag, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Lsp_instReprCompletionItemTag_repr___boxed;
-        red_arg l_Lean_Lsp_instReprCompletionItemTag_repr___redArg(x1 borrowed) boxed l_Lean_Lsp_instReprCompletionItemTag_repr___redArg___boxed;
-    }
-    port "Lean.Lsp.instFromJsonCompletionOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_completion_options_from_json {
-        fn l_Lean_Lsp_instFromJsonCompletionOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::CompletionOptions>;
-    }
-    port "Lean.Lsp.instToJsonCompletionOptions.toJson" = crate::derived::lean_lsp_inst_to_json_completion_options_to_json {
-        fn l_Lean_Lsp_instToJsonCompletionOptions_toJson(x0: lean_types::lean::data::lsp::language_features::CompletionOptions) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonInlayHintOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_inlay_hint_options_from_json {
-        fn l_Lean_Lsp_instFromJsonInlayHintOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::InlayHintOptions>;
-    }
-    port "Lean.Lsp.instToJsonInlayHintOptions.toJson" = crate::derived::lean_lsp_inst_to_json_inlay_hint_options_to_json {
-        fn l_Lean_Lsp_instToJsonInlayHintOptions_toJson(x0: &lean_types::lean::data::lsp::language_features::InlayHintOptions) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonInlayHintOptions_toJson___boxed;
-    }
-    port "Lean.Lsp.instBEqInsertReplaceEdit.beq" = crate::derived::lean_lsp_inst_beq_insert_replace_edit_beq {
-        fn l_Lean_Lsp_instBEqInsertReplaceEdit_beq(x0: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit, x1: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit) -> bool;
-        boxed l_Lean_Lsp_instBEqInsertReplaceEdit_beq___boxed;
-    }
-    port "Lean.Lsp.instFromJsonInsertReplaceEdit.fromJson" = crate::derived::lean_lsp_inst_from_json_insert_replace_edit_from_json {
-        fn l_Lean_Lsp_instFromJsonInsertReplaceEdit_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::InsertReplaceEdit>;
-    }
-    port "Lean.Lsp.instHashableInsertReplaceEdit.hash" = crate::derived::lean_lsp_inst_hashable_insert_replace_edit_hash {
-        fn l_Lean_Lsp_instHashableInsertReplaceEdit_hash(x0: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit) -> u64;
-        boxed l_Lean_Lsp_instHashableInsertReplaceEdit_hash___boxed;
-    }
-    port "Lean.Lsp.instToJsonInsertReplaceEdit.toJson" = crate::derived::lean_lsp_inst_to_json_insert_replace_edit_to_json {
-        fn l_Lean_Lsp_instToJsonInsertReplaceEdit_toJson(x0: lean_types::lean::data::lsp::language_features::InsertReplaceEdit) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonSemanticTokenModifier.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_token_modifier_from_json {
-        fn l_Lean_Lsp_instFromJsonSemanticTokenModifier_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::language_features::SemanticTokenModifier>>;
-    }
-    port "Lean.Lsp.instToJsonSemanticTokenModifier.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_token_modifier_to_json {
-        fn l_Lean_Lsp_instToJsonSemanticTokenModifier_toJson(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenModifier) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonSemanticTokenModifier_toJson___boxed;
-    }
-    port "Lean.Lsp.instBEqSemanticTokenType.beq" = crate::derived::lean_lsp_inst_beq_semantic_token_type_beq {
-        fn l_Lean_Lsp_instBEqSemanticTokenType_beq(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType, x1: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType) -> bool;
-        boxed l_Lean_Lsp_instBEqSemanticTokenType_beq___boxed;
-    }
-    port "Lean.Lsp.instFromJsonSemanticTokenType.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_token_type_from_json {
-        fn l_Lean_Lsp_instFromJsonSemanticTokenType_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::language_features::SemanticTokenType>>;
-    }
-    port "Lean.Lsp.instHashableSemanticTokenType.hash" = crate::derived::lean_lsp_inst_hashable_semantic_token_type_hash {
-        fn l_Lean_Lsp_instHashableSemanticTokenType_hash(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType) -> u64;
-        boxed l_Lean_Lsp_instHashableSemanticTokenType_hash___boxed;
-    }
-    port "Lean.Lsp.instToJsonSemanticTokenType.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_token_type_to_json {
-        fn l_Lean_Lsp_instToJsonSemanticTokenType_toJson(x0: u8 as lean_types::lean::data::lsp::language_features::SemanticTokenType) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Lsp_instToJsonSemanticTokenType_toJson___boxed;
-    }
-    port "Lean.Lsp.instFromJsonSemanticTokens.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_tokens_from_json {
-        fn l_Lean_Lsp_instFromJsonSemanticTokens_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::SemanticTokens>;
-    }
-    port "Lean.Lsp.instToJsonSemanticTokens.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_tokens_to_json {
-        fn l_Lean_Lsp_instToJsonSemanticTokens_toJson(x0: lean_types::lean::data::lsp::language_features::SemanticTokens) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonSemanticTokensLegend.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_tokens_legend_from_json {
-        fn l_Lean_Lsp_instFromJsonSemanticTokensLegend_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::SemanticTokensLegend>;
-    }
-    port "Lean.Lsp.instToJsonSemanticTokensLegend.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_tokens_legend_to_json {
-        fn l_Lean_Lsp_instToJsonSemanticTokensLegend_toJson(x0: lean_types::lean::data::lsp::language_features::SemanticTokensLegend) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonSemanticTokensOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_semantic_tokens_options_from_json {
-        fn l_Lean_Lsp_instFromJsonSemanticTokensOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::SemanticTokensOptions>;
-    }
-    port "Lean.Lsp.instToJsonSemanticTokensOptions.toJson" = crate::derived::lean_lsp_inst_to_json_semantic_tokens_options_to_json {
-        fn l_Lean_Lsp_instToJsonSemanticTokensOptions_toJson(x0: lean_types::lean::data::lsp::language_features::SemanticTokensOptions) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonSignatureHelpOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_signature_help_options_from_json {
-        fn l_Lean_Lsp_instFromJsonSignatureHelpOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::SignatureHelpOptions>;
-    }
-    port "Lean.Lsp.instToJsonSignatureHelpOptions.toJson" = crate::derived::lean_lsp_inst_to_json_signature_help_options_to_json {
-        fn l_Lean_Lsp_instToJsonSignatureHelpOptions_toJson(x0: lean_types::lean::data::lsp::language_features::SignatureHelpOptions) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instBEqSymbolKind.beq" = crate::derived::lean_lsp_inst_beq_symbol_kind_beq {
-        fn l_Lean_Lsp_instBEqSymbolKind_beq(x0: u8 as lean_types::lean::data::lsp::language_features::SymbolKind, x1: u8 as lean_types::lean::data::lsp::language_features::SymbolKind) -> bool;
-        boxed l_Lean_Lsp_instBEqSymbolKind_beq___boxed;
-    }
-    port "Lean.Lsp.instHashableSymbolKind.hash" = crate::derived::lean_lsp_inst_hashable_symbol_kind_hash {
-        fn l_Lean_Lsp_instHashableSymbolKind_hash(x0: u8 as lean_types::lean::data::lsp::language_features::SymbolKind) -> u64;
-        boxed l_Lean_Lsp_instHashableSymbolKind_hash___boxed;
-    }
-    port "Lean.Lsp.instBEqSymbolTag.beq" = crate::derived::lean_lsp_inst_beq_symbol_tag_beq {
-        fn l_Lean_Lsp_instBEqSymbolTag_beq(x0: lean_types::lean::data::lsp::language_features::SymbolTag, x1: lean_types::lean::data::lsp::language_features::SymbolTag) -> bool;
-        boxed l_Lean_Lsp_instBEqSymbolTag_beq___boxed;
-    }
-    port "Lean.Lsp.instHashableSymbolTag.hash" = crate::derived::lean_lsp_inst_hashable_symbol_tag_hash {
-        fn l_Lean_Lsp_instHashableSymbolTag_hash(x0: lean_types::lean::data::lsp::language_features::SymbolTag) -> u64;
-        boxed l_Lean_Lsp_instHashableSymbolTag_hash___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -4792,9 +4860,25 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonFileEvent_toJson(O) -> O; // Lean.Lsp.instToJsonFileEvent.toJson def (@& Object) : TObject
         l_Lean_Lsp_instToJsonFileEvent_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonFileEvent.toJson (boxed)
     ];
-    aliases [l_Lean_Lsp_instFromJsonDidChangeWatchedFilesParams, l_Lean_Lsp_instFromJsonDidChangeWatchedFilesRegistrationOptions, l_Lean_Lsp_instFromJsonFileEvent, l_Lean_Lsp_instFromJsonFileSystemWatcher, l_Lean_Lsp_instFromJsonWorkspaceFolder, l_Lean_Lsp_instToJsonDidChangeWatchedFilesParams, l_Lean_Lsp_instToJsonDidChangeWatchedFilesRegistrationOptions, l_Lean_Lsp_instToJsonFileEvent, l_Lean_Lsp_instToJsonFileSystemWatcher, l_Lean_Lsp_instToJsonWorkspaceFolder];
+    aliases [l_Lean_Lsp_instFromJsonDidChangeWatchedFilesParams, l_Lean_Lsp_instFromJsonDidChangeWatchedFilesRegistrationOptions, l_Lean_Lsp_instFromJsonFileEvent, l_Lean_Lsp_instToJsonDidChangeWatchedFilesParams, l_Lean_Lsp_instToJsonDidChangeWatchedFilesRegistrationOptions, l_Lean_Lsp_instToJsonFileEvent];
     globals [];
     scalar_globals [];
+    port "Lean.Lsp.instFromJsonFileSystemWatcher.fromJson" = crate::derived::lean_lsp_inst_from_json_file_system_watcher_from_json {
+        fn l_Lean_Lsp_instFromJsonFileSystemWatcher_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::workspace::FileSystemWatcher>;
+    }
+    global l_Lean_Lsp_instFromJsonFileSystemWatcher = crate::derived::lean_lsp_inst_from_json_file_system_watcher;
+    port "Lean.Lsp.instToJsonFileSystemWatcher.toJson" = crate::derived::lean_lsp_inst_to_json_file_system_watcher_to_json {
+        fn l_Lean_Lsp_instToJsonFileSystemWatcher_toJson(x0: lean_types::lean::data::lsp::workspace::FileSystemWatcher) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonFileSystemWatcher = crate::derived::lean_lsp_inst_to_json_file_system_watcher;
+    port "Lean.Lsp.instFromJsonWorkspaceFolder.fromJson" = crate::derived::lean_lsp_inst_from_json_workspace_folder_from_json {
+        fn l_Lean_Lsp_instFromJsonWorkspaceFolder_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::workspace::WorkspaceFolder>;
+    }
+    global l_Lean_Lsp_instFromJsonWorkspaceFolder = crate::derived::lean_lsp_inst_from_json_workspace_folder;
+    port "Lean.Lsp.instToJsonWorkspaceFolder.toJson" = crate::derived::lean_lsp_inst_to_json_workspace_folder_to_json {
+        fn l_Lean_Lsp_instToJsonWorkspaceFolder_toJson(x0: lean_types::lean::data::lsp::workspace::WorkspaceFolder) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonWorkspaceFolder = crate::derived::lean_lsp_inst_to_json_workspace_folder;
     port "Lean.Lsp.instFromJsonFileChangeType._lam_0" = crate::data::lsp::from_json_file_change_type {
         fn l_Lean_Lsp_instFromJsonFileChangeType___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -4807,18 +4891,6 @@ lean_obj::export! {
     global l_Lean_Lsp_FileSystemWatcher_delete = crate::data::lsp::file_system_watcher_delete;
     global l_Lean_Lsp_instFromJsonFileChangeType = crate::data::lsp::inst_from_json_file_change_type;
     global l_Lean_Lsp_instToJsonFileChangeType = crate::data::lsp::inst_to_json_file_change_type;
-    port "Lean.Lsp.instFromJsonFileSystemWatcher.fromJson" = crate::derived::lean_lsp_inst_from_json_file_system_watcher_from_json {
-        fn l_Lean_Lsp_instFromJsonFileSystemWatcher_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::workspace::FileSystemWatcher>;
-    }
-    port "Lean.Lsp.instToJsonFileSystemWatcher.toJson" = crate::derived::lean_lsp_inst_to_json_file_system_watcher_to_json {
-        fn l_Lean_Lsp_instToJsonFileSystemWatcher_toJson(x0: lean_types::lean::data::lsp::workspace::FileSystemWatcher) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Lsp.instFromJsonWorkspaceFolder.fromJson" = crate::derived::lean_lsp_inst_from_json_workspace_folder_from_json {
-        fn l_Lean_Lsp_instFromJsonWorkspaceFolder_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::workspace::WorkspaceFolder>;
-    }
-    port "Lean.Lsp.instToJsonWorkspaceFolder.toJson" = crate::derived::lean_lsp_inst_to_json_workspace_folder_to_json {
-        fn l_Lean_Lsp_instToJsonWorkspaceFolder_toJson(x0: lean_types::lean::data::lsp::workspace::WorkspaceFolder) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -5068,9 +5140,16 @@ lean_obj::export! {
         l___private_Lean_Data_NameTrie_0__Lean_toKey(O) -> O; // _private.Lean.Data.NameTrie.0.Lean.toKey def (@& TObject) : TObject
         l___private_Lean_Data_NameTrie_0__Lean_toKey___boxed(O) -> O; // _private.Lean.Data.NameTrie.0.Lean.toKey (boxed)
     ];
-    aliases [l_Lean_instBEqNamePart, l_Lean_instInhabitedNamePart, l_Lean_instInhabitedNamePart_default, l_Lean_instToStringNamePart];
+    aliases [l_Lean_instToStringNamePart];
     globals [];
     scalar_globals [];
+    port "Lean.instBEqNamePart.beq" = crate::derived::lean_inst_beq_name_part_beq {
+        fn l_Lean_instBEqNamePart_beq(x0: &lean_types::lean::data::name_trie::NamePart, x1: &lean_types::lean::data::name_trie::NamePart) -> bool;
+        boxed l_Lean_instBEqNamePart_beq___boxed;
+    }
+    global l_Lean_instBEqNamePart = crate::derived::lean_inst_beq_name_part;
+    global l_Lean_instInhabitedNamePart = crate::derived::lean_inst_inhabited_name_part;
+    global l_Lean_instInhabitedNamePart_default = crate::derived::lean_inst_inhabited_name_part_default;
     port "Lean.NamePart.cmp" = crate::data::name_trie::name_part_cmp {
         fn l_Lean_NamePart_cmp(x0: &lean_types::lean::data::name_trie::NamePart, x1: &lean_types::lean::data::name_trie::NamePart) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_NamePart_cmp___boxed;
@@ -5121,10 +5200,6 @@ lean_obj::export! {
         fn l_Lean_NameTrie_toArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
         red_arg l_Lean_NameTrie_toArray___redArg(x1);
     }
-    port "Lean.instBEqNamePart.beq" = crate::derived::lean_inst_beq_name_part_beq {
-        fn l_Lean_instBEqNamePart_beq(x0: &lean_types::lean::data::name_trie::NamePart, x1: &lean_types::lean::data::name_trie::NamePart) -> bool;
-        boxed l_Lean_instBEqNamePart_beq___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -5144,15 +5219,16 @@ lean_obj::export! {
         l_Lean_OpenDecl_simple_elim(O, O, O, O) -> O; // Lean.OpenDecl.simple.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_OpenDecl_simple_elim___redArg(O, O) -> O; // Lean.OpenDecl.simple.elim._redArg def (Object, TObject) : TObject
     ];
-    aliases [l_Lean_OpenDecl_instInhabited, l_Lean_OpenDecl_instToString, l_Lean_instBEqOpenDecl, l_Lean_rootNamespace];
+    aliases [l_Lean_OpenDecl_instInhabited, l_Lean_OpenDecl_instToString, l_Lean_rootNamespace];
     globals [];
     scalar_globals [];
-    port "Lean.removeRoot" = crate::data::open_decl::remove_root {
-        fn l_Lean_removeRoot(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
-    }
     port "Lean.instBEqOpenDecl.beq" = crate::derived::lean_inst_beq_open_decl_beq {
         fn l_Lean_instBEqOpenDecl_beq(x0: &lean_types::lean::data::open_decl::OpenDecl, x1: &lean_types::lean::data::open_decl::OpenDecl) -> bool;
         boxed l_Lean_instBEqOpenDecl_beq___boxed;
+    }
+    global l_Lean_instBEqOpenDecl = crate::derived::lean_inst_beq_open_decl;
+    port "Lean.removeRoot" = crate::data::open_decl::remove_root {
+        fn l_Lean_removeRoot(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
     }
 }
 
@@ -5174,9 +5250,13 @@ lean_obj::export! {
         l_Lean_instInhabitedOption_default(O, O) -> O; // Lean.instInhabitedOption.default def (Erased, TObject) : Object
         l_Lean_instInhabitedOption_default___redArg(O) -> O; // Lean.instInhabitedOption.default._redArg def (TObject) : Object
     ];
-    aliases [l_Lean_Option_registerBuiltinOption, l_Lean_Option_registerOption, l_Lean_Options_empty, l_Lean_Options_instBEq, l_Lean_Options_instEmptyCollection, l_Lean_Options_instInhabited, l_Lean_Options_instToString, l_Lean_instInhabitedOptionDeprecation, l_Lean_instInhabitedOptionDeprecation_default];
-    globals [l_Lean_instInhabitedOptionDecl, l_Lean_instInhabitedOptionDecl_default, l_Lean_instInhabitedOptionDecls, l_Lean_OptionDecl_declName___autoParam, l_Lean_Option_register___auto__1, l___private_Lean_Data_Options_0__Lean_optionDeclsRef];
+    aliases [l_Lean_Option_registerBuiltinOption, l_Lean_Option_registerOption, l_Lean_Options_empty, l_Lean_Options_instBEq, l_Lean_Options_instEmptyCollection, l_Lean_Options_instInhabited, l_Lean_Options_instToString];
+    globals [l_Lean_instInhabitedOptionDecls, l_Lean_OptionDecl_declName___autoParam, l_Lean_Option_register___auto__1, l___private_Lean_Data_Options_0__Lean_optionDeclsRef];
     scalar_globals [];
+    global l_Lean_instInhabitedOptionDecl = crate::derived::lean_inst_inhabited_option_decl;
+    global l_Lean_instInhabitedOptionDecl_default = crate::derived::lean_inst_inhabited_option_decl_default;
+    global l_Lean_instInhabitedOptionDeprecation = crate::derived::lean_inst_inhabited_option_deprecation;
+    global l_Lean_instInhabitedOptionDeprecation_default = crate::derived::lean_inst_inhabited_option_deprecation_default;
     port "Lean.Options.find?" = crate::data::options::find_q {
         fn l_Lean_Options_find_x3f(x0: &lean_types::lean::data::options::Options, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::data::kv_map::DataValue>;
         boxed l_Lean_Options_find_x3f___boxed;
@@ -5584,276 +5664,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_data_persistenthashmap = "Lean.Data.PersistentHashMap";
-    initializers runtime_initialize_Lean_Data_PersistentHashMap, meta_initialize_Lean_Data_PersistentHashMap, initialize_Lean_Data_PersistentHashMap;
-    imports [
-        Init_Data_Array_BasicAux: runtime_initialize_Init_Data_Array_BasicAux, initialize_Init_Data_Array_BasicAux;
-        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
-        Init_Control_Except: runtime_initialize_Init_Control_Except, initialize_Init_Control_Except;
-        Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
-        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
-        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
-        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Array_BasicAux, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Control_Except, runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Data_Array_Lemmas] meta [];
-    forward [
-        l_Lean_PersistentHashMap_Entry_ctorElim(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Entry.ctorElim def (Erased, Erased, Erased, Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_PersistentHashMap_Entry_ctorElim___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Entry.ctorElim (boxed)
-        l_Lean_PersistentHashMap_Entry_ctorElim___redArg(O, O) -> O; // Lean.PersistentHashMap.Entry.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_PersistentHashMap_Entry_entry_elim(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Entry.entry.elim def (Erased, Erased, Erased, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PersistentHashMap_Entry_entry_elim___redArg(O, O) -> O; // Lean.PersistentHashMap.Entry.entry.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PersistentHashMap_Entry_null_elim(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Entry.null.elim def (Erased, Erased, Erased, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PersistentHashMap_Entry_null_elim___redArg(O, O) -> O; // Lean.PersistentHashMap.Entry.null.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PersistentHashMap_Entry_ref_elim(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Entry.ref.elim def (Erased, Erased, Erased, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PersistentHashMap_Entry_ref_elim___redArg(O, O) -> O; // Lean.PersistentHashMap.Entry.ref.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PersistentHashMap_Node_collision_elim(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Node.collision.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_PersistentHashMap_Node_collision_elim___redArg(O, O) -> O; // Lean.PersistentHashMap.Node.collision.elim._redArg def (Object, TObject) : TObject
-        l_Lean_PersistentHashMap_Node_ctorElim(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Node.ctorElim def (Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_PersistentHashMap_Node_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Node.ctorElim (boxed)
-        l_Lean_PersistentHashMap_Node_ctorElim___redArg(O, O) -> O; // Lean.PersistentHashMap.Node.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_PersistentHashMap_Node_entries_elim(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.Node.entries.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_PersistentHashMap_Node_entries_elim___redArg(O, O) -> O; // Lean.PersistentHashMap.Node.entries.elim._redArg def (Object, TObject) : TObject
-        l_Lean_PersistentHashMap_instForInProdOfMonad(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.instForInProdOfMonad def (Erased, Erased, Erased, @& Object, @& Object, Object) : TObject
-        l_Lean_PersistentHashMap_instForInProdOfMonad___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.instForInProdOfMonad (boxed)
-        l_Lean_PersistentHashMap_instForInProdOfMonad___redArg(O) -> O; // Lean.PersistentHashMap.instForInProdOfMonad._redArg def (Object) : TObject
-        l_Lean_PersistentHashMap_instGetElemOptionTrue(O, O, O, O) -> O; // Lean.PersistentHashMap.instGetElemOptionTrue def (Erased, Erased, Object, Object) : Object
-        l_Lean_PersistentHashMap_instGetElemOptionTrue___redArg(O, O) -> O; // Lean.PersistentHashMap.instGetElemOptionTrue._redArg def (Object, Object) : Object
-        l_Lean_PersistentHashMap_instInhabited(O, O, O, O) -> O; // Lean.PersistentHashMap.instInhabited def (Erased, Erased, @& Object, @& Object) : Object
-        l_Lean_PersistentHashMap_instInhabitedEntry(O, O, O) -> O; // Lean.PersistentHashMap.instInhabitedEntry def (Erased, Erased, Erased) : TObject
-        l_Lean_PersistentHashMap_instInhabitedEntry___redArg() -> O; // Lean.PersistentHashMap.instInhabitedEntry._redArg def (Void) : TObject
-        l_Lean_PersistentHashMap_instInhabitedEntry___redArg___boxed(O) -> O; // Lean.PersistentHashMap.instInhabitedEntry._redArg (boxed)
-        l_Lean_PersistentHashMap_instInhabitedNode(O, O) -> O; // Lean.PersistentHashMap.instInhabitedNode def (Erased, Erased) : Object
-        l_Lean_PersistentHashMap_instInhabitedNode___redArg() -> O; // Lean.PersistentHashMap.instInhabitedNode._redArg def (Void) : Object
-        l_Lean_PersistentHashMap_instInhabitedNode___redArg___boxed(O) -> O; // Lean.PersistentHashMap.instInhabitedNode._redArg (boxed)
-        l_Lean_PersistentHashMap_instInhabited___boxed(O, O, O, O) -> O; // Lean.PersistentHashMap.instInhabited (boxed)
-        l_Lean_PersistentHashMap_instInhabited___redArg() -> O; // Lean.PersistentHashMap.instInhabited._redArg def (Void) : Object
-        l_Lean_PersistentHashMap_instInhabited___redArg___boxed(O) -> O; // Lean.PersistentHashMap.instInhabited._redArg (boxed)
-        l_Lean_PersistentHashMap_mapM(O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.mapM def (Erased, Erased, Erased, Erased, Object, @& Object, @& Object, Object, TObject) : TObject
-        l_Lean_PersistentHashMap_mapMAux(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.mapMAux def (Erased, Erased, Erased, Erased, Object, TObject, Object) : TObject
-        l_Lean_PersistentHashMap_mapMAux___redArg(O, O, O) -> O; // Lean.PersistentHashMap.mapMAux._redArg def (Object, TObject, Object) : TObject
-        l_Lean_PersistentHashMap_mapM___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.mapM (boxed)
-        l_Lean_PersistentHashMap_mapM___redArg(O, O, O) -> O; // Lean.PersistentHashMap.mapM._redArg def (Object, Object, TObject) : TObject
-    ];
-    aliases [l_Lean_PersistentHashMap_instToStringStats];
-    globals [l_Lean_PersistentHashMap_maxCollisions];
-    scalar_globals [l_Lean_PersistentHashMap_branching: usize, l_Lean_PersistentHashMap_maxDepth: usize, l_Lean_PersistentHashMap_shift: usize];
-    port "Lean.PersistentHashMap.mul2Shift" = crate::data::persistent_hash_map::mul2_shift {
-        fn l_Lean_PersistentHashMap_mul2Shift(x0: usize, x1: usize) -> usize;
-        boxed l_Lean_PersistentHashMap_mul2Shift___boxed;
-    }
-    port "Lean.PersistentHashMap.div2Shift" = crate::data::persistent_hash_map::div2_shift {
-        fn l_Lean_PersistentHashMap_div2Shift(x0: usize, x1: usize) -> usize;
-        boxed l_Lean_PersistentHashMap_div2Shift___boxed;
-    }
-    port "Lean.PersistentHashMap.mod2Shift" = crate::data::persistent_hash_map::mod2_shift {
-        fn l_Lean_PersistentHashMap_mod2Shift(x0: usize, x1: usize) -> usize;
-        boxed l_Lean_PersistentHashMap_mod2Shift___boxed;
-    }
-    port "Lean.PersistentHashMap.mkEmptyEntriesArray" = crate::data::persistent_hash_map::mk_empty_entries_array {
-        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray(x0: _ O, x1: _ O) -> lean_obj::LArray<lean_types::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>;
-        red_arg l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg(void) boxed l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.mkEmptyEntries" = crate::data::persistent_hash_map::mk_empty_entries {
-        fn l_Lean_PersistentHashMap_mkEmptyEntries(x0: _ O, x1: _ O) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
-        red_arg l_Lean_PersistentHashMap_mkEmptyEntries___redArg(void) boxed l_Lean_PersistentHashMap_mkEmptyEntries___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.empty" = crate::data::persistent_hash_map::empty {
-        fn l_Lean_PersistentHashMap_empty(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
-        boxed l_Lean_PersistentHashMap_empty___boxed;
-        red_arg l_Lean_PersistentHashMap_empty___redArg(void) boxed l_Lean_PersistentHashMap_empty___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.Node.isEmpty" = crate::data::persistent_hash_map::node_is_empty {
-        fn l_Lean_PersistentHashMap_Node_isEmpty(x0: _ O, x1: _ O, x2: &lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>) -> bool;
-        boxed l_Lean_PersistentHashMap_Node_isEmpty___boxed;
-        red_arg l_Lean_PersistentHashMap_Node_isEmpty___redArg(x2 borrowed) boxed l_Lean_PersistentHashMap_Node_isEmpty___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.isEmpty" = crate::data::persistent_hash_map::is_empty {
-        fn l_Lean_PersistentHashMap_isEmpty(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>) -> bool;
-        boxed l_Lean_PersistentHashMap_isEmpty___boxed;
-        red_arg l_Lean_PersistentHashMap_isEmpty___redArg(x4 borrowed) boxed l_Lean_PersistentHashMap_isEmpty___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.mkCollisionNode" = crate::data::persistent_hash_map::mk_collision_node {
-        fn l_Lean_PersistentHashMap_mkCollisionNode(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
-        red_arg l_Lean_PersistentHashMap_mkCollisionNode___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.PersistentHashMap.getCollisionNodeSize" = crate::data::persistent_hash_map::get_collision_node_size {
-        fn l_Lean_PersistentHashMap_getCollisionNodeSize(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_obj::Nat;
-        boxed l_Lean_PersistentHashMap_getCollisionNodeSize___boxed;
-        red_arg l_Lean_PersistentHashMap_getCollisionNodeSize___redArg(x2 borrowed) boxed l_Lean_PersistentHashMap_getCollisionNodeSize___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.insertAtCollisionNodeAux" = crate::data::persistent_hash_map::insert_at_collision_node_aux {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Nat, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PersistentHashMap_insertAtCollisionNodeAux___redArg(x2, x3, x4, x5, x6);
-    }
-    port "Lean.PersistentHashMap.insertAtCollisionNode" = crate::data::persistent_hash_map::insert_at_collision_node {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNode(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PersistentHashMap_insertAtCollisionNode___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.PersistentHashMap.isUnaryEntries" = crate::data::persistent_hash_map::is_unary_entries {
-        fn l_Lean_PersistentHashMap_isUnaryEntries(x0: _ O, x1: _ O, x2: &lean_obj::LArray<lean_types::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>, x3: lean_obj::Nat, x4: lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
-        boxed l_Lean_PersistentHashMap_isUnaryEntries___boxed;
-        red_arg l_Lean_PersistentHashMap_isUnaryEntries___redArg(x2 borrowed, x3, x4) boxed l_Lean_PersistentHashMap_isUnaryEntries___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.isUnaryNode" = crate::data::persistent_hash_map::is_unary_node {
-        fn l_Lean_PersistentHashMap_isUnaryNode(x0: _ O, x1: _ O, x2: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
-        red_arg l_Lean_PersistentHashMap_isUnaryNode___redArg(x2);
-    }
-    port "Lean.PersistentHashMap.insertAux" = crate::data::persistent_hash_map::insert_aux {
-        fn l_Lean_PersistentHashMap_insertAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x5: usize, x6: usize, x7: lean_obj::Obj, x8: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
-        boxed l_Lean_PersistentHashMap_insertAux___boxed;
-        red_arg l_Lean_PersistentHashMap_insertAux___redArg(x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_PersistentHashMap_insertAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.insert" = crate::data::persistent_hash_map::insert {
-        fn l_Lean_PersistentHashMap_insert(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
-        red_arg l_Lean_PersistentHashMap_insert___redArg(x2, x3, x4, x5, x6);
-    }
-    port "Lean.PersistentHashMap.eraseAux" = crate::data::persistent_hash_map::erase_aux {
-        fn l_Lean_PersistentHashMap_eraseAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
-        boxed l_Lean_PersistentHashMap_eraseAux___boxed;
-        red_arg l_Lean_PersistentHashMap_eraseAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_eraseAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.erase" = crate::data::persistent_hash_map::erase {
-        fn l_Lean_PersistentHashMap_erase(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
-        red_arg l_Lean_PersistentHashMap_erase___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.PersistentHashMap.alterAux" = crate::data::persistent_hash_map::alter_aux {
-        fn l_Lean_PersistentHashMap_alterAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x6: usize, x7: usize, x8: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
-        boxed l_Lean_PersistentHashMap_alterAux___boxed;
-        red_arg l_Lean_PersistentHashMap_alterAux___redArg(x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_PersistentHashMap_alterAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.alter" = crate::data::persistent_hash_map::alter {
-        fn l_Lean_PersistentHashMap_alter(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
-        red_arg l_Lean_PersistentHashMap_alter___redArg(x2, x3, x4, x5, x6);
-    }
-    port "Lean.PersistentHashMap.findAtAux" = crate::data::persistent_hash_map::find_at_aux {
-        fn l_Lean_PersistentHashMap_findAtAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::Obj>, x5: _ O, x6: lean_obj::Nat, x7: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
-        boxed l_Lean_PersistentHashMap_findAtAux___boxed;
-        red_arg l_Lean_PersistentHashMap_findAtAux___redArg(x2, x3 borrowed, x4 borrowed, x6, x7) boxed l_Lean_PersistentHashMap_findAtAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.findAux" = crate::data::persistent_hash_map::find_aux {
-        fn l_Lean_PersistentHashMap_findAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
-        boxed l_Lean_PersistentHashMap_findAux___boxed;
-        red_arg l_Lean_PersistentHashMap_findAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_findAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.find?" = crate::data::persistent_hash_map::find_q {
-        fn l_Lean_PersistentHashMap_find_x3f(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
-        boxed l_Lean_PersistentHashMap_find_x3f___boxed;
-        red_arg l_Lean_PersistentHashMap_find_x3f___redArg(x2, x3, x4 borrowed, x5) boxed l_Lean_PersistentHashMap_find_x3f___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.findD" = crate::data::persistent_hash_map::find_d {
-        fn l_Lean_PersistentHashMap_findD(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_findD___boxed;
-        red_arg l_Lean_PersistentHashMap_findD___redArg(x2, x3, x4 borrowed, x5, x6 borrowed) boxed l_Lean_PersistentHashMap_findD___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.find!" = crate::data::persistent_hash_map::find_bang {
-        fn l_Lean_PersistentHashMap_find_x21(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_find_x21___boxed;
-        red_arg l_Lean_PersistentHashMap_find_x21___redArg(x2, x3, x4 borrowed, x5 borrowed, x6) boxed l_Lean_PersistentHashMap_find_x21___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.findEntryAtAux" = crate::data::persistent_hash_map::find_entry_at_aux {
-        fn l_Lean_PersistentHashMap_findEntryAtAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::Obj>, x5: _ O, x6: lean_obj::Nat, x7: lean_obj::Obj) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
-        boxed l_Lean_PersistentHashMap_findEntryAtAux___boxed;
-        red_arg l_Lean_PersistentHashMap_findEntryAtAux___redArg(x2, x3 borrowed, x4 borrowed, x6, x7) boxed l_Lean_PersistentHashMap_findEntryAtAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.findEntryAux" = crate::data::persistent_hash_map::find_entry_aux {
-        fn l_Lean_PersistentHashMap_findEntryAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
-        boxed l_Lean_PersistentHashMap_findEntryAux___boxed;
-        red_arg l_Lean_PersistentHashMap_findEntryAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_findEntryAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.findEntry?" = crate::data::persistent_hash_map::find_entry_q {
-        fn l_Lean_PersistentHashMap_findEntry_x3f(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
-        boxed l_Lean_PersistentHashMap_findEntry_x3f___boxed;
-        red_arg l_Lean_PersistentHashMap_findEntry_x3f___redArg(x2, x3, x4 borrowed, x5) boxed l_Lean_PersistentHashMap_findEntry_x3f___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.findKeyDAtAux" = crate::data::persistent_hash_map::find_key_d_at_aux {
-        fn l_Lean_PersistentHashMap_findKeyDAtAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::Obj>, x5: _ O, x6: lean_obj::Nat, x7: lean_obj::Obj, x8: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_findKeyDAtAux___boxed;
-        red_arg l_Lean_PersistentHashMap_findKeyDAtAux___redArg(x2, x3 borrowed, x6, x7, x8 borrowed) boxed l_Lean_PersistentHashMap_findKeyDAtAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.findKeyDAux" = crate::data::persistent_hash_map::find_key_d_aux {
-        fn l_Lean_PersistentHashMap_findKeyDAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj, x6: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_findKeyDAux___boxed;
-        red_arg l_Lean_PersistentHashMap_findKeyDAux___redArg(x2, x3, x4, x5, x6 borrowed) boxed l_Lean_PersistentHashMap_findKeyDAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.findKeyD" = crate::data::persistent_hash_map::find_key_d {
-        fn l_Lean_PersistentHashMap_findKeyD(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_findKeyD___boxed;
-        red_arg l_Lean_PersistentHashMap_findKeyD___redArg(x2, x3, x4, x5, x6 borrowed) boxed l_Lean_PersistentHashMap_findKeyD___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.containsAtAux" = crate::data::persistent_hash_map::contains_at_aux {
-        fn l_Lean_PersistentHashMap_containsAtAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::Obj>, x5: _ O, x6: lean_obj::Nat, x7: lean_obj::Obj) -> bool;
-        boxed l_Lean_PersistentHashMap_containsAtAux___boxed;
-        red_arg l_Lean_PersistentHashMap_containsAtAux___redArg(x2, x3 borrowed, x6, x7) boxed l_Lean_PersistentHashMap_containsAtAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.containsAux" = crate::data::persistent_hash_map::contains_aux {
-        fn l_Lean_PersistentHashMap_containsAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj) -> bool;
-        boxed l_Lean_PersistentHashMap_containsAux___boxed;
-        red_arg l_Lean_PersistentHashMap_containsAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_containsAux___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.contains" = crate::data::persistent_hash_map::contains {
-        fn l_Lean_PersistentHashMap_contains(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> bool;
-        boxed l_Lean_PersistentHashMap_contains___boxed;
-        red_arg l_Lean_PersistentHashMap_contains___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_contains___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.foldl" = crate::data::persistent_hash_map::foldl {
-        fn l_Lean_PersistentHashMap_foldl(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::BEq<lean_obj::Obj>, x4: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_foldl___boxed;
-        red_arg l_Lean_PersistentHashMap_foldl___redArg(x5, x6, x7);
-    }
-    port "Lean.PersistentHashMap.toList" = crate::data::persistent_hash_map::to_list {
-        fn l_Lean_PersistentHashMap_toList(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_types::List<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
-        boxed l_Lean_PersistentHashMap_toList___boxed;
-        red_arg l_Lean_PersistentHashMap_toList___redArg(x4);
-    }
-    port "Lean.PersistentHashMap.toArray" = crate::data::persistent_hash_map::to_array {
-        fn l_Lean_PersistentHashMap_toArray(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
-        boxed l_Lean_PersistentHashMap_toArray___boxed;
-        red_arg l_Lean_PersistentHashMap_toArray___redArg(x4);
-    }
-    port "Lean.PersistentHashMap.foldlMAux" = crate::data::persistent_hash_map::foldl_m_aux {
-        fn l_Lean_PersistentHashMap_foldlMAux(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: _ O, x5: lean_obj::Obj, x6: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PersistentHashMap_foldlMAux___redArg(x1, x5, x6, x7);
-    }
-    port "Lean.PersistentHashMap.foldlM" = crate::data::persistent_hash_map::foldl_m {
-        fn l_Lean_PersistentHashMap_foldlM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: _ O, x5: &lean_types::init::prelude::BEq<lean_obj::Obj>, x6: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x7: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_foldlM___boxed;
-        red_arg l_Lean_PersistentHashMap_foldlM___redArg(x1, x7, x8, x9);
-    }
-    port "Lean.PersistentHashMap.forM" = crate::data::persistent_hash_map::for_m {
-        fn l_Lean_PersistentHashMap_forM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: &lean_types::init::prelude::BEq<lean_obj::Obj>, x5: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x6: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_forM___boxed;
-        red_arg l_Lean_PersistentHashMap_forM___redArg(x1, x6, x7);
-    }
-    port "Lean.PersistentHashMap.collectStats" = crate::data::persistent_hash_map::collect_stats {
-        fn l_Lean_PersistentHashMap_collectStats(x0: _ O, x1: _ O, x2: &lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::lean::data::persistent_hash_map::Stats, x4: lean_obj::Nat) -> lean_types::lean::data::persistent_hash_map::Stats;
-        boxed l_Lean_PersistentHashMap_collectStats___boxed;
-        red_arg l_Lean_PersistentHashMap_collectStats___redArg(x2 borrowed, x3, x4) boxed l_Lean_PersistentHashMap_collectStats___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.stats" = crate::data::persistent_hash_map::stats {
-        fn l_Lean_PersistentHashMap_stats(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::data::persistent_hash_map::Stats;
-        boxed l_Lean_PersistentHashMap_stats___boxed;
-        red_arg l_Lean_PersistentHashMap_stats___redArg(x4 borrowed) boxed l_Lean_PersistentHashMap_stats___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.Stats.toString" = crate::data::persistent_hash_map::stats_to_string {
-        fn l_Lean_PersistentHashMap_Stats_toString(x0: lean_types::lean::data::persistent_hash_map::Stats) -> lean_obj::LString;
-    }
-    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlNewEntriesUnsafe" = crate::data::persistent_hash_map::foldl_new_entries_unsafe {
-        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_foldlNewEntriesUnsafe(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::BEq<lean_obj::Obj>, x4: lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x7: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x8: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_foldlNewEntriesUnsafe___redArg(x3, x4, x5, x6, x7, x8);
-    }
-    port "Lean.PersistentHashMap.map" = crate::data::persistent_hash_map::map {
-        fn l_Lean_PersistentHashMap_map(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::BEq<lean_obj::Obj>, x4: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
-        boxed l_Lean_PersistentHashMap_map___boxed;
-        red_arg l_Lean_PersistentHashMap_map___redArg(x5, x6);
-    }
-    port "Lean.PersistentHashMap.forIn" = crate::data::persistent_hash_map::for_in {
-        fn l_Lean_PersistentHashMap_forIn(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: &lean_types::init::prelude::BEq<lean_obj::Obj>, x5: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x6: lean_types::init::prelude::Monad<lean_obj::Obj>, x7: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_forIn___boxed;
-        red_arg l_Lean_PersistentHashMap_forIn___redArg(x6, x7 borrowed, x8, x9) boxed l_Lean_PersistentHashMap_forIn___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
     module lean_data_persistenthashset = "Lean.Data.PersistentHashSet";
     initializers runtime_initialize_Lean_Data_PersistentHashSet, meta_initialize_Lean_Data_PersistentHashSet, initialize_Lean_Data_PersistentHashSet;
     imports [
@@ -5944,9 +5754,27 @@ lean_obj::export! {
         l_Lean_instDecidableEqPosition_decEq(O, O) -> u8; // Lean.instDecidableEqPosition.decEq def (@& Object, @& Object) : UInt8
         l_Lean_instDecidableEqPosition_decEq___boxed(O, O) -> O; // Lean.instDecidableEqPosition.decEq (boxed)
     ];
-    aliases [l_Lean_Position_instToFormat, l_Lean_Position_instToString, l_Lean_instFromJsonPosition, l_Lean_instInhabitedFileMap, l_Lean_instInhabitedFileMap_default, l_Lean_instInhabitedPosition, l_Lean_instInhabitedPosition_default, l_Lean_instReprPosition, l_Lean_instToJsonPosition];
+    aliases [l_Lean_Position_instToFormat, l_Lean_Position_instToString];
     globals [l_Lean_Position_instToExpr];
     scalar_globals [];
+    global l_Lean_instInhabitedFileMap = crate::derived::lean_inst_inhabited_file_map;
+    global l_Lean_instInhabitedFileMap_default = crate::derived::lean_inst_inhabited_file_map_default;
+    port "Lean.instFromJsonPosition.fromJson" = crate::derived::lean_inst_from_json_position_from_json {
+        fn l_Lean_instFromJsonPosition_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::position::Position>;
+    }
+    global l_Lean_instFromJsonPosition = crate::derived::lean_inst_from_json_position;
+    global l_Lean_instInhabitedPosition = crate::derived::lean_inst_inhabited_position;
+    global l_Lean_instInhabitedPosition_default = crate::derived::lean_inst_inhabited_position_default;
+    port "Lean.instReprPosition.repr" = crate::derived::lean_inst_repr_position_repr {
+        fn l_Lean_instReprPosition_repr(x0: lean_types::lean::data::position::Position, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprPosition_repr___boxed;
+        red_arg l_Lean_instReprPosition_repr___redArg(x0);
+    }
+    global l_Lean_instReprPosition = crate::derived::lean_inst_repr_position;
+    port "Lean.instToJsonPosition.toJson" = crate::derived::lean_inst_to_json_position_to_json {
+        fn l_Lean_instToJsonPosition_toJson(x0: lean_types::lean::data::position::Position) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_instToJsonPosition = crate::derived::lean_inst_to_json_position;
     port "Lean.Position.lt" = crate::data::position::lt {
         fn l_Lean_Position_lt(x0: lean_types::lean::data::position::Position, x1: lean_types::lean::data::position::Position) -> bool;
         boxed l_Lean_Position_lt___boxed;
@@ -5976,17 +5804,6 @@ lean_obj::export! {
     port "Lean.FileMap.ofPosition" = crate::data::position::of_position {
         fn l_Lean_FileMap_ofPosition(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::data::position::Position) -> lean_types::init::prelude::PosRaw;
         boxed l_Lean_FileMap_ofPosition___boxed;
-    }
-    port "Lean.instFromJsonPosition.fromJson" = crate::derived::lean_inst_from_json_position_from_json {
-        fn l_Lean_instFromJsonPosition_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::position::Position>;
-    }
-    port "Lean.instReprPosition.repr" = crate::derived::lean_inst_repr_position_repr {
-        fn l_Lean_instReprPosition_repr(x0: lean_types::lean::data::position::Position, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprPosition_repr___boxed;
-        red_arg l_Lean_instReprPosition_repr___redArg(x0);
-    }
-    port "Lean.instToJsonPosition.toJson" = crate::derived::lean_inst_to_json_position_to_json {
-        fn l_Lean_instToJsonPosition_toJson(x0: lean_types::lean::data::position::Position) -> lean_types::lean::data::json::basic::Json;
     }
 }
 
@@ -7058,9 +6875,53 @@ lean_obj::export! {
         lean_recursor_k(O) -> u8; // Lean.RecursorVal.kEx def (Object) : UInt8
         lean_reducibility_hints_get_height(O) -> u32; // Lean.ReducibilityHints.getHeightEx def (TObject) : UInt32
     ];
-    aliases [l_Lean_ReducibilityHints_instOrd, l_Lean_instBEqAxiomVal, l_Lean_instBEqConstantInfo, l_Lean_instBEqConstantVal, l_Lean_instBEqConstructor, l_Lean_instBEqConstructorVal, l_Lean_instBEqDeclaration, l_Lean_instBEqDefinitionSafety, l_Lean_instBEqDefinitionVal, l_Lean_instBEqInductiveType, l_Lean_instBEqInductiveVal, l_Lean_instBEqOpaqueVal, l_Lean_instBEqQuotKind, l_Lean_instBEqQuotVal, l_Lean_instBEqRecursorRule, l_Lean_instBEqRecursorVal, l_Lean_instBEqReducibilityHints, l_Lean_instBEqTheoremVal, l_Lean_instReprDefinitionSafety];
-    globals [l_Lean_instInhabitedAxiomVal, l_Lean_instInhabitedAxiomVal_default, l_Lean_instInhabitedConstantInfo, l_Lean_instInhabitedConstantInfo_default, l_Lean_instInhabitedConstantVal, l_Lean_instInhabitedConstantVal_default, l_Lean_instInhabitedConstructor, l_Lean_instInhabitedConstructorVal, l_Lean_instInhabitedConstructorVal_default, l_Lean_instInhabitedConstructor_default, l_Lean_instInhabitedDeclaration, l_Lean_instInhabitedDeclaration_default, l_Lean_instInhabitedDefinitionVal, l_Lean_instInhabitedDefinitionVal_default, l_Lean_instInhabitedInductiveType, l_Lean_instInhabitedInductiveType_default, l_Lean_instInhabitedInductiveVal, l_Lean_instInhabitedInductiveVal_default, l_Lean_instInhabitedOpaqueVal, l_Lean_instInhabitedOpaqueVal_default, l_Lean_instInhabitedQuotVal, l_Lean_instInhabitedQuotVal_default, l_Lean_instInhabitedRecursorRule, l_Lean_instInhabitedRecursorRule_default, l_Lean_instInhabitedRecursorVal, l_Lean_instInhabitedRecursorVal_default, l_Lean_instInhabitedReducibilityHints, l_Lean_instInhabitedReducibilityHints_default, l_Lean_instInhabitedTheoremVal, l_Lean_instInhabitedTheoremVal_default];
+    aliases [l_Lean_ReducibilityHints_instOrd, l_Lean_instBEqAxiomVal, l_Lean_instBEqConstantInfo, l_Lean_instBEqConstantVal, l_Lean_instBEqConstructor, l_Lean_instBEqConstructorVal, l_Lean_instBEqDeclaration, l_Lean_instBEqDefinitionVal, l_Lean_instBEqInductiveType, l_Lean_instBEqInductiveVal, l_Lean_instBEqOpaqueVal, l_Lean_instBEqQuotVal, l_Lean_instBEqRecursorRule, l_Lean_instBEqRecursorVal, l_Lean_instBEqTheoremVal];
+    globals [l_Lean_instInhabitedDefinitionVal, l_Lean_instInhabitedDefinitionVal_default, l_Lean_instInhabitedOpaqueVal, l_Lean_instInhabitedOpaqueVal_default, l_Lean_instInhabitedTheoremVal, l_Lean_instInhabitedTheoremVal_default];
     scalar_globals [l_Lean_instInhabitedDefinitionSafety: u8, l_Lean_instInhabitedDefinitionSafety_default: u8, l_Lean_instInhabitedQuotKind: u8, l_Lean_instInhabitedQuotKind_default: u8];
+    global l_Lean_instInhabitedAxiomVal = crate::derived::lean_inst_inhabited_axiom_val;
+    global l_Lean_instInhabitedAxiomVal_default = crate::derived::lean_inst_inhabited_axiom_val_default;
+    global l_Lean_instInhabitedConstantInfo = crate::derived::lean_inst_inhabited_constant_info;
+    global l_Lean_instInhabitedConstantInfo_default = crate::derived::lean_inst_inhabited_constant_info_default;
+    global l_Lean_instInhabitedConstantVal = crate::derived::lean_inst_inhabited_constant_val;
+    global l_Lean_instInhabitedConstantVal_default = crate::derived::lean_inst_inhabited_constant_val_default;
+    global l_Lean_instInhabitedConstructor = crate::derived::lean_inst_inhabited_constructor;
+    global l_Lean_instInhabitedConstructor_default = crate::derived::lean_inst_inhabited_constructor_default;
+    global l_Lean_instInhabitedConstructorVal = crate::derived::lean_inst_inhabited_constructor_val;
+    global l_Lean_instInhabitedConstructorVal_default = crate::derived::lean_inst_inhabited_constructor_val_default;
+    global l_Lean_instInhabitedDeclaration = crate::derived::lean_inst_inhabited_declaration;
+    global l_Lean_instInhabitedDeclaration_default = crate::derived::lean_inst_inhabited_declaration_default;
+    port "Lean.instBEqDefinitionSafety.beq" = crate::derived::lean_inst_beq_definition_safety_beq {
+        fn l_Lean_instBEqDefinitionSafety_beq(x0: u8 as lean_types::lean::declaration::DefinitionSafety, x1: u8 as lean_types::lean::declaration::DefinitionSafety) -> bool;
+        boxed l_Lean_instBEqDefinitionSafety_beq___boxed;
+    }
+    global l_Lean_instBEqDefinitionSafety = crate::derived::lean_inst_beq_definition_safety;
+    port "Lean.instReprDefinitionSafety.repr" = crate::derived::lean_inst_repr_definition_safety_repr {
+        fn l_Lean_instReprDefinitionSafety_repr(x0: u8 as lean_types::lean::declaration::DefinitionSafety, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprDefinitionSafety_repr___boxed;
+    }
+    global l_Lean_instReprDefinitionSafety = crate::derived::lean_inst_repr_definition_safety;
+    global l_Lean_instInhabitedInductiveType = crate::derived::lean_inst_inhabited_inductive_type;
+    global l_Lean_instInhabitedInductiveType_default = crate::derived::lean_inst_inhabited_inductive_type_default;
+    global l_Lean_instInhabitedInductiveVal = crate::derived::lean_inst_inhabited_inductive_val;
+    global l_Lean_instInhabitedInductiveVal_default = crate::derived::lean_inst_inhabited_inductive_val_default;
+    port "Lean.instBEqQuotKind.beq" = crate::derived::lean_inst_beq_quot_kind_beq {
+        fn l_Lean_instBEqQuotKind_beq(x0: u8 as lean_types::lean::declaration::QuotKind, x1: u8 as lean_types::lean::declaration::QuotKind) -> bool;
+        boxed l_Lean_instBEqQuotKind_beq___boxed;
+    }
+    global l_Lean_instBEqQuotKind = crate::derived::lean_inst_beq_quot_kind;
+    global l_Lean_instInhabitedQuotVal = crate::derived::lean_inst_inhabited_quot_val;
+    global l_Lean_instInhabitedQuotVal_default = crate::derived::lean_inst_inhabited_quot_val_default;
+    global l_Lean_instInhabitedRecursorRule = crate::derived::lean_inst_inhabited_recursor_rule;
+    global l_Lean_instInhabitedRecursorRule_default = crate::derived::lean_inst_inhabited_recursor_rule_default;
+    global l_Lean_instInhabitedRecursorVal = crate::derived::lean_inst_inhabited_recursor_val;
+    global l_Lean_instInhabitedRecursorVal_default = crate::derived::lean_inst_inhabited_recursor_val_default;
+    port "Lean.instBEqReducibilityHints.beq" = crate::derived::lean_inst_beq_reducibility_hints_beq {
+        fn l_Lean_instBEqReducibilityHints_beq(x0: &lean_types::lean::declaration::ReducibilityHints, x1: &lean_types::lean::declaration::ReducibilityHints) -> bool;
+        boxed l_Lean_instBEqReducibilityHints_beq___boxed;
+    }
+    global l_Lean_instBEqReducibilityHints = crate::derived::lean_inst_beq_reducibility_hints;
+    global l_Lean_instInhabitedReducibilityHints = crate::derived::lean_inst_inhabited_reducibility_hints;
+    global l_Lean_instInhabitedReducibilityHints_default = crate::derived::lean_inst_inhabited_reducibility_hints_default;
     port "Lean.mkInductiveDeclEs" = crate::vocab::declaration::mk_inductive_decl_es {
         fn lean_mk_inductive_decl(x0: lean_types::List<lean_types::init::prelude::Name>, x1: lean_obj::Nat, x2: lean_types::List<lean_types::lean::declaration::InductiveType>, x3: bool) -> lean_types::lean::declaration::Declaration;
         boxed l_Lean_mkInductiveDeclEs___boxed;
@@ -7112,54 +6973,6 @@ lean_obj::export! {
     }
     port "Lean.RecursorVal.getMajorInduct" = crate::vocab::declaration::recursor_get_major_induct {
         fn l_Lean_RecursorVal_getMajorInduct(x0: lean_types::lean::declaration::RecursorVal) -> lean_types::init::prelude::Name;
-    }
-    port "Lean.instBEqDefinitionSafety.beq" = crate::derived::lean_inst_beq_definition_safety_beq {
-        fn l_Lean_instBEqDefinitionSafety_beq(x0: u8 as lean_types::lean::declaration::DefinitionSafety, x1: u8 as lean_types::lean::declaration::DefinitionSafety) -> bool;
-        boxed l_Lean_instBEqDefinitionSafety_beq___boxed;
-    }
-    port "Lean.instReprDefinitionSafety.repr" = crate::derived::lean_inst_repr_definition_safety_repr {
-        fn l_Lean_instReprDefinitionSafety_repr(x0: u8 as lean_types::lean::declaration::DefinitionSafety, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprDefinitionSafety_repr___boxed;
-    }
-    port "Lean.instBEqQuotKind.beq" = crate::derived::lean_inst_beq_quot_kind_beq {
-        fn l_Lean_instBEqQuotKind_beq(x0: u8 as lean_types::lean::declaration::QuotKind, x1: u8 as lean_types::lean::declaration::QuotKind) -> bool;
-        boxed l_Lean_instBEqQuotKind_beq___boxed;
-    }
-    port "Lean.instBEqReducibilityHints.beq" = crate::derived::lean_inst_beq_reducibility_hints_beq {
-        fn l_Lean_instBEqReducibilityHints_beq(x0: &lean_types::lean::declaration::ReducibilityHints, x1: &lean_types::lean::declaration::ReducibilityHints) -> bool;
-        boxed l_Lean_instBEqReducibilityHints_beq___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_docstring_deferredcheck = "Lean.DocString.DeferredCheck";
-    initializers runtime_initialize_Lean_DocString_DeferredCheck, meta_initialize_Lean_DocString_DeferredCheck, initialize_Lean_DocString_DeferredCheck;
-    imports [
-        Init_Dynamic: runtime_initialize_Init_Dynamic, initialize_Init_Dynamic;
-        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
-        Lean_Data_OpenDecl: runtime_initialize_Lean_Data_OpenDecl, initialize_Lean_Data_OpenDecl;
-        Lean_Data_Options: runtime_initialize_Lean_Data_Options, initialize_Lean_Data_Options;
-    ];
-    phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Data_OpenDecl, runtime_initialize_Lean_Data_Options] meta [];
-    forward [
-        l_Lean_Doc_DeferredCheckSite_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim (boxed)
-        l_Lean_Doc_DeferredCheckSite_ctorElim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_decl_elim(O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.decl.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_decl_elim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.decl.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_moduleDoc_elim(O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.moduleDoc.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_moduleDoc_elim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.moduleDoc.elim._redArg def (Object, TObject) : TObject
-    ];
-    aliases [l_Lean_Doc_instBEqDeferredCheckSite, l_Lean_Doc_instInhabitedDeferredCheckSite, l_Lean_Doc_instInhabitedDeferredCheckSite_default, l_Lean_Doc_instReprDeferredCheckSite];
-    globals [l_Lean_Doc_deferredCheckExt];
-    scalar_globals [];
-    port "Lean.Doc.instBEqDeferredCheckSite.beq" = crate::derived::lean_doc_inst_beq_deferred_check_site_beq {
-        fn l_Lean_Doc_instBEqDeferredCheckSite_beq(x0: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite) -> bool;
-        boxed l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed;
-    }
-    port "Lean.Doc.instReprDeferredCheckSite.repr" = crate::derived::lean_doc_inst_repr_deferred_check_site_repr {
-        fn l_Lean_Doc_instReprDeferredCheckSite_repr(x0: lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Doc_instReprDeferredCheckSite_repr___boxed;
     }
 }
 
@@ -7353,6 +7166,18 @@ lean_obj::export! {
     aliases [l_Lean_Doc_instBEqMathMode, l_Lean_Doc_instHashableMathMode, l_Lean_Doc_instOrdMathMode, l_Lean_Doc_instReprMathMode];
     globals [];
     scalar_globals [];
+    port "Lean.Doc.instBEqMathMode.beq" = crate::derived::lean_doc_inst_beq_math_mode_beq {
+        fn l_Lean_Doc_instBEqMathMode_beq(x0: u8 as lean_types::lean::doc_string::types::MathMode, x1: u8 as lean_types::lean::doc_string::types::MathMode) -> bool;
+        boxed l_Lean_Doc_instBEqMathMode_beq___boxed;
+    }
+    port "Lean.Doc.instHashableMathMode.hash" = crate::derived::lean_doc_inst_hashable_math_mode_hash {
+        fn l_Lean_Doc_instHashableMathMode_hash(x0: u8 as lean_types::lean::doc_string::types::MathMode) -> u64;
+        boxed l_Lean_Doc_instHashableMathMode_hash___boxed;
+    }
+    port "Lean.Doc.instReprMathMode.repr" = crate::derived::lean_doc_inst_repr_math_mode_repr {
+        fn l_Lean_Doc_instReprMathMode_repr(x0: u8 as lean_types::lean::doc_string::types::MathMode, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_instReprMathMode_repr___boxed;
+    }
     port "Lean.Doc.Inline.cast" = crate::doc_string_types::inline_cast {
         fn l_Lean_Doc_Inline_cast(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::lean::doc_string::types::Inline<lean_obj::Obj>;
         boxed l_Lean_Doc_Inline_cast___boxed;
@@ -7382,143 +7207,6 @@ lean_obj::export! {
     port "Lean.Doc.instAppendInline" = crate::doc_string_types::inst_append_inline {
         fn l_Lean_Doc_instAppendInline(x0: _ O) -> lean_types::init::prelude::Append<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>;
         red_arg l_Lean_Doc_instAppendInline___redArg(void) boxed l_Lean_Doc_instAppendInline___redArg___boxed;
-    }
-    port "Lean.Doc.instBEqMathMode.beq" = crate::derived::lean_doc_inst_beq_math_mode_beq {
-        fn l_Lean_Doc_instBEqMathMode_beq(x0: u8 as lean_types::lean::doc_string::types::MathMode, x1: u8 as lean_types::lean::doc_string::types::MathMode) -> bool;
-        boxed l_Lean_Doc_instBEqMathMode_beq___boxed;
-    }
-    port "Lean.Doc.instHashableMathMode.hash" = crate::derived::lean_doc_inst_hashable_math_mode_hash {
-        fn l_Lean_Doc_instHashableMathMode_hash(x0: u8 as lean_types::lean::doc_string::types::MathMode) -> u64;
-        boxed l_Lean_Doc_instHashableMathMode_hash___boxed;
-    }
-    port "Lean.Doc.instReprMathMode.repr" = crate::derived::lean_doc_inst_repr_math_mode_repr {
-        fn l_Lean_Doc_instReprMathMode_repr(x0: u8 as lean_types::lean::doc_string::types::MathMode, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Doc_instReprMathMode_repr___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_elab_infotree_types = "Lean.Elab.InfoTree.Types";
-    initializers runtime_initialize_Lean_Elab_InfoTree_Types, meta_initialize_Lean_Elab_InfoTree_Types, initialize_Lean_Elab_InfoTree_Types;
-    imports [
-        Lean_Data_DeclarationRange: runtime_initialize_Lean_Data_DeclarationRange, initialize_Lean_Data_DeclarationRange;
-        Lean_Data_OpenDecl: runtime_initialize_Lean_Data_OpenDecl, initialize_Lean_Data_OpenDecl;
-        Lean_Data_PPContext: runtime_initialize_Lean_Data_PPContext, initialize_Lean_Data_PPContext;
-        Lean_MetavarContext: runtime_initialize_Lean_MetavarContext, initialize_Lean_MetavarContext;
-        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
-        Lean_Widget_Types: runtime_initialize_Lean_Widget_Types, initialize_Lean_Widget_Types;
-    ];
-    phases runtime [runtime_initialize_Lean_Data_DeclarationRange, runtime_initialize_Lean_Data_OpenDecl, runtime_initialize_Lean_Data_PPContext, runtime_initialize_Lean_MetavarContext, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Widget_Types] meta [];
-    forward [
-        l_Lean_Elab_CompletionInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.CompletionInfo.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.CompletionInfo.ctorElim (boxed)
-        l_Lean_Elab_CompletionInfo_ctorElim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_dotId_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.dotId.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_dotId_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.dotId.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_dot_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.dot.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_dot_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.dot.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_endSection_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.endSection.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_endSection_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.endSection.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_errorName_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.errorName.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_errorName_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.errorName.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_fieldId_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.fieldId.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_fieldId_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.fieldId.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_id_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.id.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_id_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.id.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_namespaceId_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.namespaceId.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_namespaceId_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.namespaceId.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_option_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.option.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_option_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.option.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_tactic_elim(O, O, O, O) -> O; // Lean.Elab.CompletionInfo.tactic.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_CompletionInfo_tactic_elim___redArg(O, O) -> O; // Lean.Elab.CompletionInfo.tactic.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_DocElabKind_codeBlock_elim(O, u8, O, O) -> O; // Lean.Elab.DocElabKind.codeBlock.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_DocElabKind_codeBlock_elim___boxed(O, O, O, O) -> O; // Lean.Elab.DocElabKind.codeBlock.elim (boxed)
-        l_Lean_Elab_DocElabKind_codeBlock_elim___redArg(O) -> O; // Lean.Elab.DocElabKind.codeBlock.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_DocElabKind_codeBlock_elim___redArg___boxed(O) -> O; // Lean.Elab.DocElabKind.codeBlock.elim._redArg (boxed)
-        l_Lean_Elab_DocElabKind_command_elim(O, u8, O, O) -> O; // Lean.Elab.DocElabKind.command.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_DocElabKind_command_elim___boxed(O, O, O, O) -> O; // Lean.Elab.DocElabKind.command.elim (boxed)
-        l_Lean_Elab_DocElabKind_command_elim___redArg(O) -> O; // Lean.Elab.DocElabKind.command.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_DocElabKind_command_elim___redArg___boxed(O) -> O; // Lean.Elab.DocElabKind.command.elim._redArg (boxed)
-        l_Lean_Elab_DocElabKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Elab.DocElabKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_DocElabKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.DocElabKind.ctorElim (boxed)
-        l_Lean_Elab_DocElabKind_ctorElim___redArg(O) -> O; // Lean.Elab.DocElabKind.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_DocElabKind_ctorElim___redArg___boxed(O) -> O; // Lean.Elab.DocElabKind.ctorElim._redArg (boxed)
-        l_Lean_Elab_DocElabKind_directive_elim(O, u8, O, O) -> O; // Lean.Elab.DocElabKind.directive.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_DocElabKind_directive_elim___boxed(O, O, O, O) -> O; // Lean.Elab.DocElabKind.directive.elim (boxed)
-        l_Lean_Elab_DocElabKind_directive_elim___redArg(O) -> O; // Lean.Elab.DocElabKind.directive.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_DocElabKind_directive_elim___redArg___boxed(O) -> O; // Lean.Elab.DocElabKind.directive.elim._redArg (boxed)
-        l_Lean_Elab_DocElabKind_role_elim(O, u8, O, O) -> O; // Lean.Elab.DocElabKind.role.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_DocElabKind_role_elim___boxed(O, O, O, O) -> O; // Lean.Elab.DocElabKind.role.elim (boxed)
-        l_Lean_Elab_DocElabKind_role_elim___redArg(O) -> O; // Lean.Elab.DocElabKind.role.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_DocElabKind_role_elim___redArg___boxed(O) -> O; // Lean.Elab.DocElabKind.role.elim._redArg (boxed)
-        l_Lean_Elab_InfoTree_context_elim(O, O, O, O) -> O; // Lean.Elab.InfoTree.context.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_InfoTree_context_elim___redArg(O, O) -> O; // Lean.Elab.InfoTree.context.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_InfoTree_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.InfoTree.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_InfoTree_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.InfoTree.ctorElim (boxed)
-        l_Lean_Elab_InfoTree_ctorElim___redArg(O, O) -> O; // Lean.Elab.InfoTree.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_InfoTree_hole_elim(O, O, O, O) -> O; // Lean.Elab.InfoTree.hole.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_InfoTree_hole_elim___redArg(O, O) -> O; // Lean.Elab.InfoTree.hole.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_InfoTree_node_elim(O, O, O, O) -> O; // Lean.Elab.InfoTree.node.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_InfoTree_node_elim___redArg(O, O) -> O; // Lean.Elab.InfoTree.node.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Info.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Info.ctorElim (boxed)
-        l_Lean_Elab_Info_ctorElim___redArg(O, O) -> O; // Lean.Elab.Info.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofChoiceInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofChoiceInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofChoiceInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofChoiceInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofChoiceResolutionInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofChoiceResolutionInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofChoiceResolutionInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofChoiceResolutionInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofCommandInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofCommandInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofCommandInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofCommandInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofCompletionInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofCompletionInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofCompletionInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofCompletionInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofCustomInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofCustomInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofCustomInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofCustomInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofDelabTermInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofDelabTermInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofDelabTermInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofDelabTermInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofDocElabInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofDocElabInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofDocElabInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofDocElabInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofDocInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofDocInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofDocInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofDocInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofErrorNameInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofErrorNameInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofErrorNameInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofErrorNameInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofFVarAliasInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofFVarAliasInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofFVarAliasInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofFVarAliasInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofFieldInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofFieldInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofFieldInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofFieldInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofFieldRedeclInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofFieldRedeclInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofFieldRedeclInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofFieldRedeclInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofMacroExpansionInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofMacroExpansionInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofMacroExpansionInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofMacroExpansionInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofOptionInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofOptionInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofOptionInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofOptionInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofPartialTermInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofPartialTermInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofPartialTermInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofPartialTermInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofTacticInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofTacticInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofTacticInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofTacticInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofTermInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofTermInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofTermInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofTermInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Info_ofUserWidgetInfo_elim(O, O, O, O) -> O; // Lean.Elab.Info.ofUserWidgetInfo.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Info_ofUserWidgetInfo_elim___redArg(O, O) -> O; // Lean.Elab.Info.ofUserWidgetInfo.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_PartialContextInfo_autoImplicitCtx_elim(O, O, O, O) -> O; // Lean.Elab.PartialContextInfo.autoImplicitCtx.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_PartialContextInfo_autoImplicitCtx_elim___redArg(O, O) -> O; // Lean.Elab.PartialContextInfo.autoImplicitCtx.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_PartialContextInfo_commandCtx_elim(O, O, O, O) -> O; // Lean.Elab.PartialContextInfo.commandCtx.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_PartialContextInfo_commandCtx_elim___redArg(O, O) -> O; // Lean.Elab.PartialContextInfo.commandCtx.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_PartialContextInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.PartialContextInfo.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_PartialContextInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.PartialContextInfo.ctorElim (boxed)
-        l_Lean_Elab_PartialContextInfo_ctorElim___redArg(O, O) -> O; // Lean.Elab.PartialContextInfo.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_PartialContextInfo_parentDeclCtx_elim(O, O, O, O) -> O; // Lean.Elab.PartialContextInfo.parentDeclCtx.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_PartialContextInfo_parentDeclCtx_elim___redArg(O, O) -> O; // Lean.Elab.PartialContextInfo.parentDeclCtx.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_instMonadInfoTreeOfMonadLift(O, O, O, O) -> O; // Lean.Elab.instMonadInfoTreeOfMonadLift def (Erased, Erased, TObject, Object) : Object
-        l_Lean_Elab_instMonadInfoTreeOfMonadLift___redArg(O, O) -> O; // Lean.Elab.instMonadInfoTreeOfMonadLift._redArg def (TObject, Object) : Object
-        l_Lean_Elab_setInfoState(O, O, O) -> O; // Lean.Elab.setInfoState def (Erased, Object, Object) : TObject
-        l_Lean_Elab_setInfoState___redArg(O, O) -> O; // Lean.Elab.setInfoState._redArg def (Object, Object) : TObject
-    ];
-    aliases [l_Lean_Elab_instInhabitedChoiceResolutionInfo, l_Lean_Elab_instInhabitedChoiceResolutionInfo_default, l_Lean_Elab_instInhabitedCommandInfo, l_Lean_Elab_instInhabitedCommandInfo_default, l_Lean_Elab_instInhabitedElabInfo, l_Lean_Elab_instInhabitedElabInfo_default, l_Lean_Elab_instReprDocElabKind];
-    globals [l_Lean_Elab_instInhabitedFieldInfo, l_Lean_Elab_instInhabitedFieldInfo_default, l_Lean_Elab_instInhabitedInfo, l_Lean_Elab_instInhabitedInfoState, l_Lean_Elab_instInhabitedInfoState_default, l_Lean_Elab_instInhabitedInfoTree, l_Lean_Elab_instInhabitedInfoTree_default, l_Lean_Elab_instInhabitedInfo_default, l_Lean_Elab_instInhabitedMacroExpansionInfo, l_Lean_Elab_instInhabitedMacroExpansionInfo_default, l_Lean_Elab_instInhabitedPartialTermInfo, l_Lean_Elab_instInhabitedPartialTermInfo_default, l_Lean_Elab_instInhabitedTacticInfo, l_Lean_Elab_instInhabitedTacticInfo_default, l_Lean_Elab_instInhabitedTermInfo, l_Lean_Elab_instInhabitedTermInfo_default];
-    scalar_globals [];
-    port "Lean.Elab.instReprDocElabKind.repr" = crate::derived::lean_elab_inst_repr_doc_elab_kind_repr {
-        fn l_Lean_Elab_instReprDocElabKind_repr(x0: u8 as lean_types::lean::elab::info_tree::types::DocElabKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Elab_instReprDocElabKind_repr___boxed;
     }
 }
 
@@ -7936,9 +7624,31 @@ lean_obj::export! {
         l_Lean_Expr_mkData___boxed = lean_expr_mk_data(u64, O, u32, u8, u8, u8, u8) -> u64; // Lean.Expr.mkData (boxed, over its extern symbol)
         l_Lean_Expr_quickLt___boxed = lean_expr_quick_lt(O borrowed, O borrowed) -> u8; // Lean.Expr.quickLt (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_ExprStructEq_instBEq, l_Lean_ExprStructEq_instHashable, l_Lean_ExprStructEq_instToString, l_Lean_Expr_instBEq, l_Lean_Expr_instHashable, l_Lean_Expr_instToString, l_Lean_instBEqBinderInfo, l_Lean_instBEqData__1, l_Lean_instBEqFVarId, l_Lean_instBEqLiteral, l_Lean_instBEqMVarId, l_Lean_instCoeExprExprStructEq, l_Lean_instHashableBinderInfo, l_Lean_instHashableFVarId, l_Lean_instHashableLiteral, l_Lean_instHashableMVarId, l_Lean_instInhabitedLiteral, l_Lean_instInhabitedLiteral_default, l_Lean_instReprBinderInfo, l_Lean_instReprData__1, l_Lean_instReprExpr, l_Lean_instReprFVarId, l_Lean_instReprLiteral, l_Lean_instReprMVarId, l_Lean_instSingletonFVarIdFVarIdSet];
+    aliases [l_Lean_ExprStructEq_instBEq, l_Lean_ExprStructEq_instHashable, l_Lean_ExprStructEq_instToString, l_Lean_Expr_instBEq, l_Lean_Expr_instHashable, l_Lean_Expr_instToString, l_Lean_instBEqData__1, l_Lean_instBEqFVarId, l_Lean_instBEqMVarId, l_Lean_instCoeExprExprStructEq, l_Lean_instHashableBinderInfo, l_Lean_instHashableFVarId, l_Lean_instHashableLiteral, l_Lean_instHashableMVarId, l_Lean_instReprData__1, l_Lean_instReprExpr, l_Lean_instReprFVarId, l_Lean_instReprMVarId, l_Lean_instSingletonFVarIdFVarIdSet];
     globals [l_Lean_Int_mkInstAdd, l_Lean_Int_mkInstDiv, l_Lean_Int_mkInstHAdd, l_Lean_Int_mkInstHDiv, l_Lean_Int_mkInstHMod, l_Lean_Int_mkInstHMul, l_Lean_Int_mkInstHPow, l_Lean_Int_mkInstHSub, l_Lean_Int_mkInstLE, l_Lean_Int_mkInstLT, l_Lean_Int_mkInstMod, l_Lean_Int_mkInstMul, l_Lean_Int_mkInstNatCast, l_Lean_Int_mkInstNeg, l_Lean_Int_mkInstPow, l_Lean_Int_mkInstPowNat, l_Lean_Int_mkInstSub, l_Lean_Int_mkType, l_Lean_MData_empty, l_Lean_Nat_mkInstAdd, l_Lean_Nat_mkInstDiv, l_Lean_Nat_mkInstHAdd, l_Lean_Nat_mkInstHDiv, l_Lean_Nat_mkInstHMod, l_Lean_Nat_mkInstHMul, l_Lean_Nat_mkInstHPow, l_Lean_Nat_mkInstHSub, l_Lean_Nat_mkInstLE, l_Lean_Nat_mkInstLT, l_Lean_Nat_mkInstMod, l_Lean_Nat_mkInstMul, l_Lean_Nat_mkInstNatPow, l_Lean_Nat_mkInstPow, l_Lean_Nat_mkInstSub, l_Lean_Nat_mkType, l_Lean_eagerReflBoolFalse, l_Lean_eagerReflBoolTrue, l_Lean_instEmptyCollectionFVarIdHashSet, l_Lean_instEmptyCollectionFVarIdSet, l_Lean_instEmptyCollectionMVarIdSet, l_Lean_instInhabitedExpr, l_Lean_instInhabitedExprStructEq, l_Lean_instInhabitedExprStructEq_default, l_Lean_instInhabitedFVarId, l_Lean_instInhabitedFVarIdHashSet, l_Lean_instInhabitedFVarIdSet, l_Lean_instInhabitedFVarId_default, l_Lean_instInhabitedMVarId, l_Lean_instInhabitedMVarIdSet, l_Lean_instInhabitedMVarId_default, l_Lean_instLTLiteral, l_Lean_reflBoolFalse, l_Lean_reflBoolTrue, l_Lean_instEmptyCollectionFVarIdHashSet___aux__1, l_Lean_instEmptyCollectionFVarIdSet___aux__1, l_Lean_instEmptyCollectionMVarIdSet___aux__1, l_Lean_instInhabitedFVarIdHashSet___aux__1, l_Lean_instInhabitedFVarIdSet___aux__1, l_Lean_instInhabitedMVarIdSet___aux__1, l___private_Lean_Expr_0__Lean_intAddFn, l___private_Lean_Expr_0__Lean_intDivFn, l___private_Lean_Expr_0__Lean_intEqPred, l___private_Lean_Expr_0__Lean_intLEPred, l___private_Lean_Expr_0__Lean_intLTPred, l___private_Lean_Expr_0__Lean_intModFn, l___private_Lean_Expr_0__Lean_intMulFn, l___private_Lean_Expr_0__Lean_intNatCastFn, l___private_Lean_Expr_0__Lean_intNegFn, l___private_Lean_Expr_0__Lean_intPowNatFn, l___private_Lean_Expr_0__Lean_intSubFn, l___private_Lean_Expr_0__Lean_natAddFn, l___private_Lean_Expr_0__Lean_natEqPred, l___private_Lean_Expr_0__Lean_natLEPred, l___private_Lean_Expr_0__Lean_natMulFn, l___private_Lean_Expr_0__Lean_natPowFn, l___private_Lean_Expr_0__Lean_natSubFn, l___private_Lean_Expr_0__Lean_propEq];
     scalar_globals [l_Lean_instInhabitedBinderInfo: u8, l_Lean_instInhabitedBinderInfo_default: u8, l_Lean_instInhabitedData__1: u64, l_Lean_instInhabitedData__1___aux__1: u64];
+    port "Lean.instBEqBinderInfo.beq" = crate::derived::lean_inst_beq_binder_info_beq {
+        fn l_Lean_instBEqBinderInfo_beq(x0: u8 as lean_types::lean::expr::BinderInfo, x1: u8 as lean_types::lean::expr::BinderInfo) -> bool;
+        boxed l_Lean_instBEqBinderInfo_beq___boxed;
+    }
+    global l_Lean_instBEqBinderInfo = crate::derived::lean_inst_beq_binder_info;
+    port "Lean.instReprBinderInfo.repr" = crate::derived::lean_inst_repr_binder_info_repr {
+        fn l_Lean_instReprBinderInfo_repr(x0: u8 as lean_types::lean::expr::BinderInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprBinderInfo_repr___boxed;
+    }
+    global l_Lean_instReprBinderInfo = crate::derived::lean_inst_repr_binder_info;
+    port "Lean.instBEqLiteral.beq" = crate::derived::lean_inst_beq_literal_beq {
+        fn l_Lean_instBEqLiteral_beq(x0: &lean_types::lean::expr::Literal, x1: &lean_types::lean::expr::Literal) -> bool;
+        boxed l_Lean_instBEqLiteral_beq___boxed;
+    }
+    global l_Lean_instBEqLiteral = crate::derived::lean_inst_beq_literal;
+    global l_Lean_instInhabitedLiteral = crate::derived::lean_inst_inhabited_literal;
+    global l_Lean_instInhabitedLiteral_default = crate::derived::lean_inst_inhabited_literal_default;
+    port "Lean.instReprLiteral.repr" = crate::derived::lean_inst_repr_literal_repr {
+        fn l_Lean_instReprLiteral_repr(x0: lean_types::lean::expr::Literal, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprLiteral_repr___boxed;
+    }
+    global l_Lean_instReprLiteral = crate::derived::lean_inst_repr_literal;
     port "Lean.Expr.ctorName" = crate::vocab::expr::ctor_name {
         fn l_Lean_Expr_ctorName(x0: &lean_types::lean::expr::Expr) -> lean_obj::LString;
         boxed l_Lean_Expr_ctorName___boxed;
@@ -8410,22 +8120,6 @@ lean_obj::export! {
         fn l_Lean_FVarIdSet_ofArray(x0: &lean_obj::LArray<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
         boxed l_Lean_FVarIdSet_ofArray___boxed;
     }
-    port "Lean.instBEqBinderInfo.beq" = crate::derived::lean_inst_beq_binder_info_beq {
-        fn l_Lean_instBEqBinderInfo_beq(x0: u8 as lean_types::lean::expr::BinderInfo, x1: u8 as lean_types::lean::expr::BinderInfo) -> bool;
-        boxed l_Lean_instBEqBinderInfo_beq___boxed;
-    }
-    port "Lean.instReprBinderInfo.repr" = crate::derived::lean_inst_repr_binder_info_repr {
-        fn l_Lean_instReprBinderInfo_repr(x0: u8 as lean_types::lean::expr::BinderInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprBinderInfo_repr___boxed;
-    }
-    port "Lean.instBEqLiteral.beq" = crate::derived::lean_inst_beq_literal_beq {
-        fn l_Lean_instBEqLiteral_beq(x0: &lean_types::lean::expr::Literal, x1: &lean_types::lean::expr::Literal) -> bool;
-        boxed l_Lean_instBEqLiteral_beq___boxed;
-    }
-    port "Lean.instReprLiteral.repr" = crate::derived::lean_inst_repr_literal_repr {
-        fn l_Lean_instReprLiteral_repr(x0: lean_types::lean::expr::Literal, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprLiteral_repr___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -8741,42 +8435,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_linter_codequality_basic = "Lean.Linter.CodeQuality.Basic";
-    initializers runtime_initialize_Lean_Linter_CodeQuality_Basic, meta_initialize_Lean_Linter_CodeQuality_Basic, initialize_Lean_Linter_CodeQuality_Basic;
-    imports [
-        Init_Data_Float: runtime_initialize_Init_Data_Float, initialize_Init_Data_Float;
-        Std_Data_TreeMap_Basic: runtime_initialize_Std_Data_TreeMap_Basic, initialize_Std_Data_TreeMap_Basic;
-        Init_Data_Ord: runtime_initialize_Init_Data_Ord, initialize_Init_Data_Ord;
-        Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Float, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_Data_Ord, runtime_initialize_Lean_Data_Json] meta [];
-    forward [
-        l_Lean_Linter_CodeQuality_Source_ctorElim(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim (boxed)
-        l_Lean_Linter_CodeQuality_Source_ctorElim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_declaration_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.declaration.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_declaration_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.declaration.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_module_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.module.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_module_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.module.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_ctorElim(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim (boxed)
-        l_Lean_Linter_CodeQuality_Value_ctorElim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_dict_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.dict.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_dict_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.dict.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_scalar_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.scalar.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_scalar_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.scalar.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_instToJsonEntry_toJson(O) -> O; // Lean.Linter.CodeQuality.instToJsonEntry.toJson def (Object) : TObject
-        l_Lean_Linter_CodeQuality_instToJsonValue_toJson(O) -> O; // Lean.Linter.CodeQuality.instToJsonValue.toJson def (Object) : TObject
-    ];
-    aliases [l_Lean_Linter_CodeQuality_instToJsonEntry, l_Lean_Linter_CodeQuality_instToJsonSource, l_Lean_Linter_CodeQuality_instToJsonValue];
-    globals [];
-    scalar_globals [];
-    port "Lean.Linter.CodeQuality.instToJsonSource.toJson" = crate::derived::lean_linter_code_quality_inst_to_json_source_to_json {
-        fn l_Lean_Linter_CodeQuality_instToJsonSource_toJson(x0: lean_types::lean::linter::code_quality::basic::Source) -> lean_types::lean::data::json::basic::Json;
-    }
-}
-
-lean_obj::export! {
     module lean_localcontext = "Lean.LocalContext";
     initializers runtime_initialize_Lean_LocalContext, meta_initialize_Lean_LocalContext, initialize_Lean_LocalContext;
     imports [
@@ -8926,9 +8584,23 @@ lean_obj::export! {
         lean_mk_let_decl(O, O, O, O, O) -> O; // Lean.mkLetDeclEx def (TObject, TObject, TObject, Object, Object) : Object
         lean_mk_local_decl(O, O, O, O, u8) -> O; // Lean.mkLocalDeclEx def (TObject, TObject, TObject, Object, UInt8) : Object
     ];
-    aliases [l_Lean_instHashableLocalDeclKind, l_Lean_instReprLocalDeclKind];
-    globals [l_Lean_LocalContext_empty, l_Lean_instInhabitedLocalContext, l_Lean_instInhabitedLocalContext_default, l_Lean_instInhabitedLocalDecl, l_Lean_instInhabitedLocalDecl_default];
+    aliases [];
+    globals [l_Lean_LocalContext_empty];
     scalar_globals [l_Lean_instInhabitedLocalDeclKind: u8, l_Lean_instInhabitedLocalDeclKind_default: u8];
+    global l_Lean_instInhabitedLocalContext = crate::derived::lean_inst_inhabited_local_context;
+    global l_Lean_instInhabitedLocalContext_default = crate::derived::lean_inst_inhabited_local_context_default;
+    global l_Lean_instInhabitedLocalDecl = crate::derived::lean_inst_inhabited_local_decl;
+    global l_Lean_instInhabitedLocalDecl_default = crate::derived::lean_inst_inhabited_local_decl_default;
+    port "Lean.instHashableLocalDeclKind.hash" = crate::derived::lean_inst_hashable_local_decl_kind_hash {
+        fn l_Lean_instHashableLocalDeclKind_hash(x0: u8 as lean_types::lean::local_context::LocalDeclKind) -> u64;
+        boxed l_Lean_instHashableLocalDeclKind_hash___boxed;
+    }
+    global l_Lean_instHashableLocalDeclKind = crate::derived::lean_inst_hashable_local_decl_kind;
+    port "Lean.instReprLocalDeclKind.repr" = crate::derived::lean_inst_repr_local_decl_kind_repr {
+        fn l_Lean_instReprLocalDeclKind_repr(x0: u8 as lean_types::lean::local_context::LocalDeclKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprLocalDeclKind_repr___boxed;
+    }
+    global l_Lean_instReprLocalDeclKind = crate::derived::lean_inst_repr_local_decl_kind;
     port "Lean.LocalContext.mkLocalDecl" = crate::vocab::local_context::mk_local_decl {
         fn l_Lean_LocalContext_mkLocalDecl(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::expr::FVarId, x2: lean_types::init::prelude::Name, x3: lean_types::lean::expr::Expr, x4: u8 as lean_types::lean::expr::BinderInfo, x5: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_types::lean::local_context::LocalContext;
         boxed l_Lean_LocalContext_mkLocalDecl___boxed;
@@ -9039,14 +8711,6 @@ lean_obj::export! {
     }
     port "Lean.LocalContext.replaceFVarId" = crate::vocab::local_context::lctx_replace_fvar_id {
         fn l_Lean_LocalContext_replaceFVarId(x0: lean_types::lean::expr::FVarId, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::local_context::LocalContext) -> lean_types::lean::local_context::LocalContext;
-    }
-    port "Lean.instHashableLocalDeclKind.hash" = crate::derived::lean_inst_hashable_local_decl_kind_hash {
-        fn l_Lean_instHashableLocalDeclKind_hash(x0: u8 as lean_types::lean::local_context::LocalDeclKind) -> u64;
-        boxed l_Lean_instHashableLocalDeclKind_hash___boxed;
-    }
-    port "Lean.instReprLocalDeclKind.repr" = crate::derived::lean_inst_repr_local_decl_kind_repr {
-        fn l_Lean_instReprLocalDeclKind_repr(x0: u8 as lean_types::lean::local_context::LocalDeclKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprLocalDeclKind_repr___boxed;
     }
 }
 
@@ -9163,9 +8827,37 @@ lean_obj::export! {
         l_Lean_instToMessageDataTSyntax___redArg() -> O; // Lean.instToMessageDataTSyntax._redArg def (Void) : Object
         l_Lean_instToMessageDataTSyntax___redArg___boxed(O) -> O; // Lean.instToMessageDataTSyntax._redArg (boxed)
     ];
-    aliases [l_Lean_MessageData_instAppend, l_Lean_MessageData_instCoeArrayExpr, l_Lean_MessageData_instCoeExpr, l_Lean_MessageData_instCoeFormat, l_Lean_MessageData_instCoeLevel, l_Lean_MessageData_instCoeList, l_Lean_MessageData_instCoeListExpr, l_Lean_MessageData_instCoeMVarId, l_Lean_MessageData_instCoeName, l_Lean_MessageData_instCoeOptionExpr, l_Lean_MessageData_instCoeString, l_Lean_MessageData_instCoeSyntax, l_Lean_MessageLog_instAppend, l_Lean_SerialMessage_instToString, l_Lean_errorNameSuffix, l_Lean_instBEqMessageSeverity, l_Lean_instBEqTraceResult, l_Lean_instFromJsonMessageSeverity, l_Lean_instFromJsonSerialMessage, l_Lean_instImpl_00___x40_Lean_Message_4238524789____hygCtx___hyg_139_, l_Lean_instInhabitedMessageData, l_Lean_instInhabitedMessageData_default, l_Lean_instReprTraceResult, l_Lean_instToJsonMessageSeverity, l_Lean_instToJsonSerialMessage, l_Lean_instToMessageDataExpr, l_Lean_instToMessageDataFormat, l_Lean_instToMessageDataLevel, l_Lean_instToMessageDataMVarId, l_Lean_instToMessageDataMessageData, l_Lean_instToMessageDataName, l_Lean_instToMessageDataOptionExpr, l_Lean_instToMessageDataString, l_Lean_instToMessageDataSyntax, l_Lean_instToStringMessageSeverity, l_Lean_instTypeNameMessageData, l_Lean_termM_x21__];
-    globals [l_Lean_MessageData_maxTraceChildren, l_Lean_MessageData_nil, l_Lean_MessageLog_empty, l_Lean_instInhabitedMessageLog, l_Lean_instInhabitedMessageLog_default];
+    aliases [l_Lean_MessageData_instAppend, l_Lean_MessageData_instCoeArrayExpr, l_Lean_MessageData_instCoeExpr, l_Lean_MessageData_instCoeFormat, l_Lean_MessageData_instCoeLevel, l_Lean_MessageData_instCoeList, l_Lean_MessageData_instCoeListExpr, l_Lean_MessageData_instCoeMVarId, l_Lean_MessageData_instCoeName, l_Lean_MessageData_instCoeOptionExpr, l_Lean_MessageData_instCoeString, l_Lean_MessageData_instCoeSyntax, l_Lean_MessageLog_instAppend, l_Lean_SerialMessage_instToString, l_Lean_errorNameSuffix, l_Lean_instFromJsonSerialMessage, l_Lean_instImpl_00___x40_Lean_Message_4238524789____hygCtx___hyg_139_, l_Lean_instToJsonSerialMessage, l_Lean_instToMessageDataExpr, l_Lean_instToMessageDataFormat, l_Lean_instToMessageDataLevel, l_Lean_instToMessageDataMVarId, l_Lean_instToMessageDataMessageData, l_Lean_instToMessageDataName, l_Lean_instToMessageDataOptionExpr, l_Lean_instToMessageDataString, l_Lean_instToMessageDataSyntax, l_Lean_instToStringMessageSeverity, l_Lean_instTypeNameMessageData, l_Lean_termM_x21__];
+    globals [l_Lean_MessageData_maxTraceChildren, l_Lean_MessageData_nil, l_Lean_MessageLog_empty];
     scalar_globals [l_Lean_instInhabitedMessageSeverity: u8, l_Lean_instInhabitedMessageSeverity_default: u8, l_Lean_instInhabitedTraceResult: u8, l_Lean_instInhabitedTraceResult_default: u8];
+    global l_Lean_instInhabitedMessageData = crate::derived::lean_inst_inhabited_message_data;
+    global l_Lean_instInhabitedMessageData_default = crate::derived::lean_inst_inhabited_message_data_default;
+    global l_Lean_instInhabitedMessageLog = crate::derived::lean_inst_inhabited_message_log;
+    global l_Lean_instInhabitedMessageLog_default = crate::derived::lean_inst_inhabited_message_log_default;
+    port "Lean.instBEqMessageSeverity.beq" = crate::derived::lean_inst_beq_message_severity_beq {
+        fn l_Lean_instBEqMessageSeverity_beq(x0: u8 as lean_types::lean::message::MessageSeverity, x1: u8 as lean_types::lean::message::MessageSeverity) -> bool;
+        boxed l_Lean_instBEqMessageSeverity_beq___boxed;
+    }
+    global l_Lean_instBEqMessageSeverity = crate::derived::lean_inst_beq_message_severity;
+    port "Lean.instFromJsonMessageSeverity.fromJson" = crate::derived::lean_inst_from_json_message_severity_from_json {
+        fn l_Lean_instFromJsonMessageSeverity_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::message::MessageSeverity>>;
+    }
+    global l_Lean_instFromJsonMessageSeverity = crate::derived::lean_inst_from_json_message_severity;
+    port "Lean.instToJsonMessageSeverity.toJson" = crate::derived::lean_inst_to_json_message_severity_to_json {
+        fn l_Lean_instToJsonMessageSeverity_toJson(x0: u8 as lean_types::lean::message::MessageSeverity) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_instToJsonMessageSeverity_toJson___boxed;
+    }
+    global l_Lean_instToJsonMessageSeverity = crate::derived::lean_inst_to_json_message_severity;
+    port "Lean.instBEqTraceResult.beq" = crate::derived::lean_inst_beq_trace_result_beq {
+        fn l_Lean_instBEqTraceResult_beq(x0: u8 as lean_types::lean::message::TraceResult, x1: u8 as lean_types::lean::message::TraceResult) -> bool;
+        boxed l_Lean_instBEqTraceResult_beq___boxed;
+    }
+    global l_Lean_instBEqTraceResult = crate::derived::lean_inst_beq_trace_result;
+    port "Lean.instReprTraceResult.repr" = crate::derived::lean_inst_repr_trace_result_repr {
+        fn l_Lean_instReprTraceResult_repr(x0: u8 as lean_types::lean::message::TraceResult, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprTraceResult_repr___boxed;
+    }
+    global l_Lean_instReprTraceResult = crate::derived::lean_inst_repr_trace_result;
     port "Lean.MessageSeverity.toString" = crate::vocab::message::severity_to_string {
         fn l_Lean_MessageSeverity_toString(x0: u8 as lean_types::lean::message::MessageSeverity) -> lean_obj::LString;
         boxed l_Lean_MessageSeverity_toString___boxed;
@@ -9463,25 +9155,6 @@ lean_obj::export! {
         fn l_Lean_MessageData_lazy___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
         boxed l_Lean_MessageData_lazy___lam__0___boxed;
     }
-    port "Lean.instBEqMessageSeverity.beq" = crate::derived::lean_inst_beq_message_severity_beq {
-        fn l_Lean_instBEqMessageSeverity_beq(x0: u8 as lean_types::lean::message::MessageSeverity, x1: u8 as lean_types::lean::message::MessageSeverity) -> bool;
-        boxed l_Lean_instBEqMessageSeverity_beq___boxed;
-    }
-    port "Lean.instFromJsonMessageSeverity.fromJson" = crate::derived::lean_inst_from_json_message_severity_from_json {
-        fn l_Lean_instFromJsonMessageSeverity_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::message::MessageSeverity>>;
-    }
-    port "Lean.instToJsonMessageSeverity.toJson" = crate::derived::lean_inst_to_json_message_severity_to_json {
-        fn l_Lean_instToJsonMessageSeverity_toJson(x0: u8 as lean_types::lean::message::MessageSeverity) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_instToJsonMessageSeverity_toJson___boxed;
-    }
-    port "Lean.instBEqTraceResult.beq" = crate::derived::lean_inst_beq_trace_result_beq {
-        fn l_Lean_instBEqTraceResult_beq(x0: u8 as lean_types::lean::message::TraceResult, x1: u8 as lean_types::lean::message::TraceResult) -> bool;
-        boxed l_Lean_instBEqTraceResult_beq___boxed;
-    }
-    port "Lean.instReprTraceResult.repr" = crate::derived::lean_inst_repr_trace_result_repr {
-        fn l_Lean_instReprTraceResult_repr(x0: u8 as lean_types::lean::message::TraceResult, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprTraceResult_repr___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -9626,9 +9299,20 @@ lean_obj::export! {
         l_Lean_instantiateExprMVarsImp___boxed = lean_instantiate_expr_mvars(O, O) -> O; // Lean.instantiateExprMVarsImp (boxed, over its extern symbol)
         l_Lean_instantiateLevelMVarsImp___boxed = lean_instantiate_level_mvars(O, O) -> O; // Lean.instantiateLevelMVarsImp (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM, l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM, l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM, l_Lean_MetavarContext_MkBinding_instMonadMCtxM, l_Lean_MetavarContext_MkBinding_instToStringException, l_Lean_instBEqLocalInstance, l_Lean_instHashableLocalInstance, l_Lean_instInhabitedLevelMetavarDecl, l_Lean_instInhabitedLevelMetavarDecl_default, l_Lean_instReprMetavarKind];
-    globals [l_Lean_instInhabitedLocalInstance, l_Lean_instInhabitedLocalInstance_default, l_Lean_instInhabitedMetavarContext, l_Lean_instInhabitedMetavarDecl, l_Lean_instInhabitedMetavarDecl_default, l_Lean_instInhabitedSynthNormMemoSlot, l_Lean_instInhabitedSynthNormMemoSlot_default, l_Lean_instMonadMCtxStateMMetavarContext];
+    aliases [l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM, l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM, l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM, l_Lean_MetavarContext_MkBinding_instMonadMCtxM, l_Lean_MetavarContext_MkBinding_instToStringException, l_Lean_instBEqLocalInstance, l_Lean_instHashableLocalInstance];
+    globals [l_Lean_instInhabitedMetavarContext, l_Lean_instInhabitedSynthNormMemoSlot, l_Lean_instInhabitedSynthNormMemoSlot_default, l_Lean_instMonadMCtxStateMMetavarContext];
     scalar_globals [l_Lean_instInhabitedMetavarKind: u8, l_Lean_instInhabitedMetavarKind_default: u8];
+    global l_Lean_instInhabitedLevelMetavarDecl = crate::derived::lean_inst_inhabited_level_metavar_decl;
+    global l_Lean_instInhabitedLevelMetavarDecl_default = crate::derived::lean_inst_inhabited_level_metavar_decl_default;
+    global l_Lean_instInhabitedLocalInstance = crate::derived::lean_inst_inhabited_local_instance;
+    global l_Lean_instInhabitedLocalInstance_default = crate::derived::lean_inst_inhabited_local_instance_default;
+    global l_Lean_instInhabitedMetavarDecl = crate::derived::lean_inst_inhabited_metavar_decl;
+    global l_Lean_instInhabitedMetavarDecl_default = crate::derived::lean_inst_inhabited_metavar_decl_default;
+    port "Lean.instReprMetavarKind.repr" = crate::derived::lean_inst_repr_metavar_kind_repr {
+        fn l_Lean_instReprMetavarKind_repr(x0: u8 as lean_types::lean::metavar_context::MetavarKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprMetavarKind_repr___boxed;
+    }
+    global l_Lean_instReprMetavarKind = crate::derived::lean_inst_repr_metavar_kind;
     port "Lean.MetavarContext.findUserName?" = crate::vocab::metavar_context::find_user_name_q {
         fn l_Lean_MetavarContext_findUserName_x3f(x0: &lean_types::lean::metavar_context::MetavarContext, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::expr::MVarId>;
         boxed l_Lean_MetavarContext_findUserName_x3f___boxed;
@@ -9814,10 +9498,6 @@ lean_obj::export! {
         fn l_Lean_MetavarContext_MkBinding_reduceLocalContext(x0: lean_types::lean::local_context::LocalContext, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::local_context::LocalContext;
         boxed l_Lean_MetavarContext_MkBinding_reduceLocalContext___boxed;
     }
-    port "Lean.instReprMetavarKind.repr" = crate::derived::lean_inst_repr_metavar_kind_repr {
-        fn l_Lean_instReprMetavarKind_repr(x0: u8 as lean_types::lean::metavar_context::MetavarKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprMetavarKind_repr___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -9853,9 +9533,27 @@ lean_obj::export! {
         l_Lean_SubExpr_Pos_instDecidableEq(O, O) -> u8; // Lean.SubExpr.Pos.instDecidableEq def (@& TObject, @& TObject) : UInt8
         l_Lean_SubExpr_Pos_instDecidableEq___boxed(O, O) -> O; // Lean.SubExpr.Pos.instDecidableEq (boxed)
     ];
-    aliases [l_Lean_SubExpr_Pos_instFromJson, l_Lean_SubExpr_Pos_instOrd, l_Lean_SubExpr_Pos_instRepr, l_Lean_SubExpr_Pos_instToJson, l_Lean_SubExpr_Pos_instToString, l_Lean_SubExpr_instFromJsonFVarId, l_Lean_SubExpr_instFromJsonGoalLocation, l_Lean_SubExpr_instFromJsonGoalsLocation, l_Lean_SubExpr_instFromJsonMVarId, l_Lean_SubExpr_instToJsonFVarId, l_Lean_SubExpr_instToJsonGoalLocation, l_Lean_SubExpr_instToJsonGoalsLocation, l_Lean_SubExpr_instToJsonMVarId];
-    globals [l_Lean_SubExpr_Pos_instEmptyCollection, l_Lean_SubExpr_Pos_instInhabited, l_Lean_SubExpr_Pos_maxChildren, l_Lean_SubExpr_Pos_root, l_Lean_SubExpr_Pos_typeCoord, l_Lean_instInhabitedSubExpr, l_Lean_instInhabitedSubExpr_default];
+    aliases [l_Lean_SubExpr_Pos_instFromJson, l_Lean_SubExpr_Pos_instOrd, l_Lean_SubExpr_Pos_instRepr, l_Lean_SubExpr_Pos_instToJson, l_Lean_SubExpr_Pos_instToString, l_Lean_SubExpr_instFromJsonFVarId, l_Lean_SubExpr_instFromJsonMVarId, l_Lean_SubExpr_instToJsonFVarId, l_Lean_SubExpr_instToJsonMVarId];
+    globals [l_Lean_SubExpr_Pos_instEmptyCollection, l_Lean_SubExpr_Pos_instInhabited, l_Lean_SubExpr_Pos_maxChildren, l_Lean_SubExpr_Pos_root, l_Lean_SubExpr_Pos_typeCoord];
     scalar_globals [];
+    global l_Lean_instInhabitedSubExpr = crate::derived::lean_inst_inhabited_sub_expr;
+    global l_Lean_instInhabitedSubExpr_default = crate::derived::lean_inst_inhabited_sub_expr_default;
+    port "Lean.SubExpr.instFromJsonGoalLocation.fromJson" = crate::derived::lean_sub_expr_inst_from_json_goal_location_from_json {
+        fn l_Lean_SubExpr_instFromJsonGoalLocation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::sub_expr::GoalLocation>;
+    }
+    global l_Lean_SubExpr_instFromJsonGoalLocation = crate::derived::lean_sub_expr_inst_from_json_goal_location;
+    port "Lean.SubExpr.instToJsonGoalLocation.toJson" = crate::derived::lean_sub_expr_inst_to_json_goal_location_to_json {
+        fn l_Lean_SubExpr_instToJsonGoalLocation_toJson(x0: lean_types::lean::sub_expr::GoalLocation) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_SubExpr_instToJsonGoalLocation = crate::derived::lean_sub_expr_inst_to_json_goal_location;
+    port "Lean.SubExpr.instFromJsonGoalsLocation.fromJson" = crate::derived::lean_sub_expr_inst_from_json_goals_location_from_json {
+        fn l_Lean_SubExpr_instFromJsonGoalsLocation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::sub_expr::GoalsLocation>;
+    }
+    global l_Lean_SubExpr_instFromJsonGoalsLocation = crate::derived::lean_sub_expr_inst_from_json_goals_location;
+    port "Lean.SubExpr.instToJsonGoalsLocation.toJson" = crate::derived::lean_sub_expr_inst_to_json_goals_location_to_json {
+        fn l_Lean_SubExpr_instToJsonGoalsLocation_toJson(x0: lean_types::lean::sub_expr::GoalsLocation) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_SubExpr_instToJsonGoalsLocation = crate::derived::lean_sub_expr_inst_to_json_goals_location;
     port "Lean.SubExpr.Pos.asNat" = crate::vocab::sub_expr::as_nat {
         fn l_Lean_SubExpr_Pos_asNat(x0: &lean_obj::Nat) -> lean_obj::Nat;
         boxed l_Lean_SubExpr_Pos_asNat___boxed;
@@ -9978,18 +9676,6 @@ lean_obj::export! {
     port "Lean.SubExpr.Pos.fromString?" = crate::vocab::sub_expr::from_string_q {
         fn l_Lean_SubExpr_Pos_fromString_x3f(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Nat>;
     }
-    port "Lean.SubExpr.instFromJsonGoalLocation.fromJson" = crate::derived::lean_sub_expr_inst_from_json_goal_location_from_json {
-        fn l_Lean_SubExpr_instFromJsonGoalLocation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::sub_expr::GoalLocation>;
-    }
-    port "Lean.SubExpr.instToJsonGoalLocation.toJson" = crate::derived::lean_sub_expr_inst_to_json_goal_location_to_json {
-        fn l_Lean_SubExpr_instToJsonGoalLocation_toJson(x0: lean_types::lean::sub_expr::GoalLocation) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.SubExpr.instFromJsonGoalsLocation.fromJson" = crate::derived::lean_sub_expr_inst_from_json_goals_location_from_json {
-        fn l_Lean_SubExpr_instFromJsonGoalsLocation_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::sub_expr::GoalsLocation>;
-    }
-    port "Lean.SubExpr.instToJsonGoalsLocation.toJson" = crate::derived::lean_sub_expr_inst_to_json_goals_location_to_json {
-        fn l_Lean_SubExpr_instToJsonGoalsLocation_toJson(x0: lean_types::lean::sub_expr::GoalsLocation) -> lean_types::lean::data::json::basic::Json;
-    }
 }
 
 lean_obj::export! {
@@ -10103,9 +9789,11 @@ lean_obj::export! {
         l_Lean_unreachIsNodeMissing___redArg() -> O; // Lean.unreachIsNodeMissing._redArg def (Void) : TObject
         l_Lean_unreachIsNodeMissing___redArg___boxed(O) -> O; // Lean.unreachIsNodeMissing._redArg (boxed)
     ];
-    aliases [l_Lean_Syntax_instBEqRange, l_Lean_Syntax_instHashableRange, l_Lean_Syntax_instInhabitedRange, l_Lean_Syntax_instInhabitedRange_default, l_Lean_Syntax_instReprRange, l_Lean_instBEqSourceInfo__lean];
+    aliases [l_Lean_Syntax_instBEqRange, l_Lean_Syntax_instHashableRange, l_Lean_Syntax_instReprRange, l_Lean_instBEqSourceInfo__lean];
     globals [];
     scalar_globals [];
+    global l_Lean_Syntax_instInhabitedRange = crate::derived::lean_syntax_inst_inhabited_range;
+    global l_Lean_Syntax_instInhabitedRange_default = crate::derived::lean_syntax_inst_inhabited_range_default;
     port "Lean.SourceInfo.updateTrailing" = crate::vocab::syntax::source_info_update_trailing {
         fn l_Lean_SourceInfo_updateTrailing(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::SourceInfo;
     }
@@ -10361,8 +10049,10 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_CollectFVars_instInhabitedState, l_Lean_CollectFVars_instInhabitedState_default];
+    globals [];
     scalar_globals [];
+    global l_Lean_CollectFVars_instInhabitedState = crate::derived::lean_collect_fvars_inst_inhabited_state;
+    global l_Lean_CollectFVars_instInhabitedState_default = crate::derived::lean_collect_fvars_inst_inhabited_state_default;
     port "Lean.CollectFVars.State.add" = crate::util::collect_fvars::state_add {
         fn l_Lean_CollectFVars_State_add(x0: lean_types::lean::util::collect_f_vars::State, x1: lean_types::lean::expr::FVarId) -> lean_types::lean::util::collect_f_vars::State;
     }
@@ -10521,9 +10211,24 @@ lean_obj::export! {
         l_Lean_Diff_Action_skip_elim___redArg(O) -> O; // Lean.Diff.Action.skip.elim._redArg def (@& TObject) : TObject
         l_Lean_Diff_Action_skip_elim___redArg___boxed(O) -> O; // Lean.Diff.Action.skip.elim._redArg (boxed)
     ];
-    aliases [l_Lean_Diff_instBEqAction, l_Lean_Diff_instHashableAction, l_Lean_Diff_instReprAction, l_Lean_Diff_instToStringAction];
+    aliases [l_Lean_Diff_instToStringAction];
     globals [];
     scalar_globals [l_Lean_Diff_instInhabitedAction: u8, l_Lean_Diff_instInhabitedAction_default: u8];
+    port "Lean.Diff.instBEqAction.beq" = crate::derived::lean_diff_inst_beq_action_beq {
+        fn l_Lean_Diff_instBEqAction_beq(x0: u8 as lean_types::lean::util::diff::Action, x1: u8 as lean_types::lean::util::diff::Action) -> bool;
+        boxed l_Lean_Diff_instBEqAction_beq___boxed;
+    }
+    global l_Lean_Diff_instBEqAction = crate::derived::lean_diff_inst_beq_action;
+    port "Lean.Diff.instHashableAction.hash" = crate::derived::lean_diff_inst_hashable_action_hash {
+        fn l_Lean_Diff_instHashableAction_hash(x0: u8 as lean_types::lean::util::diff::Action) -> u64;
+        boxed l_Lean_Diff_instHashableAction_hash___boxed;
+    }
+    global l_Lean_Diff_instHashableAction = crate::derived::lean_diff_inst_hashable_action;
+    port "Lean.Diff.instReprAction.repr" = crate::derived::lean_diff_inst_repr_action_repr {
+        fn l_Lean_Diff_instReprAction_repr(x0: u8 as lean_types::lean::util::diff::Action, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Diff_instReprAction_repr___boxed;
+    }
+    global l_Lean_Diff_instReprAction = crate::derived::lean_diff_inst_repr_action;
     port "Lean.Diff.Action.linePrefix" = crate::util::diff::line_prefix {
         fn l_Lean_Diff_Action_linePrefix(x0: u8 as lean_types::lean::util::diff::Action) -> lean_obj::LString;
         boxed l_Lean_Diff_Action_linePrefix___boxed;
@@ -10557,18 +10262,6 @@ lean_obj::export! {
     port "Lean.Diff.linesToString" = crate::util::diff::lines_to_string {
         fn l_Lean_Diff_linesToString(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::Obj>>) -> lean_obj::LString;
         red_arg l_Lean_Diff_linesToString___redArg(x1, x2);
-    }
-    port "Lean.Diff.instBEqAction.beq" = crate::derived::lean_diff_inst_beq_action_beq {
-        fn l_Lean_Diff_instBEqAction_beq(x0: u8 as lean_types::lean::util::diff::Action, x1: u8 as lean_types::lean::util::diff::Action) -> bool;
-        boxed l_Lean_Diff_instBEqAction_beq___boxed;
-    }
-    port "Lean.Diff.instHashableAction.hash" = crate::derived::lean_diff_inst_hashable_action_hash {
-        fn l_Lean_Diff_instHashableAction_hash(x0: u8 as lean_types::lean::util::diff::Action) -> u64;
-        boxed l_Lean_Diff_instHashableAction_hash___boxed;
-    }
-    port "Lean.Diff.instReprAction.repr" = crate::derived::lean_diff_inst_repr_action_repr {
-        fn l_Lean_Diff_instReprAction_repr(x0: u8 as lean_types::lean::util::diff::Action, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Diff_instReprAction_repr___boxed;
     }
 }
 
@@ -10779,9 +10472,24 @@ lean_obj::export! {
         l_Lean_instReprLeanOptions_repr___redArg(O) -> O; // Lean.instReprLeanOptions.repr._redArg def (@& TObject) : TObject
         l_Lean_instReprLeanOptions_repr___redArg___boxed(O) -> O; // Lean.instReprLeanOptions.repr._redArg (boxed)
     ];
-    aliases [l_Lean_instAppendLeanOptions, l_Lean_instCoeBoolLeanOptionValue, l_Lean_instCoeNatLeanOptionValue, l_Lean_instCoeStringLeanOptionValue, l_Lean_instFromJsonLeanOptionValue, l_Lean_instFromJsonLeanOptions, l_Lean_instHAppendLeanOptionsArrayLeanOption, l_Lean_instInhabitedLeanOption, l_Lean_instInhabitedLeanOptionValue, l_Lean_instInhabitedLeanOptionValue_default, l_Lean_instInhabitedLeanOption_default, l_Lean_instReprLeanOption, l_Lean_instReprLeanOptionValue, l_Lean_instReprLeanOptions, l_Lean_instToJsonLeanOptionValue, l_Lean_instToJsonLeanOptions, l_Lean_instValueLeanOptionValue];
+    aliases [l_Lean_instAppendLeanOptions, l_Lean_instCoeBoolLeanOptionValue, l_Lean_instCoeNatLeanOptionValue, l_Lean_instCoeStringLeanOptionValue, l_Lean_instFromJsonLeanOptionValue, l_Lean_instFromJsonLeanOptions, l_Lean_instHAppendLeanOptionsArrayLeanOption, l_Lean_instReprLeanOptions, l_Lean_instToJsonLeanOptionValue, l_Lean_instToJsonLeanOptions, l_Lean_instValueLeanOptionValue];
     globals [l_Lean_instEmptyCollectionLeanOptions, l_Lean_instInhabitedLeanOptions, l_Lean_instInhabitedLeanOptions_default];
     scalar_globals [];
+    global l_Lean_instInhabitedLeanOption = crate::derived::lean_inst_inhabited_lean_option;
+    global l_Lean_instInhabitedLeanOption_default = crate::derived::lean_inst_inhabited_lean_option_default;
+    port "Lean.instReprLeanOption.repr" = crate::derived::lean_inst_repr_lean_option_repr {
+        fn l_Lean_instReprLeanOption_repr(x0: lean_types::lean::util::lean_options::LeanOption, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprLeanOption_repr___boxed;
+        red_arg l_Lean_instReprLeanOption_repr___redArg(x0);
+    }
+    global l_Lean_instReprLeanOption = crate::derived::lean_inst_repr_lean_option;
+    global l_Lean_instInhabitedLeanOptionValue = crate::derived::lean_inst_inhabited_lean_option_value;
+    global l_Lean_instInhabitedLeanOptionValue_default = crate::derived::lean_inst_inhabited_lean_option_value_default;
+    port "Lean.instReprLeanOptionValue.repr" = crate::derived::lean_inst_repr_lean_option_value_repr {
+        fn l_Lean_instReprLeanOptionValue_repr(x0: lean_types::lean::util::lean_options::LeanOptionValue, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprLeanOptionValue_repr___boxed;
+    }
+    global l_Lean_instReprLeanOptionValue = crate::derived::lean_inst_repr_lean_option_value;
     port "Lean.LeanOptionValue.ofDataValue?" = crate::util::lean_options::of_data_value_q {
         fn l_Lean_LeanOptionValue_ofDataValue_x3f(x0: lean_types::lean::data::kv_map::DataValue) -> lean_types::Option<lean_types::lean::util::lean_options::LeanOptionValue>;
     }
@@ -10810,15 +10518,6 @@ lean_obj::export! {
     }
     port "Lean.LeanOptions.fromOptions?" = crate::util::lean_options::from_options_q {
         fn l_Lean_LeanOptions_fromOptions_x3f(x0: lean_types::lean::data::options::Options) -> lean_types::Option<lean_types::lean::util::lean_options::LeanOptions>;
-    }
-    port "Lean.instReprLeanOption.repr" = crate::derived::lean_inst_repr_lean_option_repr {
-        fn l_Lean_instReprLeanOption_repr(x0: lean_types::lean::util::lean_options::LeanOption, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprLeanOption_repr___boxed;
-        red_arg l_Lean_instReprLeanOption_repr___redArg(x0);
-    }
-    port "Lean.instReprLeanOptionValue.repr" = crate::derived::lean_inst_repr_lean_option_value_repr {
-        fn l_Lean_instReprLeanOptionValue_repr(x0: lean_types::lean::util::lean_options::LeanOptionValue, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprLeanOptionValue_repr___boxed;
     }
 }
 
@@ -11304,16 +11003,17 @@ lean_obj::export! {
         l_Lean_Util_ParamMinimizer_Status_precise_elim___redArg(O) -> O; // Lean.Util.ParamMinimizer.Status.precise.elim._redArg def (@& TObject) : TObject
         l_Lean_Util_ParamMinimizer_Status_precise_elim___redArg___boxed(O) -> O; // Lean.Util.ParamMinimizer.Status.precise.elim._redArg (boxed)
     ];
-    aliases [l_Lean_Util_ParamMinimizer_instReprStatus];
+    aliases [];
     globals [];
     scalar_globals [l_Lean_Util_ParamMinimizer_instInhabitedStatus: u8, l_Lean_Util_ParamMinimizer_instInhabitedStatus_default: u8];
-    port "Lean.Util.ParamMinimizer.search" = crate::util::param_minimizer::search {
-        fn l_Lean_Util_ParamMinimizer_search(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Boxed<bool>>, x3: lean_obj::Obj, x4: lean_obj::Nat) -> lean_obj::Obj;
-        red_arg l_Lean_Util_ParamMinimizer_search___redArg(x1, x2, x3, x4);
-    }
     port "Lean.Util.ParamMinimizer.instReprStatus.repr" = crate::derived::lean_util_param_minimizer_inst_repr_status_repr {
         fn l_Lean_Util_ParamMinimizer_instReprStatus_repr(x0: u8 as lean_types::lean::util::param_minimizer::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Util_ParamMinimizer_instReprStatus_repr___boxed;
+    }
+    global l_Lean_Util_ParamMinimizer_instReprStatus = crate::derived::lean_util_param_minimizer_inst_repr_status;
+    port "Lean.Util.ParamMinimizer.search" = crate::util::param_minimizer::search {
+        fn l_Lean_Util_ParamMinimizer_search(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Boxed<bool>>, x3: lean_obj::Obj, x4: lean_obj::Nat) -> lean_obj::Obj;
+        red_arg l_Lean_Util_ParamMinimizer_search___redArg(x1, x2, x3, x4);
     }
 }
 
@@ -11427,9 +11127,68 @@ lean_obj::export! {
         l_Lean_Firefox_instToJsonSamplesTable_toJson(O) -> O; // Lean.Firefox.instToJsonSamplesTable.toJson def (Object) : TObject
         l_Lean_Firefox_instToJsonThread_toJson(O) -> O; // Lean.Firefox.instToJsonThread.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Firefox_categories, l_Lean_Firefox_instAddMilliseconds, l_Lean_Firefox_instCoeFloatMicroseconds, l_Lean_Firefox_instCoeFloatMilliseconds, l_Lean_Firefox_instFromJsonCategory, l_Lean_Firefox_instFromJsonFrameTable, l_Lean_Firefox_instFromJsonFuncTable, l_Lean_Firefox_instFromJsonMicroseconds, l_Lean_Firefox_instFromJsonMilliseconds, l_Lean_Firefox_instFromJsonProfile, l_Lean_Firefox_instFromJsonProfileMeta, l_Lean_Firefox_instFromJsonRawMarkerTable, l_Lean_Firefox_instFromJsonResourceTable, l_Lean_Firefox_instFromJsonSampleUnits, l_Lean_Firefox_instFromJsonSamplesTable, l_Lean_Firefox_instFromJsonStackTable, l_Lean_Firefox_instFromJsonThread, l_Lean_Firefox_instInhabitedFrameTable, l_Lean_Firefox_instInhabitedFrameTable_default, l_Lean_Firefox_instOfScientificMicroseconds, l_Lean_Firefox_instOfScientificMilliseconds, l_Lean_Firefox_instToJsonCategory, l_Lean_Firefox_instToJsonFrameTable, l_Lean_Firefox_instToJsonFuncTable, l_Lean_Firefox_instToJsonMicroseconds, l_Lean_Firefox_instToJsonMilliseconds, l_Lean_Firefox_instToJsonProfile, l_Lean_Firefox_instToJsonProfileMeta, l_Lean_Firefox_instToJsonRawMarkerTable, l_Lean_Firefox_instToJsonResourceTable, l_Lean_Firefox_instToJsonSampleUnits, l_Lean_Firefox_instToJsonSamplesTable, l_Lean_Firefox_instToJsonStackTable, l_Lean_Firefox_instToJsonThread];
+    aliases [l_Lean_Firefox_categories, l_Lean_Firefox_instAddMilliseconds, l_Lean_Firefox_instCoeFloatMicroseconds, l_Lean_Firefox_instCoeFloatMilliseconds, l_Lean_Firefox_instFromJsonMicroseconds, l_Lean_Firefox_instFromJsonMilliseconds, l_Lean_Firefox_instFromJsonProfile, l_Lean_Firefox_instFromJsonProfileMeta, l_Lean_Firefox_instFromJsonSamplesTable, l_Lean_Firefox_instFromJsonThread, l_Lean_Firefox_instOfScientificMicroseconds, l_Lean_Firefox_instOfScientificMilliseconds, l_Lean_Firefox_instToJsonMicroseconds, l_Lean_Firefox_instToJsonMilliseconds, l_Lean_Firefox_instToJsonProfile, l_Lean_Firefox_instToJsonProfileMeta, l_Lean_Firefox_instToJsonSamplesTable, l_Lean_Firefox_instToJsonThread];
     globals [l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1, l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_Firefox_Profile_export_spec__6___redArg___closed__0___boxed__const__1, l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1];
     scalar_globals [l_Lean_Firefox_instInhabitedMilliseconds: f64, l_Lean_Firefox_instInhabitedMilliseconds_default: f64];
+    port "Lean.Firefox.instFromJsonCategory.fromJson" = crate::derived::lean_firefox_inst_from_json_category_from_json {
+        fn l_Lean_Firefox_instFromJsonCategory_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::Category>;
+    }
+    global l_Lean_Firefox_instFromJsonCategory = crate::derived::lean_firefox_inst_from_json_category;
+    port "Lean.Firefox.instToJsonCategory.toJson" = crate::derived::lean_firefox_inst_to_json_category_to_json {
+        fn l_Lean_Firefox_instToJsonCategory_toJson(x0: lean_types::lean::util::profiler::Category) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Firefox_instToJsonCategory = crate::derived::lean_firefox_inst_to_json_category;
+    port "Lean.Firefox.instFromJsonFrameTable.fromJson" = crate::derived::lean_firefox_inst_from_json_frame_table_from_json {
+        fn l_Lean_Firefox_instFromJsonFrameTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::FrameTable>;
+    }
+    global l_Lean_Firefox_instFromJsonFrameTable = crate::derived::lean_firefox_inst_from_json_frame_table;
+    global l_Lean_Firefox_instInhabitedFrameTable = crate::derived::lean_firefox_inst_inhabited_frame_table;
+    global l_Lean_Firefox_instInhabitedFrameTable_default = crate::derived::lean_firefox_inst_inhabited_frame_table_default;
+    port "Lean.Firefox.instToJsonFrameTable.toJson" = crate::derived::lean_firefox_inst_to_json_frame_table_to_json {
+        fn l_Lean_Firefox_instToJsonFrameTable_toJson(x0: lean_types::lean::util::profiler::FrameTable) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Firefox_instToJsonFrameTable = crate::derived::lean_firefox_inst_to_json_frame_table;
+    port "Lean.Firefox.instFromJsonFuncTable.fromJson" = crate::derived::lean_firefox_inst_from_json_func_table_from_json {
+        fn l_Lean_Firefox_instFromJsonFuncTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::FuncTable>;
+    }
+    global l_Lean_Firefox_instFromJsonFuncTable = crate::derived::lean_firefox_inst_from_json_func_table;
+    port "Lean.Firefox.instToJsonFuncTable.toJson" = crate::derived::lean_firefox_inst_to_json_func_table_to_json {
+        fn l_Lean_Firefox_instToJsonFuncTable_toJson(x0: lean_types::lean::util::profiler::FuncTable) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Firefox_instToJsonFuncTable = crate::derived::lean_firefox_inst_to_json_func_table;
+    port "Lean.Firefox.instFromJsonRawMarkerTable.fromJson" = crate::derived::lean_firefox_inst_from_json_raw_marker_table_from_json {
+        fn l_Lean_Firefox_instFromJsonRawMarkerTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::RawMarkerTable>;
+    }
+    global l_Lean_Firefox_instFromJsonRawMarkerTable = crate::derived::lean_firefox_inst_from_json_raw_marker_table;
+    port "Lean.Firefox.instToJsonRawMarkerTable.toJson" = crate::derived::lean_firefox_inst_to_json_raw_marker_table_to_json {
+        fn l_Lean_Firefox_instToJsonRawMarkerTable_toJson(x0: lean_types::lean::util::profiler::RawMarkerTable) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Firefox_instToJsonRawMarkerTable = crate::derived::lean_firefox_inst_to_json_raw_marker_table;
+    port "Lean.Firefox.instFromJsonResourceTable.fromJson" = crate::derived::lean_firefox_inst_from_json_resource_table_from_json {
+        fn l_Lean_Firefox_instFromJsonResourceTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::ResourceTable>;
+    }
+    global l_Lean_Firefox_instFromJsonResourceTable = crate::derived::lean_firefox_inst_from_json_resource_table;
+    port "Lean.Firefox.instToJsonResourceTable.toJson" = crate::derived::lean_firefox_inst_to_json_resource_table_to_json {
+        fn l_Lean_Firefox_instToJsonResourceTable_toJson(x0: lean_types::lean::util::profiler::ResourceTable) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Firefox_instToJsonResourceTable = crate::derived::lean_firefox_inst_to_json_resource_table;
+    port "Lean.Firefox.instFromJsonSampleUnits.fromJson" = crate::derived::lean_firefox_inst_from_json_sample_units_from_json {
+        fn l_Lean_Firefox_instFromJsonSampleUnits_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::SampleUnits>;
+    }
+    global l_Lean_Firefox_instFromJsonSampleUnits = crate::derived::lean_firefox_inst_from_json_sample_units;
+    port "Lean.Firefox.instToJsonSampleUnits.toJson" = crate::derived::lean_firefox_inst_to_json_sample_units_to_json {
+        fn l_Lean_Firefox_instToJsonSampleUnits_toJson(x0: &lean_types::lean::util::profiler::SampleUnits) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Firefox_instToJsonSampleUnits_toJson___boxed;
+    }
+    global l_Lean_Firefox_instToJsonSampleUnits = crate::derived::lean_firefox_inst_to_json_sample_units;
+    port "Lean.Firefox.instFromJsonStackTable.fromJson" = crate::derived::lean_firefox_inst_from_json_stack_table_from_json {
+        fn l_Lean_Firefox_instFromJsonStackTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::StackTable>;
+    }
+    global l_Lean_Firefox_instFromJsonStackTable = crate::derived::lean_firefox_inst_from_json_stack_table;
+    port "Lean.Firefox.instToJsonStackTable.toJson" = crate::derived::lean_firefox_inst_to_json_stack_table_to_json {
+        fn l_Lean_Firefox_instToJsonStackTable_toJson(x0: lean_types::lean::util::profiler::StackTable) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Firefox_instToJsonStackTable = crate::derived::lean_firefox_inst_to_json_stack_table;
     port "Lean.Firefox.Thread.new" = crate::util::profiler::thread_new {
         fn l_Lean_Firefox_Thread_new(x0: lean_obj::LString) -> lean_types::lean::util::profiler::Thread;
     }
@@ -11442,49 +11201,6 @@ lean_obj::export! {
     }
     port "Lean.Firefox.Profile.collide" = crate::util::profiler::profile_collide {
         fn l_Lean_Firefox_Profile_collide(x0: lean_obj::LArray<lean_types::lean::util::profiler::Profile>) -> lean_types::Option<lean_types::lean::util::profiler::Profile>;
-    }
-    port "Lean.Firefox.instFromJsonCategory.fromJson" = crate::derived::lean_firefox_inst_from_json_category_from_json {
-        fn l_Lean_Firefox_instFromJsonCategory_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::Category>;
-    }
-    port "Lean.Firefox.instToJsonCategory.toJson" = crate::derived::lean_firefox_inst_to_json_category_to_json {
-        fn l_Lean_Firefox_instToJsonCategory_toJson(x0: lean_types::lean::util::profiler::Category) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Firefox.instFromJsonFrameTable.fromJson" = crate::derived::lean_firefox_inst_from_json_frame_table_from_json {
-        fn l_Lean_Firefox_instFromJsonFrameTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::FrameTable>;
-    }
-    port "Lean.Firefox.instToJsonFrameTable.toJson" = crate::derived::lean_firefox_inst_to_json_frame_table_to_json {
-        fn l_Lean_Firefox_instToJsonFrameTable_toJson(x0: lean_types::lean::util::profiler::FrameTable) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Firefox.instFromJsonFuncTable.fromJson" = crate::derived::lean_firefox_inst_from_json_func_table_from_json {
-        fn l_Lean_Firefox_instFromJsonFuncTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::FuncTable>;
-    }
-    port "Lean.Firefox.instToJsonFuncTable.toJson" = crate::derived::lean_firefox_inst_to_json_func_table_to_json {
-        fn l_Lean_Firefox_instToJsonFuncTable_toJson(x0: lean_types::lean::util::profiler::FuncTable) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Firefox.instFromJsonRawMarkerTable.fromJson" = crate::derived::lean_firefox_inst_from_json_raw_marker_table_from_json {
-        fn l_Lean_Firefox_instFromJsonRawMarkerTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::RawMarkerTable>;
-    }
-    port "Lean.Firefox.instToJsonRawMarkerTable.toJson" = crate::derived::lean_firefox_inst_to_json_raw_marker_table_to_json {
-        fn l_Lean_Firefox_instToJsonRawMarkerTable_toJson(x0: lean_types::lean::util::profiler::RawMarkerTable) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Firefox.instFromJsonResourceTable.fromJson" = crate::derived::lean_firefox_inst_from_json_resource_table_from_json {
-        fn l_Lean_Firefox_instFromJsonResourceTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::ResourceTable>;
-    }
-    port "Lean.Firefox.instToJsonResourceTable.toJson" = crate::derived::lean_firefox_inst_to_json_resource_table_to_json {
-        fn l_Lean_Firefox_instToJsonResourceTable_toJson(x0: lean_types::lean::util::profiler::ResourceTable) -> lean_types::lean::data::json::basic::Json;
-    }
-    port "Lean.Firefox.instFromJsonSampleUnits.fromJson" = crate::derived::lean_firefox_inst_from_json_sample_units_from_json {
-        fn l_Lean_Firefox_instFromJsonSampleUnits_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::SampleUnits>;
-    }
-    port "Lean.Firefox.instToJsonSampleUnits.toJson" = crate::derived::lean_firefox_inst_to_json_sample_units_to_json {
-        fn l_Lean_Firefox_instToJsonSampleUnits_toJson(x0: &lean_types::lean::util::profiler::SampleUnits) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_Firefox_instToJsonSampleUnits_toJson___boxed;
-    }
-    port "Lean.Firefox.instFromJsonStackTable.fromJson" = crate::derived::lean_firefox_inst_from_json_stack_table_from_json {
-        fn l_Lean_Firefox_instFromJsonStackTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::StackTable>;
-    }
-    port "Lean.Firefox.instToJsonStackTable.toJson" = crate::derived::lean_firefox_inst_to_json_stack_table_to_json {
-        fn l_Lean_Firefox_instToJsonStackTable_toJson(x0: lean_types::lean::util::profiler::StackTable) -> lean_types::lean::data::json::basic::Json;
     }
 }
 
@@ -12020,8 +11736,12 @@ lean_obj::export! {
         lean_is_trace_class_enabled(O, O) -> u8; // _private.Lean.Util.Trace.0.Lean.isTracingEnabledForExport def (Object, TObject, Void) : UInt8
     ];
     aliases [l_Lean_bombEmoji, l_Lean_checkEmoji, l_Lean_crossEmoji];
-    globals [l_Lean_inheritedTraceOptions, l_Lean_instInhabitedTraceElem, l_Lean_instInhabitedTraceElem_default, l_Lean_instInhabitedTraceState, l_Lean_instInhabitedTraceState_default, l_Lean_trace_profiler, l_Lean_trace_profiler_output, l_Lean_trace_profiler_output_pp, l_Lean_trace_profiler_serve, l_Lean_trace_profiler_threshold, l_Lean_trace_profiler_useHeartbeats, l_Lean_MonadTrace_getInheritedTraceOptions___autoParam, l_Lean_registerTraceClass___auto__1];
+    globals [l_Lean_inheritedTraceOptions, l_Lean_trace_profiler, l_Lean_trace_profiler_output, l_Lean_trace_profiler_output_pp, l_Lean_trace_profiler_serve, l_Lean_trace_profiler_threshold, l_Lean_trace_profiler_useHeartbeats, l_Lean_MonadTrace_getInheritedTraceOptions___autoParam, l_Lean_registerTraceClass___auto__1];
     scalar_globals [];
+    global l_Lean_instInhabitedTraceElem = crate::derived::lean_inst_inhabited_trace_elem;
+    global l_Lean_instInhabitedTraceElem_default = crate::derived::lean_inst_inhabited_trace_elem_default;
+    global l_Lean_instInhabitedTraceState = crate::derived::lean_inst_inhabited_trace_state;
+    global l_Lean_instInhabitedTraceState_default = crate::derived::lean_inst_inhabited_trace_state_default;
     port "Lean.checkTraceOption" = crate::util::trace::check_trace_option {
         fn l_Lean_checkTraceOption(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_checkTraceOption___boxed;
@@ -12115,6 +11835,231 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_data_persistenthashmap_pending;
+    port "Lean.PersistentHashMap.mul2Shift" = crate::data::persistent_hash_map::mul2_shift {
+        fn l_Lean_PersistentHashMap_mul2Shift(x0: usize, x1: usize) -> usize;
+        boxed l_Lean_PersistentHashMap_mul2Shift___boxed;
+    }
+    port "Lean.PersistentHashMap.div2Shift" = crate::data::persistent_hash_map::div2_shift {
+        fn l_Lean_PersistentHashMap_div2Shift(x0: usize, x1: usize) -> usize;
+        boxed l_Lean_PersistentHashMap_div2Shift___boxed;
+    }
+    port "Lean.PersistentHashMap.mod2Shift" = crate::data::persistent_hash_map::mod2_shift {
+        fn l_Lean_PersistentHashMap_mod2Shift(x0: usize, x1: usize) -> usize;
+        boxed l_Lean_PersistentHashMap_mod2Shift___boxed;
+    }
+    port "Lean.PersistentHashMap.mkEmptyEntriesArray" = crate::data::persistent_hash_map::mk_empty_entries_array {
+        fn l_Lean_PersistentHashMap_mkEmptyEntriesArray(x0: _ O, x1: _ O) -> lean_obj::LArray<lean_types::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>;
+        red_arg l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg(void) boxed l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.mkEmptyEntries" = crate::data::persistent_hash_map::mk_empty_entries {
+        fn l_Lean_PersistentHashMap_mkEmptyEntries(x0: _ O, x1: _ O) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_PersistentHashMap_mkEmptyEntries___redArg(void) boxed l_Lean_PersistentHashMap_mkEmptyEntries___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.empty" = crate::data::persistent_hash_map::empty {
+        fn l_Lean_PersistentHashMap_empty(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_PersistentHashMap_empty___boxed;
+        red_arg l_Lean_PersistentHashMap_empty___redArg(void) boxed l_Lean_PersistentHashMap_empty___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.Node.isEmpty" = crate::data::persistent_hash_map::node_is_empty {
+        fn l_Lean_PersistentHashMap_Node_isEmpty(x0: _ O, x1: _ O, x2: &lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>) -> bool;
+        boxed l_Lean_PersistentHashMap_Node_isEmpty___boxed;
+        red_arg l_Lean_PersistentHashMap_Node_isEmpty___redArg(x2 borrowed) boxed l_Lean_PersistentHashMap_Node_isEmpty___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.isEmpty" = crate::data::persistent_hash_map::is_empty {
+        fn l_Lean_PersistentHashMap_isEmpty(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>) -> bool;
+        boxed l_Lean_PersistentHashMap_isEmpty___boxed;
+        red_arg l_Lean_PersistentHashMap_isEmpty___redArg(x4 borrowed) boxed l_Lean_PersistentHashMap_isEmpty___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.mkCollisionNode" = crate::data::persistent_hash_map::mk_collision_node {
+        fn l_Lean_PersistentHashMap_mkCollisionNode(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_PersistentHashMap_mkCollisionNode___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.PersistentHashMap.getCollisionNodeSize" = crate::data::persistent_hash_map::get_collision_node_size {
+        fn l_Lean_PersistentHashMap_getCollisionNodeSize(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_obj::Nat;
+        boxed l_Lean_PersistentHashMap_getCollisionNodeSize___boxed;
+        red_arg l_Lean_PersistentHashMap_getCollisionNodeSize___redArg(x2 borrowed) boxed l_Lean_PersistentHashMap_getCollisionNodeSize___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.insertAtCollisionNodeAux" = crate::data::persistent_hash_map::insert_at_collision_node_aux {
+        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Nat, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentHashMap_insertAtCollisionNodeAux___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.PersistentHashMap.insertAtCollisionNode" = crate::data::persistent_hash_map::insert_at_collision_node {
+        fn l_Lean_PersistentHashMap_insertAtCollisionNode(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentHashMap_insertAtCollisionNode___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.PersistentHashMap.isUnaryEntries" = crate::data::persistent_hash_map::is_unary_entries {
+        fn l_Lean_PersistentHashMap_isUnaryEntries(x0: _ O, x1: _ O, x2: &lean_obj::LArray<lean_types::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>, x3: lean_obj::Nat, x4: lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_PersistentHashMap_isUnaryEntries___boxed;
+        red_arg l_Lean_PersistentHashMap_isUnaryEntries___redArg(x2 borrowed, x3, x4) boxed l_Lean_PersistentHashMap_isUnaryEntries___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.isUnaryNode" = crate::data::persistent_hash_map::is_unary_node {
+        fn l_Lean_PersistentHashMap_isUnaryNode(x0: _ O, x1: _ O, x2: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_PersistentHashMap_isUnaryNode___redArg(x2);
+    }
+    port "Lean.PersistentHashMap.insertAux" = crate::data::persistent_hash_map::insert_aux {
+        fn l_Lean_PersistentHashMap_insertAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x5: usize, x6: usize, x7: lean_obj::Obj, x8: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_PersistentHashMap_insertAux___boxed;
+        red_arg l_Lean_PersistentHashMap_insertAux___redArg(x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_PersistentHashMap_insertAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.insert" = crate::data::persistent_hash_map::insert {
+        fn l_Lean_PersistentHashMap_insert(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_PersistentHashMap_insert___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.PersistentHashMap.eraseAux" = crate::data::persistent_hash_map::erase_aux {
+        fn l_Lean_PersistentHashMap_eraseAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_PersistentHashMap_eraseAux___boxed;
+        red_arg l_Lean_PersistentHashMap_eraseAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_eraseAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.erase" = crate::data::persistent_hash_map::erase {
+        fn l_Lean_PersistentHashMap_erase(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_PersistentHashMap_erase___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.PersistentHashMap.alterAux" = crate::data::persistent_hash_map::alter_aux {
+        fn l_Lean_PersistentHashMap_alterAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x6: usize, x7: usize, x8: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_PersistentHashMap_alterAux___boxed;
+        red_arg l_Lean_PersistentHashMap_alterAux___redArg(x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_PersistentHashMap_alterAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.alter" = crate::data::persistent_hash_map::alter {
+        fn l_Lean_PersistentHashMap_alter(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_PersistentHashMap_alter___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.PersistentHashMap.findAtAux" = crate::data::persistent_hash_map::find_at_aux {
+        fn l_Lean_PersistentHashMap_findAtAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::Obj>, x5: _ O, x6: lean_obj::Nat, x7: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_PersistentHashMap_findAtAux___boxed;
+        red_arg l_Lean_PersistentHashMap_findAtAux___redArg(x2, x3 borrowed, x4 borrowed, x6, x7) boxed l_Lean_PersistentHashMap_findAtAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findAux" = crate::data::persistent_hash_map::find_aux {
+        fn l_Lean_PersistentHashMap_findAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_PersistentHashMap_findAux___boxed;
+        red_arg l_Lean_PersistentHashMap_findAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_findAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.find?" = crate::data::persistent_hash_map::find_q {
+        fn l_Lean_PersistentHashMap_find_x3f(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_PersistentHashMap_find_x3f___boxed;
+        red_arg l_Lean_PersistentHashMap_find_x3f___redArg(x2, x3, x4 borrowed, x5) boxed l_Lean_PersistentHashMap_find_x3f___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findD" = crate::data::persistent_hash_map::find_d {
+        fn l_Lean_PersistentHashMap_findD(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findD___boxed;
+        red_arg l_Lean_PersistentHashMap_findD___redArg(x2, x3, x4 borrowed, x5, x6 borrowed) boxed l_Lean_PersistentHashMap_findD___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.find!" = crate::data::persistent_hash_map::find_bang {
+        fn l_Lean_PersistentHashMap_find_x21(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_find_x21___boxed;
+        red_arg l_Lean_PersistentHashMap_find_x21___redArg(x2, x3, x4 borrowed, x5 borrowed, x6) boxed l_Lean_PersistentHashMap_find_x21___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findEntryAtAux" = crate::data::persistent_hash_map::find_entry_at_aux {
+        fn l_Lean_PersistentHashMap_findEntryAtAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::Obj>, x5: _ O, x6: lean_obj::Nat, x7: lean_obj::Obj) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_PersistentHashMap_findEntryAtAux___boxed;
+        red_arg l_Lean_PersistentHashMap_findEntryAtAux___redArg(x2, x3 borrowed, x4 borrowed, x6, x7) boxed l_Lean_PersistentHashMap_findEntryAtAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findEntryAux" = crate::data::persistent_hash_map::find_entry_aux {
+        fn l_Lean_PersistentHashMap_findEntryAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_PersistentHashMap_findEntryAux___boxed;
+        red_arg l_Lean_PersistentHashMap_findEntryAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_findEntryAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findEntry?" = crate::data::persistent_hash_map::find_entry_q {
+        fn l_Lean_PersistentHashMap_findEntry_x3f(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_PersistentHashMap_findEntry_x3f___boxed;
+        red_arg l_Lean_PersistentHashMap_findEntry_x3f___redArg(x2, x3, x4 borrowed, x5) boxed l_Lean_PersistentHashMap_findEntry_x3f___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findKeyDAtAux" = crate::data::persistent_hash_map::find_key_d_at_aux {
+        fn l_Lean_PersistentHashMap_findKeyDAtAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::Obj>, x5: _ O, x6: lean_obj::Nat, x7: lean_obj::Obj, x8: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findKeyDAtAux___boxed;
+        red_arg l_Lean_PersistentHashMap_findKeyDAtAux___redArg(x2, x3 borrowed, x6, x7, x8 borrowed) boxed l_Lean_PersistentHashMap_findKeyDAtAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findKeyDAux" = crate::data::persistent_hash_map::find_key_d_aux {
+        fn l_Lean_PersistentHashMap_findKeyDAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj, x6: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findKeyDAux___boxed;
+        red_arg l_Lean_PersistentHashMap_findKeyDAux___redArg(x2, x3, x4, x5, x6 borrowed) boxed l_Lean_PersistentHashMap_findKeyDAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findKeyD" = crate::data::persistent_hash_map::find_key_d {
+        fn l_Lean_PersistentHashMap_findKeyD(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findKeyD___boxed;
+        red_arg l_Lean_PersistentHashMap_findKeyD___redArg(x2, x3, x4, x5, x6 borrowed) boxed l_Lean_PersistentHashMap_findKeyD___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.containsAtAux" = crate::data::persistent_hash_map::contains_at_aux {
+        fn l_Lean_PersistentHashMap_containsAtAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::Obj>, x5: _ O, x6: lean_obj::Nat, x7: lean_obj::Obj) -> bool;
+        boxed l_Lean_PersistentHashMap_containsAtAux___boxed;
+        red_arg l_Lean_PersistentHashMap_containsAtAux___redArg(x2, x3 borrowed, x6, x7) boxed l_Lean_PersistentHashMap_containsAtAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.containsAux" = crate::data::persistent_hash_map::contains_aux {
+        fn l_Lean_PersistentHashMap_containsAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x4: usize, x5: lean_obj::Obj) -> bool;
+        boxed l_Lean_PersistentHashMap_containsAux___boxed;
+        red_arg l_Lean_PersistentHashMap_containsAux___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_containsAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.contains" = crate::data::persistent_hash_map::contains {
+        fn l_Lean_PersistentHashMap_contains(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> bool;
+        boxed l_Lean_PersistentHashMap_contains___boxed;
+        red_arg l_Lean_PersistentHashMap_contains___redArg(x2, x3, x4, x5) boxed l_Lean_PersistentHashMap_contains___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.foldl" = crate::data::persistent_hash_map::foldl {
+        fn l_Lean_PersistentHashMap_foldl(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::BEq<lean_obj::Obj>, x4: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_foldl___boxed;
+        red_arg l_Lean_PersistentHashMap_foldl___redArg(x5, x6, x7);
+    }
+    port "Lean.PersistentHashMap.toList" = crate::data::persistent_hash_map::to_list {
+        fn l_Lean_PersistentHashMap_toList(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_types::List<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_PersistentHashMap_toList___boxed;
+        red_arg l_Lean_PersistentHashMap_toList___redArg(x4);
+    }
+    port "Lean.PersistentHashMap.toArray" = crate::data::persistent_hash_map::to_array {
+        fn l_Lean_PersistentHashMap_toArray(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_PersistentHashMap_toArray___boxed;
+        red_arg l_Lean_PersistentHashMap_toArray___redArg(x4);
+    }
+    port "Lean.PersistentHashMap.foldlMAux" = crate::data::persistent_hash_map::foldl_m_aux {
+        fn l_Lean_PersistentHashMap_foldlMAux(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: _ O, x5: lean_obj::Obj, x6: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentHashMap_foldlMAux___redArg(x1, x5, x6, x7);
+    }
+    port "Lean.PersistentHashMap.foldlM" = crate::data::persistent_hash_map::foldl_m {
+        fn l_Lean_PersistentHashMap_foldlM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: _ O, x5: &lean_types::init::prelude::BEq<lean_obj::Obj>, x6: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x7: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_foldlM___boxed;
+        red_arg l_Lean_PersistentHashMap_foldlM___redArg(x1, x7, x8, x9);
+    }
+    port "Lean.PersistentHashMap.forM" = crate::data::persistent_hash_map::for_m {
+        fn l_Lean_PersistentHashMap_forM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: &lean_types::init::prelude::BEq<lean_obj::Obj>, x5: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x6: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_forM___boxed;
+        red_arg l_Lean_PersistentHashMap_forM___redArg(x1, x6, x7);
+    }
+    port "Lean.PersistentHashMap.collectStats" = crate::data::persistent_hash_map::collect_stats {
+        fn l_Lean_PersistentHashMap_collectStats(x0: _ O, x1: _ O, x2: &lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::lean::data::persistent_hash_map::Stats, x4: lean_obj::Nat) -> lean_types::lean::data::persistent_hash_map::Stats;
+        boxed l_Lean_PersistentHashMap_collectStats___boxed;
+        red_arg l_Lean_PersistentHashMap_collectStats___redArg(x2 borrowed, x3, x4) boxed l_Lean_PersistentHashMap_collectStats___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.stats" = crate::data::persistent_hash_map::stats {
+        fn l_Lean_PersistentHashMap_stats(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::data::persistent_hash_map::Stats;
+        boxed l_Lean_PersistentHashMap_stats___boxed;
+        red_arg l_Lean_PersistentHashMap_stats___redArg(x4 borrowed) boxed l_Lean_PersistentHashMap_stats___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.Stats.toString" = crate::data::persistent_hash_map::stats_to_string {
+        fn l_Lean_PersistentHashMap_Stats_toString(x0: lean_types::lean::data::persistent_hash_map::Stats) -> lean_obj::LString;
+    }
+    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlNewEntriesUnsafe" = crate::data::persistent_hash_map::foldl_new_entries_unsafe {
+        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_foldlNewEntriesUnsafe(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::BEq<lean_obj::Obj>, x4: lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x7: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x8: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_foldlNewEntriesUnsafe___redArg(x3, x4, x5, x6, x7, x8);
+    }
+    port "Lean.PersistentHashMap.map" = crate::data::persistent_hash_map::map {
+        fn l_Lean_PersistentHashMap_map(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::BEq<lean_obj::Obj>, x4: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_PersistentHashMap_map___boxed;
+        red_arg l_Lean_PersistentHashMap_map___redArg(x5, x6);
+    }
+    port "Lean.PersistentHashMap.forIn" = crate::data::persistent_hash_map::for_in {
+        fn l_Lean_PersistentHashMap_forIn(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: &lean_types::init::prelude::BEq<lean_obj::Obj>, x5: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x6: lean_types::init::prelude::Monad<lean_obj::Obj>, x7: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_forIn___boxed;
+        red_arg l_Lean_PersistentHashMap_forIn___redArg(x6, x7 borrowed, x8, x9) boxed l_Lean_PersistentHashMap_forIn___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_docstring_types_pending;
+    global l_Lean_Doc_instBEqMathMode = crate::derived::lean_doc_inst_beq_math_mode;
+    global l_Lean_Doc_instHashableMathMode = crate::derived::lean_doc_inst_hashable_math_mode;
+    global l_Lean_Doc_instReprMathMode = crate::derived::lean_doc_inst_repr_math_mode;
+}
+
+lean_obj::export! {
     pending lean_expr_pending;
     port "Lean.Expr.bvar._override" = crate::vocab::expr::bvar_override {
         fn l_Lean_Expr_bvar___override(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
@@ -12177,5 +12122,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean, lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_metavarcontext, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
+    entry_points [lean, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_types, lean_expr, lean_importingflag, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
 }

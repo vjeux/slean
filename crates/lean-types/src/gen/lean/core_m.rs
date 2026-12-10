@@ -1664,13 +1664,33 @@ impl RecordedDepsApi for RecordedDeps {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::core_m::Cache as crate::lean::core_m::CacheApi>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>>>::null(); 32]))), <crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>>>::null(); 32])))))]
+    #[lean(name = "Lean.Core.Cache", rust = crate::lean::core_m::Cache, structure)]
+    #[lean(field = "instLevelType", get = inst_level_type, ty = crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>)]
+    #[lean(field = "instLevelValue", get = inst_level_value, ty = crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>>)]
     pub struct Cache;
     pub struct Context;
     pub struct Cold;
     pub struct SavedState;
     pub struct State;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::core_m::DeclNameGenerator as crate::lean::core_m::DeclNameGeneratorApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(1), <crate::List<lean_obj::Nat> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.DeclNameGenerator", rust = crate::lean::core_m::DeclNameGenerator, structure)]
+    #[lean(field = "namePrefix", get = name_prefix, ty = crate::init::prelude::Name)]
+    #[lean(field = "idx", get = idx, ty = lean_obj::Nat)]
+    #[lean(field = "parentIdxs", get = parent_idxs, ty = crate::List<lean_obj::Nat>)]
     pub struct DeclNameGenerator;
     pub struct MonadDeclNameGenerator<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct MonadRuntimeException<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::core_m::RecordedDeps as crate::lean::core_m::RecordedDepsApi>::mk(lean_obj::LArray::from_vec(vec![]), <crate::lean::data::options::Options as crate::lean::data::options::OptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), false), lean_obj::LArray::from_vec(vec![]), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.RecordedDeps", rust = crate::lean::core_m::RecordedDeps, structure)]
+    #[lean(field = "options", get = options, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "base", get = base, ty = crate::lean::data::options::Options)]
+    #[lean(field = "extGens", get = ext_gens, ty = lean_obj::LArray<crate::Prod<lean_obj::Nat, lean_obj::Nat>>)]
+    #[lean(field = "baseTrackedGen", get = base_tracked_gen, ty = lean_obj::Nat)]
+    #[lean(field = "baseChangeLogPos", get = base_change_log_pos, ty = lean_obj::Nat)]
+    #[lean(field = "baseConstGen", get = base_const_gen, ty = lean_obj::Nat)]
     pub struct RecordedDeps;
 }

@@ -597,8 +597,29 @@ impl SimpleGroundValueApi for SimpleGroundValue {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArgApi>::tagged(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Compiler.LCNF.SimpleGroundArg", rust = crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, inductive)]
+    #[lean(ctor = "tagged", variant = Tagged, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArgApi>::tagged(val), fields(val: lean_obj::Nat = "val"))]
+    #[lean(ctor = "reference", variant = Reference, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArgApi>::reference(n), fields(n: crate::init::prelude::Name = "n"))]
+    #[lean(ctor = "rawReference", variant = RawReference, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArgApi>::raw_reference(s), fields(s: lean_obj::LString = "s"))]
     pub struct SimpleGroundArg;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExprApi>::ctor(lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg>>::new(), <lean_obj::LArray<crate::Boxed<u64>>>::new(), <lean_obj::LArray<crate::Boxed<u8>>>::new()))]
+    #[lean(name = "Lean.Compiler.LCNF.SimpleGroundExpr", rust = crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, inductive)]
+    #[lean(ctor = "ctor", variant = Ctor, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExprApi>::ctor(cidx, obj_args, usize_args, scalar_args), fields(cidx: lean_obj::Nat = "cidx", obj_args: lean_obj::LArray<crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg> = "objArgs", usize_args: lean_obj::LArray<crate::Boxed<u64>> = "usizeArgs", scalar_args: lean_obj::LArray<crate::Boxed<u8>> = "scalarArgs"))]
+    #[lean(ctor = "string", variant = String, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExprApi>::string(data), fields(data: lean_obj::LString = "data"))]
+    #[lean(ctor = "pap", variant = Pap, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExprApi>::pap(func, args), fields(func: crate::init::prelude::Name = "func", args: lean_obj::LArray<crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg> = "args"))]
+    #[lean(ctor = "nameMkStr", variant = NameMkStr, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExprApi>::name_mk_str(args), fields(args: lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::Boxed<u64>>> = "args"))]
+    #[lean(ctor = "reference", variant = Reference, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExprApi>::reference(n), fields(n: crate::init::prelude::Name = "n"))]
+    #[lean(ctor = "array", variant = Array, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExprApi>::array(elems), fields(elems: lean_obj::LArray<crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg> = "elems"))]
+    #[lean(ctor = "byteArray", variant = ByteArray, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExprApi>::byte_array(data), fields(data: lean_obj::LArray<crate::Boxed<u8>> = "data"))]
     pub struct SimpleGroundExpr;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32]))), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Compiler.LCNF.SimpleGroundExtState", rust = crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState, structure)]
+    #[lean(field = "constNames", get = const_names, ty = lean_obj::Obj)]
+    #[lean(field = "revNames", get = rev_names, ty = crate::List<crate::init::prelude::Name>)]
     pub struct SimpleGroundExtState;
     pub struct DetectState;
     pub struct SimpleGroundValue;

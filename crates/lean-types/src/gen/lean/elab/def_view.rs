@@ -211,7 +211,8 @@ impl BodyProcessedSnapshotApi for BodyProcessedSnapshot {
 
 /// `Lean.Elab.DefKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::elab::def_view::DefKind::Def)]
 #[lean(name = "Lean.Elab.DefKind", rust = crate::lean::elab::def_view::DefKind, enumeration)]
 pub enum DefKind {
     /// `Lean.Elab.DefKind.def`
@@ -1521,7 +1522,30 @@ impl HeaderProcessedSnapshotApi for HeaderProcessedSnapshot {
 pub mod kinds {
     pub struct BodyProcessedSnapshot;
     pub struct DefParsed;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::def_view::DefView as crate::lean::elab::def_view::DefViewApi>::mk(<crate::lean::elab::def_view::DefKind as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::decl_modifiers::Modifiers as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::language::basic::SnapshotBundle<crate::Option<crate::lean::elab::def_view::HeaderProcessedSnapshot>>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LArray<crate::init::prelude::Syntax>> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.DefView", rust = crate::lean::elab::def_view::DefView, structure)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::elab::def_view::DefKind)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "headerRef", get = header_ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "modifiers", get = modifiers, ty = crate::lean::elab::decl_modifiers::Modifiers)]
+    #[lean(field = "declId", get = decl_id, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "binders", get = binders, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "type?", get = type_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "value", get = value, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "docString?", get = doc_string_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
+    #[lean(field = "headerSnap?", get = header_snap_q, ty = crate::Option<crate::lean::language::basic::SnapshotBundle<crate::Option<crate::lean::elab::def_view::HeaderProcessedSnapshot>>>)]
+    #[lean(field = "deriving?", get = deriving_q, ty = crate::Option<lean_obj::LArray<crate::init::prelude::Syntax>>)]
     pub struct DefView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::def_view::DefViewElabHeaderData as crate::lean::elab::def_view::DefViewElabHeaderDataApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <lean_obj::LArray<crate::init::prelude::Syntax>>::new(), lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Elab.DefViewElabHeaderData", rust = crate::lean::elab::def_view::DefViewElabHeaderData, structure)]
+    #[lean(field = "shortDeclName", get = short_decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelNames", get = level_names, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "binderIds", get = binder_ids, ty = lean_obj::LArray<crate::init::prelude::Syntax>)]
+    #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
     pub struct DefViewElabHeaderData;
     pub struct DefsParsedSnapshot;
     pub struct HeaderProcessedSnapshot;

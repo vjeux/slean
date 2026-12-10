@@ -71,7 +71,8 @@ impl NamePartApi for NamePart {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::name_trie::NamePart as crate::lean::data::name_trie::NamePartApi>::str(lean_obj::LString::new("")))]
     #[lean(name = "Lean.NamePart", rust = crate::lean::data::name_trie::NamePart, inductive)]
     #[lean(ctor = "str", variant = Str, mk = <crate::lean::data::name_trie::NamePart as crate::lean::data::name_trie::NamePartApi>::str(s), fields(s: lean_obj::LString = "s"))]
     #[lean(ctor = "num", variant = Num, mk = <crate::lean::data::name_trie::NamePart as crate::lean::data::name_trie::NamePartApi>::num(n), fields(n: lean_obj::Nat = "n"))]

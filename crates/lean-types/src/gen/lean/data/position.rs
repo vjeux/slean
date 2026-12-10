@@ -227,9 +227,17 @@ impl PositionApi for Position {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::position::FileMap as crate::lean::data::position::FileMapApi>::mk(lean_obj::LString::new(""), <lean_obj::LArray<crate::init::prelude::PosRaw>>::new()))]
+    #[lean(name = "Lean.FileMap", rust = crate::lean::data::position::FileMap, structure)]
+    #[lean(field = "source", get = source, ty = lean_obj::LString)]
+    #[lean(field = "positions", get = positions, ty = lean_obj::LArray<crate::init::prelude::PosRaw>)]
     pub struct FileMap;
     pub struct MonadFileMap<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Repr)]
+    #[derive(
+        lean_derive::ToJson, lean_derive::FromJson, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::data::position::Position as crate::lean::data::position::PositionApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Position", rust = crate::lean::data::position::Position, structure)]
     #[lean(field = "line", get = line, ty = lean_obj::Nat)]
     #[lean(field = "column", get = column, ty = lean_obj::Nat)]

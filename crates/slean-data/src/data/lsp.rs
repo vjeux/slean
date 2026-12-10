@@ -1691,19 +1691,15 @@ pub fn inst_from_json_text_edit_batch() -> lean_obj::Obj {
 }
 /// `Lean.Lsp.instToJsonDocumentSelector`: `⟨@toJson (Array DocumentFilter) _⟩`.
 pub fn inst_to_json_document_selector() -> lean_obj::Obj {
-    let inst = lean_calls::lean::data::lsp::basic::INST_TO_JSON_DOCUMENT_FILTER
-        .get()
-        .clone()
-        .into_obj();
+    // The derived instance (lean-derive), built directly: its global is a port of this module
+    // too, which may be stored after this one.
+    let inst = crate::derived::lean_lsp_inst_to_json_document_filter().into_obj();
     let inst = lean_obj::Shared::new(inst);
     closure1(move |a| array_to_json(inst.get(), a))
 }
 /// `Lean.Lsp.instFromJsonDocumentSelector`: `⟨@fromJson? (Array DocumentFilter) _⟩`.
 pub fn inst_from_json_document_selector() -> lean_obj::Obj {
-    let inst = lean_calls::lean::data::lsp::basic::INST_FROM_JSON_DOCUMENT_FILTER
-        .get()
-        .clone()
-        .into_obj();
+    let inst = crate::derived::lean_lsp_inst_from_json_document_filter().into_obj();
     let inst = lean_obj::Shared::new(inst);
     closure1(move |j| array_from_json(inst.get(), j))
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9626cf83ba8f27ae
+//! ports.txt fingerprint: 66f0726acbcf9872
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -464,9 +464,13 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_delabLazyBinop(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLazyBinop def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_delabLazyBinop___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLazyBinop (boxed)
     ];
-    aliases [l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind, l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind_default];
-    globals [l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg, l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg_default];
+    aliases [];
+    globals [];
     scalar_globals [];
+    global l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg = crate::derived::lean_pretty_printer_delaborator_inst_inhabited_app_implicit_arg;
+    global l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg_default = crate::derived::lean_pretty_printer_delaborator_inst_inhabited_app_implicit_arg_default;
+    global l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind = crate::derived::lean_pretty_printer_delaborator_inst_inhabited_param_kind;
+    global l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind_default = crate::derived::lean_pretty_printer_delaborator_inst_inhabited_param_kind_default;
     port "Lean.PrettyPrinter.Delaborator.delabBVar" = crate::delab_builtins::entries::delab_bvar {
         fn l_Lean_PrettyPrinter_Delaborator_delabBVar(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_delabBVar___boxed;
@@ -1114,8 +1118,10 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_SubExpr_withType___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withType._redArg def (Object, TObject, TObject, TObject, TObject) : TObject
     ];
     aliases [];
-    globals [l_Lean_PrettyPrinter_Delaborator_SubExpr_instInhabitedHoleIterator, l_Lean_PrettyPrinter_Delaborator_SubExpr_instInhabitedHoleIterator_default];
+    globals [];
     scalar_globals [];
+    global l_Lean_PrettyPrinter_Delaborator_SubExpr_instInhabitedHoleIterator = crate::derived::lean_pretty_printer_delaborator_sub_expr_inst_inhabited_hole_iterator;
+    global l_Lean_PrettyPrinter_Delaborator_SubExpr_instInhabitedHoleIterator_default = crate::derived::lean_pretty_printer_delaborator_sub_expr_inst_inhabited_hole_iterator_default;
     port "Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.next" = crate::delab_basic::entries::hole_iterator_next {
         fn l_Lean_PrettyPrinter_Delaborator_SubExpr_HoleIterator_next(x0: lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator) -> lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator;
     }
@@ -1169,8 +1175,10 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_isSimpleHOFun___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.isSimpleHOFun (boxed)
     ];
     aliases [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM];
-    globals [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default, l_Lean_pp_analyze, l_Lean_pp_analyze_checkInstances, l_Lean_pp_analyze_explicitHoles, l_Lean_pp_analyze_knowsType, l_Lean_pp_analyze_omitMax, l_Lean_pp_analyze_trustId, l_Lean_pp_analyze_trustKnownFOType2TypeHOFuns, l_Lean_pp_analyze_trustOfNat, l_Lean_pp_analyze_trustOfScientific, l_Lean_pp_analyze_trustSubst, l_Lean_pp_analyze_trustSubtypeMk, l_Lean_pp_analyze_typeAscriptions];
+    globals [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId, l_Lean_pp_analyze, l_Lean_pp_analyze_checkInstances, l_Lean_pp_analyze_explicitHoles, l_Lean_pp_analyze_knowsType, l_Lean_pp_analyze_omitMax, l_Lean_pp_analyze_trustId, l_Lean_pp_analyze_trustKnownFOType2TypeHOFuns, l_Lean_pp_analyze_trustOfNat, l_Lean_pp_analyze_trustOfScientific, l_Lean_pp_analyze_trustSubst, l_Lean_pp_analyze_trustSubtypeMk, l_Lean_pp_analyze_typeAscriptions];
     scalar_globals [];
+    global l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext = crate::derived::lean_pretty_printer_delaborator_top_down_analyze_inst_inhabited_context;
+    global l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default = crate::derived::lean_pretty_printer_delaborator_top_down_analyze_inst_inhabited_context_default;
     port "Lean.getPPAnalyze" = crate::delab_options::get_pp_analyze {
         fn l_Lean_getPPAnalyze(x0: &lean_types::lean::data::options::Options) -> bool;
         boxed l_Lean_getPPAnalyze___boxed;

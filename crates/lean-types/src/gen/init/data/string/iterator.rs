@@ -93,5 +93,10 @@ impl IteratorApi for Iterator {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::data::string::iterator::Iterator as crate::init::data::string::iterator::IteratorApi>::mk(lean_obj::LString::new(""), <crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0))))]
+    #[lean(name = "String.Legacy.Iterator", rust = crate::init::data::string::iterator::Iterator, structure)]
+    #[lean(field = "s", get = s, ty = lean_obj::LString)]
+    #[lean(field = "i", get = i, ty = crate::init::prelude::PosRaw)]
     pub struct Iterator;
 }

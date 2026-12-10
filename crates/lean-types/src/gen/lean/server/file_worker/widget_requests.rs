@@ -1853,9 +1853,28 @@ pub mod kinds {
     pub struct GetGoToLocationParams;
     pub struct GetInteractiveDiagnosticsParams;
     pub struct HighlightMatchesParams;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::expr(<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::file_worker::widget_requests::HighlightedSubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<crate::lean::server::file_worker::widget_requests::HighlightedSubexprInfo>>::text(lean_obj::LString::new(""))))]
+    #[lean(name = "Lean.Widget.HighlightedMsgEmbed", rust = crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, inductive)]
+    #[lean(ctor = "expr", variant = Expr, mk = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::expr(a0), fields(a0: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::file_worker::widget_requests::HighlightedSubexprInfo> = _))]
+    #[lean(ctor = "goal", variant = Goal, mk = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::goal(a0), fields(a0: crate::lean::widget::interactive_goal::InteractiveGoal = _))]
+    #[lean(ctor = "widget", variant = Widget, mk = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::widget(wi, alt), fields(wi: crate::lean::widget::types::WidgetInstance = "wi", alt: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed> = "alt"))]
+    #[lean(ctor = "trace", variant = Trace, mk = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::trace(indent, cls, msg, collapsed, children), fields(indent: lean_obj::Nat = "indent", cls: crate::init::prelude::Name = "cls", msg: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed> = "msg", collapsed: bool = "collapsed", children: crate::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::LArray<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed>>, crate::lean::server::rpc::basic::WithRpcRef<crate::lean::widget::interactive_diagnostic::LazyTraceChildren>> = "children"))]
+    #[lean(ctor = "highlighted", variant = Highlighted, mk = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::highlighted(), fields())]
     pub struct HighlightedMsgEmbed;
     pub struct HighlightedSubexprInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::widget_requests::InfoPopup as crate::lean::server::file_worker::widget_requests::InfoPopupApi>::mk(<crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Widget.InfoPopup", rust = crate::lean::server::file_worker::widget_requests::InfoPopup, structure)]
+    #[lean(field = "type", get = r#type, ty = crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>>)]
+    #[lean(field = "exprExplicit", get = expr_explicit, ty = crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>>)]
+    #[lean(field = "doc", get = doc, ty = crate::Option<lean_obj::LString>)]
     pub struct InfoPopup;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::widget_requests::MsgToInteractive as crate::lean::server::file_worker::widget_requests::MsgToInteractiveApi>::mk(<crate::lean::server::rpc::basic::WithRpcRef<crate::lean::message::MessageData> as crate::lean::server::rpc::basic::WithRpcRefApi<crate::lean::message::MessageData>>::mk(<crate::lean::message::MessageData as crate::derive::Inhabited>::default_value(), 0usize), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Widget.MsgToInteractive", rust = crate::lean::server::file_worker::widget_requests::MsgToInteractive, structure)]
+    #[lean(field = "msg", get = msg, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::message::MessageData>)]
+    #[lean(field = "indent", get = indent, ty = lean_obj::Nat)]
     pub struct MsgToInteractive;
     pub struct _1564534894_hygCtx_hyg1;
     pub struct _1923616455_hygCtx_hyg1;

@@ -101,5 +101,10 @@ impl NoConfusionInfoApi for NoConfusionInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::aux_recursor::NoConfusionInfo as crate::lean::aux_recursor::NoConfusionInfoApi>::regular(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.NoConfusionInfo", rust = crate::lean::aux_recursor::NoConfusionInfo, inductive)]
+    #[lean(ctor = "regular", variant = Regular, mk = <crate::lean::aux_recursor::NoConfusionInfo as crate::lean::aux_recursor::NoConfusionInfoApi>::regular(arity, lhs, rhs), fields(arity: lean_obj::Nat = "arity", lhs: lean_obj::Nat = "lhs", rhs: lean_obj::Nat = "rhs"))]
+    #[lean(ctor = "perCtor", variant = PerCtor, mk = <crate::lean::aux_recursor::NoConfusionInfo as crate::lean::aux_recursor::NoConfusionInfoApi>::per_ctor(arity, fields), fields(arity: lean_obj::Nat = "arity", fields: lean_obj::Nat = "fields"))]
     pub struct NoConfusionInfo;
 }

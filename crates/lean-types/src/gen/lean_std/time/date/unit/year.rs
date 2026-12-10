@@ -3,7 +3,8 @@
 
 /// `Std.Time.Year.Era` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::date::unit::year::Era::Bce)]
 #[lean(name = "Std.Time.Year.Era", rust = crate::lean_std::time::date::unit::year::Era, enumeration)]
 pub enum Era {
     /// `Std.Time.Year.Era.bce`

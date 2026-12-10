@@ -542,6 +542,11 @@ pub mod kinds {
     pub struct AnalysisState;
     pub struct ExtendContext;
     pub struct ExtendState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::join_points::CandidateInfo as crate::lean::compiler::lcnf::join_points::CandidateInfoApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as crate::lean_std::data::hash_set::basic::HashSetApi<crate::lean::expr::FVarId>>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::lean::expr::FVarId, lean_obj::Obj>>::nil(); 16])))))))]
+    #[lean(name = "Lean.Compiler.LCNF.JoinPointFinder.CandidateInfo", rust = crate::lean::compiler::lcnf::join_points::CandidateInfo, structure)]
+    #[lean(field = "arity", get = arity, ty = lean_obj::Nat)]
+    #[lean(field = "associated", get = associated, ty = crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>)]
     pub struct CandidateInfo;
     pub struct FindCtx;
     pub struct FindState;

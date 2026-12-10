@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-data = { path = "../slean-data" }
 slean-rt = { path = "../slean-rt" }
 # export!'s module glue (module_init!).
 slean-leanobj = { path = "../slean-leanobj" }

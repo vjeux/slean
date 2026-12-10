@@ -1186,11 +1186,27 @@ pub mod kinds {
     pub struct DynamicSnapshot;
     pub struct ProcessingContext;
     pub struct Snapshot;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::language::basic::Diagnostics as crate::lean::language::basic::DiagnosticsApi>::mk(<crate::lean::message::MessageLog as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::Obj> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Language.Snapshot.Diagnostics", rust = crate::lean::language::basic::Diagnostics, structure)]
+    #[lean(field = "msgLog", get = msg_log, ty = crate::lean::message::MessageLog)]
+    #[lean(field = "interactiveDiagsRef?", get = interactive_diags_ref_q, ty = crate::Option<lean_obj::Obj>)]
     pub struct Diagnostics;
     pub struct SnapshotBundle<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct SnapshotLeaf;
     pub struct SnapshotTask<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::language::basic::ReportingRange as crate::lean::language::basic::ReportingRangeApi>::inherit())]
+    #[lean(name = "Lean.Language.SnapshotTask.ReportingRange", rust = crate::lean::language::basic::ReportingRange, inductive)]
+    #[lean(ctor = "inherit", variant = Inherit, mk = <crate::lean::language::basic::ReportingRange as crate::lean::language::basic::ReportingRangeApi>::inherit(), fields())]
+    #[lean(ctor = "some", variant = Some, mk = <crate::lean::language::basic::ReportingRange as crate::lean::language::basic::ReportingRangeApi>::some(range), fields(range: crate::lean::syntax::Range = "range"))]
+    #[lean(ctor = "skip", variant = Skip, mk = <crate::lean::language::basic::ReportingRange as crate::lean::language::basic::ReportingRangeApi>::skip(), fields())]
     pub struct ReportingRange;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::language::basic::SnapshotTree as crate::lean::language::basic::SnapshotTreeApi>::mk(<crate::lean::language::basic::Snapshot as crate::lean::language::basic::SnapshotApi>::mk(lean_obj::LString::new(""), <crate::lean::language::basic::Diagnostics as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::elab::info_tree::types::InfoTree> as crate::OptionApi<_>>::none(), <crate::lean::util::trace::TraceState as crate::lean::util::trace::TraceStateApi>::mk(0u64, <crate::lean::data::persistent_array::PersistentArray<crate::lean::util::trace::TraceElem> as crate::lean::data::persistent_array::PersistentArrayApi<crate::lean::util::trace::TraceElem>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::util::trace::TraceElem> as crate::lean::data::persistent_array::PersistentArrayNodeApi<crate::lean::util::trace::TraceElem>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::util::trace::TraceElem>>>::new()), <lean_obj::LArray<crate::lean::util::trace::TraceElem>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0))), false), <lean_obj::LArray<crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>>>::new()))]
+    #[lean(name = "Lean.Language.SnapshotTree", rust = crate::lean::language::basic::SnapshotTree, structure)]
+    #[lean(field = "element", get = element, ty = crate::lean::language::basic::Snapshot)]
+    #[lean(field = "children", get = children, ty = lean_obj::LArray<crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>>)]
     pub struct SnapshotTree;
     pub struct SnapshotTreeTransform;
     pub struct SyntaxGuarded<T0>(core::marker::PhantomData<fn() -> (T0,)>);

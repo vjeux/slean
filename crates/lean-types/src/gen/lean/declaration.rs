@@ -840,7 +840,18 @@ impl DeclarationApi for Declaration {
 
 /// `Lean.DefinitionSafety` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::declaration::DefinitionSafety::Unsafe)]
 #[lean(name = "Lean.DefinitionSafety", rust = crate::lean::declaration::DefinitionSafety, enumeration)]
 pub enum DefinitionSafety {
     /// `Lean.DefinitionSafety.unsafe`
@@ -1626,7 +1637,8 @@ impl OpaqueValApi for OpaqueVal {
 
 /// `Lean.QuotKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::declaration::QuotKind::Type)]
 #[lean(name = "Lean.QuotKind", rust = crate::lean::declaration::QuotKind, enumeration)]
 pub enum QuotKind {
     /// `Lean.QuotKind.type`
@@ -2372,20 +2384,118 @@ impl TheoremValApi for TheoremVal {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::AxiomVal as crate::lean::declaration::AxiomValApi>::mk(<crate::lean::declaration::ConstantVal as crate::derive::Inhabited>::default_value(), false))]
+    #[lean(name = "Lean.AxiomVal", rust = crate::lean::declaration::AxiomVal, structure)]
+    #[lean(field = "name", get = to_constant_val.name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelParams", get = to_constant_val.level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "type", get = to_constant_val.r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "isUnsafe", get = is_unsafe, ty = bool)]
     pub struct AxiomVal;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::axiom_info(<crate::lean::declaration::AxiomVal as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.ConstantInfo", rust = crate::lean::declaration::ConstantInfo, inductive)]
+    #[lean(ctor = "axiomInfo", variant = AxiomInfo, mk = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::axiom_info(val), fields(val: crate::lean::declaration::AxiomVal = "val"))]
+    #[lean(ctor = "defnInfo", variant = DefnInfo, mk = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::defn_info(val), fields(val: crate::lean::declaration::DefinitionVal = "val"))]
+    #[lean(ctor = "thmInfo", variant = ThmInfo, mk = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::thm_info(val), fields(val: crate::lean::declaration::TheoremVal = "val"))]
+    #[lean(ctor = "opaqueInfo", variant = OpaqueInfo, mk = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::opaque_info(val), fields(val: crate::lean::declaration::OpaqueVal = "val"))]
+    #[lean(ctor = "quotInfo", variant = QuotInfo, mk = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::quot_info(val), fields(val: crate::lean::declaration::QuotVal = "val"))]
+    #[lean(ctor = "inductInfo", variant = InductInfo, mk = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::induct_info(val), fields(val: crate::lean::declaration::InductiveVal = "val"))]
+    #[lean(ctor = "ctorInfo", variant = CtorInfo, mk = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::ctor_info(val), fields(val: crate::lean::declaration::ConstructorVal = "val"))]
+    #[lean(ctor = "recInfo", variant = RecInfo, mk = <crate::lean::declaration::ConstantInfo as crate::lean::declaration::ConstantInfoApi>::rec_info(val), fields(val: crate::lean::declaration::RecursorVal = "val"))]
     pub struct ConstantInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::ConstantVal as crate::lean::declaration::ConstantValApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.ConstantVal", rust = crate::lean::declaration::ConstantVal, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelParams", get = level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
     pub struct ConstantVal;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::Constructor as crate::lean::declaration::ConstructorApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Constructor", rust = crate::lean::declaration::Constructor, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
     pub struct Constructor;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::ConstructorVal as crate::lean::declaration::ConstructorValApi>::mk(<crate::lean::declaration::ConstantVal as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), false))]
+    #[lean(name = "Lean.ConstructorVal", rust = crate::lean::declaration::ConstructorVal, structure)]
+    #[lean(field = "name", get = to_constant_val.name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelParams", get = to_constant_val.level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "type", get = to_constant_val.r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "induct", get = induct, ty = crate::init::prelude::Name)]
+    #[lean(field = "cidx", get = cidx, ty = lean_obj::Nat)]
+    #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
+    #[lean(field = "numFields", get = num_fields, ty = lean_obj::Nat)]
+    #[lean(field = "isUnsafe", get = is_unsafe, ty = bool)]
     pub struct ConstructorVal;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::Declaration as crate::lean::declaration::DeclarationApi>::axiom_decl(<crate::lean::declaration::AxiomVal as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Declaration", rust = crate::lean::declaration::Declaration, inductive)]
+    #[lean(ctor = "axiomDecl", variant = AxiomDecl, mk = <crate::lean::declaration::Declaration as crate::lean::declaration::DeclarationApi>::axiom_decl(val), fields(val: crate::lean::declaration::AxiomVal = "val"))]
+    #[lean(ctor = "defnDecl", variant = DefnDecl, mk = <crate::lean::declaration::Declaration as crate::lean::declaration::DeclarationApi>::defn_decl(val), fields(val: crate::lean::declaration::DefinitionVal = "val"))]
+    #[lean(ctor = "thmDecl", variant = ThmDecl, mk = <crate::lean::declaration::Declaration as crate::lean::declaration::DeclarationApi>::thm_decl(val), fields(val: crate::lean::declaration::TheoremVal = "val"))]
+    #[lean(ctor = "opaqueDecl", variant = OpaqueDecl, mk = <crate::lean::declaration::Declaration as crate::lean::declaration::DeclarationApi>::opaque_decl(val), fields(val: crate::lean::declaration::OpaqueVal = "val"))]
+    #[lean(ctor = "quotDecl", variant = QuotDecl, mk = <crate::lean::declaration::Declaration as crate::lean::declaration::DeclarationApi>::quot_decl(), fields())]
+    #[lean(ctor = "mutualDefnDecl", variant = MutualDefnDecl, mk = <crate::lean::declaration::Declaration as crate::lean::declaration::DeclarationApi>::mutual_defn_decl(defns), fields(defns: crate::List<crate::lean::declaration::DefinitionVal> = "defns"))]
+    #[lean(ctor = "inductDecl", variant = InductDecl, mk = <crate::lean::declaration::Declaration as crate::lean::declaration::DeclarationApi>::induct_decl(lparams, nparams, types, is_unsafe), fields(lparams: crate::List<crate::init::prelude::Name> = "lparams", nparams: lean_obj::Nat = "nparams", types: crate::List<crate::lean::declaration::InductiveType> = "types", is_unsafe: bool = "isUnsafe"))]
     pub struct Declaration;
     pub struct DefinitionVal;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::InductiveType as crate::lean::declaration::InductiveTypeApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::List<crate::lean::declaration::Constructor> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.InductiveType", rust = crate::lean::declaration::InductiveType, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "ctors", get = ctors, ty = crate::List<crate::lean::declaration::Constructor>)]
     pub struct InductiveType;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::InductiveVal as crate::lean::declaration::InductiveValApi>::mk(<crate::lean::declaration::ConstantVal as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::Nat::from_u64(0), false, false, false))]
+    #[lean(name = "Lean.InductiveVal", rust = crate::lean::declaration::InductiveVal, structure)]
+    #[lean(field = "name", get = to_constant_val.name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelParams", get = to_constant_val.level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "type", get = to_constant_val.r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
+    #[lean(field = "numIndices", get = num_indices, ty = lean_obj::Nat)]
+    #[lean(field = "all", get = all, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "ctors", get = ctors, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "numNested", get = num_nested, ty = lean_obj::Nat)]
+    #[lean(field = "isRec", get = is_rec, ty = bool)]
+    #[lean(field = "isUnsafe", get = is_unsafe, ty = bool)]
+    #[lean(field = "isReflexive", get = is_reflexive, ty = bool)]
     pub struct InductiveVal;
     pub struct OpaqueVal;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::QuotVal as crate::lean::declaration::QuotValApi>::mk(<crate::lean::declaration::ConstantVal as crate::derive::Inhabited>::default_value(), <crate::lean::declaration::QuotKind as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.QuotVal", rust = crate::lean::declaration::QuotVal, structure)]
+    #[lean(field = "name", get = to_constant_val.name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelParams", get = to_constant_val.level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "type", get = to_constant_val.r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::declaration::QuotKind)]
     pub struct QuotVal;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::RecursorRule as crate::lean::declaration::RecursorRuleApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.RecursorRule", rust = crate::lean::declaration::RecursorRule, structure)]
+    #[lean(field = "ctor", get = ctor, ty = crate::init::prelude::Name)]
+    #[lean(field = "nfields", get = nfields, ty = lean_obj::Nat)]
+    #[lean(field = "rhs", get = rhs, ty = crate::lean::expr::Expr)]
     pub struct RecursorRule;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::RecursorVal as crate::lean::declaration::RecursorValApi>::mk(<crate::lean::declaration::ConstantVal as crate::derive::Inhabited>::default_value(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <crate::List<crate::lean::declaration::RecursorRule> as crate::ListApi<_>>::nil(), false, false))]
+    #[lean(name = "Lean.RecursorVal", rust = crate::lean::declaration::RecursorVal, structure)]
+    #[lean(field = "name", get = to_constant_val.name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelParams", get = to_constant_val.level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "type", get = to_constant_val.r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "all", get = all, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
+    #[lean(field = "numIndices", get = num_indices, ty = lean_obj::Nat)]
+    #[lean(field = "numMotives", get = num_motives, ty = lean_obj::Nat)]
+    #[lean(field = "numMinors", get = num_minors, ty = lean_obj::Nat)]
+    #[lean(field = "rules", get = rules, ty = crate::List<crate::lean::declaration::RecursorRule>)]
+    #[lean(field = "k", get = k, ty = bool)]
+    #[lean(field = "isUnsafe", get = is_unsafe, ty = bool)]
     pub struct RecursorVal;
-    #[derive(lean_derive::BEq)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::declaration::ReducibilityHints as crate::lean::declaration::ReducibilityHintsApi>::opaque())]
     #[lean(name = "Lean.ReducibilityHints", rust = crate::lean::declaration::ReducibilityHints, inductive)]
     #[lean(ctor = "opaque", variant = Opaque, mk = <crate::lean::declaration::ReducibilityHints as crate::lean::declaration::ReducibilityHintsApi>::opaque(), fields())]
     #[lean(ctor = "abbrev", variant = Abbrev, mk = <crate::lean::declaration::ReducibilityHints as crate::lean::declaration::ReducibilityHintsApi>::abbrev(), fields())]

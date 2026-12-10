@@ -224,8 +224,13 @@ impl SimpCongrTheoremsApi for SimpCongrTheorems {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem as crate::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheoremApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<lean_obj::Nat>>::new(), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Meta.SimpCongrTheorem", rust = crate::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem, structure)]
+    #[lean(field = "theoremName", get = theorem_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "funName", get = fun_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "hypothesesPos", get = hypotheses_pos, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "priority", get = priority, ty = lean_obj::Nat)]
     #[lean(reprfield = "theoremName", get = theorem_name)]
     #[lean(reprfield = "funName", get = fun_name)]
     #[lean(reprfield = "hypothesesPos", get = hypotheses_pos)]

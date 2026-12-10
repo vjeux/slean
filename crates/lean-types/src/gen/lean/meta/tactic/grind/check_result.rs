@@ -3,7 +3,18 @@
 
 /// `Lean.Meta.Grind.CheckResult` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::meta::tactic::grind::check_result::CheckResult::None)]
 #[lean(name = "Lean.Meta.Grind.CheckResult", rust = crate::lean::meta::tactic::grind::check_result::CheckResult, enumeration)]
 pub enum CheckResult {
     /// `Lean.Meta.Grind.CheckResult.none`

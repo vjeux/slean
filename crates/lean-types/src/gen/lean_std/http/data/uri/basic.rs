@@ -1515,14 +1515,57 @@ impl URIReferenceApi for URIReference {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::RequestTarget as crate::lean_std::http::data::uri::basic::RequestTargetApi>::origin_form(<crate::lean_std::http::data::uri::basic::Path as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::LArray<crate::Prod<crate::lean_std::http::data::uri::encoding::EncodedQueryString, crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>>>> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Std.Http.RequestTarget", rust = crate::lean_std::http::data::uri::basic::RequestTarget, inductive)]
+    #[lean(ctor = "originForm", variant = OriginForm, mk = <crate::lean_std::http::data::uri::basic::RequestTarget as crate::lean_std::http::data::uri::basic::RequestTargetApi>::origin_form(path, query), fields(path: crate::lean_std::http::data::uri::basic::Path = "path", query: crate::Option<lean_obj::LArray<crate::Prod<crate::lean_std::http::data::uri::encoding::EncodedQueryString, crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>>>> = "query"))]
+    #[lean(ctor = "absoluteForm", variant = AbsoluteForm, mk = <crate::lean_std::http::data::uri::basic::RequestTarget as crate::lean_std::http::data::uri::basic::RequestTargetApi>::absolute_form(uri), fields(uri: crate::lean_std::http::data::uri::basic::URI = "uri"))]
+    #[lean(ctor = "authorityForm", variant = AuthorityForm, mk = <crate::lean_std::http::data::uri::basic::RequestTarget as crate::lean_std::http::data::uri::basic::RequestTargetApi>::authority_form(authority), fields(authority: crate::lean_std::http::data::uri::basic::Authority = "authority"))]
+    #[lean(ctor = "asteriskForm", variant = AsteriskForm, mk = <crate::lean_std::http::data::uri::basic::RequestTarget as crate::lean_std::http::data::uri::basic::RequestTargetApi>::asterisk_form(), fields())]
     pub struct RequestTarget;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::URI as crate::lean_std::http::data::uri::basic::URIApi>::mk(<crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj> as crate::init::prelude::SubtypeApi<lean_obj::LString, lean_obj::Obj>>::mk(lean_obj::LString::new("http")), <crate::Option<crate::lean_std::http::data::uri::basic::Authority> as crate::OptionApi<_>>::none(), <crate::lean_std::http::data::uri::basic::Path as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::LArray<crate::Prod<crate::lean_std::http::data::uri::encoding::EncodedQueryString, crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>>>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Std.Http.URI", rust = crate::lean_std::http::data::uri::basic::URI, structure)]
+    #[lean(field = "scheme", get = scheme, ty = crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj>)]
+    #[lean(field = "authority", get = authority, ty = crate::Option<crate::lean_std::http::data::uri::basic::Authority>)]
+    #[lean(field = "path", get = path, ty = crate::lean_std::http::data::uri::basic::Path)]
+    #[lean(field = "query", get = query, ty = crate::Option<lean_obj::LArray<crate::Prod<crate::lean_std::http::data::uri::encoding::EncodedQueryString, crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>>>>)]
+    #[lean(field = "fragment", get = fragment, ty = crate::Option<lean_obj::LString>)]
     pub struct URI;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::Authority as crate::lean_std::http::data::uri::basic::AuthorityApi>::mk(<crate::Option<crate::lean_std::http::data::uri::basic::UserInfo> as crate::OptionApi<_>>::none(), <crate::lean_std::http::data::uri::basic::Host as crate::derive::Inhabited>::default_value(), <crate::lean_std::http::data::uri::basic::Port as crate::lean_std::http::data::uri::basic::PortApi>::omitted()))]
+    #[lean(name = "Std.Http.URI.Authority", rust = crate::lean_std::http::data::uri::basic::Authority, structure)]
+    #[lean(field = "userInfo", get = user_info, ty = crate::Option<crate::lean_std::http::data::uri::basic::UserInfo>)]
+    #[lean(field = "host", get = host, ty = crate::lean_std::http::data::uri::basic::Host)]
+    #[lean(field = "port", get = port, ty = crate::lean_std::http::data::uri::basic::Port)]
     pub struct Authority;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::Builder as crate::lean_std::http::data::uri::basic::BuilderApi>::mk(<crate::Option<crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean_std::http::data::uri::basic::UserInfo> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean_std::http::data::uri::basic::Host> as crate::OptionApi<_>>::none(), <crate::lean_std::http::data::uri::basic::Port as crate::lean_std::http::data::uri::basic::PortApi>::omitted(), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Std.Http.URI.Builder", rust = crate::lean_std::http::data::uri::basic::Builder, structure)]
+    #[lean(field = "scheme", get = scheme, ty = crate::Option<crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj>>)]
+    #[lean(field = "userInfo", get = user_info, ty = crate::Option<crate::lean_std::http::data::uri::basic::UserInfo>)]
+    #[lean(field = "host", get = host, ty = crate::Option<crate::lean_std::http::data::uri::basic::Host>)]
+    #[lean(field = "port", get = port, ty = crate::lean_std::http::data::uri::basic::Port)]
+    #[lean(field = "pathSegments", get = path_segments, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(field = "query", get = query, ty = lean_obj::LArray<crate::Prod<lean_obj::LString, crate::Option<lean_obj::LString>>>)]
+    #[lean(field = "fragment", get = fragment, ty = crate::Option<lean_obj::LString>)]
     pub struct Builder;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::Host as crate::lean_std::http::data::uri::basic::HostApi>::ipv4(<crate::lean_std::net::addr::IPv4Addr as crate::lean_std::net::addr::IPv4AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 4])))))]
+    #[lean(name = "Std.Http.URI.Host", rust = crate::lean_std::http::data::uri::basic::Host, inductive)]
+    #[lean(ctor = "name", variant = Name, mk = <crate::lean_std::http::data::uri::basic::Host as crate::lean_std::http::data::uri::basic::HostApi>::name(name), fields(name: crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj> = "name"))]
+    #[lean(ctor = "ipv4", variant = Ipv4, mk = <crate::lean_std::http::data::uri::basic::Host as crate::lean_std::http::data::uri::basic::HostApi>::ipv4(ipv4), fields(ipv4: crate::lean_std::net::addr::IPv4Addr = "ipv4"))]
+    #[lean(ctor = "ipv6", variant = Ipv6, mk = <crate::lean_std::http::data::uri::basic::Host as crate::lean_std::http::data::uri::basic::HostApi>::ipv6(ipv6), fields(ipv6: crate::lean_std::net::addr::IPv6Addr = "ipv6"))]
     pub struct Host;
     pub struct Origin;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::Path as crate::lean_std::http::data::uri::basic::PathApi>::mk(<lean_obj::LArray<crate::lean_std::http::data::uri::encoding::EncodedString>>::new(), false))]
+    #[lean(name = "Std.Http.URI.Path", rust = crate::lean_std::http::data::uri::basic::Path, structure)]
+    #[lean(field = "segments", get = segments, ty = lean_obj::LArray<crate::lean_std::http::data::uri::encoding::EncodedString>)]
+    #[lean(field = "absolute", get = absolute, ty = bool)]
     pub struct Path;
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::Port as crate::lean_std::http::data::uri::basic::PortApi>::omitted())]
     #[lean(name = "Std.Http.URI.Port", rust = crate::lean_std::http::data::uri::basic::Port, inductive)]
     #[lean(ctor = "omitted", variant = Omitted, mk = <crate::lean_std::http::data::uri::basic::Port as crate::lean_std::http::data::uri::basic::PortApi>::omitted(), fields())]
     #[lean(reprctor = "Std.Http.URI.Port.omitted", variant = Omitted, args())]
@@ -1531,7 +1574,19 @@ pub mod kinds {
     #[lean(ctor = "value", variant = Value, mk = <crate::lean_std::http::data::uri::basic::Port as crate::lean_std::http::data::uri::basic::PortApi>::value(port), fields(port: u16 = "port"))]
     #[lean(reprctor = "Std.Http.URI.Port.value", variant = Value, args(port))]
     pub struct Port;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::RelativeRef as crate::lean_std::http::data::uri::basic::RelativeRefApi>::mk(<crate::Option<crate::lean_std::http::data::uri::basic::Authority> as crate::OptionApi<_>>::none(), <crate::lean_std::http::data::uri::basic::Path as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::LArray<crate::Prod<crate::lean_std::http::data::uri::encoding::EncodedQueryString, crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>>>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Std.Http.URI.RelativeRef", rust = crate::lean_std::http::data::uri::basic::RelativeRef, structure)]
+    #[lean(field = "authority", get = authority, ty = crate::Option<crate::lean_std::http::data::uri::basic::Authority>)]
+    #[lean(field = "path", get = path, ty = crate::lean_std::http::data::uri::basic::Path)]
+    #[lean(field = "query", get = query, ty = crate::Option<lean_obj::LArray<crate::Prod<crate::lean_std::http::data::uri::encoding::EncodedQueryString, crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>>>>)]
+    #[lean(field = "fragment", get = fragment, ty = crate::Option<lean_obj::LString>)]
     pub struct RelativeRef;
     pub struct UserInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::URIReference as crate::lean_std::http::data::uri::basic::URIReferenceApi>::absolute(<crate::lean_std::http::data::uri::basic::URI as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Std.Http.URIReference", rust = crate::lean_std::http::data::uri::basic::URIReference, inductive)]
+    #[lean(ctor = "absolute", variant = Absolute, mk = <crate::lean_std::http::data::uri::basic::URIReference as crate::lean_std::http::data::uri::basic::URIReferenceApi>::absolute(uri), fields(uri: crate::lean_std::http::data::uri::basic::URI = "uri"))]
+    #[lean(ctor = "relative", variant = Relative, mk = <crate::lean_std::http::data::uri::basic::URIReference as crate::lean_std::http::data::uri::basic::URIReferenceApi>::relative(r#ref), fields(r#ref: crate::lean_std::http::data::uri::basic::RelativeRef = "ref"))]
     pub struct URIReference;
 }

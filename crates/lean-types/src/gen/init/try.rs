@@ -278,5 +278,17 @@ impl ConfigApi for Config {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::r#try::Config as crate::init::r#try::ConfigApi>::mk(true, true, false, lean_obj::Nat::from_u64(8), false, true, false, true, false))]
+    #[lean(name = "Lean.Try.Config", rust = crate::init::r#try::Config, structure)]
+    #[lean(field = "main", get = main, ty = bool)]
+    #[lean(field = "name", get = name, ty = bool)]
+    #[lean(field = "targetOnly", get = target_only, ty = bool)]
+    #[lean(field = "max", get = max, ty = lean_obj::Nat)]
+    #[lean(field = "missing", get = missing, ty = bool)]
+    #[lean(field = "only", get = only, ty = bool)]
+    #[lean(field = "harder", get = harder, ty = bool)]
+    #[lean(field = "merge", get = merge, ty = bool)]
+    #[lean(field = "wrapWithBy", get = wrap_with_by, ty = bool)]
     pub struct Config;
 }

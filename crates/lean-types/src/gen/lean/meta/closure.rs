@@ -946,6 +946,11 @@ pub mod kinds {
     pub struct Context;
     pub struct MkValueTypeClosureResult;
     pub struct State;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::closure::ToProcessElement as crate::lean::meta::closure::ToProcessElementApi>::mk(<crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(name = "Lean.Meta.Closure.ToProcessElement", rust = crate::lean::meta::closure::ToProcessElement, structure)]
+    #[lean(field = "fvarId", get = fvar_id, ty = crate::lean::expr::FVarId)]
+    #[lean(field = "newFVarId", get = new_f_var_id, ty = crate::lean::expr::FVarId)]
     pub struct ToProcessElement;
     pub struct TopoSort;
 }

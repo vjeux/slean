@@ -550,19 +550,37 @@ impl ElimInfoApi for ElimInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::elim_info::CustomEliminator as crate::lean::meta::tactic::elim_info::CustomEliminatorApi>::mk(false, <lean_obj::LArray<crate::init::prelude::Name>>::new(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
     #[lean(name = "Lean.Meta.CustomEliminator", rust = crate::lean::meta::tactic::elim_info::CustomEliminator, structure)]
+    #[lean(field = "induction", get = induction, ty = bool)]
+    #[lean(field = "typeNames", get = type_names, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "elimName", get = elim_name, ty = crate::init::prelude::Name)]
     #[lean(reprfield = "induction", get = induction)]
     #[lean(reprfield = "typeNames", get = type_names)]
     #[lean(reprfield = "elimName", get = elim_name)]
     pub struct CustomEliminator;
     pub struct CustomEliminators;
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::elim_info::ElimAltInfo as crate::lean::meta::tactic::elim_info::ElimAltInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0), false))]
     #[lean(name = "Lean.Meta.ElimAltInfo", rust = crate::lean::meta::tactic::elim_info::ElimAltInfo, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "declName?", get = decl_name_q, ty = crate::Option<crate::init::prelude::Name>)]
+    #[lean(field = "numFields", get = num_fields, ty = lean_obj::Nat)]
+    #[lean(field = "provesMotive", get = proves_motive, ty = bool)]
     #[lean(reprfield = "name", get = name)]
     #[lean(reprfield = "declName?", get = decl_name_q)]
     #[lean(reprfield = "numFields", get = num_fields)]
     #[lean(reprfield = "provesMotive", get = proves_motive)]
     pub struct ElimAltInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::elim_info::ElimInfo as crate::lean::meta::tactic::elim_info::ElimInfoApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Meta.ElimInfo", rust = crate::lean::meta::tactic::elim_info::ElimInfo, structure)]
+    #[lean(field = "elimExpr", get = elim_expr, ty = crate::lean::expr::Expr)]
+    #[lean(field = "elimType", get = elim_type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "motivePos", get = motive_pos, ty = lean_obj::Nat)]
+    #[lean(field = "targetsPos", get = targets_pos, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "altsInfo", get = alts_info, ty = lean_obj::LArray<crate::lean::meta::tactic::elim_info::ElimAltInfo>)]
+    #[lean(field = "numComplexMotiveArgs", get = num_complex_motive_args, ty = lean_obj::Nat)]
     pub struct ElimInfo;
 }

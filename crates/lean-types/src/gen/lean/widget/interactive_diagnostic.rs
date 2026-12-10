@@ -1249,6 +1249,13 @@ impl EmbedFmtApi for EmbedFmt {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct LazyTraceChildren;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::widget::interactive_diagnostic::MsgEmbed as crate::lean::widget::interactive_diagnostic::MsgEmbedApi>::expr(<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<crate::lean::widget::interactive_code::SubexprInfo>>::text(lean_obj::LString::new(""))))]
+    #[lean(name = "Lean.Widget.MsgEmbed", rust = crate::lean::widget::interactive_diagnostic::MsgEmbed, inductive)]
+    #[lean(ctor = "expr", variant = Expr, mk = <crate::lean::widget::interactive_diagnostic::MsgEmbed as crate::lean::widget::interactive_diagnostic::MsgEmbedApi>::expr(a0), fields(a0: crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo> = _))]
+    #[lean(ctor = "goal", variant = Goal, mk = <crate::lean::widget::interactive_diagnostic::MsgEmbed as crate::lean::widget::interactive_diagnostic::MsgEmbedApi>::goal(a0), fields(a0: crate::lean::widget::interactive_goal::InteractiveGoal = _))]
+    #[lean(ctor = "widget", variant = Widget, mk = <crate::lean::widget::interactive_diagnostic::MsgEmbed as crate::lean::widget::interactive_diagnostic::MsgEmbedApi>::widget(wi, alt), fields(wi: crate::lean::widget::types::WidgetInstance = "wi", alt: crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_diagnostic::MsgEmbed> = "alt"))]
+    #[lean(ctor = "trace", variant = Trace, mk = <crate::lean::widget::interactive_diagnostic::MsgEmbed as crate::lean::widget::interactive_diagnostic::MsgEmbedApi>::trace(indent, cls, msg, collapsed, children), fields(indent: lean_obj::Nat = "indent", cls: crate::init::prelude::Name = "cls", msg: crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_diagnostic::MsgEmbed> = "msg", collapsed: bool = "collapsed", children: crate::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::LArray<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_diagnostic::MsgEmbed>>, crate::lean::server::rpc::basic::WithRpcRef<crate::lean::widget::interactive_diagnostic::LazyTraceChildren>> = "children"))]
     pub struct MsgEmbed;
     pub struct _1765450820_hygCtx_hyg1;
     pub struct _2157017296_hygCtx_hyg1;

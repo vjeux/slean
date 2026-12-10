@@ -128,5 +128,11 @@ impl CalcStepViewApi for CalcStepView {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::calc::CalcStepView as crate::lean::elab::calc::CalcStepViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Elab.Term.CalcStepView", rust = crate::lean::elab::calc::CalcStepView, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "term", get = term, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "proof", get = proof, ty = crate::init::prelude::TSyntax)]
     pub struct CalcStepView;
 }

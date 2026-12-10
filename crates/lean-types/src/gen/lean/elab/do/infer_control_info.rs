@@ -208,5 +208,14 @@ impl ControlInfoApi for ControlInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::r#do::infer_control_info::ControlInfo as crate::lean::elab::r#do::infer_control_info::ControlInfoApi>::mk(false, false, false, lean_obj::Nat::from_u64(1), false, <crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf())))))]
+    #[lean(name = "Lean.Elab.Do.ControlInfo", rust = crate::lean::elab::r#do::infer_control_info::ControlInfo, structure)]
+    #[lean(field = "breaks", get = breaks, ty = bool)]
+    #[lean(field = "continues", get = continues, ty = bool)]
+    #[lean(field = "returnsEarly", get = returns_early, ty = bool)]
+    #[lean(field = "numRegularExits", get = num_regular_exits, ty = lean_obj::Nat)]
+    #[lean(field = "noFallthrough", get = no_fallthrough, ty = bool)]
+    #[lean(field = "reassigns", get = reassigns, ty = crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>)]
     pub struct ControlInfo;
 }

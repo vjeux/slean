@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-data = { path = "../slean-data" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
@@ -19,4 +20,3 @@ slean-rt = { path = "../slean-rt" }
 # EnvLinter.Frontend's formatting (tactic-meta track).
 slean-core = { path = "../slean-core" }
 slean-env = { path = "../slean-env" }
-slean-data = { path = "../slean-data" }

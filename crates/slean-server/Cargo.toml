@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-data = { path = "../slean-data" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 # Typed calls into compiled Lean: the server's unported definitions and the LSP, JSON and
@@ -28,4 +29,3 @@ slean-core = { path = "../slean-core" }
 # `Lean.Compiler.IR.EmitLLVM`'s EmitUtil (isTailCallTo, collectUsedDecls, usesModuleFrom) and NormIds.
 slean-compiler-ir = { path = "../slean-compiler-ir" }
 # The `Monad` dictionary of monad-generic code (`slean_data::monad::Dict`).
-slean-data = { path = "../slean-data" }

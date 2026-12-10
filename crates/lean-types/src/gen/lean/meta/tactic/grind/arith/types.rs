@@ -53,5 +53,8 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::arith::types::State as crate::lean::meta::tactic::grind::arith::types::StateApi>::mk_())]
+    #[lean(name = "Lean.Meta.Grind.Arith.State", rust = crate::lean::meta::tactic::grind::arith::types::State, structure)]
     pub struct State;
 }

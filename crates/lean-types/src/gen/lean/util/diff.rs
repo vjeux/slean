@@ -13,7 +13,9 @@
     lean_derive::BEq,
     lean_derive::Hashable,
     lean_derive::Repr,
+    lean_derive::Inhabited,
 )]
+#[lean(default = crate::lean::util::diff::Action::Insert)]
 #[lean(name = "Lean.Diff.Action", rust = crate::lean::util::diff::Action, enumeration)]
 pub enum Action {
     /// `Lean.Diff.Action.insert`

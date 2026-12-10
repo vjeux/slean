@@ -527,6 +527,11 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_export::parse::ExportedEnv as crate::lean_export::parse::ExportedEnvApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::lean::declaration::ConstantInfo> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::init::prelude::Name, crate::lean::declaration::ConstantInfo>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::init::prelude::Name, lean_obj::Obj>>::nil(); 16])))), <lean_obj::LArray<crate::init::prelude::Name>>::new()))]
+    #[lean(name = "LeanExport.ExportedEnv", rust = crate::lean_export::parse::ExportedEnv, structure)]
+    #[lean(field = "constMap", get = const_map, ty = crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::lean::declaration::ConstantInfo>)]
+    #[lean(field = "constOrder", get = const_order, ty = lean_obj::LArray<crate::init::prelude::Name>)]
     pub struct ExportedEnv;
     pub struct State;
 }

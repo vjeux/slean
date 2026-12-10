@@ -406,5 +406,21 @@ impl ScopeApi for Scope {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::command::scope::Scope as crate::lean::elab::command::scope::ScopeApi>::mk(lean_obj::LString::new(""), <crate::lean::data::options::Options as crate::lean::data::options::OptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), false), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::lean::data::open_decl::OpenDecl> as crate::ListApi<_>>::nil(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), false, false, false, <crate::List<crate::init::prelude::TSyntax> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Elab.Command.Scope", rust = crate::lean::elab::command::scope::Scope, structure)]
+    #[lean(field = "header", get = header, ty = lean_obj::LString)]
+    #[lean(field = "opts", get = opts, ty = crate::lean::data::options::Options)]
+    #[lean(field = "currNamespace", get = curr_namespace, ty = crate::init::prelude::Name)]
+    #[lean(field = "openDecls", get = open_decls, ty = crate::List<crate::lean::data::open_decl::OpenDecl>)]
+    #[lean(field = "levelNames", get = level_names, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "varDecls", get = var_decls, ty = lean_obj::LArray<crate::init::prelude::TSyntax>)]
+    #[lean(field = "varUIds", get = var_u_ids, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "includedVars", get = included_vars, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "omittedVars", get = omitted_vars, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "isNoncomputable", get = is_noncomputable, ty = bool)]
+    #[lean(field = "isPublic", get = is_public, ty = bool)]
+    #[lean(field = "isMeta", get = is_meta, ty = bool)]
+    #[lean(field = "attrs", get = attrs, ty = crate::List<crate::init::prelude::TSyntax>)]
     pub struct Scope;
 }

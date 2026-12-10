@@ -342,7 +342,18 @@ impl LocalDeclApi for LocalDecl {
 
 /// `Lean.LocalDeclKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::Hashable,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::local_context::LocalDeclKind::Default)]
 #[lean(name = "Lean.LocalDeclKind", rust = crate::lean::local_context::LocalDeclKind, enumeration)]
 pub enum LocalDeclKind {
     /// `Lean.LocalDeclKind.default`
@@ -408,7 +419,18 @@ impl<T0: lean_obj::Value> MonadLCtxApi<T0> for MonadLCtx<T0> {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::local_context::LocalContext as crate::lean::local_context::LocalContextApi>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl> as crate::lean::data::persistent_hash_map::NodeApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl, crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_hash_map::EntryApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl, crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>>::null(); 32]))), <crate::lean::data::persistent_array::PersistentArray<crate::Option<crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_array::PersistentArrayApi<crate::Option<crate::lean::local_context::LocalDecl>>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<crate::Option<crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_array::PersistentArrayNodeApi<crate::Option<crate::lean::local_context::LocalDecl>>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<crate::Option<crate::lean::local_context::LocalDecl>>>>::new()), <lean_obj::LArray<crate::Option<crate::lean::local_context::LocalDecl>>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0)), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
+    #[lean(name = "Lean.LocalContext", rust = crate::lean::local_context::LocalContext, structure)]
+    #[lean(field = "fvarIdToDecl", get = fvar_id_to_decl, ty = crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>)]
+    #[lean(field = "decls", get = decls, ty = crate::lean::data::persistent_array::PersistentArray<crate::Option<crate::lean::local_context::LocalDecl>>)]
+    #[lean(field = "auxDeclToFullName", get = aux_decl_to_full_name, ty = lean_obj::Obj)]
     pub struct LocalContext;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::local_context::LocalDecl as crate::lean::local_context::LocalDeclApi>::cdecl(lean_obj::Nat::from_u64(0), <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::BinderInfo as crate::derive::Inhabited>::default_value(), <crate::lean::local_context::LocalDeclKind as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.LocalDecl", rust = crate::lean::local_context::LocalDecl, inductive)]
+    #[lean(ctor = "cdecl", variant = Cdecl, mk = <crate::lean::local_context::LocalDecl as crate::lean::local_context::LocalDeclApi>::cdecl(index, fvar_id, user_name, r#type, bi, kind), fields(index: lean_obj::Nat = "index", fvar_id: crate::lean::expr::FVarId = "fvarId", user_name: crate::init::prelude::Name = "userName", r#type: crate::lean::expr::Expr = "type", bi: crate::lean::expr::BinderInfo = "bi", kind: crate::lean::local_context::LocalDeclKind = "kind"))]
+    #[lean(ctor = "ldecl", variant = Ldecl, mk = <crate::lean::local_context::LocalDecl as crate::lean::local_context::LocalDeclApi>::ldecl(index, fvar_id, user_name, r#type, value, nondep, kind), fields(index: lean_obj::Nat = "index", fvar_id: crate::lean::expr::FVarId = "fvarId", user_name: crate::init::prelude::Name = "userName", r#type: crate::lean::expr::Expr = "type", value: crate::lean::expr::Expr = "value", nondep: bool = "nondep", kind: crate::lean::local_context::LocalDeclKind = "kind"))]
     pub struct LocalDecl;
     pub struct MonadLCtx<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

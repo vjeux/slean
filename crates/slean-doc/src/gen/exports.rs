@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bd62912436527e77
+//! ports.txt fingerprint: 73a4b107b13fa948
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -187,15 +187,21 @@ lean_obj::export! {
         l_Lean_Doc_SuggestionMode_interactive_elim___boxed(O, O, O, O) -> O; // Lean.Doc.SuggestionMode.interactive.elim (boxed)
         l_Lean_Doc_SuggestionMode_interactive_elim___redArg(O) -> O; // Lean.Doc.SuggestionMode.interactive.elim._redArg def (@& TObject) : TObject
         l_Lean_Doc_SuggestionMode_interactive_elim___redArg___boxed(O) -> O; // Lean.Doc.SuggestionMode.interactive.elim._redArg (boxed)
-        l_Lean_Doc_instBEqSuggestionMode_beq(u8, u8) -> u8; // Lean.Doc.instBEqSuggestionMode.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Doc_instBEqSuggestionMode_beq___boxed(O, O) -> O; // Lean.Doc.instBEqSuggestionMode.beq (boxed)
-        l_Lean_Doc_instReprSuggestionMode_repr(u8, O) -> O; // Lean.Doc.instReprSuggestionMode.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Doc_instReprSuggestionMode_repr___boxed(O, O) -> O; // Lean.Doc.instReprSuggestionMode.repr (boxed)
     ];
-    aliases [l_Lean_Doc_instBEqSuggestionMode, l_Lean_Doc_instReprSuggestionMode];
+    aliases [];
     globals [l_Lean_Doc_builtinCodeBlockSuggestions, l_Lean_Doc_builtinCodeSuggestions, l_Lean_Doc_builtinDocCodeBlocks, l_Lean_Doc_builtinDocCommands, l_Lean_Doc_builtinDocDirectives, l_Lean_Doc_builtinDocRoles, l_Lean_Doc_codeBlockSuggestionExt, l_Lean_Doc_codeSuggestionExt, l_Lean_Doc_docCodeBlockExt, l_Lean_Doc_docCommandExt, l_Lean_Doc_docDirectiveExt, l_Lean_Doc_docRoleExt, l___private_Lean_Elab_DocString_0__Lean_Doc_doc_verso_suggestions];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4269191401____hygCtx___hyg_2_ -> l_Lean_Doc_codeSuggestionExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4042854543____hygCtx___hyg_2_ -> l_Lean_Doc_codeBlockSuggestionExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1180459801____hygCtx___hyg_2_ -> l_Lean_Doc_docRoleExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3866164309____hygCtx___hyg_2_ -> l_Lean_Doc_builtinDocRoles, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4181173906____hygCtx___hyg_2_ -> l_Lean_Doc_docCodeBlockExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_288960067____hygCtx___hyg_2_ -> l_Lean_Doc_builtinDocCodeBlocks, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1381276721____hygCtx___hyg_2_ -> l_Lean_Doc_docDirectiveExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_966400761____hygCtx___hyg_2_ -> l_Lean_Doc_builtinDocDirectives, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3145482433____hygCtx___hyg_2_ -> l_Lean_Doc_docCommandExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1692624857____hygCtx___hyg_2_ -> l_Lean_Doc_builtinDocCommands, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3328340222____hygCtx___hyg_2_ -> l_Lean_Doc_builtinCodeSuggestions, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3012667787____hygCtx___hyg_2_, constant l___private_Lean_Elab_DocString_0__Lean_Doc_roleViewSpec "_private.Lean.Elab.DocString.0.Lean.Doc.roleViewSpec", constant l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec "_private.Lean.Elab.DocString.0.Lean.Doc.directiveViewSpec", constant l___private_Lean_Elab_DocString_0__Lean_Doc_codeBlockViewSpec "_private.Lean.Elab.DocString.0.Lean.Doc.codeBlockViewSpec", constant l___private_Lean_Elab_DocString_0__Lean_Doc_commandViewSpec "_private.Lean.Elab.DocString.0.Lean.Doc.commandViewSpec", init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2433914457____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1425945125____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4079295832____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1743325469____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3302344128____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4070225551____hygCtx___hyg_2_ -> l_Lean_Doc_builtinCodeBlockSuggestions, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_117358691____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1190586923____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4071728719____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_470231149____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_239944653____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2207032658____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_647825297____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_6324635____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_627192069____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2573617544____hygCtx___hyg_4_ -> l___private_Lean_Elab_DocString_0__Lean_Doc_doc_verso_suggestions] meta [];
+    port "Lean.Doc.instBEqSuggestionMode.beq" = crate::derived::lean_doc_inst_beq_suggestion_mode_beq {
+        fn l_Lean_Doc_instBEqSuggestionMode_beq(x0: u8 as lean_types::lean::elab::doc_string::SuggestionMode, x1: u8 as lean_types::lean::elab::doc_string::SuggestionMode) -> bool;
+        boxed l_Lean_Doc_instBEqSuggestionMode_beq___boxed;
+    }
+    global l_Lean_Doc_instBEqSuggestionMode = crate::derived::lean_doc_inst_beq_suggestion_mode;
+    port "Lean.Doc.instReprSuggestionMode.repr" = crate::derived::lean_doc_inst_repr_suggestion_mode_repr {
+        fn l_Lean_Doc_instReprSuggestionMode_repr(x0: u8 as lean_types::lean::elab::doc_string::SuggestionMode, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_instReprSuggestionMode_repr___boxed;
+    }
+    global l_Lean_Doc_instReprSuggestionMode = crate::derived::lean_doc_inst_repr_suggestion_mode;
     port "_private.Lean.Elab.DocString.0.Lean.Doc.delayLink" = crate::elab::doc_string::delay_link {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_delayLink(x0: lean_types::init::prelude::TSyntax) -> lean_types::lean::doc_string::extension::ElabInline;
     }
@@ -638,9 +644,6 @@ lean_obj::export! {
         l_Lean_Doc_Data_instReprModuleName_repr(O, O) -> O; // Lean.Doc.Data.instReprModuleName.repr def (TObject, @& TObject) : TObject
         l_Lean_Doc_Data_instReprModuleName_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprModuleName.repr (boxed)
         l_Lean_Doc_Data_instReprModuleName_repr___redArg(O) -> O; // Lean.Doc.Data.instReprModuleName.repr._redArg def (TObject) : TObject
-        l_Lean_Doc_Data_instReprOption_repr(O, O) -> O; // Lean.Doc.Data.instReprOption.repr def (Object, @& TObject) : TObject
-        l_Lean_Doc_Data_instReprOption_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprOption.repr (boxed)
-        l_Lean_Doc_Data_instReprOption_repr___redArg(O) -> O; // Lean.Doc.Data.instReprOption.repr._redArg def (Object) : TObject
         l_Lean_Doc_Data_instReprSyntaxCat_repr(O, O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr def (TObject, @& TObject) : TObject
         l_Lean_Doc_Data_instReprSyntaxCat_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr (boxed)
         l_Lean_Doc_Data_instReprSyntaxCat_repr___redArg(O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr._redArg def (TObject) : TObject
@@ -666,9 +669,15 @@ lean_obj::export! {
         l_Lean_Doc_DocHighlight_var_elim(O, O, O, O) -> O; // Lean.Doc.DocHighlight.var.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Doc_DocHighlight_var_elim___redArg(O, O) -> O; // Lean.Doc.DocHighlight.var.elim._redArg def (TObject, TObject) : TObject
     ];
-    aliases [l_Lean_Doc_Data_instReprAttribute, l_Lean_Doc_Data_instReprAttributes, l_Lean_Doc_Data_instReprConst, l_Lean_Doc_Data_instReprConvTactic, l_Lean_Doc_Data_instReprModuleName, l_Lean_Doc_Data_instReprOption, l_Lean_Doc_Data_instReprSyntax, l_Lean_Doc_Data_instReprSyntaxCat, l_Lean_Doc_Data_instReprTactic, l_Lean_Doc_Data_instTypeNameAttribute, l_Lean_Doc_Data_instTypeNameAttributes, l_Lean_Doc_Data_instTypeNameConst, l_Lean_Doc_Data_instTypeNameConvTactic, l_Lean_Doc_Data_instTypeNameLeanBlock, l_Lean_Doc_Data_instTypeNameLeanTerm, l_Lean_Doc_Data_instTypeNameLocal, l_Lean_Doc_Data_instTypeNameModuleName, l_Lean_Doc_Data_instTypeNameOption, l_Lean_Doc_Data_instTypeNameSetOption, l_Lean_Doc_Data_instTypeNameSyntax, l_Lean_Doc_Data_instTypeNameSyntaxCat, l_Lean_Doc_Data_instTypeNameTactic];
+    aliases [l_Lean_Doc_Data_instReprAttribute, l_Lean_Doc_Data_instReprAttributes, l_Lean_Doc_Data_instReprConst, l_Lean_Doc_Data_instReprConvTactic, l_Lean_Doc_Data_instReprModuleName, l_Lean_Doc_Data_instReprSyntax, l_Lean_Doc_Data_instReprSyntaxCat, l_Lean_Doc_Data_instReprTactic, l_Lean_Doc_Data_instTypeNameAttribute, l_Lean_Doc_Data_instTypeNameAttributes, l_Lean_Doc_Data_instTypeNameConst, l_Lean_Doc_Data_instTypeNameConvTactic, l_Lean_Doc_Data_instTypeNameLeanBlock, l_Lean_Doc_Data_instTypeNameLeanTerm, l_Lean_Doc_Data_instTypeNameLocal, l_Lean_Doc_Data_instTypeNameModuleName, l_Lean_Doc_Data_instTypeNameOption, l_Lean_Doc_Data_instTypeNameSetOption, l_Lean_Doc_Data_instTypeNameSyntax, l_Lean_Doc_Data_instTypeNameSyntaxCat, l_Lean_Doc_Data_instTypeNameTactic];
     globals [l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanOutputExt];
     scalar_globals [];
+    port "Lean.Doc.Data.instReprOption.repr" = crate::derived::lean_doc_data_inst_repr_option_repr {
+        fn l_Lean_Doc_Data_instReprOption_repr(x0: lean_types::lean::elab::doc_string::builtin::Option, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_Data_instReprOption_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprOption_repr___redArg(x0);
+    }
+    global l_Lean_Doc_Data_instReprOption = crate::derived::lean_doc_data_inst_repr_option;
     port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.elabExtraTerm" = crate::elab::doc_string::builtin::elab_extra_term {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_elabExtraTerm(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_elabExtraTerm___boxed;

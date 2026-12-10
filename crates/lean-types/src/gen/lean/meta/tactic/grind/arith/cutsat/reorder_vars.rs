@@ -128,5 +128,11 @@ impl VarInfoApi for VarInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo as crate::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfoApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Meta.Grind.Arith.Cutsat.VarInfo", rust = crate::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo, structure)]
+    #[lean(field = "maxLowerCoeff", get = max_lower_coeff, ty = lean_obj::Nat)]
+    #[lean(field = "maxUpperCoeff", get = max_upper_coeff, ty = lean_obj::Nat)]
+    #[lean(field = "maxDvdCoeff", get = max_dvd_coeff, ty = lean_obj::Nat)]
     pub struct VarInfo;
 }
