@@ -157,6 +157,60 @@ fn list_len(buf: &str) -> usize {
     inner.split(',').filter(|e| !e.trim().is_empty()).count()
 }
 
+/// The globals each export! block copies or aliases from its original (`aliases`, `globals`,
+/// `scalar_globals` entries): (module, kind, symbol), for `originals --globals`.
+pub fn copied_globals(text: &str) -> Vec<(String, &'static str, String)> {
+    let mut out = vec![];
+    let mut module = String::new();
+    let mut open: Option<(&'static str, String)> = None;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some((kind, buf)) = &mut open {
+            buf.push_str(t);
+            buf.push(' ');
+            if t.ends_with("];") {
+                let kind = *kind;
+                for e in buf.split("];").next().unwrap_or("").split(',') {
+                    let sym = e.split(':').next().unwrap_or("").trim();
+                    if !sym.is_empty() {
+                        out.push((module.clone(), kind, sym.to_string()));
+                    }
+                }
+                open = None;
+            }
+            continue;
+        }
+        if let Some(m) = t
+            .strip_prefix("module ")
+            .and_then(|r| r.split_once('"'))
+            .and_then(|(_, r)| r.split_once('"'))
+        {
+            module = m.0.to_string();
+            continue;
+        }
+        for kind in ["aliases", "globals", "scalar_globals"] {
+            if let Some(rest) = t
+                .strip_prefix(kind)
+                .and_then(|r| r.trim_start().strip_prefix('['))
+            {
+                let mut buf = String::from(rest);
+                buf.push(' ');
+                if rest.trim_end().ends_with("];") {
+                    for e in buf.split("];").next().unwrap_or("").split(',') {
+                        let sym = e.split(':').next().unwrap_or("").trim();
+                        if !sym.is_empty() {
+                            out.push((module.clone(), kind, sym.to_string()));
+                        }
+                    }
+                } else {
+                    open = Some((kind, buf));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The hand-written lookups of originals in a Rust source: `original::<F>("sym")`,
 /// `original_addr("sym")`, `original_global("sym")`, `original_global_value::<T>("sym")`.
 pub fn count_lookups(text: &str) -> usize {
@@ -294,6 +348,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
+    // --globals: every global copied from an original, per owner (owner, module, kind, symbol).
+    if args.iter().any(|a| a == "--globals") {
+        let mut rows = vec![];
+        if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+            for d in dirs.flatten() {
+                if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
+                    for (m, k, s) in copied_globals(&t) {
+                        rows.push(format!("{}\t{m}\t{k}\t{s}", crate::porting::owner(&m)));
+                    }
+                }
+            }
+        }
+        rows.sort();
+        for r in rows {
+            println!("{r}");
+        }
+        return Ok(());
+    }
     print!("{}", table(&originals(&root), &head));
     Ok(())
 }

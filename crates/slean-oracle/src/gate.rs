@@ -167,6 +167,21 @@ pub fn item_check_failure(c: &ItemCheck) -> Option<String> {
     }
 }
 
+/// The items of Lean's tests a landing gate with a complete toolchain declines (spec 004 FR2):
+/// tests/elab/3554.lean (a deferred heartbeat difference) and rc_sticky. Any other decline means
+/// part of the corpus did not run (Dec 10: a gate on a slean binary without its `lake` declined
+/// 31 Lake tests as "slean was not run" and still passed).
+pub const STANDING_DECLINES: &[&str] = &["tests/elab/3554.lean", "tests/misc_dir/rc_sticky"];
+
+/// The declined items of a landing gate's plain run outside [`STANDING_DECLINES`].
+pub fn unexpected_declines<'a>(declined: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    declined
+        .into_iter()
+        .filter(|id| !STANDING_DECLINES.contains(id))
+        .map(String::from)
+        .collect()
+}
+
 /// The gate's verdict from each run's item statuses (check mode's already failed by
 /// [`item_check_failure`]): every item passes (or is declined) in both runs.
 pub fn landing_gate_verdict(runs: &[(String, Vec<Status>)]) -> Result<(), String> {
@@ -200,6 +215,19 @@ mod tests {
     use super::*;
 
     /// spec 004 FR2: the landing gate is plain mode; check mode is an opt-in debugging pass on the
+    /// spec 004 FR2: the landing gate runs all of Lean's tests: a decline beyond the standing
+    /// ones (3554.lean, rc_sticky) is named and fails the gate.
+    #[test]
+    fn declines_beyond_the_standing_ones_fail_the_gate() {
+        assert!(
+            unexpected_declines(["tests/elab/3554.lean", "tests/misc_dir/rc_sticky"]).is_empty()
+        );
+        assert_eq!(
+            unexpected_declines(["tests/elab/3554.lean", "tests/lake/tests/env"]),
+            vec!["tests/lake/tests/env".to_string()]
+        );
+    }
+
     /// named modules (logged per item; never `all`). Either mode failing an item fails the run.
     #[test]
     fn landing_gate_is_plain_mode_with_check_mode_opt_in() {

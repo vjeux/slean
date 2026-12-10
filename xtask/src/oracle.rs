@@ -849,6 +849,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 ));
             }
         }
+        // spec 004 FR2: the whole corpus runs; a decline beyond the standing ones fails the gate.
+        if corpus.name().starts_with("lean-tests")
+            && patterns.is_empty()
+            && let Some((_, plain)) = reports.iter().find(|(l, _)| l == "plain")
+        {
+            let extra = slean_oracle::gate::unexpected_declines(
+                plain
+                    .results
+                    .iter()
+                    .filter(|x| x.status == Status::Declined)
+                    .map(|x| x.id.as_str()),
+            );
+            if !extra.is_empty() {
+                for id in &extra {
+                    println!("gate: declined beyond the standing ones: {id}");
+                }
+                return Err(format!(
+                    "landing gate: {} item(s) declined beyond the standing {} (the corpus did not fully run: a toolchain without its lake?): {}",
+                    extra.len(),
+                    slean_oracle::gate::STANDING_DECLINES.len(),
+                    extra.iter().take(5).cloned().collect::<Vec<_>>().join(", ")
+                ));
+            }
+        }
         return slean_oracle::gate::landing_gate_verdict(&runs)
             .map_err(|e| format!("landing gate: {e}"));
     }
