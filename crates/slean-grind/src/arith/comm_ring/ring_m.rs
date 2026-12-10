@@ -303,3 +303,12 @@ pub fn entry_modify_comm_ring(m: &mut RingM<'_>, f: lean_obj::Obj) -> Res<()> {
     });
     Ok(())
 }
+
+/// `RingM.modifyCommRingState`'s C entry signature (`f` a Lean function; the update is
+/// `State.modifyRing`, Rust in `types`).
+pub fn entry_modify_comm_ring_state(m: &mut RingM<'_>, f: lean_obj::Obj) -> Res<()> {
+    crate::arith::comm_ring::types::modify_comm_ring_state(m, move |s| {
+        CommRingState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
+    });
+    Ok(())
+}

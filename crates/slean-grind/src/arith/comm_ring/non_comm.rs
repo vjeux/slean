@@ -173,3 +173,19 @@ pub fn entry_nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) 
     });
     Ok(())
 }
+
+/// `NonCommRingM.modifyRingState`'s C entry signature (`f` a Lean function).
+pub fn entry_nc_modify_ring_state(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<()> {
+    crate::arith::comm_ring::types::modify_nc_ring_state(m, move |s| {
+        RingState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
+    });
+    Ok(())
+}
+
+/// `NonCommSemiringM.modifySemiringState`'s C entry signature (`f` a Lean function).
+pub fn entry_nc_modify_semiring_state(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
+    crate::arith::comm_ring::types::modify_nc_semiring_state(m, move |s| {
+        SemiringState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
+    });
+    Ok(())
+}

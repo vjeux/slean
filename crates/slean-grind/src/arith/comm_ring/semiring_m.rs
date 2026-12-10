@@ -142,3 +142,13 @@ pub fn entry_modify_comm_ring(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()
         CommRing::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
     })
 }
+
+/// `SemiringM.modifySemiringState`'s C entry signature (`f` a Lean function; the update is
+/// `State.modifySemiring`, Rust in `types`).
+pub fn entry_modify_semiring_state(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState;
+    crate::arith::comm_ring::types::modify_semiring_state(m, move |s| {
+        SemiringState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
+    });
+    Ok(())
+}
