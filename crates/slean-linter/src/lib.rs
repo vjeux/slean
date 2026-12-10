@@ -10,6 +10,7 @@ pub mod constructor_as_variable;
 pub mod def_prop;
 pub mod deprecated;
 pub mod docs_on_alt;
+pub mod dup_namespace;
 pub mod entries;
 #[path = "gen/exports.rs"]
 pub mod exports;
