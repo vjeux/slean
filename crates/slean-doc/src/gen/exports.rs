@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f7d0d0fc57bbabcc
+//! ports.txt fingerprint: 4ba17cffd96d371a
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1103,6 +1103,56 @@ lean_obj::export! {
     port "Lean.Doc.DeferredCheck.run" = crate::elab::doc_string::builtin::postponed::run {
         fn l_Lean_Doc_DeferredCheck_run(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_types::lean::doc_string::deferred_check::DeferredCheck, lean_types::lean::message::MessageData>>> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Doc_DeferredCheck_run___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_docstring_pending;
+    port "Lean.Doc.takePositional" = crate::elab::doc_string::take_positional {
+        fn l_Lean_Doc_takePositional(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x4: slot scalar u8, x5: slot cell, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_takePositional___boxed;
+        red_arg l_Lean_Doc_takePositional___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Doc_takePositional___redArg___boxed;
+    }
+    port "Lean.Doc.takeNamed" = crate::elab::doc_string::take_named {
+        fn l_Lean_Doc_takeNamed(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: &lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x5: slot scalar u8, x6: slot cell, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_takeNamed___boxed;
+        red_arg l_Lean_Doc_takeNamed___redArg(x1, x2 borrowed, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l_Lean_Doc_takeNamed___redArg___boxed;
+    }
+    port "Lean.Doc.takeMany" = crate::elab::doc_string::take_many {
+        fn l_Lean_Doc_takeMany(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: &lean_types::init::prelude::Name, x3: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x4: slot scalar u8, x5: slot cell, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Prod<lean_obj::LArray<lean_obj::Obj>, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_takeMany___boxed;
+        red_arg l_Lean_Doc_takeMany___redArg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Doc_takeMany___redArg___boxed;
+    }
+    port "Lean.Doc.takeFlag" = crate::elab::doc_string::take_flag {
+        fn l_Lean_Doc_takeFlag(x0: &lean_types::init::prelude::Name, x1: bool, x2: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_types::Boxed<bool>, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_takeFlag___boxed;
+    }
+    port "Lean.Doc.noMoreArgs" = crate::elab::doc_string::no_more_args {
+        fn l_Lean_Doc_noMoreArgs(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_noMoreArgs___boxed;
+    }
+    port "Lean.Doc.roleView" = crate::elab::doc_string::role_view {
+        fn l_Lean_Doc_roleView(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::doc_string::view::RoleView, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_roleView___boxed;
+    }
+    port "Lean.Doc.directiveView" = crate::elab::doc_string::directive_view {
+        fn l_Lean_Doc_directiveView(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::doc_string::view::DirectiveView, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_directiveView___boxed;
+        red_arg l_Lean_Doc_directiveView___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_directiveView___redArg___boxed;
+    }
+    port "Lean.Doc.codeBlockView" = crate::elab::doc_string::code_block_view {
+        fn l_Lean_Doc_codeBlockView(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::doc_string::view::CodeBlockView, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_codeBlockView___boxed;
+        red_arg l_Lean_Doc_codeBlockView___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_codeBlockView___redArg___boxed;
+    }
+    port "Lean.Doc.commandView" = crate::elab::doc_string::command_view {
+        fn l_Lean_Doc_commandView(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::doc_string::view::CommandView, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_commandView___boxed;
+        red_arg l_Lean_Doc_commandView___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_commandView___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.elabBlocks'" = crate::elab::doc_string::elab_blocks_prime_entry {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27(x0: &lean_obj::Nat, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, lean_obj::LArray<lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>>, lean_obj::Obj> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27___boxed;
     }
 }
 
