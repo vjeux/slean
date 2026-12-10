@@ -187,3 +187,86 @@ pub fn entry_is_gen_pattern_q(pat: Expr) -> LOption<Prod<GenPatternInfo, Expr>> 
 pub fn entry_is_eq_bwd_pattern_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
     is_eq_bwd_pattern_q(&e)
 }
+
+/// `detectOffsets pat` (private): the nested offset terms of `pat` (`isOffset?`, outside
+/// binders) as offset patterns (`Core.transform` with this `pre`).
+pub fn detect_offsets(
+    m: &mut lean_types::monad::MetaM<'_>,
+    pat: &Expr,
+) -> crate::handles::Res<Expr> {
+    use slean_meta::transform::Step;
+    let root = pat.clone();
+    let mut pre = |m: &mut lean_types::monad::MetaM<'_>, e: &Expr| -> crate::handles::Res<Step> {
+        if *e == root {
+            return Ok(Step::Continue(Some(e.clone())));
+        }
+        match e.view() {
+            ExprView::LetE { .. } | ExprView::Lam { .. } | ExprView::ForallE { .. } => {
+                Ok(Step::Done(e.clone()))
+            }
+            _ => {
+                let Some((b, k)) = slean_meta::offset::is_offset_q(m, e)? else {
+                    return Ok(Step::Continue(Some(e.clone())));
+                };
+                // `let some (e, k) ← isOffset? e`: `e` is the offset's base from here on.
+                if k == Nat::small(0) {
+                    return Ok(Step::Continue(Some(b)));
+                }
+                Ok(Step::Continue(Some(mk_offset_pattern(b, k))))
+            }
+        }
+    };
+    let mut post = |_: &mut lean_types::monad::MetaM<'_>, e: &Expr| -> crate::handles::Res<Step> {
+        Ok(Step::Done(e.clone()))
+    };
+    slean_meta::transform::transform(m, pat, &mut pre, &mut post, false, false)
+}
+
+/// `expandOffsetPatterns pat` (private): `detectOffsets`' inverse, each offset pattern `p + k`
+/// expanded to `p + k` (`mkNatAdd p (mkNatLit k)`).
+pub fn expand_offset_patterns(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pat: &Expr,
+) -> crate::handles::Res<Expr> {
+    use slean_meta::transform::Step;
+    let mut pre = |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> crate::handles::Res<Step> {
+        match e.view() {
+            ExprView::LetE { .. } | ExprView::Lam { .. } | ExprView::ForallE { .. } => {
+                Ok(Step::Done(e.clone()))
+            }
+            _ => {
+                let Some(p) = is_offset_pattern_q(e).get().cloned() else {
+                    return Ok(Step::Continue(Some(e.clone())));
+                };
+                let (b, k) = (p.fst().clone(), p.snd().clone());
+                if k == Nat::small(0) {
+                    return Ok(Step::Continue(Some(b)));
+                }
+                Ok(Step::Continue(Some(lean_calls::lean::expr::mk_nat_add(
+                    b,
+                    lean_calls::lean::expr::mk_nat_lit(k),
+                ))))
+            }
+        }
+    };
+    let mut post = |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> crate::handles::Res<Step> {
+        Ok(Step::Done(e.clone()))
+    };
+    slean_meta::transform::core_transform(m, pat, &mut pre, &mut post)
+}
+
+/// `detectOffsets`' C entry signature.
+pub fn entry_detect_offsets(
+    m: &mut lean_types::monad::MetaM<'_>,
+    pat: &Expr,
+) -> crate::handles::Res<Expr> {
+    detect_offsets(m, pat)
+}
+
+/// `expandOffsetPatterns`' C entry signature.
+pub fn entry_expand_offset_patterns(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pat: &Expr,
+) -> crate::handles::Res<Expr> {
+    expand_offset_patterns(m, pat)
+}

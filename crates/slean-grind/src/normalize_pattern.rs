@@ -295,10 +295,7 @@ fn go_arg(
         if lean_calls::lean::meta::infer_type::is_proof(m, arg.clone())? {
             return Ok(dont_care());
         }
-        let arg = lean_calls::lean::meta::tactic::grind::e_match_theorem::expand_offset_patterns(
-            core(m),
-            arg.clone(),
-        )?;
+        let arg = crate::e_match_theorem::expand_offset_patterns(core(m), &arg)?;
         if !in_support && parent_kind == ParentKind::Regular {
             save_symbols_at(st, &arg);
         }

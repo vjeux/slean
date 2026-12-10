@@ -1040,6 +1040,6 @@ pub fn preprocess_pattern(m: &mut MetaM<'_>, pat: Expr, normalize_pattern: bool)
     } else {
         pat
     };
-    let pat = lean_calls::lean::meta::tactic::grind::e_match_theorem::detect_offsets(m, pat)?;
+    let pat = crate::e_match_theorem::detect_offsets(m, &pat)?;
     crate::util::fold_projs(m, pat)
 }
