@@ -4,6 +4,7 @@
 pub mod ac;
 pub mod apply_control_flow;
 pub mod basic;
+pub mod embedded_constraint;
 pub mod enums;
 pub mod procs;
 pub mod simproc;
