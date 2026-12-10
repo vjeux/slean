@@ -317,3 +317,217 @@ pub fn elab_universe(m: &mut CommandM<'_>, n: &Syntax) -> CommandResult<()> {
     }
     Ok(())
 }
+
+static COMMAND_END: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "end"]));
+
+/// `elabEnd`: `end [Header[.]]`: the innermost scopes (as many as the header has components)
+/// closed after the header is checked against their names.
+pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
+    let n = |i: u64| Nat::from_u64(i);
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), COMMAND_END.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let a1 = get_arg(&stx, &n(1));
+    let (header_q, dangling_dot, end_size) = if lean_calls::init::meta::defs::is_none(&a1) {
+        (None, false, n(1))
+    } else {
+        if !lean_calls::init::prelude::matches_null(a1.clone(), &n(2)) {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+        let ident = get_arg(&a1, &n(0));
+        let t = get_arg(&a1, &n(1));
+        let has_dot = if lean_calls::init::meta::defs::is_none(&t) {
+            false
+        } else {
+            if !lean_calls::init::prelude::matches_null(t, &n(2)) {
+                return Err(crate::exception::unsupported_syntax_exception());
+            }
+            true
+        };
+        let header = lean_calls::init::prelude::get_id(&ident);
+        let size = lean_calls::lean::data::name::get_num_parts(&header);
+        (Some(header), has_dot, size)
+    };
+    let scopes = crate::command::get_scopes(m)?;
+    let num_scopes = scopes.iter().count();
+    if num_scopes == 1 {
+        lean_calls::lean::elab::builtin_command::throw_no_scope(m)?;
+    }
+    let headers = || {
+        List::from_vec(
+            scopes
+                .iter()
+                .map(|s| s.header().clone())
+                .collect::<Vec<LString>>(),
+        )
+    };
+    match header_q {
+        None => {
+            let info = CompletionInfo::end_section(stx.clone(), LOption::none(), false, headers());
+            lean_calls::lean::elab::builtin_command::add_completion_info_at_elab_end(m, info)?;
+            if let Some(name) = innermost_scope_name_q(scopes.clone()).get().cloned() {
+                lean_calls::lean::elab::builtin_command::throw_missing_name(m, name)?;
+                return Ok(());
+            }
+        }
+        Some(header) => {
+            if end_size >= Nat::from_u64(num_scopes as u64) {
+                lean_calls::lean::elab::builtin_command::throw_too_many_scope_components(
+                    m,
+                    header,
+                    scopes.clone(),
+                )?;
+                return Ok(());
+            }
+            let info = CompletionInfo::end_section(
+                stx.clone(),
+                LOption::some(header.clone()),
+                dangling_dot,
+                headers(),
+            );
+            lean_calls::lean::elab::builtin_command::add_completion_info_at_elab_end(m, info)?;
+            let scopes_name = name_of_scopes(scopes.clone(), &end_size);
+            if !lean_calls::init::prelude::name_beq(&scopes_name, &header) {
+                if lean_calls::init::prelude::name_beq(&scopes_name, &Name::anonymous()) {
+                    lean_calls::lean::elab::builtin_command::throw_unnecessary_scope_name(
+                        m, header,
+                    )?;
+                } else {
+                    lean_calls::lean::elab::builtin_command::throw_scope_name_mismatch(
+                        m,
+                        header,
+                        scopes.clone(),
+                        &end_size,
+                    )?;
+                }
+                return Ok(());
+            }
+        }
+    }
+    let k = end_size.to_u64().unwrap_or(u64::MAX) as usize;
+    let s = m.with_state(|s| s.clone());
+    let rest: Vec<Scope> = s.scopes().iter().skip(k).cloned().collect();
+    m.state().set(s.with_scopes(List::from_vec(rest)));
+    pop_scopes(m, &end_size)
+}
+
+// ---------------------------------------------------------------------------------------------
+// `open`, `set_option`, `unlock_limits` and the small commands.
+
+static COMMAND_OPEN: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "open"]));
+
+/// `modifyScope f` for a Rust `f`.
+fn modify_scope_r(m: &mut CommandM<'_>, f: impl FnOnce(Scope) -> Scope) {
+    m.state().update(|s| {
+        let scopes: Vec<Scope> = s.scopes().iter().cloned().collect();
+        let mut it = scopes.into_iter();
+        let head = it
+            .next()
+            .expect("modifyScope: the scope stack is never empty");
+        let mut out = vec![f(head)];
+        out.extend(it);
+        s.with_scopes(List::from_vec(out))
+    });
+}
+
+/// `withRef ref x` in `CommandElabM`.
+fn with_ref_cmd<R>(m: &mut CommandM<'_>, r: &Syntax, f: impl FnOnce(&mut CommandM<'_>) -> R) -> R {
+    use lean_types::lean::elab::command::ContextApi as _;
+    let ctx = m.ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let ctx = ctx.with_ref(new_ref);
+    m.with_ctx(&ctx, f)
+}
+
+/// `elabOpen`: `open decls`: the current scope's open declarations replaced by the elaborated
+/// ones.
+pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), COMMAND_OPEN.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let decl = get_arg(&stx, &Nat::from_u64(1));
+    let open_decls = lean_calls::lean::elab::builtin_command::elab_open_decl_at_elab_open(m, decl)?;
+    modify_scope_r(m, move |scope| scope.with_open_decls(open_decls));
+    Ok(())
+}
+
+/// `elabSetOption`: `set_option name value`: the scope's options (and the recursion depth
+/// limit) updated, after the deprecation check.
+pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    use lean_types::ProdApi;
+    let (a1, a3) = (
+        get_arg(stx, &Nat::from_u64(1)),
+        get_arg(stx, &Nat::from_u64(3)),
+    );
+    let r = lean_calls::lean::elab::builtin_command::elab_set_option_at_elab_set_option(
+        m,
+        a1.clone(),
+        a3,
+    )?;
+    let (options, decl) = (r.fst().clone(), r.snd().clone());
+    let id = lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&a1));
+    with_ref_cmd(m, &a1, move |m| {
+        lean_calls::lean::elab::builtin_command::check_deprecated_option_at_elab_set_option(
+            m, id, decl,
+        )
+    })?;
+    let depth = lean_calls::lean::elab::builtin_command::option_get_at_elab_set_option(
+        &options,
+        lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get(),
+    );
+    m.state().update(|s| s.with_max_rec_depth(depth));
+    modify_scope_r(m, move |scope| scope.with_opts(options));
+    Ok(())
+}
+
+/// `elabUnlockLimits`: `unlock_limits`: the heartbeat, recursion depth and instance heartbeat
+/// limits off.
+pub fn elab_unlock_limits(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    let opts = crate::command::get_scope(m)?.opts().clone();
+    let zero = || Nat::from_u64(0);
+    let set = |o, opt: &lean_types::lean::data::options::Option<Nat>| {
+        lean_calls::lean::elab::builtin_command::option_set_at_elab_unlock_limits(
+            o,
+            opt.clone(),
+            zero(),
+        )
+    };
+    let opts = set(opts, lean_calls::lean::core_m::MAX_HEARTBEATS.get());
+    let opts = set(opts, lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get());
+    let opts = set(
+        opts,
+        lean_calls::lean::meta::synth_instance::MAX_HEARTBEATS.get(),
+    );
+    modify_scope_r(m, move |scope| scope.with_opts(opts));
+    m.state().update(|s| s.with_max_rec_depth(zero()));
+    Ok(())
+}
+
+/// `hasNoErrorMessages`: no error in the message log.
+pub fn has_no_error_messages(m: &mut CommandM<'_>) -> CommandResult<bool> {
+    Ok(!m.with_state(|s| lean_calls::lean::message::has_errors(s.messages())))
+}
+
+/// `elabEndLocalScope`: the internal `end_local_scope n` (of `cmd in cmd`).
+pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    let depth = lean_calls::init::meta::defs::to_nat(&get_arg(stx, &Nat::from_u64(1)));
+    lean_calls::lean::elab::builtin_command::set_delimits_local_at_elab_end_local_scope(m, depth)?;
+    Ok(())
+}
+
+/// `elabEoi`: end of input.
+pub fn elab_eoi(_m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    Ok(())
+}
+
+/// `elabExit`: `exit`, a warning.
+pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        "using 'exit' to interrupt Lean",
+    ));
+    lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(m, msg)?;
+    Ok(())
+}

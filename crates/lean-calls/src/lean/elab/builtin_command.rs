@@ -361,4 +361,20 @@ lean_obj::import! {
     pub fn activate_scoped_at_add_scope(m: &mut lean_types::monad::CommandM<'_>, namespace_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_activateScoped___at___00__private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_addScope_spec__1"(namespace_name, m..2);
     /// `Lean.popScope._at_._private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.popScopes.spec_0` (calls-aux.txt)
     pub fn pop_scope_at_pop_scopes(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_popScope___at___00__private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_popScopes_spec__0"(m..2);
+    /// `Lean.Elab.addCompletionInfo._at_.Lean.Elab.Command.elabEnd.spec_1` (calls-aux.txt)
+    pub fn add_completion_info_at_elab_end(m: &mut lean_types::monad::CommandM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addCompletionInfo___at___00Lean_Elab_Command_elabEnd_spec__1"(info, m..2);
+    /// `Lean.Elab.OpenDecl.elabOpenDecl._at_.Lean.Elab.Command.elabOpen.spec_0` (calls-aux.txt)
+    pub fn elab_open_decl_at_elab_open(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, lean_types::lean::exception::Exception> = "l_Lean_Elab_OpenDecl_elabOpenDecl___at___00Lean_Elab_Command_elabOpen_spec__0"(stx, m..2);
+    /// `Lean.Elab.elabSetOption._at_.Lean.Elab.Command.elabSetOption.spec_0` (calls-aux.txt)
+    pub fn elab_set_option_at_elab_set_option(m: &mut lean_types::monad::CommandM<'_>, id: lean_types::init::prelude::Syntax, val: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Prod<lean_types::lean::data::options::Options, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabSetOption___at___00Lean_Elab_Command_elabSetOption_spec__0"(id, val, m..2);
+    /// `Lean.Elab.checkDeprecatedOption._at_.Lean.Elab.Command.elabSetOption.spec_1` (calls-aux.txt)
+    pub fn check_deprecated_option_at_elab_set_option(m: &mut lean_types::monad::CommandM<'_>, name: lean_types::init::prelude::Name, decl: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkDeprecatedOption___at___00Lean_Elab_Command_elabSetOption_spec__1"(name, decl, m..2);
+    /// `Lean.Option.get._at_.Lean.Elab.Command.elabSetOption.spec_2` (calls-aux.txt)
+    pub fn option_get_at_elab_set_option(opts: &lean_types::lean::data::options::Options, opt: &lean_types::lean::data::options::Option<lean_obj::Nat>) -> lean_obj::Nat = "l_Lean_Option_get___at___00Lean_Elab_Command_elabSetOption_spec__2"(opts, opt);
+    /// `Lean.Option.set._at_.Lean.Elab.Command.elabUnlockLimits.spec_0` (calls-aux.txt)
+    pub fn option_set_at_elab_unlock_limits(opts: lean_types::lean::data::options::Options, opt: lean_types::lean::data::options::Option<lean_obj::Nat>, val: lean_obj::Nat) -> lean_types::lean::data::options::Options = "l_Lean_Option_set___at___00Lean_Elab_Command_elabUnlockLimits_spec__0"(opts, opt, val);
+    /// `Lean.setDelimitsLocal._at_.Lean.Elab.Command.elabEndLocalScope.spec_0` (calls-aux.txt)
+    pub fn set_delimits_local_at_elab_end_local_scope(m: &mut lean_types::monad::CommandM<'_>, depth: lean_obj::Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_setDelimitsLocal___at___00Lean_Elab_Command_elabEndLocalScope_spec__0"(depth, m..2);
+    /// `Lean.logWarning._at_.Lean.Elab.checkDeprecatedOption._at_.Lean.Elab.Command.elabSetOption.spec_1.spec_3` (calls-aux.txt)
+    pub fn log_warning_at_check_deprecated_option(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00Lean_Elab_checkDeprecatedOption___at___00Lean_Elab_Command_elabSetOption_spec__1_spec__3"(msg, m..2);
 }

@@ -2614,3 +2614,262 @@ pub fn elab_implicit_lambda_loop(
         Ok(Expr::from_obj(r))
     })
 }
+
+/// `Term.saveState`: the `MetaM` saved state and the term state.
+pub fn save_state(
+    m: &mut TermM<'_>,
+) -> TermResult<lean_types::lean::elab::term::term_elab_m::TermSavedState> {
+    use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi};
+    let meta = lean_calls::lean::meta::basic::save_state(m.inner_mut())?;
+    let elab = m.with_state(|s| s.clone());
+    Ok(TermSavedState::mk(meta, elab))
+}
+
+/// `Term.SavedState.restore s restoreInfo`: the saved state back, except for the trace messages
+/// and (unless `restoreInfo`) the info trees, which are never backtracked.
+pub fn saved_state_restore(
+    m: &mut TermM<'_>,
+    s: lean_types::lean::elab::term::term_elab_m::TermSavedState,
+    restore_info: bool,
+) -> TermResult<()> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
+    let (trace_state, info_state) = m
+        .inner()
+        .inner()
+        .with_state(|st| (st.trace_state().clone(), st.info_state().clone()));
+    lean_calls::lean::meta::basic::restore(m.inner_mut(), s.meta().clone())?;
+    m.state().set(s.elab().clone());
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|st| st.with_trace_state(trace_state));
+    if !restore_info {
+        m.inner_mut()
+            .inner_mut()
+            .state()
+            .update(|st| st.with_info_state(info_state));
+    }
+    Ok(())
+}
+
+static LEAN_SYNTH_INSTANCE_FAILED: LeanLazy<Name> =
+    LeanLazy::new(|| crate::options::name_of(&["lean", "synthInstanceFailed"]));
+
+/// `synthesizeInstMVarCore instMVar maxResultSize? extraErrorMsg?`: the instance metavariable
+/// solved by type class resolution: `true` when solved (or consistent with its assignment),
+/// `false` to try again later, an error when resolution or assignment irrevocably fails.
+pub fn synthesize_inst_mvar_core(
+    m: &mut TermM<'_>,
+    inst_mvar: MVarId,
+    max_result_size_q: LOption<lean_obj::Nat>,
+    extra_error_msg_q: &LOption<MessageData>,
+) -> TermResult<bool> {
+    use lean_calls::lean::message::{indent_expr, of_name, string_to_message_data};
+    use lean_types::lean::data::l_option::LOptionView;
+    use lean_types::lean::message::MessageDataApi as _;
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let extra_error_msg =
+        lean_calls::lean::elab::term::term_elab_m::extra_msg_to_msg(extra_error_msg_q);
+    let decl = get_mvar_decl(m, inst_mvar.clone())?;
+    let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
+        m,
+        decl.r#type().clone(),
+    )?;
+    let result = lean_calls::lean::meta::synth_instance::try_synth_instance(
+        m.inner_mut(),
+        ty.clone(),
+        max_result_size_q,
+    )?;
+    let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<bool> {
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        unreachable!("throwError returns no value")
+    };
+    match result.view() {
+        LOptionView::Some { a0: val } => {
+            let val = val.clone();
+            let mvar = Expr::mvar(inst_mvar.clone());
+            if lean_calls::lean::elab::term::term_elab_m::is_assigned_at_synthesize_inst_mvar_core(
+                m, &inst_mvar,
+            )? {
+                let old_val =
+                    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, mvar)?;
+                if !lean_calls::lean::meta::basic::is_expr_def_eq(
+                    m.inner_mut(),
+                    old_val.clone(),
+                    val.clone(),
+                )? {
+                    if lean_calls::lean::elab::term::term_elab_m::contains_pending_m_var(
+                        m.inner_mut(),
+                        old_val.clone(),
+                    )? || lean_calls::lean::elab::term::term_elab_m::contains_pending_m_var(
+                        m.inner_mut(),
+                        val.clone(),
+                    )? {
+                        return Ok(false);
+                    }
+                    use lean_types::ProdApi;
+                    let old_val_type =
+                        lean_calls::lean::meta::basic::infer_type(m.inner_mut(), old_val.clone())?;
+                    let val_type =
+                        lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
+                    if !lean_calls::lean::meta::basic::is_expr_def_eq(
+                        m.inner_mut(),
+                        old_val_type.clone(),
+                        val_type.clone(),
+                    )? {
+                        let r = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                            m.inner_mut(),
+                            old_val_type,
+                            val_type,
+                        )?;
+                        let (old_val_type, val_type) = (r.fst().clone(), r.snd().clone());
+                        let parts = [
+                            text(
+                                "synthesized type class instance type is not definitionally equal to expected type, synthesized",
+                            ),
+                            indent_expr(val),
+                            text("\nhas type"),
+                            indent_expr(val_type),
+                            text("\nexpected"),
+                            indent_expr(old_val_type),
+                            extra_error_msg,
+                        ];
+                        return throw(
+                            m,
+                            parts
+                                .into_iter()
+                                .reduce(MessageData::compose)
+                                .expect("nonempty"),
+                        );
+                    }
+                    let r = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                        m.inner_mut(),
+                        old_val,
+                        val,
+                    )?;
+                    let (old_val, val) = (r.fst().clone(), r.snd().clone());
+                    let parts = [
+                        text(
+                            "synthesized type class instance is not definitionally equal to expression inferred by typing rules, synthesized",
+                        ),
+                        indent_expr(val),
+                        text("\ninferred"),
+                        indent_expr(old_val),
+                        extra_error_msg,
+                    ];
+                    return throw(
+                        m,
+                        parts
+                            .into_iter()
+                            .reduce(MessageData::compose)
+                            .expect("nonempty"),
+                    );
+                }
+            } else if !lean_calls::lean::meta::basic::is_expr_def_eq(
+                m.inner_mut(),
+                mvar,
+                val.clone(),
+            )? {
+                let parts = [
+                    text("failed to assign synthesized type class instance"),
+                    indent_expr(val),
+                    extra_error_msg,
+                ];
+                return throw(
+                    m,
+                    parts
+                        .into_iter()
+                        .reduce(MessageData::compose)
+                        .expect("nonempty"),
+                );
+            }
+            Ok(true)
+        }
+        LOptionView::Undef => Ok(false),
+        LOptionView::None => {
+            if m.ctx().ignore_tc_failures() {
+                return Ok(false);
+            }
+            let use_trace = lean_calls::lean::elab::term::term_elab_m::USE_TRACE_SYNTH_MSG
+                .get()
+                .clone();
+            let msg = match ty.view() {
+                ExprView::App { r#fn, arg } => match (r#fn.view(), arg.view()) {
+                    (
+                        ExprView::Const { decl_name: cls, .. },
+                        ExprView::Const { decl_name: typ, .. },
+                    ) => {
+                        if lean_calls::lean::elab::term::term_elab_m::has_deriving_handler(cls)
+                            .unwrap_or(false)
+                        {
+                            let hint = [
+                                text("Adding the command `deriving instance "),
+                                of_name(cls.clone()),
+                                text(" for "),
+                                of_name(typ.clone()),
+                                text("` may allow Lean to derive the missing instance."),
+                            ]
+                            .into_iter()
+                            .reduce(MessageData::compose)
+                            .expect("nonempty");
+                            MessageData::compose(
+                                extra_error_msg,
+                                lean_calls::lean::message::hint_prime(hint),
+                            )
+                        } else {
+                            MessageData::compose(extra_error_msg, use_trace)
+                        }
+                    }
+                    _ => MessageData::compose(extra_error_msg, use_trace),
+                },
+                _ => MessageData::compose(extra_error_msg, use_trace),
+            };
+            let parts = [
+                text("failed to synthesize instance of type class"),
+                indent_expr(ty),
+                msg,
+            ];
+            lean_calls::lean::elab::term::term_elab_m::throw_named_error_at_synthesize_inst_mvar_core(
+                m,
+                LEAN_SYNTH_INSTANCE_FAILED.get().clone(),
+                parts.into_iter().reduce(MessageData::compose).expect("nonempty"),
+            )?;
+            unreachable!("throwNamedError returns no value")
+        }
+        _ => unreachable!("LOption has three constructors"),
+    }
+}
+
+/// `exprToSyntax e`: a fresh `?m` hole (under a fresh macro scope) elaborated against `e`'s type
+/// and assigned `e`.
+pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
+    use lean_types::init::prelude::{PosRaw, PosRawApi, SubstringRaw, SubstringRawApi, SyntaxApi};
+    with_fresh_macro_scope_r(m, move |m| {
+        let core_ctx = m.inner().inner().ctx().clone();
+        let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+        let atom = Syntax::atom(info.clone(), LString::new("?"));
+        let raw = SubstringRaw::mk(
+            LString::new("m"),
+            PosRaw::mk(lean_obj::Nat::small(0)),
+            PosRaw::mk(lean_obj::Nat::small(1)),
+        );
+        let val = lean_calls::init::prelude::lean_add_macro_scope(
+            core_ctx.to_cold().quot_context().clone(),
+            crate::options::name_of(&["m"]),
+            core_ctx.to_cold().curr_macro_scope().clone(),
+        );
+        let ident = Syntax::ident(info.clone(), raw, val, List::from_vec(vec![]));
+        let result =
+            lean_calls::init::prelude::node2(info, K_SYNTHETIC_HOLE.get().clone(), atom, ident);
+        let e_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+        let mvar = elab_term(m, result.clone(), LOption::some(e_type), true, true)?;
+        lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
+            m,
+            lean_calls::lean::expr::mvar_id_bang(&mvar),
+            e,
+        )?;
+        Ok(result)
+    })
+}
