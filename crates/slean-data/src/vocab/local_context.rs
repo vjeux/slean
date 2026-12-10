@@ -1003,3 +1003,16 @@ pub fn sort_fvars_by_context_order(
     crate::util::misc::lean_qsort(&mut v, &mut |a, b| a.0 < b.0);
     lean_obj::LArray::from_vec(v.into_iter().map(|p| p.1).collect())
 }
+
+/// `LocalContext.getRoundtrippingUserName? lctx fvarId` (src/Lean/LocalContext.lean): the free
+/// variable's user name when looking that name up finds the same variable.
+pub fn get_roundtripping_user_name_q(l: LocalContext, fvar_id_: FVarId) -> LOption<Name> {
+    let Some(d1) = find_q(l.clone(), fvar_id_).get().cloned() else {
+        return LOption::none();
+    };
+    let n = user_name(&d1);
+    match find_from_user_name(&l, &n) {
+        Some(d2) if fvar_id(&d1) == fvar_id(&d2) => LOption::some(n),
+        _ => LOption::none(),
+    }
+}

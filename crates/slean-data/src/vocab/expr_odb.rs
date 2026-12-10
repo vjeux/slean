@@ -267,3 +267,10 @@ pub mod more_entries {
         super::get_arg_bang(e, i, n)
     }
 }
+
+/// `FVarIdSet.ofArray l` (src/Lean/Expr.lean): `Std.TreeSet.ofArray l _`, the ids inserted in order.
+pub fn fvar_id_set_of_array(l: &lean_obj::LArray<FVarId>) -> TreeSet<FVarId> {
+    use lean_containers::TreeSetExt as _;
+    l.iter()
+        .fold(TreeSet::empty(), |s, f| fvar_id_set_insert(s, f.clone()))
+}

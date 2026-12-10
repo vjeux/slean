@@ -107,3 +107,8 @@ pub fn num_apps_main(e: Expr) -> Obj {
     visit(&e, &mut s);
     s.counters.into_obj()
 }
+
+/// `Expr.numObjs e : IO Nat` (src/Lean/Util/NumObjs.lean): `return unsafe NumObjs.main e`.
+pub fn num_objs(e: Expr) -> Result<Nat, lean_types::init::system::io_error::Error> {
+    Ok(num_objs_main(e))
+}
