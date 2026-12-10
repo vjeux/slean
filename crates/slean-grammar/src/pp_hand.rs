@@ -33,11 +33,12 @@ pub fn sep_by_elem_parser_formatter(
     sep: LString,
 ) -> Result<(), Exception> {
     let suffix = splice_suffix(&sep);
-    let sym = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
-        symbol_formatter(m, suffix.clone())
-            .map(|()| Obj::boxed(0))
-            .map_err(Value::into_obj)
-    });
+    let sym =
+        Closure::from_monadic_fn_with::<FormatterFamily>(vec![suffix.into_obj()], 0, |m, c, _| {
+            symbol_formatter(m, LString::from_obj(c[0].clone()))
+                .map(|()| Obj::boxed(0))
+                .map_err(Value::into_obj)
+        });
     with_antiquot_splice_and_suffix_formatter(m, sep_by_kind(), p, sym.into_obj())
 }
 
@@ -48,11 +49,15 @@ pub fn sep_by_elem_parser_parenthesizer(
     sep: LString,
 ) -> Result<(), Exception> {
     let suffix = splice_suffix(&sep);
-    let sym = Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| {
-        symbol_parenthesizer(m, suffix.clone())
-            .map(|()| Obj::boxed(0))
-            .map_err(Value::into_obj)
-    });
+    let sym = Closure::from_monadic_fn_with::<ParenthesizerFamily>(
+        vec![suffix.into_obj()],
+        0,
+        |m, c, _| {
+            symbol_parenthesizer(m, LString::from_obj(c[0].clone()))
+                .map(|()| Obj::boxed(0))
+                .map_err(Value::into_obj)
+        },
+    );
     with_antiquot_splice_and_suffix_parenthesizer(m, sep_by_kind(), p, sym.into_obj())
 }
 

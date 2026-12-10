@@ -282,51 +282,58 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
         if thms.is_empty() {
             continue;
         }
-        let action = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |tm, _| {
-            for thm in &thms {
-                let thm_name = thm.name().clone();
-                let log = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-                    1,
-                    move |tm, a| {
-                        let params: Vec<Obj> = LArray::<Obj>::from_obj(a[0].clone())
-                            .iter()
-                            .cloned()
-                            .collect();
-                        let n = params.len();
-                        let msg = MessageData::compose(
-                            unused_instances_msg(thm_name.clone(), &params),
-                            s("\n\nConsider removing "),
-                        );
-                        let msg = MessageData::compose(
-                            msg,
-                            s(if n == 1 {
-                                "this hypothesis"
-                            } else {
-                                "these hypotheses"
-                            }),
-                        );
-                        let msg = MessageData::compose(
-                            msg,
-                            s(
-                                " and using `classical` in the proof instead. For terms, consider using `open scoped Classical in` at the term level (not the command level).",
-                            ),
-                        );
-                        use lean_types::lean::core_m::ContextApi as _;
-                        let r = tm.inner().inner().ctx().r#ref().clone();
-                        log_lint_if(tm, LINTER_UNUSED_DECIDABLE_IN_TYPE.get().clone(), r, msg)
-                            .map_err(|e| e.into_obj())
-                    },
-                );
-                on_unused_instances_where(
-                    tm,
-                    thm.clone(),
-                    is_decidable_variant_pap().into_obj(),
-                    log.into_obj(),
-                )
-                .map_err(|e| e.into_obj())?;
-            }
-            Ok(Obj::boxed(0))
-        });
+        let thms = LArray::from_vec(thms).into_obj();
+        let action = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            vec![thms],
+            0,
+            |tm, c, _| {
+                for thm in LArray::<ConstantVal>::cast_ref(&c[0]).iter() {
+                    let thm_name = thm.name().clone();
+                    let log = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                        vec![thm_name.into_obj()],
+                        1,
+                        |tm, c, a| {
+                            let thm_name = Name::from_obj(c[0].clone());
+                            let params: Vec<Obj> = LArray::<Obj>::from_obj(a[0].clone())
+                                .iter()
+                                .cloned()
+                                .collect();
+                            let n = params.len();
+                            let msg = MessageData::compose(
+                                unused_instances_msg(thm_name, &params),
+                                s("\n\nConsider removing "),
+                            );
+                            let msg = MessageData::compose(
+                                msg,
+                                s(if n == 1 {
+                                    "this hypothesis"
+                                } else {
+                                    "these hypotheses"
+                                }),
+                            );
+                            let msg = MessageData::compose(
+                                msg,
+                                s(
+                                    " and using `classical` in the proof instead. For terms, consider using `open scoped Classical in` at the term level (not the command level).",
+                                ),
+                            );
+                            use lean_types::lean::core_m::ContextApi as _;
+                            let r = tm.inner().inner().ctx().r#ref().clone();
+                            log_lint_if(tm, LINTER_UNUSED_DECIDABLE_IN_TYPE.get().clone(), r, msg)
+                                .map_err(|e| e.into_obj())
+                        },
+                    );
+                    on_unused_instances_where(
+                        tm,
+                        thm.clone(),
+                        is_decidable_variant_pap().into_obj(),
+                        log.into_obj(),
+                    )
+                    .map_err(|e| e.into_obj())?;
+                }
+                Ok(Obj::boxed(0))
+            },
+        );
         lift_term_elab_m(m, action.into_obj())?;
     }
     Ok(())

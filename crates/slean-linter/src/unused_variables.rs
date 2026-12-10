@@ -680,14 +680,14 @@ fn bool_obj(b: bool) -> Obj {
 /// `root.findStack? visit accept`, with Rust predicates.
 fn find_stack(
     root: &Syntax,
-    visit: impl Fn(&Syntax) -> bool + 'static,
-    accept: impl Fn(&Syntax) -> bool + 'static,
+    visit: impl Fn(&Syntax) -> bool + Send + Sync + 'static,
+    accept: impl Fn(&Syntax) -> bool + Send + Sync + 'static,
 ) -> Option<lean_types::List<lean_types::Prod<Syntax, Nat>>> {
     use lean_obj::closure::Closure;
-    let v = Closure::from_fn(1, move |a: Vec<Obj>| {
+    let v = Closure::from_fn_with(vec![], 1, move |_, a: Vec<Obj>| {
         bool_obj(visit(&Syntax::from_obj(a[0].clone())))
     });
-    let acc = Closure::from_fn(1, move |a: Vec<Obj>| {
+    let acc = Closure::from_fn_with(vec![], 1, move |_, a: Vec<Obj>| {
         bool_obj(accept(&Syntax::from_obj(a[0].clone())))
     });
     lean_calls::lean::syntax::find_stack_q(root.clone(), v.into_obj(), acc.into_obj())
