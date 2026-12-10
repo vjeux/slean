@@ -23,3 +23,5 @@ slean-meta = { path = "../slean-meta" }
 slean-elab = { path = "../slean-elab" }
 # `trace[cls] msg` over the elaborator monads.
 slean-core = { path = "../slean-core" }
+# The derived instances' JSON runtime (`slean_data::derive_rt`) for src/gen/derived.rs.
+slean-data = { path = "../slean-data" }
