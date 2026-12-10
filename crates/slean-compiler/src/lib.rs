@@ -57,6 +57,10 @@ pub mod lcnf {
 #[path = "gen/exports.rs"]
 pub mod exports;
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 /// A closed term of Lean's compiled code whose identity can reach saved data (a binder name's
 /// prefix in an LCNF declaration, spec 019 FR2): one object per site, shared by every call, as the
 /// compiled C has one static object per closed term. (`.olean` files share constructor objects by

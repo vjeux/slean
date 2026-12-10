@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 08eae9be7da10937
+//! ports.txt fingerprint: 3d49564682ddfa48
 
 lean_obj::export! {
     module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
@@ -126,12 +126,8 @@ lean_obj::export! {
         l_Lean_ExternEntry_standard_elim___redArg(O, O) -> O; // Lean.ExternEntry.standard.elim._redArg def (TObject, TObject) : TObject
         l_Lean_instBEqExternAttrData_beq(O, O) -> u8; // Lean.instBEqExternAttrData.beq def (@& TObject, @& TObject) : UInt8
         l_Lean_instBEqExternAttrData_beq___boxed(O, O) -> O; // Lean.instBEqExternAttrData.beq (boxed)
-        l_Lean_instBEqExternEntry_beq(O, O) -> u8; // Lean.instBEqExternEntry.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_instBEqExternEntry_beq___boxed(O, O) -> O; // Lean.instBEqExternEntry.beq (boxed)
         l_Lean_instHashableExternAttrData_hash(O) -> u64; // Lean.instHashableExternAttrData.hash def (@& TObject) : UInt64
         l_Lean_instHashableExternAttrData_hash___boxed(O) -> O; // Lean.instHashableExternAttrData.hash (boxed)
-        l_Lean_instHashableExternEntry_hash(O) -> u64; // Lean.instHashableExternEntry.hash def (@& TObject) : UInt64
-        l_Lean_instHashableExternEntry_hash___boxed(O) -> O; // Lean.instHashableExternEntry.hash (boxed)
     ];
     aliases [l_Lean_instBEqExternAttrData, l_Lean_instBEqExternEntry, l_Lean_instHashableExternAttrData, l_Lean_instHashableExternEntry];
     globals [l_Lean_externAttr, l_Lean_instInhabitedExternAttrData, l_Lean_instInhabitedExternAttrData_default];
@@ -177,6 +173,14 @@ lean_obj::export! {
     port "Lean.getExternNameFor" = crate::compiler::extern_attr::get_extern_name_for {
         fn l_Lean_getExternNameFor(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LString>;
         boxed l_Lean_getExternNameFor___boxed;
+    }
+    port "Lean.instBEqExternEntry.beq" = crate::derived::lean_inst_beq_extern_entry_beq {
+        fn l_Lean_instBEqExternEntry_beq(x0: &lean_types::lean::compiler::extern_attr::ExternEntry, x1: &lean_types::lean::compiler::extern_attr::ExternEntry) -> bool;
+        boxed l_Lean_instBEqExternEntry_beq___boxed;
+    }
+    port "Lean.instHashableExternEntry.hash" = crate::derived::lean_inst_hashable_extern_entry_hash {
+        fn l_Lean_instHashableExternEntry_hash(x0: &lean_types::lean::compiler::extern_attr::ExternEntry) -> u64;
+        boxed l_Lean_instHashableExternEntry_hash___boxed;
     }
 }
 
@@ -380,14 +384,8 @@ lean_obj::export! {
         l_Lean_IR_LocalContextEntry_param_elim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.param.elim._redArg def (Object, TObject) : TObject
         l_Lean_IR_instBEqArg_beq(O, O) -> u8; // Lean.IR.instBEqArg.beq def (@& TObject, @& TObject) : UInt8
         l_Lean_IR_instBEqArg_beq___boxed(O, O) -> O; // Lean.IR.instBEqArg.beq (boxed)
-        l_Lean_IR_instBEqCtorInfo_beq(O, O) -> u8; // Lean.IR.instBEqCtorInfo.beq def (@& Object, @& Object) : UInt8
-        l_Lean_IR_instBEqCtorInfo_beq___boxed(O, O) -> O; // Lean.IR.instBEqCtorInfo.beq (boxed)
-        l_Lean_IR_instBEqIRType_beq(O, O) -> u8; // Lean.IR.instBEqIRType.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_IR_instBEqIRType_beq___boxed(O, O) -> O; // Lean.IR.instBEqIRType.beq (boxed)
         l_Lean_IR_instBEqJoinPointId_beq(O, O) -> u8; // Lean.IR.instBEqJoinPointId.beq def (@& TObject, @& TObject) : UInt8
         l_Lean_IR_instBEqJoinPointId_beq___boxed(O, O) -> O; // Lean.IR.instBEqJoinPointId.beq (boxed)
-        l_Lean_IR_instBEqLitVal_beq(O, O) -> u8; // Lean.IR.instBEqLitVal.beq def (@& Object, @& Object) : UInt8
-        l_Lean_IR_instBEqLitVal_beq___boxed(O, O) -> O; // Lean.IR.instBEqLitVal.beq (boxed)
         l_Lean_IR_instBEqVarId_beq(O, O) -> u8; // Lean.IR.instBEqVarId.beq def (@& TObject, @& TObject) : UInt8
         l_Lean_IR_instBEqVarId_beq___boxed(O, O) -> O; // Lean.IR.instBEqVarId.beq (boxed)
         l_Lean_IR_instHashableJoinPointId_hash(O) -> u64; // Lean.IR.instHashableJoinPointId.hash def (@& TObject) : UInt64
@@ -396,11 +394,6 @@ lean_obj::export! {
         l_Lean_IR_instHashableVarId_hash___boxed(O) -> O; // Lean.IR.instHashableVarId.hash (boxed)
         l_Lean_IR_instReprArg_repr(O, O) -> O; // Lean.IR.instReprArg.repr def (TObject, @& TObject) : TObject
         l_Lean_IR_instReprArg_repr___boxed(O, O) -> O; // Lean.IR.instReprArg.repr (boxed)
-        l_Lean_IR_instReprCtorInfo_repr(O, O) -> O; // Lean.IR.instReprCtorInfo.repr def (Object, @& TObject) : TObject
-        l_Lean_IR_instReprCtorInfo_repr___boxed(O, O) -> O; // Lean.IR.instReprCtorInfo.repr (boxed)
-        l_Lean_IR_instReprCtorInfo_repr___redArg(O) -> O; // Lean.IR.instReprCtorInfo.repr._redArg def (Object) : TObject
-        l_Lean_IR_instReprIRType_repr(O, O) -> O; // Lean.IR.instReprIRType.repr def (TObject, @& TObject) : TObject
-        l_Lean_IR_instReprIRType_repr___boxed(O, O) -> O; // Lean.IR.instReprIRType.repr (boxed)
         l_Lean_IR_instReprJoinPointId_repr(O, O) -> O; // Lean.IR.instReprJoinPointId.repr def (TObject, @& TObject) : TObject
         l_Lean_IR_instReprJoinPointId_repr___boxed(O, O) -> O; // Lean.IR.instReprJoinPointId.repr (boxed)
         l_Lean_IR_instReprJoinPointId_repr___redArg(O) -> O; // Lean.IR.instReprJoinPointId.repr._redArg def (TObject) : TObject
@@ -627,6 +620,27 @@ lean_obj::export! {
     port "Lean.IR.getUnboxOpName" = crate::compiler::ir::basic::get_unbox_op_name {
         fn l_Lean_IR_getUnboxOpName(x0: &lean_types::lean::compiler::ir::basic::IRType) -> lean_obj::LString;
         boxed l_Lean_IR_getUnboxOpName___boxed;
+    }
+    port "Lean.IR.instBEqCtorInfo.beq" = crate::derived::lean_ir_inst_beq_ctor_info_beq {
+        fn l_Lean_IR_instBEqCtorInfo_beq(x0: &lean_types::lean::compiler::ir::basic::CtorInfo, x1: &lean_types::lean::compiler::ir::basic::CtorInfo) -> bool;
+        boxed l_Lean_IR_instBEqCtorInfo_beq___boxed;
+    }
+    port "Lean.IR.instReprCtorInfo.repr" = crate::derived::lean_ir_inst_repr_ctor_info_repr {
+        fn l_Lean_IR_instReprCtorInfo_repr(x0: lean_types::lean::compiler::ir::basic::CtorInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_IR_instReprCtorInfo_repr___boxed;
+        red_arg l_Lean_IR_instReprCtorInfo_repr___redArg(x0);
+    }
+    port "Lean.IR.instBEqIRType.beq" = crate::derived::lean_ir_inst_beq_irtype_beq {
+        fn l_Lean_IR_instBEqIRType_beq(x0: &lean_types::lean::compiler::ir::basic::IRType, x1: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
+        boxed l_Lean_IR_instBEqIRType_beq___boxed;
+    }
+    port "Lean.IR.instReprIRType.repr" = crate::derived::lean_ir_inst_repr_irtype_repr {
+        fn l_Lean_IR_instReprIRType_repr(x0: lean_types::lean::compiler::ir::basic::IRType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_IR_instReprIRType_repr___boxed;
+    }
+    port "Lean.IR.instBEqLitVal.beq" = crate::derived::lean_ir_inst_beq_lit_val_beq {
+        fn l_Lean_IR_instBEqLitVal_beq(x0: &lean_types::lean::compiler::ir::basic::LitVal, x1: &lean_types::lean::compiler::ir::basic::LitVal) -> bool;
+        boxed l_Lean_IR_instBEqLitVal_beq___boxed;
     }
 }
 
@@ -1335,10 +1349,6 @@ lean_obj::export! {
         l_Lean_Compiler_InlineAttributeKind_noinline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim (boxed)
         l_Lean_Compiler_InlineAttributeKind_noinline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim._redArg def (@& TObject) : TObject
         l_Lean_Compiler_InlineAttributeKind_noinline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim._redArg (boxed)
-        l_Lean_Compiler_instBEqInlineAttributeKind_beq(u8, u8) -> u8; // Lean.Compiler.instBEqInlineAttributeKind.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Compiler_instBEqInlineAttributeKind_beq___boxed(O, O) -> O; // Lean.Compiler.instBEqInlineAttributeKind.beq (boxed)
-        l_Lean_Compiler_instHashableInlineAttributeKind_hash(u8) -> u64; // Lean.Compiler.instHashableInlineAttributeKind.hash def (UInt8) : UInt64
-        l_Lean_Compiler_instHashableInlineAttributeKind_hash___boxed(O) -> O; // Lean.Compiler.instHashableInlineAttributeKind.hash (boxed)
     ];
     aliases [l_Lean_Compiler_instBEqInlineAttributeKind, l_Lean_Compiler_instHashableInlineAttributeKind];
     globals [l_Lean_Compiler_inlineAttrs];
@@ -1373,6 +1383,14 @@ lean_obj::export! {
     port "Lean.Compiler.hasAlwaysInlineAttribute" = crate::compiler::inline_attrs::has_always_inline_attribute {
         fn l_Lean_Compiler_hasAlwaysInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasAlwaysInlineAttribute___boxed;
+    }
+    port "Lean.Compiler.instBEqInlineAttributeKind.beq" = crate::derived::lean_compiler_inst_beq_inline_attribute_kind_beq {
+        fn l_Lean_Compiler_instBEqInlineAttributeKind_beq(x0: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind) -> bool;
+        boxed l_Lean_Compiler_instBEqInlineAttributeKind_beq___boxed;
+    }
+    port "Lean.Compiler.instHashableInlineAttributeKind.hash" = crate::derived::lean_compiler_inst_hashable_inline_attribute_kind_hash {
+        fn l_Lean_Compiler_instHashableInlineAttributeKind_hash(x0: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind) -> u64;
+        boxed l_Lean_Compiler_instHashableInlineAttributeKind_hash___boxed;
     }
 }
 
@@ -1582,8 +1600,6 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_Ownedness_top_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.top.elim (boxed)
         l_Lean_Compiler_LCNF_Ownedness_top_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Ownedness.top.elim._redArg def (@& TObject) : TObject
         l_Lean_Compiler_LCNF_Ownedness_top_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Ownedness.top.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_instBEqOwnedness_beq(u8, u8) -> u8; // Lean.Compiler.LCNF.instBEqOwnedness.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Compiler_LCNF_instBEqOwnedness_beq___boxed(O, O) -> O; // Lean.Compiler.LCNF.instBEqOwnedness.beq (boxed)
     ];
     aliases [l_Lean_Compiler_LCNF_instBEqOwnedness];
     globals [l_Lean_Compiler_LCNF_instInhabitedState_default, l___private_Lean_Compiler_LCNF_PropagateBorrow_0__Lean_Compiler_LCNF_instInhabitedState];
@@ -1595,6 +1611,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.Decl.applyOwnedness" = crate::compiler::lcnf::propagate_borrow::decl_apply_ownedness {
         fn l_Lean_Compiler_LCNF_Decl_applyOwnedness(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_applyOwnedness___boxed;
+    }
+    port "Lean.Compiler.LCNF.instBEqOwnedness.beq" = crate::derived::lean_compiler_lcnf_inst_beq_ownedness_beq {
+        fn l_Lean_Compiler_LCNF_instBEqOwnedness_beq(x0: u8 as lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness, x1: u8 as lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness) -> bool;
+        boxed l_Lean_Compiler_LCNF_instBEqOwnedness_beq___boxed;
     }
 }
 
@@ -2038,8 +2058,6 @@ lean_obj::export! {
         l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim (boxed)
         l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___redArg(O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim._redArg def (@& TObject) : TObject
         l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___redArg___boxed(O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim._redArg (boxed)
-        l_Lean_Compiler_instBEqSpecializeAttributeKind_beq(u8, u8) -> u8; // Lean.Compiler.instBEqSpecializeAttributeKind.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Compiler_instBEqSpecializeAttributeKind_beq___boxed(O, O) -> O; // Lean.Compiler.instBEqSpecializeAttributeKind.beq (boxed)
     ];
     aliases [l_Lean_Compiler_instBEqSpecializeAttributeKind];
     globals [l_Lean_Compiler_nospecializeAttr, l_Lean_Compiler_specializeAttr, l_Lean_Compiler_weakSpecializeAttr];
@@ -2058,6 +2076,10 @@ lean_obj::export! {
     port "Lean.Compiler.hasWeakSpecializeAttribute" = crate::compiler::specialize::has_weak_specialize_attribute {
         fn l_Lean_Compiler_hasWeakSpecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasWeakSpecializeAttribute___boxed;
+    }
+    port "Lean.Compiler.instBEqSpecializeAttributeKind.beq" = crate::derived::lean_compiler_inst_beq_specialize_attribute_kind_beq {
+        fn l_Lean_Compiler_instBEqSpecializeAttributeKind_beq(x0: u8 as lean_types::lean::compiler::specialize::SpecializeAttributeKind, x1: u8 as lean_types::lean::compiler::specialize::SpecializeAttributeKind) -> bool;
+        boxed l_Lean_Compiler_instBEqSpecializeAttributeKind_beq___boxed;
     }
 }
 

@@ -15,6 +15,10 @@ pub mod widget;
 #[path = "gen/exports.rs"]
 pub mod exports;
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 /// Every entry point of the ported modules, referenced from the binary so the linker keeps them:
 /// the interpreter finds them by name.
 pub fn entry_points() -> Vec<*const ()> {

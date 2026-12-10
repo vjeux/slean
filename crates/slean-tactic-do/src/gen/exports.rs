@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 562cf88d6205da5b
+//! ports.txt fingerprint: 3d31ad8d2efa3224
 
 lean_obj::export! {
     module lean_elab_tactic_do_attr = "Lean.Elab.Tactic.Do.Attr";
@@ -332,8 +332,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_countUsesLCtx___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUsesLCtx (boxed)
         l_Lean_Elab_Tactic_Do_countUses___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUses (boxed)
         l_Lean_Elab_Tactic_Do_instAddBVarUses(O) -> O; // Lean.Elab.Tactic.Do.instAddBVarUses def (TObject) : Object
-        l_Lean_Elab_Tactic_Do_instBEqUses_beq(u8, u8) -> u8; // Lean.Elab.Tactic.Do.instBEqUses.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Elab_Tactic_Do_instBEqUses_beq___boxed(O, O) -> O; // Lean.Elab.Tactic.Do.instBEqUses.beq (boxed)
         l_Lean_Elab_Tactic_Do_instOrdUses_ord(u8, u8) -> u8; // Lean.Elab.Tactic.Do.instOrdUses.ord def (UInt8, UInt8) : UInt8
         l_Lean_Elab_Tactic_Do_instOrdUses_ord___boxed(O, O) -> O; // Lean.Elab.Tactic.Do.instOrdUses.ord (boxed)
         l_Lean_Elab_Tactic_Do_over1Of2(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.over1Of2 def (Erased, Erased, Erased, TObject, Object) : Object
@@ -372,6 +370,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Do.elimLets" = crate::do_::let_elim::exports::elim_lets {
         fn l_Lean_Elab_Tactic_Do_elimLets(x0: lean_types::lean::expr::MVarId, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_elimLets___boxed;
+    }
+    port "Lean.Elab.Tactic.Do.instBEqUses.beq" = crate::derived::lean_elab_tactic_do_inst_beq_uses_beq {
+        fn l_Lean_Elab_Tactic_Do_instBEqUses_beq(x0: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses, x1: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses) -> bool;
+        boxed l_Lean_Elab_Tactic_Do_instBEqUses_beq___boxed;
     }
 }
 

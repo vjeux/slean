@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e445b08fb7a32b78
+//! ports.txt fingerprint: 2477f462dd8af987
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith_int_basic = "Lean.Meta.Tactic.Simp.Arith.Int.Basic";
@@ -2718,9 +2718,6 @@ lean_obj::export! {
         l_Lean_Meta_getSimpCongrTheorems___boxed(O, O, O) -> O; // Lean.Meta.getSimpCongrTheorems (boxed)
         l_Lean_Meta_getSimpCongrTheorems___redArg(O) -> O; // Lean.Meta.getSimpCongrTheorems._redArg def (@& TObject, Void) : Object
         l_Lean_Meta_getSimpCongrTheorems___redArg___boxed(O, O) -> O; // Lean.Meta.getSimpCongrTheorems._redArg (boxed)
-        l_Lean_Meta_instReprSimpCongrTheorem_repr(O, O) -> O; // Lean.Meta.instReprSimpCongrTheorem.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_instReprSimpCongrTheorem_repr___boxed(O, O) -> O; // Lean.Meta.instReprSimpCongrTheorem.repr (boxed)
-        l_Lean_Meta_instReprSimpCongrTheorem_repr___redArg(O) -> O; // Lean.Meta.instReprSimpCongrTheorem.repr._redArg def (Object) : TObject
         l_Lean_Meta_instReprSimpCongrTheorems_repr(O, O) -> O; // Lean.Meta.instReprSimpCongrTheorems.repr def (@& Object, @& TObject) : TObject
         l_Lean_Meta_instReprSimpCongrTheorems_repr___boxed(O, O) -> O; // Lean.Meta.instReprSimpCongrTheorems.repr (boxed)
         l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg(O) -> O; // Lean.Meta.instReprSimpCongrTheorems.repr._redArg def (@& Object) : TObject
@@ -2739,6 +2736,11 @@ lean_obj::export! {
     port "Lean.Meta.mkSimpCongrTheorem" = crate::simp_congr_theorems::exports::mk_simp_congr_theorem {
         fn l_Lean_Meta_mkSimpCongrTheorem(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkSimpCongrTheorem___boxed;
+    }
+    port "Lean.Meta.instReprSimpCongrTheorem.repr" = crate::derived::lean_meta_inst_repr_simp_congr_theorem_repr {
+        fn l_Lean_Meta_instReprSimpCongrTheorem_repr(x0: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_instReprSimpCongrTheorem_repr___boxed;
+        red_arg l_Lean_Meta_instReprSimpCongrTheorem_repr___redArg(x0);
     }
 }
 

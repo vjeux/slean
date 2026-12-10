@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aa0966ca863c5496
+//! ports.txt fingerprint: a55be6af9ba84fd9
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -709,8 +709,6 @@ lean_obj::export! {
         l_Lean_Meta_instReprConfig__2_repr___boxed(O, O) -> O; // Lean.Meta.instReprConfig_2.repr (boxed)
         l_Lean_Meta_instReprConfig__2_repr___redArg(O) -> O; // Lean.Meta.instReprConfig_2.repr._redArg def (@& Object) : TObject
         l_Lean_Meta_instReprConfig__2_repr___redArg___boxed(O) -> O; // Lean.Meta.instReprConfig_2.repr._redArg (boxed)
-        l_Lean_Meta_instReprProjReductionKind_repr(u8, O) -> O; // Lean.Meta.instReprProjReductionKind.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Meta_instReprProjReductionKind_repr___boxed(O, O) -> O; // Lean.Meta.instReprProjReductionKind.repr (boxed)
         l_Lean_Meta_instantiateForall(O, O, O, O, O, O) -> O; // Lean.Meta.instantiateForall def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_instantiateForallWithParamInfos(O, O, u8, O, O, O, O) -> O; // Lean.Meta.instantiateForallWithParamInfos def (Object, @& Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_instantiateForallWithParamInfos___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.instantiateForallWithParamInfos (boxed)
@@ -1302,6 +1300,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_getResetPostponed___boxed;
         red_arg l_Lean_Meta_getResetPostponed___redArg(x1 borrowed, void) boxed l_Lean_Meta_getResetPostponed___redArg___boxed;
     }
+    port "Lean.Meta.instReprProjReductionKind.repr" = crate::derived::lean_meta_inst_repr_proj_reduction_kind_repr {
+        fn l_Lean_Meta_instReprProjReductionKind_repr(x0: u8 as lean_types::lean::meta::basic::ProjReductionKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_instReprProjReductionKind_repr___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1598,11 +1600,6 @@ lean_obj::export! {
         l_Lean_Meta_CoeFnType_ofNat___boxed(O) -> O; // Lean.Meta.CoeFnType.ofNat (boxed)
         l_Lean_Meta_instDecidableEqCoeFnType(u8, u8) -> u8; // Lean.Meta.instDecidableEqCoeFnType def (UInt8, UInt8) : UInt8
         l_Lean_Meta_instDecidableEqCoeFnType___boxed(O, O) -> O; // Lean.Meta.instDecidableEqCoeFnType (boxed)
-        l_Lean_Meta_instReprCoeFnInfo_repr(O, O) -> O; // Lean.Meta.instReprCoeFnInfo.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_instReprCoeFnInfo_repr___boxed(O, O) -> O; // Lean.Meta.instReprCoeFnInfo.repr (boxed)
-        l_Lean_Meta_instReprCoeFnInfo_repr___redArg(O) -> O; // Lean.Meta.instReprCoeFnInfo.repr._redArg def (Object) : TObject
-        l_Lean_Meta_instReprCoeFnType_repr(u8, O) -> O; // Lean.Meta.instReprCoeFnType.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Meta_instReprCoeFnType_repr___boxed(O, O) -> O; // Lean.Meta.instReprCoeFnType.repr (boxed)
     ];
     aliases [l_Lean_Meta_instInhabitedCoeFnInfo, l_Lean_Meta_instInhabitedCoeFnInfo_default, l_Lean_Meta_instReprCoeFnInfo, l_Lean_Meta_instReprCoeFnType];
     globals [l_Lean_Meta_coeExt, l_Lean_Meta_instToExprCoeFnInfo, l_Lean_Meta_instToExprCoeFnType];
@@ -1615,6 +1612,15 @@ lean_obj::export! {
     port "Lean.Meta.registerCoercion" = crate::coe_attr::exports::register_coercion {
         fn l_Lean_Meta_registerCoercion(x0: lean_types::init::prelude::Name, x1: lean_types::Option<lean_types::lean::meta::coe_attr::CoeFnInfo>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_registerCoercion___boxed;
+    }
+    port "Lean.Meta.instReprCoeFnInfo.repr" = crate::derived::lean_meta_inst_repr_coe_fn_info_repr {
+        fn l_Lean_Meta_instReprCoeFnInfo_repr(x0: lean_types::lean::meta::coe_attr::CoeFnInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_instReprCoeFnInfo_repr___boxed;
+        red_arg l_Lean_Meta_instReprCoeFnInfo_repr___redArg(x0);
+    }
+    port "Lean.Meta.instReprCoeFnType.repr" = crate::derived::lean_meta_inst_repr_coe_fn_type_repr {
+        fn l_Lean_Meta_instReprCoeFnType_repr(x0: u8 as lean_types::lean::meta::coe_attr::CoeFnType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_instReprCoeFnType_repr___boxed;
     }
 }
 
@@ -1747,10 +1753,6 @@ lean_obj::export! {
         l_Lean_Meta_CongrArgKind_subsingletonInst_elim___boxed(O, O, O, O) -> O; // Lean.Meta.CongrArgKind.subsingletonInst.elim (boxed)
         l_Lean_Meta_CongrArgKind_subsingletonInst_elim___redArg(O) -> O; // Lean.Meta.CongrArgKind.subsingletonInst.elim._redArg def (@& TObject) : TObject
         l_Lean_Meta_CongrArgKind_subsingletonInst_elim___redArg___boxed(O) -> O; // Lean.Meta.CongrArgKind.subsingletonInst.elim._redArg (boxed)
-        l_Lean_Meta_instBEqCongrArgKind_beq(u8, u8) -> u8; // Lean.Meta.instBEqCongrArgKind.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Meta_instBEqCongrArgKind_beq___boxed(O, O) -> O; // Lean.Meta.instBEqCongrArgKind.beq (boxed)
-        l_Lean_Meta_instReprCongrArgKind_repr(u8, O) -> O; // Lean.Meta.instReprCongrArgKind.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Meta_instReprCongrArgKind_repr___boxed(O, O) -> O; // Lean.Meta.instReprCongrArgKind.repr (boxed)
         l_Lean_Meta_isHCongrReservedNameSuffix(O) -> u8; // Lean.Meta.isHCongrReservedNameSuffix def (Object) : UInt8
         l_Lean_Meta_isHCongrReservedNameSuffix___boxed(O) -> O; // Lean.Meta.isHCongrReservedNameSuffix (boxed)
         l_Lean_Meta_mkCongrSimpCore_x3f(O, O, O, u8, O, O, O, O) -> O; // Lean.Meta.mkCongrSimpCore? def (Object, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1780,6 +1782,14 @@ lean_obj::export! {
     port "Lean.Meta.mkHCongr" = crate::congr_theorems::exports::mk_hcongr {
         fn l_Lean_Meta_mkHCongr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::congr_theorems::CongrTheorem via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkHCongr___boxed;
+    }
+    port "Lean.Meta.instBEqCongrArgKind.beq" = crate::derived::lean_meta_inst_beq_congr_arg_kind_beq {
+        fn l_Lean_Meta_instBEqCongrArgKind_beq(x0: u8 as lean_types::lean::meta::congr_theorems::CongrArgKind, x1: u8 as lean_types::lean::meta::congr_theorems::CongrArgKind) -> bool;
+        boxed l_Lean_Meta_instBEqCongrArgKind_beq___boxed;
+    }
+    port "Lean.Meta.instReprCongrArgKind.repr" = crate::derived::lean_meta_inst_repr_congr_arg_kind_repr {
+        fn l_Lean_Meta_instReprCongrArgKind_repr(x0: u8 as lean_types::lean::meta::congr_theorems::CongrArgKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_instReprCongrArgKind_repr___boxed;
     }
 }
 

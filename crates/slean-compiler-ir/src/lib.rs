@@ -63,6 +63,10 @@ pub(crate) mod lcnf_m;
 #[path = "gen/exports.rs"]
 pub mod exports;
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Syntax};
 use lean_types::lean::exception::Exception;

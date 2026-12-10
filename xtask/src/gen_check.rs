@@ -62,10 +62,9 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             outputs: strs(&[
                 "crates/lean-types/src/",
                 "crates/lean-glue/src/",
-                "crates/slean-data/src/gen/derived.rs",
-                "crates/slean-data/ports.txt",
-                "crates/slean-env/src/gen/derived.rs",
-                "crates/slean-env/ports.txt",
+                // Every crate's: a derived instance goes to its module's crate.
+                "/src/gen/derived.rs",
+                "/ports.txt",
             ]),
         },
         Generator {

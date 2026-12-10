@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 07166860abb94e65
+//! ports.txt fingerprint: c9338a52a0c53813
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -42,10 +42,6 @@ lean_obj::export! {
         l_Lean_Cadical_instDecidableEqStatus___boxed(O, O) -> O; // Lean.Cadical.instDecidableEqStatus (boxed)
         l_Lean_Cadical_instHashableState_hash(u16) -> u64; // Lean.Cadical.instHashableState.hash def (UInt16) : UInt64
         l_Lean_Cadical_instHashableState_hash___boxed(O) -> O; // Lean.Cadical.instHashableState.hash (boxed)
-        l_Lean_Cadical_instHashableStatus_hash(u8) -> u64; // Lean.Cadical.instHashableStatus.hash def (UInt8) : UInt64
-        l_Lean_Cadical_instHashableStatus_hash___boxed(O) -> O; // Lean.Cadical.instHashableStatus.hash (boxed)
-        l_Lean_Cadical_instReprStatus_repr(u8, O) -> O; // Lean.Cadical.instReprStatus.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Cadical_instReprStatus_repr___boxed(O, O) -> O; // Lean.Cadical.instReprStatus.repr (boxed)
     ];
     aliases [l_Lean_Cadical_State_instToString, l_Lean_Cadical_Status_instToString, l_Lean_Cadical_instHashableState, l_Lean_Cadical_instHashableStatus, l_Lean_Cadical_instReprStatus];
     globals [];
@@ -166,6 +162,14 @@ lean_obj::export! {
         fn l___private_Lean_Cadical_Basic_0__Lean_Cadical_Solver_toApiLit(x0: &lean_obj::Nat, x1: bool, x2: void) -> eio u32;
         boxed l___private_Lean_Cadical_Basic_0__Lean_Cadical_Solver_toApiLit___boxed;
     }
+    port "Lean.Cadical.instHashableStatus.hash" = crate::derived::lean_cadical_inst_hashable_status_hash {
+        fn l_Lean_Cadical_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::basic::Status) -> u64;
+        boxed l_Lean_Cadical_instHashableStatus_hash___boxed;
+    }
+    port "Lean.Cadical.instReprStatus.repr" = crate::derived::lean_cadical_inst_repr_status_repr {
+        fn l_Lean_Cadical_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::basic::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Cadical_instReprStatus_repr___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -236,6 +240,14 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes" = crate::elab::pre_definition::eqns::entry_mk_eqn_types {
         fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqnTypes(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqnTypes___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq" = crate::derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_beq {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq(x0: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey, x1: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> bool;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash" = crate::derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_hash {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash(x0: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> u64;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash___boxed;
     }
 }
 
@@ -738,8 +750,6 @@ lean_obj::export! {
         l_Lean_Elab_WF_GuessLex_inspectCall___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.inspectCall (boxed)
         l_Lean_Elab_WF_GuessLex_instDecidableEqGuessLexRel(u8, u8) -> u8; // Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel def (UInt8, UInt8) : UInt8
         l_Lean_Elab_WF_GuessLex_instDecidableEqGuessLexRel___boxed(O, O) -> O; // Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel (boxed)
-        l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr(u8, O) -> O; // Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr___boxed(O, O) -> O; // Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr (boxed)
         l_Lean_Elab_WF_GuessLex_measureHeader(O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.measureHeader def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_WF_GuessLex_measureHeader___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.measureHeader (boxed)
         l_Lean_Elab_WF_GuessLex_naryVarNames(O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.naryVarNames def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -849,6 +859,10 @@ lean_obj::export! {
     port "Lean.Elab.WF.GuessLex.RecCallCache.mk" = crate::elab::pre_definition::wf::guess_lex::entry_rec_call_cache_mk {
         fn l_Lean_Elab_WF_GuessLex_RecCallCache_mk(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>>, x2: &lean_obj::LArray<lean_obj::LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>>, x3: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext, x4: void) -> lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache;
         boxed l_Lean_Elab_WF_GuessLex_RecCallCache_mk___boxed;
+    }
+    port "Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr" = crate::derived::lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_repr {
+        fn l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr(x0: u8 as lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr___boxed;
     }
 }
 
@@ -1407,8 +1421,6 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Arith_RelKind_lt_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.RelKind.lt.elim (boxed)
         l_Lean_Meta_Sym_Arith_RelKind_lt_elim___redArg(O) -> O; // Lean.Meta.Sym.Arith.RelKind.lt.elim._redArg def (@& TObject) : TObject
         l_Lean_Meta_Sym_Arith_RelKind_lt_elim___redArg___boxed(O) -> O; // Lean.Meta.Sym.Arith.RelKind.lt.elim._redArg (boxed)
-        l_Lean_Meta_Sym_Arith_instBEqRelKind_beq(u8, u8) -> u8; // Lean.Meta.Sym.Arith.instBEqRelKind.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed(O, O) -> O; // Lean.Meta.Sym.Arith.instBEqRelKind.beq (boxed)
         l_Lean_Meta_Sym_Arith_normalize_x3f(O, O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.Sym.Arith.normalize? def (Erased, Object, TObject, TObject, Object, TObject, TObject, UInt8, UInt8) : TObject
         l_Lean_Meta_Sym_Arith_normalize_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.normalize? (boxed)
         l_Lean_Meta_Sym_Arith_normalize_x3f___redArg(O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.Sym.Arith.normalize?._redArg def (Object, TObject, TObject, Object, TObject, TObject, UInt8, UInt8) : TObject
@@ -1570,6 +1582,10 @@ lean_obj::export! {
     port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeRelCore" = crate::arith::norm::entry_normalize_rel_core value_only {
         fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_normalizeRelCore(x0: u8 as lean_types::lean::meta::sym::arith::norm::RelKind, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::meta::sym::arith::types::Order>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::init::grind::ring::comm_solver::Expr, x7: lean_types::init::grind::ring::comm_solver::Expr, x8: lean_types::init::grind::ring::comm_solver::Poly, x9: lean_types::init::grind::ring::comm_solver::Poly, x10: lean_obj::LArray<lean_types::lean::expr::Expr>, x11: lean_obj::LArray<lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_obj::Nat, lean_types::lean::expr::Expr>>>, x12: bool, x13: slot, x14: slot restored, x15: slot, x16: slot restored, x17: slot, x18: slot cell, x19: slot, x20: slot cell, x21: void) -> eio lean_types::lean::meta::sym::arith::norm::CoreResult via lean_types::monad::NormM<'_>;
         boxed l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_normalizeRelCore___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instBEqRelKind.beq" = crate::derived::lean_meta_sym_arith_inst_beq_rel_kind_beq {
+        fn l_Lean_Meta_Sym_Arith_instBEqRelKind_beq(x0: u8 as lean_types::lean::meta::sym::arith::norm::RelKind, x1: u8 as lean_types::lean::meta::sym::arith::norm::RelKind) -> bool;
+        boxed l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed;
     }
 }
 

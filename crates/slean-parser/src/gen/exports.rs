@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cb181e511752a394
+//! ports.txt fingerprint: c9cf75d39b80eb0d
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -263,6 +263,10 @@ lean_obj::export! {
         fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_leadingSpace(x0: &lean_obj::Obj) -> bool;
         boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_leadingSpace___boxed;
     }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind.beq" = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind_beq {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq(x0: u8 as lean_types::lean::doc_string::formatter::ListKind, x1: u8 as lean_types::lean::doc_string::formatter::ListKind) -> bool;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -503,21 +507,10 @@ lean_obj::export! {
         l_Lean_Doc_Parser_ifVerso_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.formatter (boxed)
         l_Lean_Doc_Parser_ifVerso_parenthesizer(O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.parenthesizer def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_Parser_ifVerso_parenthesizer___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Parser.ifVerso.parenthesizer (boxed)
-        l_Lean_Doc_Parser_instBEqOrderedListType_beq(u8, u8) -> u8; // Lean.Doc.Parser.instBEqOrderedListType.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Doc_Parser_instBEqOrderedListType_beq___boxed(O, O) -> O; // Lean.Doc.Parser.instBEqOrderedListType.beq (boxed)
-        l_Lean_Doc_Parser_instBEqUnorderedListType_beq(u8, u8) -> u8; // Lean.Doc.Parser.instBEqUnorderedListType.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Doc_Parser_instBEqUnorderedListType_beq___boxed(O, O) -> O; // Lean.Doc.Parser.instBEqUnorderedListType.beq (boxed)
         l_Lean_Doc_Parser_instDecidableEqOrderedListType(u8, u8) -> u8; // Lean.Doc.Parser.instDecidableEqOrderedListType def (UInt8, UInt8) : UInt8
         l_Lean_Doc_Parser_instDecidableEqOrderedListType___boxed(O, O) -> O; // Lean.Doc.Parser.instDecidableEqOrderedListType (boxed)
         l_Lean_Doc_Parser_instDecidableEqUnorderedListType(u8, u8) -> u8; // Lean.Doc.Parser.instDecidableEqUnorderedListType def (UInt8, UInt8) : UInt8
         l_Lean_Doc_Parser_instDecidableEqUnorderedListType___boxed(O, O) -> O; // Lean.Doc.Parser.instDecidableEqUnorderedListType (boxed)
-        l_Lean_Doc_Parser_instReprBlockCtxt_repr(O, O) -> O; // Lean.Doc.Parser.instReprBlockCtxt.repr def (Object, @& TObject) : TObject
-        l_Lean_Doc_Parser_instReprBlockCtxt_repr___boxed(O, O) -> O; // Lean.Doc.Parser.instReprBlockCtxt.repr (boxed)
-        l_Lean_Doc_Parser_instReprBlockCtxt_repr___redArg(O) -> O; // Lean.Doc.Parser.instReprBlockCtxt.repr._redArg def (Object) : TObject
-        l_Lean_Doc_Parser_instReprOrderedListType_repr(u8, O) -> O; // Lean.Doc.Parser.instReprOrderedListType.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Doc_Parser_instReprOrderedListType_repr___boxed(O, O) -> O; // Lean.Doc.Parser.instReprOrderedListType.repr (boxed)
-        l_Lean_Doc_Parser_instReprUnorderedListType_repr(u8, O) -> O; // Lean.Doc.Parser.instReprUnorderedListType.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Doc_Parser_instReprUnorderedListType_repr___boxed(O, O) -> O; // Lean.Doc.Parser.instReprUnorderedListType.repr (boxed)
         l_Lean_Doc_Parser_locateError(O, O, O) -> O; // Lean.Doc.Parser.locateError def (@& Object, TObject, Object) : Object
         l_Lean_Doc_Parser_locateError___boxed(O, O, O) -> O; // Lean.Doc.Parser.locateError (boxed)
         l_Lean_Doc_Parser_metadataContents_formatter(O, O, O, O) -> O; // Lean.Doc.Parser.metadataContents.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1063,6 +1056,27 @@ lean_obj::export! {
         fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_isGrowableVersoDelimiter(x0: char) -> bool;
         boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_isGrowableVersoDelimiter___boxed;
     }
+    port "Lean.Doc.Parser.instReprBlockCtxt.repr" = crate::derived::lean_doc_parser_inst_repr_block_ctxt_repr {
+        fn l_Lean_Doc_Parser_instReprBlockCtxt_repr(x0: lean_types::lean::doc_string::parser::BlockCtxt, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_Parser_instReprBlockCtxt_repr___boxed;
+        red_arg l_Lean_Doc_Parser_instReprBlockCtxt_repr___redArg(x0);
+    }
+    port "Lean.Doc.Parser.instBEqOrderedListType.beq" = crate::derived::lean_doc_parser_inst_beq_ordered_list_type_beq {
+        fn l_Lean_Doc_Parser_instBEqOrderedListType_beq(x0: u8 as lean_types::lean::doc_string::parser::OrderedListType, x1: u8 as lean_types::lean::doc_string::parser::OrderedListType) -> bool;
+        boxed l_Lean_Doc_Parser_instBEqOrderedListType_beq___boxed;
+    }
+    port "Lean.Doc.Parser.instReprOrderedListType.repr" = crate::derived::lean_doc_parser_inst_repr_ordered_list_type_repr {
+        fn l_Lean_Doc_Parser_instReprOrderedListType_repr(x0: u8 as lean_types::lean::doc_string::parser::OrderedListType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_Parser_instReprOrderedListType_repr___boxed;
+    }
+    port "Lean.Doc.Parser.instBEqUnorderedListType.beq" = crate::derived::lean_doc_parser_inst_beq_unordered_list_type_beq {
+        fn l_Lean_Doc_Parser_instBEqUnorderedListType_beq(x0: u8 as lean_types::lean::doc_string::parser::UnorderedListType, x1: u8 as lean_types::lean::doc_string::parser::UnorderedListType) -> bool;
+        boxed l_Lean_Doc_Parser_instBEqUnorderedListType_beq___boxed;
+    }
+    port "Lean.Doc.Parser.instReprUnorderedListType.repr" = crate::derived::lean_doc_parser_inst_repr_unordered_list_type_repr {
+        fn l_Lean_Doc_Parser_instReprUnorderedListType_repr(x0: u8 as lean_types::lean::doc_string::parser::UnorderedListType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_Parser_instReprUnorderedListType_repr___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1512,18 +1526,12 @@ lean_obj::export! {
         l_Lean_Parser_TokenMap_instInhabited(O) -> O; // Lean.Parser.TokenMap.instInhabited def (Erased) : TObject
         l_Lean_Parser_TokenMap_instInhabited___redArg() -> O; // Lean.Parser.TokenMap.instInhabited._redArg def (Void) : TObject
         l_Lean_Parser_TokenMap_instInhabited___redArg___boxed(O) -> O; // Lean.Parser.TokenMap.instInhabited._redArg (boxed)
-        l_Lean_Parser_instBEqLeadingIdentBehavior_beq(u8, u8) -> u8; // Lean.Parser.instBEqLeadingIdentBehavior.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed(O, O) -> O; // Lean.Parser.instBEqLeadingIdentBehavior.beq (boxed)
-        l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq(u8, u8) -> u8; // Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq___boxed(O, O) -> O; // Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq (boxed)
         l_Lean_Parser_instBEqRecoveryContext_beq(O, O) -> u8; // Lean.Parser.instBEqRecoveryContext.beq def (@& Object, @& Object) : UInt8
         l_Lean_Parser_instBEqRecoveryContext_beq___boxed(O, O) -> O; // Lean.Parser.instBEqRecoveryContext.beq (boxed)
         l_Lean_Parser_instDecidableEqRecoveryContext(O, O) -> u8; // Lean.Parser.instDecidableEqRecoveryContext def (@& Object, @& Object) : UInt8
         l_Lean_Parser_instDecidableEqRecoveryContext___boxed(O, O) -> O; // Lean.Parser.instDecidableEqRecoveryContext (boxed)
         l_Lean_Parser_instDecidableEqRecoveryContext_decEq(O, O) -> u8; // Lean.Parser.instDecidableEqRecoveryContext.decEq def (@& Object, @& Object) : UInt8
         l_Lean_Parser_instDecidableEqRecoveryContext_decEq___boxed(O, O) -> O; // Lean.Parser.instDecidableEqRecoveryContext.decEq (boxed)
-        l_Lean_Parser_instReprLeadingIdentBehavior_repr(u8, O) -> O; // Lean.Parser.instReprLeadingIdentBehavior.repr def (UInt8, @& TObject) : TObject
-        l_Lean_Parser_instReprLeadingIdentBehavior_repr___boxed(O, O) -> O; // Lean.Parser.instReprLeadingIdentBehavior.repr (boxed)
         l_Lean_Parser_instReprRecoveryContext_repr(O, O) -> O; // Lean.Parser.instReprRecoveryContext.repr def (Object, @& TObject) : TObject
         l_Lean_Parser_instReprRecoveryContext_repr___boxed(O, O) -> O; // Lean.Parser.instReprRecoveryContext.repr (boxed)
         l_Lean_Parser_instReprRecoveryContext_repr___redArg(O) -> O; // Lean.Parser.instReprRecoveryContext.repr._redArg def (Object) : TObject
@@ -2189,6 +2197,18 @@ lean_obj::export! {
         fn l_Lean_Parser_errorFn(x0: lean_obj::LString, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l_Lean_Parser_errorFn___boxed;
         red_arg l_Lean_Parser_errorFn___redArg(x0, x2);
+    }
+    port "Lean.Parser.instBEqLeadingIdentBehavior.beq" = crate::derived::lean_parser_inst_beq_leading_ident_behavior_beq {
+        fn l_Lean_Parser_instBEqLeadingIdentBehavior_beq(x0: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x1: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> bool;
+        boxed l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed;
+    }
+    port "Lean.Parser.instReprLeadingIdentBehavior.repr" = crate::derived::lean_parser_inst_repr_leading_ident_behavior_repr {
+        fn l_Lean_Parser_instReprLeadingIdentBehavior_repr(x0: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Parser_instReprLeadingIdentBehavior_repr___boxed;
+    }
+    port "Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq" = crate::derived::lean_parser_inst_beq_or_else_on_antiquot_behavior_beq {
+        fn l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq(x0: u8 as lean_types::lean::parser::basic::OrElseOnAntiquotBehavior, x1: u8 as lean_types::lean::parser::basic::OrElseOnAntiquotBehavior) -> bool;
+        boxed l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq___boxed;
     }
 }
 

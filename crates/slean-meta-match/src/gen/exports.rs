@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: badb91e65bc52dff
+//! ports.txt fingerprint: a48b31a18919b20f
 
 lean_obj::export! {
     module lean_meta_match_alttelescopes = "Lean.Meta.Match.AltTelescopes";
@@ -450,11 +450,6 @@ lean_obj::export! {
         l_Lean_Meta_Match_addMatcherInfo(O, O, O, O, O) -> O; // Lean.Meta.Match.addMatcherInfo def (Erased, @& Object, Object, TObject, Object) : TObject
         l_Lean_Meta_Match_addMatcherInfo___boxed(O, O, O, O, O) -> O; // Lean.Meta.Match.addMatcherInfo (boxed)
         l_Lean_Meta_Match_addMatcherInfo___redArg(O, O, O) -> O; // Lean.Meta.Match.addMatcherInfo._redArg def (Object, TObject, Object) : TObject
-        l_Lean_Meta_Match_instBEqAltParamInfo_beq(O, O) -> u8; // Lean.Meta.Match.instBEqAltParamInfo.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Match_instBEqAltParamInfo_beq___boxed(O, O) -> O; // Lean.Meta.Match.instBEqAltParamInfo.beq (boxed)
-        l_Lean_Meta_Match_instReprAltParamInfo_repr(O, O) -> O; // Lean.Meta.Match.instReprAltParamInfo.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Match_instReprAltParamInfo_repr___boxed(O, O) -> O; // Lean.Meta.Match.instReprAltParamInfo.repr (boxed)
-        l_Lean_Meta_Match_instReprAltParamInfo_repr___redArg(O) -> O; // Lean.Meta.Match.instReprAltParamInfo.repr._redArg def (Object) : TObject
         l_Lean_Meta_Match_instReprDiscrInfo_repr(O, O) -> O; // Lean.Meta.Match.instReprDiscrInfo.repr def (TObject, @& TObject) : TObject
         l_Lean_Meta_Match_instReprDiscrInfo_repr___boxed(O, O) -> O; // Lean.Meta.Match.instReprDiscrInfo.repr (boxed)
         l_Lean_Meta_Match_instReprDiscrInfo_repr___redArg(O) -> O; // Lean.Meta.Match.instReprDiscrInfo.repr._redArg def (TObject) : TObject
@@ -539,6 +534,15 @@ lean_obj::export! {
     port "Lean.Meta.isMatcherAppCore" = crate::match_::matcher_info::exports::is_matcher_app_core {
         fn l_Lean_Meta_isMatcherAppCore(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Meta_isMatcherAppCore___boxed;
+    }
+    port "Lean.Meta.Match.instBEqAltParamInfo.beq" = crate::derived::lean_meta_match_inst_beq_alt_param_info_beq {
+        fn l_Lean_Meta_Match_instBEqAltParamInfo_beq(x0: &lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x1: &lean_types::lean::meta::r#match::matcher_info::AltParamInfo) -> bool;
+        boxed l_Lean_Meta_Match_instBEqAltParamInfo_beq___boxed;
+    }
+    port "Lean.Meta.Match.instReprAltParamInfo.repr" = crate::derived::lean_meta_match_inst_repr_alt_param_info_repr {
+        fn l_Lean_Meta_Match_instReprAltParamInfo_repr(x0: lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Match_instReprAltParamInfo_repr___boxed;
+        red_arg l_Lean_Meta_Match_instReprAltParamInfo_repr___redArg(x0);
     }
 }
 
