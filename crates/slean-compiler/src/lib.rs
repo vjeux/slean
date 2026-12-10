@@ -29,6 +29,7 @@ pub mod lcnf {
     pub mod mono_types;
     pub mod phase_ext;
     pub mod pull_fun_decls;
+    pub mod pull_let_decls;
     pub mod push_proj;
     pub mod reduce_arity;
     pub mod reduce_jp_arity;
