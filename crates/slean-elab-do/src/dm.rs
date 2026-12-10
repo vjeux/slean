@@ -307,8 +307,11 @@ pub fn compose(
 pub fn msg(
     parts: Vec<lean_types::lean::message::MessageData>,
 ) -> lean_types::lean::message::MessageData {
+    // An `m!` of no nonempty chunk is `toMessageData ""`.
     let mut it = parts.into_iter();
-    let first = it.next().expect("m! has a chunk");
+    let Some(first) = it.next() else {
+        return text("");
+    };
     it.fold(first, compose)
 }
 
@@ -536,12 +539,19 @@ pub fn term_with_ref<T>(m: &mut TermM<'_>, r: &Syntax, k: impl FnOnce(&mut TermM
     k(&mut t)
 }
 
+/// `MonadQuotation.addMacroScope n`: `n` with the current macro scope, in the quotation context
+/// (`Core.Context.quotContext`, `<module>.<uniq>._hygCtx` within a command).
+pub fn add_macro_scope(m: &DoElabM<'_>, n: Name) -> Name {
+    let cold = core_ctx(m).to_cold();
+    lean_calls::init::prelude::lean_add_macro_scope(
+        cold.quot_context().clone(),
+        n,
+        cold.curr_macro_scope().clone(),
+    )
+}
+
 /// `withFreshMacroScope (MonadQuotation.addMacroScope n)`, the name `mkFreshBinderName` and
 /// `mkFreshIdent` make.
 pub fn fresh_macro_scoped_name(m: &mut DoElabM<'_>, n: Name) -> Name {
-    with_fresh_macro_scope(m, |m| {
-        let main_module = lean_calls::lean::environment::main_module(&env(m));
-        let scp = core_ctx(m).to_cold().curr_macro_scope().clone();
-        lean_calls::init::prelude::lean_add_macro_scope(main_module, n, scp)
-    })
+    with_fresh_macro_scope(m, |m| add_macro_scope(m, n))
 }

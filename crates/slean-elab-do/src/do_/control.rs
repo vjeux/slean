@@ -75,10 +75,6 @@ fn stack_restore_cont(m: &mut DoElabM<'_>, s: &ControlStack, dec: DoElemCont) ->
     )?))
 }
 
-fn pure_closure(f: impl Fn(Obj) -> Obj + 'static) -> Closure {
-    Closure::from_fn(1, move |args| f(args[0].clone()))
-}
-
 fn larray<T: Value>(v: Vec<T>) -> LArray<T> {
     v.into_iter().fold(LArray::new(), |a, x| a.push(x))
 }

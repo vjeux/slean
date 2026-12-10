@@ -7,7 +7,7 @@
 //! closures), the derived and `ToMessageData`/`ToString` instances, `controlAtTermElabM` and its
 //! `map` forms (inlined plumbing), and `expandNestedActionsAux` (built from syntax quotations).
 
-use crate::dm::{self, DoElabM, R, compose, do_fn, msg, name_of, text, unit};
+use crate::dm::{self, DoElabM, R, do_fn, msg, name_of, text};
 use lean_calls::lean::elab::r#do::basic as orig;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::hash_set::HashSetExt;
@@ -45,11 +45,6 @@ pub(crate) fn mk_const(parts: &[&str], us: Vec<Level>) -> Expr {
 /// `ident.getId` (`Syntax.getId`).
 pub(crate) fn get_id<T: Value>(s: &T) -> Name {
     lean_calls::init::prelude::get_id(Syntax::cast_ref(s.as_obj()))
-}
-
-/// The raw syntax of a `TSyntax` (or a `Syntax`).
-pub(crate) fn raw<T: Value>(s: &T) -> Syntax {
-    Syntax::from_obj(s.as_obj().clone())
 }
 
 /// `decl.type`.
@@ -116,16 +111,6 @@ pub(crate) fn ensure_has_type(m: &mut DoElabM<'_>, expected: Expr, e: Expr) -> R
         LOption::none(),
         LOption::none(),
     )
-}
-
-/// `Term.mkInstMVar type` (no extra error message).
-pub(crate) fn mk_inst_mvar(m: &mut DoElabM<'_>, ty: Expr) -> R<Expr> {
-    lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(dm::term(m), ty, LOption::none())
-}
-
-/// `instantiateMVars e`.
-pub(crate) fn instantiate_mvars(m: &mut DoElabM<'_>, e: Expr) -> R<Expr> {
-    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(dm::term(m), e)
 }
 
 /// `mkLambdaFVars xs e` with its defaults (`usedOnly := false`, `usedLetOnly := true`,
@@ -1838,11 +1823,7 @@ pub fn expand_nested_actions(
     if !has_nested_actions_to_lift(&raw) {
         return Ok(Prod::new(LArray::new(), stx));
     }
-    let base_id = dm::with_fresh_macro_scope(m, |m| {
-        let main_module = lean_calls::lean::environment::main_module(&dm::env(m));
-        let scp = dm::core_ctx(m).to_cold().curr_macro_scope().clone();
-        lean_calls::init::prelude::lean_add_macro_scope(main_module, name_of(&["__do_lift"]), scp)
-    });
+    let base_id = dm::fresh_macro_scoped_name(m, name_of(&["__do_lift"]));
     let r = orig::expand_nested_actions_aux_do(m, base_id, false, false, raw, LArray::new())?;
     let (stx, do_elems_new) = r.view();
     Ok(Prod::new(

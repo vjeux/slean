@@ -20,7 +20,7 @@ pub fn elab_do_let_or_reassign(
     tk: Syntax,
     dec: DoElemCont,
 ) -> R<Expr> {
-    lean_calls::lean::elab::builtin_do::r#let::elab_do_let_or_reassign(
+    crate::exports::lean_elab_builtindo_let::originals::elab_do_let_or_reassign(
         m,
         config,
         let_or_reassign,
@@ -32,12 +32,12 @@ pub fn elab_do_let_or_reassign(
 
 /// `elabDoLetArrow`, compiled.
 pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    lean_calls::lean::elab::builtin_do::r#let::elab_do_let_arrow(m, stx, dec)
+    crate::exports::lean_elab_builtindo_let::originals::elab_do_let_arrow(m, stx, dec)
 }
 
 /// `elabDoTry`, compiled.
 pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    lean_calls::lean::elab::builtin_do::try_catch::elab_do_try(m, stx, dec)
+    crate::exports::lean_elab_builtindo_trycatch::originals::elab_do_try(m, stx, dec)
 }
 
 /// `tryElabForwardApp?`, compiled.
@@ -46,10 +46,10 @@ pub fn try_elab_forward_app_q(
     e: TSyntax,
     dec: DoElemCont,
 ) -> R<LOption<Expr>> {
-    lean_calls::lean::elab::builtin_do::forward::try_elab_forward_app_q(m, e, dec)
+    crate::exports::lean_elab_builtindo_forward::originals::try_elab_forward_app_q(m, e, dec)
 }
 
 /// `elabDoFor`, compiled.
 pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    lean_calls::lean::elab::builtin_do::r#for::elab_do_for(m, stx, dec)
+    crate::exports::lean_elab_builtindo_for::originals::elab_do_for(m, stx, dec)
 }

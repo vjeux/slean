@@ -8,7 +8,6 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::monad::TermM;
-use lean_types::prelude::*;
 
 static K_LET_ID: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letId"]));
 static K_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
