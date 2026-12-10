@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 55a8bfbf4550f25d
+//! ports.txt fingerprint: f7d0d0fc57bbabcc
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -187,6 +187,18 @@ lean_obj::export! {
         l_Lean_Doc_SuggestionMode_interactive_elim___boxed(O, O, O, O) -> O; // Lean.Doc.SuggestionMode.interactive.elim (boxed)
         l_Lean_Doc_SuggestionMode_interactive_elim___redArg(O) -> O; // Lean.Doc.SuggestionMode.interactive.elim._redArg def (@& TObject) : TObject
         l_Lean_Doc_SuggestionMode_interactive_elim___redArg___boxed(O) -> O; // Lean.Doc.SuggestionMode.interactive.elim._redArg (boxed)
+        l_Lean_Doc_codeBlockView(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.codeBlockView def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_codeBlockView___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.codeBlockView (boxed)
+        l_Lean_Doc_codeBlockView___redArg(O, O, O, O, O, O) -> O; // Lean.Doc.codeBlockView._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_codeBlockView___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.codeBlockView._redArg (boxed)
+        l_Lean_Doc_commandView(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.commandView def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_commandView___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.commandView (boxed)
+        l_Lean_Doc_commandView___redArg(O, O, O, O, O, O) -> O; // Lean.Doc.commandView._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_commandView___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.commandView._redArg (boxed)
+        l_Lean_Doc_directiveView(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.directiveView def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_directiveView___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.directiveView (boxed)
+        l_Lean_Doc_directiveView___redArg(O, O, O, O, O, O) -> O; // Lean.Doc.directiveView._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_directiveView___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.directiveView._redArg (boxed)
         l_Lean_Doc_instBEqSuggestionMode_beq(u8, u8) -> u8; // Lean.Doc.instBEqSuggestionMode.beq def (UInt8, UInt8) : UInt8
         l_Lean_Doc_instBEqSuggestionMode_beq___boxed(O, O) -> O; // Lean.Doc.instBEqSuggestionMode.beq (boxed)
         l_Lean_Doc_instFromDocArgOption(O, O) -> O; // Lean.Doc.instFromDocArgOption def (Erased, Object) : Object
@@ -195,6 +207,24 @@ lean_obj::export! {
         l_Lean_Doc_instFromDocArgWithSyntax___redArg(O) -> O; // Lean.Doc.instFromDocArgWithSyntax._redArg def (Object) : Object
         l_Lean_Doc_instReprSuggestionMode_repr(u8, O) -> O; // Lean.Doc.instReprSuggestionMode.repr def (UInt8, @& TObject) : TObject
         l_Lean_Doc_instReprSuggestionMode_repr___boxed(O, O) -> O; // Lean.Doc.instReprSuggestionMode.repr (boxed)
+        l_Lean_Doc_noMoreArgs(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.noMoreArgs def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_noMoreArgs___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.noMoreArgs (boxed)
+        l_Lean_Doc_roleView(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.roleView def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_roleView___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.roleView (boxed)
+        l_Lean_Doc_takeFlag(O, u8, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeFlag def (@& TObject, UInt8, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_takeFlag___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeFlag (boxed)
+        l_Lean_Doc_takeMany(O, O, O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeMany def (Erased, Object, @& TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_takeMany___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeMany (boxed)
+        l_Lean_Doc_takeMany___redArg(O, O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeMany._redArg def (Object, @& TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_takeMany___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeMany._redArg (boxed)
+        l_Lean_Doc_takeNamed(O, O, O, O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeNamed def (Erased, Object, @& TObject, TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_takeNamed___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeNamed (boxed)
+        l_Lean_Doc_takeNamed___redArg(O, O, O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeNamed._redArg def (Object, @& TObject, TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_takeNamed___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takeNamed._redArg (boxed)
+        l_Lean_Doc_takePositional(O, O, O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takePositional def (Erased, Object, TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_takePositional___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takePositional (boxed)
+        l_Lean_Doc_takePositional___redArg(O, O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takePositional._redArg def (Object, TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_takePositional___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takePositional._redArg (boxed)
     ];
     aliases [l_Lean_Doc_instBEqSuggestionMode, l_Lean_Doc_instFromDocArgBool, l_Lean_Doc_instFromDocArgDataValue, l_Lean_Doc_instFromDocArgIdent, l_Lean_Doc_instFromDocArgMessageSeverity, l_Lean_Doc_instFromDocArgNat, l_Lean_Doc_instFromDocArgNumLit, l_Lean_Doc_instFromDocArgStrLit, l_Lean_Doc_instFromDocArgString, l_Lean_Doc_instMonadLiftTermElabMDocM, l_Lean_Doc_instMonadStateOfInternalStateDocM, l_Lean_Doc_instMonadStateOfStateDocM, l_Lean_Doc_instReprSuggestionMode, l_Lean_Doc_instToMessageDataDocArg];
     globals [l_Lean_Doc_builtinCodeBlockSuggestions, l_Lean_Doc_builtinCodeSuggestions, l_Lean_Doc_builtinDocCodeBlocks, l_Lean_Doc_builtinDocCommands, l_Lean_Doc_builtinDocDirectives, l_Lean_Doc_builtinDocRoles, l_Lean_Doc_codeBlockSuggestionExt, l_Lean_Doc_codeSuggestionExt, l_Lean_Doc_docCodeBlockExt, l_Lean_Doc_docCommandExt, l_Lean_Doc_docDirectiveExt, l_Lean_Doc_docRoleExt, l___private_Lean_Elab_DocString_0__Lean_Doc_codeBlockViewSpec, l___private_Lean_Elab_DocString_0__Lean_Doc_commandViewSpec, l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec, l___private_Lean_Elab_DocString_0__Lean_Doc_doc_verso_suggestions, l___private_Lean_Elab_DocString_0__Lean_Doc_roleViewSpec];
@@ -441,48 +471,6 @@ lean_obj::export! {
         boxed l_Lean_Doc_instFromDocArgWithSyntax___private__1___boxed;
         red_arg l_Lean_Doc_instFromDocArgWithSyntax___private__1___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Doc_instFromDocArgWithSyntax___private__1___redArg___boxed;
     }
-    port "Lean.Doc.takePositional" = crate::elab::doc_string::take_positional {
-        fn l_Lean_Doc_takePositional(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x4: slot scalar u8, x5: slot cell, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_takePositional___boxed;
-        red_arg l_Lean_Doc_takePositional___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Doc_takePositional___redArg___boxed;
-    }
-    port "Lean.Doc.takeNamed" = crate::elab::doc_string::take_named {
-        fn l_Lean_Doc_takeNamed(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: &lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x5: slot scalar u8, x6: slot cell, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_takeNamed___boxed;
-        red_arg l_Lean_Doc_takeNamed___redArg(x1, x2 borrowed, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l_Lean_Doc_takeNamed___redArg___boxed;
-    }
-    port "Lean.Doc.takeMany" = crate::elab::doc_string::take_many {
-        fn l_Lean_Doc_takeMany(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: &lean_types::init::prelude::Name, x3: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x4: slot scalar u8, x5: slot cell, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Prod<lean_obj::LArray<lean_obj::Obj>, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_takeMany___boxed;
-        red_arg l_Lean_Doc_takeMany___redArg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Doc_takeMany___redArg___boxed;
-    }
-    port "Lean.Doc.takeFlag" = crate::elab::doc_string::take_flag {
-        fn l_Lean_Doc_takeFlag(x0: &lean_types::init::prelude::Name, x1: bool, x2: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_types::Boxed<bool>, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_takeFlag___boxed;
-    }
-    port "Lean.Doc.noMoreArgs" = crate::elab::doc_string::no_more_args {
-        fn l_Lean_Doc_noMoreArgs(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_noMoreArgs___boxed;
-    }
-    port "Lean.Doc.roleView" = crate::elab::doc_string::role_view {
-        fn l_Lean_Doc_roleView(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::doc_string::view::RoleView, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_roleView___boxed;
-    }
-    port "Lean.Doc.directiveView" = crate::elab::doc_string::directive_view {
-        fn l_Lean_Doc_directiveView(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::doc_string::view::DirectiveView, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_directiveView___boxed;
-        red_arg l_Lean_Doc_directiveView___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_directiveView___redArg___boxed;
-    }
-    port "Lean.Doc.codeBlockView" = crate::elab::doc_string::code_block_view {
-        fn l_Lean_Doc_codeBlockView(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::doc_string::view::CodeBlockView, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_codeBlockView___boxed;
-        red_arg l_Lean_Doc_codeBlockView___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_codeBlockView___redArg___boxed;
-    }
-    port "Lean.Doc.commandView" = crate::elab::doc_string::command_view {
-        fn l_Lean_Doc_commandView(x0: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::doc_string::view::CommandView, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
-        boxed l_Lean_Doc_commandView___boxed;
-        red_arg l_Lean_Doc_commandView___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_commandView___redArg___boxed;
-    }
     port "Lean.Doc.addBuiltinCodeSuggester" = crate::elab::doc_string::add_builtin_code_suggester {
         fn l_Lean_Doc_addBuiltinCodeSuggester(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: void) -> eio ();
         boxed l_Lean_Doc_addBuiltinCodeSuggester___boxed;
@@ -506,10 +494,6 @@ lean_obj::export! {
     port "Lean.Doc.addBuiltinCommandExpander" = crate::elab::doc_string::add_builtin_command_expander {
         fn l_Lean_Doc_addBuiltinCommandExpander(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: void) -> eio ();
         boxed l_Lean_Doc_addBuiltinCommandExpander___boxed;
-    }
-    port "_private.Lean.Elab.DocString.0.Lean.Doc.elabBlocks'" = crate::elab::doc_string::elab_blocks_prime_entry {
-        fn l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27(x0: &lean_obj::Nat, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, lean_obj::LArray<lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>>, lean_obj::Obj> via lean_types::monad::DocM<'_>;
-        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27___boxed;
     }
     port "_private.Lean.Elab.DocString.0.Lean.Doc.takeFirst?" = crate::elab::doc_string::take_first_q_entry {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_takeFirst_x3f(x0: _ O, x1: &lean_obj::LArray<lean_obj::Obj>) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>>;
