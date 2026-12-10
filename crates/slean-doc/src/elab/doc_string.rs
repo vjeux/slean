@@ -3112,7 +3112,11 @@ pub fn gen_wrapper(
                 }
             };
             if doc.get().is_some() {
-                c::term_add_inherited_doc_string_gen_wrapper(t, name.clone(), decl_name.clone())?;
+                crate::doc_string::add::add_inherited_doc_string_term(
+                    t,
+                    name.clone(),
+                    decl_name.clone(),
+                )?;
             }
         }
     }

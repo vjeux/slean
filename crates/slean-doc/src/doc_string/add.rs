@@ -964,3 +964,122 @@ pub fn remove_doc_string_core_term(
     });
     Ok(())
 }
+
+/// `addInheritedDocString declName target` (Lean.DocString.Extension) in `TermElabM`: the
+/// declaration's docstring taken from `target` (copied when a public declaration inherits a
+/// private one's).
+pub fn add_inherited_doc_string_term(
+    t: &mut TermM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+    target: lean_types::init::prelude::Name,
+) -> R<()> {
+    use lean_types::init::core::SumView;
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _, Name, NameApi as _};
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use slean_core::rt::CoreOps;
+    let inherit_ext = || {
+        lean_calls::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
+            .get()
+            .clone()
+    };
+    let find_inherited = |env: lean_types::lean::environment::LeanEnvironment, n: &Name| {
+        let ext = inherit_ext();
+        let mode =
+            lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
+                ext.clone().into_obj(),
+            )
+            .to_env_extension()
+            .async_mode()
+            .clone();
+        lean_calls::lean::env_extension::find_q(
+            Inhabited::mk(Name::anonymous()),
+            &ext,
+            env,
+            n.clone(),
+            &mode,
+            1,
+        )
+    };
+    let attr_msg = |suffix: &str| {
+        m!(
+            "invalid `[inherit_doc]` attribute, declaration `",
+            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            suffix
+        )
+    };
+    let env = t.inner().inner().env();
+    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+        .get()
+        .is_some()
+    {
+        return term_throw_error(t, attr_msg("` is in an imported module"));
+    }
+    if find_inherited(t.inner().inner().env(), &decl_name)
+        .get()
+        .is_some()
+    {
+        return term_throw_error(t, attr_msg("` already has an `[inherit_doc]` attribute"));
+    }
+    if find_inherited(t.inner().inner().env(), &target).get() == Some(&decl_name) {
+        let msg = lean_calls::lean::message::string_to_message_data(ls(
+            "invalid `[inherit_doc]` attribute, cycle detected",
+        ));
+        return term_throw_error(t, msg);
+    }
+    let is_private = |n: &Name| lean_calls::lean::private_name::is_private_name(n);
+    let insert_inherit = |t: &mut TermM<'_>| {
+        term_modify_env(t, |env| {
+            lean_calls::lean::env_extension::insert(
+                inherit_ext(),
+                env,
+                decl_name.clone(),
+                target.clone(),
+                false,
+            )
+        })
+    };
+    if !is_private(&decl_name) && is_private(&target) {
+        let env = t.inner().inner().env();
+        let doc = slean_parser::safe::doc_extension::rest::find_internal_doc_string_q(
+            env,
+            target.clone(),
+            true,
+        );
+        let doc = lift_io(t, doc)?;
+        match doc.get().map(|d| d.view()) {
+            Some(SumView::Inl { val: md }) => {
+                let md = md.clone();
+                term_modify_env(t, |env| {
+                    lean_calls::lean::env_extension::insert(
+                        lean_calls::lean::doc_string::extension::DOC_STRING_EXT
+                            .get()
+                            .clone(),
+                        env,
+                        decl_name.clone(),
+                        md,
+                        false,
+                    )
+                });
+            }
+            Some(SumView::Inr { val: verso }) => {
+                let verso = verso.clone();
+                term_modify_env(t, |env| {
+                    lean_calls::lean::env_extension::insert(
+                        lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT
+                            .get()
+                            .clone(),
+                        env,
+                        decl_name.clone(),
+                        verso,
+                        false,
+                    )
+                });
+            }
+            None => insert_inherit(t),
+            _ => unreachable!("a Sum is inl or inr"),
+        }
+    } else {
+        insert_inherit(t);
+    }
+    Ok(())
+}
