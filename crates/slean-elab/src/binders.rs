@@ -2304,3 +2304,169 @@ pub fn elab_fun(
 pub fn failed_to_infer_binder_type_error_name() -> Name {
     crate::quot::name(&["lean", "inferBinderTypeFailed"])
 }
+
+/// The namespaces open at Binders' quotations (their `hygieneInfo`).
+const BINDERS_QUOT_NAMESPACES: &[&[&str]] = &[
+    &["Lean", "Parser", "Term"],
+    &["Lean", "TSyntax", "Compat"],
+    &["Lean", "Elab", "Term"],
+    &["Lean", "Meta"],
+];
+
+/// `elabLetDeclCore stx expectedType? initConfig`: `let`/`have` (identifier, pattern or
+/// equations declaration) elaborated under its configuration.
+pub fn elab_let_decl_core(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+    init_config: lean_types::lean::elab::binders::LetConfig,
+) -> TermResult<Expr> {
+    use crate::quot::{arg, is_none, is_of_kind, set_arg};
+    use lean_types::lean::elab::binders::{LetConfigApi as _, LetIdDeclViewApi as _};
+    let (config, decl_idx) = if is_of_kind(&arg(&stx, 1), &mt_term_kind("letConfig")) {
+        (mk_let_config(m, arg(&stx, 1), init_config)?, 2)
+    } else {
+        (init_config, 1)
+    };
+    let let_decl = arg(&arg(&stx, decl_idx), 0);
+    let body = arg(&stx, decl_idx + 2);
+    let kind = lean_calls::init::prelude::get_kind(let_decl.clone());
+    let fresh_ident = |m: &mut TermM<'_>, r: &Syntax| -> TermResult<Syntax> {
+        let id =
+            lean_calls::lean::elab::binders::mk_fresh_ident_at_expand_binder_ident(m, r, true)?;
+        Ok(Syntax::from_obj(id.into_obj()))
+    };
+    let elab_new = |m: &mut TermM<'_>, stx_new: Syntax| -> TermResult<Expr> {
+        let (s2, et) = (stx_new.clone(), expected_type_q.clone());
+        let x = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
+            crate::term::term_elab_m::elab_term(m, s2.clone(), et.clone(), true, true)
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
+        });
+        let r = lean_calls::lean::elab::binders::with_macro_expansion_at_elab_let_decl_core(
+            m,
+            stx.clone(),
+            stx_new,
+            x.into_obj(),
+        )?;
+        Ok(Expr::from_obj(r))
+    };
+    if name_beq(&kind, &mt_term_kind("letIdDecl")) {
+        let view = mk_let_id_decl_view(&let_decl);
+        let id = view.id().clone();
+        let id = if lean_calls::init::prelude::is_ident(&id) {
+            id
+        } else {
+            fresh_ident(m, &id)?
+        };
+        return elab_let_decl_aux(
+            m,
+            id,
+            view.binders().clone(),
+            view.r#type().clone(),
+            view.value().clone(),
+            body,
+            expected_type_q,
+            config,
+        );
+    }
+    if name_beq(&kind, &mt_term_kind("letPatDecl")) {
+        let (pat, opt_type, val) = (arg(&let_decl, 0), arg(&let_decl, 2), arg(&let_decl, 4));
+        if is_of_kind(&pat, &mt_term_kind("hole")) {
+            // `let _ := …` is a `letIdDecl`.
+            let id = fresh_ident(m, &pat)?;
+            let ty = crate::binders_util::expand_opt_type(&id, &opt_type);
+            return elab_let_decl_aux(m, id, LArray::new(), ty, val, body, expected_type_q, config);
+        }
+        let throw = |m: &mut TermM<'_>, s: &str| -> TermResult<Expr> {
+            lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                m,
+                string_to_message_data(LString::new(s)),
+            )?;
+            unreachable!("throwError returns no value")
+        };
+        if config.postpone_value() {
+            return throw(m, "`+deferValue` with patterns is not allowed");
+        }
+        if config.used_only() {
+            return throw(m, "`+usedOnly` with patterns is not allowed");
+        }
+        if config.zeta() {
+            return throw(m, "`+zeta` with patterns is not allowed");
+        }
+        let q = crate::syntax::term_quot(m);
+        let val = if is_none(&opt_type) {
+            val
+        } else {
+            let ty = arg(&arg(&opt_type, 0), 1);
+            let lp = q.node(
+                mt_term_kind("hygienicLParen"),
+                vec![
+                    q.atom("("),
+                    q.node(
+                        crate::quot::name(&["hygieneInfo"]),
+                        vec![q.hygiene_ident(BINDERS_QUOT_NAMESPACES)],
+                    ),
+                ],
+            );
+            q.node(
+                mt_term_kind("typeAscription"),
+                vec![lp, val, q.atom(":"), q.null(vec![ty]), q.atom(")")],
+            )
+        };
+        let discr = match config.eq_q().get() {
+            Some(h) => q.node(
+                mt_term_kind("matchDiscr"),
+                vec![
+                    q.null(vec![Syntax::from_obj(h.clone().into_obj()), q.atom(":")]),
+                    val,
+                ],
+            ),
+            None => q.node(mt_term_kind("matchDiscr"), vec![q.null(vec![]), val]),
+        };
+        let alt = q.node(
+            mt_term_kind("matchAlt"),
+            vec![
+                q.atom("|"),
+                q.null(vec![q.null(vec![pat])]),
+                q.atom("=>"),
+                body,
+            ],
+        );
+        let stx_new = q.node(
+            mt_term_kind("match"),
+            vec![
+                q.atom("match"),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.null(vec![discr]),
+                q.atom("with"),
+                q.node(mt_term_kind("matchAlts"), vec![q.null(vec![alt])]),
+            ],
+        );
+        return elab_new(m, stx_new);
+    }
+    if name_beq(&kind, &mt_term_kind("letEqnsDecl")) {
+        let ld = let_decl.clone();
+        let act = Closure::from_fn(2, move |a| {
+            use lean_types::init::prelude::{Context, State};
+            expand_let_eqns_decl(
+                &ld,
+                true,
+                &Context::from_obj(a[0].clone()),
+                State::from_obj(a[1].clone()),
+            )
+            .into_obj()
+        });
+        let new_id_decl = Syntax::from_obj(
+            lean_calls::lean::elab::binders::lift_macro_m_at_expand_match_alts_where_decls(
+                m,
+                act.into_obj(),
+            )?,
+        );
+        let decl_new = set_arg(arg(&stx, decl_idx), 0, new_id_decl);
+        let stx_new = set_arg(stx.clone(), decl_idx, decl_new);
+        return elab_new(m, stx_new);
+    }
+    Err(crate::exception::unsupported_syntax_exception())
+}

@@ -1162,3 +1162,4 @@ _private.Lean.Elab.Binders.0.Lean.Elab.Term.getFunBinderIds? = binders::get_fun_
 _private.Lean.Elab.Binders.0.Lean.Elab.Term.expandBinderModifier = binders::expand_binder_modifier
 Lean.Elab.Term.elabFun = binders::elab_fun
 Lean.Elab.Term.failedToInferBinderTypeErrorName = binders::failed_to_infer_binder_type_error_name
+Lean.Elab.Term.elabLetDeclCore = binders::elab_let_decl_core
