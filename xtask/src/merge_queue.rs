@@ -10,7 +10,8 @@
 //! The merger proves it is alive by renewing `refs/heads/queue-merger` every minute.
 
 use crate::push::{
-    EMPTY_TREE, acquire, auth_options, git_out, log_push_remote, rebase_with, release, unix_now,
+    EMPTY_TREE, acquire, auth_options, git, git_out, log_push_remote, rebase_with, release,
+    unix_now,
 };
 use std::path::Path;
 
@@ -190,6 +191,7 @@ pub fn round(
     remote: &str,
     auth: &[String],
     check: &dyn Fn(&Path) -> Result<(), String>,
+    retry: &dyn Fn(&Path, &str) -> Result<(), String>,
 ) -> Result<Round, String> {
     let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
     f.extend(["fetch", "-q", remote, "main"]);
@@ -210,7 +212,7 @@ pub fn round(
     f.extend(queued.iter().map(|e| e.refname.clone()));
     git_out(dir, &f.iter().map(String::as_str).collect::<Vec<_>>())?;
     let mut rejected: Vec<(Entry, String)> = vec![];
-    let batch = loop {
+    let mut batch = loop {
         let mut a = apply(dir, &base, &queued)?;
         rejected.extend(std::mem::take(&mut a.rejected));
         if a.applied.is_empty() {
@@ -260,25 +262,56 @@ pub fn round(
         let lock = acquire(dir, remote, auth, "merge-queue", 45 * 60)?;
         let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
         f.extend(["fetch", "-q", remote, "main"]);
-        let moved = git_out(dir, &f).is_err()
-            || git_out(dir, &["rev-parse", &format!("{remote}/main")])?.trim() != base;
-        if moved {
+        if git_out(dir, &f).is_err() {
             release(dir, remote, auth, &lock);
             return Ok(Round::Moved);
         }
-        let pushed = push_refs(
-            dir,
-            remote,
-            auth,
-            &[format!("{}:refs/heads/main", batch.head)],
-        );
+        let now = git_out(dir, &["rev-parse", &format!("{remote}/main")])?
+            .trim()
+            .to_string();
+        let mut head = batch.head.clone();
+        let mut applied = batch.applied.clone();
+        if now != base {
+            // Pushes through the lock landed during the check: holding the lock (so main stays
+            // put), the batch is rebased onto them and rechecked only for what they can affect
+            // (`pre-push --retry-incoming`, as a push's retry), instead of starting over.
+            let old: Vec<String> =
+                git_out(dir, &["rev-list", "--reverse", &format!("{base}..{head}")])?
+                    .lines()
+                    .map(String::from)
+                    .collect();
+            git_out(dir, &["checkout", "-q", "--detach", &head])?;
+            let ok = rebase_with(dir, &["rebase", &now]).is_ok()
+                && retry(dir, &format!("{base}..{now}")).is_ok();
+            if !ok {
+                let _ = git(dir, &["checkout", "-q", "--detach", &now]);
+                release(dir, remote, auth, &lock);
+                return Ok(Round::Moved);
+            }
+            head = git_out(dir, &["rev-parse", "HEAD"])?.trim().to_string();
+            let new: Vec<String> =
+                git_out(dir, &["rev-list", "--reverse", &format!("{now}..{head}")])?
+                    .lines()
+                    .map(String::from)
+                    .collect();
+            // Each push's last commit, by position (all at the batch's head if the rebase dropped
+            // a commit that was already upstream).
+            for (_, at) in applied.iter_mut() {
+                *at = match old.iter().position(|c| c == at) {
+                    Some(i) if old.len() == new.len() => new[i].clone(),
+                    _ => head.clone(),
+                };
+            }
+        }
+        let pushed = push_refs(dir, remote, auth, &[format!("{head}:refs/heads/main")]);
         release(dir, remote, auth, &lock);
         if pushed.is_err() {
             return Ok(Round::Moved);
         }
-        for (e, at) in &batch.applied {
+        for (e, at) in &applied {
             landed.push((e.refname.clone(), at.clone()));
         }
+        batch.applied = applied;
     }
     // Outcomes: landed/<holder>/<seq> at the push's last commit on main, rejected/<holder>/<seq>
     // over the push with the reason; then the queue refs go.
@@ -321,6 +354,32 @@ pub fn round(
 }
 
 /// The check of a batch: `cargo xtask pre-push --no-fetch --check-only` on the checked-out tree.
+/// The recheck of a batch rebased onto pushes that landed during its check (`range` is what came
+/// in): `cargo xtask pre-push --no-fetch --check-only --retry-incoming RANGE`.
+fn pre_push_retry(dir: &Path, range: &str) -> Result<(), String> {
+    let o = std::process::Command::new("cargo")
+        .args([
+            "xtask",
+            "pre-push",
+            "--no-fetch",
+            "--check-only",
+            "--retry-incoming",
+            range,
+        ])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
+    if o.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ))
+    }
+}
+
 fn pre_push_check(dir: &Path) -> Result<(), String> {
     let o = std::process::Command::new("cargo")
         .args(["xtask", "pre-push", "--no-fetch", "--check-only"])
@@ -355,7 +414,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             beat(&dir, &remote, &auth);
             last_beat = unix_now();
         }
-        match round(&dir, &remote, &auth, &pre_push_check) {
+        match round(&dir, &remote, &auth, &pre_push_check, &pre_push_retry) {
             Ok(Round::Idle) => {
                 if once {
                     return Ok(());
@@ -513,7 +572,7 @@ mod tests {
                 Ok(())
             }
         };
-        let r = round(&m, "origin", &[], &check).unwrap();
+        let r = round(&m, "origin", &[], &check, &|_, _| Ok(())).unwrap();
         let Round::Done { landed, rejected } = r else {
             panic!("{r:?}");
         };
@@ -548,6 +607,41 @@ mod tests {
                 .unwrap()
                 .contains("p4")
         );
-        assert_eq!(round(&m, "origin", &[], &check).unwrap(), Round::Idle);
+        assert_eq!(
+            round(&m, "origin", &[], &check, &|_, _| Ok(())).unwrap(),
+            Round::Idle
+        );
+        // A push through the lock lands during the batch's check: the batch is rebased onto it
+        // and rechecked for what came in (the retry, with that range), not started over.
+        queue("p5", "five", "5\n", 5);
+        let a2 = base.join("a");
+        let pushed = std::cell::Cell::new(false);
+        let check_and_push = |dir: &Path| -> Result<(), String> {
+            if !pushed.replace(true) {
+                run(&a2, &["pull", "-q", "--rebase", "origin", "main"]);
+                std::fs::write(a2.join("six"), "6\n").unwrap();
+                run(&a2, &["add", "six"]);
+                run(&a2, &["commit", "-q", "-m", "through the lock"]);
+                run(&a2, &["push", "-q", "origin", "HEAD:main"]);
+            }
+            check(dir)
+        };
+        let ranges = std::cell::RefCell::new(vec![]);
+        let retry = |_: &Path, range: &str| -> Result<(), String> {
+            ranges.borrow_mut().push(range.to_string());
+            Ok(())
+        };
+        let r = round(&m, "origin", &[], &check_and_push, &retry).unwrap();
+        assert!(
+            matches!(&r, Round::Done { landed, .. } if landed.len() == 1),
+            "{r:?}"
+        );
+        assert_eq!(ranges.borrow().len(), 1);
+        run(&m, &["fetch", "-q", "origin", "main"]);
+        let log = git_out(&m, &["log", "--format=%s", "-3", "origin/main"]).unwrap();
+        assert_eq!(
+            log.lines().collect::<Vec<_>>(),
+            vec!["p5", "through the lock", "p2"]
+        );
     }
 }
