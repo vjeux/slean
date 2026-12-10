@@ -497,6 +497,34 @@ pub mod rest {
         ))
     }
 
+    /// `getVersoModuleDocs` (`@getMainVersoModuleDocs`).
+    pub fn get_verso_module_docs(env: LeanEnvironment) -> VersoModuleDocs {
+        get_main_verso_module_docs(env)
+    }
+
+    /// `VersoModuleDocs.add! docs snippet`: the snippet added; a panic (with `default`) when it
+    /// cannot nest at the docs' terminal level.
+    pub fn add_bang(docs: VersoModuleDocs, snippet: Snippet) -> VersoModuleDocs {
+        use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+        let ok = match super::entries::terminal_nesting(&docs).get() {
+            Some(level) => super::entries::snippet_can_nest_in(level, &snippet),
+            None => true,
+        };
+        if !ok {
+            return lean_calls::init::prelude::panic_core(
+                &Inhabited::mk(c::INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT.get().clone()),
+                lean_calls::init::util::mk_panic_message_with_decl(
+                    &LString::new("Lean.DocString.Extension"),
+                    &LString::new("Lean.VersoModuleDocs.add!"),
+                    Nat::small(367),
+                    Nat::small(4),
+                    &LString::new("Can't nest this snippet here"),
+                ),
+            );
+        }
+        VersoModuleDocs::mk(docs.snippets().clone().push(snippet))
+    }
+
     /// `getMainVersoModuleDocs env`.
     pub fn get_main_verso_module_docs(env: LeanEnvironment) -> VersoModuleDocs {
         let ext = verso_module_doc_ext();

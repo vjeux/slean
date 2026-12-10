@@ -857,3 +857,5 @@ Lean.Doc.instCoeFootnoteRefViewBlockView._lam_0 = safe::view::coe_constants::ins
 Lean.Doc.instCoeFootnoteRefViewBlockView = safe::view::coe_constants::inst_coe_footnote_ref
 Lean.Doc.instCoeMetadataViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_metadata_lam_0
 Lean.Doc.instCoeMetadataViewBlockView = safe::view::coe_constants::inst_coe_metadata
+Lean.VersoModuleDocs.add! = safe::doc_extension::rest::add_bang
+Lean.getVersoModuleDocs = safe::doc_extension::rest::get_verso_module_docs
