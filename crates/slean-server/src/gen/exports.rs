@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1856612b2cd3d3de
+//! ports.txt fingerprint: e853fe8b80fd6a9d
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -481,14 +481,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Util_LakePath, runtime_initialize_Lean_Data_Lsp, runtime_initialize_Lean_Parser_Module] meta [runtime_initialize_Lean_Parser_Module];
     forward [
-        l_Lean_Lsp_ImportCompletion_collectAvailableImportsFromSrcSearchPath() -> O; // Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath def (Void) : Object
-        l_Lean_Lsp_ImportCompletion_collectAvailableImportsFromSrcSearchPath___boxed(O) -> O; // Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath (boxed)
-        l_Lean_Lsp_ImportCompletion_computePartialImportCompletions(O, O, O) -> O; // Lean.Lsp.ImportCompletion.computePartialImportCompletions def (TObject, @& TObject, Object) : Object
-        l_Lean_Lsp_ImportCompletion_computePartialImportCompletions___boxed(O, O, O) -> O; // Lean.Lsp.ImportCompletion.computePartialImportCompletions (boxed)
-        l_Lean_Lsp_ImportCompletion_isImportCmdCompletionRequest(O, O) -> u8; // Lean.Lsp.ImportCompletion.isImportCmdCompletionRequest def (TObject, @& TObject) : UInt8
-        l_Lean_Lsp_ImportCompletion_isImportCmdCompletionRequest___boxed(O, O) -> O; // Lean.Lsp.ImportCompletion.isImportCmdCompletionRequest (boxed)
-        l_Lean_Lsp_ImportCompletion_isImportNameCompletionRequest(O, O) -> u8; // Lean.Lsp.ImportCompletion.isImportNameCompletionRequest def (TObject, @& TObject) : UInt8
-        l_Lean_Lsp_ImportCompletion_isImportNameCompletionRequest___boxed(O, O) -> O; // Lean.Lsp.ImportCompletion.isImportNameCompletionRequest (boxed)
     ];
     aliases [];
     globals [];
@@ -519,6 +511,22 @@ lean_obj::export! {
     port "Lean.Lsp.ImportCompletion.computeCompletions" = crate::server::completion::import_completion::compute_completions {
         fn l_Lean_Lsp_ImportCompletion_computeCompletions(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: &lean_types::lean::data::position::FileMap, x3: lean_types::init::prelude::TSyntax, x4: void) -> eio lean_types::lean::data::lsp::language_features::CompletionList;
         boxed l_Lean_Lsp_ImportCompletion_computeCompletions___boxed;
+    }
+    port "Lean.Lsp.ImportCompletion.isImportNameCompletionRequest" = crate::server::completion::import_completion::is_import_name_completion_request {
+        fn l_Lean_Lsp_ImportCompletion_isImportNameCompletionRequest(x0: lean_types::init::prelude::TSyntax, x1: &lean_types::init::prelude::PosRaw) -> bool;
+        boxed l_Lean_Lsp_ImportCompletion_isImportNameCompletionRequest___boxed;
+    }
+    port "Lean.Lsp.ImportCompletion.isImportCmdCompletionRequest" = crate::server::completion::import_completion::is_import_cmd_completion_request {
+        fn l_Lean_Lsp_ImportCompletion_isImportCmdCompletionRequest(x0: lean_types::init::prelude::TSyntax, x1: &lean_types::init::prelude::PosRaw) -> bool;
+        boxed l_Lean_Lsp_ImportCompletion_isImportCmdCompletionRequest___boxed;
+    }
+    port "Lean.Lsp.ImportCompletion.computePartialImportCompletions" = crate::server::completion::import_completion::compute_partial_import_completions {
+        fn l_Lean_Lsp_ImportCompletion_computePartialImportCompletions(x0: lean_types::init::prelude::TSyntax, x1: &lean_types::init::prelude::PosRaw, x2: lean_obj::Obj) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lean_Lsp_ImportCompletion_computePartialImportCompletions___boxed;
+    }
+    port "Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath" = crate::server::completion::import_completion::collect_available_imports_from_src_search_path {
+        fn l_Lean_Lsp_ImportCompletion_collectAvailableImportsFromSrcSearchPath(x0: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lean_Lsp_ImportCompletion_collectAvailableImportsFromSrcSearchPath___boxed;
     }
 }
 
