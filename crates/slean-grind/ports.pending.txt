@@ -181,3 +181,11 @@ _private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNotField
 _private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNormNatNum = arith::simproc::entry_is_norm_nat_num
 _private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNormIntNum = arith::simproc::entry_is_norm_int_num
 Lean.Meta.Grind.mkEMatchTheoremCore = emt_core::mk_ematch_theorem_core
+Lean.Meta.Grind.NormSym.eraseMData = norm_sym_procs::erase_m_data
+Lean.Meta.Grind.NormSym.preMatchCond = norm_sym_procs::pre_match_cond
+Lean.Meta.Grind.NormSym.simpEq = norm_sym_procs::simp_eq
+Lean.Meta.Grind.NormSym.simpDIte = norm_sym_procs::simp_d_ite
+Lean.Meta.Grind.NormSym.pushNot = norm_sym_procs::push_not
+Lean.Meta.Grind.NormSym.simpOr = norm_sym_procs::simp_or
+Lean.Meta.Grind.NormSym.simpExists = norm_sym_procs::simp_exists
+_private.Lean.Meta.Tactic.Grind.NormSymProcs.0.Lean.Meta.Grind.NormSym.isBoolEqTarget = norm_sym_procs::is_bool_eq_target

@@ -1,0 +1,605 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/NormSymProcs.lean`: the simprocs of
+//! grind's normalizer on the `Sym` simplifier: `eraseMData`, `preMatchCond`, `simpEq` (with
+//! `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr` and `simpExists`. `simpMatchDiscrsOnly`,
+//! `reduceCtorEq` and `simpForall` stay Lean's.
+//!
+//! Terms are built shared (`Sym.Internal`'s `mkConstS`, `mkAppS`, …). Safe code over lean-types
+//! handles (`Sym.Simp`'s `SimpM`); entries from export!.
+
+use crate::handles::Res;
+use lean_obj::{LArray, Nat};
+use lean_types::List;
+use lean_types::expr_data::ExprDataApi;
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
+use lean_types::monad::{MetaM, SimpM, SymM};
+use lean_types::prelude::*;
+use slean_meta::expr_match::safe::{app_of, spine};
+use slean_sym::alpha_share_builder::{
+    mk_app_s, mk_bvar_s, mk_const_s, mk_forall_s, mk_lambda_s, mk_sort_s,
+};
+use slean_sym::name;
+use slean_sym::sym_m::{get_bool_false_expr, get_bool_true_expr, get_false_expr, get_true_expr};
+
+name! {
+    NOT = "Not",
+    AND = "And",
+    OR = "Or",
+    EXISTS = "Exists",
+    EQ = "Eq",
+    BOOL = "Bool",
+    BOOL_TRUE = "Bool.true",
+    BOOL_FALSE = "Bool.false",
+    BOOL_AND = "Bool.and",
+    BOOL_OR = "Bool.or",
+    BOOL_NOT = "Bool.not",
+    BEQ_BEQ = "BEq.beq",
+    DECIDE = "decide",
+    TRUE = "True",
+    FALSE = "False",
+    PRE_MATCH_COND = "Lean.Grind.PreMatchCond",
+    FLIP_BOOL_EQ = "Lean.Grind.flip_bool_eq",
+    BOOL_EQ_TO_PROP = "Lean.Grind.bool_eq_to_prop",
+    EQ_SELF = "eq_self",
+    EQ_TRUE_EQ = "Lean.Grind.eq_true_eq",
+    EQ_FALSE_EQ = "Lean.Grind.eq_false_eq",
+    DITE = "dite",
+    ITE = "ite",
+    DITE_EQ_ITE = "dite_eq_ite",
+    NOT_TRUE = "Lean.Grind.not_true",
+    NOT_FALSE = "Lean.Grind.not_false",
+    NOT_AND = "Lean.Grind.not_and",
+    NOT_OR = "Lean.Grind.not_or",
+    NOT_NOT = "Lean.Grind.not_not",
+    NOT_EQ_PROP = "Lean.Grind.not_eq_prop",
+    NOT_EQ_TRUE = "Bool.not_eq_true",
+    NOT_EQ_FALSE = "Bool.not_eq_false",
+    NOT_ITE = "Lean.Grind.not_ite",
+    NOT_EXISTS = "Lean.Grind.not_exists",
+    NOT_IMPLIES = "Lean.Grind.not_implies",
+    NOT_FORALL = "Lean.Grind.not_forall",
+    TRUE_OR = "true_or",
+    FALSE_OR = "false_or",
+    OR_ASSOC = "Lean.Grind.or_assoc",
+    OR_SWAP12 = "Lean.Grind.or_swap12",
+    OR_SWAP13 = "Lean.Grind.or_swap13",
+    OR_TRUE = "or_true",
+    OR_FALSE = "or_false",
+    EXISTS_OR = "Lean.Grind.exists_or",
+    EXISTS_AND_LEFT = "Lean.Grind.exists_and_left",
+    EXISTS_AND_RIGHT = "Lean.Grind.exists_and_right",
+    EXISTS_PROP = "Lean.Grind.exists_prop",
+    EXISTS_CONST = "Lean.Grind.exists_const",
+    NONEMPTY = "Nonempty",
+    A = "a",
+}
+
+fn sym<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut SymM<'a> {
+    slean_sym::simp::simp_m::sym(d)
+}
+
+fn meta<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut MetaM<'a> {
+    sym(d).inner_mut()
+}
+
+fn konst(n: &Name, us: List<Level>) -> Expr {
+    Expr::r#const(n.clone(), us)
+}
+
+fn app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
+}
+
+fn rfl() -> SResult {
+    SResult::rfl(false, false)
+}
+
+fn step(e: Expr, h: Expr) -> SResult {
+    SResult::step(e, h, false, false)
+}
+
+fn step_done(e: Expr, h: Expr) -> SResult {
+    SResult::step(e, h, true, false)
+}
+
+fn const_s(d: &mut SimpM<'_>, n: &Name, us: List<Level>) -> Res<Expr> {
+    mk_const_s(sym(d), n.clone(), us)
+}
+
+fn app_s(d: &mut SimpM<'_>, f: Expr, args: &[Expr]) -> Res<Expr> {
+    let mut r = f;
+    for a in args {
+        r = mk_app_s(sym(d), r, a.clone())?;
+    }
+    Ok(r)
+}
+
+/// `mkNotS p` (private).
+fn mk_not_s(d: &mut SimpM<'_>, p: Expr) -> Res<Expr> {
+    let n = const_s(d, NOT.get(), List::nil())?;
+    app_s(d, n, &[p])
+}
+
+/// `mkAndS p q` (private).
+fn mk_and_s(d: &mut SimpM<'_>, p: Expr, q: Expr) -> Res<Expr> {
+    let n = const_s(d, AND.get(), List::nil())?;
+    app_s(d, n, &[p, q])
+}
+
+/// `mkOrS p q` (private).
+fn mk_or_s(d: &mut SimpM<'_>, p: Expr, q: Expr) -> Res<Expr> {
+    let n = const_s(d, OR.get(), List::nil())?;
+    app_s(d, n, &[p, q])
+}
+
+/// `mkExistsS u α p` (private).
+fn mk_exists_s(d: &mut SimpM<'_>, u: Level, alpha: Expr, p: Expr) -> Res<Expr> {
+    let n = const_s(d, EXISTS.get(), List::from_vec(vec![u]))?;
+    app_s(d, n, &[alpha, p])
+}
+
+fn app_fn(e: &Expr) -> &Expr {
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    f
+}
+
+fn num_args(e: &Expr) -> usize {
+    let mut f = e;
+    let mut n = 0;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        n += 1;
+    }
+    n
+}
+
+fn const_name(e: &Expr) -> Option<&Name> {
+    match e.view() {
+        ExprView::Const { decl_name, .. } => Some(decl_name),
+        _ => None,
+    }
+}
+
+fn const_levels(e: &Expr) -> List<Level> {
+    match e.view() {
+        ExprView::Const { us, .. } => us.clone(),
+        _ => List::nil(),
+    }
+}
+
+fn is_const_of(e: &Expr, n: &Name) -> bool {
+    const_name(e) == Some(n)
+}
+
+/// `eraseMData e`.
+pub fn erase_m_data(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let ExprView::Mdata { expr, .. } = e.view() else {
+        return Ok(rfl());
+    };
+    let b = expr.clone();
+    let h = slean_sym::infer_type::mk_eq_refl(sym(d), b.clone())?;
+    Ok(step(b, h))
+}
+
+/// `preMatchCond e`.
+pub fn pre_match_cond(_d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let (h, a) = spine(&e);
+    if app_of(&h, &a, PRE_MATCH_COND.get(), 1).is_none() {
+        return Ok(rfl());
+    }
+    Ok(SResult::rfl(true, false))
+}
+
+/// `isBoolEqTarget declName` (private).
+pub fn is_bool_eq_target(decl_name: &Name) -> bool {
+    [
+        BOOL_AND.get(),
+        BOOL_OR.get(),
+        BOOL_NOT.get(),
+        BEQ_BEQ.get(),
+        DECIDE.get(),
+    ]
+    .contains(&decl_name)
+}
+
+/// `simpEq e`.
+pub fn simp_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let (f, a) = spine(&e);
+    let Some([alpha, lhs, rhs]) = app_of(&f, &a, EQ.get(), 3) else {
+        return Ok(rfl());
+    };
+    let (alpha, lhs, rhs) = (alpha.clone(), lhs.clone(), rhs.clone());
+    let (ah, aa) = spine(&alpha);
+    if app_of(&ah, &aa, BOOL.get(), 0).is_some() {
+        let Some(rhs_name) = const_name(app_fn(&rhs)).cloned() else {
+            return Ok(rfl());
+        };
+        if &rhs_name == BOOL_TRUE.get() || &rhs_name == BOOL_FALSE.get() {
+            return Ok(rfl());
+        }
+        let Some(lhs_name) = const_name(app_fn(&lhs)).cloned() else {
+            return Ok(rfl());
+        };
+        if &lhs_name == BOOL_TRUE.get() || &lhs_name == BOOL_FALSE.get() {
+            let e2 = app_s(d, f.clone(), &[alpha, rhs.clone(), lhs.clone()])?;
+            return Ok(step(
+                e2,
+                app_n(konst(FLIP_BOOL_EQ.get(), List::nil()), &[lhs, rhs]),
+            ));
+        }
+        if is_bool_eq_target(&lhs_name) || is_bool_eq_target(&rhs_name) {
+            let tr = get_bool_true_expr(sym(d))?;
+            let sort0 = mk_sort_s(sym(d), Level::zero())?;
+            let l = app_s(d, f.clone(), &[alpha.clone(), lhs.clone(), tr.clone()])?;
+            let r = app_s(d, f.clone(), &[alpha, rhs.clone(), tr])?;
+            let e2 = app_s(d, f, &[sort0, l, r])?;
+            return Ok(step(
+                e2,
+                app_n(konst(BOOL_EQ_TO_PROP.get(), List::nil()), &[lhs, rhs]),
+            ));
+        }
+        return Ok(rfl());
+    }
+    if lhs.ptr_eq(&rhs) {
+        let t = get_true_expr(sym(d))?;
+        let h = app_n(konst(EQ_SELF.get(), const_levels(&f)), &[alpha, lhs]);
+        return Ok(step_done(t, h));
+    }
+    if is_const_of(&rhs, TRUE.get()) {
+        return Ok(step_done(
+            lhs.clone(),
+            Expr::app(konst(EQ_TRUE_EQ.get(), List::nil()), lhs),
+        ));
+    }
+    if is_const_of(&rhs, FALSE.get()) {
+        let n = mk_not_s(d, lhs.clone())?;
+        return Ok(step(
+            n,
+            Expr::app(konst(EQ_FALSE_EQ.get(), List::nil()), lhs),
+        ));
+    }
+    Ok(rfl())
+}
+
+/// `simpDIte e`: a `dite` whose branches ignore their hypothesis as an `ite`.
+pub fn simp_d_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let (f, args) = spine(&e);
+    let Some([alpha, c, inst, a, b]) = app_of(&f, &args, DITE.get(), 5) else {
+        return Ok(rfl());
+    };
+    let ExprView::Lam { body: a_body, .. } = a.view() else {
+        return Ok(rfl());
+    };
+    if a_body.loose_bvar_range() > 0 {
+        return Ok(rfl());
+    }
+    let ExprView::Lam { body: b_body, .. } = b.view() else {
+        return Ok(rfl());
+    };
+    if b_body.loose_bvar_range() > 0 {
+        return Ok(rfl());
+    }
+    let (alpha, c, inst, a_body, b_body) = (
+        alpha.clone(),
+        c.clone(),
+        inst.clone(),
+        a_body.clone(),
+        b_body.clone(),
+    );
+    let us = const_levels(&f);
+    let ite = const_s(d, ITE.get(), us.clone())?;
+    let e2 = app_s(
+        d,
+        ite,
+        &[
+            alpha.clone(),
+            c.clone(),
+            inst.clone(),
+            a_body.clone(),
+            b_body.clone(),
+        ],
+    )?;
+    Ok(step(
+        e2,
+        app_n(
+            konst(DITE_EQ_ITE.get(), us),
+            &[c, alpha, a_body, b_body, inst],
+        ),
+    ))
+}
+
+/// `pushNot e`: `¬` pushed through the connectives, equalities, `ite`, quantifiers.
+pub fn push_not(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let (h, a) = spine(&e);
+    let Some([p]) = app_of(&h, &a, NOT.get(), 1) else {
+        return Ok(rfl());
+    };
+    let p = p.clone();
+    let (ph, pa) = spine(&p);
+    if app_of(&ph, &pa, TRUE.get(), 0).is_some() {
+        let f = get_false_expr(sym(d))?;
+        return Ok(step(f, konst(NOT_TRUE.get(), List::nil())));
+    }
+    if app_of(&ph, &pa, FALSE.get(), 0).is_some() {
+        let t = get_true_expr(sym(d))?;
+        return Ok(step(t, konst(NOT_FALSE.get(), List::nil())));
+    }
+    if let Some([q, r]) = app_of(&ph, &pa, AND.get(), 2) {
+        let (q, r) = (q.clone(), r.clone());
+        let nq = mk_not_s(d, q.clone())?;
+        let nr = mk_not_s(d, r.clone())?;
+        let o = mk_or_s(d, nq, nr)?;
+        return Ok(step(o, app_n(konst(NOT_AND.get(), List::nil()), &[q, r])));
+    }
+    if let Some([q, r]) = app_of(&ph, &pa, OR.get(), 2) {
+        let (q, r) = (q.clone(), r.clone());
+        let nq = mk_not_s(d, q.clone())?;
+        let nr = mk_not_s(d, r.clone())?;
+        let o = mk_and_s(d, nq, nr)?;
+        return Ok(step(o, app_n(konst(NOT_OR.get(), List::nil()), &[q, r])));
+    }
+    if let Some([q]) = app_of(&ph, &pa, NOT.get(), 1) {
+        let q = q.clone();
+        return Ok(step(
+            q.clone(),
+            Expr::app(konst(NOT_NOT.get(), List::nil()), q),
+        ));
+    }
+    if let Some([alpha, x, y]) = app_of(&ph, &pa, EQ.get(), 3) {
+        let (alpha, x, y) = (alpha.clone(), x.clone(), y.clone());
+        if lean_calls::lean::expr::is_prop(&alpha) {
+            let ny = mk_not_s(d, y.clone())?;
+            let e2 = app_s(d, ph.clone(), &[alpha, x.clone(), ny])?;
+            return Ok(step(
+                e2,
+                app_n(konst(NOT_EQ_PROP.get(), List::nil()), &[x, y]),
+            ));
+        }
+        let (bh, ba) = spine(&y);
+        if app_of(&bh, &ba, BOOL_TRUE.get(), 0).is_some() {
+            let bf = get_bool_false_expr(sym(d))?;
+            let e2 = app_s(d, ph.clone(), &[alpha, x.clone(), bf])?;
+            return Ok(step(
+                e2,
+                Expr::app(konst(NOT_EQ_TRUE.get(), List::nil()), x),
+            ));
+        }
+        if app_of(&bh, &ba, BOOL_FALSE.get(), 0).is_some() {
+            let bt = get_bool_true_expr(sym(d))?;
+            let e2 = app_s(d, ph.clone(), &[alpha, x.clone(), bt])?;
+            return Ok(step(
+                e2,
+                Expr::app(konst(NOT_EQ_FALSE.get(), List::nil()), x),
+            ));
+        }
+        return Ok(rfl());
+    }
+    if let Some([alpha, c, inst, x, y]) = app_of(&ph, &pa, ITE.get(), 5) {
+        let (alpha, c, inst, x, y) = (alpha.clone(), c.clone(), inst.clone(), x.clone(), y.clone());
+        let nx = mk_not_s(d, x.clone())?;
+        let ny = mk_not_s(d, y.clone())?;
+        let e2 = app_s(d, ph.clone(), &[alpha, c.clone(), inst.clone(), nx, ny])?;
+        return Ok(step(
+            e2,
+            app_n(konst(NOT_ITE.get(), List::nil()), &[c, inst, x, y]),
+        ));
+    }
+    if let Some([alpha, q]) = app_of(&ph, &pa, EXISTS.get(), 2) {
+        let (alpha, q) = (alpha.clone(), q.clone());
+        let b0 = mk_bvar_s(sym(d), Nat::small(0))?;
+        let body = slean_sym::instantiate_s::beta_s(sym(d), &q, &LArray::from_vec(vec![b0]))?;
+        let nb = mk_not_s(d, body)?;
+        let e2 = mk_forall_s(
+            sym(d),
+            A.get().clone(),
+            BinderInfo::Default,
+            alpha.clone(),
+            nb,
+        )?;
+        let u = slean_sym::infer_type::get_level(sym(d), alpha.clone())?;
+        return Ok(step(
+            e2,
+            app_n(
+                konst(NOT_EXISTS.get(), List::from_vec(vec![u])),
+                &[alpha, q],
+            ),
+        ));
+    }
+    let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = p.view()
+    else {
+        return Ok(rfl());
+    };
+    let (n, alpha, b, info) = (
+        binder_name.clone(),
+        binder_type.clone(),
+        body.clone(),
+        binder_info,
+    );
+    if b.loose_bvar_range() == 0
+        && lean_calls::lean::meta::infer_type::is_prop(meta(d), alpha.clone())?
+    {
+        let nb = mk_not_s(d, b.clone())?;
+        let a2 = mk_and_s(d, alpha.clone(), nb)?;
+        return Ok(step(
+            a2,
+            app_n(konst(NOT_IMPLIES.get(), List::nil()), &[alpha, b]),
+        ));
+    }
+    let q = Expr::lam(n.clone(), alpha.clone(), b.clone(), info);
+    let nb = mk_not_s(d, b)?;
+    let not_q = mk_lambda_s(sym(d), n, info, alpha.clone(), nb)?;
+    let u = slean_sym::infer_type::get_level(sym(d), alpha.clone())?;
+    let ex = mk_exists_s(d, u.clone(), alpha.clone(), not_q)?;
+    Ok(step(
+        ex,
+        app_n(
+            konst(NOT_FORALL.get(), List::from_vec(vec![u])),
+            &[alpha, q],
+        ),
+    ))
+}
+
+fn is_forall(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::ForallE { .. })
+}
+
+/// `simpOr e`: `True`/`False` disjuncts, reassociation, and quantified disjuncts first.
+pub fn simp_or(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let (h, a) = spine(&e);
+    let Some([p, q]) = app_of(&h, &a, OR.get(), 2) else {
+        return Ok(rfl());
+    };
+    let (p, q) = (p.clone(), q.clone());
+    let (ph, pa) = spine(&p);
+    if app_of(&ph, &pa, TRUE.get(), 0).is_some() {
+        return Ok(step(p, Expr::app(konst(TRUE_OR.get(), List::nil()), q)));
+    }
+    if app_of(&ph, &pa, FALSE.get(), 0).is_some() {
+        return Ok(step(
+            q.clone(),
+            Expr::app(konst(FALSE_OR.get(), List::nil()), q),
+        ));
+    }
+    if let Some([p1, p2]) = app_of(&ph, &pa, OR.get(), 2) {
+        let (p1, p2) = (p1.clone(), p2.clone());
+        let inner = mk_or_s(d, p2.clone(), q.clone())?;
+        let o = mk_or_s(d, p1.clone(), inner)?;
+        return Ok(step(
+            o,
+            app_n(konst(OR_ASSOC.get(), List::nil()), &[p1, p2, q]),
+        ));
+    }
+    let (qh, qa) = spine(&q);
+    if let Some([q1, r]) = app_of(&qh, &qa, OR.get(), 2) {
+        let (q1, r) = (q1.clone(), r.clone());
+        if is_forall(&p) {
+            return Ok(rfl());
+        }
+        if is_forall(&q1) {
+            let inner = mk_or_s(d, p.clone(), r.clone())?;
+            let o = mk_or_s(d, q1.clone(), inner)?;
+            return Ok(step(
+                o,
+                app_n(konst(OR_SWAP12.get(), List::nil()), &[p, q1, r]),
+            ));
+        }
+        if is_forall(&r) {
+            let inner = mk_or_s(d, q1.clone(), p.clone())?;
+            let o = mk_or_s(d, r.clone(), inner)?;
+            return Ok(step(
+                o,
+                app_n(konst(OR_SWAP13.get(), List::nil()), &[p, q1, r]),
+            ));
+        }
+        return Ok(rfl());
+    }
+    if app_of(&qh, &qa, TRUE.get(), 0).is_some() {
+        return Ok(step(q, Expr::app(konst(OR_TRUE.get(), List::nil()), p)));
+    }
+    if app_of(&qh, &qa, FALSE.get(), 0).is_some() {
+        return Ok(step(
+            p.clone(),
+            Expr::app(konst(OR_FALSE.get(), List::nil()), p),
+        ));
+    }
+    Ok(rfl())
+}
+
+/// `simpExists e`: `∃` distributed over `∨`, pulled out of `∧` sides it does not mention, and
+/// dropped when its body does not mention it.
+pub fn simp_exists(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let (ex, args) = spine(&e);
+    let Some([alpha, fun_]) = app_of(&ex, &args, EXISTS.get(), 2) else {
+        return Ok(rfl());
+    };
+    let (alpha, fun_) = (alpha.clone(), fun_.clone());
+    let ExprView::Lam {
+        binder_name: x,
+        body: b,
+        ..
+    } = fun_.view()
+    else {
+        return Ok(rfl());
+    };
+    let (x, b) = (x.clone(), b.clone());
+    let u = const_levels(&ex);
+    if matches!(b.view(), ExprView::App { .. }) && num_args(&b) == 2 {
+        let ExprView::App {
+            r#fn: bf,
+            arg: q_raw,
+        } = b.view()
+        else {
+            unreachable!()
+        };
+        let ExprView::App {
+            r#fn: bff,
+            arg: p_raw,
+        } = bf.view()
+        else {
+            unreachable!()
+        };
+        let Some(b_decl_name) = const_name(bff).cloned() else {
+            return Ok(rfl());
+        };
+        let (p_raw, q_raw) = (p_raw.clone(), q_raw.clone());
+        if &b_decl_name == OR.get() {
+            let p = mk_lambda_s(sym(d), x.clone(), BinderInfo::Default, alpha.clone(), p_raw)?;
+            let q = mk_lambda_s(sym(d), x.clone(), BinderInfo::Default, alpha.clone(), q_raw)?;
+            let ep = app_s(d, ex.clone(), &[alpha.clone(), p.clone()])?;
+            let eq = app_s(d, ex.clone(), &[alpha.clone(), q.clone()])?;
+            let e2 = mk_or_s(d, ep, eq)?;
+            return Ok(step(e2, app_n(konst(EXISTS_OR.get(), u), &[alpha, p, q])));
+        } else if &b_decl_name == AND.get() {
+            if p_raw.loose_bvar_range() == 0 {
+                let bb = p_raw;
+                let p = mk_lambda_s(sym(d), x.clone(), BinderInfo::Default, alpha.clone(), q_raw)?;
+                let ep = app_s(d, ex.clone(), &[alpha.clone(), p.clone()])?;
+                let e2 = mk_and_s(d, bb.clone(), ep)?;
+                return Ok(step(
+                    e2,
+                    app_n(konst(EXISTS_AND_LEFT.get(), u), &[alpha, p, bb]),
+                ));
+            } else if q_raw.loose_bvar_range() == 0 {
+                let p = mk_lambda_s(sym(d), x.clone(), BinderInfo::Default, alpha.clone(), p_raw)?;
+                let bb = q_raw;
+                let ep = app_s(d, ex.clone(), &[alpha.clone(), p.clone()])?;
+                let e2 = mk_and_s(d, ep, bb.clone())?;
+                return Ok(step(
+                    e2,
+                    app_n(konst(EXISTS_AND_RIGHT.get(), u), &[alpha, p, bb]),
+                ));
+            }
+        }
+    }
+    if b.loose_bvar_range() == 0 {
+        if lean_calls::lean::meta::infer_type::is_prop(meta(d), alpha.clone())? {
+            let a2 = mk_and_s(d, alpha.clone(), b.clone())?;
+            return Ok(step(
+                a2,
+                app_n(konst(EXISTS_PROP.get(), List::nil()), &[alpha, b]),
+            ));
+        }
+        let ne = const_s(d, NONEMPTY.get(), u.clone())?;
+        let nonempty = app_s(d, ne, &[alpha.clone()])?;
+        if let Some(inst) = slean_sym::synth_instance::synth_instance_q(sym(d), nonempty)?
+            .get()
+            .cloned()
+        {
+            return Ok(step(
+                b.clone(),
+                app_n(konst(EXISTS_CONST.get(), u), &[alpha, inst, b]),
+            ));
+        }
+    }
+    Ok(rfl())
+}
