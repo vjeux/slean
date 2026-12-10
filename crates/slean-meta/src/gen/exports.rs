@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2a57b4b2cacad41c
+//! ports.txt fingerprint: d27988246c30e559
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6030,6 +6030,10 @@ lean_obj::export! {
     global l_Lean_Meta_hcongrThmSuffixBase = crate::closed_terms::hcongr_thm_suffix_base;
     global l_Lean_Meta_hcongrThmSuffixBasePrefix = crate::closed_terms::hcongr_thm_suffix_base_prefix;
     global l_Lean_Meta_congrSimpSuffix = crate::closed_terms::congr_simp_suffix;
+    port "Lean.Meta.isHCongrReservedNameSuffix" = crate::congr_theorems::exports::is_hcongr_reserved_name_suffix {
+        fn l_Lean_Meta_isHCongrReservedNameSuffix(x0: lean_obj::LString) -> bool;
+        boxed l_Lean_Meta_isHCongrReservedNameSuffix___boxed;
+    }
 }
 
 lean_obj::export! {

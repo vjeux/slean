@@ -368,8 +368,39 @@ pub fn mk_hcongr(m: &mut MetaM<'_>, f: &Expr) -> MetaResult<CongrTheorem> {
     mk_hcongr_with_arity(m, f, arity)
 }
 
+/// `String.isNat s` (v4.36): ASCII digits, with single underscores between digits as
+/// separators, ending in a digit.
+fn string_is_nat(s: &str) -> bool {
+    let mut last_was_digit = false;
+    for c in s.chars() {
+        if c == '_' {
+            if !last_was_digit {
+                return false;
+            }
+            last_was_digit = false;
+        } else if c.is_ascii_digit() {
+            last_was_digit = true;
+        } else {
+            return false;
+        }
+    }
+    last_was_digit
+}
+
+/// `isHCongrReservedNameSuffix s`: `s` is `hcongr_<n>`.
+pub fn is_hcongr_reserved_name_suffix(s: &str) -> bool {
+    match s.strip_prefix("hcongr_") {
+        Some(rest) => string_is_nat(rest),
+        None => false,
+    }
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn is_hcongr_reserved_name_suffix(s: lean_obj::LString) -> bool {
+        super::is_hcongr_reserved_name_suffix(s.as_str())
+    }
     use super::*;
     type Kinds = LArray<lean_types::Boxed<CongrArgKind>>;
     fn kinds(v: Vec<CongrArgKind>) -> Kinds {
