@@ -468,3 +468,290 @@ pub fn to_e_state_m(x: Obj, s: Obj) -> EStateMResult<Obj, Obj, Obj> {
 pub fn of_e_state_m(x: Obj, s: Obj) -> Obj {
     of_e_state_m_result(EStateMResult::from_obj(app(&x, vec![s])))
 }
+
+// ----- The instances (built like the compiled ones: paps of the exported lambdas)
+
+lean_obj::import! {
+    pap fn est_bind_pap(pure: Obj, bind: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__1" / 7;
+    pap fn est_bind_k_pap(f: Obj, pure: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__0" / 3;
+    pap fn est_seq_right_pap(pure: Obj, bind: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__3" / 7;
+    pap fn est_seq_right_k_pap(y: Obj, pure: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__2" / 3;
+    pap fn est_seq_left_pap(pure: Obj, bind: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__5" / 7;
+    pap fn est_seq_left_k_pap(pure: Obj, y: Obj, bind: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__4" / 5;
+    pap fn est_const_k_pap(a: Obj, pure: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__6___boxed" / 4;
+    pap fn est_seq_pap(functor: Obj, pure: Obj, bind: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__9" / 8;
+    pap fn est_seq_k_pap(functor: Obj, y: Obj, pure: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__8" / 4;
+    pap fn est_map_k_pap(f: Obj) -> Closure = "l_Lake_EStateT_instMonad___redArg___lam__7" / 2;
+    pap fn est_functor_map_pap(functor: Obj) -> Closure = "l_Lake_EStateT_instFunctor___redArg___lam__1" / 6;
+    pap fn est_functor_map_const_pap(map: Obj) -> Closure = "l_Lake_EStateT_instFunctor___redArg___lam__2" / 6;
+    pap fn est_functor_k_pap(f: Obj) -> Closure = "l_Lake_EStateT_instFunctor___redArg___lam__0" / 2;
+    pap fn est_pure_pap(pure: Obj) -> Closure = "l_Lake_EStateT_instPure___redArg___lam__0" / 4;
+    pap fn const_a_pap(e1: Obj, e2: Obj, a: Obj) -> Closure = "l_Function_const___boxed" / 4;
+    pap fn get_pap(e1: Obj, e2: Obj, e3: Obj, pure: Obj) -> Closure = "l_Lake_EStateT_get" / 5;
+    pap fn set_pap(e1: Obj, e2: Obj, e3: Obj, pure: Obj) -> Closure = "l_Lake_EStateT_set___boxed" / 6;
+    pap fn modify_get_pap(pure: Obj) -> Closure = "l_Lake_EStateT_instMonadStateOfOfPure___redArg___lam__0" / 4;
+    pap fn exc_throw_pap(pure: Obj) -> Closure = "l_Lake_EStateT_instMonadExceptOfOfMonad___redArg___lam__2" / 4;
+    pap fn exc_try_catch_pap(pure: Obj, bind: Obj) -> Closure = "l_Lake_EStateT_instMonadExceptOfOfMonad___redArg___lam__1" / 6;
+    pap fn exc_k_pap(pure: Obj, h: Obj) -> Closure = "l_Lake_EStateT_instMonadExceptOfOfMonad___redArg___lam__0" / 3;
+    pap fn or_else_inst_pap(e1: Obj, e2: Obj, e3: Obj, e4: Obj, monad: Obj) -> Closure = "l_Lake_EStateT_orElse" / 8;
+    pap fn lift_inst_pap(monad: Obj) -> Closure = "l_Lake_EStateT_instMonadLiftOfMonad___redArg___lam__1" / 4;
+    pap fn lift_inst_k_pap(s: Obj, pure: Obj) -> Closure = "l_Lake_EStateT_instMonadLiftOfMonad___redArg___lam__0" / 3;
+    pap fn finally_inst_pap(monad: Obj) -> Closure = "l_Lake_EStateT_instMonadFinallyOfMonad___redArg___lam__0" / 6;
+    pap fn finally_inst_k_pap(pure: Obj, f: Obj, bind: Obj) -> Closure = "l_Lake_EStateT_instMonadFinallyOfMonad___redArg___lam__2" / 4;
+    pap fn inhabited_k_pap(e: Obj, pure: Obj) -> Closure = "l___private_Lake_Util_EStateT_0__Lake_EStateT_instInhabitedOfPure___redArg___lam__0" / 3;
+    pap fn result_map_pap() -> Closure = "l_Lake_EResult_instFunctor___redArg___lam__0" / 4;
+    pap fn result_map_const_pap(map: Obj) -> Closure = "l_Lake_EResult_instFunctor___redArg___lam__1" / 5;
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_0`: `bind`'s continuation.
+pub fn inst_monad_lam_0(f: Obj, pure: Obj, r: Obj) -> Obj {
+    bind_lam_0(f, pure, r)
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_1` (`bind`).
+pub fn inst_monad_lam_1(pure: Obj, bind: Obj, x: Obj, f: Obj, s: Obj) -> Obj {
+    let r = app(&x, vec![s]);
+    app(
+        &bind,
+        vec![erased(), erased(), r, est_bind_k_pap(f, pure).into_obj()],
+    )
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_2`: `seqRight`'s continuation.
+pub fn inst_monad_lam_2(y: Obj, pure: Obj, r: Obj) -> Obj {
+    seq_right_lam_0(y, pure, r)
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_3` (`seqRight`).
+pub fn inst_monad_lam_3(pure: Obj, bind: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
+    let r = app(&x, vec![s]);
+    app(
+        &bind,
+        vec![
+            erased(),
+            erased(),
+            r,
+            est_seq_right_k_pap(y, pure).into_obj(),
+        ],
+    )
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_4`: `seqLeft`'s continuation (`y ()`, then `a`).
+pub fn inst_monad_lam_4(pure: Obj, y: Obj, bind: Obj, a: Obj, s: Obj) -> Obj {
+    let k = est_const_k_pap(a, pure).into_obj();
+    let yu = app(&y, vec![Obj::boxed(0)]);
+    app(&bind, vec![erased(), erased(), yu, k, s])
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_5` (`seqLeft` through the transformer's `bind`).
+pub fn inst_monad_lam_5(pure: Obj, bind: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
+    let k = est_seq_left_k_pap(pure, y, bind.clone()).into_obj();
+    app(&bind, vec![erased(), erased(), x, k, s])
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_6`: `fun _ s => pure (.ok a s)`.
+pub fn inst_monad_lam_6(a: Obj, pure: Obj, _b: &Obj, s: Obj) -> Obj {
+    app(&pure, vec![erased(), ok(a, s)])
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_7`: `EResult.map f`.
+pub fn inst_monad_lam_7(f: Obj, r: Obj) -> Obj {
+    map(f, r)
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_8`: `seq`'s continuation.
+pub fn inst_monad_lam_8(functor: Obj, y: Obj, pure: Obj, r: Obj) -> Obj {
+    let (tag, x, s) = parts(&r);
+    if tag == 0 {
+        let ys = app(&y, vec![Obj::boxed(0), s]);
+        fmap(&functor, est_map_k_pap(x).into_obj(), ys)
+    } else {
+        app(&pure, vec![erased(), error(x, s)])
+    }
+}
+
+/// `Lake.EStateT.instMonad._redArg._lam_9` (`seq`).
+pub fn inst_monad_lam_9(functor: Obj, pure: Obj, bind: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
+    let r = app(&x, vec![s]);
+    app(
+        &bind,
+        vec![
+            erased(),
+            erased(),
+            r,
+            est_seq_k_pap(functor, y, pure).into_obj(),
+        ],
+    )
+}
+
+fn functor_of(functor: Obj) -> Obj {
+    let map = est_functor_map_pap(functor).into_obj();
+    let map_const = est_functor_map_const_pap(map.clone()).into_obj();
+    Obj::new_ctor(0, [map, map_const], 0).finish()
+}
+
+/// `Lake.EStateT.instMonad`: over the base monad's.
+pub fn inst_monad(monad: Monad<Obj>) -> Monad<Obj> {
+    let monad = monad.into_obj();
+    let applicative = field(&monad, 0);
+    let bind = field(&monad, 1);
+    let functor = field(&applicative, 0);
+    let pure = field(&applicative, 1);
+    let bind2 = est_bind_pap(pure.clone(), bind.clone()).into_obj();
+    let app2 = Obj::new_ctor(
+        0,
+        [
+            functor_of(functor.clone()),
+            est_pure_pap(pure.clone()).into_obj(),
+            est_seq_pap(functor, pure.clone(), bind.clone()).into_obj(),
+            est_seq_left_pap(pure.clone(), bind2.clone()).into_obj(),
+            est_seq_right_pap(pure, bind).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    Monad::from_obj(Obj::new_ctor(0, [app2, bind2], 0).finish())
+}
+
+/// `Lake.EStateT.instFunctor`: `⟨EStateT.map⟩` and its `mapConst`.
+pub fn inst_functor(functor: Functor<Obj>) -> Functor<Obj> {
+    Functor::from_obj(functor_of(functor.into_obj()))
+}
+
+/// `Lake.EStateT.instFunctor._redArg._lam_0`: `EResult.map f`.
+pub fn inst_functor_lam_0(f: Obj, r: Obj) -> Obj {
+    map(f, r)
+}
+
+/// `Lake.EStateT.instFunctor._redArg._lam_1`: `EStateT.map`.
+pub fn inst_functor_lam_1(functor: Obj, f: Obj, x: Obj, s: Obj) -> Obj {
+    let r = app(&x, vec![s]);
+    fmap(&functor, est_functor_k_pap(f).into_obj(), r)
+}
+
+/// `Lake.EStateT.instFunctor._redArg._lam_2`: `mapConst a := map (Function.const _ a)`.
+pub fn inst_functor_lam_2(map: Obj, a: Obj, x: Obj, s: Obj) -> Obj {
+    let k = const_a_pap(erased(), erased(), a).into_obj();
+    app(&map, vec![erased(), erased(), k, x, s])
+}
+
+/// `Lake.EStateT.instPure`: `⟨EStateT.pure⟩`.
+pub fn inst_pure(pure: Pure<Obj>) -> Pure<Obj> {
+    Pure::from_obj(est_pure_pap(pure.into_obj()).into_obj())
+}
+
+/// `Lake.EStateT.instPure._redArg._lam_0`: `EStateT.pure`.
+pub fn inst_pure_lam_0(pure: Obj, a: Obj, s: Obj) -> Obj {
+    app(&pure, vec![erased(), ok(a, s)])
+}
+
+/// `Lake.EStateT.instMonadStateOfOfPure`: `⟨EStateT.set, EStateT.get, EStateT.modifyGet⟩`.
+pub fn inst_monad_state_of_of_pure(pure: Pure<Obj>) -> Obj {
+    let pure = pure.into_obj();
+    let get = get_pap(erased(), erased(), erased(), pure.clone()).into_obj();
+    let set = set_pap(erased(), erased(), erased(), pure.clone()).into_obj();
+    Obj::new_ctor(0, [get, set, modify_get_pap(pure).into_obj()], 0).finish()
+}
+
+/// `Lake.EStateT.instMonadStateOfOfPure._redArg._lam_0`: `EStateT.modifyGet`.
+pub fn inst_monad_state_of_of_pure_lam_0(pure: Obj, f: Obj, s: Obj) -> Obj {
+    let p = app(&f, vec![s]);
+    app(&pure, vec![erased(), ok(field(&p, 0), field(&p, 1))])
+}
+
+/// `Lake.EStateT.instMonadExceptOfOfMonad`: `⟨EStateT.throw, EStateT.tryCatch⟩`.
+pub fn inst_monad_except_of_of_monad(monad: Monad<Obj>) -> Obj {
+    let (bind, pure) = bind_pure(monad.as_obj());
+    let throw = exc_throw_pap(pure.clone()).into_obj();
+    let try_catch = exc_try_catch_pap(pure, bind).into_obj();
+    Obj::new_ctor(0, [throw, try_catch], 0).finish()
+}
+
+/// `Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_2`: `EStateT.throw`.
+pub fn inst_monad_except_of_of_monad_lam_2(pure: Obj, e: Obj, s: Obj) -> Obj {
+    app(&pure, vec![erased(), error(e, s)])
+}
+
+/// `Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_1`: `EStateT.tryCatch`.
+pub fn inst_monad_except_of_of_monad_lam_1(pure: Obj, bind: Obj, x: Obj, h: Obj, s: Obj) -> Obj {
+    let r = app(&x, vec![s]);
+    app(
+        &bind,
+        vec![erased(), erased(), r, exc_k_pap(pure, h).into_obj()],
+    )
+}
+
+/// `Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_0`: `tryCatch`'s continuation.
+pub fn inst_monad_except_of_of_monad_lam_0(pure: Obj, h: Obj, r: Obj) -> Obj {
+    try_catch_lam_0(pure, h, r)
+}
+
+/// `Lake.EStateT.instOrElseOfMonad`: `⟨EStateT.orElse⟩`.
+pub fn inst_or_else_of_monad(monad: Monad<Obj>) -> Obj {
+    or_else_inst_pap(erased(), erased(), erased(), erased(), monad.into_obj()).into_obj()
+}
+
+/// `Lake.EStateT.instMonadLiftOfMonad`: `⟨EStateT.lift⟩`.
+pub fn inst_monad_lift_of_monad(monad: Monad<Obj>) -> Obj {
+    lift_inst_pap(monad.into_obj()).into_obj()
+}
+
+/// `Lake.EStateT.instMonadLiftOfMonad._redArg._lam_1`: `EStateT.lift`.
+pub fn inst_monad_lift_of_monad_lam_1(monad: Obj, x: Obj, s: Obj) -> Obj {
+    let (bind, pure) = bind_pure(&monad);
+    app(
+        &bind,
+        vec![erased(), erased(), x, lift_inst_k_pap(s, pure).into_obj()],
+    )
+}
+
+/// `Lake.EStateT.instMonadLiftOfMonad._redArg._lam_0`: `fun a => pure (.ok a s)`.
+pub fn inst_monad_lift_of_monad_lam_0(s: Obj, pure: Obj, a: Obj) -> Obj {
+    app(&pure, vec![erased(), ok(a, s)])
+}
+
+/// `Lake.EStateT.instMonadFinallyOfMonad`: `⟨EStateT.tryFinally'⟩`.
+pub fn inst_monad_finally_of_monad(monad: Monad<Obj>) -> Obj {
+    finally_inst_pap(monad.into_obj()).into_obj()
+}
+
+/// `Lake.EStateT.instMonadFinallyOfMonad._redArg._lam_0`: `EStateT.tryFinally'`.
+pub fn inst_monad_finally_of_monad_lam_0(monad: Obj, x: Obj, f: Obj, s: Obj) -> Obj {
+    let (bind, pure) = bind_pure(&monad);
+    let r = app(&x, vec![s]);
+    let k = finally_inst_k_pap(pure, f, bind.clone()).into_obj();
+    app(&bind, vec![erased(), erased(), r, k])
+}
+
+/// `Lake.EStateT.instMonadFinallyOfMonad._redArg._lam_2`: the finalizer on the action's result.
+pub fn inst_monad_finally_of_monad_lam_2(pure: Obj, f: Obj, bind: Obj, r: Obj) -> Obj {
+    try_finally_prime_lam_2(pure, f, bind, r)
+}
+
+/// `Lake.EStateT.instInhabitedOfPure` (private): `fun s => pure (.error default s)`.
+pub fn inst_inhabited_of_pure(e: Inhabited<Obj>, pure: Pure<Obj>) -> Inhabited<Obj> {
+    Inhabited::from_obj(inhabited_k_pap(e.into_obj(), pure.into_obj()).into_obj())
+}
+
+/// `Lake.EStateT.instInhabitedOfPure._redArg._lam_0`.
+pub fn inst_inhabited_of_pure_lam_0(e: Obj, pure: Obj, s: Obj) -> Obj {
+    app(&pure, vec![erased(), error(e, s)])
+}
+
+/// `Lake.EResult.instFunctor`: `⟨EResult.map⟩` and its `mapConst`.
+pub fn result_inst_functor() -> Obj {
+    let map = result_map_pap().into_obj();
+    let map_const = result_map_const_pap(map.clone()).into_obj();
+    Obj::new_ctor(0, [map, map_const], 0).finish()
+}
+
+/// `Lake.EResult.instFunctor._redArg._lam_0`: `EResult.map`.
+pub fn result_inst_functor_lam_0(f: Obj, r: Obj) -> Obj {
+    map(f, r)
+}
+
+/// `Lake.EResult.instFunctor._redArg._lam_1`: `mapConst a := map (Function.const _ a)`.
+pub fn result_inst_functor_lam_1(map: Obj, a: Obj, r: Obj) -> Obj {
+    let k = const_a_pap(erased(), erased(), a).into_obj();
+    app(&map, vec![erased(), erased(), k, r])
+}
