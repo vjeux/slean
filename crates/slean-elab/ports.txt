@@ -1422,3 +1422,5 @@ Lean.Elab.Term.instToStringMVarErrorKind = term::term_elab_m::inst_to_string_mva
 Lean.Elab.Term.instToStringSyntheticMVarKind = term::term_elab_m::inst_to_string_synthetic_mvar_kind
 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.collectUnassignedMVars.go = term::term_elab_m::collect_unassigned_mvars_go
 Lean.Elab.Term.TermElabM.toIO = term::term_elab_m::term_elab_m_to_io
+Lean.Elab.instOrdHoverableInfoPrio._lam_0 = info_tree::util::inst_ord_hoverable_info_prio_lam_0
+Lean.Elab.instOrdHoverableInfoPrio = info_tree::util::inst_ord_hoverable_info_prio

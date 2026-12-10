@@ -883,3 +883,24 @@ pub fn fmt_hover_q(ci: ContextInfo, i: Info) -> Result<LOption<FormatWithInfos>,
     });
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ci, node_lctx, x.into_obj())
 }
+
+/// The `compare` of `instOrdHoverableInfoPrio` as Lean applies it (its `_lam_0`, the
+/// arguments untyped).
+pub fn inst_ord_hoverable_info_prio_lam_0(i1: &Obj, i2: &Obj) -> u8 {
+    inst_ord_hoverable_info_prio_compare(
+        HoverableInfoPrio::cast_ref(i1),
+        HoverableInfoPrio::cast_ref(i2),
+    )
+}
+
+mod ord_paps {
+    lean_obj::import! {
+        pub pap fn compare() -> lean_obj::closure::Closure = "l_Lean_Elab_instOrdHoverableInfoPrio___lam__0___boxed" / 2;
+    }
+}
+
+/// `instOrdHoverableInfoPrio : Ord HoverableInfoPrio` (a one-method class: the instance is its
+/// `compare`).
+pub fn inst_ord_hoverable_info_prio() -> Obj {
+    ord_paps::compare().into_obj()
+}
