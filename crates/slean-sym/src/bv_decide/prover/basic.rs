@@ -116,3 +116,86 @@ lean_obj::import! {
     /// `SatAtBVLogical.of h` as a `LemmaM` action.
     pap fn sat_of_pap(h: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_of___boxed" / 14;
 }
+
+// ----- `UnsatProver.map` and `closeWithBVReflection`.
+
+crate::name! {
+    META_TACTIC_BV = "Meta.Tactic.bv",
+}
+
+lean_obj::import! {
+    /// `toString` of a `BVLogicalExpr` (`BoolExpr.toString` at `BVPred`), as the compiled
+    /// `closeWithBVReflection` specializes it.
+    fn bv_logical_to_string(e: lean_obj::Obj) -> lean_obj::LString =
+        "l_Std_Tactic_BVDecide_BoolExpr_toString___at___00Lean_Meta_Tactic_BVDecide_closeWithBVReflection_spec__0"(e);
+}
+
+/// `closeWithBVReflection g unsatProver`: the goal reflected (`reflectBV`, under its context) and
+/// handed to `unsatProver`, in a fresh `LemmaM` run (its lemmas dropped).
+pub fn close_with_bv_reflection(
+    m: &mut ReifyM<'_>,
+    g: &MVarId,
+    unsat_prover: &lean_obj::closure::Closure,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi;
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogicalApi;
+    use slean_core::rt::message::{format_text, of_format, of_str};
+    with_mvar_context(m, g, |m| {
+        let (r, _state) =
+            lean_obj::monad::StateLayer::run(empty_lemma_state(), m.reborrow(), |l| {
+                let mut l = l.reborrow();
+                let rr = slean_core::rt::trace::with_trace_node(
+                    &mut l,
+                    META_TACTIC_BV.get(),
+                    slean_core::rt::trace::default_trace_result,
+                    |_, _| Ok(of_str("Reflecting goal into BVLogicalExpr")),
+                    |l| reflect_bv(l.inner_mut(), g),
+                    true,
+                    "",
+                )?;
+                slean_core::rt::trace::trace(&mut l, META_TACTIC_BV.get(), || {
+                    let s = bv_logical_to_string(rr.sat_expr().bv_expr().clone().into_obj());
+                    slean_core::m!(
+                        "Reflected bv logical expression: ",
+                        of_format(format_text(s))
+                    )
+                })?;
+                unsat_prover
+                    .call(&mut l, vec![g.clone().into_obj(), rr.into_obj()])
+                    .map_err(Exception::from_obj)
+            });
+        r
+    })
+}
+
+/// `closeWithBVReflection g unsatProver`.
+pub fn entry_close_with_bv_reflection(
+    m: &mut ReifyM<'_>,
+    g: MVarId,
+    unsat_prover: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    close_with_bv_reflection(m, &g, &lean_obj::closure::Closure::from_obj(unsat_prover))
+}
+
+/// `UnsatProver.map f x g r`: `x g r`, its `.ok` value mapped by `f`.
+pub fn entry_unsat_prover_map(
+    l: &mut lean_types::monad::LemmaM<'_>,
+    f: lean_obj::Obj,
+    x: lean_obj::Obj,
+    g: MVarId,
+    r: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult,
+) -> Res<lean_obj::Obj> {
+    use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+    let res = lean_obj::closure::Closure::from_obj(x)
+        .call(l, vec![g.into_obj(), r.into_obj()])
+        .map_err(Exception::from_obj)?;
+    let res: Except<lean_obj::Obj, lean_obj::Obj> = lean_obj::Value::from_obj(res);
+    Ok(match res.view() {
+        ExceptView::Ok { a0 } => {
+            let v = lean_obj::closure::Closure::from_obj(f).apply1(a0.clone());
+            Except::<lean_obj::Obj, lean_obj::Obj>::ok(v).into_obj()
+        }
+        ExceptView::Error { .. } | ExceptView::_Phantom(..) => res.into_obj(),
+    })
+}

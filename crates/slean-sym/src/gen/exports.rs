@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ff724cfe6817cbe4
+//! ports.txt fingerprint: e0164110c52556ca
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6453,6 +6453,20 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.structuresPass.postprocess" = crate::bv_decide::normalize::structures::entry_postprocess {
         fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Structures_0__Lean_Meta_Tactic_BVDecide_Normalize_structuresPass_postprocess(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::PreProcessM<'_>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Structures_0__Lean_Meta_Tactic_BVDecide_Normalize_structuresPass_postprocess___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_prover_basic_pending;
+    port "Lean.Meta.Tactic.BVDecide.closeWithBVReflection" = crate::bv_decide::prover::basic::entry_close_with_bv_reflection {
+        fn l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection(x0: _ O, x1: lean_types::lean::expr::MVarId, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_obj::Obj> via lean_types::monad::ReifyM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.UnsatProver.map" = crate::bv_decide::prover::basic::entry_unsat_prover_map {
+        fn l_Lean_Meta_Tactic_BVDecide_UnsatProver_map(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_types::lean::expr::MVarId, x5: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot, x11: slot restored, x12: slot, x13: slot restored, x14: slot, x15: slot cell, x16: slot, x17: slot cell, x18: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_obj::Obj> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_UnsatProver_map___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_UnsatProver_map___redArg(x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_UnsatProver_map___redArg___boxed;
     }
 }
 
