@@ -52,3 +52,7 @@ _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignmentToMess
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.saveSource = e_match::save_source
 Lean.Meta.Grind.Arith.CommRing.getOne = arith::comm_ring::ring_m::get_one
 Lean.Meta.Grind.Arith.CommRing.RingM.modifyCommRing = arith::comm_ring::ring_m::entry_modify_comm_ring
+Lean.Meta.Grind.Arith.CommRing.SemiringM.modifyCommSemiring = arith::comm_ring::semiring_m::entry_modify_comm_semiring
+Lean.Meta.Grind.Arith.CommRing.SemiringM.modifyCommRing = arith::comm_ring::semiring_m::entry_modify_comm_ring
+Lean.Meta.Grind.Arith.CommRing.NonCommRingM.modifyRing = arith::comm_ring::non_comm::entry_nc_modify_ring
+Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiring = arith::comm_ring::non_comm::entry_nc_modify_semiring

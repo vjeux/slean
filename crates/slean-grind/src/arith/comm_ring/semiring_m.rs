@@ -86,3 +86,59 @@ pub fn set_term_semiring_id(m: &mut SemiringM<'_>, e: Expr) -> Res<()> {
     });
     Ok(())
 }
+
+/// `Array.modify a i f`: `a` with its `i`-th element replaced by `f` of it (unchanged out of
+/// range).
+fn arr_modify<T: lean_obj::Value + Clone>(
+    a: &lean_obj::LArray<T>,
+    i: usize,
+    f: impl FnOnce(T) -> T,
+) -> lean_obj::LArray<T> {
+    let mut v: Vec<T> = a.iter().cloned().collect();
+    if let Some(x) = v.get_mut(i) {
+        *x = f(x.clone());
+    }
+    lean_obj::LArray::from_vec(v)
+}
+
+/// `SemiringM.modifyCommSemiring f`: the semiring's record in the arithmetic state updated.
+pub fn modify_comm_semiring(
+    m: &mut SemiringM<'_>,
+    f: impl FnOnce(CommSemiring) -> CommSemiring,
+) -> Res<()> {
+    use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
+    let i = get_semiring_id(m)?.to_small().unwrap_or(usize::MAX);
+    slean_sym::arith::types::modify_arith_state(crate::handles::sym(m.inner_mut()), move |s| {
+        let a = arr_modify(s.semirings(), i, f);
+        s.with_semirings(a)
+    });
+    Ok(())
+}
+
+/// `SemiringM.modifyCommRing f`: the record of the semiring's ring updated.
+pub fn modify_comm_ring(m: &mut SemiringM<'_>, f: impl FnOnce(CommRing) -> CommRing) -> Res<()> {
+    use lean_types::lean::meta::sym::arith::types::{CommSemiringApi, StateApi as ArithStateApi};
+    let i = get_comm_semiring(m)?
+        .ring_id()
+        .to_small()
+        .unwrap_or(usize::MAX);
+    slean_sym::arith::types::modify_arith_state(crate::handles::sym(m.inner_mut()), move |s| {
+        let a = arr_modify(s.rings(), i, f);
+        s.with_rings(a)
+    });
+    Ok(())
+}
+
+/// `SemiringM.modifyCommSemiring`'s C entry signature (`f` a Lean function).
+pub fn entry_modify_comm_semiring(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
+    modify_comm_semiring(m, move |x| {
+        CommSemiring::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+    })
+}
+
+/// `SemiringM.modifyCommRing`'s C entry signature (`f` a Lean function).
+pub fn entry_modify_comm_ring(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
+    modify_comm_ring(m, move |x| {
+        CommRing::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+    })
+}

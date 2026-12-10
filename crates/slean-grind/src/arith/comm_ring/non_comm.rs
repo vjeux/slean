@@ -125,3 +125,51 @@ pub fn set_term_non_comm_semiring_id(m: &mut NonCommSemiringM<'_>, e: Expr) -> R
     });
     Ok(())
 }
+
+fn arr_modify<T: lean_obj::Value + Clone>(
+    a: &lean_obj::LArray<T>,
+    i: usize,
+    f: impl FnOnce(T) -> T,
+) -> lean_obj::LArray<T> {
+    let mut v: Vec<T> = a.iter().cloned().collect();
+    if let Some(x) = v.get_mut(i) {
+        *x = f(x.clone());
+    }
+    lean_obj::LArray::from_vec(v)
+}
+
+/// `NonCommRingM.modifyRing f`: the non-commutative ring's record in the arithmetic state updated.
+pub fn nc_modify_ring(m: &mut NonCommRingM<'_>, f: impl FnOnce(Ring) -> Ring) {
+    use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
+    let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
+    slean_sym::arith::types::modify_arith_state(crate::handles::sym(m.inner_mut()), move |s| {
+        let a = arr_modify(s.nc_rings(), i, f);
+        s.with_nc_rings(a)
+    });
+}
+
+/// `NonCommSemiringM.modifySemiring f`: the non-commutative semiring's record updated.
+pub fn nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: impl FnOnce(Semiring) -> Semiring) {
+    use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
+    let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
+    slean_sym::arith::types::modify_arith_state(crate::handles::sym(m.inner_mut()), move |s| {
+        let a = arr_modify(s.nc_semirings(), i, f);
+        s.with_nc_semirings(a)
+    });
+}
+
+/// `NonCommRingM.modifyRing`'s C entry signature (`f` a Lean function).
+pub fn entry_nc_modify_ring(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<()> {
+    nc_modify_ring(m, move |x| {
+        Ring::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+    });
+    Ok(())
+}
+
+/// `NonCommSemiringM.modifySemiring`'s C entry signature (`f` a Lean function).
+pub fn entry_nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
+    nc_modify_semiring(m, move |x| {
+        Semiring::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+    });
+    Ok(())
+}
