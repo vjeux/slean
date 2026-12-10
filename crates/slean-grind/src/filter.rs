@@ -109,3 +109,8 @@ pub fn filter_eval(g: &mut GoalM<'_>, filter: &Filter, e: Expr) -> Res<bool> {
 pub fn entry_filter_eval(g: &mut GoalM<'_>, filter: Filter, e: Expr) -> Res<bool> {
     filter_eval(g, &filter, e)
 }
+
+/// `Filter.eval.go e filter`'s C entry signature (the `where` helper, `e` captured first).
+pub fn entry_filter_eval_go(g: &mut GoalM<'_>, e: Expr, filter: Filter) -> Res<bool> {
+    filter_eval(g, &filter, e)
+}

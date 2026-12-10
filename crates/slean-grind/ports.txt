@@ -1412,3 +1412,11 @@ Lean.Meta.Grind.Arith.Linear.withRingM = arith::linear::linear_m::entry_with_rin
 Lean.Meta.Grind.AC.withExprs = ac::eq::entry_with_exprs
 Lean.Meta.Grind.EMatch.M.run = ematch_round::entry_m_run
 Lean.Meta.Grind.EMatch.M.run' = ematch_round::entry_m_run_prime
+
+# kernel batch 14 (pending until the batch's landing gate)
+# pending: _private.Lean.Meta.Tactic.Grind.Filter.0.Lean.Meta.Grind.Filter.eval.go = filter::entry_filter_eval_go
+# pending: Lean.Meta.Grind.Arith.Linear.OfNatModuleM.run = arith::linear::of_nat_module::entry_of_nat_module_m_run
+# pending: Lean.Meta.Grind.Arith.Cutsat.reorderVarMap = arith::cutsat::reorder_vars::entry_reorder_var_map
+# pending: Lean.Meta.Grind.Arith.CommRing.modify' = arith::comm_ring::types::entry_modify_prime
+# pending: Lean.Meta.Grind.Arith.CommRing.withCheckCoeffDvd = arith::comm_ring::types::entry_with_check_coeff_dvd
+# pending: Lean.Meta.Grind.Arith.CommRing.withCheckingNumEq0 = arith::comm_ring::types::entry_with_checking_num_eq0

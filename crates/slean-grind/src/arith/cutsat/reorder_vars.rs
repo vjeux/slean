@@ -410,3 +410,18 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
     })?;
     check_invariants(g)
 }
+
+/// `reorderVarMap m new2old`'s C entry signature (`[Inhabited α]` as its default value):
+/// `m.get! j` for each `j` of `new2old`, out of range Lean's panic and the default.
+pub fn entry_reorder_var_map(inst: Obj, m: &PersistentArray<Obj>, new2old: &LArray<Nat>) -> PersistentArray<Obj> {
+    new2old.iter().fold(PersistentArray::empty(), |r, j| {
+        let v = match j.to_small().filter(|&j| j < PersistentArrayExt::size(m)) {
+            Some(j) => at(m, j),
+            None => {
+                let _ = crate::handles::panic_m::<()>("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds");
+                inst.clone()
+            }
+        };
+        r.push(v)
+    })
+}

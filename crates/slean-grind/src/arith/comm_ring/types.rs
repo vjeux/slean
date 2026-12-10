@@ -325,3 +325,21 @@ pub fn entry_non_comm_semiring_m_run(
 ) -> Res<lean_obj::Obj> {
     non_comm_semiring_m_run(g, semiring_id, |m| call_x(m, &x))
 }
+
+/// `modify' f` (`CommRing/Types.lean`): the ring extension's state updated by a Lean function.
+pub fn entry_modify_prime(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
+    modify_with(g, |s| apply_state_fn(&f, s));
+    Ok(())
+}
+
+/// `withCheckCoeffDvd`'s C entry signature (`x` a Lean `RingM α`).
+pub fn entry_with_check_coeff_dvd(m: &mut RingM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    with_check_coeff_dvd(m, |m| call_x(m, &x))
+}
+
+/// `withCheckingNumEq0 k` (`CommRing/EqCnstr.lean`): `k`, then `checkNumEq0Updated` in a `finally`.
+pub fn entry_with_checking_num_eq0(m: &mut RingM<'_>, k: lean_obj::Obj) -> Res<()> {
+    let r = call_x(m, &k);
+    crate::arith::comm_ring::eq_cnstr::check_num_eq0_updated(m)?;
+    r.map(|_| ())
+}
