@@ -1991,3 +1991,170 @@ pub fn expand_fun(
     })();
     m.finish(r)
 }
+
+/// `mkFreshIdent ref` in `MacroM`: the identifier `x` in a fresh macro scope, at `ref`.
+fn macro_fresh_ident(m: &mut crate::macro_m::MacroM, r#ref: &Syntax) -> Syntax {
+    let n = m
+        .with_fresh_macro_scope(|m| {
+            Ok(lean_calls::init::prelude::lean_add_macro_scope(
+                m.main_module(),
+                crate::quot::name(&["x"]),
+                m.curr_macro_scope(),
+            ))
+        })
+        .expect("addMacroScope does not fail");
+    Syntax::from_obj(lean_calls::init::meta::defs::mk_ident_from(r#ref, n, false).into_obj())
+}
+
+type FunBinders = (Vec<Syntax>, Syntax, bool);
+
+/// `expandFunBinders.loop body i newBinders`: binders from `i` on made simple, patterns turning
+/// into `match`es around the body.
+fn fun_binders_loop(
+    m: &mut crate::macro_m::MacroM,
+    binders: &[Syntax],
+    body: Syntax,
+    i: usize,
+    mut new_binders: Vec<Syntax>,
+) -> crate::macro_m::MResult<FunBinders> {
+    use crate::quot::{arg, get_optional, name};
+    let Some(binder) = binders.get(i).cloned() else {
+        return Ok((new_binders, body, false));
+    };
+    let hole_of =
+        |b: &Syntax| TSyntax::from_obj(lean_calls::init::meta::defs::mk_hole(b, false).into_obj());
+    let ts = |s: Syntax| TSyntax::from_obj(s.into_obj());
+    let kind = lean_calls::init::prelude::get_kind(binder.clone());
+    let is = |parts: &[&str]| name_beq(&kind, &name(parts));
+    if is(&["Lean", "Parser", "Term", "implicitBinder"])
+        || is(&["Lean", "Parser", "Term", "strictImplicitBinder"])
+        || is(&["Lean", "Parser", "Term", "instBinder"])
+        || is(&["Lean", "Parser", "Term", "explicitBinder"])
+        || is(&["Lean", "Parser", "Term", "hole"])
+        || is(&["ident"])
+    {
+        new_binders.push(binder);
+        return fun_binders_loop(m, binders, body, i + 1, new_binders);
+    }
+    let ids_of = |m: &mut crate::macro_m::MacroM,
+                  term: Syntax|
+     -> crate::macro_m::MResult<Option<Vec<Syntax>>> {
+        let r = m.call(|c, s| lean_calls::lean::elab::binders::get_fun_binder_ids_q(term, c, s))?;
+        Ok(r.get().map(|a| a.iter().cloned().collect()))
+    };
+    if is(&["Lean", "Parser", "Term", "paren"]) {
+        if let Some(ids) = ids_of(m, arg(&binder, 1))? {
+            // Binders only if no identifier names a global (as a pattern it might be a constant).
+            let mut all_local = true;
+            for id in &ids {
+                let n = lean_calls::init::prelude::get_id(id);
+                let rs = m.call(|c, s| lean_calls::init::prelude::resolve_global_name(n, c, s))?;
+                if rs.iter().next().is_some() {
+                    all_local = false;
+                    break;
+                }
+            }
+            if all_local {
+                new_binders.extend(ids.into_iter().map(|id| {
+                    lean_calls::lean::elab::term::term_elab_m::mk_explicit_binder(
+                        ts(id),
+                        hole_of(&binder),
+                    )
+                }));
+                return fun_binders_loop(m, binders, body, i + 1, new_binders);
+            }
+        }
+    } else if is(&["Lean", "Parser", "Term", "typeAscription"]) {
+        let ty = get_optional(&arg(&binder, 3))
+            .map(ts)
+            .unwrap_or_else(|| hole_of(&binder));
+        if let Some(ids) = ids_of(m, arg(&binder, 1))? {
+            new_binders.extend(ids.into_iter().map(|id| {
+                lean_calls::lean::elab::term::term_elab_m::mk_explicit_binder(ts(id), ty.clone())
+            }));
+            return fun_binders_loop(m, binders, body, i + 1, new_binders);
+        }
+    }
+    // `processAsPattern`
+    let major = macro_fresh_ident(m, &binder);
+    new_binders.push(
+        lean_calls::lean::elab::term::term_elab_m::mk_explicit_binder(
+            ts(major.clone()),
+            hole_of(&binder),
+        ),
+    );
+    let (bs, new_body, _) = fun_binders_loop(m, binders, body, i + 1, new_binders)?;
+    let q = m.quot();
+    let discr = q.node(mt_term_kind("matchDiscr"), vec![q.null(vec![]), major]);
+    let alt = q.node(
+        mt_term_kind("matchAlt"),
+        vec![
+            q.atom("|"),
+            q.null(vec![q.null(vec![binder])]),
+            q.atom("=>"),
+            new_body,
+        ],
+    );
+    let alts = q.node(mt_term_kind("matchAlts"), vec![q.null(vec![alt])]);
+    let new_body = q.node(
+        mt_term_kind("match"),
+        vec![
+            q.atom("match"),
+            q.null(vec![]),
+            q.null(vec![]),
+            q.null(vec![discr]),
+            q.atom("with"),
+            alts,
+        ],
+    );
+    Ok((bs, new_body, true))
+}
+
+fn fun_binders_result(
+    r: FunBinders,
+) -> lean_types::Prod<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>> {
+    use lean_types::{BoxedApi as _, ProdApi as _};
+    lean_types::Prod::new(
+        LArray::from_vec(r.0),
+        lean_types::Prod::new(r.1, lean_types::Boxed::new(r.2)),
+    )
+}
+
+/// `expandFunBinders binders body`: simple binders for `binders` (patterns as `match`es in the
+/// body), and whether a pattern was found.
+pub fn expand_fun_binders(
+    binders: &LArray<Syntax>,
+    body: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::Prod<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>,
+> {
+    let mut m = crate::macro_m::MacroM::new(ctx, st);
+    let bs: Vec<Syntax> = binders.iter().cloned().collect();
+    let r = fun_binders_loop(&mut m, &bs, body, 0, Vec::new()).map(fun_binders_result);
+    m.finish(r)
+}
+
+/// `expandFunBinders.loop body i newBinders` (private in Lean).
+pub fn expand_fun_binders_loop(
+    binders: &LArray<Syntax>,
+    body: Syntax,
+    i: Nat,
+    new_binders: LArray<Syntax>,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::Prod<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>,
+> {
+    let mut m = crate::macro_m::MacroM::new(ctx, st);
+    let bs: Vec<Syntax> = binders.iter().cloned().collect();
+    let i = i.to_u64().unwrap_or(u64::MAX) as usize;
+    let r = fun_binders_loop(&mut m, &bs, body, i, new_binders.iter().cloned().collect())
+        .map(fun_binders_result);
+    m.finish(r)
+}
