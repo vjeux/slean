@@ -134,3 +134,10 @@ lean_obj::global! {
     /// `Lean.Elab.Tactic.grindOnlyPos`
     pub static GRIND_ONLY_POS: lean_obj::Nat = "l_Lean_Elab_Tactic_grindOnlyPos";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Meta.Grind.withProtectedMCtx._at_.Lean.Elab.Tactic.grind.spec_2` (calls-aux.txt)
+    pub fn tactic_with_protected_mctx(m: &mut lean_types::monad::TacticM<'_>, config: lean_types::init::grind::config::Config, mvar_id: lean_types::lean::expr::MVarId, k: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_withProtectedMCtx___at___00Lean_Elab_Tactic_grind_spec__2"(_, config, mvar_id, k, m..8);
+    /// `Lean.logWarningAt._at_.Lean.Elab.Tactic.evalGrindCore.spec_0` (calls-aux.txt)
+    pub fn tactic_log_warning_at(m: &mut lean_types::monad::TacticM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarningAt___at___00Lean_Elab_Tactic_evalGrindCore_spec__0"(r, msg, m..8);
+}

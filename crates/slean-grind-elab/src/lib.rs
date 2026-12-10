@@ -9,16 +9,20 @@ pub mod anchor;
 pub mod basic;
 pub mod builtin_tactic;
 pub mod cbv;
+pub mod config;
+pub mod d_simp;
 pub mod filter;
 pub mod have;
 pub mod let_to_have;
 pub mod lift_let;
+pub mod lint;
 pub mod main_;
 pub mod param;
 pub mod rewrite;
 pub mod runtime;
 pub mod show_state;
 pub mod sym;
+pub mod trace;
 
 #[path = "gen/exports.rs"]
 pub mod exports;

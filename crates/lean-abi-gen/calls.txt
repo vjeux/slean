@@ -43,6 +43,7 @@ Lean.Meta.Sym.SymM
 Lean.Meta.Sym.Arith.Classify
 Lean.Meta.Sym.DSimp.DSimpM
 Lean.Meta.Sym.Simp.SimpM
+Lean.Meta.Sym.Simp.Theorems
 Lean.Meta.Sym.Canon
 Lean.Meta.HaveTelescope
 Init.Data.BitVec.Basic
@@ -89,6 +90,7 @@ Lean.Meta.Tactic.Grind.Intro
 Lean.Meta.Tactic.Grind.Attr
 Lean.Meta.Tactic.Grind.Theorems
 Lean.Meta.Tactic.Grind.ForallProp
+Lean.Meta.Tactic.Grind.Injective
 Lean.Meta.Tactic.Grind.Filter
 Lean.Meta.Tactic.Grind.Anchor
 Lean.Meta.Tactic.Grind.EMatchTheoremParam
@@ -105,6 +107,8 @@ Lean.Elab.Tactic.Grind.BuiltinTactic
 Lean.Elab.Tactic.Grind.Param
 Lean.Elab.Tactic.Grind.Main
 Lean.Elab.Tactic.Grind.Config
+Lean.Elab.Tactic.Grind.Lint
+Lean.Elab.Tactic.Grind.Annotated
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename
 Lean.Meta.Tactic.Grind.Arith.Util
