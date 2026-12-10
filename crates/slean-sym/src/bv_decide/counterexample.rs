@@ -380,7 +380,11 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
 }
 
 /// `DiagnosisM.diagnose`: the derived equations, the function and uninterpreted symbols, and the
-/// unused hypotheses that mention a free variable of the counterexample.
+/// unused hypotheses that mention a free variable of the counterexample. Its state is the plain
+/// Rust `Diagnosis`: `DiagnosisM.run`, `DiagnosisM.unusedHyps`, `DiagnosisM.equations`,
+/// `DiagnosisM.addUninterpretedSymbol`, `DiagnosisM.addFunctionSymbol`,
+/// `DiagnosisM.isFunctionSymbol`, `DiagnosisM.addUnusedRelevantHypothesis`,
+/// `DiagnosisM.addDerivedEquation` and `DiagnosisM.checkRelevantHypsUsed` are inline here.
 fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
     let mut d = Diagnosis {
         uninterpreted_symbols: HashSet::empty(),
@@ -436,7 +440,9 @@ fn explain(
 }
 
 /// `explainCounterExampleQuality counterExample`: the counterexample's message, its
-/// assignment preceded by what makes it spurious, if anything.
+/// assignment preceded by what makes it spurious, if anything (`theoryExplainers` =
+/// `functionExplainer`, `spuriousExplainers` = `uninterpretedExplainer` and
+/// `unusedRelevantHypothesesExplainer`, inline).
 pub fn explain_counter_example_quality(
     m: &mut MetaM<'_>,
     cex: &CounterExample,
