@@ -23,6 +23,7 @@ pub(crate) type Store = lean_types::init::system::st::Ref<
 /// `JobAction`: 0 `unknown`, 1 `reuse`, 2 `replay`, 3 `unpack`, 4 `fetch`, 5 `build`.
 pub(crate) const REUSE: u8 = 1;
 pub(crate) const REPLAY: u8 = 2;
+pub(crate) const BUILD: u8 = 5;
 
 /// A running `JobM` port: its context arguments and job state.
 pub(crate) struct JobM<'a> {
@@ -169,6 +170,17 @@ impl<'a> JobM<'a> {
     /// The job's trace.
     pub(crate) fn trace(&self) -> &Obj {
         &self.trace
+    }
+
+    /// `modify ({· with wantsRebuild := true})`.
+    pub(crate) fn set_wants_rebuild(&mut self) {
+        self.wants_rebuild = 1;
+    }
+
+    /// `modify fun s => {s with buildTime := s.buildTime + ms}`.
+    pub(crate) fn add_build_time(&mut self, ms: u64) {
+        let t = Nat::cast_ref(&self.build_time).clone();
+        self.build_time = t.add(&Nat::from_u64(ms)).into_obj();
     }
 
     /// `modify fun s => {s with canceled := true}`.

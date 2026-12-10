@@ -33,6 +33,11 @@ impl Log {
         self.entries().len()
     }
 
+    /// The entries so far (a shared copy).
+    pub(crate) fn snapshot(&self) -> Obj {
+        self.entries().clone().into_obj()
+    }
+
     /// The entries, leaving the log empty until it is replaced.
     pub(crate) fn take(&mut self) -> Obj {
         self.0.take().expect("the log is present").into_obj()

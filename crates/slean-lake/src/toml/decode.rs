@@ -14,7 +14,9 @@
 
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
+use lean_types::Option as LOption;
 use lean_types::containers::BoxedApi;
+use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{PUnit as Unit, PUnitApi};
 
 use lean_types::init::prelude::{Name, NameView, Result as EResult, ResultApi, Syntax};
@@ -173,4 +175,327 @@ pub fn decode_name_map(dec: Obj, t: Obj, es: Errors) -> EResult<Unit, Errors, Ob
         map = map.insert(lean_containers::name::quick_cmp, k, c.field(0).clone());
     }
     EResult::ok(map.into_obj(), es)
+}
+
+// ----- The decoders generic in their result: an `EDecodeM`/`DecodeM` action is a closure of the
+// errors; a `DecodeToml α` instance is its `decode` function; an `Inhabited α` instance is its
+// default value. Results are `ok` 0 [a, es] or `error` 1 [e, es].
+
+fn run(x: &Obj, es: Errors) -> (u8, Obj, Errors) {
+    let r = lean_obj::closure::Closure::cast_ref(x).apply1(es.into_obj());
+    let c = r.ctor().expect("an EStateM result");
+    (
+        c.tag(),
+        c.field(0).clone(),
+        Errors::cast_ref(c.field(1)).clone(),
+    )
+}
+
+fn decode_with(dec: &Obj, v: Obj, es: Errors) -> (u8, Obj, Errors) {
+    let r = lean_obj::closure::Closure::cast_ref(dec).apply2(v, es.into_obj());
+    let c = r.ctor().expect("an EStateM result");
+    (
+        c.tag(),
+        c.field(0).clone(),
+        Errors::cast_ref(c.field(1)).clone(),
+    )
+}
+
+fn ok<E: Value, T: Value>(a: T, es: Errors) -> EResult<E, Errors, T> {
+    EResult::ok(a, es)
+}
+
+fn fail<T: Value>(es: Errors) -> EResult<Unit, Errors, T> {
+    EResult::error(Unit::unit(), es)
+}
+
+/// `Lake.Toml.ensureDecode x`: `x`'s value if it logged no errors, else an error.
+pub fn ensure_decode(x: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
+    let (_, a, es) = run(&x, es);
+    if es.is_empty() { ok(a, es) } else { fail(es) }
+}
+
+/// `Lake.Toml.tryDecodeD default x`.
+pub fn try_decode_d(default: Obj, x: Obj, es: Errors) -> EResult<Obj, Errors, Obj> {
+    let (tag, a, es) = run(&x, es);
+    ok(if tag == 0 { a } else { default }, es)
+}
+
+/// `Lake.Toml.tryDecode? x`.
+pub fn try_decode_q(x: Obj, es: Errors) -> EResult<Obj, Errors, LOption<Obj>> {
+    let (tag, a, es) = run(&x, es);
+    ok(
+        if tag == 0 {
+            LOption::some(a)
+        } else {
+            LOption::none()
+        },
+        es,
+    )
+}
+
+/// `Lake.Toml.tryDecode x` (the instance's default on an error).
+pub fn try_decode(
+    inst: lean_types::init::prelude::Inhabited<Obj>,
+    x: Obj,
+    es: Errors,
+) -> EResult<Obj, Errors, Obj> {
+    try_decode_d(inst.into_obj(), x, es)
+}
+
+/// `Lake.Toml.optDecodeD default a? f`.
+pub fn opt_decode_d(
+    default: Obj,
+    a_q: LOption<Obj>,
+    f: Obj,
+    es: Errors,
+) -> EResult<Obj, Errors, Obj> {
+    match a_q.get() {
+        Some(a) => {
+            let x = lean_obj::closure::Closure::cast_ref(&f).apply1(a.clone());
+            try_decode_d(default, x, es)
+        }
+        None => ok(default, es),
+    }
+}
+
+/// `Lake.Toml.optDecode a? f` (the instance's default).
+pub fn opt_decode(
+    inst: lean_types::init::prelude::Inhabited<Obj>,
+    a_q: LOption<Obj>,
+    f: Obj,
+    es: Errors,
+) -> EResult<Obj, Errors, Obj> {
+    opt_decode_d(inst.into_obj(), a_q, f, es)
+}
+
+/// `Lake.Toml.optDecode? a? f`: `none`, or `f a` as `some` (`none` on its error).
+pub fn opt_decode_q(a_q: LOption<Obj>, f: Obj, es: Errors) -> EResult<Obj, Errors, LOption<Obj>> {
+    match a_q.get() {
+        Some(a) => {
+            let x = lean_obj::closure::Closure::cast_ref(&f).apply1(a.clone());
+            try_decode_q(x, es)
+        }
+        None => ok(LOption::none(), es),
+    }
+}
+
+/// `Lake.Toml.mergeErrors x₁ x₂ f`: both values under `f`; after an error of `x₁`, `x₂` is not run.
+pub fn merge_errors(x1: Obj, x2: Obj, f: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
+    let (t1, a, es) = run(&x1, es);
+    if t1 != 0 {
+        return fail(es);
+    }
+    let (t2, b, es) = run(&x2, es);
+    if t2 != 0 {
+        return fail(es);
+    }
+    ok(lean_obj::closure::Closure::cast_ref(&f).apply2(a, b), es)
+}
+
+/// `Lake.Toml.throwDecodeErrorAt ref msg`.
+pub fn throw_decode_error_at(r: Syntax, msg: LString, es: Errors) -> EResult<Unit, Errors, Obj> {
+    let e = Obj::new_ctor(0, [r.into_obj(), msg.into_obj()], 0).finish();
+    fail(es.push(e))
+}
+
+/// `Lake.Toml.decodeArray vs`: each value decoded and pushed; after the first error, the rest
+/// are not decoded (`mergeErrors`).
+pub fn decode_array(dec: Obj, vs: LArray<Obj>, es: Errors) -> EResult<Unit, Errors, LArray<Obj>> {
+    let mut out = Vec::with_capacity(vs.len());
+    let mut es = es;
+    for v in vs.iter() {
+        let (tag, a, es2) = decode_with(&dec, v.clone(), es);
+        es = es2;
+        if tag != 0 {
+            return fail(es);
+        }
+        out.push(a);
+    }
+    ok(LArray::from_vec(out), es)
+}
+
+/// `Lake.decodeToml v` (`DecodeToml.decode`).
+pub fn decode_toml(dec: Obj, v: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
+    let (tag, a, es) = decode_with(&dec, v, es);
+    if tag == 0 { ok(a, es) } else { fail(es) }
+}
+
+/// `Lake.Toml.Value.decodeArray v`: an array value, its elements decoded.
+pub fn value_decode_array(dec: Obj, v: Obj, es: Errors) -> EResult<Unit, Errors, LArray<Obj>> {
+    let c = v.ctor().expect("a TOML value");
+    if c.tag() != 5 {
+        return throw_at(c.field(0).clone(), "expected array", es);
+    }
+    decode_array(dec, LArray::<Obj>::cast_ref(c.field(1)).clone(), es)
+}
+
+/// `Lake.Toml.Value.decodeArrayOrSingleton v`: an array's elements decoded, or the one value.
+pub fn decode_array_or_singleton(
+    dec: Obj,
+    v: Obj,
+    es: Errors,
+) -> EResult<Unit, Errors, LArray<Obj>> {
+    let c = v.ctor().expect("a TOML value");
+    if c.tag() == 5 {
+        return decode_array(dec, LArray::<Obj>::cast_ref(c.field(1)).clone(), es);
+    }
+    let (tag, a, es) = decode_with(&dec, v.clone(), es);
+    if tag == 0 {
+        ok(LArray::from_vec(vec![a]), es)
+    } else {
+        fail(es)
+    }
+}
+
+/// `Lake.Toml.decodeKeyval k v`: the value decoded, the errors it adds prefixed with
+/// `key <k>: `.
+pub fn decode_keyval(dec: Obj, k: Name, v: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
+    let ini = es.len();
+    let (tag, a, es) = decode_with(&dec, v, es);
+    let key = crate::toml::value::pp_key(k);
+    let fixed: Vec<Obj> = es
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            if i >= ini {
+                let c = e.ctor().expect("a DecodeError");
+                let msg = format!(
+                    "key {}: {}",
+                    key.as_str(),
+                    LString::cast_ref(c.field(1)).as_str()
+                );
+                Obj::new_ctor(0, [c.field(0).clone(), LString::new(&msg).into_obj()], 0).finish()
+            } else {
+                e.clone()
+            }
+        })
+        .collect();
+    let es = LArray::from_vec(fixed);
+    if tag == 0 { ok(a, es) } else { fail(es) }
+}
+
+/// `Lake.Toml.Table.decode t k ref`: the key's value (or the missing-key error) decoded.
+pub fn table_decode(
+    dec: Obj,
+    t: Obj,
+    k: Name,
+    r: Syntax,
+    es: Errors,
+) -> EResult<Unit, Errors, Obj> {
+    match table_find(&t, &k) {
+        Some(v) => decode_keyval(dec, k, v.clone(), es),
+        None => {
+            let key = crate::toml::value::pp_key(k);
+            throw_at(
+                r.into_obj(),
+                &format!("missing required key: {}", key.as_str()),
+                es,
+            )
+        }
+    }
+}
+
+/// `Lake.Toml.Table.decode? t k`.
+pub fn table_decode_q(
+    dec: Obj,
+    t: Obj,
+    k: Name,
+    es: Errors,
+) -> EResult<Unit, Errors, LOption<Obj>> {
+    match table_find(&t, &k) {
+        Some(v) => {
+            let (tag, a, es) = {
+                let r = decode_keyval(dec, k, v.clone(), es);
+                let c = r.as_obj().ctor().expect("an EStateM result");
+                (
+                    c.tag(),
+                    c.field(0).clone(),
+                    Errors::cast_ref(c.field(1)).clone(),
+                )
+            };
+            if tag == 0 {
+                ok(LOption::some(a), es)
+            } else {
+                fail(es)
+            }
+        }
+        None => ok(LOption::none(), es),
+    }
+}
+
+/// `Lake.Toml.Table.decodeD t k default`.
+pub fn table_decode_d(
+    dec: Obj,
+    t: Obj,
+    k: Name,
+    default: Obj,
+    es: Errors,
+) -> EResult<Unit, Errors, Obj> {
+    match table_find(&t, &k) {
+        Some(v) => decode_keyval(dec, k, v.clone(), es),
+        None => ok(default, es),
+    }
+}
+
+/// `Lake.Toml.Table.tryDecode t k ref` (the instance's default on an error).
+pub fn table_try_decode(
+    inst: lean_types::init::prelude::Inhabited<Obj>,
+    dec: Obj,
+    t: Obj,
+    k: Name,
+    r: Syntax,
+    es: Errors,
+) -> EResult<Obj, Errors, Obj> {
+    let res = table_decode(dec, t, k, r, es);
+    let c = res.as_obj().ctor().expect("an EStateM result");
+    let es = Errors::cast_ref(c.field(1)).clone();
+    ok(
+        if c.tag() == 0 {
+            c.field(0).clone()
+        } else {
+            inst.into_obj()
+        },
+        es,
+    )
+}
+
+/// `Lake.Toml.Table.tryDecode? t k`: `optDecode? (t.find? k) dec.decode`.
+pub fn table_try_decode_q(
+    dec: Obj,
+    t: Obj,
+    k: Name,
+    es: Errors,
+) -> EResult<Obj, Errors, LOption<Obj>> {
+    match table_find(&t, &k) {
+        Some(v) => {
+            let (tag, a, es) = decode_with(&dec, v.clone(), es);
+            ok(
+                if tag == 0 {
+                    LOption::some(a)
+                } else {
+                    LOption::none()
+                },
+                es,
+            )
+        }
+        None => ok(LOption::none(), es),
+    }
+}
+
+/// `Lake.Toml.Table.tryDecodeD k default t`: `optDecodeD default (t.find? k) dec.decode`.
+pub fn table_try_decode_d(
+    dec: Obj,
+    k: Name,
+    default: Obj,
+    t: Obj,
+    es: Errors,
+) -> EResult<Obj, Errors, Obj> {
+    match table_find(&t, &k) {
+        Some(v) => {
+            let (tag, a, es) = decode_with(&dec, v.clone(), es);
+            ok(if tag == 0 { a } else { default }, es)
+        }
+        None => ok(default, es),
+    }
 }

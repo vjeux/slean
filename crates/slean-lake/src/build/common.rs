@@ -11,7 +11,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::build::job_m::{JobM, REPLAY, REUSE, Store};
+use crate::build::job_m::{BUILD, JobM, REPLAY, REUSE, Store};
 use crate::build::trace;
 use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::io::{
@@ -728,4 +728,416 @@ pub fn replay_cached_if_up_to_date(
 #[allow(dead_code)]
 fn _unused(m: &mut JobM<'_>, t: Obj) {
     m.set_trace(t);
+}
+
+// ----- Up-to-date checks and build actions, generic in the target info: a `CheckExists` instance
+// is its `checkExists : ι → BaseIO Bool`, a `GetMTime` its `getMTime : ι → IO MTime`, a
+// `ToOutputJson` its `toOutputJson : α → Json`. `OutputStatus`: `outOfDate` 0, `mtimeUpToDate` 1,
+// `hashUpToDate` 2.
+
+/// `MTime.checkUpToDate info self`: whether the info's modification time is newer (false when
+/// it cannot be read).
+fn m_time_check_up_to_date(
+    get_m_time: &Obj,
+    info: &Obj,
+    old: &lean_types::init::system::io::SystemTime,
+) -> bool {
+    use lean_types::init::system::io::{SystemTime, SystemTimeApi};
+    let r = lean_obj::closure::Closure::cast_ref(get_m_time).apply2(info.clone(), Obj::boxed(0));
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(mt) => {
+            let mt = SystemTime::cast_ref(&mt);
+            (old.sec(), old.nsec()) < (mt.sec(), mt.nsec())
+        }
+        Err(_) => false,
+    }
+}
+
+fn check_exists(inst: &Obj, info: &Obj) -> bool {
+    lean_obj::closure::Closure::cast_ref(inst)
+        .apply2(info.clone(), Obj::boxed(0))
+        .unbox()
+        == Some(1)
+}
+
+/// `checkHashUpToDate' info depTrace depHash oldTrace` within a running `JobM` port.
+fn check_hash_in(
+    m: &JobM<'_>,
+    ce: &Obj,
+    gm: &Obj,
+    info: &Obj,
+    dep_trace: &Obj,
+    dep_hash: Option<u64>,
+    old: &lean_types::init::system::io::SystemTime,
+) -> u8 {
+    let hash = crate::build::trace::fields(dep_trace).3;
+    if dep_hash == Some(hash) {
+        of_hash_check(check_exists(ce, info))
+    } else if m.old_mode() {
+        of_m_time_check(m_time_check_up_to_date(gm, info, old))
+    } else {
+        0
+    }
+}
+
+fn opt_hash(h: &LOption<lean_types::Boxed<u64>>) -> Option<u64> {
+    use lean_types::containers::BoxedApi;
+    h.get().map(|b| b.get())
+}
+
+/// `_private.Lake.Build.Common.0.Lake.checkHashUpToDate' info depTrace depHash oldTrace`: up to
+/// date by hash (if the output exists), else by modification time in old mode.
+#[allow(clippy::too_many_arguments)]
+pub fn check_hash_up_to_date_prime(
+    ce: Obj,
+    gm: Obj,
+    info: Obj,
+    dep_trace: &Obj,
+    dep_hash: LOption<lean_types::Boxed<u64>>,
+    old: &lean_types::init::system::io::SystemTime,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let s = check_hash_in(&m, &ce, &gm, &info, dep_trace, opt_hash(&dep_hash), old);
+    m.finish(Ok(Obj::boxed(s as usize)))
+}
+
+/// `Lake.checkHashUpToDate info depTrace depHash oldTrace` (deprecated): whether it is up to date.
+#[allow(clippy::too_many_arguments)]
+pub fn check_hash_up_to_date(
+    ce: Obj,
+    gm: Obj,
+    info: Obj,
+    dep_trace: &Obj,
+    dep_hash: LOption<lean_types::Boxed<u64>>,
+    old: &lean_types::init::system::io::SystemTime,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let s = check_hash_in(&m, &ce, &gm, &info, dep_trace, opt_hash(&dep_hash), old);
+    m.finish(Ok(Obj::boxed(usize::from(is_up_to_date(s)))))
+}
+
+/// `SavedTrace.replayIfUpToDate' info depTrace savedTrace oldTrace` within a running port: with a
+/// saved trace, its hash check (replaying its log when up to date); without, the old-mode
+/// modification time check.
+#[allow(clippy::too_many_arguments)]
+fn replay_if_in(
+    m: &mut JobM<'_>,
+    ce: &Obj,
+    gm: &Obj,
+    info: &Obj,
+    dep_trace: &Obj,
+    saved: &Obj,
+    old: &lean_types::init::system::io::SystemTime,
+) -> u8 {
+    if let Some(c) = saved.ctor().filter(|c| c.tag() == 2) {
+        let data = c.field(0).ctor().expect("a BuildMetadata");
+        let s = check_hash_in(m, ce, gm, info, dep_trace, Some(data.u64(0)), old);
+        if is_up_to_date(s) {
+            m.update_action(REPLAY);
+            for e in LArray::<Obj>::cast_ref(data.field(2)).iter() {
+                m.log.push_entry(e.clone());
+            }
+        }
+        s
+    } else if m.old_mode() {
+        of_m_time_check(m_time_check_up_to_date(gm, info, old))
+    } else {
+        0
+    }
+}
+
+/// `Lake.SavedTrace.replayIfUpToDate' info depTrace savedTrace oldTrace`.
+#[allow(clippy::too_many_arguments)]
+pub fn replay_if_up_to_date_prime(
+    ce: Obj,
+    gm: Obj,
+    info: Obj,
+    dep_trace: &Obj,
+    saved: Obj,
+    old: &lean_types::init::system::io::SystemTime,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let s = replay_if_in(&mut m, &ce, &gm, &info, dep_trace, &saved, old);
+    m.finish(Ok(Obj::boxed(s as usize)))
+}
+
+/// `Lake.SavedTrace.replayIfUpToDate info depTrace savedTrace oldTrace`.
+#[allow(clippy::too_many_arguments)]
+pub fn replay_if_up_to_date(
+    ce: Obj,
+    gm: Obj,
+    info: Obj,
+    dep_trace: &Obj,
+    saved: Obj,
+    old: &lean_types::init::system::io::SystemTime,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let s = replay_if_in(&mut m, &ce, &gm, &info, dep_trace, &saved, old);
+    m.finish(Ok(Obj::boxed(usize::from(is_up_to_date(s)))))
+}
+
+/// `buildAction depTrace traceFile build action` within a running `JobM` port (`to_json` the
+/// output's `toOutputJson`).
+fn build_action_in(
+    m: &mut JobM<'_>,
+    to_json: &dyn Fn(&Obj) -> Json,
+    dep_trace: &Obj,
+    trace_file: &FilePath,
+    build: &Obj,
+    action: u8,
+) -> Result<Obj, Failed> {
+    m.update_action(action);
+    let no_build_file = path(&crate::config::module::add_extension(
+        &path_string(trace_file),
+        "nobuild",
+    ));
+    if m.no_build() {
+        m.set_wants_rebuild();
+        let exists = lean_calls::init::system::io::path_exists(trace_file);
+        if exists {
+            let null = Json::from_obj(Obj::boxed(0));
+            let data = of_build_core(dep_trace, null, LArray::<Obj>::new().into_obj());
+            m.log.io(write_metadata(no_build_file, data))?;
+        }
+        return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
+    }
+    let start = lean_calls::init::system::io::mono_ms_now();
+    let r = (|| {
+        let ini = m.log.pos();
+        let a = m.run(build)?;
+        let log = crate::util::log::log_take_from(
+            &m.log.snapshot(),
+            Nat::from_u64(ini as u64).into_obj(),
+        );
+        let data = of_build_core(dep_trace, to_json(&a), log);
+        m.log.io(write_metadata(trace_file.clone(), data))?;
+        m.log
+            .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
+        Ok(a)
+    })();
+    let end = lean_calls::init::system::io::mono_ms_now();
+    let elapsed = end.sub(&start).to_u64().unwrap_or(0);
+    m.add_build_time(elapsed);
+    r
+}
+
+/// `Lake.buildAction depTrace traceFile build action`: `build` run as the action, its trace (the
+/// input trace, the output's JSON and the log it added) saved to `traceFile`; with `--no-build`,
+/// the error that the target needs a rebuild instead (and a `.nobuild` trace, if one existed).
+#[allow(clippy::too_many_arguments)]
+pub fn build_action(
+    to_output_json: Obj,
+    dep_trace: &Obj,
+    trace_file: FilePath,
+    build: Obj,
+    action: u8,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
+    let f = lean_obj::closure::Closure::cast_ref(&to_output_json).clone();
+    let to_json = move |a: &Obj| Json::from_obj(f.apply1(a.clone()));
+    let r = build_action_in(&mut m, &to_json, dep_trace, &trace_file, &build, action);
+    m.finish(r)
+}
+
+/// `buildUnlessUpToDate? info depTrace traceFile build action oldTrace` within a running port.
+#[allow(clippy::too_many_arguments)]
+fn build_unless_in(
+    m: &mut JobM<'_>,
+    ce: &Obj,
+    gm: &Obj,
+    info: &Obj,
+    dep_trace: &Obj,
+    trace_file: &FilePath,
+    build: &Obj,
+    action: u8,
+    old: &lean_types::init::system::io::SystemTime,
+) -> Result<bool, Failed> {
+    let saved = {
+        let r = read_trace_file(trace_file.clone(), m.log.take());
+        let c = r.ctor().expect("an EResult");
+        m.log = Log::of(c.field(1).clone());
+        if c.tag() != 0 {
+            let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
+            return Err(Failed(pos));
+        }
+        c.field(0).clone()
+    };
+    if is_up_to_date(replay_if_in(m, ce, gm, info, dep_trace, &saved, old)) {
+        return Ok(true);
+    }
+    let null = |_: &Obj| Json::from_obj(Obj::boxed(0));
+    build_action_in(m, &null, dep_trace, trace_file, build, action)?;
+    Ok(false)
+}
+
+/// `Lake.buildUnlessUpToDate? info depTrace traceFile build action oldTrace`: whether the info
+/// was already up to date (its saved trace replayed); else `build` is run as a build action.
+#[allow(clippy::too_many_arguments)]
+pub fn build_unless_up_to_date_q(
+    ce: Obj,
+    gm: Obj,
+    info: Obj,
+    dep_trace: &Obj,
+    trace_file: FilePath,
+    build: Obj,
+    action: u8,
+    old: &lean_types::init::system::io::SystemTime,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
+    let r = build_unless_in(
+        &mut m,
+        &ce,
+        &gm,
+        &info,
+        dep_trace,
+        &trace_file,
+        &build,
+        action,
+        old,
+    )
+    .map(|b| Obj::boxed(usize::from(b)));
+    m.finish(r)
+}
+
+/// `Lake.buildUnlessUpToDate info depTrace traceFile build action oldTrace`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_unless_up_to_date(
+    ce: Obj,
+    gm: Obj,
+    info: Obj,
+    dep_trace: &Obj,
+    trace_file: FilePath,
+    build: Obj,
+    action: u8,
+    old: &lean_types::init::system::io::SystemTime,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
+    let r = build_unless_in(
+        &mut m,
+        &ce,
+        &gm,
+        &info,
+        dep_trace,
+        &trace_file,
+        &build,
+        action,
+        old,
+    )
+    .map(|_| Obj::boxed(0));
+    m.finish(r)
+}
+
+/// `Lake.buildFileUnlessUpToDate' file build text`: `build` (then the file's cached hash cleared)
+/// unless the file is up to date with the job's trace (`<file>.trace`); then the file's trace as
+/// the job's. A file's `CheckExists` is `pathExists`, its `GetMTime` `getFileMTime`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_file_unless_up_to_date_prime(
+    file: FilePath,
+    build: Obj,
+    text: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    use lean_types::init::system::io::SystemTime;
+    let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
+    let trace_file = path(&format!("{}.trace", path_string(&file)));
+    let ce = lean_obj::closure::Closure::from_fn(2, |args| {
+        let p = FilePath::cast_ref(&args[0]);
+        Obj::boxed(usize::from(lean_calls::init::system::io::path_exists(p)))
+    })
+    .into_obj();
+    let gm = lean_obj::closure::Closure::from_fn(2, |args| {
+        let p = FilePath::cast_ref(&args[0]);
+        lean_obj::closure::est_out(
+            trace::get_file_m_time(p)
+                .map(|t| t.into_obj())
+                .map_err(|e| e.into_obj()),
+        )
+    })
+    .into_obj();
+    let file_s = lean_obj::Shared::new(file.clone());
+    let build_s = lean_obj::Shared::new(build);
+    // `do build; clearFileHash file`.
+    let body = lean_obj::closure::Closure::from_fn(7, move |args| {
+        let pkg = LOption::<Obj>::cast_ref(&args[1]);
+        let store = Store::cast_ref(&args[3]);
+        let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
+        let r = m.run(build_s.get()).and_then(|_| {
+            m.log.io(clear_file_hash(file_s.get().clone()))?;
+            Ok(Obj::boxed(0))
+        });
+        m.finish(r)
+    })
+    .into_obj();
+    let r = (|| {
+        let dep_trace = m.trace().clone();
+        let old = SystemTime::cast_ref(crate::build::trace::fields(&dep_trace).2).clone();
+        build_unless_in(
+            &mut m,
+            &ce,
+            &gm,
+            &file.clone().into_obj(),
+            &dep_trace,
+            &trace_file,
+            &body,
+            BUILD,
+            &old,
+        )?;
+        let hash = fetch_hash_in(&mut m, &file, text)?;
+        let mtime = m.log.io(trace::get_file_m_time(&file))?;
+        m.set_trace(trace::trace(
+            file.to_string().clone(),
+            empty_array(),
+            hash,
+            mtime.into_obj(),
+        ));
+        Ok(Obj::boxed(0))
+    })();
+    m.finish(r)
 }
