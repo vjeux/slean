@@ -2360,3 +2360,58 @@ pub fn eval_inside_quot(decl_name: Name, p: Parser) -> Parser {
     );
     p.with_fn(f.into_obj())
 }
+
+lean_obj::import! {
+    pap fn parser_attr_add(cat_name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_mkParserAttributeImpl___lam__0___boxed" / 7;
+    pap fn parser_attr_erase(attr_name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_registerBuiltinParserAttribute___lam__0___boxed" / 5;
+}
+
+/// `mkParserAttributeImpl attrName catName ref : AttributeImpl` (src/Lean/Parser/Extension.lean):
+/// the attribute `attrName` adding parsers to `catName` after compilation, its `add` and `erase`
+/// native closures of their lambdas (Lean's).
+pub fn mk_parser_attribute_impl(
+    attr_name: Name,
+    cat_name: Name,
+    r#ref: Name,
+) -> lean_types::lean::attributes::AttributeImpl {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let core = AttributeImplCore::mk(
+        r#ref,
+        attr_name.clone(),
+        LString::new("parser"),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    AttributeImpl::mk(
+        core,
+        parser_attr_add(cat_name).into_obj(),
+        parser_attr_erase(attr_name).into_obj(),
+    )
+}
+
+/// `registerBuiltinDynamicParserAttribute attrName catName ref`: a builtin parser attribute users
+/// can extend.
+pub fn register_builtin_dynamic_parser_attribute(
+    attr_name: Name,
+    cat_name: Name,
+    r#ref: Name,
+) -> IoResult<()> {
+    lean_calls::lean::attributes::register_builtin_attribute(mk_parser_attribute_impl(
+        attr_name, cat_name, r#ref,
+    ))
+    .map(|_| ())
+}
+
+/// `withPosition commandParser`, built once (a closed term).
+static TOP_LEVEL_COMMAND_PARSER: lean_obj::LeanLazy<Parser> =
+    lean_obj::LeanLazy::new(|| b::with_position(command_parser(Nat::small(0))));
+
+/// `Lean.Parser.topLevelCommandParserFn` (src/Lean/Parser/Module.lean): `(withPosition
+/// commandParser).fn`, the position set to enforce the indentation of applications.
+pub fn top_level_command_parser_fn(c: ParserContext, s: ParserState) -> ParserState {
+    super::types::run(&b::pfn(TOP_LEVEL_COMMAND_PARSER.get()), &c, s)
+}

@@ -765,3 +765,6 @@ Lean.Doc.Parser.linkTarget._lam_0 = safe::doc_constants::lam_entries::link_targe
 # pending (runtime, reached batch 2): Lean.Parser.Tactic.Doc.getTacticExtensions = safe::tactic_doc::get_tactic_extensions_rs
 # pending (runtime, reached batch 2): Lean.Parser.Term.Doc.getRecommendedSpellingsForName = safe::term_doc::get_recommended_spellings_for_name
 # pending (runtime, reached batch 2): Lean.Parser.evalInsideQuot = safe::extension::eval_inside_quot
+# pending (runtime, reached batch 3): Lean.Parser.mkParserAttributeImpl = safe::extension::mk_parser_attribute_impl
+# pending (runtime, reached batch 3): Lean.Parser.registerBuiltinDynamicParserAttribute = safe::extension::register_builtin_dynamic_parser_attribute
+# pending (runtime, reached batch 2): Lean.Parser.topLevelCommandParserFn = safe::extension::top_level_command_parser_fn
