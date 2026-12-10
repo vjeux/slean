@@ -972,3 +972,26 @@ pub mod run_entries {
         Ok(Obj::boxed(0))
     }
 }
+
+lean_obj::global! {
+    /// `unusedVariablesIgnoreFnsExt : PersistentEnvExtension Name (Name × IgnoreFunction)
+    /// (List Name × Array IgnoreFunction)` (registered at startup).
+    pub static UNUSED_VARIABLES_IGNORE_FNS_EXT: lean_obj::Obj = "l_Lean_Linter_unusedVariablesIgnoreFnsExt";
+}
+
+/// `getUnusedVariablesIgnoreFns : CommandElabM (Array IgnoreFunction)`
+/// (src/Lean/Linter/UnusedVariables.lean): `(unusedVariablesIgnoreFnsExt.getState (← getEnv)).2`.
+pub fn get_unused_variables_ignore_fns(
+    m: &mut lean_types::monad::CommandM<'_>,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::command::StateApi as _;
+    let env = m.with_state(|st| st.env().clone());
+    // `Inhabited (List Name × Array IgnoreFunction)`: `([], #[])`
+    let empty = lean_obj::LArray::<lean_obj::Obj>::new().into_obj();
+    Ok(crate::missing_docs::persistent_state_snd(
+        UNUSED_VARIABLES_IGNORE_FNS_EXT.get(),
+        env,
+        empty,
+    ))
+}

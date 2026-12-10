@@ -862,18 +862,29 @@ lean_obj::import! {
 /// getter's defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`,
 /// `genRecorded := false`).
 pub fn get_handlers(env: lean_types::lean::environment::LeanEnvironment) -> Obj {
+    // `Inhabited (List (Name × Name) × NameMap Handler)`: `([], {})`, for the getter's panic path
+    persistent_state_snd(MISSING_DOCS_EXT.get(), env, Obj::boxed(1))
+}
+
+/// `(ext.getState env).2` for a persistent extension whose state is a pair, with the getter's
+/// source defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`,
+/// `genRecorded := false`); `snd_default` is the pair's second half in its `Inhabited` default
+/// (the first is `[]`), for the getter's panic path.
+pub(crate) fn persistent_state_snd(
+    ext: &Obj,
+    env: lean_types::lean::environment::LeanEnvironment,
+    snd_default: Obj,
+) -> Obj {
     use lean_types::lean::environment::{
         EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     use lean_types::{Prod, ProdApi as _};
-    let ext = MISSING_DOCS_EXT.get();
     let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
         .to_env_extension()
         .async_mode()
         .clone()
         .into_obj();
-    // `Inhabited (List (Name × Name) × NameMap Handler)`: `([], {})`, for the getter's panic path
-    let default = Prod::<Obj, Obj>::new(Obj::boxed(0), Obj::boxed(1)).into_obj();
+    let default = Prod::<Obj, Obj>::new(Obj::boxed(0), snd_default).into_obj();
     let st = persistent_get_state(default, ext, env, &mode, Obj::boxed(0), 0);
     Prod::<Obj, Obj>::from_obj(st).snd().clone()
 }

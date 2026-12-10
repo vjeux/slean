@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1066e7728e6186bd
+//! ports.txt fingerprint: 87655fde76eb755f
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -987,6 +987,15 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_linter_unusedsimpargs_pending;
     global l_Lean_Linter_unusedSimpArgs = crate::constants::unused_simp_args;
+}
+
+lean_obj::export! {
+    pending lean_linter_unusedvariables_pending;
+    port "Lean.Linter.getUnusedVariablesIgnoreFns" = crate::unused_variables::get_unused_variables_ignore_fns {
+        fn l_Lean_Linter_getUnusedVariablesIgnoreFns(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_getUnusedVariablesIgnoreFns___boxed;
+        red_arg l_Lean_Linter_getUnusedVariablesIgnoreFns___redArg(x1 borrowed, void) boxed l_Lean_Linter_getUnusedVariablesIgnoreFns___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
