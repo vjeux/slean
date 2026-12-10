@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3d8d4a85cb7b5b93
+//! ports.txt fingerprint: 98bcf7bdbaeb4385
 
 lean_obj::export! {
     module lean_data_array = "Lean.Data.Array";
@@ -7432,16 +7432,10 @@ lean_obj::export! {
         l_Lean_MetavarContext_addLevelMVarDecl(O, O) -> O; // Lean.MetavarContext.addLevelMVarDecl def (Object, TObject) : Object
         l_Lean_MetavarContext_collectForwardDeps(O, u8, u8, O, O) -> O; // Lean.MetavarContext.collectForwardDeps def (Object, UInt8, UInt8, @& Object, Object) : Object
         l_Lean_MetavarContext_collectForwardDeps___boxed(O, O, O, O, O) -> O; // Lean.MetavarContext.collectForwardDeps (boxed)
-        l_Lean_MetavarContext_findDecl_x3f(O, O) -> O; // Lean.MetavarContext.findDecl? def (@& Object, @& TObject) : TObject
-        l_Lean_MetavarContext_findDecl_x3f___boxed(O, O) -> O; // Lean.MetavarContext.findDecl? (boxed)
         l_Lean_MetavarContext_findLevelDecl_x3f(O, O) -> O; // Lean.MetavarContext.findLevelDecl? def (@& Object, @& TObject) : TObject
         l_Lean_MetavarContext_findLevelDecl_x3f___boxed(O, O) -> O; // Lean.MetavarContext.findLevelDecl? (boxed)
         l_Lean_MetavarContext_getDecl(O, O) -> O; // Lean.MetavarContext.getDecl def (@& Object, TObject) : Object
         l_Lean_MetavarContext_getDecl___boxed(O, O) -> O; // Lean.MetavarContext.getDecl (boxed)
-        l_Lean_MetavarContext_getDelayedMVarAssignmentCore_x3f(O, O) -> O; // Lean.MetavarContext.getDelayedMVarAssignmentCore? def (@& Object, @& TObject) : TObject
-        l_Lean_MetavarContext_getDelayedMVarAssignmentCore_x3f___boxed(O, O) -> O; // Lean.MetavarContext.getDelayedMVarAssignmentCore? (boxed)
-        l_Lean_MetavarContext_getExprAssignmentCore_x3f(O, O) -> O; // Lean.MetavarContext.getExprAssignmentCore? def (@& Object, @& TObject) : TObject
-        l_Lean_MetavarContext_getExprAssignmentCore_x3f___boxed(O, O) -> O; // Lean.MetavarContext.getExprAssignmentCore? (boxed)
         l_Lean_MetavarContext_isWellFormed(O, O, O, O, O) -> O; // Lean.MetavarContext.isWellFormed def (Erased, Object, Object, Object, Object) : TObject
         l_Lean_MetavarContext_isWellFormed___redArg(O, O, O, O) -> O; // Lean.MetavarContext.isWellFormed._redArg def (Object, Object, Object, Object) : TObject
         l_Lean_MetavarContext_mkForall(O, O, u8, u8, u8, u8, O, O) -> O; // Lean.MetavarContext.mkForall def (@& Object, Object, UInt8, UInt8, UInt8, UInt8, @& Object, Object) : Object
@@ -7543,10 +7537,6 @@ lean_obj::export! {
         l_Lean_setMCtx(O, O, O) -> O; // Lean.setMCtx def (Erased, Object, Object) : TObject
         l_Lean_setMCtx___redArg(O, O) -> O; // Lean.setMCtx._redArg def (Object, Object) : TObject
         l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visit(O, O, O, O) -> O; // _private.Lean.MetavarContext.0.Lean.DependsOn.dep.visit def (Object, Object, Object, Object) : Object
-        lean_assign_mvar(O, O, O) -> O; // Lean.assignExp def (Object, TObject, Object) : Object
-        lean_get_delayed_mvar_assignment(O, O) -> O; // Lean.MetavarContext.getDelayedMVarAssignmentExp def (Object, TObject) : TObject
-        lean_get_lmvar_assignment(O, O) -> O; // Lean.getLevelMVarAssignmentExp def (Object, TObject) : TObject
-        lean_get_mvar_assignment(O, O) -> O; // Lean.MetavarContext.getExprAssignmentExp def (Object, TObject) : TObject
     ];
     aliases [l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM, l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM, l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM, l_Lean_MetavarContext_MkBinding_instMonadMCtxM, l_Lean_MetavarContext_MkBinding_instToStringException, l_Lean_instBEqLocalInstance, l_Lean_instHashableLocalInstance, l_Lean_instInhabitedLevelMetavarDecl, l_Lean_instInhabitedLevelMetavarDecl_default, l_Lean_instReprMetavarKind];
     globals [l_Lean_instInhabitedLocalInstance, l_Lean_instInhabitedLocalInstance_default, l_Lean_instInhabitedMetavarContext, l_Lean_instInhabitedMetavarDecl, l_Lean_instInhabitedMetavarDecl_default, l_Lean_instInhabitedSynthNormMemoSlot, l_Lean_instInhabitedSynthNormMemoSlot_default, l_Lean_instMonadMCtxStateMMetavarContext];
@@ -7643,6 +7633,30 @@ lean_obj::export! {
     port "Lean.MetavarContext.getLevelDecl" = crate::vocab::metavar_context::get_level_decl {
         fn l_Lean_MetavarContext_getLevelDecl(x0: &lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::level::LevelMVarId) -> lean_types::lean::metavar_context::LevelMetavarDecl;
         boxed l_Lean_MetavarContext_getLevelDecl___boxed;
+    }
+    port "Lean.getLevelMVarAssignmentExp" = crate::vocab::metavar_context::get_level_mvar_assignment_exp {
+        fn lean_get_lmvar_assignment(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::level::LevelMVarId) -> lean_types::Option<lean_types::lean::level::Level>;
+    }
+    port "Lean.MetavarContext.getExprAssignmentCore?" = crate::vocab::metavar_context::get_expr_assignment_core_q {
+        fn l_Lean_MetavarContext_getExprAssignmentCore_x3f(x0: &lean_types::lean::metavar_context::MetavarContext, x1: &lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::expr::Expr>;
+        boxed l_Lean_MetavarContext_getExprAssignmentCore_x3f___boxed;
+    }
+    port "Lean.MetavarContext.getExprAssignmentExp" = crate::vocab::metavar_context::get_expr_assignment_exp {
+        fn lean_get_mvar_assignment(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::expr::Expr>;
+    }
+    port "Lean.MetavarContext.getDelayedMVarAssignmentCore?" = crate::vocab::metavar_context::get_delayed_mvar_assignment_core_q {
+        fn l_Lean_MetavarContext_getDelayedMVarAssignmentCore_x3f(x0: &lean_types::lean::metavar_context::MetavarContext, x1: &lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::metavar_context::DelayedMetavarAssignment>;
+        boxed l_Lean_MetavarContext_getDelayedMVarAssignmentCore_x3f___boxed;
+    }
+    port "Lean.MetavarContext.getDelayedMVarAssignmentExp" = crate::vocab::metavar_context::get_delayed_mvar_assignment_exp {
+        fn lean_get_delayed_mvar_assignment(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::metavar_context::DelayedMetavarAssignment>;
+    }
+    port "Lean.MetavarContext.findDecl?" = crate::vocab::metavar_context::find_decl_q {
+        fn l_Lean_MetavarContext_findDecl_x3f(x0: &lean_types::lean::metavar_context::MetavarContext, x1: &lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::lean::metavar_context::MetavarDecl>;
+        boxed l_Lean_MetavarContext_findDecl_x3f___boxed;
+    }
+    port "Lean.assignExp" = crate::vocab::metavar_context::assign_exp {
+        fn lean_assign_mvar(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::expr::Expr) -> lean_types::lean::metavar_context::MetavarContext;
     }
 }
 

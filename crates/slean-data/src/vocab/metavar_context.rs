@@ -340,3 +340,53 @@ pub fn get_level_decl(mctx: &MetavarContext, m: LevelMVarId) -> LevelMetavarDecl
         None => orig!(get_level_decl(mctx, m)),
     }
 }
+
+// ----- Assignment lookups and `assignExp` -----
+
+const E_ASSIGNMENT: usize = 8;
+type EAssignment = PersistentHashMap<MVarId, Expr>;
+
+/// `getLevelMVarAssignmentExp mctx mvarId` (`lean_get_lmvar_assignment`).
+pub fn get_level_mvar_assignment_exp(
+    mctx: MetavarContext,
+    m: LevelMVarId,
+) -> LOption<lean_types::lean::level::Level> {
+    LOption::from_option(mctx.l_assignment().find(&m).cloned())
+}
+
+/// `MetavarContext.getExprAssignmentCore? mctx mvarId`.
+pub fn get_expr_assignment_core_q(mctx: &MetavarContext, m: &MVarId) -> LOption<Expr> {
+    LOption::from_option(mctx.e_assignment().find(m).cloned())
+}
+
+/// `MetavarContext.getExprAssignmentExp mctx mvarId` (`lean_get_mvar_assignment`).
+pub fn get_expr_assignment_exp(mctx: MetavarContext, m: MVarId) -> LOption<Expr> {
+    get_expr_assignment_core_q(&mctx, &m)
+}
+
+/// `MetavarContext.getDelayedMVarAssignmentCore? mctx mvarId`.
+pub fn get_delayed_mvar_assignment_core_q(
+    mctx: &MetavarContext,
+    m: &MVarId,
+) -> LOption<lean_types::lean::metavar_context::DelayedMetavarAssignment> {
+    LOption::from_option(mctx.d_assignment().find(m).cloned())
+}
+
+/// `MetavarContext.getDelayedMVarAssignmentExp mctx mvarId` (`lean_get_delayed_mvar_assignment`).
+pub fn get_delayed_mvar_assignment_exp(
+    mctx: MetavarContext,
+    m: MVarId,
+) -> LOption<lean_types::lean::metavar_context::DelayedMetavarAssignment> {
+    get_delayed_mvar_assignment_core_q(&mctx, &m)
+}
+
+/// `MetavarContext.findDecl? mctx mvarId`.
+pub fn find_decl_q(mctx: &MetavarContext, m: &MVarId) -> LOption<MetavarDecl> {
+    LOption::from_option(find_decl(mctx, m))
+}
+
+/// `assignExp mctx mvarId val` (`lean_assign_mvar`).
+pub fn assign_exp(mctx: MetavarContext, m: MVarId, val: Expr) -> MetavarContext {
+    let (mctx, a): (_, EAssignment) = take_field(mctx, E_ASSIGNMENT);
+    mctx.with_e_assignment(a.insert(m, val))
+}
