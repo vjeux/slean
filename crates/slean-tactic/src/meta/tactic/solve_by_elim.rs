@@ -398,14 +398,43 @@ pub fn elab_context_lemmas(
     lemmas: &List<Obj>,
     ctx: &Obj,
 ) -> MetaResult<List<Expr>> {
-    // The compiled original: it runs `TermElabM.run'` with the default context and state.
-    lean_calls::lean::meta::tactic::solve_by_elim::elab_context_lemmas(
-        m,
-        cfg.clone(),
-        g.clone(),
-        lemmas.clone(),
-        ctx.clone(),
-    )
+    // `g.withContext (TermElabM.run' do pure ((← ctx cfg) ++ (← lemmas.mapM id)))`: a fresh term
+    // context and state (tactic-meta track, from tactics).
+    use lean_types::ProdApi as _;
+    let (cfg, lemmas, ctx) = (cfg.clone(), lemmas.clone(), ctx.clone());
+    m.with_mvar_context(g, move |m| {
+        let go = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+            (|| -> Result<List<Expr>, Exception> {
+                let hyps = List::<Expr>::from_obj(
+                    Closure::cast_ref(&ctx)
+                        .call(t, vec![cfg.clone().into_obj()])
+                        .map_err(Exception::from_obj)?,
+                );
+                let mut es: Vec<Expr> = hyps.iter().cloned().collect();
+                for l in lemmas.iter() {
+                    es.push(Expr::from_obj(
+                        Closure::cast_ref(l)
+                            .call(t, vec![])
+                            .map_err(Exception::from_obj)?,
+                    ));
+                }
+                Ok(List::from_vec(es))
+            })()
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+        });
+        let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            .get()
+            .clone();
+        let r: lean_types::Prod<List<Expr>, lean_types::lean::elab::term::term_elab_m::TermState> =
+            lean_calls::lean::elab::term::term_elab_m::run(
+                m,
+                go.into_obj(),
+                slean_meta::mk_iff::default_term_context(),
+                st,
+            )?;
+        Ok(r.fst().clone())
+    })
 }
 
 fn transparency_of(cfg: &SolveByElimConfig) -> lean_types::init::meta_types::TransparencyMode {
