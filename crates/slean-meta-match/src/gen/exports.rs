@@ -22,6 +22,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.Match.forallAltVarsTelescope" = crate::match_::alt_telescopes::exports::forall_alt_vars_telescope {
         fn l_Lean_Meta_Match_forallAltVarsTelescope(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_forallAltVarsTelescope___boxed;
@@ -177,6 +178,7 @@ lean_obj::export! {
     aliases [l_Lean_Meta_instInhabitedCaseArraySizesSubgoal, l_Lean_Meta_instInhabitedCaseArraySizesSubgoal_default];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.getArrayArgType" = crate::match_::case_array_sizes::exports::get_array_arg_type {
         fn l_Lean_Meta_getArrayArgType(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getArrayArgType___boxed;
@@ -201,6 +203,7 @@ lean_obj::export! {
     aliases [l_Lean_Meta_instInhabitedCaseValuesSubgoal, l_Lean_Meta_instInhabitedCaseValuesSubgoal_default];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.caseValues" = crate::match_::case_values::exports::case_values {
         fn l_Lean_Meta_caseValues(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_types::init::prelude::Name, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_types::lean::meta::r#match::case_values::CaseValuesSubgoal> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_caseValues___boxed;
@@ -221,6 +224,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.MVarRenaming.isEmpty" = crate::match_::m_var_renaming::exports::is_empty {
         fn l_Lean_Meta_MVarRenaming_isEmpty(x0: &lean_types::lean::meta::r#match::m_var_renaming::MVarRenaming) -> bool;
         boxed l_Lean_Meta_MVarRenaming_isEmpty___boxed;
@@ -281,6 +285,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Meta_Match_backward_match_rowMajor, l_Lean_Meta_Match_backward_match_sparseCases, l_Lean_Meta_Match_bootstrap_genMatcherCode, l_Lean_Meta_Match_match_maxCounterExamples, l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_3141877250____hygCtx___hyg_4_ -> l_Lean_Meta_Match_backward_match_sparseCases, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_275925455____hygCtx___hyg_4_ -> l_Lean_Meta_Match_backward_match_rowMajor, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_3332127226____hygCtx___hyg_4_ -> l_Lean_Meta_Match_match_maxCounterExamples, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_276520709____hygCtx___hyg_4_ -> l_Lean_Meta_Match_bootstrap_genMatcherCode, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_1983382909____hygCtx___hyg_2_ -> l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_initFn_00___x40_Lean_Meta_Match_Match_1562246840____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.Match.isCurrVarInductive" = crate::match_::match_::exports::is_curr_var_inductive {
         fn l_Lean_Meta_Match_isCurrVarInductive(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_isCurrVarInductive___boxed;
@@ -344,6 +349,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_3248161880____hygCtx___hyg_2_, init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_1597551399____hygCtx___hyg_2_, init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_3170112230____hygCtx___hyg_2_, init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_136844199____hygCtx___hyg_2_, init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_2767730534____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.Match.mkAppDiscrEqs" = crate::match_::match_eqs::exports::mk_app_discr_eqs {
         fn l_Lean_Meta_Match_mkAppDiscrEqs(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_mkAppDiscrEqs___boxed;
@@ -378,6 +384,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.MatcherApp.altNumParams" = crate::match_::matcher_app::basic::exports::alt_num_params {
         fn l_Lean_Meta_MatcherApp_altNumParams(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp) -> lean_obj::LArray<lean_obj::Nat>;
     }
@@ -415,6 +422,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.MatcherApp.addArg" = crate::match_::matcher_app::transform::exports::add_arg {
         fn l_Lean_Meta_MatcherApp_addArg(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_MatcherApp_addArg___boxed;
@@ -556,6 +564,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.Match.mkNamedPattern" = crate::match_::named_patterns::exports::mk_named_pattern {
         fn l_Lean_Meta_Match_mkNamedPattern(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_mkNamedPattern___boxed;
@@ -589,6 +598,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.rwIfWith" = crate::match_::rewrite::exports::rw_if_with {
         fn l_Lean_Meta_rwIfWith(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_rwIfWith___boxed;
@@ -612,6 +622,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.Match.simpH" = crate::match_::simp_h::exports::simp_h {
         fn l_Lean_Meta_Match_simpH(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_simpH___boxed;
@@ -635,6 +646,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.Match.solveOverlap" = crate::match_::solve_overlap::exports::solve_overlap {
         fn l_Lean_Meta_Match_solveOverlap(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_solveOverlap___boxed;
@@ -653,6 +665,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.isMatchValue" = crate::match_::value::exports::is_match_value {
         fn l_Lean_Meta_isMatchValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_isMatchValue___boxed;

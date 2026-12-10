@@ -17,6 +17,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.markBorrowed" = crate::compiler::borrowed_annotation::mark_borrowed {
         fn l_Lean_markBorrowed(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
     }
@@ -92,6 +93,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_exportAttr];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_ExportAttr_0__Lean_initFn_00___x40_Lean_Compiler_ExportAttr_1307678936____hygCtx___hyg_2_ -> l_Lean_exportAttr, init l___private_Lean_Compiler_ExportAttr_0__Lean_exportAttr___regBuiltin_Lean_exportAttr_docString__1, init l___private_Lean_Compiler_ExportAttr_0__Lean_exportAttr___regBuiltin_Lean_exportAttr_declRange__3] meta [];
     port "Lean.getExportNameFor?" = crate::compiler::export_attr::get_export_name_for_q {
         fn lean_get_export_name_for(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
     }
@@ -237,6 +239,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_IR_0__Lean_IR_initFn_00___x40_Lean_Compiler_IR_640659120____hygCtx___hyg_2_] meta [];
     port "Lean.IR.compile" = crate::compiler::ir_root::compile {
         fn l_Lean_IR_compile(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_IR_compile___boxed;
@@ -689,6 +692,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.IR.checkDecl" = crate::compiler::ir::checker::check_decl_entry {
         fn l_Lean_IR_checkDecl(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: lean_types::lean::compiler::ir::basic::Decl, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_IR_checkDecl___boxed;
@@ -732,6 +736,7 @@ lean_obj::export! {
     aliases [l_Lean_IR_LogEntry_instToFormat, l_Lean_IR_tracePrefixOptionName];
     globals [l_Lean_IR_declMapExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2_ -> l_Lean_IR_declMapExt] meta [];
     port "Lean.IR.LogEntry.fmt" = crate::compiler::ir::compiler_m::log_entry_fmt {
         fn l_Lean_IR_LogEntry_fmt(x0: lean_types::lean::compiler::ir::compiler_m::LogEntry) -> lean_types::init::data::format::basic::Format;
     }
@@ -875,6 +880,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.IR.isTailCallTo" = crate::compiler::ir::emit_util::is_tail_call_to {
         fn l_Lean_IR_isTailCallTo(x0: &lean_types::init::prelude::Name, x1: &lean_types::lean::compiler::ir::basic::FnBody) -> bool;
         boxed l_Lean_IR_isTailCallTo___boxed;
@@ -904,6 +910,7 @@ lean_obj::export! {
     aliases [l_Lean_IR_instToFormatArg, l_Lean_IR_instToFormatCtorInfo, l_Lean_IR_instToFormatDecl, l_Lean_IR_instToFormatExpr, l_Lean_IR_instToFormatFnBody, l_Lean_IR_instToFormatIRType, l_Lean_IR_instToFormatLitVal, l_Lean_IR_instToFormatParam, l_Lean_IR_instToStringDecl, l_Lean_IR_instToStringExpr, l_Lean_IR_instToStringFnBody, l_Lean_IR_instToStringIRType];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatArg" = crate::compiler::ir::format::format_arg_entry {
         fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatArg(x0: lean_types::lean::compiler::ir::basic::Arg) -> lean_types::init::data::format::basic::Format;
     }
@@ -961,6 +968,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_IR_Meta_0__Lean_IR_initFn_00___x40_Lean_Compiler_IR_Meta_3167601923____hygCtx___hyg_2_] meta [];
     port "Lean.IR.inferMeta" = crate::compiler::ir::meta::infer_meta {
         fn l_Lean_IR_inferMeta(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_IR_inferMeta___boxed;
@@ -1007,6 +1015,7 @@ lean_obj::export! {
     aliases [l_Lean_IR_NormalizeIds_instMonadLiftMN];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.IR.Decl.uniqueIds" = crate::compiler::ir::norm_ids::decl_unique_ids {
         fn l_Lean_IR_Decl_uniqueIds(x0: lean_types::lean::compiler::ir::basic::Decl) -> bool;
         boxed l_Lean_IR_Decl_uniqueIds___boxed;
@@ -1080,6 +1089,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.IR.updateSorryDep" = crate::compiler::ir::sorry::update_sorry_dep {
         fn l_Lean_IR_updateSorryDep(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_IR_updateSorryDep___boxed;
@@ -1143,6 +1153,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.IR.ToIR.lowerLitValue" = crate::compiler::ir::to_ir::lower_lit_value {
         fn l_Lean_IR_ToIR_lowerLitValue(x0: lean_types::lean::compiler::lcnf::basic::LitValue) -> lean_types::Prod<lean_types::lean::compiler::ir::basic::LitVal, lean_types::lean::compiler::ir::basic::IRType>;
     }
@@ -1168,6 +1179,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.IR.nameToIRType" = crate::compiler::ir::to_ir_type::name_to_ir_type {
         fn l_Lean_IR_nameToIRType(x0: &lean_types::init::prelude::Name) -> lean_types::lean::compiler::ir::basic::IRType;
         boxed l_Lean_IR_nameToIRType___boxed;
@@ -1190,6 +1202,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_IR_UnboxResult_unboxAttr];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_initFn_00___x40_Lean_Compiler_IR_UnboxResult_1925234477____hygCtx___hyg_2_ -> l_Lean_IR_UnboxResult_unboxAttr, init l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_unboxAttr___regBuiltin_Lean_IR_UnboxResult_unboxAttr_docString__1, init l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_unboxAttr___regBuiltin_Lean_IR_UnboxResult_unboxAttr_declRange__3] meta [];
     port "Lean.IR.UnboxResult.hasUnboxAttr" = crate::compiler::ir::unbox_result::has_unbox_attr {
         fn l_Lean_IR_UnboxResult_hasUnboxAttr(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_IR_UnboxResult_hasUnboxAttr___boxed;
@@ -1210,6 +1223,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Compiler_implementedByAttr];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2_ -> l_Lean_Compiler_implementedByAttr, init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_docString__1, init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_declRange__3] meta [];
     port "Lean.Compiler.getImplementedBy?" = crate::compiler::implemented_by_attr::get_implemented_by_q {
         fn l_Lean_Compiler_getImplementedBy_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
     }
@@ -1425,6 +1439,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString" = crate::compiler::lcnf::emit_c::quote_string_entry {
         fn l___private_Lean_Compiler_LCNF_EmitC_0__Lean_Compiler_LCNF_quoteString(x0: &lean_obj::LString) -> lean_obj::LString;
         boxed l___private_Lean_Compiler_LCNF_EmitC_0__Lean_Compiler_LCNF_quoteString___boxed;
@@ -1453,6 +1468,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.collectUsedDecls" = crate::compiler::lcnf::emit_util::collect_used_decls {
         fn l_Lean_Compiler_LCNF_collectUsedDecls(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Signature>> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Compiler_LCNF_collectUsedDecls___boxed;
@@ -1499,6 +1515,7 @@ lean_obj::export! {
     aliases [l_Lean_Compiler_LCNF_explicitBoxing];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_LCNF_ExplicitBoxing_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ExplicitBoxing_654907530____hygCtx___hyg_2_] meta [];
     port "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion" = crate::compiler::lcnf::explicit_boxing::requires_boxed_version_entry {
         fn l___private_Lean_Compiler_LCNF_ExplicitBoxing_0__Lean_Compiler_LCNF_requiresBoxedVersion(x0: lean_types::lean::compiler::lcnf::basic::Signature, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::CompilerM<'_>;
         boxed l___private_Lean_Compiler_LCNF_ExplicitBoxing_0__Lean_Compiler_LCNF_requiresBoxedVersion___boxed;
@@ -1805,6 +1822,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_Compiler_MetaAttr_0__Lean_declMetaExt, l___private_Lean_Compiler_MetaAttr_0__Lean_metaExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_MetaAttr_0__Lean_initFn_00___x40_Lean_Compiler_MetaAttr_246726276____hygCtx___hyg_2_ -> l___private_Lean_Compiler_MetaAttr_0__Lean_metaExt, init l___private_Lean_Compiler_MetaAttr_0__Lean_initFn_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2_ -> l___private_Lean_Compiler_MetaAttr_0__Lean_declMetaExt] meta [];
     port "Lean.markMeta" = crate::compiler::meta_attr::mark_meta {
         fn l_Lean_markMeta(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
     }
@@ -1880,6 +1898,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Name.Demangle.demangleSymbol" = crate::compiler::name_demangling::demangle_symbol {
         fn l_Lean_Name_Demangle_demangleSymbol(x0: lean_obj::LString) -> lean_types::Option<lean_obj::LString>;
     }
@@ -1907,6 +1926,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1, l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1, l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1" box u32 85, constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1" box u32 117, constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1" box u32 120] meta [];
     port "String.Internal.mangle" = crate::compiler::name_mangling::string_internal_mangle {
         fn l_String_Internal_mangle(x0: &lean_obj::LString) -> lean_obj::LString;
         boxed l_String_Internal_mangle___boxed;
@@ -1955,6 +1975,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_neverExtractAttr];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_NeverExtractAttr_0__Lean_initFn_00___x40_Lean_Compiler_NeverExtractAttr_1636298006____hygCtx___hyg_2_ -> l_Lean_neverExtractAttr, init l___private_Lean_Compiler_NeverExtractAttr_0__Lean_neverExtractAttr___regBuiltin_Lean_neverExtractAttr_docString__1, init l___private_Lean_Compiler_NeverExtractAttr_0__Lean_neverExtractAttr___regBuiltin_Lean_neverExtractAttr_declRange__3] meta [];
     port "Lean.hasNeverExtractAttribute" = crate::compiler::never_extract_attr::has_never_extract_attribute {
         fn l_Lean_hasNeverExtractAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_hasNeverExtractAttribute___boxed;
@@ -1973,6 +1994,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_noncomputableExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_NoncomputableAttr_0__Lean_initFn_00___x40_Lean_Compiler_NoncomputableAttr_174063325____hygCtx___hyg_2_ -> l_Lean_noncomputableExt] meta [];
     port "Lean.addNoncomputable" = crate::compiler::noncomputable_attr::add_noncomputable {
         fn l_Lean_addNoncomputable(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
     }
@@ -1995,6 +2017,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.mkEagerLambdaLiftingName" = crate::compiler::old::mk_eager_lambda_lifting_name {
         fn l_Lean_Compiler_mkEagerLambdaLiftingName(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat) -> lean_types::init::prelude::Name;
     }

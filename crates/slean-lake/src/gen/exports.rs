@@ -26,6 +26,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.compileLeanIR" = crate::build::actions::compile_lean_ir {
         fn l_Lake_compileLeanIR(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::init::system::file_path::FilePath, x2: lean_types::init::system::file_path::FilePath, x3: lean_types::List<lean_types::init::system::file_path::FilePath>, x4: lean_types::init::system::file_path::FilePath, x5: lean_obj::Obj, x6: void) -> lean_obj::Obj;
         boxed l_Lake_compileLeanIR___boxed;
@@ -481,6 +482,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.BuildConfig.showProgress" = crate::build::context::show_progress {
         fn l_Lake_BuildConfig_showProgress(x0: &lean_obj::Obj) -> bool;
         boxed l_Lake_BuildConfig_showProgress___boxed;
@@ -584,6 +586,7 @@ lean_obj::export! {
     aliases [l_Lake_builtinFacetCommand, l_Lake_customDataDecl, l_Lake_dataTypeDecl, l_Lake_facetDataDecl, l_Lake_libraryDataDecl, l_Lake_moduleDataDecl, l_Lake_packageDataDecl];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.OptDataKind.anonymous" = crate::build::data::anonymous {
         fn l_Lake_OptDataKind_anonymous(x0: _ O) -> lean_obj::Obj;
     }
@@ -740,6 +743,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.buildCycleError" = crate::build::fetch::build_cycle_error {
         fn l_Lake_buildCycleError(x0: lean_obj::Obj) -> lean_obj::LString;
     }
@@ -809,6 +813,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lake.Build.Index.0.Lake.recBuildWithIndex" = crate::build::fetch::rec_build_with_index {
         fn l___private_Lake_Build_Index_0__Lake_recBuildWithIndex(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_types::Option<lean_obj::Obj>, x3: &lean_obj::Obj, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
         boxed l___private_Lake_Build_Index_0__Lake_recBuildWithIndex___boxed;
@@ -847,6 +852,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.BuildInfo.key" = crate::build::fetch::build_info_key_port {
         fn l_Lake_BuildInfo_key(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -880,6 +886,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.ExternLib.dynlib" = crate::build::infos::extern_lib_dynlib {
         fn l_Lake_ExternLib_dynlib(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -1691,6 +1698,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.JobState.renew" = crate::build::register::job_state_renew {
         fn l_Lake_JobState_renew(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -1751,6 +1759,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.BuildKey.quickCmp" = crate::build::key::quick_cmp_port {
         fn l_Lake_BuildKey_quickCmp(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lake_BuildKey_quickCmp___boxed;
@@ -2188,6 +2197,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.ModuleOutputDescrs.oleanParts" = crate::build::module_artifacts::olean_parts {
         fn l_Lake_ModuleOutputDescrs_oleanParts(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
     }
@@ -2507,6 +2517,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.PartialBuildKey.fetchInCore" = crate::build::target_fetch::partial_build_key_fetch_in_core {
         fn l_Lake_PartialBuildKey_fetchInCore(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
         boxed l_Lake_PartialBuildKey_fetchInCore___boxed;
@@ -2553,6 +2564,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Package.fetchTargetJob" = crate::build::targets_fetch::fetch_target_job {
         fn l_Lake_Package_fetchTargetJob(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
         boxed l_Lake_Package_fetchTargetJob___boxed;
@@ -2992,6 +3004,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lake_Package_test___boxed__const__1];
     scalar_globals [];
+    init_steps runtime [constant l_Lake_Package_test___boxed__const__1 "Lake.Package.test._boxed_const_1" box u32 0] meta [];
     port "Lake.Package.pack" = crate::cli::actions::pack {
         fn l_Lake_Package_pack(x0: lean_obj::Obj, x1: lean_types::init::system::file_path::FilePath, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
         boxed l_Lake_Package_pack___boxed;
@@ -3062,6 +3075,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.parsePackageSpec" = crate::cli::build::parse_package_spec {
         fn l_Lake_parsePackageSpec(x0: &lean_obj::Obj, x1: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
         boxed l_Lake_parsePackageSpec___boxed;
@@ -3109,6 +3123,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lake_Check_runComparator___boxed__const__1, l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1, l___private_Lake_CLI_Check_0__Lake_Check_cannotRun___boxed__const__1];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lake_CLI_Check_0__Lake_Check_cannotRun___boxed__const__1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" box u32 2, constant l_Lake_Check_runComparator___boxed__const__1 "Lake.Check.runComparator._boxed_const_1" box u32 1, constant l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" box u32 0] meta [];
     port "_private.Lake.CLI.Check.0.Lake.Check.getProjectDir" = crate::cli::check::get_project_dir {
         fn l___private_Lake_CLI_Check_0__Lake_Check_getProjectDir(x0: &lean_obj::Obj, x1: void) -> eio lean_types::init::system::file_path::FilePath;
         boxed l___private_Lake_CLI_Check_0__Lake_Check_getProjectDir___boxed;
@@ -3650,6 +3665,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lake_CLI_Main_0__Lake_CliStateM_runLogIO___redArg___boxed__const__1, l___private_Lake_CLI_Main_0__Lake_lake_script_run___boxed__const__1];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lake_CLI_Main_0__Lake_CliStateM_runLogIO___redArg___boxed__const__1 "_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1" box u32 1, constant l___private_Lake_CLI_Main_0__Lake_lake_script_run___boxed__const__1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" box u32 0] meta [];
     port "Lake.LakeOptions.mkLoadConfig" = crate::cli::main::lake_options_mk_load_config {
         fn l_Lake_LakeOptions_mkLoadConfig(x0: lean_obj::Obj, x1: void) -> eio lean_obj::Obj;
         boxed l_Lake_LakeOptions_mkLoadConfig___boxed;
@@ -3713,6 +3729,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lake.CLI.Translate.0.Lake.descopeSyntax" = crate::cli::translate::descope_syntax {
         fn l___private_Lake_CLI_Translate_0__Lake_descopeSyntax(x0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
     }
@@ -3737,6 +3754,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Check.usedAxioms" = crate::check::used_axioms_port {
         fn l_Lake_Check_usedAxioms(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>;
     }
@@ -3761,6 +3779,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Check.definitionHoleMatches" = crate::check::definition_hole_matches_port {
         fn l_Lake_Check_definitionHoleMatches(x0: &lean_types::lean::declaration::DefinitionVal, x1: &lean_types::lean::declaration::DefinitionVal) -> bool;
         boxed l_Lake_Check_definitionHoleMatches___boxed;
@@ -4311,6 +4330,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.PConfigDecl.mkConfigTarget" = crate::config::config_target::mk_config_target {
         fn l_Lake_PConfigDecl_mkConfigTarget(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PConfigDecl_mkConfigTarget___boxed;
@@ -4427,6 +4447,7 @@ lean_obj::export! {
     aliases [l_Lake_Dynlib_instCoeFilePath, l_Lake_Dynlib_instToJson, l_Lake_Dynlib_instToString, l_Lake_instInhabitedDynlib, l_Lake_instInhabitedDynlib_default, l_Lake_instReprDynlib];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Dynlib.dir?" = crate::config::dynlib::dir_q {
         fn l_Lake_Dynlib_dir_x3f(x0: lean_obj::Obj) -> lean_types::Option<lean_types::init::system::file_path::FilePath>;
     }
@@ -4550,6 +4571,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Package.externLibs" = crate::config::config_target::extern_libs {
         fn l_Lake_Package_externLibs(x0: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
     }
@@ -4651,6 +4673,7 @@ lean_obj::export! {
     aliases [l_Lake_Glob_instToString, l_Lake_instCoeGlobArray, l_Lake_instCoeNameGlob, l_Lake_instInhabitedGlob, l_Lake_instInhabitedGlob_default, l_Lake_instReprGlob];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Glob.toString" = crate::config::glob::to_string_port {
         fn l_Lake_Glob_toString(x0: lean_obj::Obj) -> lean_obj::LString;
     }
@@ -4672,6 +4695,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.InputFile.path" = crate::config::config_target::input_file_path {
         fn l_Lake_InputFile_path(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
     }
@@ -4873,6 +4897,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lake.Config.Kinds.0.Lake.facetKindForNamespace" = crate::config::kinds::facet_kind_for_namespace {
         fn l___private_Lake_Config_Kinds_0__Lake_facetKindForNamespace(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
         boxed l___private_Lake_Config_Kinds_0__Lake_facetKindForNamespace___boxed;
@@ -5095,6 +5120,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.LeanExe.fileName" = crate::config::lean_exe::file_name {
         fn l_Lake_LeanExe_fileName(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
     }
@@ -5179,6 +5205,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.LeanLib.libName" = crate::config::lean_lib::lib_name {
         fn l_Lake_LeanLib_libName(x0: lean_obj::Obj) -> lean_obj::LString;
     }
@@ -5720,6 +5747,7 @@ lean_obj::export! {
     aliases [l_Lake_instQueryJsonUnit, l_Lake_instQueryTextUnit, l_Lake_instToTextJson];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.nullFormat" = crate::config::out_format::null_format {
         fn l_Lake_nullFormat(x0: _ O, x1: u8, x2: &lean_obj::Obj) -> lean_obj::LString;
         boxed l_Lake_nullFormat___boxed;
@@ -6233,6 +6261,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Package.findTargetConfig?" = crate::config::config_target::find_target_config_q {
         fn l_Lake_Package_findTargetConfig_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
         boxed l_Lake_Package_findTargetConfig_x3f___boxed;
@@ -6265,6 +6294,7 @@ lean_obj::export! {
     aliases [l_Lake_OpaqueWorkspace_instCoeGet, l_Lake_OpaqueWorkspace_instCoeMk];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Workspace.root" = crate::config::workspace::root {
         fn l_Lake_Workspace_root(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_Workspace_root___boxed;
@@ -6519,6 +6549,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.LoadConfig.lakeDir" = crate::load::config::lake_dir {
         fn l_Lake_LoadConfig_lakeDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
     }
@@ -6543,6 +6574,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.loadLeanConfig" = crate::load::lean::load_lean_config {
         fn l_Lake_loadLeanConfig(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_loadLeanConfig___boxed;
@@ -6595,6 +6627,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.LakefileConfig.loadFromEnv" = crate::load::lean::eval::load_from_env {
         fn l_Lake_LakefileConfig_loadFromEnv(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::data::options::Options, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
         boxed l_Lake_LakefileConfig_loadFromEnv___boxed;
@@ -6777,6 +6810,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.mkPackage" = crate::load::package::mk_package {
         fn l_Lake_mkPackage(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Nat) -> lean_obj::Obj;
         boxed l_Lake_mkPackage___boxed;
@@ -6856,6 +6890,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.loadWorkspaceRoot" = crate::load::workspace::load_workspace_root {
         fn l_Lake_loadWorkspaceRoot(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_loadWorkspaceRoot___boxed;
@@ -6971,6 +7006,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Toml.RBDict.empty" = crate::toml::dict::empty {
         fn l_Lake_Toml_RBDict_empty(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_Toml_RBDict_empty___boxed;
@@ -7175,6 +7211,7 @@ lean_obj::export! {
     aliases [l_Lake_Toml_Value_instDecodeTomlBool, l_Lake_Toml_Value_instDecodeTomlDateTime, l_Lake_Toml_Value_instDecodeTomlFilePath, l_Lake_Toml_Value_instDecodeTomlFloat, l_Lake_Toml_Value_instDecodeTomlInt, l_Lake_Toml_Value_instDecodeTomlName, l_Lake_Toml_Value_instDecodeTomlNat, l_Lake_Toml_Value_instDecodeTomlString];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Toml.logDecodeErrorAt" = crate::toml::decode::log_decode_error_at {
         fn l_Lake_Toml_logDecodeErrorAt(x0: lean_types::init::prelude::Syntax, x1: lean_obj::LString, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
     }
@@ -7329,6 +7366,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabLit" = crate::toml::elab_value::elab_lit {
         fn l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabLit(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::TSyntax, x2: &lean_obj::LString, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LString via lean_types::monad::CoreM<'_>;
         boxed l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabLit___boxed;
@@ -7779,6 +7817,7 @@ lean_obj::export! {
     aliases [l_Lake_Toml_instAndThenParserFn__lake];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Toml.isBinDigit" = crate::toml::parser_util::is_bin_digit {
         fn l_Lake_Toml_isBinDigit(x0: char) -> bool;
         boxed l_Lake_Toml_isBinDigit___boxed;
@@ -7989,6 +8028,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.toUpperCamelCaseString" = crate::util::casing::to_upper_camel_case_string {
         fn l_Lake_toUpperCamelCaseString(x0: lean_obj::LString) -> lean_obj::LString;
     }
@@ -8025,6 +8065,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.formatCycle" = crate::util::cycle::format_cycle {
         fn l_Lake_formatCycle(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::LString;
         red_arg l_Lake_formatCycle___redArg(x1, x2);
@@ -8097,6 +8138,7 @@ lean_obj::export! {
     aliases [l_Lake_instMonadErrorEIOString, l_Lake_instMonadErrorExceptString, l_Lake_instMonadErrorIO];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.instMonadErrorOfMonadLift" = crate::util::error::inst_monad_error_of_monad_lift {
         fn l_Lake_instMonadErrorOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -8118,6 +8160,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.exitIfErrorCode" = crate::util::exit::exit_if_error_code {
         fn l_Lake_exitIfErrorCode(x0: _ O, x1: lean_types::init::prelude::Pure<lean_obj::Obj>, x2: lean_obj::Obj, x3: u32) -> lean_obj::Obj;
         boxed l_Lake_exitIfErrorCode___boxed;
@@ -8142,6 +8185,7 @@ lean_obj::export! {
     aliases [l_Lake_instDivFilePath__lake, l_Lake_instHDivFilePathString__lake, l_Lake_instToJsonFilePath__lake];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.relPathFrom" = crate::util::file_path::rel_path_from_port {
         fn l_Lake_relPathFrom(x0: &lean_types::init::system::file_path::FilePath, x1: lean_types::init::system::file_path::FilePath) -> lean_types::init::system::file_path::FilePath;
         boxed l_Lake_relPathFrom___boxed;
@@ -8177,6 +8221,7 @@ lean_obj::export! {
     aliases [l_Lake_GitRepo_instCoeFilePath, l_Lake_GitRepo_instToString];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Git.filterUrl?" = crate::util::git::filter_url_q {
         fn l_Lake_Git_filterUrl_x3f(x0: lean_obj::LString) -> lean_types::Option<lean_obj::LString>;
     }
@@ -8359,6 +8404,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.createParentDirs" = crate::util::io::create_parent_dirs {
         fn l_Lake_createParentDirs(x0: lean_types::init::system::file_path::FilePath, x1: void) -> eio ();
         boxed l_Lake_createParentDirs___boxed;
@@ -8471,6 +8517,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.busyAcquireLockFile" = crate::util::lock::busy_acquire_lock_file {
         fn l_Lake_busyAcquireLockFile(x0: lean_types::init::system::file_path::FilePath, x1: void) -> eio ();
         boxed l_Lake_busyAcquireLockFile___boxed;
@@ -8887,6 +8934,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.mkMessageStringCore" = crate::util::message::mk_message_string_core {
         fn l_Lake_mkMessageStringCore(x0: u8 as lean_types::lean::message::MessageSeverity, x1: lean_obj::LString, x2: lean_obj::LString, x3: lean_obj::LString, x4: lean_types::lean::data::position::Position, x5: lean_types::Option<lean_types::lean::data::position::Position>, x6: bool) -> lean_obj::LString;
         boxed l_Lake_mkMessageStringCore___boxed;
@@ -8936,6 +8984,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Name.eraseHead" = crate::util::name::erase_head {
         fn l_Lake_Name_eraseHead(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
     }
@@ -9045,6 +9094,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.mkCmdLog" = crate::util::proc::mk_cmd_log {
         fn l_Lake_mkCmdLog(x0: lean_types::init::system::io::SpawnArgs) -> lean_obj::LString;
     }
@@ -9095,6 +9145,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     global l_Lake_Reservoir_lakeHeaders = crate::util::reservoir::lake_headers;
     port "Lake.ReservoirResp.fromJson?" = crate::util::reservoir::reservoir_resp_from_json_q {
         fn l_Lake_ReservoirResp_fromJson_x3f(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x2: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
@@ -9118,6 +9169,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.lpadAscii" = crate::util::string::lpad_ascii {
         fn l_Lake_lpadAscii(x0: &lean_obj::LString, x1: char, x2: &lean_obj::Nat) -> lean_obj::LString;
         boxed l_Lake_lpadAscii___boxed;
@@ -9173,6 +9225,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.hexEncodeByte" = crate::util::url::hex_encode_byte {
         fn l_Lake_hexEncodeByte(x0: u8) -> char;
         boxed l_Lake_hexEncodeByte___boxed;

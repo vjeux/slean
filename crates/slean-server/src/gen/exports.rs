@@ -32,6 +32,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.AsyncList.ofList" = crate::server::async_list::of_list {
         fn l_Lean_AsyncList_ofList(x0: _ O, x1: _ O, x2: lean_types::List<lean_obj::Obj>) -> lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>;
         red_arg l_Lean_AsyncList_ofList___redArg(x2);
@@ -92,6 +93,7 @@ lean_obj::export! {
     aliases [l_Lean_Server_instCoeCodeActionLazyCodeAction, l_Lean_Server_instFileSourceCodeAction, l_Lean_Server_instFromJsonCodeActionResolveData, l_Lean_Server_instInhabitedCodeActionProvider, l_Lean_Server_instToJsonCodeActionResolveData];
     globals [l_Lean_Server_codeActionProviderExt, l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_builtinCodeActionProviders];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_2573400817____hygCtx___hyg_2_ -> l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_builtinCodeActionProviders, init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_454587247____hygCtx___hyg_2_ -> l_Lean_Server_codeActionProviderExt, init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2_, init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_275661449____hygCtx___hyg_2_, init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_1161087171____hygCtx___hyg_2_] meta [];
     port "Lean.Server.CodeAction.getFileSource!" = crate::server::code_actions::basic::code_action_get_file_source_bang {
         fn l_Lean_Server_CodeAction_getFileSource_x21(x0: lean_types::lean::data::lsp::code_actions::CodeAction) -> lean_obj::LString;
     }
@@ -114,6 +116,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.filterDuplicateCompletionInfos" = crate::server::completion::completion_info_selection::filter_duplicate_completion_infos {
         fn l___private_Lean_Server_Completion_CompletionInfoSelection_0__Lean_Server_Completion_filterDuplicateCompletionInfos(x0: &lean_obj::LArray<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>) -> lean_obj::LArray<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
         boxed l___private_Lean_Server_Completion_CompletionInfoSelection_0__Lean_Server_Completion_filterDuplicateCompletionInfos___boxed;
@@ -148,6 +151,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressItemDataFast" = crate::server::completion::completion_item_compression::compress_item_data_fast {
         fn l___private_Lean_Server_Completion_CompletionItemCompression_0__Lean_Lsp_ResolvableCompletionList_compressItemDataFast(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::language_features::ResolvableCompletionItemData) -> lean_obj::LString;
     }
@@ -194,6 +198,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Server.Completion.CompletionResolution.0.Lean.Lsp.consumeImplicitPrefix" = crate::server::completion::completion_resolution::consume_implicit_prefix {
         fn l___private_Lean_Server_Completion_CompletionResolution_0__Lean_Lsp_consumeImplicitPrefix(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Server_Completion_CompletionResolution_0__Lean_Lsp_consumeImplicitPrefix___boxed;
@@ -228,6 +233,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Server_Completion_eligibleHeaderDeclsMutex];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Server_Completion_EligibleHeaderDecls_0__Lean_Server_Completion_initFn_00___x40_Lean_Server_Completion_EligibleHeaderDecls_1911833064____hygCtx___hyg_2_ -> l_Lean_Server_Completion_eligibleHeaderDeclsMutex] meta [];
     port "Lean.Server.Completion.getCompletionKindForDecl" = crate::server::completion::eligible_header_decls::get_completion_kind_for_decl {
         fn l_Lean_Server_Completion_getCompletionKindForDecl(x0: &lean_types::lean::declaration::ConstantInfo, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio u8 as lean_types::lean::data::lsp::language_features::CompletionItemKind via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Server_Completion_getCompletionKindForDecl___boxed;
@@ -269,6 +275,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie" = crate::server::completion::import_completion::available_imports_to_import_trie {
         fn l_Lean_Lsp_ImportCompletion_AvailableImports_toImportTrie(x0: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_obj::Obj;
         boxed l_Lean_Lsp_ImportCompletion_AvailableImports_toImportTrie___boxed;
@@ -310,6 +317,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instFileSourceCodeActionParams, l_Lean_Lsp_instFileSourceCompletionItem, l_Lean_Lsp_instFileSourceCompletionParams, l_Lean_Lsp_instFileSourceDeclarationParams, l_Lean_Lsp_instFileSourceDefinitionParams, l_Lean_Lsp_instFileSourceDidChangeTextDocumentParams, l_Lean_Lsp_instFileSourceDidCloseTextDocumentParams, l_Lean_Lsp_instFileSourceDidOpenTextDocumentParams, l_Lean_Lsp_instFileSourceDidSaveTextDocumentParams, l_Lean_Lsp_instFileSourceDocumentColorParams, l_Lean_Lsp_instFileSourceDocumentHighlightParams, l_Lean_Lsp_instFileSourceDocumentSymbolParams, l_Lean_Lsp_instFileSourceFoldingRangeParams, l_Lean_Lsp_instFileSourceHoverParams, l_Lean_Lsp_instFileSourceInlayHintParams, l_Lean_Lsp_instFileSourceLocation, l_Lean_Lsp_instFileSourcePlainGoalParams, l_Lean_Lsp_instFileSourcePlainTermGoalParams, l_Lean_Lsp_instFileSourceReferenceParams, l_Lean_Lsp_instFileSourceRpcCallParams, l_Lean_Lsp_instFileSourceRpcConnectParams, l_Lean_Lsp_instFileSourceRpcKeepAliveParams, l_Lean_Lsp_instFileSourceRpcReleaseParams, l_Lean_Lsp_instFileSourceSemanticTokensParams, l_Lean_Lsp_instFileSourceSemanticTokensRangeParams, l_Lean_Lsp_instFileSourceSignatureHelpParams, l_Lean_Lsp_instFileSourceTextDocumentEdit, l_Lean_Lsp_instFileSourceTextDocumentIdentifier, l_Lean_Lsp_instFileSourceTextDocumentItem, l_Lean_Lsp_instFileSourceTextDocumentPositionParams, l_Lean_Lsp_instFileSourceTypeDefinitionParams, l_Lean_Lsp_instFileSourceVersionedTextDocumentIdentifier, l_Lean_Lsp_instFileSourceWaitForDiagnosticsParams];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.CompletionItem.getFileSource!" = crate::server::file_source::completion_item_get_file_source_bang {
         fn l_Lean_Lsp_CompletionItem_getFileSource_x21(x0: lean_types::lean::data::lsp::language_features::CompletionItem) -> lean_obj::LString;
     }
@@ -337,6 +345,7 @@ lean_obj::export! {
     aliases [l_Lean_Server_FileWorker_instInhabitedOutputMessage, l_Lean_Server_FileWorker_instInhabitedOutputMessage_default, l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo, l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo_default, l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default, l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics];
     globals [l_Lean_Server_FileWorker_server_reportDelayMs, l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_importsLoadedRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_3591085687____hygCtx___hyg_4_ -> l_Lean_Server_FileWorker_server_reportDelayMs, init l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_1535841126____hygCtx___hyg_2_ -> l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_importsLoadedRef] meta [];
     port "Lean.Server.FileWorker.OutputMessage.ofLspResponse" = crate::server::file_worker::output_message_of_lsp_response {
         fn l_Lean_Server_FileWorker_OutputMessage_ofLspResponse(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::server::requests::SerializedLspResponse) -> lean_types::lean::server::file_worker::OutputMessage;
     }
@@ -561,6 +570,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.addCommentAt" = crate::server::file_worker::example_hover::hover_add_comment_at {
         fn l___private_Lean_Server_FileWorker_ExampleHover_0__Lean_Server_FileWorker_Hover_addCommentAt(x0: lean_obj::Nat, x1: lean_obj::LString) -> lean_obj::LString;
     }
@@ -591,6 +601,7 @@ lean_obj::export! {
     aliases [l_Lean_Server_FileWorker_InlayHintState_init, l_Lean_Server_FileWorker_instInhabitedInlayHintState, l_Lean_Server_FileWorker_instInhabitedInlayHintState_default, l_Lean_Server_FileWorker_instTypeNameInlayHintState];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Server_FileWorker_InlayHints_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_InlayHints_453813542____hygCtx___hyg_2_] meta [];
     port "Lean.Elab.InlayHintLinkLocation.toLspLocation" = crate::server::file_worker::inlay_hints::inlay_hint_link_location_to_lsp_location {
         fn l_Lean_Elab_InlayHintLinkLocation_toLspLocation(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::elab::info_tree::inlay_hints::InlayHintLinkLocation, x2: void) -> eio lean_types::Option<lean_types::lean::data::lsp::basic::Location>;
         boxed l_Lean_Elab_InlayHintLinkLocation_toLspLocation___boxed;
@@ -667,6 +678,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_RequestHandling_1490364749____hygCtx___hyg_2_] meta [];
     port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.isImport" = crate::server::file_worker::request_handling::handle_folding_range_is_import {
         fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_isImport(x0: lean_types::init::prelude::Syntax) -> bool;
         boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_isImport___boxed;
@@ -818,6 +830,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Server.FileWorker.runLakeSetupFile" = crate::server::file_worker::setup_file::run_lake_setup_file {
         fn l_Lean_Server_FileWorker_runLakeSetupFile(x0: &lean_types::lean::server::utils::DocumentMeta, x1: lean_types::init::system::file_path::FilePath, x2: lean_types::init::system::file_path::FilePath, x3: lean_types::lean::setup::ModuleHeader, x4: lean_obj::Obj, x5: void) -> eio lean_types::lean::server::file_worker::setup_file::LakeSetupFileOutput;
         boxed l_Lean_Server_FileWorker_runLakeSetupFile___boxed;
@@ -880,6 +893,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio" = crate::server::file_worker::signature_help::candidate_kind_prio {
         fn l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_prio(x0: u8 as lean_types::lean::server::file_worker::signature_help::CandidateKind) -> lean_obj::Nat;
         boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_prio___boxed;
@@ -1077,6 +1091,7 @@ lean_obj::export! {
     aliases [l_Lean_Server_instBEqGoToKind, l_Lean_Server_instFromJsonGoToKind, l_Lean_Server_instToJsonGoToKind];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Server.GoToKind.determineTargetExprs" = crate::server::go_to::go_to_kind_determine_target_exprs {
         fn l_Lean_Server_GoToKind_determineTargetExprs(x0: u8 as lean_types::lean::server::go_to::GoToKind, x1: lean_types::lean::elab::info_tree::types::TermInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Server_GoToKind_determineTargetExprs___boxed;
@@ -1200,6 +1215,7 @@ lean_obj::export! {
     aliases [l_Lean_Server_Logging_instInhabitedMessageMethod, l_Lean_Server_Logging_instInhabitedMessageMethod_default];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Server.Logging.0.Lean.Server.Logging.MessageMethod.all" = crate::server::logging::message_method_all {
         fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_MessageMethod_all(x0: lean_types::lean::server::logging::MessageMethod) -> lean_obj::LArray<lean_obj::LString>;
     }
@@ -1240,6 +1256,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_RefInfo_empty, l_Lean_Server_RefInfo_empty, l_Lean_Server_References_empty, l_Lean_Server_instEmptyCollectionDirectImports, l_Lean_Server_instFromJsonIlean, l_Lean_Server_instInhabitedModuleImport, l_Lean_Server_instInhabitedModuleImport_default, l_Lean_Server_instInhabitedReferences, l_Lean_Server_instInhabitedReferences_default, l_Lean_Server_instToJsonIlean];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Server.ImportInfo.ofImport" = crate::server::references::import_info_of_import {
         fn l_Lean_Server_ImportInfo_ofImport(x0: lean_types::lean::setup::Import) -> lean_types::lean::data::lsp::internal::ImportInfo;
     }
@@ -1512,6 +1529,7 @@ lean_obj::export! {
     aliases [l_Lean_Server_RequestError_fileChanged, l_Lean_Server_RequestError_requestCancelled, l_Lean_Server_RequestError_rpcNeedsReconnect, l_Lean_Server_instInhabitedRequestError, l_Lean_Server_instInhabitedRequestError_default, l_Lean_Server_instMonadLiftCancellableMRequestM, l_Lean_Server_instMonadLiftEIOExceptionRequestM, l_Lean_Server_instMonadLiftIORequestM];
     globals [l_Lean_Server_requestHandlers, l_Lean_Server_statefulRequestHandlers];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Server_Requests_0__Lean_Server_initFn_00___x40_Lean_Server_Requests_3846811639____hygCtx___hyg_2_ -> l_Lean_Server_requestHandlers, init l___private_Lean_Server_Requests_0__Lean_Server_initFn_00___x40_Lean_Server_Requests_2517033524____hygCtx___hyg_2_ -> l_Lean_Server_statefulRequestHandlers] meta [];
     port "Lean.Server.RequestError.methodNotFound" = crate::server::requests::request_error_method_not_found {
         fn l_Lean_Server_RequestError_methodNotFound(x0: &lean_obj::LString) -> lean_types::lean::server::requests::RequestError;
         boxed l_Lean_Server_RequestError_methodNotFound___boxed;
@@ -1862,6 +1880,7 @@ lean_obj::export! {
     aliases [l_Lean_Server_instInhabitedRpcProcedure, l_Lean_Server_instInhabitedRpcProcedure_default];
     globals [l_Lean_Server_userRpcProcedures, l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_builtinRpcProcedures];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_475519820____hygCtx___hyg_2_ -> l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_builtinRpcProcedures, init l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_2946836025____hygCtx___hyg_2_ -> l_Lean_Server_userRpcProcedures, init l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_1370296685____hygCtx___hyg_2_, init l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2_] meta [];
     port "Lean.Server.existsBuiltinRpcProcedure" = crate::server::rpc::request_handling::exists_builtin_rpc_procedure {
         fn l_Lean_Server_existsBuiltinRpcProcedure(x0: &lean_types::init::prelude::Name, x1: void) -> eio bool;
         boxed l_Lean_Server_existsBuiltinRpcProcedure___boxed;
@@ -2057,6 +2076,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Server.Snapshots.Snapshot.endPos" = crate::server::snapshots::snapshot_end_pos {
         fn l_Lean_Server_Snapshots_Snapshot_endPos(x0: &lean_types::lean::server::snapshots::Snapshot) -> lean_types::init::prelude::PosRaw;
         boxed l_Lean_Server_Snapshots_Snapshot_endPos___boxed;
@@ -2665,6 +2685,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_Widget_Diff_0__Lean_Widget_showTacticDiff];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Widget_Diff_0__Lean_Widget_initFn_00___x40_Lean_Widget_Diff_2925400476____hygCtx___hyg_4_ -> l___private_Lean_Widget_Diff_0__Lean_Widget_showTacticDiff] meta [];
     port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.toDiffTag" = crate::widget::diff::expr_diff_tag_to_diff_tag {
         fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toDiffTag(x0: bool, x1: u8 as lean_types::lean::widget::diff::ExprDiffTag) -> u8 as lean_types::lean::widget::interactive_code::DiffTag;
         boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toDiffTag___boxed;
@@ -2780,6 +2801,7 @@ lean_obj::export! {
     aliases [l_Lean_Widget_instFromJsonDiffTag, l_Lean_Widget_instRpcEncodableSubexprInfo, l_Lean_Widget_instToJsonDiffTag];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Widget.CodeWithInfos.pretty" = crate::widget::interactive_code::code_with_infos_pretty {
         fn l_Lean_Widget_CodeWithInfos_pretty(x0: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::LString;
     }
@@ -2998,6 +3020,7 @@ lean_obj::export! {
     aliases [l_Lean_Widget_TaggedText_instInhabitedTaggedState_default];
     globals [l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" box u32 32] meta [];
     port "Lean.Widget.TaggedText.appendText" = crate::widget::tagged_text::append_text {
         fn l_Lean_Widget_TaggedText_appendText(x0: _ O, x1: lean_obj::LString, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
         red_arg l_Lean_Widget_TaggedText_appendText___redArg(x1, x2);
