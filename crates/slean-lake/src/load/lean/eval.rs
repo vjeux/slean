@@ -22,10 +22,6 @@ use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
 
 lean_obj::import! {
-    /// `Lake.evalConstCheck` (its implementation, the private `unsafeEvalConstCheck`)
-    fn eval_const_check(env: Obj, opts: &Obj, ty: Obj, inst: Obj, name: Obj) -> Obj = "l___private_Lake_Load_Lean_Eval_0__Lake_unsafeEvalConstCheck";
-    /// `Lake.PackageDecl.loadFromEnv` (private)
-    fn package_decl_load_from_env(env: Obj, opts: &Obj) -> Obj = "l___private_Lake_Load_Lean_Eval_0__Lake_PackageDecl_loadFromEnv";
     /// `Lake.OrderedTagAttribute.getAllEntries`
     fn get_all_entries(attr: &Obj, env: Obj) -> Obj = "l_Lake_OrderedTagAttribute_getAllEntries";
     /// `Lake.ConfigDecl.config?`
@@ -131,17 +127,25 @@ pub fn load_from_env(
 
 fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
     let eval = |inst: &Obj, n: &Obj| {
-        except(eval_const_check(
-            env.clone(),
-            opts,
-            Obj::boxed(0),
-            inst.clone(),
-            n.clone(),
-        ))
+        except(
+            unsafe_eval_const_check(
+                lean_types::lean::environment::LeanEnvironment::from_obj(env.clone()),
+                lean_types::lean::data::options::Options::cast_ref(opts),
+                lean_types::init::dynamic::TypeName::from_obj(inst.clone()),
+                Name::from_obj(n.clone()),
+            )
+            .into_obj(),
+        )
     };
     // The package declaration.
-    let pkg_decl =
-        except(package_decl_load_from_env(env.clone(), opts)).map_err(|e| log.error(&e))?;
+    let pkg_decl = except(
+        package_decl_load_from_env(
+            lean_types::lean::environment::LeanEnvironment::from_obj(env.clone()),
+            lean_types::lean::data::options::Options::cast_ref(opts),
+        )
+        .into_obj(),
+    )
+    .map_err(|e| log.error(&e))?;
     let pretty = name_raw(field(&pkg_decl, 0));
     let key_name = field(&pkg_decl, 1).clone();
     // Targets, in tag order, the first of each name kept (`mkOrdTagMap`, an `RBArray`).
@@ -356,4 +360,78 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
         0,
     )
     .finish())
+}
+
+/// `Lake.unsafeEvalConstCheck env opts α const` (private; the implementation of
+/// `evalConstCheck`): the value of `const`, whose type must be the constant
+/// `TypeName.typeName α`.
+pub fn unsafe_eval_const_check(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    inst: lean_types::init::dynamic::TypeName<Obj>,
+    name: Name,
+) -> lean_types::init::prelude::Except<LString, Obj> {
+    use lean_types::init::prelude::ExceptApi;
+    use lean_types::lean::expr::ExprView;
+    let ty_name = Name::cast_ref(inst.as_obj()).clone();
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        let n = name_to_string(name, 1);
+        return lean_types::init::prelude::Except::error(LString::new(&format!(
+            "unknown constant '{}'",
+            n.as_str()
+        )));
+    };
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    match ty.view() {
+        ExprView::Const { decl_name, .. } if name_beq(decl_name, &ty_name) != 0 => {
+            lean_calls::lean::environment::eval_const::<Obj>(&env, opts, &name, true)
+        }
+        _ => throw_unexpected_type(inst, name),
+    }
+}
+
+/// `Lake.unsafeEvalConstCheck.throwUnexpectedType` (private): "unexpected type at …".
+pub fn throw_unexpected_type(
+    inst: lean_types::init::dynamic::TypeName<Obj>,
+    name: Name,
+) -> lean_types::init::prelude::Except<LString, Obj> {
+    use lean_types::init::prelude::ExceptApi;
+    let ty_name = Name::cast_ref(inst.as_obj()).clone();
+    let msg = format!(
+        "unexpected type at '{}', `{}` expected",
+        name_to_string(name, 1).as_str(),
+        name_to_string(ty_name, 1).as_str()
+    );
+    lean_types::init::prelude::Except::error(LString::new(&msg))
+}
+
+/// `Lake.PackageDecl.loadFromEnv env opts` (private): the value of the one declaration tagged
+/// `package`.
+pub fn package_decl_load_from_env(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+) -> lean_types::init::prelude::Except<LString, Obj> {
+    use lean_types::init::prelude::ExceptApi;
+    let entries = get_all_entries(PACKAGE_ATTR.get(), env.clone().into_obj());
+    let entries = LArray::<Name>::from_obj(entries);
+    match entries.len() {
+        0 => lean_types::init::prelude::Except::error(LString::new(
+            "configuration file is missing a `package` declaration",
+        )),
+        1 => {
+            // `TypeName PackageDecl`: the name `Lake.PackageDecl`.
+            let ty = lean_types::init::dynamic::TypeName::from_obj(
+                crate::dsl::quote::name("Lake.PackageDecl").into_obj(),
+            );
+            let decl = entries.iter().next().expect("one entry").clone();
+            unsafe_eval_const_check(env, opts, ty, decl)
+        }
+        _ => lean_types::init::prelude::Except::error(LString::new(
+            "configuration file has multiple `package` declarations",
+        )),
+    }
 }

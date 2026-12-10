@@ -1,5 +1,6 @@
 //! `Lake.Util.*`.
 
+pub mod binder;
 pub mod casing;
 pub mod cycle;
 pub mod date;

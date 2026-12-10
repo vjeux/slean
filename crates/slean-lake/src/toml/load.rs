@@ -1,0 +1,292 @@
+//! Port of Lake's `Lake.Toml.Load` (`src/lake/Lake/Toml/Load.lean`): `loadToml`, which parses a
+//! TOML document with Lake's TOML grammar and elaborates it (`elabToml`) into a table, in a
+//! `CoreM` context made from the input alone. Lake code is not under a heartbeat budget.
+//!
+//! The context is the default one `{fileName, fileMap}` denotes, and the state `{env}`'s, as the
+//! compiled closed constants build them (`cargo xtask abi-gen --ir-resolve Lake.Toml.Load
+//! loadToml`): empty options, no namespace or open declarations, the frontend's first macro scope,
+//! the inherited trace options, and the kernel's diagnostics switched to the (empty) options' as
+//! `CoreM.run` does.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::lean::message::MessageLog;
+use lean_types::lean::parser::types::{InputContext, ParserModuleContext, ParserModuleContextApi};
+use lean_types::{List, ListApi};
+
+lean_obj::import! {
+    /// `Lake.Toml.elabToml` (`CoreM Table`)
+    fn elab_toml(stx: Syntax, ctx: &Obj, sref: &Obj) -> Obj = "l_Lake_Toml_elabToml";
+    /// `ST.Prim.mkRef`
+    fn mk_ref(a: Obj) -> Obj = "lean_st_mk_ref";
+    /// `ST.Prim.Ref.get`
+    fn ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
+    /// `ST.Prim.Ref.set` (as a swap, dropping the old value)
+    fn ref_swap(r: &Obj, a: Obj) -> Obj = "lean_st_ref_swap";
+    /// `Lake.mkParserErrorMessage`
+    fn mk_parser_error_message(ictx: &Obj, s: &Obj, e: Obj) -> Obj = "l_Lake_mkParserErrorMessage";
+    /// `Lake.mkExceptionMessage`
+    fn mk_exception_message(ictx: &Obj, e: Obj) -> Obj = "l_Lake_mkExceptionMessage";
+    /// `Lake.mkMessageNoPos`
+    fn mk_message_no_pos(ictx: &Obj, msg: Obj, severity: u8) -> Obj = "l_Lake_mkMessageNoPos";
+}
+
+lean_obj::global! {
+    pub static TOML: Obj = "l_Lake_Toml_toml";
+}
+
+fn field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a structure").field(i)
+}
+
+/// `MessageLog.empty.add msg`.
+fn single(msg: Obj) -> MessageLog {
+    lean_calls::lean::message::add(
+        lean_types::lean::message::BaseMessage::from_obj(msg),
+        lean_calls::lean::message::EMPTY.get().clone(),
+    )
+}
+
+/// An empty `PersistentHashMap` (its root, an empty entries node).
+fn phash_map_empty() -> Obj {
+    let entries = lean_calls::lean::data::persistent_hash_map::mk_empty_entries_array::<Obj, Obj>();
+    Obj::new_ctor(0, [entries.into_obj()], 0).finish()
+}
+
+/// An empty `PersistentArray`.
+fn parray_empty() -> Obj {
+    lean_calls::lean::data::persistent_array::empty::<Obj>().into_obj()
+}
+
+/// `{env}`: the `Core.State` of an environment, every other field its default.
+fn core_state(env: Obj) -> Obj {
+    let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        .get()
+        .clone()
+        .add(&Nat::from_u64(1));
+    // `{ namePrefix := `_uniq, idx := 1 }`
+    let ngen = Obj::new_ctor(
+        0,
+        [
+            Name::str(Name::anonymous(), LString::new("_uniq")).into_obj(),
+            Nat::from_u64(1).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    // `{ namePrefix := .anonymous, idx := 1, parentPrefixes := [] }`
+    let aux_ngen = Obj::new_ctor(
+        0,
+        [
+            Name::anonymous().into_obj(),
+            Nat::from_u64(1).into_obj(),
+            List::<Obj>::nil().into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    // `{ traces := {}, tid := 0 }`
+    let trace_state = Obj::new_ctor(0, [parray_empty(), Nat::from_u64(0).into_obj()], 0).finish();
+    // `{ instLevelType := {}, instLevelValue := {} }`
+    let cache = Obj::new_ctor(0, [phash_map_empty(), phash_map_empty()], 0).finish();
+    let options = lean_calls::lean::data::options::EMPTY
+        .get()
+        .clone()
+        .into_obj();
+    let nat0 = || Nat::from_u64(0).into_obj();
+    // `{ options := #[], base := {}, extGens := #[], … := 0 }`
+    let recorded_deps = Obj::new_ctor(
+        0,
+        [
+            LArray::<Obj>::new().into_obj(),
+            options,
+            LArray::<Obj>::new().into_obj(),
+            nat0(),
+            nat0(),
+            nat0(),
+        ],
+        0,
+    )
+    .finish();
+    let messages = lean_calls::lean::message::EMPTY.get().clone().into_obj();
+    // `{ enabled := true, assignment := {}, lazyAssignment := {}, trees := {} }`
+    let info_state = Obj::new_ctor(0, [phash_map_empty(), phash_map_empty(), parray_empty()], 1)
+        .u8(0, 1)
+        .finish();
+    Obj::new_ctor(
+        0,
+        [
+            env,
+            next_macro_scope.into_obj(),
+            ngen,
+            aux_ngen,
+            trace_state,
+            cache,
+            recorded_deps,
+            messages,
+            info_state,
+            LArray::<Obj>::new().into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
+fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+    let options = lean_calls::lean::data::options::EMPTY.get().clone();
+    // `maxRecDepth.get {}`: the option's default value.
+    let max_rec_depth = field(
+        lean_calls::lean::util::rec_depth::MAX_REC_DEPTH
+            .get()
+            .as_obj(),
+        1,
+    )
+    .clone();
+    let max_heartbeats = lean_calls::lean::core_m::get_max_heartbeats(&options);
+    let flags = lean_calls::lean::core_m::of_options(&options);
+    let inherited = ref_get(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let cold = Obj::new_ctor(
+        0,
+        [
+            file_name,
+            file_map,
+            options.into_obj(),
+            max_rec_depth,
+            Name::anonymous().into_obj(),
+            List::<Obj>::nil().into_obj(),
+            Nat::from_u64(0).into_obj(),
+            max_heartbeats.into_obj(),
+            Name::anonymous().into_obj(),
+            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                .get()
+                .clone()
+                .into_obj(),
+            Obj::boxed(0),
+            inherited,
+        ],
+        0,
+    )
+    .finish();
+    // `currRecDepth := 0`, `ref := .missing`, the option flags, no suppressed errors or recording.
+    Obj::new_ctor(
+        0,
+        [
+            cold,
+            Nat::from_u64(0).into_obj(),
+            quote_missing().into_obj(),
+        ],
+        4,
+    )
+    .u16(0, flags)
+    .u8(2, 0)
+    .u8(3, 0)
+    .finish()
+}
+
+/// `Lake.Toml.loadToml ictx`: the TOML table of the input, or the messages of its parse or
+/// elaboration errors.
+pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
+    let ictx_obj = ictx.as_obj().clone();
+    let env = match lean_calls::lean::environment::mk_empty_environment(0) {
+        Ok(env) => env,
+        Err(e) => {
+            // `m!"failed to initialize TOML environment: {e}"`
+            let head = lean_calls::lean::message::string_to_message_data(LString::new(
+                "failed to initialize TOML environment: ",
+            ));
+            let text = lean_calls::init::system::io_error::to_string(e);
+            let body = lean_calls::lean::message::of_format(
+                lean_types::init::data::format::basic::Format::from_obj(
+                    Obj::new_ctor(3, [text.into_obj()], 0).finish(),
+                ),
+            );
+            let msg = Obj::new_ctor(7, [head.into_obj(), body.into_obj()], 0).finish();
+            return Err(single(mk_message_no_pos(&ictx_obj, msg, 2)));
+        }
+    };
+    let pmctx = ParserModuleContext::mk(
+        env.clone(),
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+        Name::anonymous(),
+        List::nil(),
+    );
+    let p = field(TOML.get(), 1).clone();
+    let input = LString::cast_ref(field(&ictx_obj, 0)).clone();
+    let s0 = lean_calls::lean::parser::extension::mk_parser_state(&input);
+    let s = lean_calls::lean::parser::types::run(
+        p,
+        ictx.clone(),
+        pmctx,
+        lean_calls::lean::data::trie::empty::<LString>(),
+        s0,
+    );
+    let s_obj = s.as_obj().clone();
+    if let Some(err) = field(&s_obj, 4).ctor().filter(|c| c.tag() == 1) {
+        return Err(single(mk_parser_error_message(
+            &ictx_obj,
+            &s_obj,
+            err.field(0).clone(),
+        )));
+    }
+    let pos = lean_types::init::prelude::PosRaw::cast_ref(field(&s_obj, 2));
+    if !lean_calls::lean::parser::types::at_end(&ictx, pos) {
+        // `{ expected := ["end of input"] }`
+        let e = Obj::new_ctor(
+            0,
+            [
+                quote_missing().into_obj(),
+                LString::new("").into_obj(),
+                List::from_vec(vec![LString::new("end of input")]).into_obj(),
+            ],
+            0,
+        )
+        .finish();
+        return Err(single(mk_parser_error_message(&ictx_obj, &s_obj, e)));
+    }
+    let stx = lean_calls::lean::parser::types::back(
+        lean_types::lean::parser::types::SyntaxStack::cast_ref(field(&s_obj, 0)),
+    );
+    let sref = mk_ref(core_state(env.into_obj()));
+    // `CoreM.run`: the kernel's diagnostics follow the options' `diagnostics`.
+    let diag = lean_calls::lean::core_m::of_options(lean_calls::lean::data::options::EMPTY.get())
+        & 512
+        != 0;
+    let st = ref_get(&sref);
+    let st_env = lean_types::lean::environment::LeanEnvironment::cast_ref(field(&st, 0)).clone();
+    if lean_calls::lean::environment::kernel_is_diagnostics_enabled(&st_env) != diag {
+        let env = lean_calls::lean::environment::kernel_enable_diag(st_env, diag);
+        let mut c = st.clone();
+        let mut cc = c.make_mut().expect("a Core.State");
+        cc.set(0, env.into_obj());
+        // The cache is reset with the diagnostics setting.
+        cc.set(
+            5,
+            Obj::new_ctor(0, [phash_map_empty(), phash_map_empty()], 0).finish(),
+        );
+        ref_swap(&sref, c);
+    }
+    drop(st);
+    let ctx = core_context(field(&ictx_obj, 1).clone(), field(&ictx_obj, 2).clone());
+    let r = elab_toml(stx, &ctx, &sref);
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(t) => {
+            let st = ref_get(&sref);
+            let messages = MessageLog::cast_ref(field(&st, 7)).clone();
+            if lean_calls::lean::message::has_errors(&messages) {
+                Err(messages)
+            } else {
+                Ok(t)
+            }
+        }
+        Err(e) => Err(single(mk_exception_message(&ictx_obj, e))),
+    }
+}
+
+/// `Syntax.missing`.
+fn quote_missing() -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    Syntax::missing()
+}

@@ -567,3 +567,55 @@ fn validate_trace(
     }
     elab_with(log, lake_opts)
 }
+
+/// `Lake.processHeader header opts inputCtx` (private, `StateT MessageLog IO Environment`): see
+/// [`process_header`].
+pub fn process_header_port(
+    header: lean_types::init::prelude::TSyntax,
+    opts: lean_types::lean::data::options::Options,
+    input_ctx: lean_types::lean::parser::types::InputContext,
+    messages: lean_types::lean::message::MessageLog,
+) -> Result<Obj, IoError> {
+    let (env, messages) = process_header(
+        header.into_obj(),
+        opts.into_obj(),
+        input_ctx.as_obj(),
+        messages.into_obj(),
+    )?;
+    Ok(Obj::new_ctor(0, [env, messages], 0).finish())
+}
+
+/// `Lake.elabConfigFile pkgIdx pkgName pkgDir lakeOpts leanOpts configFile` (private, `LogIO`):
+/// see [`elab_config_file`].
+#[allow(clippy::too_many_arguments)]
+pub fn elab_config_file_port(
+    pkg_idx: Nat,
+    pkg_name: lean_types::init::prelude::Name,
+    pkg_dir: FilePath,
+    lake_opts: Obj,
+    lean_opts: lean_types::lean::data::options::Options,
+    config_file: FilePath,
+    log: Obj,
+) -> Obj {
+    let mut log = Log::of(log);
+    let r = elab_config_file(
+        &mut log,
+        pkg_idx.into_obj(),
+        pkg_name.into_obj(),
+        pkg_dir.into_obj(),
+        lake_opts,
+        lean_opts.into_obj(),
+        &config_file,
+    );
+    log.finish(r)
+}
+
+/// `Lake.importConfigFileCore olean leanOpts` (private, `IO Environment`): see
+/// [`import_config_file_core`].
+pub fn import_config_file_core_port(
+    olean: &FilePath,
+    lean_opts: lean_types::lean::data::options::Options,
+) -> Result<lean_types::lean::environment::LeanEnvironment, IoError> {
+    import_config_file_core(olean, lean_opts.into_obj())
+        .map(lean_types::lean::environment::LeanEnvironment::from_obj)
+}
