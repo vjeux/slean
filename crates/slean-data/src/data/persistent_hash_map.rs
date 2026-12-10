@@ -646,3 +646,89 @@ pub fn foldl_new_entries_unsafe(
     };
     cx.go(new.as_obj(), old.as_obj(), init)
 }
+
+/// `mapMAux (m := Id) (pure ∘ f) n` (src/Lean/Data/PersistentHashMap.lean): the node with every
+/// value mapped, its shape kept (collision keys, entry keys, `null`s and child nodes in place).
+fn map_node(n: &Obj, f: &Closure) -> Obj {
+    let c = n.ctor().expect("a node");
+    if c.tag() == 1 {
+        // `collision keys vals _`: the proof is erased
+        let vs: Vec<Obj> = LArray::<Obj>::cast_ref(c.field(1))
+            .iter()
+            .map(|v| f.apply1(v.clone()))
+            .collect();
+        return Obj::new_ctor(1, [c.field(0).clone(), LArray::from_vec(vs).into_obj()], 0).finish();
+    }
+    let es: Vec<Obj> = LArray::<Obj>::cast_ref(c.field(0))
+        .iter()
+        .map(|e| {
+            if e.unbox() == Some(2) {
+                // `Entry.null`
+                return e.clone();
+            }
+            let ec = e.ctor().expect("an entry");
+            if ec.tag() == 0 {
+                let v = f.apply1(ec.field(1).clone());
+                Obj::new_ctor(0, [ec.field(0).clone(), v], 0).finish()
+            } else {
+                Obj::new_ctor(1, [map_node(ec.field(0), f)], 0).finish()
+            }
+        })
+        .collect();
+    Obj::new_ctor(0, [LArray::from_vec(es).into_obj()], 0).finish()
+}
+
+/// `PersistentHashMap.map pm f`: `Id.run <| pm.mapM (pure <| f ·)` (the root is the map itself,
+/// a one-field structure).
+pub fn map(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, pm: PMap, f: Obj) -> PMap {
+    PMap::from_obj(map_node(pm.as_obj(), Closure::cast_ref(&f)))
+}
+
+/// The entries of a node in `foldl`'s order, as `(key, value)` pairs.
+fn collect_pairs(n: &Obj, out: &mut Vec<Obj>) {
+    for item in items(n) {
+        match item {
+            Item::Pair(k, v) => out.push(lean_types::Prod::<Obj, Obj>::new(k, v).into_obj()),
+            Item::Node(c) => collect_pairs(&c, out),
+        }
+    }
+}
+
+/// `forIn map init f` from pair `i` (`ForInStep.done s` is constructor 0, `.yield s` 1): the
+/// continuation's Lean values are its captures (spec 003 FR13).
+fn for_in_from(d: &Dict, items: LArray<Obj>, i: usize, acc: Obj, f: Obj) -> Obj {
+    let Some(kv) = items.get(i).cloned() else {
+        return d.pure(acc);
+    };
+    let r = Closure::cast_ref(&f).apply2(kv, acc);
+    d.bind_with(r, vec![d.inst(), items.into_obj(), f], move |c, step| {
+        let s = step.ctor().expect("ForInStep");
+        let d = Dict::of(&c[0]);
+        if s.tag() == 0 {
+            d.pure(s.field(0).clone())
+        } else {
+            for_in_from(
+                &d,
+                LArray::from_obj(c[1].clone()),
+                i + 1,
+                s.field(0).clone(),
+                c[2].clone(),
+            )
+        }
+    })
+}
+
+/// `PersistentHashMap.forIn map init f`: `foldlM` in `ExceptT σ m`, stopping at the first
+/// `.done s` with `s`.
+pub fn for_in(
+    _beq: &BEq<Obj>,
+    _hash: &Hashable<Obj>,
+    inst: Monad<Obj>,
+    map: &PMap,
+    init: Obj,
+    f: Obj,
+) -> Obj {
+    let mut pairs = Vec::new();
+    collect_pairs(map.as_obj(), &mut pairs);
+    for_in_from(&Dict::new(&inst), LArray::from_vec(pairs), 0, init, f)
+}
