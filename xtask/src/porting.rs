@@ -620,14 +620,14 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Structure", "elab-do"),
     ("Lean.MonadEnv", "elab-do"),
     ("Lean.Log", "elab-do"),
-    ("Lean.Message", "elab-do"),
+    ("Lean.Message", "meta-match"),
     ("Lean.ResolveName", "elab-do"),
     ("Lean.Syntax", "elab-do"),
     ("Lean.MetavarContext", "elab-do"),
-    ("Lean.Data.Options", "elab-do"),
-    ("Lean.Data.Position", "elab-do"),
-    ("Lean.Data.RArray", "elab-do"),
-    ("Lean.ToExpr", "elab-do"),
+    ("Lean.Data.Options", "meta-match"),
+    ("Lean.Data.Position", "meta-match"),
+    ("Lean.Data.RArray", "meta-match"),
+    ("Lean.ToExpr", "meta-match"),
     ("Lean.Data.Lsp", "server"),
     ("Lean.Data.JsonRpc", "server"),
     ("Lean.Expr", "runtime"),
@@ -647,6 +647,17 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Compiler.LCNF.Probing", "build"),
     ("Lean.Compiler.LCNF.Passes", "build"),
     ("LeanIR", "build"),
+    // 08:00 (the coordinator): tactics hands Split, SplitIf and SolveByElim to tactic-meta;
+    // elab-do hands ToExpr, Html.Syntax/Elab, Message, Position, RArray, NameMap.Basic and
+    // Options to meta-match (above); kernel perf hands PreDefinition to elab-decl.
+    ("Lean.Meta.Tactic.Split", "tactic-meta"),
+    ("Lean.Meta.Tactic.SplitIf", "tactic-meta"),
+    ("Lean.Elab.Tactic.Split", "tactic-meta"),
+    ("Lean.Meta.Tactic.SolveByElim", "tactic-meta"),
+    ("Lean.Elab.Tactic.SolveByElim", "tactic-meta"),
+    ("Lean.Data.Html.Syntax", "meta-match"),
+    ("Lean.Data.Html.Elab", "meta-match"),
+    ("Lean.Data.NameMap.Basic", "meta-match"),
     ("Lean.Elab.BuiltinCommand", "docstring"),
     ("Lean.Elab.Declaration", "docstring"),
     ("Lean.Elab.DefView", "docstring"),
@@ -672,7 +683,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.Notation", "runtime"),
     ("Lean.Elab.ConfigEval", "runtime"),
     // The coordinator's 11:07 split (Dec 10): PreDefinition is kernel perf's.
-    ("Lean.Elab.PreDefinition", "kernel perf"),
+    ("Lean.Elab.PreDefinition", "elab-decl"),
     // Moved Dec 9 20:15 (the coordinator, Dec 10): completion, code actions and widgets to
     // elaborator core; the server test harness to meta-match.
     ("Lean.Server.Completion", "elaborator core"),
