@@ -758,3 +758,69 @@ pub fn entry_validate_homo_theorem(
 ) -> Res<()> {
     validate_homo_theorem(m, &decl_name)
 }
+
+/// `checkEqInjection? declName` (private, `Homo.lean`): for an `=`-injection rule (left-hand side
+/// `Eq τ _ _`), the head constant of its source type `τ` (else the not-headed-by-a-constant error).
+pub fn check_eq_injection_q(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: &Name,
+) -> Res<Option<Name>> {
+    use slean_core::rt::trace::TraceM;
+    use slean_meta::basic::MetaOps;
+    use slean_meta::expr_match::safe::app_args;
+    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
+        let msg =
+            m.add_message_context(slean_core::m!("Unknown constant `", decl_name.clone(), "`"))?;
+        return Err(lean_types::lean::exception::Exception::error(r, msg));
+    };
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let dn = decl_name.clone();
+    m.forall_telescope(ty, false, move |m, _, concl| {
+        let lhs = if let Some(a) = app_args(&concl, VH_EQ.get(), 3) {
+            a[1].clone()
+        } else if let Some(a) = app_args(&concl, VH_IFF.get(), 2) {
+            a[0].clone()
+        } else {
+            concl.clone()
+        };
+        let Some(a) = app_args(&lhs, VH_EQ.get(), 3) else {
+            return Ok(None);
+        };
+        let tau = a[0].clone();
+        let mut f = &tau;
+        while let lean_types::lean::expr::ExprView::App { r#fn, .. } = f.view() {
+            f = r#fn;
+        }
+        match f.view() {
+            lean_types::lean::expr::ExprView::Const { decl_name, .. } => Ok(Some(decl_name.clone())),
+            _ => {
+                let msg = slean_core::m!(
+                    "invalid `[grind hom]` theorem, the source type of the `=`-injection rule `",
+                    lean_calls::lean::message::of_const_name(dn.clone(), false),
+                    "` is not headed by a constant",
+                    slean_core::rt::message::indent_expr(&tau),
+                    "\nhomomorphism rules translate concrete types; generic injections cannot be tracked by the E-graph"
+                );
+                let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
+                let msg = m.add_message_context(msg)?;
+                Err(lean_types::lean::exception::Exception::error(r, msg))
+            }
+        }
+    })
+}
+
+/// `checkEqInjection?`'s C entry signature.
+pub fn entry_check_eq_injection_q(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+) -> Res<lean_types::Option<Name>> {
+    Ok(lean_types::Option::from_option(check_eq_injection_q(
+        m, &decl_name,
+    )?))
+}
