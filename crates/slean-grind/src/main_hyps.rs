@@ -168,3 +168,61 @@ pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOp
     }
     Ok(LOption::none())
 }
+
+/// `initENodeCore e interpreted ctor` (private): a builtin term's E-node (generation 0, no
+/// function congruence), its head constant recorded among the indices found.
+pub fn init_enode_core(g: &mut GoalM<'_>, e: Expr, interpreted: bool, ctor: bool) -> Res<()> {
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::head_index::{HeadIndex, HeadIndexApi};
+    if let ExprView::Const { decl_name, .. } = e.view() {
+        let k = HeadIndex::r#const(decl_name.clone());
+        crate::internalize::update_indices_found(g, k)?;
+    }
+    crate::goal_types::mk_enode_core(g, e, interpreted, ctor, Nat::small(0), false)
+}
+
+/// `mkCleanState mvarId` (private): the user names of the goal's local context, when names are
+/// cleaned up (`Config.clean`).
+pub fn mk_clean_state(
+    m: &mut GrindM<'_>,
+    mvar_id: &lean_types::lean::expr::MVarId,
+) -> Res<lean_types::lean::meta::tactic::grind::types::CleanState> {
+    use lean_containers::phash_map::PersistentHashMapExt;
+    use lean_containers::phash_set::PersistentHashSetExt;
+    use lean_types::init::grind::config::ConfigApi;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+    use lean_types::lean::meta::tactic::grind::types::{CleanState, CleanStateApi};
+    let ctx = grind_meta(m).with_mvar_context(mvar_id, |mm| Ok(mm.ctx().clone()))?;
+    let empty_next =
+        || PersistentHashMap::<lean_types::init::prelude::Name, Nat>::empty().into_obj();
+    if !crate::grind_m::get_config(m)?.clean() {
+        let used = PersistentHashSet::<lean_types::init::prelude::Name>::empty();
+        return Ok(CleanState::mk(used.into_obj(), empty_next()));
+    }
+    use lean_types::lean::meta::basic::ContextApi;
+    let decls: PersistentArray<LOption<LocalDecl>> = {
+        use lean_types::lean::local_context::LocalContextApi;
+        ctx.lctx().decls().clone()
+    };
+    let mut used = PersistentHashSet::<lean_types::init::prelude::Name>::empty();
+    for i in 0..PersistentArrayExt::size(&decls) {
+        if let Some(d) = decls.get(i).and_then(|o| o.get().cloned()) {
+            used = used.insert(lean_calls::lean::local_context::user_name(&d));
+        }
+    }
+    Ok(CleanState::mk(used.into_obj(), empty_next()))
+}
+
+/// `initENodeCore`'s C entry signature.
+pub fn entry_init_enode_core(g: &mut GoalM<'_>, e: Expr, interpreted: bool, ctor: bool) -> Res<()> {
+    init_enode_core(g, e, interpreted, ctor)
+}
+
+/// `mkCleanState`'s C entry signature.
+pub fn entry_mk_clean_state(
+    m: &mut GrindM<'_>,
+    mvar_id: lean_types::lean::expr::MVarId,
+) -> Res<lean_types::lean::meta::tactic::grind::types::CleanState> {
+    mk_clean_state(m, &mvar_id)
+}
