@@ -823,7 +823,7 @@ pub fn explain_failure(
 }
 
 /// `formatTable xss`.
-pub fn entry_format_table(xss: LArray<LArray<lean_obj::LString>>) -> lean_obj::LString {
+pub fn entry_format_table(xss: &LArray<LArray<lean_obj::LString>>) -> lean_obj::LString {
     let rows: Vec<Vec<String>> = xss
         .iter()
         .map(|r| r.iter().map(|s| s.as_str().to_string()).collect())
@@ -834,9 +834,9 @@ pub fn entry_format_table(xss: LArray<LArray<lean_obj::LString>>) -> lean_obj::L
 /// `RecCallWithContext.posString rcc`.
 pub fn entry_pos_string(
     m: &mut MetaM<'_>,
-    rcc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
+    rcc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
 ) -> Res<lean_obj::LString> {
-    Ok(lean_obj::LString::new(&pos_string(m, &rcc)?))
+    Ok(lean_obj::LString::new(&pos_string(m, rcc)?))
 }
 
 /// `explainNonMutualFailure measures rcs`.
@@ -853,9 +853,9 @@ pub fn entry_explain_non_mutual_failure(
 /// `explainMutualFailure declNames measuress rcs`.
 pub fn entry_explain_mutual_failure(
     m: &mut MetaM<'_>,
-    decl_names: LArray<Name>,
+    decl_names: &LArray<Name>,
     measuress: LArray<LArray<BasicMeasure>>,
-    rcs: LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache>,
+    rcs: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache>,
 ) -> Res<lean_types::init::data::format::basic::Format> {
     let d: Vec<Name> = decl_names.iter().cloned().collect();
     let ms: Vec<LArray<BasicMeasure>> = measuress.iter().cloned().collect();
@@ -866,7 +866,7 @@ pub fn entry_explain_mutual_failure(
 /// `explainFailure declNames measuress rcs`.
 pub fn entry_explain_failure(
     m: &mut MetaM<'_>,
-    decl_names: LArray<Name>,
+    decl_names: &LArray<Name>,
     measuress: LArray<LArray<BasicMeasure>>,
     rcs: LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache>,
 ) -> Res<lean_types::init::data::format::basic::Format> {
@@ -1020,10 +1020,10 @@ pub fn entry_pretty_entry(
 pub fn entry_rec_call_cache_eval(
     m: &mut MetaM<'_>,
     rc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
-    i: Nat,
-    j: Nat,
+    i: &Nat,
+    j: &Nat,
 ) -> Res<GuessLexRel> {
-    rec_call_cache_eval(m, &rc, &i, &j)
+    rec_call_cache_eval(m, &rc, i, j)
 }
 
 /// `inspectCall rc m`.

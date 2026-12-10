@@ -488,13 +488,13 @@ pub fn entry_should_use_simp_match(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
 pub fn entry_find_match_to_split_q(
     deep_recursive_split: bool,
     env: lean_types::lean::environment::LeanEnvironment,
-    e: Expr,
+    e: &Expr,
     decl_names: LArray<Name>,
     exception_set: lean_types::lean_std::data::hash_set::basic::HashSet<Expr>,
 ) -> lean_types::Option<Expr> {
     use lean_containers::HashSetExt;
     let names: Vec<Name> = decl_names.iter().cloned().collect();
-    let r = find_match_to_split_q(deep_recursive_split, &env, &e, &names, &|x| {
+    let r = find_match_to_split_q(deep_recursive_split, &env, e, &names, &|x| {
         exception_set.contains(x)
     });
     lean_types::Option::from_option(r)
