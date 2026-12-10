@@ -12,7 +12,7 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi};
 use lean_types::lean::meta::tactic::bv_decide::normalize::embedded_constraint::{
     HypInfo, HypInfoApi,
 };
-use lean_types::monad::{SimprocM, SymM};
+use lean_types::monad::{SimpM, SymM};
 use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
@@ -23,13 +23,13 @@ crate::name! {
     BOOL_FALSE = "Bool.false",
 }
 
-fn sym<'b, 'a>(d: &'b mut SimprocM<'a>) -> &'b mut SymM<'a> {
-    d.inner_mut().inner_mut().inner_mut()
+fn sym<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut SymM<'a> {
+    d.inner_mut().inner_mut()
 }
 
 /// `embeddedConstraintProc minDepth hypMap e`.
 pub fn embedded_constraint_proc(
-    d: &mut SimprocM<'_>,
+    d: &mut SimpM<'_>,
     min_depth: u32,
     hyp_map: &PersistentHashMap<ExprPtr, HypInfo>,
     e: &Expr,
@@ -58,10 +58,10 @@ pub fn embedded_constraint_proc(
 
 /// `embeddedConstraintProc minDepth hypMap e`.
 pub fn entry_embedded_constraint_proc(
-    d: &mut SimprocM<'_>,
+    d: &mut SimpM<'_>,
     min_depth: u32,
-    hyp_map: PersistentHashMap<ExprPtr, HypInfo>,
+    hyp_map: &PersistentHashMap<ExprPtr, HypInfo>,
     e: Expr,
 ) -> Res<R> {
-    embedded_constraint_proc(d, min_depth, &hyp_map, &e)
+    embedded_constraint_proc(d, min_depth, hyp_map, &e)
 }

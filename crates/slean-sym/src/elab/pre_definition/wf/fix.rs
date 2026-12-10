@@ -636,6 +636,6 @@ pub fn entry_get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
 }
 
 /// `LCtxId.isValid lctxid`.
-pub fn entry_lctx_id_is_valid(m: &mut MetaM<'_>, id: FVarId) -> Res<bool> {
-    Ok(lctx_id_is_valid(m, &id))
+pub fn entry_lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> Res<bool> {
+    Ok(lctx_id_is_valid(m, id))
 }

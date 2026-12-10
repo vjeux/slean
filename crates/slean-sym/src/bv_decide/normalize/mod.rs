@@ -2,7 +2,6 @@
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/`.
 
 pub mod ac;
-pub mod apply_control_flow;
 pub mod basic;
 pub mod collect_hyps;
 pub mod embedded_constraint;
