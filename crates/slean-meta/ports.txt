@@ -981,3 +981,4 @@ Lean.Meta.mkDiagSynthPendingFailure = diagnostics::exports::mk_diag_synth_pendin
 # pending (batch off until the landing gate): Lean.Meta.mapForallTelescope' = basic_misc::exports::map_forall_telescope_prime
 # pending (batch off until the landing gate): Lean.Meta.mapForallTelescope = basic_misc::exports::map_forall_telescope
 # pending (batch off until the landing gate): Lean.Meta.addDefaultInstance = instances::exports::add_default_instance
+# pending (batch off until the landing gate): Lean.MVarId.getMVarDependencies = collect_mvars::exports::get_mvar_dependencies

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 636d4d149e80fb95
+//! ports.txt fingerprint: 53a36e266f06593b
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6214,6 +6214,14 @@ lean_obj::export! {
     port "Lean.Meta.mkAuxDefinitionFor" = crate::closure::exports::mk_aux_definition_for {
         fn l_Lean_Meta_mkAuxDefinitionFor(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: bool, x3: bool, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkAuxDefinitionFor___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_collectmvars_pending;
+    port "Lean.MVarId.getMVarDependencies" = crate::collect_mvars::exports::get_mvar_dependencies {
+        fn l_Lean_MVarId_getMVarDependencies(x0: lean_types::lean::expr::MVarId, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_getMVarDependencies___boxed;
     }
 }
 

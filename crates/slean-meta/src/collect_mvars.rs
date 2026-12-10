@@ -2,8 +2,8 @@
 //! Apache 2.0) on SAFETY.md's safe API: `getMVars` and `getMVarsNoDelayed`, the metavariables of
 //! an instantiated expression, following delayed assignments to their pending metavariables.
 //! `getMVarsAtDecl` collects over a declaration's expressions in `Declaration.foldExprM`'s order.
-//! The `StateRefT` entries (`collectMVars`, `collectMVarsAtDecl`) and the `getMVarDependencies`
-//! family stay compiled.
+//! `MVarId.getMVarDependencies` runs `addMVars`/`go` over a Rust-held `Std.HashSet`, in Lean's
+//! order. The `StateRefT` entries (`collectMVars`, `collectMVarsAtDecl`) stay compiled.
 
 #![forbid(unsafe_code)]
 
@@ -55,6 +55,80 @@ pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: &Expr) -> R<Vec<MVarId>> {
         .into_iter()
         .filter(|id| !m.mctx().d_assignment().contains(id))
         .collect())
+}
+
+type MVarSet = lean_types::lean_std::data::hash_set::basic::HashSet<MVarId>;
+
+/// `addMVars e includeDelayed` (private): the metavariables of `e` (delayed-assigned ones only
+/// with `includeDelayed`) inserted, then `go` on each of them.
+fn add_mvars(m: &mut MetaM<'_>, e: &Expr, include_delayed: bool, s: &mut MVarSet) -> R<()> {
+    use lean_containers::HashSetExt as _;
+    let mvars = get_mvars(m, e)?;
+    // `let mut s ← get; set {}` (the state not shared while it is updated).
+    let mut st = std::mem::replace(s, MVarSet::empty());
+    for mvar_id in &mvars {
+        if include_delayed || !m.mctx().d_assignment().contains(mvar_id) {
+            st = st.insert(mvar_id.clone());
+        }
+    }
+    *s = st;
+    for mvar_id in mvars {
+        mvar_dependencies_go(m, mvar_id, include_delayed, s)?;
+    }
+    Ok(())
+}
+
+/// `go mvarId includeDelayed` (private): the metavariables of `mvarId`'s type and local context
+/// (types and values), then of its delayed assignment's pending metavariable (inserted when it is
+/// not assigned).
+fn mvar_dependencies_go(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    include_delayed: bool,
+    s: &mut MVarSet,
+) -> R<()> {
+    use lean_containers::HashSetExt as _;
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    m.with_inc_rec_depth(|m| {
+        let mdecl = m.get_mvar_decl(&mvar_id)?;
+        add_mvars(m, mdecl.r#type(), include_delayed, s)?;
+        for ldecl in crate::expr_def_eq::local_decls(mdecl.lctx()) {
+            use crate::basic::LocalDeclExt as _;
+            add_mvars(m, ldecl.type_(), include_delayed, s)?;
+            if let Some(val) = lean_calls::lean::local_context::value_q(&ldecl, false).get() {
+                add_mvars(m, val, include_delayed, s)?;
+            }
+        }
+        let pending = m
+            .mctx()
+            .d_assignment()
+            .find(&mvar_id)
+            .map(|d| d.mvar_id_pending().clone());
+        if let Some(pending) = pending {
+            let mctx = m.mctx();
+            let assigned =
+                mctx.e_assignment().contains(&pending) || mctx.d_assignment().contains(&pending);
+            if !assigned {
+                let st = std::mem::replace(s, MVarSet::empty());
+                *s = st.insert(pending.clone());
+            }
+            mvar_dependencies_go(m, pending, include_delayed, s)?;
+        }
+        Ok(())
+    })
+}
+
+/// `mvarId.getMVarDependencies includeDelayed`: the metavariables `mvarId` depends on,
+/// transitively, in an `Std.HashSet` built in Lean's insertion order.
+pub fn get_mvar_dependencies(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    include_delayed: bool,
+) -> R<MVarSet> {
+    use lean_containers::HashSetExt as _;
+    let mut s = MVarSet::empty();
+    mvar_dependencies_go(m, mvar_id, include_delayed, &mut s)?;
+    Ok(s)
 }
 
 /// The expressions `Declaration.foldExprM` visits, in its order: each type, then its value; an
@@ -114,6 +188,15 @@ pub fn get_mvars_at_decl(
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `MVarId.getMVarDependencies mvarId includeDelayed`.
+    pub fn get_mvar_dependencies(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        include_delayed: bool,
+    ) -> R<super::MVarSet> {
+        super::get_mvar_dependencies(m, mvar_id, include_delayed)
+    }
     use super::*;
 
     pub fn get_mvars(m: &mut MetaM<'_>, e: Expr) -> R<LArray<MVarId>> {
