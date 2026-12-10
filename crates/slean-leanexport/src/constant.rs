@@ -9,18 +9,18 @@ use crate::basic::{
     reducibility_hints_to_json,
 };
 use lean_containers::HashSetExt;
-use lean_containers::rbmap::RBMapExt;
+use lean_containers::tree_map::TreeMapExt;
+use lean_containers::tree_set::TreeSetExt;
 
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::json::basic::{Json, JsonApi};
-use lean_types::lean::data::rb_map::RBNode;
 use lean_types::lean::declaration::*;
 use lean_types::lean::expr::Expr;
 use lean_types::lean_export::basic::{Context, ContextApi, State, StateApi};
 use lean_types::prelude::*;
 
 type R<T> = Result<(T, State), IoError>;
-type NameSet = RBNode<Name, lean_obj::Obj>;
+use crate::env::{NameSet, RecursorMap};
 
 const DECL: &str = "LeanExport.dumpConstant";
 
@@ -243,7 +243,7 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
     let mut s = s;
     let mut ind_vals: Vec<InductiveVal> = Vec::new();
     let mut ctor_vals: Vec<ConstructorVal> = Vec::new();
-    let mut rec_names: NameSet = RBMapExt::empty();
+    let mut rec_names: NameSet = TreeSetExt::empty();
     for ind_name in base.all().iter() {
         let info = find_bang(ctx, ind_name);
         let val = lean_calls::lean::declaration::inductive_val_bang(&info);
@@ -264,10 +264,11 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
         }
         s = visit(s, ind_name);
         s = dump_deps(val.to_constant_val().r#type(), ctx, s)?;
-        let rmap: RBNode<Name, NameSet> = RBNode::from_obj(s.recursor_map().clone());
-        match rmap.find(cmp, &base_name) {
+        let rmap = RecursorMap::from_obj(s.recursor_map().clone());
+        match rmap.get(cmp, &base_name) {
+            // `recursorNames.union names`.
             Some(ns) => {
-                rec_names = ns.fold(rec_names, |acc, k, v| acc.insert(cmp, k.clone(), v.clone()));
+                rec_names = ns.foldl(rec_names, |acc, k| acc.insert(cmp, k.clone()));
             }
             None => {
                 if !ctor_vals.is_empty() {
@@ -281,7 +282,7 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
         s = dump_deps(cv.to_constant_val().r#type(), ctx, s)?;
     }
     let mut rec_vals: Vec<RecursorVal> = Vec::new();
-    for rn in rec_names.fold(Vec::new(), |mut v, k: &Name, _| {
+    for rn in rec_names.foldl(Vec::new(), |mut v, k: &Name| {
         v.push(k.clone());
         v
     }) {
