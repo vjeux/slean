@@ -1023,3 +1023,396 @@ pub fn drop_log_from(state: lean_types::init::prelude::MonadStateOf<Obj>, pos: O
 pub fn drop_log_from_lam_0(pos: &Obj, log: Obj) -> Obj {
     Obj::new_ctor(0, [Obj::boxed(0), log_drop_from(log, pos)], 0).finish()
 }
+
+// ----- Log positions and errors over `MonadStateOf Log m` and `MonadExceptOf Log.Pos m` (the
+// continuations are paps of the exported lambdas, as compiled code builds them).
+
+use lean_types::init::prelude::{Monad as MonadInst, MonadExceptOf, MonadStateOf};
+
+lean_obj::import! {
+    pap fn extract_k2_pap(pure: Obj, bind: Obj, get: Obj, x: Obj) -> lean_obj::closure::Closure = "l_Lake_extractLog___redArg___lam__2" / 5;
+    pap fn extract_k1_pap(pos: Obj, pure: Obj) -> lean_obj::closure::Closure = "l_Lake_extractLog___redArg___lam__1___boxed" / 3;
+    pap fn extract_k0_pap(bind: Obj, get: Obj, k: Obj) -> lean_obj::closure::Closure = "l_Lake_extractLog___redArg___lam__0" / 4;
+    pap fn with_extract_k2_pap(pure: Obj, bind: Obj, get: Obj, x: Obj) -> lean_obj::closure::Closure = "l_Lake_withExtractLog___redArg___lam__2" / 5;
+    pap fn with_extract_k0_pap(pos: Obj, pure: Obj, bind: Obj, get: Obj) -> lean_obj::closure::Closure = "l_Lake_withExtractLog___redArg___lam__0" / 5;
+    pap fn with_extract_k1_pap(pos: Obj, a: Obj, pure: Obj) -> lean_obj::closure::Closure = "l_Lake_withExtractLog___redArg___lam__1___boxed" / 4;
+    pap fn throw_if_k2_pap(exc: Obj, pure: Obj, bind: Obj, get_pos: Obj, x: Obj) -> lean_obj::closure::Closure = "l_Lake_throwIfLogs___redArg___lam__2" / 6;
+    pap fn throw_if_k0_pap(pos: Obj, exc: Obj, pure: Obj, bind: Obj, get_pos: Obj) -> lean_obj::closure::Closure = "l_Lake_throwIfLogs___redArg___lam__0" / 6;
+    pap fn throw_if_k1_pap(pos: Obj, exc: Obj, pure: Obj, a: Obj) -> lean_obj::closure::Closure = "l_Lake_throwIfLogs___redArg___lam__1___boxed" / 5;
+    pap fn error_pos_k0_pap(exc: Obj, x: Obj) -> lean_obj::closure::Closure = "l_Lake_withLogErrorPos___redArg___lam__0" / 3;
+    pap fn error_pos_k1_pap(throw: Obj, pos: Obj) -> lean_obj::closure::Closure = "l_Lake_withLogErrorPos___redArg___lam__1___boxed" / 3;
+    pap fn error_with_k1_pap(pure: Obj) -> lean_obj::closure::Closure = "l_Lake_errorWithLog___redArg___lam__1___boxed" / 2;
+    pap fn error_with_k2_pap(exc: Obj, x: Obj, handler: Obj, bind: Obj) -> lean_obj::closure::Closure = "l_Lake_errorWithLog___redArg___lam__2" / 5;
+    pap fn error_with_k0_pap(throw: Obj, pos: Obj) -> lean_obj::closure::Closure = "l_Lake_errorWithLog___redArg___lam__0" / 3;
+    pap fn elog_error_k3_pap(exc: Obj, x: Obj, handler: Obj, bind: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_error___redArg___lam__3" / 5;
+    pap fn elog_monad_error_k4_pap(monad: Obj, state: Obj, logger: Obj, exc: Obj, get_pos_fn: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_monadError___redArg___lam__4" / 7;
+    pap fn elog_failure_k1_pap(exc: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_failure___redArg___lam__1" / 2;
+    pap fn elog_or_else_k0_pap(y: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_orElse___redArg___lam__0" / 2;
+    pap fn elog_or_else_k2_pap(state: Obj, bind: Obj, k: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_orElse___redArg___lam__2" / 4;
+    pap fn elog_or_else_k1_pap(pos: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_orElse___redArg___lam__1___boxed" / 2;
+    pap fn elog_alt_k2_pap(applicative: Obj, state: Obj, get_pos_fn: Obj, bind: Obj, k: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_alternative___redArg___lam__2" / 6;
+    pap fn elog_alt_k4_pap(exc: Obj, state: Obj, bind: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_alternative___redArg___lam__4" / 6;
+    pap fn elog_alt_k0_pap(y: Obj) -> lean_obj::closure::Closure = "l_Lake_ELog_alternative___redArg___lam__0" / 2;
+}
+
+/// A `Monad` instance's `bind`, `pure` and functor `map`, and its applicative.
+struct MonadParts {
+    applicative: Obj,
+    bind: Obj,
+    pure: Obj,
+    map: Obj,
+}
+
+fn monad_parts(monad: &Obj) -> MonadParts {
+    let applicative = inst_field(monad, 0);
+    let functor = inst_field(&applicative, 0);
+    MonadParts {
+        bind: inst_field(monad, 1),
+        pure: inst_field(&applicative, 1),
+        map: inst_field(&functor, 0),
+        applicative,
+    }
+}
+
+fn bind_with(bind: &Obj, x: Obj, k: Obj) -> Obj {
+    apply(bind, vec![Obj::boxed(0), Obj::boxed(0), x, k])
+}
+
+/// `getLogPos`: `(·.endPos) <$> get`.
+fn log_pos_action(map: &Obj, state: &Obj) -> Obj {
+    apply(
+        map,
+        vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            log_pos_k_pap().into_obj(),
+            inst_field(state, 0),
+        ],
+    )
+}
+
+/// `log.takeFrom pos` (the entries from `pos` on).
+fn take_from(pos: &Obj, log: &Obj) -> Obj {
+    log_take_from(log, pos.clone())
+}
+
+/// `Lake.extractLog x`: `x`'s log entries (`iniPos ← getLogPos; x; return (← getLog).takeFrom
+/// iniPos`).
+pub fn extract_log(monad: MonadInst<Obj>, state: MonadStateOf<Obj>, x: Obj) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let get = inst_field(state.as_obj(), 0);
+    let k = extract_k2_pap(m.pure, m.bind.clone(), get, x).into_obj();
+    bind_with(&m.bind, log_pos_action(&m.map, state.as_obj()), k)
+}
+
+/// `Lake.extractLog._redArg._lam_2`: `fun iniPos => x >>= fun _ => get >>= …`.
+pub fn extract_log_lam_2(pure: Obj, bind: Obj, get: Obj, x: Obj, pos: Obj) -> Obj {
+    let k1 = extract_k1_pap(pos, pure).into_obj();
+    let k0 = extract_k0_pap(bind.clone(), get, k1).into_obj();
+    bind_with(&bind, x, k0)
+}
+
+/// `Lake.extractLog._redArg._lam_0`: `fun _ => get >>= k`.
+pub fn extract_log_lam_0(bind: Obj, get: Obj, k: Obj, _u: Obj) -> Obj {
+    bind_with(&bind, get, k)
+}
+
+/// `Lake.extractLog._redArg._lam_1`: `fun log => pure (log.takeFrom iniPos)`.
+pub fn extract_log_lam_1(pos: Obj, pure: Obj, log: &Obj) -> Obj {
+    apply(&pure, vec![Obj::boxed(0), take_from(&pos, log)])
+}
+
+/// `Lake.withExtractLog x`: `x`'s value and log entries.
+pub fn with_extract_log(monad: MonadInst<Obj>, state: MonadStateOf<Obj>, x: Obj) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let get = inst_field(state.as_obj(), 0);
+    let k = with_extract_k2_pap(m.pure, m.bind.clone(), get, x).into_obj();
+    bind_with(&m.bind, log_pos_action(&m.map, state.as_obj()), k)
+}
+
+/// `Lake.withExtractLog._redArg._lam_2`: `fun iniPos => x >>= …`.
+pub fn with_extract_log_lam_2(pure: Obj, bind: Obj, get: Obj, x: Obj, pos: Obj) -> Obj {
+    let k = with_extract_k0_pap(pos, pure, bind.clone(), get).into_obj();
+    bind_with(&bind, x, k)
+}
+
+/// `Lake.withExtractLog._redArg._lam_0`: `fun a => get >>= …`.
+pub fn with_extract_log_lam_0(pos: Obj, pure: Obj, bind: Obj, get: Obj, a: Obj) -> Obj {
+    bind_with(&bind, get, with_extract_k1_pap(pos, a, pure).into_obj())
+}
+
+/// `Lake.withExtractLog._redArg._lam_1`: `fun log => pure (a, log.takeFrom iniPos)`.
+pub fn with_extract_log_lam_1(pos: Obj, a: Obj, pure: Obj, log: &Obj) -> Obj {
+    let p = Obj::new_ctor(0, [a, take_from(&pos, log)], 0).finish();
+    apply(&pure, vec![Obj::boxed(0), p])
+}
+
+/// `Lake.throwIfLogs x`: `x`'s value, or `throw iniPos` if it logged.
+pub fn throw_if_logs(
+    monad: MonadInst<Obj>,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+    x: Obj,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let get_pos = log_pos_action(&m.map, state.as_obj());
+    let k = throw_if_k2_pap(exc.into_obj(), m.pure, m.bind.clone(), get_pos.clone(), x).into_obj();
+    bind_with(&m.bind, get_pos, k)
+}
+
+/// `Lake.throwIfLogs._redArg._lam_2`: `fun iniPos => x >>= …`.
+pub fn throw_if_logs_lam_2(exc: Obj, pure: Obj, bind: Obj, get_pos: Obj, x: Obj, pos: Obj) -> Obj {
+    let k = throw_if_k0_pap(pos, exc, pure, bind.clone(), get_pos).into_obj();
+    bind_with(&bind, x, k)
+}
+
+/// `Lake.throwIfLogs._redArg._lam_0`: `fun a => getLogPos >>= …`.
+pub fn throw_if_logs_lam_0(pos: Obj, exc: Obj, pure: Obj, bind: Obj, get_pos: Obj, a: Obj) -> Obj {
+    bind_with(
+        &bind,
+        get_pos,
+        throw_if_k1_pap(pos, exc, pure, a).into_obj(),
+    )
+}
+
+/// `Lake.throwIfLogs._redArg._lam_1`: `if iniPos ≠ endPos then throw iniPos else return a`.
+pub fn throw_if_logs_lam_1(pos: Obj, exc: Obj, pure: Obj, a: Obj, end: &Obj) -> Obj {
+    if Nat::cast_ref(&pos) == Nat::cast_ref(end) {
+        apply(&pure, vec![Obj::boxed(0), a])
+    } else {
+        apply(&inst_field(&exc, 0), vec![Obj::boxed(0), pos])
+    }
+}
+
+/// `Lake.withLogErrorPos self`: `try self catch _ => throw iniPos`.
+pub fn with_log_error_pos(
+    monad: MonadInst<Obj>,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+    x: Obj,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let k = error_pos_k0_pap(exc.into_obj(), x).into_obj();
+    bind_with(&m.bind, log_pos_action(&m.map, state.as_obj()), k)
+}
+
+/// `Lake.withLogErrorPos._redArg._lam_0`: `fun iniPos => tryCatch self fun _ => throw iniPos`.
+pub fn with_log_error_pos_lam_0(exc: Obj, x: Obj, pos: Obj) -> Obj {
+    let handler = error_pos_k1_pap(inst_field(&exc, 0), pos).into_obj();
+    apply(&inst_field(&exc, 1), vec![Obj::boxed(0), x, handler])
+}
+
+/// `Lake.withLogErrorPos._redArg._lam_1`: `fun _ => throw iniPos`.
+pub fn with_log_error_pos_lam_1(throw: Obj, pos: Obj, _e: &Obj) -> Obj {
+    apply(&throw, vec![Obj::boxed(0), pos])
+}
+
+/// The common body of `errorWithLog` and `ELog.error`: `iniPos ← getLogPos; try self catch _ =>
+/// pure (); throw iniPos`, with the continuation `k`.
+fn error_with_log_body(
+    m: &MonadParts,
+    state: &Obj,
+    exc: Obj,
+    x: Obj,
+    k: fn(Obj, Obj, Obj, Obj) -> lean_obj::closure::Closure,
+) -> Obj {
+    let handler = error_with_k1_pap(m.pure.clone()).into_obj();
+    let cont = k(exc, x, handler, m.bind.clone()).into_obj();
+    bind_with(&m.bind, log_pos_action(&m.map, state), cont)
+}
+
+/// `Lake.errorWithLog self`: runs `self`, ignores its error, then throws the log position from
+/// before it.
+pub fn error_with_log(
+    monad: MonadInst<Obj>,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+    x: Obj,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    error_with_log_body(&m, state.as_obj(), exc.into_obj(), x, error_with_k2_pap)
+}
+
+/// `Lake.errorWithLog._redArg._lam_2`: `fun iniPos => tryCatch self handler >>= fun _ => throw
+/// iniPos`.
+pub fn error_with_log_lam_2(exc: Obj, x: Obj, handler: Obj, bind: Obj, pos: Obj) -> Obj {
+    let after = error_with_k0_pap(inst_field(&exc, 0), pos).into_obj();
+    let caught = apply(&inst_field(&exc, 1), vec![Obj::boxed(0), x, handler]);
+    bind_with(&bind, caught, after)
+}
+
+/// `Lake.errorWithLog._redArg._lam_0`: `fun _ => throw iniPos`.
+pub fn error_with_log_lam_0(throw: Obj, pos: Obj, _u: Obj) -> Obj {
+    apply(&throw, vec![Obj::boxed(0), pos])
+}
+
+/// `Lake.errorWithLog._redArg._lam_1`: `fun _ => pure ()`.
+pub fn error_with_log_lam_1(pure: Obj, _e: &Obj) -> Obj {
+    apply(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
+}
+
+/// `Lake.ELog.error msg`: `errorWithLog (logError msg)`.
+pub fn elog_error(
+    monad: MonadInst<Obj>,
+    logger: Obj,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+    msg: LString,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let x = apply(&logger, vec![entry(3, msg)]);
+    error_with_log_body(&m, state.as_obj(), exc.into_obj(), x, elog_error_k3_pap)
+}
+
+/// `Lake.ELog.error._redArg._lam_3`: as `errorWithLog._redArg._lam_2`.
+pub fn elog_error_lam_3(exc: Obj, x: Obj, handler: Obj, bind: Obj, pos: Obj) -> Obj {
+    error_with_log_lam_2(exc, x, handler, bind, pos)
+}
+
+/// `Lake.ELog.monadError`: `⟨ELog.error⟩`.
+pub fn elog_monad_error(
+    monad: MonadInst<Obj>,
+    logger: Obj,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+) -> Obj {
+    let k = log_pos_k_pap().into_obj();
+    elog_monad_error_k4_pap(
+        monad.into_obj(),
+        state.into_obj(),
+        logger,
+        exc.into_obj(),
+        k,
+    )
+    .into_obj()
+}
+
+/// `Lake.ELog.monadError._redArg._lam_4`: `ELog.error msg` (the log position closure given).
+pub fn elog_monad_error_lam_4(
+    monad: Obj,
+    state: Obj,
+    logger: Obj,
+    exc: Obj,
+    get_pos_fn: Obj,
+    msg: Obj,
+) -> Obj {
+    let m = monad_parts(&monad);
+    let x = apply(&logger, vec![entry(3, LString::from_obj(msg))]);
+    let handler = error_with_k1_pap(m.pure.clone()).into_obj();
+    let cont = elog_error_k3_pap(exc, x, handler, m.bind.clone()).into_obj();
+    let get_pos = apply(
+        &m.map,
+        vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            get_pos_fn,
+            inst_field(&state, 0),
+        ],
+    );
+    bind_with(&m.bind, get_pos, cont)
+}
+
+/// `Lake.ELog.failure`: `throw (← getLogPos)`.
+pub fn elog_failure(
+    monad: MonadInst<Obj>,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let k = elog_failure_k1_pap(exc.into_obj()).into_obj();
+    bind_with(&m.bind, log_pos_action(&m.map, state.as_obj()), k)
+}
+
+/// `Lake.ELog.failure._redArg._lam_1`: `throw pos`.
+pub fn elog_failure_lam_1(exc: Obj, pos: Obj) -> Obj {
+    apply(&inst_field(&exc, 0), vec![Obj::boxed(0), pos])
+}
+
+/// `Lake.ELog.orElse x y`: `try x catch errPos => dropLogFrom errPos; y ()`.
+pub fn elog_or_else(
+    monad: MonadInst<Obj>,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+    x: Obj,
+    y: Obj,
+) -> Obj {
+    let bind = inst_field(monad.as_obj(), 1);
+    let k = elog_or_else_k0_pap(y).into_obj();
+    let handler = elog_or_else_k2_pap(state.into_obj(), bind, k).into_obj();
+    apply(
+        &inst_field(exc.as_obj(), 1),
+        vec![Obj::boxed(0), x, handler],
+    )
+}
+
+/// `Lake.ELog.orElse._redArg._lam_0`: `fun _ => y ()`.
+pub fn elog_or_else_lam_0(y: Obj, _u: Obj) -> Obj {
+    apply(&y, vec![Obj::boxed(0)])
+}
+
+/// `Lake.ELog.orElse._redArg._lam_2`: `fun errPos => dropLogFrom errPos >>= k`.
+pub fn elog_or_else_lam_2(state: Obj, bind: Obj, k: Obj, pos: Obj) -> Obj {
+    let drop = modify_get(&state, elog_or_else_k1_pap(pos));
+    bind_with(&bind, drop, k)
+}
+
+/// `Lake.ELog.orElse._redArg._lam_1`: `fun log => ((), log.dropFrom pos)`.
+pub fn elog_or_else_lam_1(pos: &Obj, log: Obj) -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(0), log_drop_from(log, pos)], 0).finish()
+}
+
+/// `Lake.ELog.alternative`: `⟨ELog.failure, ELog.orElse⟩` over the monad's applicative.
+pub fn elog_alternative(
+    monad: MonadInst<Obj>,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+) -> lean_types::init::control::basic::Alternative<Obj> {
+    let m = monad_parts(monad.as_obj());
+    let (state, exc) = (state.into_obj(), exc.into_obj());
+    let fail_k = elog_failure_k1_pap(exc.clone()).into_obj();
+    let failure = elog_alt_k2_pap(
+        m.applicative.clone(),
+        state.clone(),
+        log_pos_k_pap().into_obj(),
+        m.bind.clone(),
+        fail_k,
+    )
+    .into_obj();
+    let or_else = elog_alt_k4_pap(exc, state, m.bind).into_obj();
+    lean_types::init::control::basic::Alternative::from_obj(
+        Obj::new_ctor(0, [m.applicative, failure, or_else], 0).finish(),
+    )
+}
+
+/// `Lake.ELog.alternative._redArg._lam_2` (`failure`): `getLogPos >>= k`.
+pub fn elog_alternative_lam_2(
+    applicative: Obj,
+    state: Obj,
+    get_pos_fn: Obj,
+    bind: Obj,
+    k: Obj,
+) -> Obj {
+    let map = inst_field(&inst_field(&applicative, 0), 0);
+    let get_pos = apply(
+        &map,
+        vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            get_pos_fn,
+            inst_field(&state, 0),
+        ],
+    );
+    bind_with(&bind, get_pos, k)
+}
+
+/// `Lake.ELog.alternative._redArg._lam_4` (`orElse`).
+pub fn elog_alternative_lam_4(exc: Obj, state: Obj, bind: Obj, x: Obj, y: Obj) -> Obj {
+    let k = elog_alt_k0_pap(y).into_obj();
+    let handler = elog_or_else_k2_pap(state, bind, k).into_obj();
+    apply(&inst_field(&exc, 1), vec![Obj::boxed(0), x, handler])
+}
+
+/// `Lake.ELog.alternative._redArg._lam_0`: `fun _ => y ()`.
+pub fn elog_alternative_lam_0(y: Obj, _u: Obj) -> Obj {
+    apply(&y, vec![Obj::boxed(0)])
+}
