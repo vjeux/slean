@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 420023fafc566450
+//! ports.txt fingerprint: 3478f5b39dd1a024
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -1832,8 +1832,8 @@ lean_obj::export! {
         l_Lean_Syntax_forArgsM___redArg(O, O, O) -> O; // Lean.Syntax.forArgsM._redArg def (Object, @& TObject, TObject) : TObject
         l_Lean_Syntax_forArgsM___redArg___boxed(O, O, O) -> O; // Lean.Syntax.forArgsM._redArg (boxed)
     ];
-    aliases [l_Lean_Parser_checkNoImmediateColon, l_Lean_Parser_epsilonInfo, l_Lean_Parser_instAndThenParser, l_Lean_Parser_instAndThenParserFn, l_Lean_Parser_instBEqLeadingIdentBehavior, l_Lean_Parser_instBEqOrElseOnAntiquotBehavior, l_Lean_Parser_instBEqRecoveryContext, l_Lean_Parser_instCoeStringParser, l_Lean_Parser_instInhabitedPrattParsingTables, l_Lean_Parser_instOrElseParser, l_Lean_Parser_instOrElseParserFn, l_Lean_Parser_instReprLeadingIdentBehavior, l_Lean_Parser_instReprRecoveryContext, l_Lean_Parser_pushNone, l_Lean_Parser_rawIdentNoAntiquot, l_Lean_Parser_skip];
-    globals [l_Lean_Parser_antiquotExpr, l_Lean_Parser_antiquotNestedExpr, l_Lean_Parser_categoryParserFnExtension, l_Lean_Parser_categoryParserFnRef, l_Lean_Parser_charLitNoAntiquot, l_Lean_Parser_eoi, l_Lean_Parser_fieldIdx, l_Lean_Parser_hexnumNoAntiquot, l_Lean_Parser_hygieneInfoNoAntiquot, l_Lean_Parser_identNoAntiquot, l_Lean_Parser_instInhabitedParserCategory, l_Lean_Parser_instInhabitedParserCategory_default, l_Lean_Parser_nameLitNoAntiquot, l_Lean_Parser_numLitNoAntiquot, l_Lean_Parser_scientificLitNoAntiquot, l_Lean_Parser_strLitNoAntiquot, l_Lean_Parser_withForbiddens___auto__1];
+    aliases [l_Lean_Parser_instBEqLeadingIdentBehavior, l_Lean_Parser_instBEqOrElseOnAntiquotBehavior, l_Lean_Parser_instBEqRecoveryContext, l_Lean_Parser_instInhabitedPrattParsingTables, l_Lean_Parser_instReprLeadingIdentBehavior, l_Lean_Parser_instReprRecoveryContext];
+    globals [l_Lean_Parser_categoryParserFnExtension, l_Lean_Parser_categoryParserFnRef, l_Lean_Parser_instInhabitedParserCategory, l_Lean_Parser_instInhabitedParserCategory_default, l_Lean_Parser_withForbiddens___auto__1];
     scalar_globals [l_Lean_Parser_instInhabitedLeadingIdentBehavior: u8, l_Lean_Parser_instInhabitedLeadingIdentBehavior_default: u8];
     port "Lean.Parser.andthen" = crate::safe::entries::andthen {
         fn l_Lean_Parser_andthen(x0: lean_types::lean::parser::types::Parser, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
@@ -2484,6 +2484,28 @@ lean_obj::export! {
         fn l_Lean_Parser_instBEqLeadingIdentBehavior_beq(x0: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x1: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> bool;
         boxed l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed;
     }
+    global l_Lean_Parser_epsilonInfo = crate::safe::constants::epsilon_info_def;
+    global l_Lean_Parser_skip = crate::safe::constants::skip;
+    global l_Lean_Parser_pushNone = crate::safe::constants::push_none;
+    global l_Lean_Parser_rawIdentNoAntiquot = crate::safe::constants::raw_ident_no_antiquot;
+    global l_Lean_Parser_identNoAntiquot = crate::safe::constants::ident_no_antiquot;
+    global l_Lean_Parser_numLitNoAntiquot = crate::safe::constants::num_lit_no_antiquot;
+    global l_Lean_Parser_hexnumNoAntiquot = crate::safe::constants::hexnum_no_antiquot;
+    global l_Lean_Parser_scientificLitNoAntiquot = crate::safe::constants::scientific_lit_no_antiquot;
+    global l_Lean_Parser_strLitNoAntiquot = crate::safe::constants::str_lit_no_antiquot;
+    global l_Lean_Parser_charLitNoAntiquot = crate::safe::constants::char_lit_no_antiquot;
+    global l_Lean_Parser_nameLitNoAntiquot = crate::safe::constants::name_lit_no_antiquot;
+    global l_Lean_Parser_hygieneInfoNoAntiquot = crate::safe::constants::hygiene_info_no_antiquot;
+    global l_Lean_Parser_eoi = crate::safe::constants::eoi;
+    global l_Lean_Parser_fieldIdx = crate::safe::constants::field_idx;
+    global l_Lean_Parser_checkNoImmediateColon = crate::safe::constants::check_no_immediate_colon;
+    global l_Lean_Parser_antiquotNestedExpr = crate::safe::constants::antiquot_nested_expr;
+    global l_Lean_Parser_antiquotExpr = crate::safe::constants::antiquot_expr;
+    global l_Lean_Parser_instAndThenParser = crate::safe::constants::inst_and_then_parser;
+    global l_Lean_Parser_instOrElseParser = crate::safe::constants::inst_or_else_parser;
+    global l_Lean_Parser_instAndThenParserFn = crate::safe::constants::inst_and_then_parser_fn;
+    global l_Lean_Parser_instOrElseParserFn = crate::safe::constants::inst_or_else_parser_fn;
+    global l_Lean_Parser_instCoeStringParser = crate::safe::constants::inst_coe_string_parser;
     port "Lean.Parser.skip._lam_0" = crate::safe::constants::lam_entries::skip_lam_0 {
         fn l_Lean_Parser_skip___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_skip___lam__0___boxed;
@@ -2569,7 +2591,7 @@ lean_obj::export! {
         l_Lean_Parser_ParserResolution_parser_elim(O, O, O, O) -> O; // Lean.Parser.ParserResolution.parser.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Parser_ParserResolution_parser_elim___redArg(O, O) -> O; // Lean.Parser.ParserResolution.parser.elim._redArg def (Object, TObject) : TObject
     ];
-    aliases [l_Lean_Parser_ParserExtension_instInhabitedEntry, l_Lean_Parser_ParserExtension_instInhabitedEntry_default, l_Lean_Parser_ParserExtension_instInhabitedOLeanEntry, l_Lean_Parser_ParserExtension_instInhabitedOLeanEntry_default, l_Lean_Parser_instCoeForallParserForallParserAliasValue, l_Lean_Parser_instCoeForallParserParserAliasValue, l_Lean_Parser_instCoeParserParserAliasValue];
+    aliases [l_Lean_Parser_ParserExtension_instInhabitedEntry, l_Lean_Parser_ParserExtension_instInhabitedEntry_default, l_Lean_Parser_ParserExtension_instInhabitedOLeanEntry, l_Lean_Parser_ParserExtension_instInhabitedOLeanEntry_default];
     globals [l_Lean_Parser_ParserExtension_instInhabitedState, l_Lean_Parser_ParserExtension_instInhabitedState_default, l_Lean_Parser_aliasExtension, l_Lean_Parser_builtinParserCategoriesRef, l_Lean_Parser_builtinSyntaxNodeKindSetRef, l_Lean_Parser_builtinTokenTable, l_Lean_Parser_internal_parseQuotWithCurrentStage, l_Lean_Parser_parserAlias2kindRef, l_Lean_Parser_parserAliases2infoRef, l_Lean_Parser_parserAliasesRef, l_Lean_Parser_parserAttributeHooks, l_Lean_Parser_parserExtension, l_Lean_Parser_mkInputContext___auto__1, l_Lean_Parser_mkParserAttributeImpl___auto__1, l_Lean_Parser_registerBuiltinDynamicParserAttribute___auto__1, l_Lean_Parser_registerBuiltinParserAttribute___auto__1, l_Lean_Parser_registerParserCategory___auto__1];
     scalar_globals [];
     port "Lean.Parser.addParserTokens" = crate::safe::entries2::add_parser_tokens {
@@ -2854,6 +2876,9 @@ lean_obj::export! {
         fn l_Lean_Parser_resolveParserName(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::List<lean_types::lean::parser::extension::ParserResolution> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Parser_resolveParserName___boxed;
     }
+    global l_Lean_Parser_instCoeParserParserAliasValue = crate::safe::constants::inst_coe_parser_alias_value;
+    global l_Lean_Parser_instCoeForallParserParserAliasValue = crate::safe::constants::inst_coe_forall_parser_alias_value;
+    global l_Lean_Parser_instCoeForallParserForallParserAliasValue = crate::safe::constants::inst_coe_forall_forall_parser_alias_value;
     port "Lean.Parser.instCoeParserParserAliasValue._lam_0" = crate::safe::constants::lam_entries::coe_const_lam_0 {
         fn l_Lean_Parser_instCoeParserParserAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -3038,8 +3063,8 @@ lean_obj::export! {
         l_Lean_Parser_FirstTokens_unknown_elim(O, O, O, O) -> O; // Lean.Parser.FirstTokens.unknown.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Parser_FirstTokens_unknown_elim___redArg(O, O) -> O; // Lean.Parser.FirstTokens.unknown.elim._redArg def (TObject, TObject) : TObject
     ];
-    aliases [l_Lean_Parser_Error_instToString, l_Lean_Parser_FirstTokens_instToString, l_Lean_Parser_SyntaxStack_empty, l_Lean_Parser_SyntaxStack_instHAppendArraySyntax, l_Lean_Parser_instBEqCacheableParserContext, l_Lean_Parser_instBEqError, l_Lean_Parser_instBEqParserCacheKey, l_Lean_Parser_instCoeParserContextInputContext, l_Lean_Parser_instHashableParserCacheKey, l_Lean_Parser_instInhabitedError, l_Lean_Parser_instInhabitedError_default, l_Lean_Parser_instInhabitedParser, l_Lean_Parser_instInhabitedParserFn, l_Lean_Parser_instInhabitedParserInfo, l_Lean_Parser_instInhabitedParserInfo_default, l_Lean_Parser_instInhabitedParser_default];
-    globals [l_Lean_Parser_argPrec, l_Lean_Parser_instInhabitedFirstTokens, l_Lean_Parser_instInhabitedFirstTokens_default, l_Lean_Parser_instInhabitedInputContext, l_Lean_Parser_leadPrec, l_Lean_Parser_maxPrec, l_Lean_Parser_minPrec, l_Lean_Parser_InputContext_endPos__valid___autoParam, l_Lean_Parser_InputContext_mk___auto__1];
+    aliases [l_Lean_Parser_instBEqCacheableParserContext, l_Lean_Parser_instBEqError, l_Lean_Parser_instBEqParserCacheKey, l_Lean_Parser_instHashableParserCacheKey, l_Lean_Parser_instInhabitedError, l_Lean_Parser_instInhabitedError_default, l_Lean_Parser_instInhabitedParser, l_Lean_Parser_instInhabitedParserInfo, l_Lean_Parser_instInhabitedParserInfo_default, l_Lean_Parser_instInhabitedParser_default];
+    globals [l_Lean_Parser_instInhabitedFirstTokens, l_Lean_Parser_instInhabitedFirstTokens_default, l_Lean_Parser_instInhabitedInputContext, l_Lean_Parser_InputContext_endPos__valid___autoParam, l_Lean_Parser_InputContext_mk___auto__1];
     scalar_globals [];
     port "Lean.Parser.adaptCacheableContext" = crate::safe::entries::adapt_cacheable_context {
         fn l_Lean_Parser_adaptCacheableContext(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
@@ -3280,6 +3305,10 @@ lean_obj::export! {
     port "Lean.Parser.withResetCacheFn" = crate::safe::entries::with_reset_cache_fn {
         fn l_Lean_Parser_withResetCacheFn(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
+    global l_Lean_Parser_Error_instToString = crate::safe::constants::error_inst_to_string;
+    global l_Lean_Parser_FirstTokens_instToString = crate::safe::constants::first_tokens_inst_to_string;
+    global l_Lean_Parser_instCoeParserContextInputContext = crate::safe::constants::inst_coe_parser_context_input_context;
+    global l_Lean_Parser_SyntaxStack_instHAppendArraySyntax = crate::safe::constants::syntax_stack_inst_h_append;
     port "Lean.Parser.instCoeParserContextInputContext._lam_0" = crate::safe::constants::lam_entries::coe_parser_context_input_context_lam_0 {
         fn l_Lean_Parser_instCoeParserContextInputContext___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instCoeParserContextInputContext___lam__0___boxed;
@@ -3288,6 +3317,12 @@ lean_obj::export! {
         fn l_Lean_Parser_SyntaxStack_instHAppendArraySyntax___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_SyntaxStack_instHAppendArraySyntax___lam__0___boxed;
     }
+    global l_Lean_Parser_maxPrec = crate::safe::constants::max_prec;
+    global l_Lean_Parser_argPrec = crate::safe::constants::arg_prec;
+    global l_Lean_Parser_leadPrec = crate::safe::constants::lead_prec;
+    global l_Lean_Parser_minPrec = crate::safe::constants::min_prec;
+    global l_Lean_Parser_SyntaxStack_empty = crate::safe::constants::syntax_stack_empty;
+    global l_Lean_Parser_instInhabitedParserFn = crate::safe::constants::inst_inhabited_parser_fn;
     port "Lean.Parser.instInhabitedParserFn._lam_0" = crate::safe::constants::lam_entries::inst_inhabited_parser_fn_lam_0 {
         fn l_Lean_Parser_instInhabitedParserFn___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instInhabitedParserFn___lam__0___boxed;
@@ -3342,49 +3377,10 @@ lean_obj::export! {
     global l_Lean_Parser_instAndThenParserFn = crate::safe::constants::inst_and_then_parser_fn;
     global l_Lean_Parser_instOrElseParserFn = crate::safe::constants::inst_or_else_parser_fn;
     global l_Lean_Parser_instCoeStringParser = crate::safe::constants::inst_coe_string_parser;
-    global l_Lean_Parser_epsilonInfo = crate::safe::constants::epsilon_info_def;
-    global l_Lean_Parser_skip = crate::safe::constants::skip;
-    global l_Lean_Parser_pushNone = crate::safe::constants::push_none;
-    global l_Lean_Parser_rawIdentNoAntiquot = crate::safe::constants::raw_ident_no_antiquot;
-    global l_Lean_Parser_identNoAntiquot = crate::safe::constants::ident_no_antiquot;
-    global l_Lean_Parser_numLitNoAntiquot = crate::safe::constants::num_lit_no_antiquot;
-    global l_Lean_Parser_hexnumNoAntiquot = crate::safe::constants::hexnum_no_antiquot;
-    global l_Lean_Parser_scientificLitNoAntiquot = crate::safe::constants::scientific_lit_no_antiquot;
-    global l_Lean_Parser_strLitNoAntiquot = crate::safe::constants::str_lit_no_antiquot;
-    global l_Lean_Parser_charLitNoAntiquot = crate::safe::constants::char_lit_no_antiquot;
-    global l_Lean_Parser_nameLitNoAntiquot = crate::safe::constants::name_lit_no_antiquot;
-    global l_Lean_Parser_hygieneInfoNoAntiquot = crate::safe::constants::hygiene_info_no_antiquot;
-    global l_Lean_Parser_eoi = crate::safe::constants::eoi;
-    global l_Lean_Parser_fieldIdx = crate::safe::constants::field_idx;
-    global l_Lean_Parser_checkNoImmediateColon = crate::safe::constants::check_no_immediate_colon;
-    global l_Lean_Parser_antiquotNestedExpr = crate::safe::constants::antiquot_nested_expr;
-    global l_Lean_Parser_antiquotExpr = crate::safe::constants::antiquot_expr;
-    global l_Lean_Parser_instAndThenParser = crate::safe::constants::inst_and_then_parser;
-    global l_Lean_Parser_instOrElseParser = crate::safe::constants::inst_or_else_parser;
-    global l_Lean_Parser_instAndThenParserFn = crate::safe::constants::inst_and_then_parser_fn;
-    global l_Lean_Parser_instOrElseParserFn = crate::safe::constants::inst_or_else_parser_fn;
-    global l_Lean_Parser_instCoeStringParser = crate::safe::constants::inst_coe_string_parser;
-}
-
-lean_obj::export! {
-    pending lean_parser_extension_pending;
-    global l_Lean_Parser_instCoeParserParserAliasValue = crate::safe::constants::inst_coe_parser_alias_value;
-    global l_Lean_Parser_instCoeForallParserParserAliasValue = crate::safe::constants::inst_coe_forall_parser_alias_value;
-    global l_Lean_Parser_instCoeForallParserForallParserAliasValue = crate::safe::constants::inst_coe_forall_forall_parser_alias_value;
 }
 
 lean_obj::export! {
     pending lean_parser_types_pending;
-    global l_Lean_Parser_Error_instToString = crate::safe::constants::error_inst_to_string;
-    global l_Lean_Parser_FirstTokens_instToString = crate::safe::constants::first_tokens_inst_to_string;
-    global l_Lean_Parser_instCoeParserContextInputContext = crate::safe::constants::inst_coe_parser_context_input_context;
-    global l_Lean_Parser_SyntaxStack_instHAppendArraySyntax = crate::safe::constants::syntax_stack_inst_h_append;
-    global l_Lean_Parser_maxPrec = crate::safe::constants::max_prec;
-    global l_Lean_Parser_argPrec = crate::safe::constants::arg_prec;
-    global l_Lean_Parser_leadPrec = crate::safe::constants::lead_prec;
-    global l_Lean_Parser_minPrec = crate::safe::constants::min_prec;
-    global l_Lean_Parser_SyntaxStack_empty = crate::safe::constants::syntax_stack_empty;
-    global l_Lean_Parser_instInhabitedParserFn = crate::safe::constants::inst_inhabited_parser_fn;
     global l_Lean_Parser_maxPrec = crate::safe::constants::max_prec;
     global l_Lean_Parser_argPrec = crate::safe::constants::arg_prec;
     global l_Lean_Parser_leadPrec = crate::safe::constants::lead_prec;
