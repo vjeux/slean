@@ -332,3 +332,57 @@ pub(crate) fn io_err_t(
     ));
     lean_types::lean::exception::Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
 }
+
+/// `forallTelescope type k cleanupAnnotations`'s context, variables and body (no reduction).
+pub(crate) fn forall_telescope_ctx(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    cleanup: bool,
+) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
+    telescope_ctx(m, |m, k| {
+        lean_calls::lean::meta::basic::forall_telescope_imp::<Obj>(m, ty, k, cleanup, false)
+    })
+}
+
+/// `instantiateMVars e` in `MetaM`.
+pub(crate) fn instantiate_mvars_meta(m: &mut MetaM<'_>, e: Expr) -> Expr {
+    use lean_types::expr_data::ExprDataApi;
+    use lean_types::lean::meta::basic::StateApi;
+    if !e.has_expr_mvar() && !e.has_level_mvar() {
+        return e;
+    }
+    let mctx = m.with_state(|s| s.mctx().clone());
+    let p = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx, e);
+    let (r, mctx) = (p.fst().clone(), p.snd().clone());
+    drop(p);
+    m.state().update(|s| s.with_mctx(mctx));
+    r
+}
+
+/// `lambdaTelescope e k cleanupAnnotations`'s context, variables and body.
+pub(crate) fn lambda_telescope_ctx(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    cleanup: bool,
+) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
+    lambda_bounded_telescope_ctx(m, e, None, cleanup)
+}
+
+/// `lambdaBoundedTelescope e maxFVars k cleanupAnnotations`'s context, variables and body (all
+/// leading lambdas without a bound).
+pub(crate) fn lambda_bounded_telescope_ctx(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    max_fvars: Option<usize>,
+    cleanup: bool,
+) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
+    let max = match max_fvars {
+        Some(n) => lean_types::Option::some(lean_obj::Nat::from_u64(n as u64)),
+        None => lean_types::Option::none(),
+    };
+    telescope_ctx(m, |m, k| {
+        lean_calls::lean::meta::basic::lambda_telescope_imp::<Obj>(
+            m, e, true, false, true, false, &max, k, cleanup,
+        )
+    })
+}

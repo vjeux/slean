@@ -85,4 +85,10 @@ lean_obj::import! {
 lean_obj::import! {
     /// `Lean.Core.transform._at_._private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.betaReduceLetRecApps.spec_3` (calls-aux.txt)
     pub fn core_transform_at_beta_reduce_let_rec_apps(m: &mut lean_types::monad::MetaM<'_>, input: lean_types::lean::expr::Expr, pre: lean_obj::Obj, post: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Core_transform___at___00__private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_betaReduceLetRecApps_spec__3"(input, pre, post, m..4);
+    /// `Lean.logAt._at_.Lean.logErrorAt._at_.Lean.Elab.checkTerminationByHints.spec_2.spec_3` (calls-aux.txt)
+    pub fn log_at_at_check_termination_by_hints(m: &mut lean_types::monad::CoreM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData, severity: u8, is_silent: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logAt___at___00Lean_logErrorAt___at___00Lean_Elab_checkTerminationByHints_spec__2_spec__3"(r#ref, msg, severity, is_silent, m..2);
+    /// `Lean.Elab.logException._at_._private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.ensureNoUnassignedLevelMVarsAtPreDef.spec_3` (calls-aux.txt)
+    pub fn log_exception_at_ensure_no_unassigned_level_mvars_at_pre_def(m: &mut lean_types::monad::TermM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00__private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_ensureNoUnassignedLevelMVarsAtPreDef_spec__3"(ex, m..6);
+    /// `Lean.ensureReservedNameAvailable._at_.Lean.Elab.ensureFunIndReservedNamesAvailable.spec_0` (calls-aux.txt)
+    pub fn ensure_reserved_name_available_at_ensure_fun_ind_reserved_names_available(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name, suffix: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ensureReservedNameAvailable___at___00Lean_Elab_ensureFunIndReservedNamesAvailable_spec__0"(decl_name, suffix, m..4);
 }

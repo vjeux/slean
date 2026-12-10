@@ -4,13 +4,13 @@
 //! The `@[builtin_term_elab]`/`@[builtin_doElem_*]` registrations are compiler-ir's startup code.
 
 use crate::util::*;
-use lean_obj::{LArray, LString, Nat, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi, ExceptView, Name, NameView};
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, Literal, LiteralApi, LiteralView};
 use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Prod, ProdApi};
+use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 
 /// `s!"{msg}"` errors of the `Except String` deserializers.
 type JR<T> = Except<LString, T>;
@@ -433,4 +433,527 @@ pub fn expr_from_json_q(j: Json) -> JR<Expr> {
 pub fn idbg_port(site_id: &LString) -> u16 {
     let h = lean_calls::init::prelude::hash(site_id);
     (h % 55535).wrapping_add(10000) as u16
+}
+// ------------------------------------------------------------------ the `idbg` elaborators
+
+use lean_obj::closure::Closure;
+use lean_types::init::prelude::{Syntax, SyntaxApi, TSyntax};
+use lean_types::monad::TermM;
+
+static_names! {
+    PARSER_TERM_IDBG = "Lean.Parser.Term.idbg";
+    PARSER_TERM_DO_IDBG = "Lean.Parser.Term.doIdbg";
+    PARSER_TERM_APP = "Lean.Parser.Term.app";
+    PARSER_TERM_FUN = "Lean.Parser.Term.fun";
+    PARSER_TERM_BASIC_FUN = "Lean.Parser.Term.basicFun";
+    PARSER_TERM_HOLE = "Lean.Parser.Term.hole";
+    TERM_BIND = "term_>>=_";
+    IDBG_CLIENT_LOOP = "Lean.Idbg.idbgClientLoop";
+}
+
+/// An IO error lifted into `TermElabM` (`Exception.error ref (toString err)`).
+fn io_err(
+    m: &TermM<'_>,
+    e: lean_types::init::system::io_error::Error,
+) -> lean_types::lean::exception::Exception {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::core_m::ContextApi as _;
+    let msg = lean_calls::lean::message::of_format(Format::text(
+        lean_calls::init::system::io_error::to_string(e),
+    ));
+    lean_types::lean::exception::Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
+}
+
+/// `controlInfoIdbg` (`@[builtin_doElem_control_info Lean.Parser.Term.doIdbg]`): `return default`.
+pub fn control_info_idbg(
+    _m: &mut TermM<'_>,
+    _stx: &TSyntax,
+) -> R<lean_types::lean::elab::r#do::infer_control_info::ControlInfo> {
+    use lean_types::init::prelude::InhabitedApi;
+    Ok(
+        lean_calls::lean::elab::r#do::infer_control_info::INST_INHABITED_CONTROL_INFO
+            .get()
+            .default()
+            .clone(),
+    )
+}
+
+/// `elabIdbgTerm` (`@[builtin_term_elab Lean.Parser.Term.idbg]`): `idbg e; body`.
+pub fn elab_idbg_term(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
+    if !is_of_kind(&stx, PARSER_TERM_IDBG.get()) {
+        return throw_unsupported_syntax();
+    }
+    let e = arg(&stx, 1);
+    let body = arg(&stx, 3);
+    elab_idbg_core(
+        m,
+        e,
+        TSyntax::from_obj(body.into_obj()),
+        stx,
+        expected_type_q,
+    )
+}
+
+/// `elabDoIdbg` (`@[builtin_doElem_elab Lean.Parser.Term.doIdbg]`): `idbg e` as a `do` element,
+/// the rest of the block as its body.
+pub fn elab_do_idbg(
+    m: &mut lean_types::monad::DoElabM<'_>,
+    stx: TSyntax,
+    dec: lean_types::lean::elab::r#do::basic::DoElemCont,
+) -> R<Expr> {
+    use lean_types::lean::elab::r#do::basic::ContextApi as DoContextApi;
+    let raw = Syntax::from_obj(stx.clone().into_obj());
+    if !is_of_kind(&raw, PARSER_TERM_DO_IDBG.get()) {
+        return throw_unsupported_syntax();
+    }
+    let tk = arg(&raw, 0);
+    let e = arg(&raw, 1);
+    let result_type = m.ctx().do_block_result_type().clone();
+    let m_ty = lean_calls::lean::elab::r#do::basic::mk_monad_app(m, result_type)?;
+    let dec = lean_calls::lean::elab::r#do::basic::ensure_unit_at(m, dec, &tk)?;
+    let (e2, raw2) = (e.clone(), raw.clone());
+    let k = Closure::from_monadic_fn::<lean_types::monad::DoElabFamily>(1, move |m, args| {
+        let body = TSyntax::from_obj(args.into_iter().next().expect("the body"));
+        elab_idbg_core(
+            m.inner_mut(),
+            e2.clone(),
+            body,
+            raw2.clone(),
+            LOption::some(m_ty.clone()),
+        )
+        .map(Value::into_obj)
+        .map_err(|e| e.into_obj())
+    });
+    let continue_with_unit =
+        Closure::from_monadic_fn::<lean_types::monad::DoElabFamily>(0, move |m, _| {
+            lean_calls::lean::elab::r#do::basic::continue_with_unit(m, dec.clone())
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
+        });
+    let r = lean_calls::lean::elab::r#do::basic::do_elab_to_syntax::<Expr>(
+        m,
+        lean_calls::lean::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(LString::new("idbg body"))),
+        continue_with_unit.into_obj(),
+        k.into_obj(),
+        &Syntax::missing(),
+    )?;
+    Ok(r)
+}
+
+/// `elabIdbgCore e body ref expectedType?`: `e` elaborated under `toString ∘ repr` and abstracted
+/// over every local; in the server, the abstraction served to the running program in a background
+/// snapshot task; the program's code `Lean.Idbg.idbgClientLoop siteId imports apply >>= fun _ =>
+/// body`.
+pub fn elab_idbg_core(
+    m: &mut TermM<'_>,
+    e: Syntax,
+    body: TSyntax,
+    r: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> R<Expr> {
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    use lean_types::lean::local_context::LocalContextApi;
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    use slean_core::rt::CoreOps;
+    let file_name = {
+        use lean_types::lean::core_m::ColdApi;
+        CoreContextApi::to_cold(m.inner().inner().ctx())
+            .file_name()
+            .clone()
+    };
+    let file_name = lean_calls::init::system::io::real_path(
+        lean_types::init::system::file_path::FilePath::from_obj(file_name.into_obj()),
+    )
+    .map_err(|e| io_err(m, e))?;
+    let pos = match lean_calls::init::prelude::syntax_get_pos_q(&r, false).get() {
+        Some(p) => {
+            use lean_types::init::prelude::PosRawApi;
+            p.byte_idx().clone()
+        }
+        None => nat(0),
+    };
+    let site_key = format!(
+        "{}:{}",
+        LString::from_obj(file_name.into_obj()).as_str(),
+        lean_calls::init::data::repr::repr_fast(pos).as_str()
+    );
+    let site_id =
+        LString::new(&lean_calls::init::prelude::hash(&LString::new(&site_key)).to_string());
+    // every local declaration but the auxiliary ones
+    let lctx = m.inner().ctx().lctx().clone();
+    let mut local_decls: Vec<lean_types::lean::local_context::LocalDecl> = Vec::new();
+    {
+        use lean_containers::persistent_array::PersistentArrayExt;
+        let decls = lctx.decls();
+        for i in 0..PersistentArrayExt::size(decls) {
+            if let Some(d) = PersistentArrayExt::get(decls, i).and_then(|o| o.get().cloned()) {
+                if !lean_calls::lean::local_context::is_aux_decl(&d) {
+                    local_decls.push(d);
+                }
+            }
+        }
+    }
+    let local_fvars: Vec<Expr> = local_decls
+        .iter()
+        .map(|d| lean_calls::lean::expr::mk_f_var(lean_calls::lean::local_context::fvar_id(d)))
+        .collect();
+    let e_expr =
+        lean_calls::lean::elab::term::term_elab_m::elab_term(m, e, LOption::none(), true, true)?;
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(m, false)?;
+    let e_expr = crate::term::term_instantiate_mvars(m, e_expr)?;
+    let repr_expr = lean_calls::lean::meta::app_builder::mk_app_m(
+        m.inner_mut(),
+        name_of("repr"),
+        LArray::from_vec(vec![e_expr]),
+    )?;
+    let repr_str = lean_calls::lean::meta::app_builder::mk_app_m(
+        m.inner_mut(),
+        name_of("ToString.toString"),
+        LArray::from_vec(vec![repr_expr]),
+    )?;
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(m, false)?;
+    let repr_str = crate::term::term_instantiate_mvars(m, repr_str)?;
+    // the locals made non-dependent, so that the abstraction makes lambdas of them all
+    let set_nondep = Closure::from_fn(1, |args| {
+        let d = lean_types::lean::local_context::LocalDecl::from_obj(
+            args.into_iter().next().expect("a local declaration"),
+        );
+        lean_calls::lean::local_context::set_nondep(d, true).into_obj()
+    });
+    let mut lctx2 = m.inner().ctx().lctx().clone();
+    for d in local_decls.iter() {
+        lctx2 = lean_calls::lean::local_context::modify_local_decl(
+            lctx2,
+            lean_calls::lean::local_context::fvar_id(d),
+            set_nondep.clone().into_obj(),
+        );
+    }
+    let (abstracted_value, abstracted_type) = {
+        let ctx = m.inner().ctx().clone().with_lctx(lctx2);
+        crate::term::with_meta_ctx(m, &ctx, |m| -> R<(Expr, Expr)> {
+            let mm = m.inner_mut();
+            let v = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                mm,
+                &LArray::from_vec(local_fvars.clone()),
+                repr_str,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::Implicit as u8,
+            )?;
+            let t = lean_calls::lean::meta::basic::infer_type(mm, v.clone())?;
+            Ok((
+                crate::term::instantiate_mvars(mm, v),
+                crate::term::instantiate_mvars(mm, t),
+            ))
+        })?
+    };
+    if lean_calls::lean::expr::has_m_var(&abstracted_value) {
+        return throw_error(
+            m.inner_mut(),
+            text("idbg: abstracted value still has metavariables"),
+        );
+    }
+    if lean_calls::lean::expr::has_m_var(&abstracted_type) {
+        return throw_error(
+            m.inner_mut(),
+            text("idbg: abstracted type still has metavariables"),
+        );
+    }
+    // the server's side, in a background snapshot task (not on partial input)
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let in_server = {
+        use lean_types::lean::data::options::OptionApi;
+        let o = lean_calls::lean::core_m::IN_SERVER.get().clone();
+        lean_calls::lean::data::options::options_get_bool(&opts, o.name(), o.def_value().get())
+    };
+    if in_server && !lean_calls::lean::util::sorry::expr_has_sorry(&abstracted_value) {
+        let json = obj(vec![
+            ("type", expr_to_json(abstracted_type.clone())),
+            ("value", expr_to_json(abstracted_value.clone())),
+        ]);
+        let cancel_tk = lean_calls::init::system::cancel_token::new();
+        // the action runs on another thread: what it captures is shared (PORTING.md)
+        let (site_sh, json_sh, ref_sh) = (
+            lean_obj::Shared::new(site_id.clone()),
+            lean_obj::Shared::new(json),
+            lean_obj::Shared::new(r.clone()),
+        );
+        let act = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, move |m, _| {
+            (|| -> R<()> {
+                // an IO error lifted into `CoreM` (at the action's reference)
+                let core_ref = {
+                    use lean_types::lean::core_m::ContextApi as _;
+                    m.ctx().r#ref().clone()
+                };
+                let res = idbg_server(site_sh.get(), json_sh.get().clone()).map_err(|e| {
+                    lean_types::lean::exception::Exception::error(
+                        core_ref,
+                        lean_calls::lean::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_calls::init::system::io_error::to_string(e))),
+                    )
+                })?;
+                if let Some(result) = res.get() {
+                    let msg = cat(text("idbg: "), lean_calls::lean::message::string_to_message_data(result.clone()));
+                    lean_calls::lean::elab::idbg::log_info_at_at_elab_idbg_core(m, ref_sh.get(), msg)?;
+                }
+                Ok(())
+            })()
+            .map(|_| unit())
+            .map_err(|e| e.into_obj())
+        });
+        let desc = lean_calls::init::data::to_string::name::to_string(
+            lean_calls::lean::private_name::mk_private_name_core(
+                name_of("Lean.Elab.Idbg"),
+                name_of("Lean.Elab.Do.elabIdbgCore"),
+            ),
+            true,
+        );
+        let f = lean_calls::lean::core_m::wrap_async_as_snapshot(
+            m.inner_mut().inner_mut(),
+            act.into_obj(),
+            LOption::some(cancel_tk.clone()),
+            desc,
+        )?;
+        let task_act = Closure::from_obj(f).apply1(unit());
+        let task = lean_calls::init::system::io::base_io_as_task::<
+            lean_types::lean::language::basic::SnapshotTree,
+        >(task_act, nat(0));
+        let stx_q = LOption::some(r.clone());
+        let range = lean_calls::lean::language::basic::default_reporting_range(&stx_q);
+        let snap = <lean_types::lean::language::basic::SnapshotTask<
+            lean_types::lean::language::basic::SnapshotTree,
+        > as lean_types::lean::language::basic::SnapshotTaskApi<_>>::mk(
+            stx_q,
+            range,
+            LOption::some(cancel_tk),
+            task,
+        );
+        lean_calls::lean::core_m::log_snapshot_task(m.inner_mut().inner_mut(), snap)?;
+    }
+    // the program's side: `Lean.Idbg.idbgClientLoop siteId imports apply >>= fun _ => body`
+    let site_lit = lean_calls::init::meta::defs::mk_str_lit(
+        site_id,
+        lean_types::init::prelude::SourceInfo::none(),
+    );
+    let apply_closure = crate::term::with_local_decl(
+        m,
+        name_of("f"),
+        BinderInfo::Default as u8,
+        abstracted_type,
+        lean_types::lean::local_context::LocalDeclKind::Default as u8,
+        |m, f_var| {
+            let app_body = local_fvars
+                .iter()
+                .fold(f_var.clone(), |f, x| Expr::app(f, x.clone()));
+            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                m.inner_mut(),
+                &LArray::from_vec(vec![f_var]),
+                app_body,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::Implicit as u8,
+            )
+        },
+    )?;
+    let closure_stx = lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(m, apply_closure)?;
+    let env = m.inner().inner().env().clone();
+    let imports = {
+        use lean_types::lean::environment::EnvironmentHeaderApi;
+        use lean_types::lean::setup::{Import, ImportApi};
+        let mut v: Vec<Import> = lean_calls::lean::environment::header(&env)
+            .imports()
+            .iter()
+            .cloned()
+            .collect();
+        v.push(Import::mk(
+            lean_calls::lean::environment::main_module(&env),
+            false,
+            true,
+            false,
+        ));
+        v
+    };
+    let to_expr_name = {
+        use lean_types::lean::to_expr::ToExprApi;
+        Closure::from_obj(
+            lean_calls::lean::to_expr::INST_TO_EXPR_NAME
+                .get()
+                .to_expr()
+                .clone(),
+        )
+    };
+    let bool_expr = |b: bool| {
+        Expr::r#const(
+            name_of(if b { "Bool.true" } else { "Bool.false" }),
+            List::nil(),
+        )
+    };
+    let import_exprs: Vec<Expr> = imports
+        .iter()
+        .map(|imp| {
+            use lean_types::lean::setup::ImportApi;
+            let name_expr = Expr::from_obj(to_expr_name.apply1(imp.module().clone().into_obj()));
+            [
+                name_expr,
+                bool_expr(imp.import_all()),
+                bool_expr(imp.is_exported()),
+                bool_expr(imp.is_meta()),
+            ]
+            .into_iter()
+            .fold(
+                Expr::r#const(name_of("Lean.Import.mk"), List::nil()),
+                Expr::app,
+            )
+        })
+        .collect();
+    let import_ty = Expr::r#const(name_of("Lean.Import"), List::nil());
+    let zero = List::from_vec(vec![Level::zero()]);
+    let nil = Expr::app(
+        Expr::r#const(name_of("List.nil"), zero.clone()),
+        import_ty.clone(),
+    );
+    let list = import_exprs.into_iter().rev().fold(nil, |acc, e| {
+        Expr::app(
+            Expr::app(
+                Expr::app(
+                    Expr::r#const(name_of("List.cons"), zero.clone()),
+                    import_ty.clone(),
+                ),
+                e,
+            ),
+            acc,
+        )
+    });
+    let imports_expr = Expr::app(
+        Expr::app(Expr::r#const(name_of("List.toArray"), zero), import_ty),
+        list,
+    );
+    let imports_stx = lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(m, imports_expr)?;
+    let stx = quote_client_loop(m, site_lit, imports_stx, closure_stx, body);
+    lean_calls::lean::elab::term::term_elab_m::elab_term(m, stx, expected_type_q, true, true)
+}
+
+/// `(Lean.Idbg.idbgClientLoop $siteLit $importsStx $closureStx >>= fun _ => $body)` as the
+/// quotation builds it.
+fn quote_client_loop(
+    m: &TermM<'_>,
+    site_lit: TSyntax,
+    imports: TSyntax,
+    closure: TSyntax,
+    body: TSyntax,
+) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi};
+    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    let rf = m.inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&rf, false);
+    let cold = CoreContextApi::to_cold(m.inner().inner().ctx());
+    let val = lean_calls::init::prelude::lean_add_macro_scope(
+        cold.quot_context().clone(),
+        IDBG_CLIENT_LOOP.get().clone(),
+        cold.curr_macro_scope().clone(),
+    );
+    let ident = Syntax::ident(
+        info.clone(),
+        lean_calls::init::prelude::to_raw_substring_prime(LString::new("Lean.Idbg.idbgClientLoop")),
+        val,
+        List::from_vec(vec![Preresolved::decl(
+            IDBG_CLIENT_LOOP.get().clone(),
+            List::nil(),
+        )]),
+    );
+    let null = name_of("null");
+    let raw = |s: TSyntax| Syntax::from_obj(s.into_obj());
+    let args = lean_calls::init::prelude::node3(
+        info.clone(),
+        null.clone(),
+        raw(site_lit),
+        raw(imports),
+        raw(closure),
+    );
+    let app =
+        lean_calls::init::prelude::node2(info.clone(), PARSER_TERM_APP.get().clone(), ident, args);
+    let hole = lean_calls::init::prelude::node1(
+        info.clone(),
+        PARSER_TERM_HOLE.get().clone(),
+        Syntax::atom(info.clone(), LString::new("_")),
+    );
+    let binders = lean_calls::init::prelude::node1(info.clone(), null.clone(), hole);
+    let basic = lean_calls::init::prelude::node4(
+        info.clone(),
+        PARSER_TERM_BASIC_FUN.get().clone(),
+        binders,
+        Syntax::node(info.clone(), null, LArray::new()),
+        Syntax::atom(info.clone(), LString::new("=>")),
+        raw(body),
+    );
+    let fun = lean_calls::init::prelude::node2(
+        info.clone(),
+        PARSER_TERM_FUN.get().clone(),
+        Syntax::atom(info.clone(), LString::new("fun")),
+        basic,
+    );
+    lean_calls::init::prelude::node3(
+        info.clone(),
+        TERM_BIND.get().clone(),
+        app,
+        Syntax::atom(info, LString::new(">>=")),
+        fun,
+    )
+}
+
+lean_obj::import! {
+    /// `idbgServer siteId exprJson`: the TCP exchange with the running program (still compiled).
+    fn idbg_server_compiled(site_id: &LString, json: Json) -> core::result::Result<LOption<LString>, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgServer";
+}
+
+/// `idbgServer siteId exprJson`.
+fn idbg_server(
+    site_id: &LString,
+    json: Json,
+) -> Result<LOption<LString>, lean_types::init::system::io_error::Error> {
+    idbg_server_compiled(site_id, json)
+}
+
+/// `throwUnsupportedSyntax`.
+fn throw_unsupported_syntax<T>() -> R<T> {
+    use lean_types::lean::exception::{Exception, ExceptionApi};
+    Err(Exception::internal(
+        lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+            .get()
+            .clone(),
+        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+    ))
+}
+
+/// `idbgLoadEnv imports`: the program's environment from its imports (the current module last);
+/// without the current module's `.olean` (running `lean` directly), from the others.
+pub fn idbg_load_env(
+    imports: LArray<lean_types::lean::setup::Import>,
+) -> Result<lean_types::lean::environment::LeanEnvironment, lean_types::init::system::io_error::Error>
+{
+    use lean_containers::TreeMapExt as _;
+    let load = |imports: LArray<lean_types::lean::setup::Import>| {
+        lean_calls::lean::environment::import_modules(
+            imports,
+            lean_calls::lean::data::options::EMPTY.get().clone(),
+            0,
+            LArray::new(),
+            false,
+            false,
+            // `OLeanLevel.private`
+            2,
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj(),
+        )
+    };
+    match load(imports.clone()) {
+        Ok(env) => Ok(env),
+        Err(_) => {
+            let mut v: Vec<lean_types::lean::setup::Import> = imports.iter().cloned().collect();
+            v.pop();
+            load(LArray::from_vec(v))
+        }
+    }
 }

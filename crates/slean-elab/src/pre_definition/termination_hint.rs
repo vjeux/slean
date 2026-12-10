@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/TerminationHint.lean` (Copyright
-//! Microsoft Corporation, Apache 2.0): termination hint queries. `ensureNone`, `checkVars` and
-//! the `[Monad m]`-generic `elabTerminationHints` stay compiled.
+//! Microsoft Corporation, Apache 2.0): termination hint queries, `ensureNone`, and the
+//! `[Monad m]`-generic `elabTerminationHints` as plain Rust in its callers' `TermElabM`. `checkVars` stays compiled.
 
 use lean_calls::lean::expr::get_num_head_lambdas;
 use lean_obj::Nat;
@@ -47,4 +47,295 @@ pub fn termination_hints_remember_extra_params(
 ) -> TerminationHints {
     let extra = get_num_head_lambdas(value).sub(header_params);
     hints.with_extra_params(extra)
+}
+
+/// `TerminationHints.ensureNone hints reason`: a warning for hints present on a function that
+/// does not use them (when `warnIfRedundant`).
+pub fn termination_hints_ensure_none(
+    m: &mut lean_types::monad::CoreM<'_>,
+    hints: TerminationHints,
+    reason: lean_obj::LString,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::elab::pre_definition::termination_hint::{
+        DecreasingByApi as _, PartialFixpointApi as _, TerminationByApi as _,
+    };
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    if !hints.warn_if_redundant() {
+        return Ok(());
+    }
+    let msg = |what: &str| {
+        MessageData::compose(
+            lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(&format!(
+                "unused {what}, function is "
+            )))),
+            lean_calls::lean::message::string_to_message_data(reason.clone()),
+        )
+    };
+    let warn = |m: &mut lean_types::monad::CoreM<'_>,
+                r: &lean_types::init::prelude::Syntax,
+                what: &str| {
+        lean_calls::lean::elab::pre_definition::termination_hint::log_warning_at_at_ensure_none(
+            m,
+            r,
+            msg(what),
+        )
+        .map(|_| ())
+    };
+    match (
+        hints.termination_by_q_q().get().cloned(),
+        hints.termination_by_q().get().cloned(),
+        hints.decreasing_by_q().get().cloned(),
+        hints.partial_fixpoint_q().get().cloned(),
+    ) {
+        (None, None, None, None) => Ok(()),
+        (None, None, Some(dec_by), None) => warn(m, dec_by.r#ref(), "`decreasing_by`"),
+        (Some(term_by_q), None, None, None) => warn(m, &term_by_q, "`termination_by?`"),
+        (None, Some(term_by), None, None) => warn(m, term_by.r#ref(), "`termination_by`"),
+        (None, None, None, Some(pf)) => {
+            let what = match pf.fixpoint_type() {
+                PartialFixpointType::PartialFixpoint => "`partial_fixpoint`",
+                PartialFixpointType::CoinductiveFixpoint => "`coinductive_fixpoint`",
+                PartialFixpointType::InductiveFixpoint => "`inductive_fixpoint`",
+            };
+            warn(m, pf.r#ref(), what)
+        }
+        _ => warn(m, hints.r#ref(), "termination hints"),
+    }
+}
+
+/// `elabTerminationHints stx` in `TermElabM` (its `[Monad m] [MonadError m]` callers' monad):
+/// a `Termination.suffix` taken apart (`termination_by[?]`, `partial_fixpoint`,
+/// `[co]inductive_fixpoint`, `decreasing_by`), as the compiled pattern match checks it.
+pub fn elab_termination_hints_t(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> Result<TerminationHints, lean_types::lean::exception::Exception> {
+    use lean_types::Option as LOption;
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::init::prelude::{Syntax, SyntaxView};
+    use lean_types::lean::elab::pre_definition::termination_hint::{
+        DecreasingBy, DecreasingByApi as _, PartialFixpoint, PartialFixpointApi as _,
+        TerminationBy, TerminationByApi as _,
+    };
+    use lean_types::prelude::*;
+    let name = |s: &str| crate::options::name_of(&["Lean", "Parser", "Termination", s]);
+    let arg =
+        |s: &Syntax, i: usize| lean_calls::init::prelude::get_arg(s, &Nat::from_u64(i as u64));
+    let kind_is = |s: &Syntax, k: &str| lean_calls::init::prelude::is_of_kind(s.clone(), &name(k));
+    let is_none = |s: &Syntax| lean_calls::init::meta::defs::is_none(s);
+    let matches_null = |s: &Syntax, n: usize| {
+        lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(n as u64))
+    };
+    let throw_at = |m: &mut lean_types::monad::TermM<'_>,
+                    r: &Syntax,
+                    msg: lean_types::lean::message::MessageData|
+     -> Result<(), lean_types::lean::exception::Exception> {
+        use lean_types::lean::exception::{Exception, ExceptionApi};
+        use slean_core::rt::CoreOps;
+        use slean_core::rt::trace::TraceM;
+        let r = lean_calls::init::prelude::replace_ref(r, &m.trace_core().ref_());
+        let msg = m.add_message_context(msg)?;
+        Err(Exception::error(r, msg))
+    };
+    let text =
+        |s: &str| lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)));
+    let tsyntax = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
+    if matches!(stx.view(), SyntaxView::Missing) {
+        return Ok(TerminationHints::mk(
+            stx,
+            LOption::none(),
+            LOption::none(),
+            LOption::none(),
+            LOption::none(),
+            Nat::from_u64(0),
+            true,
+        ));
+    }
+    let unexpected_suffix = |m: &mut lean_types::monad::TermM<'_>,
+                             stx: &Syntax|
+     -> Result<
+        TerminationHints,
+        lean_types::lean::exception::Exception,
+    > {
+        let f =
+            lean_calls::init::data::format::syntax::format_stx(stx.clone(), LOption::none(), false);
+        let shown = lean_calls::init::data::format::basic::pretty(
+            f,
+            lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+            Nat::from_u64(0),
+            Nat::from_u64(0),
+        );
+        let kind = lean_calls::init::data::to_string::name::to_string(
+            lean_calls::init::prelude::get_kind(stx.clone()),
+            true,
+        );
+        let msg = format!(
+            "Unexpected Termination.suffix syntax: {} of kind {}",
+            shown.as_str(),
+            kind.as_str()
+        );
+        throw_at(m, stx, text(&msg))?;
+        unreachable!("throwErrorAt throws")
+    };
+    if !kind_is(&stx, "suffix") {
+        return unexpected_suffix(m, &stx);
+    }
+    // `$[$t?]?`
+    let t_opt = arg(&stx, 0);
+    let t: Option<Syntax> = if is_none(&t_opt) {
+        None
+    } else if matches_null(&t_opt, 1) {
+        Some(arg(&t_opt, 0))
+    } else {
+        return unexpected_suffix(m, &stx);
+    };
+    // `$[$d?:decreasingBy]?`
+    let d_opt = arg(&stx, 1);
+    let d: Option<Syntax> = if is_none(&d_opt) {
+        None
+    } else if matches_null(&d_opt, 1) {
+        let d = arg(&d_opt, 0);
+        if !kind_is(&d, "decreasingBy") {
+            return unexpected_suffix(m, &stx);
+        }
+        Some(d)
+    } else {
+        return unexpected_suffix(m, &stx);
+    };
+    let termination_by_q_q = match &t {
+        Some(t) if kind_is(t, "terminationBy?") => LOption::some(t.clone()),
+        _ => LOption::none(),
+    };
+    let unexpected_term_by = |m: &mut lean_types::monad::TermM<'_>, t: &Syntax| {
+        throw_at(
+            m,
+            t,
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                "unexpected `termination_by` syntax",
+            )),
+        )
+    };
+    // `$[monotonicity $_]?` is a null node with nothing or two arguments
+    let monotonicity_ok = |t: &Syntax| {
+        let o = arg(t, 1);
+        is_none(&o) || matches_null(&o, 2)
+    };
+    let termination_by_q: LOption<TerminationBy> = match &t {
+        None => LOption::none(),
+        Some(t) if kind_is(t, "terminationBy") => {
+            let s_opt = arg(t, 1);
+            let structural = if is_none(&s_opt) {
+                false
+            } else if matches_null(&s_opt, 1) {
+                true
+            } else {
+                unexpected_term_by(m, t)?;
+                unreachable!("throwErrorAt throws")
+            };
+            let binders = arg(t, 2);
+            if matches_null(&binders, 2) {
+                let vars = arg(&binders, 0);
+                if matches_null(&vars, 0) {
+                    throw_at(
+                        m,
+                        t,
+                        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                            "no extra parameters bounds, please omit the `=>`",
+                        )),
+                    )?;
+                    unreachable!("throwErrorAt throws")
+                }
+                let vars = lean_calls::init::prelude::get_args(&vars);
+                LOption::some(TerminationBy::mk(
+                    t.clone(),
+                    structural,
+                    lean_obj::Value::into_obj(vars),
+                    tsyntax(arg(t, 3)),
+                    false,
+                ))
+            } else if matches_null(&binders, 0) {
+                LOption::some(TerminationBy::mk(
+                    t.clone(),
+                    structural,
+                    lean_obj::Value::into_obj(lean_obj::LArray::<Syntax>::new()),
+                    tsyntax(arg(t, 3)),
+                    false,
+                ))
+            } else {
+                unexpected_term_by(m, t)?;
+                unreachable!("throwErrorAt throws")
+            }
+        }
+        Some(t) if kind_is(t, "terminationBy?") => LOption::none(),
+        Some(t)
+            if (kind_is(t, "partialFixpoint")
+                || kind_is(t, "coinductiveFixpoint")
+                || kind_is(t, "inductiveFixpoint"))
+                && monotonicity_ok(t) =>
+        {
+            LOption::none()
+        }
+        Some(t) => {
+            unexpected_term_by(m, t)?;
+            unreachable!("throwErrorAt throws")
+        }
+    };
+    let partial_fixpoint_q: LOption<PartialFixpoint> = match &t {
+        Some(t) => {
+            let ty = if kind_is(t, "partialFixpoint") {
+                Some(PartialFixpointType::PartialFixpoint)
+            } else if kind_is(t, "coinductiveFixpoint") {
+                Some(PartialFixpointType::CoinductiveFixpoint)
+            } else if kind_is(t, "inductiveFixpoint") {
+                Some(PartialFixpointType::InductiveFixpoint)
+            } else {
+                None
+            };
+            match ty {
+                None => LOption::none(),
+                Some(ty) => {
+                    let o = arg(t, 1);
+                    if is_none(&o) {
+                        LOption::some(PartialFixpoint::mk(t.clone(), LOption::none(), ty))
+                    } else if matches_null(&o, 2) {
+                        LOption::some(PartialFixpoint::mk(
+                            t.clone(),
+                            LOption::some(tsyntax(arg(&o, 1))),
+                            ty,
+                        ))
+                    } else {
+                        LOption::none()
+                    }
+                }
+            }
+        }
+        None => LOption::none(),
+    };
+    let decreasing_by_q: LOption<DecreasingBy> = match d {
+        None => LOption::none(),
+        Some(d) => {
+            if kind_is(&d, "decreasingBy") {
+                LOption::some(DecreasingBy::mk(d.clone(), tsyntax(arg(&d, 1))))
+            } else {
+                throw_at(
+                    m,
+                    &d,
+                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                        "unexpected `decreasing_by` syntax",
+                    )),
+                )?;
+                unreachable!("throwErrorAt throws")
+            }
+        }
+    };
+    Ok(TerminationHints::mk(
+        stx,
+        termination_by_q_q,
+        termination_by_q,
+        partial_fixpoint_q,
+        decreasing_by_q,
+        Nat::from_u64(0),
+        true,
+    ))
 }

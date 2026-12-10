@@ -337,11 +337,10 @@ pub fn mk_let_rec_decl_view(
                 )?,
             )
         };
-        let termination =
-            lean_calls::lean::elab::let_rec::elab_termination_hints_at_mk_let_rec_decl_view(
-                m,
-                TSyntax::from_obj(arg(attr_decl_stx, 3).into_obj()),
-            )?;
+        let termination = crate::pre_definition::termination_hint::elab_termination_hints_t(
+            m,
+            arg(attr_decl_stx, 3),
+        )?;
         decls.push(LetRecDeclView::mk(
             decl_id,
             attrs,
