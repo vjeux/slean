@@ -1839,3 +1839,50 @@ pub fn register_persistent_env_extension_unsafe(
     p_exts_ref.set(p_exts.push(p_ext.clone().into_obj()).into_obj());
     Ok(p_ext)
 }
+
+// ---- Asynchronous kernel checking (`promiseChecked`, `commitChecked`). ----
+
+/// `Environment.promiseChecked env`: a main branch whose kernel environment waits on the
+/// returned promise, and an asynchronous branch that may not add constants.
+pub fn promise_checked(
+    env: LeanEnvironment,
+) -> lean_types::lean::environment::PromiseCheckedResult {
+    use lean_types::lean::environment::{PromiseCheckedResult, PromiseCheckedResultApi};
+    let promise: lean_types::init::system::promise::Promise<KernelEnvironment> =
+        lean_calls::init::system::promise::new();
+    let result = lean_calls::init::system::promise::result_q(&promise);
+    let checked = env.checked().clone();
+    // `fun | some kenv => .pure kenv | none => env.checked`, run as a `BaseIO` closure.
+    let f = Closure::from_fn(
+        2,
+        move |args| match LOption::<KernelEnvironment>::cast_ref(&args[0]).get() {
+            Some(k) => lean_obj::LTask::pure(k.clone()).into_obj(),
+            None => checked.clone().into_obj(),
+        },
+    );
+    let main_checked = lean_calls::init::system::io::base_io_bind_task::<
+        LOption<KernelEnvironment>,
+        KernelEnvironment,
+    >(result, f.into_obj(), Nat::small(0), true);
+    let main_env = env.clone().with_checked(main_checked);
+    let reserved = Name::str(
+        Name::anonymous(),
+        lean_obj::LString::new("__reserved__Environment_promiseChecked"),
+    );
+    let async_env = enter_async(&reserved, env);
+    PromiseCheckedResult::mk(main_env, async_env, promise)
+}
+
+/// `PromiseCheckedResult.commitChecked res env`: `env`'s kernel environment resolves the
+/// promise (outside an asynchronous branch the `assert!` is the original's).
+pub fn promise_checked_result_commit_checked(
+    res: &lean_types::lean::environment::PromiseCheckedResult,
+    env: LeanEnvironment,
+) -> Obj {
+    use lean_types::lean::environment::PromiseCheckedResultApi;
+    if env.async_ctx_q().get().is_none() {
+        return orig::promise_checked_result_commit_checked(res, env);
+    }
+    lean_calls::init::system::promise::resolve(to_kernel_env(env), res.checked_env_promise());
+    Obj::boxed(0)
+}

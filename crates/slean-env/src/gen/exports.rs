@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 62cc701087abcb90
+//! ports.txt fingerprint: bb9a282901d0fd85
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -801,8 +801,6 @@ lean_obj::export! {
         l_Lean_Environment_AddConstAsyncResult_commitConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitConst (boxed)
         l_Lean_Environment_AddConstAsyncResult_commitSignature(O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitSignature def (Object, Object, Void) : Object
         l_Lean_Environment_AddConstAsyncResult_commitSignature___boxed(O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitSignature (boxed)
-        l_Lean_Environment_PromiseCheckedResult_commitChecked(O, O) -> O; // Lean.Environment.PromiseCheckedResult.commitChecked def (@& Object, Object, Void) : Tagged
-        l_Lean_Environment_PromiseCheckedResult_commitChecked___boxed(O, O, O) -> O; // Lean.Environment.PromiseCheckedResult.commitChecked (boxed)
         l_Lean_Environment_Visibility_ctorElim(O, O, u8, O, O) -> O; // Lean.Environment.Visibility.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
         l_Lean_Environment_Visibility_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Environment.Visibility.ctorElim (boxed)
         l_Lean_Environment_Visibility_ctorElim___redArg(O) -> O; // Lean.Environment.Visibility.ctorElim._redArg def (@& TObject) : TObject
@@ -872,8 +870,6 @@ lean_obj::export! {
         l_Lean_Environment_mainModule___boxed(O) -> O; // Lean.Environment.mainModule (boxed)
         l_Lean_Environment_markRecordingStart(O) -> O; // Lean.Environment.markRecordingStart def (Object) : Object
         l_Lean_Environment_ofKernelEnv(O) -> O; // Lean.Environment.ofKernelEnv def (Object) : Object
-        l_Lean_Environment_promiseChecked(O) -> O; // Lean.Environment.promiseChecked def (Object, Void) : Object
-        l_Lean_Environment_promiseChecked___boxed(O, O) -> O; // Lean.Environment.promiseChecked (boxed)
         l_Lean_Environment_raiseRecordingConstGen(O, O) -> O; // Lean.Environment.raiseRecordingConstGen def (Object, TObject) : Object
         l_Lean_Environment_realizeConst(O, O, O, O) -> O; // Lean.Environment.realizeConst def (Object, TObject, TObject, Object, Void) : Object
         l_Lean_Environment_realizeConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.realizeConst (boxed)
@@ -1362,6 +1358,14 @@ lean_obj::export! {
         fn l_Lean_registerPersistentEnvExtensionUnsafe(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x4: lean_types::lean::environment::PersistentEnvExtensionDescr<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x5: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
         boxed l_Lean_registerPersistentEnvExtensionUnsafe___boxed;
         red_arg l_Lean_registerPersistentEnvExtensionUnsafe___redArg(x4, void) boxed l_Lean_registerPersistentEnvExtensionUnsafe___redArg___boxed;
+    }
+    port "Lean.Environment.promiseChecked" = crate::environment::promise_checked {
+        fn l_Lean_Environment_promiseChecked(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> lean_types::lean::environment::PromiseCheckedResult;
+        boxed l_Lean_Environment_promiseChecked___boxed;
+    }
+    port "Lean.Environment.PromiseCheckedResult.commitChecked" = crate::environment::promise_checked_result_commit_checked {
+        fn l_Lean_Environment_PromiseCheckedResult_commitChecked(x0: &lean_types::lean::environment::PromiseCheckedResult, x1: lean_types::lean::environment::LeanEnvironment, x2: void) -> ();
+        boxed l_Lean_Environment_PromiseCheckedResult_commitChecked___boxed;
     }
 }
 
