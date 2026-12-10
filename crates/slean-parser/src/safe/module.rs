@@ -353,8 +353,9 @@ pub fn parse_header(
     if let Some(h) = node_args_of(&stx, &["Lean", "Parser", "Module", "header"], 3) {
         let module_tk = opt_tk(&h[0]);
         for imp in b::node_args(&h[2]).iter() {
-            // `(Module.import| $[public%$pubTk?]? $[meta%$metaTk?]? import $[all%$allTk?]? $mod)`
-            let Some(i) = node_args_of(imp, &["Lean", "Parser", "Module", "import"], 5) else {
+            // `(Module.import| $[public%$pubTk?]? $[meta%$metaTk?]? import $[all%$allTk?]? $mod)`: six
+            // arguments, `identWithPartialTrailingDot` being the identifier and an optional suffix
+            let Some(i) = node_args_of(imp, &["Lean", "Parser", "Module", "import"], 6) else {
                 continue;
             };
             let (pub_tk, meta_tk, all_tk) = (opt_tk(&i[0]), opt_tk(&i[1]), opt_tk(&i[3]));
