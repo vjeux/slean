@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d7a7f6d53b1b8ba6
+//! ports.txt fingerprint: 11409a7037f76c58
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6267,6 +6267,11 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_runShareCommonM___boxed;
         red_arg l_Lean_Meta_Sym_runShareCommonM___redArg(x1, x2, x4 borrowed, void) boxed l_Lean_Meta_Sym_runShareCommonM___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_synthinstance_pending;
+    global l___private_Lean_Meta_Sym_SynthInstance_0__Lean_Meta_Sym_builtinInsts = crate::synth_instance::builtin_insts;
 }
 
 lean_obj::export! {

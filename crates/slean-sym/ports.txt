@@ -879,3 +879,5 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: Lean.Meta.Sym.DSimp.Decls.add = d_simp::rewrite::entry_decls_add
 # pending: Lean.Meta.Sym.DSimp.Decls.ofNames = d_simp::rewrite::entry_decls_of_names
 # pending: Lean.Meta.Sym.DSimp.Decls.toDSimproc = d_simp::rewrite::entry_decls_to_dsimproc
+# Batch T (kernel-perf): Sym.SynthInstance's builtinInsts.
+# pending: _private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts = synth_instance::builtin_insts
