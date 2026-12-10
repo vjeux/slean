@@ -362,3 +362,28 @@ pub fn inst_to_expr_coe_fn_info() -> ToExpr<lean_types::lean::meta::coe_attr::Co
     });
     ToExpr::mk(to_expr.into_obj(), cnst(N_COE_FN_INFO.get()))
 }
+
+// -------------------------------------------------------------------------------------------------
+// TryThis' SuggestionStyle presets (closed terms of Lean/Meta/TryThis.lean)
+
+/// `json% { className: c }`: `Json.mkObj [("className", toJson c)]`.
+fn class_name_style(class: &str) -> lean_types::lean::data::json::basic::Json {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    let field = lean_types::Prod::new(LString::new("className"), Json::str(LString::new(class)));
+    slean_data::data::json::mk_obj(&lean_types::List::cons(field, lean_types::List::nil()))
+}
+
+/// `SuggestionStyle.success`.
+pub fn suggestion_style_success() -> lean_types::lean::data::json::basic::Json {
+    class_name_style("information pointer dim")
+}
+
+/// `SuggestionStyle.asHypothesis`.
+pub fn suggestion_style_as_hypothesis() -> lean_types::lean::data::json::basic::Json {
+    class_name_style("goal-hyp pointer dim")
+}
+
+/// `SuggestionStyle.asInaccessible`.
+pub fn suggestion_style_as_inaccessible() -> lean_types::lean::data::json::basic::Json {
+    class_name_style("goal-inaccessible pointer dim")
+}
