@@ -76,6 +76,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .position(|a| a == "--root")
         .and_then(|i| args.get(i + 1))
         .map_or_else(crate::util::repo_root, std::path::PathBuf::from);
+    // The declarations an active entry already names, in any crate: a performance comment for
+    // one of them is stale (switching it on would define the entry twice).
+    let (active, _) = crate::remaining::port_entries(&root);
+    let mut stale = 0;
     // crate -> (perf, pending, draft)
     let mut counts: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
     let dirs = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
@@ -89,6 +93,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut changed = false;
         for line in text.split_inclusive('\n') {
             match classify(line) {
+                Some((Off::Perf, entry))
+                    if entry.split_once('=').is_some_and(|(l, _)| {
+                        active.contains(crate::port_context::display_name(l.trim()))
+                    }) =>
+                {
+                    stale += 1;
+                }
                 Some((Off::Perf, entry)) => {
                     counts.entry(name.clone()).or_default().0 += 1;
                     if on {
@@ -124,6 +135,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         r += d;
     }
     println!("| **all** | {p} | {q} | {r} |");
+    if stale > 0 {
+        println!(
+            "{stale} performance comment(s) name a declaration an active entry already ports (stale, left as they are)"
+        );
+    }
     Ok(())
 }
 
