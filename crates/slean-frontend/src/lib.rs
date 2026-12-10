@@ -112,11 +112,14 @@ pub fn simp_entry_points() -> Vec<*const ()> {
     slean_simp::entry_points()
 }
 
-/// The IR track's ports of the compiler (slean-compiler: `Lean.Compiler.*`, generated from its
-/// `ports.txt`), which `lake` links too. A reference from code the binary runs keeps them in the
-/// link.
+/// The ports of the compiler, generated from each crate's `ports.txt`: the IR track's LCNF passes
+/// (slean-compiler) and the compiler-ir track's backend (slean-compiler-ir: `Lean.Compiler.IR`,
+/// the impure-phase passes, C emission, the compiler's attributes), which `lake` links too. A
+/// reference from code the binary runs keeps them in the link.
 pub fn compiler_entry_points() -> Vec<*const ()> {
-    slean_compiler::exports::entry_points()
+    let mut v = slean_compiler::exports::entry_points();
+    v.extend(slean_compiler_ir::exports::entry_points());
+    v
 }
 
 /// The kernel track's ports: the kernel the elaborator calls (slean-kernel-lean: `lean_add_decl`,

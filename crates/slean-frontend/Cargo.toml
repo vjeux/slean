@@ -28,6 +28,7 @@ slean-tactic-meta = { path = "../slean-tactic-meta" }
 slean-tactic-do = { path = "../slean-tactic-do" }
 slean-simp = { path = "../slean-simp" }
 slean-compiler = { path = "../slean-compiler" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-rt = { path = "../slean-rt" }
 
 [dev-dependencies]
