@@ -1390,8 +1390,267 @@ pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
     })
 }
 
+// -------------------------------------------------------------------------------------------------
+// Applying a result to a goal (Main.lean's `applySimpResult*`, Types.lean's `applySimpResultToTarget`)
+
+slean_core::static_name! {
+    N_EQ_MP_APPLY = "Eq.mp";
+}
+
+fn mvar_type(m: &mut MetaM<'_>, id: &MVarId) -> R<Expr> {
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    Ok(m.get_mvar_decl(id)?.r#type().clone())
+}
+
+slean_core::static_name! {
+    N_TRUE_APPLY = "True";
+    N_FALSE_APPLY = "False";
+}
+
+/// `e.isFalse`: the constant `False`.
+fn is_false(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == N_FALSE_APPLY.get())
+}
+
+/// `applySimpResultToTarget mvarId target r`: the goal with its target replaced by `r.expr`,
+/// through `r.proof?` or definitionally, or the goal itself when nothing changed.
+pub fn apply_simp_result_to_target(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    target: &Expr,
+    r: &SimpResult,
+) -> R<MVarId> {
+    match r.proof_q().get() {
+        Some(proof) => lc::meta::tactic::replace::replace_target_eq(
+            m,
+            mvar_id,
+            r.expr().clone(),
+            proof.clone(),
+        ),
+        None => {
+            if target != r.expr() {
+                lc::meta::tactic::replace::replace_target_def_eq(m, mvar_id, r.expr().clone())
+            } else {
+                Ok(mvar_id)
+            }
+        }
+    }
+}
+
+/// `applySimpResult mvarId val type r mayCloseGoal`: `none` when the goal was closed from a
+/// `False` result, else the new value and type (`Eq.mp` through the proof, or a type hint for a
+/// definitional change).
+pub fn apply_simp_result(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    val: Expr,
+    ty: Expr,
+    r: &SimpResult,
+    may_close_goal: bool,
+) -> R<Option<(Expr, Expr)>> {
+    if may_close_goal && is_false(r.expr()) {
+        let goal_ty = mvar_type(m, mvar_id)?;
+        let h = match r.proof_q().get() {
+            Some(eq_proof) => {
+                let c = Expr::r#const(
+                    N_EQ_MP_APPLY.get().clone(),
+                    lean_types::List::cons(Level::zero(), lean_types::List::nil()),
+                );
+                Expr::app(
+                    Expr::app(
+                        Expr::app(Expr::app(c, ty), r.expr().clone()),
+                        eq_proof.clone(),
+                    ),
+                    val,
+                )
+            }
+            None => val,
+        };
+        let pf = slean_meta::app_builder::mk_false_elim(m, goal_ty, h)?;
+        slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
+        return Ok(None);
+    }
+    match r.proof_q().get() {
+        Some(eq_proof) => {
+            let u = slean_meta::infer_type::get_level(m, &ty)?;
+            let c = Expr::r#const(
+                N_EQ_MP_APPLY.get().clone(),
+                lean_types::List::cons(u, lean_types::List::nil()),
+            );
+            let v = Expr::app(
+                Expr::app(
+                    Expr::app(Expr::app(c, ty), r.expr().clone()),
+                    eq_proof.clone(),
+                ),
+                val,
+            );
+            Ok(Some((v, r.expr().clone())))
+        }
+        None => {
+            if *r.expr() != ty {
+                let v = slean_meta::app_builder::mk_expected_type_hint(m, val, r.expr().clone())?;
+                Ok(Some((v, r.expr().clone())))
+            } else {
+                Ok(Some((val, r.expr().clone())))
+            }
+        }
+    }
+}
+
+/// `applySimpResultToFVarId mvarId fvarId r mayCloseGoal`.
+pub fn apply_simp_result_to_fvar_id(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    fvar_id: &FVarId,
+    r: &SimpResult,
+    may_close_goal: bool,
+) -> R<Option<(Expr, Expr)>> {
+    use slean_meta::basic::LocalDeclExt as _;
+    let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+    apply_simp_result(
+        m,
+        mvar_id,
+        Expr::fvar(fvar_id.clone()),
+        decl.type_().clone(),
+        r,
+        may_close_goal,
+    )
+}
+
+/// `applySimpResultToLocalDeclCore mvarId fvarId r`: the hypothesis asserted with its new type
+/// (the old one cleared if possible, the new one introduced) when its type changed.
+pub fn apply_simp_result_to_local_decl_core(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    fvar_id: FVarId,
+    r: Option<(Expr, Expr)>,
+) -> R<Option<(FVarId, MVarId)>> {
+    use slean_meta::basic::LocalDeclExt as _;
+    let Some((value, type_new)) = r else {
+        return Ok(None);
+    };
+    let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+    if *decl.type_() != type_new {
+        let user_name = lc::local_context::user_name(&decl);
+        let mvar_id = lc::meta::tactic::assert::assert(m, mvar_id, user_name, type_new, value)?;
+        let mvar_id = lc::meta::tactic::clear::try_clear(m, mvar_id, decl.fvar_id().clone())?;
+        let p = lc::meta::tactic::intro::intro1_p(m, mvar_id)?;
+        use lean_types::ProdApi as _;
+        Ok(Some((p.fst().clone(), p.snd().clone())))
+    } else {
+        Ok(Some((fvar_id, mvar_id)))
+    }
+}
+
+/// `applySimpResultToLocalDecl mvarId fvarId r mayCloseGoal`: a definitional result replaces
+/// the hypothesis' type in place (closing the goal from `False`); a proof goes through
+/// applySimpResultToFVarId and the core.
+pub fn apply_simp_result_to_local_decl(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    fvar_id: FVarId,
+    r: &SimpResult,
+    may_close_goal: bool,
+) -> R<Option<(FVarId, MVarId)>> {
+    if r.proof_q().get().is_none() {
+        let mvar_id = lc::meta::tactic::replace::replace_local_decl_def_eq(
+            m,
+            mvar_id,
+            fvar_id.clone(),
+            r.expr().clone(),
+        )?;
+        if may_close_goal && is_false(r.expr()) {
+            let goal_ty = mvar_type(m, &mvar_id)?;
+            let pf = slean_meta::app_builder::mk_false_elim(m, goal_ty, Expr::fvar(fvar_id))?;
+            slean_meta::imports::mvar_id_assign(m, mvar_id, pf)?;
+            Ok(None)
+        } else {
+            Ok(Some((fvar_id, mvar_id)))
+        }
+    } else {
+        let res = apply_simp_result_to_fvar_id(m, &mvar_id, &fvar_id, r, may_close_goal)?;
+        apply_simp_result_to_local_decl_core(m, mvar_id, fvar_id, res)
+    }
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    fn opt_pair(o: Option<(Expr, Expr)>) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
+        lean_types::Option::from_option(o.map(|(a, b)| lean_types::Prod::new(a, b)))
+    }
+    fn opt_pair_fm(
+        o: Option<(FVarId, MVarId)>,
+    ) -> lean_types::Option<lean_types::Prod<FVarId, MVarId>> {
+        lean_types::Option::from_option(o.map(|(a, b)| lean_types::Prod::new(a, b)))
+    }
+    pub fn apply_simp_result_to_target(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        target: &Expr,
+        r: SimpResult,
+    ) -> R<MVarId> {
+        super::apply_simp_result_to_target(m, mvar_id, target, &r)
+    }
+    pub fn apply_simp_result(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        val: Expr,
+        ty: Expr,
+        r: SimpResult,
+        may_close_goal: bool,
+    ) -> R<lean_types::Option<lean_types::Prod<Expr, Expr>>> {
+        Ok(opt_pair(super::apply_simp_result(
+            m,
+            &mvar_id,
+            val,
+            ty,
+            &r,
+            may_close_goal,
+        )?))
+    }
+    pub fn apply_simp_result_to_fvar_id(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        r: SimpResult,
+        may_close_goal: bool,
+    ) -> R<lean_types::Option<lean_types::Prod<Expr, Expr>>> {
+        Ok(opt_pair(super::apply_simp_result_to_fvar_id(
+            m,
+            &mvar_id,
+            &fvar_id,
+            &r,
+            may_close_goal,
+        )?))
+    }
+    pub fn apply_simp_result_to_local_decl_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        r: lean_types::Option<lean_types::Prod<Expr, Expr>>,
+    ) -> R<lean_types::Option<lean_types::Prod<FVarId, MVarId>>> {
+        use lean_types::ProdApi as _;
+        let r = r.get().map(|p| (p.fst().clone(), p.snd().clone()));
+        Ok(opt_pair_fm(super::apply_simp_result_to_local_decl_core(
+            m, mvar_id, fvar_id, r,
+        )?))
+    }
+    pub fn apply_simp_result_to_local_decl(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        r: SimpResult,
+        may_close_goal: bool,
+    ) -> R<lean_types::Option<lean_types::Prod<FVarId, MVarId>>> {
+        Ok(opt_pair_fm(super::apply_simp_result_to_local_decl(
+            m,
+            mvar_id,
+            fvar_id,
+            &r,
+            may_close_goal,
+        )?))
+    }
 
     // The helpers' own entries (the module's sweep).
 

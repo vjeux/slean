@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 79346b7f10afce08
+//! ports.txt fingerprint: a6ab6c51cc03dcc5
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3515,6 +3515,26 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_simp_main_pending;
+    port "Lean.Meta.applySimpResult" = crate::main::exports::apply_simp_result {
+        fn l_Lean_Meta_applySimpResult(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::meta::tactic::simp::types::Result, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_applySimpResult___boxed;
+    }
+    port "Lean.Meta.applySimpResultToFVarId" = crate::main::exports::apply_simp_result_to_fvar_id {
+        fn l_Lean_Meta_applySimpResultToFVarId(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::lean::meta::tactic::simp::types::Result, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_applySimpResultToFVarId___boxed;
+    }
+    port "Lean.Meta.applySimpResultToLocalDeclCore" = crate::main::exports::apply_simp_result_to_local_decl_core {
+        fn l_Lean_Meta_applySimpResultToLocalDeclCore(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::lean::expr::MVarId>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_applySimpResultToLocalDeclCore___boxed;
+    }
+    port "Lean.Meta.applySimpResultToLocalDecl" = crate::main::exports::apply_simp_result_to_local_decl {
+        fn l_Lean_Meta_applySimpResultToLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::lean::meta::tactic::simp::types::Result, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::lean::expr::MVarId>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_applySimpResultToLocalDecl___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_simp_simptheorems_pending;
     port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
         fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
@@ -3574,6 +3594,10 @@ lean_obj::export! {
     port "Lean.Meta.Simp.UsedSimps.toArray" = crate::types::exports::used_simps_to_array {
         fn l_Lean_Meta_Simp_UsedSimps_toArray(x0: &lean_types::lean::meta::tactic::simp::types::UsedSimps) -> lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::Origin>;
         boxed l_Lean_Meta_Simp_UsedSimps_toArray___boxed;
+    }
+    port "Lean.Meta.applySimpResultToTarget" = crate::main::exports::apply_simp_result_to_target {
+        fn l_Lean_Meta_applySimpResultToTarget(x0: lean_types::lean::expr::MVarId, x1: &lean_types::lean::expr::Expr, x2: lean_types::lean::meta::tactic::simp::types::Result, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_applySimpResultToTarget___boxed;
     }
 }
 
