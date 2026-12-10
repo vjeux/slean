@@ -1039,3 +1039,16 @@ pub fn entry_propagate_unit_const_funs(
 pub fn entry_is_congruent_check(g: &mut GoalM<'_>, e1: Expr, e2: Expr) -> Res<bool> {
     is_congruent_check(g, &e1, &e2)
 }
+
+/// `getFunWithGivenDomain? lams d` (private, `Core.lean`): the first lambda whose domain is `d`
+/// (pointer equality).
+pub fn get_fun_with_given_domain_q(lams: &lean_obj::LArray<Expr>, d: &Expr) -> LOption<Expr> {
+    for e in lams.iter() {
+        if let ExprView::Lam { binder_type, .. } = e.view() {
+            if binder_type.ptr_eq(d) {
+                return LOption::some(e.clone());
+            }
+        }
+    }
+    LOption::none()
+}

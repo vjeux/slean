@@ -696,3 +696,9 @@ pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let proof = app_n(proof, &[hx, hi, h3]);
     crate::goal_types::push_eq(g, e, b, proof)
 }
+
+/// `getBV? x` (private, `BitVec.lean`): `getBitVecValue? (← getRoot x)`.
+pub fn entry_get_bv_q(g: &mut GoalM<'_>, x: Expr) -> Res<lean_types::Option<Sigma<Nat, Obj>>> {
+    let r = crate::goal_types::get_root(g, &x)?;
+    lean_calls::lean::meta::lit_values::get_bit_vec_value_q(meta(g), r)
+}

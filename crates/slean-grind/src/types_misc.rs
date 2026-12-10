@@ -459,3 +459,10 @@ pub fn eq_congr_symm_placeholder_proof() -> Expr {
 pub fn methods_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
+
+/// `MethodsRef.toMethods m` (private, `Types.lean`): `unsafe unsafeCast m`, the same object.
+pub fn methods_ref_to_methods(
+    m: &lean_obj::Obj,
+) -> lean_types::lean::meta::tactic::grind::types::Methods {
+    lean_types::lean::meta::tactic::grind::types::Methods::from_obj(m.clone())
+}
