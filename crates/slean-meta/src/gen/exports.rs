@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 297d7a6a861dd3bd
+//! ports.txt fingerprint: 434644187943147a
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5993,6 +5993,10 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_withAuxDeclImp(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withAuxDeclImp___boxed;
         red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withAuxDeclImp___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withAuxDeclImp___redArg___boxed;
+    }
+    port "Lean.Meta.recordSynthPendingFailure" = crate::basic_state::exports::record_synth_pending_failure {
+        fn l_Lean_Meta_recordSynthPendingFailure(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_recordSynthPendingFailure___boxed;
     }
 }
 

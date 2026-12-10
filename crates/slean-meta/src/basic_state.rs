@@ -125,6 +125,33 @@ pub fn record_def_eq_heuristic(m: &mut MetaM<'_>, decl_name: Name) {
     });
 }
 
+/// `recordSynthPendingFailure type`: with diagnostics on, the type's message (with its full
+/// context, since type class resolution changes metavariable and local contexts) recorded once.
+pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
+    use lean_types::lean::message::MessageData;
+    if !m.inner().is_diagnostics_enabled() {
+        return Ok(());
+    }
+    let failures: PersistentHashMap<Expr, MessageData> = {
+        use lean_types::lean::meta::basic::StateApi as _;
+        let d = m.state().diag().clone();
+        Value::from_obj(d.synth_pending_failures().clone())
+    };
+    if failures.contains(&ty) {
+        return Ok(());
+    }
+    let msg = slean_core::rt::trace::TraceM::add_message_context(
+        m,
+        slean_core::m!(slean_core::rt::message::of_expr(&ty)),
+    )?;
+    modify_diag(m, |d| {
+        let f: PersistentHashMap<Expr, MessageData> =
+            Value::from_obj(d.synth_pending_failures().clone());
+        d.with_synth_pending_failures(f.insert(ty, msg).into_obj())
+    });
+    Ok(())
+}
+
 /// `recordInstance declName`.
 pub fn record_instance(m: &mut MetaM<'_>, decl_name: Name) {
     modify_diag(m, |d| {
@@ -270,6 +297,10 @@ pub fn config_with_key_set_transparency(
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
+        super::record_synth_pending_failure(m, ty)
+    }
 
     pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
         super::save_state(m)
