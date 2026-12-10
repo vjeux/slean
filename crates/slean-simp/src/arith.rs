@@ -322,6 +322,14 @@ pub mod util {
             None => false,
         }
     }
+
+    /// `parentIsTarget parent?` (Lean/Meta/Tactic/Simp/Arith.lean).
+    pub fn parent_is_target(parent: lean_types::Option<Expr>) -> bool {
+        match parent.get() {
+            None => false,
+            Some(p) => is_linear_term(p) || is_linear_cnstr(p) || is_dvd_cnstr(p),
+        }
+    }
 }
 
 /// `Lean.Meta.Simp.Arith.Nat` (`Arith/Nat/Basic.lean`, `Arith/Nat/Simp.lean`).
