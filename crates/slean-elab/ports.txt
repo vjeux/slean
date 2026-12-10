@@ -637,3 +637,5 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldView.toSyntax = s
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addStructField = struct_inst::add_struct_field
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getFieldDefaultValue? = struct_inst::get_field_default_value_q
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInstView = struct_inst::elab_struct_inst_view
+Lean.Elab.Term.MutualClosure.getModifiersForLetRecs = mutual_def::get_modifiers_for_let_recs
+Lean.Elab.Term.MutualClosure.pushMain = mutual_def::push_main

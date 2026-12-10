@@ -550,3 +550,127 @@ pub fn get_kind_for_let_recs(main_headers: &LArray<DefViewElabHeader>) -> DefKin
         DefKind::Def
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// `MutualClosure`: the definitions' pre-definitions.
+
+/// `MutualClosure.getModifiersForLetRecs mainHeaders`: the `let rec`s' modifiers: noncomputable,
+/// meta, partial or unsafe when any main definition is.
+pub fn get_modifiers_for_let_recs(main_headers: &LArray<DefViewElabHeader>) -> Modifiers {
+    use lean_types::lean::elab::decl_modifiers::{ComputeKind, RecKind, Visibility};
+    let mods: Vec<Modifiers> = main_headers
+        .iter()
+        .map(|h| h.to_def_view().modifiers().clone())
+        .collect();
+    let compute_kind = if mods
+        .iter()
+        .any(|m| m.compute_kind() == ComputeKind::Noncomputable)
+    {
+        ComputeKind::Noncomputable
+    } else if mods.iter().any(|m| m.compute_kind() == ComputeKind::Meta) {
+        ComputeKind::Meta
+    } else {
+        ComputeKind::Regular
+    };
+    let rec_kind = if mods.iter().any(|m| m.rec_kind() == RecKind::Partial) {
+        RecKind::Partial
+    } else {
+        RecKind::Default
+    };
+    let is_unsafe = mods.iter().any(|m| m.is_unsafe());
+    Modifiers::mk(
+        lean_types::init::prelude::TSyntax::from_obj(
+            lean_types::init::prelude::Syntax::missing().into_obj(),
+        ),
+        LOption::none(),
+        Visibility::Regular,
+        false,
+        compute_kind,
+        rec_kind,
+        is_unsafe,
+        LArray::new(),
+    )
+}
+
+/// `MutualClosure.pushMain preDefs sectionVars mainHeaders mainVals`: a pre-definition per main
+/// definition, abstracted over the section variables (a theorem's type checked to be a
+/// proposition).
+pub fn push_main(
+    m: &mut TermM<'_>,
+    pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
+    section_vars: &LArray<Expr>,
+    main_headers: &LArray<DefViewElabHeader>,
+    main_vals: &LArray<Expr>,
+) -> Result<LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>> {
+    use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
+    let mut pre_defs = pre_defs;
+    for (i, header) in main_headers.iter().enumerate() {
+        let view = header.to_def_view();
+        let data = header.to_def_view_elab_header_data();
+        let termination = lean_calls::lean::elab::mutual_def::decl_val_to_termination_hint(
+            m,
+            view.value().clone(),
+        )?;
+        let main_val = main_vals
+            .get(i)
+            .cloned()
+            .expect("pushMain: a value per header");
+        let termination =
+            crate::pre_definition::termination_hint::termination_hints_remember_extra_params(
+                data.num_params(),
+                termination,
+                &main_val,
+            );
+        let value = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            m.inner_mut(),
+            section_vars,
+            main_val,
+            false,
+            true,
+            false,
+            true,
+            1,
+        )?;
+        let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+            m.inner_mut(),
+            section_vars,
+            data.r#type().clone(),
+            false,
+            true,
+            true,
+            1,
+        )?;
+        if def_kind_is_theorem(view.kind())
+            && !lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), ty.clone())?
+        {
+            let parts = [
+                text("type of theorem `"),
+                lean_calls::lean::message::of_name(data.decl_name().clone()),
+                text("` is not a proposition"),
+                lean_calls::lean::message::indent_expr(ty),
+            ];
+            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+                m,
+                view.r#ref(),
+                parts
+                    .into_iter()
+                    .reduce(MessageData::compose)
+                    .expect("nonempty"),
+            )?;
+            unreachable!("throwErrorAt returns no value");
+        }
+        pre_defs = pre_defs.push(PreDefinition::mk(
+            crate::declaration_range::get_declaration_selection_ref(view.r#ref().clone()),
+            view.kind(),
+            List::from_vec(vec![]),
+            view.modifiers().clone(),
+            data.decl_name().clone(),
+            view.binders().clone(),
+            Nat::from_u64(section_vars.len() as u64),
+            ty,
+            value,
+            termination,
+        ));
+    }
+    Ok(pre_defs)
+}

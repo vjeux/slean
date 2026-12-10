@@ -2488,8 +2488,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_MutualClosure_FixPoint_run___boxed(O, O) -> O; // Lean.Elab.Term.MutualClosure.FixPoint.run (boxed)
         l_Lean_Elab_Term_MutualClosure_Replacement_apply(O, O) -> O; // Lean.Elab.Term.MutualClosure.Replacement.apply def (TObject, @& Object) : Object
         l_Lean_Elab_Term_MutualClosure_Replacement_apply___boxed(O, O) -> O; // Lean.Elab.Term.MutualClosure.Replacement.apply (boxed)
-        l_Lean_Elab_Term_MutualClosure_getModifiersForLetRecs(O) -> O; // Lean.Elab.Term.MutualClosure.getModifiersForLetRecs def (@& Object) : Object
-        l_Lean_Elab_Term_MutualClosure_getModifiersForLetRecs___boxed(O) -> O; // Lean.Elab.Term.MutualClosure.getModifiersForLetRecs (boxed)
         l_Lean_Elab_Term_MutualClosure_insertReplacementForLetRecs(O, O) -> O; // Lean.Elab.Term.MutualClosure.insertReplacementForLetRecs def (TObject, TObject) : TObject
         l_Lean_Elab_Term_MutualClosure_insertReplacementForMainFns(O, O, O, O) -> O; // Lean.Elab.Term.MutualClosure.insertReplacementForMainFns def (TObject, @& Object, @& Object, @& Object) : TObject
         l_Lean_Elab_Term_MutualClosure_insertReplacementForMainFns___boxed(O, O, O, O) -> O; // Lean.Elab.Term.MutualClosure.insertReplacementForMainFns (boxed)
@@ -2499,8 +2497,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_MutualClosure_main___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.MutualClosure.main (boxed)
         l_Lean_Elab_Term_MutualClosure_pushLetRecs(O, O, u8, O, O, O, O, O) -> O; // Lean.Elab.Term.MutualClosure.pushLetRecs def (Object, TObject, UInt8, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_MutualClosure_pushLetRecs___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.MutualClosure.pushLetRecs (boxed)
-        l_Lean_Elab_Term_MutualClosure_pushMain(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.MutualClosure.pushMain def (Object, @& Object, @& Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_MutualClosure_pushMain___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.MutualClosure.pushMain (boxed)
         l_Lean_Elab_Term_elabMutualDef(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabMutualDef def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabMutualDef___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabMutualDef (boxed)
     ];
@@ -2597,6 +2593,14 @@ lean_obj::export! {
     port "Lean.Elab.Term.MutualClosure.getKindForLetRecs" = crate::mutual_def::get_kind_for_let_recs {
         fn l_Lean_Elab_Term_MutualClosure_getKindForLetRecs(x0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> u8 as lean_types::lean::elab::def_view::DefKind;
         boxed l_Lean_Elab_Term_MutualClosure_getKindForLetRecs___boxed;
+    }
+    port "Lean.Elab.Term.MutualClosure.getModifiersForLetRecs" = crate::mutual_def::get_modifiers_for_let_recs {
+        fn l_Lean_Elab_Term_MutualClosure_getModifiersForLetRecs(x0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>) -> lean_types::lean::elab::decl_modifiers::Modifiers;
+        boxed l_Lean_Elab_Term_MutualClosure_getModifiersForLetRecs___boxed;
+    }
+    port "Lean.Elab.Term.MutualClosure.pushMain" = crate::mutual_def::push_main {
+        fn l_Lean_Elab_Term_MutualClosure_pushMain(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_MutualClosure_pushMain___boxed;
     }
 }
 
