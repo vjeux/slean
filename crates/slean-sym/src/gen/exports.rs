@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 517c84ad15df1904
+//! ports.txt fingerprint: 13f52d18f1639c68
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5856,6 +5856,19 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_sym_dsimp_dsimpm_pending;
+    global l___private_Lean_Meta_Sym_DSimp_DSimpM_0__Lean_Meta_Sym_DSimp_MethodsRefPointed = crate::d_simp::d_simp_m::methods_ref_pointed;
+    port "Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl" = crate::d_simp::d_simp_m::methods_to_methods_ref_impl {
+        fn l_Lean_Meta_Sym_DSimp_Methods_toMethodsRefImpl(x0: &lean_types::lean::meta::sym::d_simp::d_simp_m::Methods) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_DSimp_Methods_toMethodsRefImpl___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.MethodsRef.toMethodsImpl" = crate::d_simp::d_simp_m::methods_ref_to_methods_impl {
+        fn l_Lean_Meta_Sym_DSimp_MethodsRef_toMethodsImpl(x0: &lean_obj::Obj) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Methods;
+        boxed l_Lean_Meta_Sym_DSimp_MethodsRef_toMethodsImpl___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_sym_dsimp_dsimproc_pending;
     port "Lean.Meta.Sym.DSimp.DSimproc.andThen" = crate::d_simp::dsimproc::entry_and_then {
         fn l_Lean_Meta_Sym_DSimp_DSimproc_andThen(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
@@ -5902,6 +5915,19 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.Theorems.rewrite" = crate::simp::rewrite::entry_theorems_rewrite {
         fn l_Lean_Meta_Sym_Simp_Theorems_rewrite(x0: &lean_types::lean::meta::sym::simp::theorems::Theorems, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_simpm_pending;
+    global l___private_Lean_Meta_Sym_Simp_SimpM_0__Lean_Meta_Sym_Simp_MethodsRefPointed = crate::simp::simp_m::methods_ref_pointed;
+    port "Lean.Meta.Sym.Simp.Methods.toMethodsRefImpl" = crate::simp::simp_m::methods_to_methods_ref_impl {
+        fn l_Lean_Meta_Sym_Simp_Methods_toMethodsRefImpl(x0: &lean_types::lean::meta::sym::simp::simp_m::Methods) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_Methods_toMethodsRefImpl___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.MethodsRef.toMethodsImpl" = crate::simp::simp_m::methods_ref_to_methods_impl {
+        fn l_Lean_Meta_Sym_Simp_MethodsRef_toMethodsImpl(x0: &lean_obj::Obj) -> lean_types::lean::meta::sym::simp::simp_m::Methods;
+        boxed l_Lean_Meta_Sym_Simp_MethodsRef_toMethodsImpl___boxed;
     }
 }
 

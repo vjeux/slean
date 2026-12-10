@@ -148,6 +148,8 @@ fn has_assigned_level_mvar(m: &mut MetaM<'_>, u: &Level) -> bool {
 // ----- UnifyM
 
 /// `UnifyM.Context` and `UnifyM.State` (private): plain Rust, they never escape `main`.
+/// `pushPending`, `pushLevelPending`, `pushInstPending` and `pushCheckTypePending` are the pushes
+/// onto the `*_pending` fields, and `mkResult` the `MatchUnifyResult` that `main` builds from them.
 struct Unify<'p> {
     pattern: &'p Pattern,
     unify: bool,
@@ -1340,6 +1342,7 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
                 let v2 = instantiate_mvars_s(s, v.clone())?;
                 return is_def_eq_main(s, d, t, &v2);
             }
+            // `whenUndefDo`: each `LBool` check decides unless it is `undef`.
             match try_assign_miller_pattern(s, d, &t_fn, t, v)? {
                 LBool::True => return Ok(true),
                 LBool::False => return Ok(false),

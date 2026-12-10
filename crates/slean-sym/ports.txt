@@ -790,3 +790,10 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # Batch T (kernel-perf): LRAT.Cert's ToExpr IntAction instance.
 # pending: _private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction._lam_0 = bv_decide::lrat::cert::entry_inst_to_expr_int_action_lam_0
 # pending: _private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction = bv_decide::lrat::cert::inst_to_expr_int_action
+# Batch T (kernel-perf): Sym.Simp.SimpM and Sym.DSimp.DSimpM's MethodsRef conversions.
+# pending: _private.Lean.Meta.Sym.Simp.SimpM.0.Lean.Meta.Sym.Simp.MethodsRefPointed = simp::simp_m::methods_ref_pointed
+# pending: Lean.Meta.Sym.Simp.Methods.toMethodsRefImpl = simp::simp_m::methods_to_methods_ref_impl
+# pending: Lean.Meta.Sym.Simp.MethodsRef.toMethodsImpl = simp::simp_m::methods_ref_to_methods_impl
+# pending: _private.Lean.Meta.Sym.DSimp.DSimpM.0.Lean.Meta.Sym.DSimp.MethodsRefPointed = d_simp::d_simp_m::methods_ref_pointed
+# pending: Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl = d_simp::d_simp_m::methods_to_methods_ref_impl
+# pending: Lean.Meta.Sym.DSimp.MethodsRef.toMethodsImpl = d_simp::d_simp_m::methods_ref_to_methods_impl

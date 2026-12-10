@@ -219,3 +219,21 @@ pub fn get_config_red_arg(ctx: &lean_obj::Obj) -> lean_obj::Obj {
 pub fn get_methods_red_arg(methods_ref: &lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::est_out(Ok(methods_ref.clone()))
 }
+
+// ----- `MethodsRef` (`MethodsRefPointed`, `Methods.toMethodsRef`, `MethodsRef.toMethods`):
+// a `Methods` behind an opaque type, converted by `unsafeCast` both ways.
+
+/// `MethodsRefPointed` (private): the opaque type's witness, `box 0` as compiled.
+pub fn methods_ref_pointed() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}
+
+/// `Methods.toMethodsRefImpl m` (`Methods.toMethodsRef`'s implementation): `unsafeCast m`.
+pub fn methods_to_methods_ref_impl(m: &Methods) -> lean_obj::Obj {
+    m.clone().into_obj()
+}
+
+/// `MethodsRef.toMethodsImpl m` (`MethodsRef.toMethods`'s implementation): `unsafeCast m`.
+pub fn methods_ref_to_methods_impl(m: &lean_obj::Obj) -> Methods {
+    Methods::from_obj(m.clone())
+}

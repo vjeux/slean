@@ -445,3 +445,21 @@ pub fn cache_result_red_arg(
     let _ = st_ref_put_sm(st, s.into_obj());
     lean_obj::closure::est_out(Ok(r.into_obj()))
 }
+
+// ----- `MethodsRef` (`MethodsRefPointed`, `Methods.toMethodsRef`, `MethodsRef.toMethods`):
+// a `Methods` behind an opaque type, converted by `unsafeCast` both ways.
+
+/// `MethodsRefPointed` (private): the opaque type's witness, `box 0` as compiled.
+pub fn methods_ref_pointed() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}
+
+/// `Methods.toMethodsRefImpl m` (`Methods.toMethodsRef`'s implementation): `unsafeCast m`.
+pub fn methods_to_methods_ref_impl(m: &Methods) -> lean_obj::Obj {
+    m.clone().into_obj()
+}
+
+/// `MethodsRef.toMethodsImpl m` (`MethodsRef.toMethods`'s implementation): `unsafeCast m`.
+pub fn methods_ref_to_methods_impl(m: &lean_obj::Obj) -> Methods {
+    Methods::from_obj(m.clone())
+}
