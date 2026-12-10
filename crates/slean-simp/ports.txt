@@ -574,3 +574,4 @@ Lean.Meta.Simp.DStep.addExtraArgs = types::exports::dstep_add_extra_args
 # pending (batch off until the landing gate): Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr = inst_globals::nat_inst_to_expr_linear_cnstr
 # pending (batch off until the landing gate): Lean.Meta.Simp.Arith.Int.instToExprPoly = inst_globals::int_inst_to_expr_poly
 # pending (batch off until the landing gate): Lean.Meta.Simp.Arith.Int.instToExprExpr = inst_globals::int_inst_to_expr_expr
+# pending (batch off until the landing gate): Lean.Meta.Simp.instMonadSimpSimpM = inst_globals::inst_monad_simp_simp_m

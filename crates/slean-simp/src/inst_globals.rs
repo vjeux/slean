@@ -157,3 +157,44 @@ pub fn int_inst_to_expr_expr() -> ToExpr<Obj> {
         N_INT_LINEAR_EXPR.get(),
     )
 }
+
+// -------------------------------------------------------------------------------------------------
+// MonadSimp SimpM (Lean/Meta/Tactic/Simp/Main.lean)
+
+/// `instance : MonadSimp SimpM`: `withNewLemmas := withNewLemmas`, `dsimp := dsimp`, and `simp e`
+/// returns `.rfl` when simp leaves `e` unchanged, else `.step r.expr (← r.getProof)`.
+pub fn inst_monad_simp_simp_m() -> lean_types::lean::meta::monad_simp::MonadSimp<Obj> {
+    use lean_types::lean::meta::monad_simp::{
+        MonadSimp, MonadSimpApi as _, Result as MResult, ResultApi as _,
+    };
+    use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
+    // `withNewLemmas {α} xs k`: the erased type argument comes first.
+    let with_new_lemmas = Closure::from_monadic_fn::<MetaSimpFamily>(3, |m, mut args| {
+        let k = args.remove(2);
+        let xs = lean_obj::LArray::<Expr>::from_obj(args.remove(1));
+        crate::main::exports::with_new_lemmas_obj(m, &xs, k).map_err(Value::into_obj)
+    });
+    let dsimp = Closure::from_monadic_fn::<MetaSimpFamily>(1, |m, mut args| {
+        let e = Expr::from_obj(args.remove(0));
+        crate::types::dsimp(m, e)
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    });
+    let simp = Closure::from_monadic_fn::<MetaSimpFamily>(1, |m, mut args| {
+        let e = Expr::from_obj(args.remove(0));
+        let r = crate::types::simp(m, e.clone()).map_err(Value::into_obj)?;
+        if *r.expr() == e {
+            return Ok(MResult::rfl().into_obj());
+        }
+        let h = {
+            use crate::runtime::SimpOps as _;
+            crate::types::result_get_proof(m.meta_m(), &r).map_err(Value::into_obj)?
+        };
+        Ok(MResult::step(r.expr().clone(), h).into_obj())
+    });
+    MonadSimp::mk(
+        with_new_lemmas.into_obj(),
+        dsimp.into_obj(),
+        simp.into_obj(),
+    )
+}

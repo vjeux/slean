@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 85d8f785144e8a7b
+//! ports.txt fingerprint: c951aa6e9d9de5b6
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3496,6 +3496,11 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_tactic_simp_builtinsimprocs_nat_pending;
     global l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_mkBEqNatInstance = crate::builtin_simprocs::nat::exports::mk_beq_nat_instance;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_main_pending;
+    global l_Lean_Meta_Simp_instMonadSimpSimpM = crate::inst_globals::inst_monad_simp_simp_m;
 }
 
 lean_obj::export! {
