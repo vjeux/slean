@@ -2188,3 +2188,4 @@ Lean.Util.ParamMinimizer.instReprStatus.repr = derived::lean_util_param_minimize
 # pending (runtime, reached batch 7): Lean.Expr.FoldConstsImpl.fold = util::fold_consts::fold_impl
 # pending (runtime, reached batch 7): _private.Lean.Util.Trace.0.Lean.checkTraceOption.go = util::trace::check_trace_option_go
 # pending (runtime, reached batch 7): Lean.instToFormatName_lean._lam_0 = data::options::inst_to_format_name_lam_0
+# pending (runtime, reached batch 7): Lean.LocalContext.sanitizeNames = vocab::local_context::sanitize_names

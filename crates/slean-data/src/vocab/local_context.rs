@@ -937,3 +937,52 @@ pub fn modify_local_decls(l: LocalContext, f: &Obj) -> LocalContext {
 pub fn modify_local_decls_entry(l: LocalContext, f: Obj) -> LocalContext {
     modify_local_decls(l, &f)
 }
+
+/// `Name.hasMacroScopes n` (Init/Prelude.lean): a `_hyg` component last, under numeric ones.
+fn name_has_macro_scopes(n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    match n.view() {
+        NameView::Str { str, .. } => str.as_str() == "_hyg",
+        NameView::Num { pre, .. } => name_has_macro_scopes(pre),
+        _ => false,
+    }
+}
+
+/// `LocalContext.sanitizeNames lctx : StateM NameSanitizerState LocalContext`
+/// (src/Lean/LocalContext.lean): under `pp.sanitizeNames` (default true), from the last
+/// declaration down, each user name with macro scopes or already seen gets `sanitizeName`'s
+/// inaccessible name.
+pub fn sanitize_names(
+    l: LocalContext,
+    st: lean_types::lean::hygiene::NameSanitizerState,
+) -> lean_types::Prod<LocalContext, lean_types::lean::hygiene::NameSanitizerState> {
+    use lean_containers::HashSetExt;
+    use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi as _};
+    use lean_types::lean_std::data::hash_set::basic::HashSet;
+    use lean_types::{Prod, ProdApi as _};
+    let key = crate::data::options::name("pp.sanitizeNames");
+    if !crate::data::options::get_bool(st.options(), &key, true) {
+        return Prod::new(l, st);
+    }
+    let mut seen: HashSet<Name> = HashSet::empty();
+    let mut st = st;
+    let mut l = l;
+    let n = size(decls(&l));
+    for i in (0..n).rev() {
+        let Some(decl) = at(decls(&l), i).get().cloned() else {
+            continue;
+        };
+        let user_name = user_name(&decl);
+        let rename = name_has_macro_scopes(&user_name) || seen.contains(&user_name);
+        seen = seen.insert(user_name.clone());
+        if rename {
+            let r = Prod::<Name, NameSanitizerState>::from_obj(
+                lean_calls::lean::hygiene::sanitize_name(user_name, st),
+            );
+            let (new_name, st2) = (r.fst().clone(), r.snd().clone());
+            st = st2;
+            l = lctx_set_user_name(l, fvar_id(&decl), new_name);
+        }
+    }
+    Prod::new(l, st)
+}
