@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8783bc8c079cf0d6
+//! ports.txt fingerprint: 3d55eb7b43c640d6
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3277,6 +3277,14 @@ lean_obj::export! {
     global l_Lean_Doc_Parser_LinkTarget_url = crate::safe::doc_constants::link_target_url;
     global l_Lean_Doc_Parser_LinkTarget_ref = crate::safe::doc_constants::link_target_ref;
     global l_Lean_Doc_Parser_linkTarget = crate::safe::doc_constants::link_target;
+    port "Lean.TSyntax.getVersoBlocks" = crate::safe::doc_constants::get_verso_blocks {
+        fn l_Lean_TSyntax_getVersoBlocks(x0: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        boxed l_Lean_TSyntax_getVersoBlocks___boxed;
+    }
+    port "Lean.TSyntax.getVersoDelimiter" = crate::safe::doc_constants::get_verso_delimiter {
+        fn l_Lean_TSyntax_getVersoDelimiter(x0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString;
+        boxed l_Lean_TSyntax_getVersoDelimiter___boxed;
+    }
 }
 
 lean_obj::export! {

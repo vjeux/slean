@@ -411,3 +411,31 @@ static LINK_TARGET: LeanLazy<Parser> = LeanLazy::new(|| {
 pub fn link_target() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), link_target_lam())
 }
+
+/// `stx[i]`: a node's argument `i`, `missing` otherwise.
+fn syntax_arg(
+    stx: &lean_types::init::prelude::Syntax,
+    i: usize,
+) -> lean_types::init::prelude::Syntax {
+    super::basic::node_args(stx)
+        .get(i)
+        .cloned()
+        .unwrap_or_else(lean_types::init::prelude::Syntax::missing)
+}
+
+/// `TSyntax.getVersoBlocks doc` (src/Lean/DocString/Syntax.lean): the blocks, grouped in a null
+/// node by the repetition that reads them.
+pub fn get_verso_blocks(
+    doc: &lean_types::init::prelude::TSyntax,
+) -> lean_obj::LArray<lean_types::init::prelude::Syntax> {
+    super::basic::node_args(&syntax_arg(doc.raw(), 0))
+}
+
+/// `TSyntax.getVersoDelimiter delim`: the delimiter's characters (`delim[0].getAtomVal`).
+pub fn get_verso_delimiter(delim: &lean_types::init::prelude::TSyntax) -> LString {
+    use lean_types::init::prelude::SyntaxView;
+    match syntax_arg(delim.raw(), 0).view() {
+        SyntaxView::Atom { val, .. } => val.clone(),
+        _ => LString::new(""),
+    }
+}
