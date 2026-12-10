@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 693e627f72155a0e
+//! ports.txt fingerprint: eed19e1d93e951d8
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -7091,6 +7091,67 @@ lean_obj::export! {
     port "Lean.Elab.shareCommonPreDefs" = crate::pre_definition::basic::share_common_pre_defs {
         fn l_Lean_Elab_shareCommonPreDefs(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_shareCommonPreDefs___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_fixedparams_pending;
+    port "Lean.Elab.FixedParams.Info.format" = crate::pre_definition::fixed_params::info_format {
+        fn l_Lean_Elab_FixedParams_Info_format(x0: lean_types::lean::elab::pre_definition::fixed_params::Info) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.Elab.getParamRevDeps" = crate::pre_definition::fixed_params::get_param_rev_deps {
+        fn l_Lean_Elab_getParamRevDeps(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_getParamRevDeps___boxed;
+    }
+    port "Lean.Elab.getFixedParamsInfo" = crate::pre_definition::fixed_params::get_fixed_params_info {
+        fn l_Lean_Elab_getFixedParamsInfo(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::pre_definition::fixed_params::Info via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_getFixedParamsInfo___boxed;
+    }
+    port "Lean.Elab.getFixedParamPerms" = crate::pre_definition::fixed_params::get_fixed_param_perms {
+        fn l_Lean_Elab_getFixedParamPerms(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_getFixedParamPerms___boxed;
+    }
+    port "Lean.Elab.FixedParamPerm.instantiateForall" = crate::pre_definition::fixed_params::perm_instantiate_forall {
+        fn l_Lean_Elab_FixedParamPerm_instantiateForall(x0: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x1: lean_types::lean::expr::Expr, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_FixedParamPerm_instantiateForall___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.instantiateForall.go" = crate::pre_definition::fixed_params::perm_instantiate_forall_go {
+        fn l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_instantiateForall_go(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::List<lean_types::Option<lean_obj::Nat>>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_instantiateForall_go___boxed;
+    }
+    port "Lean.Elab.FixedParamPerm.instantiateLambda" = crate::pre_definition::fixed_params::perm_instantiate_lambda {
+        fn l_Lean_Elab_FixedParamPerm_instantiateLambda(x0: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x1: lean_types::lean::expr::Expr, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_FixedParamPerm_instantiateLambda___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.instantiateLambda.go" = crate::pre_definition::fixed_params::perm_instantiate_lambda_go {
+        fn l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_instantiateLambda_go(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::List<lean_types::Option<lean_obj::Nat>>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_instantiateLambda_go___boxed;
+    }
+    port "Lean.Elab.FixedParamPerm.pickFixed" = crate::pre_definition::fixed_params::perm_pick_fixed {
+        fn l_Lean_Elab_FixedParamPerm_pickFixed(x0: _ O, x1: &lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: &lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Elab_FixedParamPerm_pickFixed___boxed;
+        red_arg l_Lean_Elab_FixedParamPerm_pickFixed___redArg(x1 borrowed, x2 borrowed) boxed l_Lean_Elab_FixedParamPerm_pickFixed___redArg___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.pickFixed.go" = crate::pre_definition::fixed_params::perm_pick_fixed_go {
+        fn l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_pickFixed_go(x0: _ O, x1: lean_types::List<lean_types::Prod<lean_types::Option<lean_obj::Nat>, lean_obj::Obj>>, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_pickFixed_go___redArg(x1, x2);
+    }
+    port "Lean.Elab.FixedParamPerm.buildArgs" = crate::pre_definition::fixed_params::perm_build_args {
+        fn l_Lean_Elab_FixedParamPerm_buildArgs(x0: _ O, x1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: &lean_obj::LArray<lean_obj::Obj>, x3: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Elab_FixedParamPerm_buildArgs___boxed;
+        red_arg l_Lean_Elab_FixedParamPerm_buildArgs___redArg(x1, x2 borrowed, x3) boxed l_Lean_Elab_FixedParamPerm_buildArgs___redArg___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.buildArgs.go" = crate::pre_definition::fixed_params::perm_build_args_go {
+        fn l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_buildArgs_go(x0: _ O, x1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: &lean_obj::LArray<lean_obj::Obj>, x3: lean_obj::LArray<lean_obj::Obj>, x4: lean_obj::Nat, x5: lean_obj::Nat, x6: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_buildArgs_go___boxed;
+        red_arg l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_buildArgs_go___redArg(x1, x2 borrowed, x3, x4, x5, x6) boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_buildArgs_go___redArg___boxed;
+    }
+    port "Lean.Elab.FixedParamPerms.fixedArePrefix" = crate::pre_definition::fixed_params::perms_fixed_are_prefix {
+        fn l_Lean_Elab_FixedParamPerms_fixedArePrefix(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms) -> bool;
+        boxed l_Lean_Elab_FixedParamPerms_fixedArePrefix___boxed;
+    }
+    port "Lean.Elab.FixedParamPerms.erase" = crate::pre_definition::fixed_params::perms_erase {
+        fn l_Lean_Elab_FixedParamPerms_erase(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>) -> lean_types::Prod<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_obj::LArray<lean_types::lean::expr::FVarId>>>;
     }
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a6748441304b6439
+//! ports.txt fingerprint: a3d951bc7afc8630
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -999,6 +999,22 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::structure::State, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_idbg_pending;
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg" = crate::idbg::send_msg {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_sendMsg(x0: &lean_types::lean_std::r#async::tcp::Client, x1: lean_obj::LString, x2: void) -> eio ();
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Idbg_sendMsg___boxed;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.recvMsg" = crate::idbg::recv_msg {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_recvMsg(x0: &lean_types::lean_std::r#async::tcp::Client, x1: void) -> eio lean_obj::LString;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Idbg_recvMsg___boxed;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgServer" = crate::idbg::idbg_server_port {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgServer(x0: &lean_obj::LString, x1: lean_types::lean::data::json::basic::Json, x2: void) -> eio lean_types::Option<lean_obj::LString>;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgServer___boxed;
     }
 }
 
