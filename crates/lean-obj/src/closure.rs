@@ -287,11 +287,13 @@ impl Closure {
     /// # Safety
     /// `fun` takes all `arity` parameters with the boxed convention (each an owned object, even
     /// where the plain symbol has unboxed ones: `lean_apply_*` calls it so once saturated) and
-    /// returns an owned object.
+    /// returns an owned object. Above `LEAN_CLOSURE_MAX_ARGS` (16) parameters it takes them as
+    /// one array (`lean_object**`), the `___boxed` form compiled Lean emits for such a function
+    /// and the one `lean_apply_*` calls a saturated closure of that arity with.
     pub unsafe fn pap(fun: *const c_void, arity: u32, fixed: Vec<Obj>) -> Closure {
-        // `LEAN_CLOSURE_MAX_ARGS` in lean.h, lean_alloc_closure's own limit.
+        // A closure's arity is a `u16` in lean.h's closure object.
         assert!(
-            fixed.len() < arity as usize && arity as usize <= 16,
+            fixed.len() < arity as usize && arity <= u16::MAX as u32,
             "pap: {} fixed arguments of {arity}",
             fixed.len()
         );
