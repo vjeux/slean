@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fa234b9f7b88d110
+//! ports.txt fingerprint: 6d099aaec3ba84a2
 
 lean_obj::export! {
     module lean_parsercompiler = "Lean.ParserCompiler";
@@ -2043,6 +2043,18 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.registerAlias" = crate::parenthesizer::entries6::register_alias {
         fn l_Lean_PrettyPrinter_Parenthesizer_registerAlias(x0: lean_types::init::prelude::Name, x1: lean_types::lean::parser::extension::AliasValue<lean_obj::Obj>, x2: void) -> eio ();
         boxed l_Lean_PrettyPrinter_Parenthesizer_registerAlias___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_pending;
+    port "Lean.PrettyPrinter.Formatter.mkAntiquot.formatter" = crate::gen_pp::extra::mk_antiquot_formatter {
+        fn lean_mk_antiquot_formatter(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: slot owned, x5: slot owned cell, x6: slot owned, x7: slot owned cell, x8: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed lean_mk_antiquot_formatter___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer" = crate::gen_pp::extra::mk_antiquot_parenthesizer {
+        fn lean_mk_antiquot_parenthesizer(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: slot owned, x5: slot owned cell, x6: slot owned, x7: slot owned cell, x8: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed lean_mk_antiquot_parenthesizer___boxed;
     }
 }
 
