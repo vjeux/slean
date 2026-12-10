@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/OfNatModule.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: `Nat` modules' records, and the
 //! translation of their terms into the int-module envelope (`toQ`), with the congruence proofs.
-//! `normNatModuleDiseq` (its `ReifyM` and the `RArray` context) stays Lean's.
+//! `normNatModuleDiseq` with its `ReifyM`.
 //!
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
@@ -328,4 +328,111 @@ pub fn entry_of_nat_module_m_run(
             .call(m, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// `normNatModuleDiseq` and its `ReifyM` (a `StateRefT` over `OfNatModuleM` holding the variables
+// met so far, keyed by pointer as `ExprPtr` is).
+// ---------------------------------------------------------------------------------------------
+
+name! {
+    EQ_NORM_N = "Lean.Grind.Linarith.eq_normN",
+}
+
+#[derive(Default)]
+struct ReifyState {
+    var_map: std::collections::HashMap<usize, Nat>,
+    vars: Vec<Expr>,
+}
+
+type LinExpr = lean_types::init::grind::ordered::linarith::Expr;
+
+/// `reifyVar e` (private).
+fn reify_var(st: &mut ReifyState, e: &Expr) -> LinExpr {
+    use lean_types::init::grind::ordered::linarith::ExprApi;
+    if let Some(x) = st.var_map.get(&e.as_obj().addr()) {
+        return LinExpr::var(x.clone());
+    }
+    let x = Nat::from_u64(st.vars.len() as u64);
+    st.vars.push(e.clone());
+    st.var_map.insert(e.as_obj().addr(), x.clone());
+    LinExpr::var(x)
+}
+
+/// `reify e` (private): `e` as a linear expression over the `Nat` module's operations.
+fn reify(m: &mut OfNatModuleM<'_>, st: &mut ReifyState, e: &Expr) -> Res<LinExpr> {
+    use lean_types::init::grind::ordered::linarith::ExprApi;
+    let ns = get_nat_struct(m)?;
+    let (head, args) = spine(e);
+    if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HADD.get(), 6) {
+        if !is_add_inst(&ns, i) {
+            return Ok(reify_var(st, e));
+        }
+        let (a, b) = (a.clone(), b.clone());
+        let ra = reify(m, st, &a)?;
+        let rb = reify(m, st, &b)?;
+        return Ok(LinExpr::add(ra, rb));
+    }
+    if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HSMUL.get(), 6) {
+        if !is_smul_inst(&ns, i) {
+            return Ok(reify_var(st, e));
+        }
+        let (a, b) = (a.clone(), b.clone());
+        let Some(k) = lean_calls::lean::meta::lit_values::get_nat_value_q(meta(m.inner_mut()), &a)?
+            .get()
+            .cloned()
+        else {
+            return Ok(reify_var(st, e));
+        };
+        let rb = reify(m, st, &b)?;
+        return Ok(LinExpr::nat_mul(k, rb));
+    }
+    if let Some([_, i]) = app_of(&head, &args, ZERO.get(), 2) {
+        if is_zero_inst(&ns, i) {
+            return Ok(LinExpr::zero());
+        }
+        return Ok(reify_var(st, e));
+    }
+    if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
+        if is_def_eq_d(meta(m.inner_mut()), e.clone(), ns.zero().clone())? {
+            return Ok(LinExpr::zero());
+        }
+        return Ok(reify_var(st, e));
+    }
+    Ok(reify_var(st, e))
+}
+
+/// `normNatModuleDiseq a b` (`OfNatModule.lean`): a disequality `a ≠ b` in a `Nat` module whose
+/// sides normalize (`toPolyN`) to the same polynomial closes the goal with `eq_normN`.
+pub fn norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<()> {
+    let mut st = ReifyState::default();
+    let ea = reify(m, &mut st, &a)?;
+    let eb = reify(m, &mut st, &b)?;
+    let pa = lean_calls::init::grind::module::nat_module_norm::to_poly_n(ea.clone());
+    let pb = lean_calls::init::grind::module::nat_module_norm::to_poly_n(eb.clone());
+    if !lean_calls::init::grind::ordered::linarith::inst_b_eq_poly_beq(&pa, &pb) {
+        return Ok(());
+    }
+    let ns = get_nat_struct(m)?;
+    let ctx =
+        slean_sym::arith::norm::mk_context(meta(m.inner_mut()), ns.r#type(), ns.zero(), &st.vars)?;
+    let heq = apps(
+        mk_const(EQ_NORM_N.get(), &ns),
+        [
+            ns.r#type().clone(),
+            ns.nat_module_inst().clone(),
+            ctx,
+            super::to_expr::of_lin_expr(ea),
+            super::to_expr::of_lin_expr(eb),
+            Expr::cast_ref(lean_glue::globals::EAGER_REFL_BOOL_TRUE.get()).clone(),
+        ],
+    );
+    let g = m.inner_mut();
+    let dp = crate::diseq::mk_diseq_proof(g, a, b)?;
+    crate::types_misc::close_goal(g, Expr::app(dp, heq))
+}
+
+/// `normNatModuleDiseq`'s C entry signature.
+pub fn entry_norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<()> {
+    norm_nat_module_diseq(m, a, b)
 }

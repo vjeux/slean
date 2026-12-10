@@ -600,6 +600,7 @@ Lean.Meta.Tactic.Grind.Arith.Linear.PP
 Lean.Meta.Tactic.Grind.Arith.Linear.ToExpr
 Lean.Meta.Tactic.Grind.Arith.Linear.VarRename
 Init.Grind.Ordered.Linarith
+Init.Grind.Module.NatModuleNorm
 Lean.Meta.Sym.Arith.Insts
 Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly
 Lean.Meta.Tactic.Grind.Arith.CommRing.Power

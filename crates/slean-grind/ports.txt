@@ -1570,3 +1570,4 @@ _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.applyInjection? = intro:
 
 # kernel batch 16 (pending until the batch's landing gate)
 # pending: _private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.propagateEqs = ac::eq::propagate_eqs
+# pending: Lean.Meta.Grind.Arith.Linear.normNatModuleDiseq = arith::linear::of_nat_module::entry_norm_nat_module_diseq

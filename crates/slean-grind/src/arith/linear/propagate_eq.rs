@@ -12,6 +12,7 @@ use super::linear_m::{
     inconsistent, is_comm_ring, is_ordered_add, modify_struct_with, poly_find_var_to_subst,
     poly_gcd_coeffs, poly_pick_var_to_elim_q, poly_update_occs, reset_assignment_from, run,
 };
+use super::of_nat_module::norm_nat_module_diseq;
 use super::reify::reify_q;
 use super::var::{
     diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr, poly_denote_expr,
@@ -27,7 +28,7 @@ use lean_calls::lean::meta::tactic::grind::arith::linear::den::{
 };
 use lean_calls::lean::meta::tactic::grind::arith::linear::denote_expr::to_int_module_expr;
 use lean_calls::lean::meta::tactic::grind::arith::linear::of_nat_module::{
-    get_nat_struct, in_same_nat_struct_q, norm_nat_module_diseq, of_nat_module,
+    get_nat_struct, in_same_nat_struct_q, of_nat_module,
 };
 use lean_calls::lean::meta::tactic::grind::arith::linear::proof::{
     propagate_imp_eq, set_inconsistent,
