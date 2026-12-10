@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 266458f8083990a7
+//! ports.txt fingerprint: 40b6b7025171fce9
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -397,6 +397,11 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.replaceRecApps" = crate::elab::pre_definition::partial_fixpoint::main::entry_replace_rec_apps {
         fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_replaceRecApps(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_replaceRecApps___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.unReplaceRecApps" = crate::elab::pre_definition::partial_fixpoint::main::un_replace_rec_apps {
+        fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_unReplaceRecApps(x0: _ O, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_unReplaceRecApps___boxed;
+        red_arg l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_unReplaceRecApps___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_unReplaceRecApps___redArg___boxed;
     }
 }
 
@@ -1013,8 +1018,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Init_Simproc] meta [];
     forward [
-        l_Lean_Elab_WF_mkUnfoldEq(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.mkUnfoldEq def (Object, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_mkUnfoldEq___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.mkUnfoldEq (boxed)
     ];
     aliases [];
     globals [];
@@ -1034,6 +1037,10 @@ lean_obj::export! {
     port "Lean.Elab.WF.mkBinaryUnfoldEq" = crate::elab::pre_definition::wf::unfold::mk_binary_unfold_eq {
         fn l_Lean_Elab_WF_mkBinaryUnfoldEq(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_mkBinaryUnfoldEq___boxed;
+    }
+    port "Lean.Elab.WF.mkUnfoldEq" = crate::elab::pre_definition::wf::unfold::mk_unfold_eq {
+        fn l_Lean_Elab_WF_mkUnfoldEq(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::init::prelude::Name, x2: lean_types::lean::meta::tactic::simp::types::Result, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_mkUnfoldEq___boxed;
     }
 }
 
@@ -5888,23 +5895,6 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.SatAtBVLogical.proveFalse" = crate::bv_decide::reflect::reify::entry_prove_false {
         fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_partialfixpoint_main_pending;
-    port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.unReplaceRecApps" = crate::elab::pre_definition::partial_fixpoint::main::un_replace_rec_apps {
-        fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_unReplaceRecApps(x0: _ O, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_unReplaceRecApps___boxed;
-        red_arg l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_unReplaceRecApps___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__Lean_Elab_unReplaceRecApps___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_wf_unfold_pending;
-    port "Lean.Elab.WF.mkUnfoldEq" = crate::elab::pre_definition::wf::unfold::mk_unfold_eq {
-        fn l_Lean_Elab_WF_mkUnfoldEq(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::init::prelude::Name, x2: lean_types::lean::meta::tactic::simp::types::Result, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_mkUnfoldEq___boxed;
     }
 }
 
