@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3503437c2154dc73
+//! ports.txt fingerprint: cf4f6d668d110622
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9017,6 +9017,16 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_saveSource(x0: lean_types::lean::meta::tactic::grind::e_match::Choice, x1: &lean_types::lean::expr::Expr, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::tactic::grind::e_match::Choice via lean_types::monad::GoalM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_saveSource___boxed;
         red_arg l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_saveSource___redArg(x0, x1 borrowed, x2 borrowed, x4 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_saveSource___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatch.M.run" = crate::ematch_round::entry_m_run {
+        fn l_Lean_Meta_Grind_EMatch_M_run(x0: _ O, x1: lean_obj::Obj, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::tactic::grind::e_match::SearchState> via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_EMatch_M_run___boxed;
+        red_arg l_Lean_Meta_Grind_EMatch_M_run___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Grind_EMatch_M_run___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatch.M.run'" = crate::ematch_round::entry_m_run_prime {
+        fn l_Lean_Meta_Grind_EMatch_M_run_x27(x0: _ O, x1: lean_obj::Obj, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_EMatch_M_run_x27___boxed;
+        red_arg l_Lean_Meta_Grind_EMatch_M_run_x27___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Grind_EMatch_M_run_x27___redArg___boxed;
     }
 }
 

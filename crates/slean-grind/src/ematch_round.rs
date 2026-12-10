@@ -205,3 +205,22 @@ pub fn ematch_only(g: &mut GoalM<'_>, thms: LArray<EMatchTheorem>) -> Res<bool> 
     }
     Ok(g.with_state(|st| *st.to_goal_state().ematch().num_instances() != num_instances))
 }
+
+/// `EMatch.M.run x` (`EMatch.lean`): `x` with the default context and search state, its result
+/// and final search state.
+pub fn entry_m_run(g: &mut GoalM<'_>, x: Obj) -> Res<lean_types::Prod<Obj, SearchState>> {
+    let ctx = default_ctx();
+    let (r, s) = StateLayer::run(default_search_state(), g.reborrow(), |sl| -> Res<Obj> {
+        let mut em = ReaderLayer::new(&ctx, sl.reborrow());
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(&mut em, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    });
+    Ok(<lean_types::Prod<Obj, SearchState> as lean_types::ProdApi<Obj, SearchState>>::new(r?, s))
+}
+
+/// `EMatch.M.run' x` (`EMatch.lean`): `x`'s result with the default context and search state.
+pub fn entry_m_run_prime(g: &mut GoalM<'_>, x: Obj) -> Res<Obj> {
+    use lean_types::ProdApi;
+    Ok(entry_m_run(g, x)?.fst().clone())
+}
