@@ -47,12 +47,7 @@ fn let_expr_m(m: &mut MetaM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Exp
 /// `match_expr e with | c a₁ … aₙ => …` (`e.cleanupAnnotations`, then `e.isAppOfArity c n`): the
 /// arguments.
 fn let_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
-    let e = lc::expr::cleanup_annotations(e.clone());
-    if lc::expr::is_app_of_arity(&e, c, Nat::small(n)) {
-        Some(e.get_app_args().to_vec())
-    } else {
-        None
-    }
+    crate::expr_match::safe::app_args(e, c, n)
 }
 
 /// `getRawNatValue? e`.

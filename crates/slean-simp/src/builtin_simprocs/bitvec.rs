@@ -672,7 +672,7 @@ pub mod exports {
         let Some(args) = let_expr_m(m, &e, N_OF_FIN.get(), 2) else {
             return Ok(dcontinue());
         };
-        let Some(w) = slean_meta::offset::compiled::eval_nat(m.meta_m(), &args[0])? else {
+        let Some(w) = slean_meta::offset::eval_nat(m.meta_m(), &args[0])? else {
             return Ok(dcontinue());
         };
         let Some((_, v)) = slean_meta::lit_values::get_fin_value_q(m.meta_m(), &args[1])? else {

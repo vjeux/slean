@@ -436,12 +436,7 @@ fn simp_have_telescope_aux(
 /// `detectSimpHaveLemma proof`.
 fn detect_simp_have_lemma(proof: &Expr, expr_type: &Expr, expr: &Expr) -> Option<SimpHaveResult> {
     let match_expr = |e: &Expr, cn: &Name, n: usize| -> Option<Vec<Expr>> {
-        let e = lc::expr::cleanup_annotations(e.clone());
-        if lc::expr::is_app_of_arity(&e, cn, Nat::small(n)) {
-            Some(e.get_app_args().to_vec())
-        } else {
-            None
-        }
+        slean_meta::expr_match::safe::app_args(e, cn, n)
     };
     let a = match_expr(proof, N_ID.get(), 2)?;
     let (eq, proof1) = (a[0].clone(), a[1].clone());

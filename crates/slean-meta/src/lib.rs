@@ -28,6 +28,7 @@ pub mod congr_theorems;
 pub mod dec_level;
 pub mod discr_tree;
 pub mod expr_def_eq;
+pub mod expr_match;
 pub mod fun_info;
 pub mod get_unfoldable_const;
 pub mod have_telescope;

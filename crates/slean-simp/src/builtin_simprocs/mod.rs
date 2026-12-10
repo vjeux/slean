@@ -75,28 +75,12 @@ fn inst_if_mvar_app(m: &mut SimpM<'_>, e: &Expr) -> Expr {
 }
 
 fn let_expr_m(m: &mut SimpM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
-    use slean_meta::basic::MetaOps as _;
-    let e = if e.get_app_fn().is_mvar() {
-        m.meta_m().instantiate_mvars(e.clone())
-    } else {
-        e.clone()
-    };
-    let e = lc::expr::cleanup_annotations(e);
-    if is_app_of_arity(&e, c, n) {
-        Some(e.get_app_args().to_vec())
-    } else {
-        None
-    }
+    slean_meta::expr_match::safe::app_args_m(m.meta_m(), e, c, n)
 }
 
 /// `match_expr e with | c a₁ … aₙ => …`: `cleanupAnnotations` only.
 fn match_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
-    let e = lc::expr::cleanup_annotations(e.clone());
-    if is_app_of_arity(&e, c, n) {
-        Some(e.get_app_args().to_vec())
-    } else {
-        None
-    }
+    slean_meta::expr_match::safe::app_args(e, c, n)
 }
 
 fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {

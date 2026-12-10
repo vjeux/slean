@@ -1052,15 +1052,54 @@ fn to_unfold_thms(d: &SimpTheorems) -> &PersistentHashMap<Name, LArray<Name>> {
     PersistentHashMap::cast_ref(d.to_unfold_thms())
 }
 
+/// The shared empty `SimpTheorems` (`default`), whose fields stand in for a field moved out.
+fn placeholder() -> &'static SimpTheorems {
+    lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get()
+}
+
+// Moving a field out of `d` before updating it: an exclusive `d` then hands over an exclusive
+// field, and the persistent structure is updated in place, as the compiled `{ d with f := … }`
+// is (a clone left in `d` makes every update copy its path; +2 G importing Mathlib's simp sets).
+fn take_lemma_names(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Origin>) {
+    let v = lemma_names(&d).clone();
+    (d.with_lemma_names(placeholder().lemma_names().clone()), v)
+}
+fn take_to_unfold(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Name>) {
+    let v = to_unfold(&d).clone();
+    (d.with_to_unfold(placeholder().to_unfold().clone()), v)
+}
+fn take_erased(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Origin>) {
+    let v = erased(&d).clone();
+    (d.with_erased(placeholder().erased().clone()), v)
+}
+fn take_to_unfold_thms(d: SimpTheorems) -> (SimpTheorems, PersistentHashMap<Name, LArray<Name>>) {
+    let v = to_unfold_thms(&d).clone();
+    (
+        d.with_to_unfold_thms(placeholder().to_unfold_thms().clone()),
+        v,
+    )
+}
+fn take_post(d: SimpTheorems) -> (SimpTheorems, DiscrTree<SimpTheorem>) {
+    let v = d.post().clone();
+    (d.with_post(placeholder().post().clone()), v)
+}
+fn take_pre(d: SimpTheorems) -> (SimpTheorems, DiscrTree<SimpTheorem>) {
+    let v = d.pre().clone();
+    (d.with_pre(placeholder().pre().clone()), v)
+}
+
 /// `SimpTheorems.eraseCore d thmId`.
 pub fn erase_core(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
-    let erased2 = erased(&d).clone().insert(thm_id.clone());
-    let names2 = lemma_names(&d).clone().erase(thm_id);
+    let (d, erased2) = take_erased(d);
+    let erased2 = erased2.insert(thm_id.clone());
+    let (d, names2) = take_lemma_names(d);
+    let names2 = names2.erase(thm_id);
     let d = d
         .with_erased(erased2.into_obj())
         .with_lemma_names(names2.into_obj());
     if let OriginView::Decl { decl_name, .. } = thm_id.view() {
-        let tu = to_unfold(&d).clone().erase(decl_name);
+        let (d, tu) = take_to_unfold(d);
+        let tu = tu.erase(decl_name);
         let d = d.with_to_unfold(tu.into_obj());
         if let Some(thms) = to_unfold_thms(&d).find(decl_name).cloned() {
             return thms.iter().fold(d, |d, n| {
@@ -1090,7 +1129,8 @@ fn erase_fwd_if_bwd(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
 
 /// `SimpTheorems.unerase d thmId`.
 pub fn unerase(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
-    let e = erased(&d).clone().erase(thm_id);
+    let (d, e) = take_erased(d);
+    let e = e.erase(thm_id);
     d.with_erased(e.into_obj())
 }
 
@@ -1112,19 +1152,23 @@ fn insert_key_value(
 /// `SimpTheorems.addSimpTheorem d e`.
 pub fn add_simp_theorem(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
     let d = erase_fwd_if_bwd(d, e);
-    let names = lemma_names(&d).clone().insert(e.origin().clone());
+    let (d, names) = take_lemma_names(d);
+    let names = names.insert(e.origin().clone());
     if e.post() {
-        let post = insert_key_value(d.post().clone(), e.keys(), e.clone());
+        let (d, post) = take_post(d);
+        let post = insert_key_value(post, e.keys(), e.clone());
         d.with_post(post).with_lemma_names(names.into_obj())
     } else {
-        let pre = insert_key_value(d.pre().clone(), e.keys(), e.clone());
+        let (d, pre) = take_pre(d);
+        let pre = insert_key_value(pre, e.keys(), e.clone());
         d.with_pre(pre).with_lemma_names(names.into_obj())
     }
 }
 
 /// `SimpTheorems.addDeclToUnfoldCore d declName`.
 pub fn add_decl_to_unfold_core(d: SimpTheorems, decl_name: &Name) -> SimpTheorems {
-    let t = to_unfold(&d).clone().insert(decl_name.clone());
+    let (d, t) = take_to_unfold(d);
+    let t = t.insert(decl_name.clone());
     d.with_to_unfold(t.into_obj())
 }
 
@@ -1157,9 +1201,8 @@ pub fn register_decl_to_unfold_thms(
     decl_name: &Name,
     eq_thms: LArray<Name>,
 ) -> SimpTheorems {
-    let t = to_unfold_thms(&d)
-        .clone()
-        .insert(decl_name.clone(), eq_thms);
+    let (d, t) = take_to_unfold_thms(d);
+    let t = t.insert(decl_name.clone(), eq_thms);
     d.with_to_unfold_thms(t.into_obj())
 }
 

@@ -38,20 +38,15 @@ fn let_expr_levels(
     c: &Name,
     n: usize,
 ) -> Option<(List<Level>, Vec<Expr>)> {
-    let e = if e.get_app_fn().is_mvar() {
-        m.meta_m().instantiate_mvars(e.clone())
-    } else {
-        e.clone()
-    };
-    let e = lc::expr::cleanup_annotations(e);
-    if !is_app_of_arity(&e, c, n) {
-        return None;
-    }
-    let us = match e.get_app_fn().view() {
+    // `f` is the head constant as `match_expr` reaches it (spec 027 FR5).
+    let e = slean_meta::offset::instantiate_mvars_if_mvar_app(m.meta_m(), e);
+    let (head, args) = slean_meta::expr_match::safe::spine(&e);
+    slean_meta::expr_match::safe::app_of(&head, &args, c, n)?;
+    let us = match head.view() {
         ExprView::Const { us, .. } => us.clone(),
         _ => return None,
     };
-    Some((us, e.get_app_args().to_vec()))
+    Some((us, args))
 }
 
 fn mk_app5(f: Expr, a: &[Expr]) -> Expr {

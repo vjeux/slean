@@ -341,7 +341,7 @@ pub mod exports {
         let Some(args) = super::super::let_expr_m(m, &e, N_DVD.get(), 4) else {
             return Ok(scontinue());
         };
-        if !slean_meta::offset::compiled::matches_instance(
+        if !slean_meta::offset::matches_instance(
             m.meta_m(),
             &args[1],
             &mk_const(N_INT_INST_DVD.get()),

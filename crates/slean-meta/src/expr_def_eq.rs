@@ -3191,7 +3191,7 @@ fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult
             }
             let r = is_def_eq_nat(m, t, s)?;
             when_undef_do(m, r, |m| {
-                let r = lbool_of_u8(crate::offset::compiled::is_def_eq_offset(m, t, s)?);
+                let r = lbool_of_u8(crate::offset::is_def_eq_offset(m, t, s)?);
                 when_undef_do(m, r, |m| {
                     let r = is_def_eq_delta(m, t, s)?;
                     when_undef_do(m, r, |m| {

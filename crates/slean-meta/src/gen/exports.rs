@@ -2058,6 +2058,43 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_offset = "Lean.Meta.Offset";
+    initializers runtime_initialize_Lean_Meta_Offset, meta_initialize_Lean_Meta_Offset, initialize_Lean_Meta_Offset;
+    imports [
+        Lean_Data_LBool: runtime_initialize_Lean_Data_LBool, initialize_Lean_Data_LBool;
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_Meta_NatInstTesters: runtime_initialize_Lean_Meta_NatInstTesters, initialize_Lean_Meta_NatInstTesters;
+        Lean_Util_SafeExponentiation: runtime_initialize_Lean_Util_SafeExponentiation, initialize_Lean_Util_SafeExponentiation;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_LBool, runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_NatInstTesters, runtime_initialize_Lean_Util_SafeExponentiation] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.evalNat" = crate::offset::exports::eval_nat {
+        fn l_Lean_Meta_evalNat(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_evalNat___boxed;
+    }
+    port "Lean.Meta.matchesInstance" = crate::offset::exports::matches_instance {
+        fn l_Lean_Meta_matchesInstance(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_matchesInstance___boxed;
+    }
+    port "Lean.Meta.isOffset?" = crate::offset::exports::is_offset_q {
+        fn l_Lean_Meta_isOffset_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isOffset_x3f___boxed;
+    }
+    port "Lean.Meta.mkOffset" = crate::offset::exports::mk_offset {
+        fn l_Lean_Meta_mkOffset(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkOffset___boxed;
+    }
+    port "Lean.Meta.isDefEqOffset" = crate::offset::exports::is_def_eq_offset {
+        fn l_Lean_Meta_isDefEqOffset(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio u8 as lean_types::lean::data::l_bool::LBool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isDefEqOffset___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_structure = "Lean.Meta.Structure";
     initializers runtime_initialize_Lean_Meta_Structure, meta_initialize_Lean_Meta_Structure, initialize_Lean_Meta_Structure;
     imports [
@@ -2440,5 +2477,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_aclt, lean_meta_abstractmvars, lean_meta_abstractnestedproofs, lean_meta_appbuilder, lean_meta_basic, lean_meta_check, lean_meta_closure, lean_meta_congrtheorems, lean_meta_ctorrecognizer, lean_meta_declevel, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_exprdefeq, lean_meta_getunfoldableconst, lean_meta_havetelescope, lean_meta_infertype, lean_meta_lettohave, lean_meta_leveldefeq, lean_meta_litvalues, lean_meta_structure, lean_meta_synthinstance, lean_meta_transform, lean_meta_unificationhint, lean_meta_whnf];
+    entry_points [lean_meta_aclt, lean_meta_abstractmvars, lean_meta_abstractnestedproofs, lean_meta_appbuilder, lean_meta_basic, lean_meta_check, lean_meta_closure, lean_meta_congrtheorems, lean_meta_ctorrecognizer, lean_meta_declevel, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_exprdefeq, lean_meta_getunfoldableconst, lean_meta_havetelescope, lean_meta_infertype, lean_meta_lettohave, lean_meta_leveldefeq, lean_meta_litvalues, lean_meta_offset, lean_meta_structure, lean_meta_synthinstance, lean_meta_transform, lean_meta_unificationhint, lean_meta_whnf];
 }

@@ -1099,12 +1099,7 @@ pub fn mk_let_body_congr(m: &mut MetaM<'_>, a: Expr, h: Expr) -> MetaResult<Expr
 
 /// `match_expr h with | c _ h => some h | _ => none` (`match_expr` cleans up annotations first).
 fn match_app2(h: &Expr, c: &Name) -> Option<Expr> {
-    let h = lc::expr::cleanup_annotations(h.clone());
-    if is_app_of_arity(&h, c, 2) {
-        Some(app_arg(&h))
-    } else {
-        None
-    }
+    crate::expr_match::safe::app_args(h, c, 2).map(|a| a[1].clone())
 }
 
 /// `mkOfEqFalseCore p h`.
