@@ -639,9 +639,57 @@ pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>
     Ok((index, Some(facts)))
 }
 
+/// `OmegaM.run m cfg`: `m` with an empty cache and atom table, `cfg` as its configuration, under
+/// `CanonM.run'` (transparency `instances`, an empty canonicalizer state).
+pub fn run<R>(
+    m: &mut MetaM<'_>,
+    cfg: OmegaConfig,
+    f: impl FnOnce(&mut OmegaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use lean_obj::monad::{MonadHandle, ReaderLayer, ScalarReaderLayer, StateLayer};
+    use lean_types::lean::elab::tactic::omega::omega_m::{Context, ContextApi, State, StateApi};
+    let canon_init = lean_calls::lean::meta::canonicalizer::INST_INHABITED_STATE
+        .get()
+        .default()
+        .clone();
+    let empty = || {
+        lean_calls::lean_std::data::hash_map::basic::empty_with_capacity(
+            &expr_beq(),
+            &expr_hashable(),
+            &Nat::small(8),
+        )
+    };
+    let ctx = Context::mk(cfg);
+    StateLayer::run(canon_init, m.reborrow(), |canon_st| {
+        // `TransparencyMode.instances`
+        let mut canon = ScalarReaderLayer::new(3u8, canon_st.reborrow());
+        let mut rl = ReaderLayer::new(&ctx, canon.reborrow());
+        StateLayer::run(State::mk(empty()), rl.reborrow(), |st| {
+            StateLayer::run(
+                empty().into_obj(),
+                st.reborrow(),
+                |om| f(&mut om.reborrow()),
+            )
+            .0
+        })
+        .0
+    })
+    .0
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn run(m: &mut MetaM<'_>, x: lean_obj::Obj, cfg: OmegaConfig) -> MetaResult<lean_obj::Obj> {
+        use lean_obj::Value;
+        crate::init_ports();
+        let x = lean_obj::closure::Closure::from_obj(x);
+        super::run(m, cfg, |m| {
+            x.call(m, vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
 
     pub fn nat_cast_q(n: Expr) -> lean_types::Option<Nat> {
         crate::init_ports();

@@ -887,6 +887,28 @@ pub mod exports {
     use lean_obj::{Obj, Value};
     use lean_types::{Option as LOption, Prod};
 
+    pub fn with_new_eqs(
+        m: &mut MetaM<'_>,
+        targets: LArray<Expr>,
+        targets_new: LArray<Expr>,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        crate::init_ports();
+        let k = Closure::from_obj(k);
+        let ts: Vec<Expr> = targets.iter().cloned().collect();
+        let tns: Vec<Expr> = targets_new.iter().cloned().collect();
+        super::with_new_eqs(m, &ts, &tns, &mut |m, a, b| {
+            k.call(
+                m,
+                vec![
+                    LArray::from_vec(a).into_obj(),
+                    LArray::from_vec(b).into_obj(),
+                ],
+            )
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
     pub fn get_inductive_universe_and_params(
         m: &mut MetaM<'_>,
         ty: Expr,

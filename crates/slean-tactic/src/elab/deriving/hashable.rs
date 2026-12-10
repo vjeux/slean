@@ -17,7 +17,7 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, HeaderApi};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::monad::{MetaM, TermM};
+use lean_types::monad::{CommandM, MetaM, TermM};
 use lean_types::prelude::*;
 use slean_core::rt::views::ExprExt;
 use slean_meta::basic::MetaOps;
@@ -375,8 +375,29 @@ pub fn mk_hashable_instance_cmds(t: &mut TermM<'_>, decl_name: &Name) -> MetaRes
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
+
+/// `mkHashableHandler declNames`.
+pub fn mk_hashable_handler(c: &mut CommandM<'_>, decl_names: &[Name]) -> MetaResult<bool> {
+    u::cmd::with_exporting(c, false, |c| {
+        if u::cmd::all_inductive(c, decl_names) {
+            for n in decl_names {
+                u::cmd::derive_each(c, n, mk_hashable_instance_cmds)?;
+            }
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    })
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn mk_hashable_handler(c: &mut CommandM<'_>, decl_names: LArray<Name>) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_hashable_handler(c, &names)
+    }
 
     pub fn mk_hashable_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
         crate::init_ports();

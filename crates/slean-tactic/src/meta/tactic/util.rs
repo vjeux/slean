@@ -400,6 +400,15 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    pub fn throw_nested_tactic_ex(
+        m: &mut MetaM<'_>,
+        tactic_name: Name,
+        ex: lean_types::lean::exception::Exception,
+    ) -> MetaResult<lean_obj::Obj> {
+        crate::init_ports();
+        super::throw_nested_tactic_ex(m, &tactic_name, &ex)
+    }
+
     pub fn throw_tactic_ex(
         m: &mut MetaM<'_>,
         tactic_name: Name,

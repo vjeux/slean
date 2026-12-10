@@ -151,8 +151,28 @@ pub fn expose_names(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `withExposedNames k`: `k` at a new metavariable depth, in the local context with every name
+/// exposed.
+pub fn with_exposed_names<R>(
+    m: &mut MetaM<'_>,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let lctx = get_lctx_with_exposed_names(m)?;
+    m.with_new_mctx_depth(false, |m| m.with_lctx(lctx, k))
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn with_exposed_names(m: &mut MetaM<'_>, k: lean_obj::Obj) -> MetaResult<lean_obj::Obj> {
+        use lean_obj::Value;
+        crate::init_ports();
+        let k = lean_obj::closure::Closure::from_obj(k);
+        super::with_exposed_names(m, |m| {
+            k.call(m, vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
 
     pub fn expose_names(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         crate::init_ports();

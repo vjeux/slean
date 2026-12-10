@@ -29,6 +29,8 @@ static KIND_GUARD_TARGET: LeanStatic<Name> = LeanStatic::new();
 static KIND_GUARD_TARGET_CONV: LeanStatic<Name> = LeanStatic::new();
 static KIND_GUARD_HYP: LeanStatic<Name> = LeanStatic::new();
 static KIND_GUARD_HYP_CONV: LeanStatic<Name> = LeanStatic::new();
+static KIND_GUARD_CMD: LeanStatic<Name> = LeanStatic::new();
+static KIND_GUARD_EXPR_CMD: LeanStatic<Name> = LeanStatic::new();
 static KINDS_R: LeanStatic<Name> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
@@ -45,6 +47,8 @@ pub fn init() {
     KIND_GUARD_TARGET_CONV.set(dotted(&["Lean", "Parser", "Tactic", "guardTargetConv"]));
     KIND_GUARD_HYP.set(dotted(&["Lean", "Parser", "Tactic", "guardHyp"]));
     KIND_GUARD_HYP_CONV.set(dotted(&["Lean", "Parser", "Tactic", "guardHypConv"]));
+    KIND_GUARD_CMD.set(dotted(&["Lean", "Parser", "Command", "guardCmd"]));
+    KIND_GUARD_EXPR_CMD.set(dotted(&["Lean", "Parser", "Command", "guardExprCmd"]));
     KINDS_R.set(dotted(&["Lean", "Parser"]));
 }
 
@@ -312,9 +316,115 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
+lean_obj::import! {
+    // `Meta.evalExpr α expectedType value safety checkMeta` (`_redArg`: no `α`).
+    #[slot]
+    fn eval_expr(m: &mut MetaM<'_>, expected_type: Expr, value: Expr, safety: u8, check_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_evalExpr___redArg"(expected_type, value, safety, check_meta, m..4);
+}
+
+/// `evalGuardCmd`: `#guard e`, for `e : Bool` evaluating to `true`.
+pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> MetaResult<()> {
+    if !syntax::is_node_of(stx, KIND_GUARD_CMD.get(), 2) {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let e = syntax::arg(stx, 1);
+    crate::elab::deriving::util::cmd::lift_term(c, move |t| {
+        let bool_c = Expr::r#const(dotted(&["Bool"]), lean_types::List::nil());
+        let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+            t,
+            e.clone(),
+            lean_types::Option::some(bool_c.clone()),
+            true,
+            true,
+            lean_types::Option::none(),
+        )?;
+        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
+            t, false,
+        )?;
+        let e = t.inner_mut().instantiate_mvars(e);
+        let mvars = slean_meta::collect_mvars::get_mvars(t.inner_mut(), &e)?;
+        if mvars.is_empty() {
+            // `DefinitionSafety.safe`
+            let v = eval_expr(t.inner_mut(), bool_c, e.clone(), 1, false)?;
+            if v.unbox() != Some(1) {
+                return crate::meta::tactic::util::throw_error(
+                    t.inner_mut(),
+                    m!(
+                        "Expression",
+                        slean_core::rt::message::indent_expr(&e),
+                        "\ndid not evaluate to `true`"
+                    ),
+                );
+            }
+        } else {
+            lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+                t,
+                &lean_obj::LArray::from_vec(mvars),
+                lean_types::Option::none(),
+            )?;
+        }
+        Ok(crate::elab::deriving::util::cmd::unit())
+    })
+    .map(drop)
+}
+
+/// `evalGuardExprCmd`: `#guard_expr a = b` (or `=~`, `=ₛ`, `=ₐ`).
+pub fn eval_guard_expr_cmd(
+    c: &mut lean_types::monad::CommandM<'_>,
+    stx: &Syntax,
+) -> MetaResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    if !syntax::is_node_of(stx, KIND_GUARD_EXPR_CMD.get(), 4) {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let (r, eq, p) = (
+        syntax::arg(stx, 1),
+        syntax::arg(stx, 2),
+        syntax::arg(stx, 3),
+    );
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |t, _| {
+        let run = |t: &mut TermM<'_>| -> MetaResult<()> {
+            let Some(mk) = to_match_kind(&eq, "equal") else {
+                return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+            };
+            if !elab_and_eval_match_kind(t, mk, &r, &p)? {
+                return crate::meta::tactic::util::throw_error(
+                    t.inner_mut(),
+                    m!(
+                        "Failed: `",
+                        slean_core::rt::message::of_syntax(&r),
+                        "` is not ",
+                        match_kind_descr(mk),
+                        " `",
+                        slean_core::rt::message::of_syntax(&p),
+                        "`"
+                    ),
+                );
+            }
+            Ok(())
+        };
+        run(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::command::run_term_elab_m::<Obj>(c, k.into_obj()).map(drop)
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> MetaResult<()> {
+        crate::init_ports();
+        super::eval_guard_cmd(c, &stx)
+    }
+
+    pub fn eval_guard_expr_cmd(
+        c: &mut lean_types::monad::CommandM<'_>,
+        stx: Syntax,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::eval_guard_expr_cmd(c, &stx)
+    }
 
     pub fn eval_guard_expr(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();

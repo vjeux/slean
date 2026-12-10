@@ -8,7 +8,7 @@ use crate::meta::tactic::cases::{cases, match_const_induct};
 use crate::meta::tactic::util::{check_not_assigned, get_type, throw_tactic_ex};
 use crate::names;
 use lean_obj::closure::Closure;
-use lean_obj::{LeanStatic, Nat, Obj, Value};
+use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::InductiveValApi;
@@ -440,6 +440,16 @@ pub fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId, config: &Config) -> Me
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn mk_gen_diseq_mask(e: &Expr) -> LArray<lean_types::Boxed<bool>> {
+        crate::init_ports();
+        LArray::from_vec(
+            super::mk_gen_diseq_mask(e)
+                .into_iter()
+                .map(lean_types::Boxed::new)
+                .collect(),
+        )
+    }
 
     pub fn contradiction_core(
         m: &mut MetaM<'_>,

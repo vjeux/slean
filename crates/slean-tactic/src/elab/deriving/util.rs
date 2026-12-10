@@ -697,6 +697,32 @@ pub(crate) mod cmd {
         )
     }
 
+    /// `withExporting x isExporting` at `CommandElabM` (Lean/Environment.lean): `x` with the
+    /// environment's exporting flag set, restored afterwards; nothing changes outside a module
+    /// or when the flag already has that value.
+    pub fn with_exporting<R>(
+        c: &mut CommandM<'_>,
+        is_exporting: bool,
+        x: impl FnOnce(&mut CommandM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
+        use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
+        let e = env(c);
+        let old = e.is_exporting();
+        if !lean_calls::lean::environment::header(&e).is_module() || old == is_exporting {
+            return x(c);
+        }
+        let set = |c: &mut CommandM<'_>, b: bool| {
+            c.state().update(|s| {
+                let e = s.env().clone();
+                s.with_env(lean_calls::lean::environment::set_exporting(e, b))
+            })
+        };
+        set(c, is_exporting);
+        let r = x(c);
+        set(c, old);
+        r
+    }
+
     /// `cmds.forM elabCommand`.
     pub fn elab_commands(c: &mut CommandM<'_>, cmds: &LArray<Syntax>) -> MetaResult<()> {
         for cmd in cmds.iter() {

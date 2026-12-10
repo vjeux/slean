@@ -615,11 +615,146 @@ pub fn elab_as_fvar(
         Ok(fvar_id)
     })
 }
+
+lean_obj::import! {
+    // `logWarning msg` at `TacticM` (this module's specialization).
+    #[slot]
+    fn log_warning_constructor(m: &mut TacticM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00__private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalConstructorCore_spec__1"(msg, m..8);
+    // `MessageData.hint hint suggestions ref? codeActionPrefix? forceList`.
+    #[slot]
+    fn message_data_hint_constructor(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData, suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>, r: lean_types::Option<Syntax>, prefix: lean_types::Option<lean_obj::LString>, force_list: bool) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_MessageData_hint"(msg, suggestions, r, prefix, force_list, m..2);
+}
+
+/// `evalConstructorCore stx cfg`: the first matching constructor applied, with a warning (and a
+/// `constructor!` suggestion) when others match too and `cfg.first` is off.
+fn eval_constructor_core(t: &mut TacticM<'_>, stx: &Syntax, first: bool) -> TacticResult<()> {
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
+    use lean_types::lean::meta::try_this::{
+        Suggestion as TryThisSuggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi,
+    };
+    with_main_context(t, |t| {
+        let g = get_main_goal(t)?;
+        // `{} : ApplyConfig`
+        let cfg = lean_types::init::meta::defs::ApplyConfig::mk(
+            lean_types::init::meta::defs::ApplyNewGoals::NonDependentFirst,
+            true,
+            false,
+            true,
+        );
+        let (gs, ctors) = crate::meta::tactic::constructor::constructor_core(
+            t.inner_mut().inner_mut(),
+            &g,
+            &cfg,
+            !first,
+        )?;
+        if ctors.len() > 1 {
+            let others = &ctors[1..];
+            let items: Vec<lean_types::lean::message::MessageData> = others
+                .iter()
+                .map(|c| {
+                    m!(
+                        "`",
+                        lean_calls::lean::message::of_const_name(c.clone(), false),
+                        "`"
+                    )
+                })
+                .collect();
+            let others_msg = lean_calls::lean::message::and_list(List::from_vec(items));
+            let suggestion = Suggestion::mk(
+                TryThisSuggestion::mk(
+                    SuggestionText::string(lean_obj::LString::new("constructor!")),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                ),
+                lean_types::Option::some(syntax::arg(stx, 0)),
+                lean_types::Option::none(),
+                DiffGranularity::None,
+            );
+            let hint = message_data_hint_constructor(
+                t.inner_mut().inner_mut().inner_mut(),
+                m!(
+                    "Use `constructor!` to apply the first matching constructor without this warning:"
+                ),
+                &LArray::from_vec(vec![suggestion]),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                false,
+            )?;
+            let verb = if others.len() == 1 {
+                "matches"
+            } else {
+                "match"
+            };
+            let msg = m!(
+                m!(
+                    "Tactic `constructor` applied constructor `",
+                    lean_calls::lean::message::of_const_name(ctors[0].clone(), false),
+                    "`, but ",
+                    others_msg,
+                    " also ",
+                    verb,
+                    " the goal."
+                ),
+                hint
+            );
+            log_warning_constructor(t, msg)?;
+        }
+        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
+            t.inner_mut(),
+            false,
+        )?;
+        replace_main_goal(t, &gs)
+    })
+}
+
+/// `evalConstructor`: `constructor` (with its configuration).
+pub fn eval_constructor(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let first = lean_calls::lean::elab::tactic::elab_term::elab_constructor_config(
+        t,
+        syntax::arg(stx, 1),
+        false,
+        true,
+    )?;
+    eval_constructor_core(t, stx, first)
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
     use lean_obj::closure::Closure;
     use lean_obj::{Obj, Value};
+
+    pub fn eval_constructor(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_constructor(t, &stx)
+    }
+
+    pub fn filter_old_mvars(
+        m: &mut MetaM<'_>,
+        mvar_ids: &LArray<MVarId>,
+        saved: &Nat,
+    ) -> slean_meta::imports::MetaResult<LArray<MVarId>> {
+        crate::init_ports();
+        let gs: Vec<MVarId> = mvar_ids.iter().cloned().collect();
+        Ok(LArray::from_vec(super::filter_old_mvars(m, &gs, saved)))
+    }
+
+    pub fn eval_apply_like_tactic(t: &mut TacticM<'_>, tac: Obj, e: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        let tac = Closure::from_obj(tac);
+        super::eval_apply_like_tactic(
+            t,
+            |m, g, e| {
+                tac.call(m, vec![g.into_obj(), e.into_obj()])
+                    .map(List::<MVarId>::from_obj)
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
+            },
+            &e,
+        )
+    }
     use lean_types::{Option as LOption, Prod};
 
     fn opt<T: Clone + lean_obj::Value>(o: &LOption<T>) -> Option<T> {

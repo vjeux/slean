@@ -334,6 +334,32 @@ lean_obj::import! {
     fn smap_insert(map: lean_obj::Obj, key: lean_obj::Obj, value: Name) -> lean_obj::Obj = "l_Lean_SMap_insert___at___00Lean_Meta_addCustomEliminatorEntry_spec__0___redArg";
 }
 
+/// `addCustomEliminator declName attrKind induction`: the eliminator registered in
+/// `customEliminatorExt` (`ScopedEnvExtension.add`, with `MetaM`'s `modifyEnv`).
+pub fn add_custom_eliminator(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    attr_kind: u8,
+    induction: bool,
+) -> MetaResult<()> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let e = mk_custom_eliminator(m, decl_name, induction)?;
+    let ns = m.inner().ctx().to_cold().curr_namespace().clone();
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        CustomEliminator,
+        lean_obj::Obj,
+    >::from_obj(
+        lean_calls::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
+            .get()
+            .clone(),
+    );
+    slean_meta::imports::meta_modify_env(m, |env| {
+        lean_calls::lean::scoped_env_extension::add_core(env, ext, e, attr_kind, ns)
+    });
+    Ok(())
+}
+
 lean_obj::import! {
     // `ScopedEnvExtension.getState ext env asyncMode asyncDecl` (`_redArg`: the `Inhabited σ`
     // instance first).
@@ -401,6 +427,16 @@ pub fn add_custom_eliminator_entry(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn add_custom_eliminator(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
+        induction: bool,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::add_custom_eliminator(m, &decl_name, attr_kind as u8, induction)
+    }
 
     pub fn get_custom_eliminator_q(
         m: &mut MetaM<'_>,

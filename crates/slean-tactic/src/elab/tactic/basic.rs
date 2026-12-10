@@ -1505,6 +1505,43 @@ pub fn with_save_info_context<R>(
     r
 }
 
+/// `withOptions f x` at `TacticM` (Core's, Lean/CoreM.lean): `x` with the options replaced,
+/// their flags, `maxRecDepth` and the kernel's diagnostics switched to match
+/// (`withOptionsUnrestricted`); inside a computation recording its dependencies, a panic and the
+/// options unchanged.
+pub fn with_options<R>(
+    t: &mut TacticM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    x: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_core::rt::core_m::CoreOps;
+    let ctx = core(t).ctx().clone();
+    let current = ctx.to_cold().options().clone();
+    let options = if ctx.is_recording_deps() {
+        calls::lean_panic(
+            "`withOptions` called inside a computation recording its dependencies; a transformer may derive a recorded option's value from the ambient options, which the dependency log does not capture. Use `Lean.withSetOption` for a value independent of the ambient options",
+        );
+        current
+    } else {
+        f(current)
+    };
+    let flags = slean_core::rt::imports::option_flags_of_options(&options);
+    let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    if slean_core::rt::imports::kernel_is_diagnostics_enabled(&core(t).env()) != diag {
+        core(t).modify_env(|env| slean_core::rt::imports::kernel_enable_diag(env, diag));
+    }
+    let (name, default) = slean_core::rt::imports::max_rec_depth_option();
+    let max_rec_depth = slean_core::rt::options::get_nat(&options, &name, default);
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_options(options)
+        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
+    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    with_core_ctx(t, &ctx, x)
+}
+
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it
 /// has a position.
 pub fn save_tactic_info_for_token(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {

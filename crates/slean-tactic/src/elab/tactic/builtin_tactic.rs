@@ -56,6 +56,15 @@ pub fn init() {
     NAME_RIGHT.set(names::simple("right"));
     init_intro();
     KIND_BINDER_IDENT.set(dotted(&["Lean", "binderIdent"]));
+    N_DIAGNOSTICS.set(dotted(&["diagnostics"]));
+    KIND_TACTIC_OPEN.set(dotted(&["Lean", "Parser", "Tactic", "open"]));
+    KIND_RUN_TAC.set(dotted(&["Lean", "Parser", "Tactic", "runTac"]));
+    KIND_APP.set(dotted(&["Lean", "Parser", "Term", "app"]));
+    KIND_DO.set(dotted(&["Lean", "Parser", "Term", "do"]));
+    N_DISCARD.set(dotted(&["discard"]));
+    N_FUNCTOR_DISCARD.set(dotted(&["Functor", "discard"]));
+    N_TACTIC_M.set(dotted(&["Lean", "Elab", "Tactic", "TacticM"]));
+    N_UNIT.set(dotted(&["Unit"]));
     N_GO_EVEN_DECL.set(
         ["Lean", "Elab", "Tactic", "evalSepTactics", "goEven"]
             .iter()
@@ -1574,6 +1583,15 @@ lean_obj::import! {
 }
 
 static KIND_BINDER_IDENT: LeanStatic<Name> = LeanStatic::new();
+static N_DIAGNOSTICS: LeanStatic<Name> = LeanStatic::new();
+static KIND_TACTIC_OPEN: LeanStatic<Name> = LeanStatic::new();
+static KIND_RUN_TAC: LeanStatic<Name> = LeanStatic::new();
+static KIND_APP: LeanStatic<Name> = LeanStatic::new();
+static KIND_DO: LeanStatic<Name> = LeanStatic::new();
+static N_DISCARD: LeanStatic<Name> = LeanStatic::new();
+static N_FUNCTOR_DISCARD: LeanStatic<Name> = LeanStatic::new();
+static N_TACTIC_M: LeanStatic<Name> = LeanStatic::new();
+static N_UNIT: LeanStatic<Name> = LeanStatic::new();
 
 /// `getCaseGoals.getUserName mv`.
 pub fn case_get_user_name(t: &mut TacticM<'_>, mv: &MVarId) -> TacticResult<Name> {
@@ -1732,6 +1750,113 @@ pub fn get_case_goals(t: &mut TacticM<'_>, tag: &Syntax) -> TacticResult<(MVarId
     Ok((g, List::from_vec(rest)))
 }
 
+lean_obj::import! {
+    // `Elab.elabSetOption id val` and `Elab.checkDeprecatedOption optionName decl` at `TacticM`
+    // (this module's specializations).
+    #[slot]
+    fn elab_set_option_spec(m: &mut TacticM<'_>, id: Syntax, val: Syntax) -> core::result::Result<lean_types::Prod<lean_types::lean::data::options::Options, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabSetOption___at___00Lean_Elab_Tactic_elabSetOption_spec__0"(id, val, m..8);
+    #[slot]
+    fn check_deprecated_option_spec(m: &mut TacticM<'_>, name: Name, decl: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkDeprecatedOption___at___00Lean_Elab_Tactic_elabSetOption_spec__1"(name, decl, m..8);
+}
+
+/// `elabSetOption`: `set_option opt val in tac`.
+pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let id = syntax::arg(stx, 1);
+    let r = elab_set_option_spec(t, id.clone(), syntax::arg(stx, 3))?;
+    let (options, decl) = (r.fst().clone(), r.snd().clone());
+    let opt_name =
+        lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&id));
+    crate::elab::tactic::basic::with_ref(t, &id, |t| {
+        check_deprecated_option_spec(t, opt_name, decl)
+    })?;
+    let diagnostics = calls::name_beq(&lean_calls::init::prelude::get_id(&id), N_DIAGNOSTICS.get());
+    crate::elab::tactic::basic::with_options(
+        t,
+        |_| options,
+        |t| {
+            let r =
+                crate::elab::tactic::basic::without_tactic_incrementality(t, diagnostics, |t| {
+                    with_narrowed_arg_tactic_reuse(t, 5, eval_tactic_closure(), stx)
+                });
+            if diagnostics {
+                lean_calls::lean::meta::diagnostics::report_diag(meta(t))?;
+            }
+            r
+        },
+    )
+}
+
+lean_obj::import! {
+    // `pushScope`, `popScope` and `elabOpenDecl decl` at `TacticM` (this module's
+    // specializations).
+    #[slot]
+    fn push_scope_spec(m: &mut TacticM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_pushScope___at___00Lean_Elab_Tactic_evalOpen_spec__2"(m..8);
+    #[slot]
+    fn pop_scope_spec(m: &mut TacticM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_popScope___at___00Lean_Elab_Tactic_evalOpen_spec__0"(m..8);
+    #[slot]
+    fn elab_open_decl_spec(m: &mut TacticM<'_>, decl: Syntax) -> core::result::Result<lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, lean_types::lean::exception::Exception> = "l_Lean_Elab_OpenDecl_elabOpenDecl___at___00Lean_Elab_Tactic_evalOpen_spec__3"(decl, m..8);
+}
+
+/// `evalOpen`: `open decl in tac`, in a new scope with the declaration's namespaces open.
+pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    if !syntax::is_node_of(stx, KIND_TACTIC_OPEN.get(), 4) {
+        return throw_unsupported_syntax();
+    }
+    let (decl, tac) = (syntax::arg(stx, 1), syntax::arg(stx, 3));
+    let r = (|| -> TacticResult<()> {
+        push_scope_spec(t)?;
+        let open_decls = elab_open_decl_spec(t, decl)?;
+        let ctx = meta(t).inner().ctx().clone();
+        let cold = ctx.to_cold().clone().with_open_decls(open_decls);
+        let ctx = ctx.with_to_cold(cold);
+        t.with_inner(
+            |term| term.map_inner(|m| m.map_inner(|c| c.rebind(&ctx))),
+            |t| eval_tactic(t, tac),
+        )
+    })();
+    // `finally popScope`
+    pop_scope_spec(t)?;
+    r
+}
+
+/// `evalRunTac`: `run_tac e`, `e` evaluated as a `TacticM Unit` (`discard do e`) and run.
+pub fn eval_run_tac(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::PreresolvedApi;
+    if !syntax::is_node_of(stx, KIND_RUN_TAC.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    let e = syntax::arg(stx, 1);
+    let q = crate::quote::Q::new(meta(t).inner().ctx());
+    let discard = q.ident(
+        "discard",
+        N_DISCARD.get(),
+        vec![lean_types::init::prelude::Preresolved::decl(
+            N_FUNCTOR_DISCARD.get().clone(),
+            List::nil(),
+        )],
+    );
+    let val = q.node(
+        &KIND_APP,
+        vec![
+            discard,
+            q.null(vec![q.node(&KIND_DO, vec![q.atom("do"), e])]),
+        ],
+    );
+    let ty = lean_types::lean::expr::Expr::app(
+        lean_types::lean::expr::Expr::r#const(N_TACTIC_M.get().clone(), List::nil()),
+        lean_types::lean::expr::Expr::r#const(N_UNIT.get().clone(), List::nil()),
+    );
+    // `DefinitionSafety.safe`
+    let tac: lean_obj::Obj = lean_calls::lean::elab::eval::eval_term(t.inner_mut(), ty, val, 1)?;
+    Closure::from_obj(tac)
+        .call(t, vec![])
+        .map(drop)
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
 pub mod exports {
     use super::*;
 
@@ -1840,6 +1965,9 @@ pub mod exports {
         eval_intro,
         eval_unknown,
         eval_intro_match,
+        elab_set_option,
+        eval_open,
+        eval_run_tac,
     );
 
     pub fn find_tag_q(

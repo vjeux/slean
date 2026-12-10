@@ -447,6 +447,26 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    pub fn replace(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        val: Expr,
+        ty: lean_types::Option<Expr>,
+        user_name: lean_types::Option<Name>,
+    ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
+        crate::init_ports();
+        super::replace(
+            m,
+            &mvar_id,
+            &fvar_id,
+            val,
+            ty.get().cloned(),
+            user_name.get().cloned(),
+        )
+        .map(crate::meta::tactic::assert::assert_after_result_to_lean)
+    }
+
     fn call_expr_fn(
         m: &mut MetaM<'_>,
         f: &lean_obj::closure::Closure,

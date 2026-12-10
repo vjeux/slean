@@ -2,9 +2,8 @@
 //! `rintro` tactics. Patterns are parsed into Lean's `RCasesPatt` objects and matched against
 //! hypotheses with `cases`, `subst` and `Quot.ind`.
 //!
-//! Not ported (the compiled originals run): `expandRIntroPat(s)`, which builds syntax with
-//! quotations; the case-tree pattern builders (`tuple₁`, `alts₁`, ...) and the `ToMessageData`
-//! instance, which nothing here uses.
+//! Not ported (the compiled originals run): the case-tree pattern builders (`tuple₁`, `alts₁`,
+//! ...) and the `ToMessageData` instance, which nothing here uses.
 
 use crate::calls;
 use crate::elab::tactic::basic::{get_main_goal, replace_main_goal};
@@ -1107,8 +1106,79 @@ pub fn eval_rintro(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `expandRIntroPat pat acc ty?`: a `rintroPat` as `rcasesPat`s (`(p : ty)` with a type), pushed
+/// onto `acc`.
+pub fn expand_rintro_pat(pat: &Syntax, acc: &mut Vec<Syntax>, ty: Option<&Syntax>) {
+    use lean_types::init::prelude::{SourceInfo, SyntaxApi};
+    if syntax::is_node_of(pat, KIND_RINTRO_ONE.get(), 1) {
+        let p = syntax::arg(pat, 0);
+        match ty {
+            Some(ty) => {
+                // `Unhygienic.run <| withRef p `(rcasesPat| ($p:rcasesPat : $ty))`
+                let info: SourceInfo = lean_calls::init::prelude::from_ref(&p, false);
+                let node = |k: &Name, args: Vec<Syntax>| {
+                    Syntax::node(info.clone(), k.clone(), LArray::from_vec(args))
+                };
+                let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+                let med = node(KIND_PAT_MED.get(), vec![node(syntax::null_kind(), vec![p])]);
+                let lo = node(
+                    KIND_PAT_LO.get(),
+                    vec![med, node(syntax::null_kind(), vec![atom(":"), ty.clone()])],
+                );
+                acc.push(node(KIND_PAT_PAREN.get(), vec![atom("("), lo, atom(")")]));
+            }
+            None => acc.push(p),
+        }
+    } else if syntax::is_node_of(pat, KIND_RINTRO_BINDER.get(), 4) {
+        let pats: Vec<Syntax> = syntax::args(&syntax::arg(pat, 1)).iter().cloned().collect();
+        let opt = syntax::arg(pat, 2);
+        let ty2 = (syntax::num_args(&opt) == 2).then(|| syntax::arg(&opt, 1));
+        expand_rintro_pats(&pats, acc, ty2.as_ref().or(ty));
+    }
+}
+
+/// `expandRIntroPats pats acc ty?`.
+pub fn expand_rintro_pats(pats: &[Syntax], acc: &mut Vec<Syntax>, ty: Option<&Syntax>) {
+    for p in pats {
+        expand_rintro_pat(p, acc, ty);
+    }
+}
+
 pub mod exports {
     use super::*;
+
+    fn to_stx(s: &lean_types::init::prelude::TSyntax) -> Syntax {
+        Syntax::from_obj(s.clone().into_obj())
+    }
+
+    fn to_tstx(s: Syntax) -> lean_types::init::prelude::TSyntax {
+        lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
+    }
+
+    pub fn expand_rintro_pat(
+        pat: lean_types::init::prelude::TSyntax,
+        acc: LArray<lean_types::init::prelude::TSyntax>,
+        ty: lean_types::Option<lean_types::init::prelude::TSyntax>,
+    ) -> LArray<lean_types::init::prelude::TSyntax> {
+        crate::init_ports();
+        let mut v: Vec<Syntax> = acc.iter().map(to_stx).collect();
+        let ty = ty.get().map(to_stx);
+        super::expand_rintro_pat(&to_stx(&pat), &mut v, ty.as_ref());
+        LArray::from_vec(v.into_iter().map(to_tstx).collect())
+    }
+
+    pub fn expand_rintro_pats(
+        pats: &LArray<lean_types::init::prelude::TSyntax>,
+        acc: LArray<lean_types::init::prelude::TSyntax>,
+        ty: lean_types::Option<lean_types::init::prelude::TSyntax>,
+    ) -> LArray<lean_types::init::prelude::TSyntax> {
+        crate::init_ports();
+        let ps: Vec<Syntax> = pats.iter().map(to_stx).collect();
+        let mut v: Vec<Syntax> = acc.iter().map(to_stx).collect();
+        let ty = ty.get().map(to_stx);
+        super::expand_rintro_pats(&ps, &mut v, ty.as_ref());
+        LArray::from_vec(v.into_iter().map(to_tstx).collect())
+    }
 
     pub fn eval_rcases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();

@@ -1591,13 +1591,7 @@ pub fn omega(
     let g2 = g.clone();
     m.with_mvar_context(g, move |m| {
         let mp = meta_problem_trivial().with_facts(facts);
-        let body = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
-            omega_impl(m, mp.clone())
-                .map(|e| e.into_obj())
-                .map_err(|e| e.into_obj())
-        });
-        let prf: Expr =
-            lean_calls::lean::elab::tactic::omega::omega_m::run(m, body.into_obj(), cfg)?;
+        let prf: Expr = super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))?;
         calls::assign(m, &g2, prf);
         Ok(())
     })

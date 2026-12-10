@@ -322,6 +322,32 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    pub fn assert_after(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        user_name: Name,
+        ty: Expr,
+        val: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
+        crate::init_ports();
+        super::assert_after(m, &mvar_id, &fvar_id, user_name, ty, val)
+            .map(super::assert_after_result_to_lean)
+    }
+
+    pub fn assert_after_prime(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        user_name: Name,
+        ty: Expr,
+        val: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
+        crate::init_ports();
+        super::assert_after_prime(m, &mvar_id, &fvar_id, user_name, ty, val)
+            .map(super::assert_after_result_to_lean)
+    }
+
     pub fn assert_hypotheses(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -388,4 +414,12 @@ pub mod exports {
         crate::init_ports();
         super::assert_ext(m, &mvar_id, name, ty, val, h_name)
     }
+}
+
+/// The Lean `AssertAfterResult` of a Rust one.
+pub fn assert_after_result_to_lean(
+    r: AssertAfterResult,
+) -> lean_types::lean::meta::tactic::assert::AssertAfterResult {
+    use lean_types::lean::meta::tactic::assert::AssertAfterResultApi;
+    lean_types::lean::meta::tactic::assert::AssertAfterResult::mk(r.fvar_id, r.mvar_id, r.subst)
 }
