@@ -1809,3 +1809,35 @@ pub fn expand_tuple(
     })();
     m.finish(r)
 }
+
+/// `expandUnreachable._redArg`: `panic! "unreachable code has been reached"`.
+fn expand_unreachable_red_arg(
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    let m = crate::macro_m::MacroM::new(ctx, st);
+    let q = m.quot();
+    let msg = q.node(
+        crate::quot::name(&["str"]),
+        vec![q.atom("\"unreachable code has been reached\"")],
+    );
+    let r = q.node(term_kind("panic"), vec![q.atom("panic!"), msg]);
+    m.finish(Ok(r))
+}
+
+/// `expandUnreachable`: `unreachable!` is `panic! "unreachable code has been reached"`.
+pub fn expand_unreachable(
+    _stx: &Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    expand_unreachable_red_arg(ctx, st)
+}
