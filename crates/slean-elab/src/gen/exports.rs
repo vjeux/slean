@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cf9612b57f0aca19
+//! ports.txt fingerprint: c5ed525cc31fd610
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -3814,6 +3814,104 @@ lean_obj::export! {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView(x0: lean_types::lean::elab::struct_inst::StructInstView, x1: lean_types::init::prelude::Name, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView___boxed;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceFieldProjs" = crate::struct_inst::reduce_field_projs {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceFieldProjs(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceFieldProjs___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.zetaDeltaImplDetailsInProps" = crate::struct_inst::zeta_delta_impl_details_in_props {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_zetaDeltaImplDetailsInProps(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_zetaDeltaImplDetailsInProps___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.etaStructReduce'" = crate::struct_inst::eta_struct_reduce_prime {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27___boxed;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27___redArg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27___redArg___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.val!" = crate::struct_inst::pending_field_val_bang {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_PendingField_val_x21(x0: &lean_types::lean::elab::struct_inst::PendingField) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_PendingField_val_x21___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedField.isNested" = crate::struct_inst::expanded_field_is_nested {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedField_isNested(x0: &lean_types::lean::elab::struct_inst::ExpandedField) -> bool;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedField_isNested___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs" = crate::struct_inst::reduce_self_projs {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.parentProjInfo?" = crate::struct_inst::reduce_self_projs_parent_proj_info_q {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>> via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f___boxed;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f___redArg(x0 borrowed, x2 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f___redArg___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.withoutParentProj?" = crate::struct_inst::reduce_self_projs_without_parent_proj_q {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>> via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f___boxed;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f___redArg(x0 borrowed, x2 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f___redArg___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.replaceParentProj" = crate::struct_inst::reduce_self_projs_replace_parent_proj {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_replaceParentProj(x0: &lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_replaceParentProj___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getParentStructType?" = crate::struct_inst::get_parent_struct_type_q {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getParentStructType_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Option<lean_types::init::prelude::Name>>> via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getParentStructType_x3f___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processField" = crate::struct_inst::process_field {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::struct_inst::ExpandedField, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField___boxed;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField___redArg___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processNoField" = crate::struct_inst::process_no_field {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: u8 as lean_types::lean::expr::BinderInfo, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField___boxed;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField___redArg___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addParentInstanceFields" = crate::struct_inst::add_parent_instance_fields {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addParentInstanceFields(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addParentInstanceFields___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields" = crate::struct_inst::synth_opt_param_fields {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields.handleStuck" = crate::struct_inst::synth_opt_param_fields_handle_stuck {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields_handleStuck(x0: lean_obj::LArray<lean_types::lean::elab::struct_inst::PendingField>, x1: lean_obj::LArray<lean_types::lean::message::MessageData>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields_handleStuck___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.toFieldLHS" = crate::struct_inst::to_field_lhs {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_toFieldLHS(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::List<lean_types::lean::elab::struct_inst::FieldLHS>>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_toFieldLHS___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructView" = crate::struct_inst::mk_struct_view {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructView(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::elab::struct_inst::SourcesView, x2: &lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::lean::elab::struct_inst::StructInstView>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructView___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.throwUnknownExpectedType" = crate::struct_inst::get_struct_name_throw_unknown_expected_type {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnknownExpectedType(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnknownExpectedType___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.throwUnexpectedExpectedType" = crate::struct_inst::get_struct_name_throw_unexpected_expected_type {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnexpectedExpectedType(x0: lean_types::lean::expr::Expr, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnexpectedExpectedType___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.useSource" = crate::struct_inst::get_struct_name_use_source {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource(x0: lean_types::Option<lean_types::lean::expr::Expr>, x1: &lean_types::lean::elab::struct_inst::SourcesView, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource___boxed;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource___redArg___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources" = crate::struct_inst::expand_non_atomic_explicit_sources {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::init::prelude::Syntax> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.go" = crate::struct_inst::expand_non_atomic_explicit_sources_go {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_go(x0: lean_types::init::prelude::Syntax, x1: lean_types::List<lean_types::init::prelude::Syntax>, x2: lean_obj::LArray<lean_types::init::prelude::Syntax>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Syntax via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_go___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.isSuitableLocalIdent" = crate::struct_inst::expand_non_atomic_explicit_sources_is_suitable_local_ident {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_isSuitableLocalIdent(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_isSuitableLocalIdent___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -4955,108 +5053,6 @@ lean_obj::export! {
     port "Lean.Language.SnapshotTree.waitAll" = crate::language::basic::wait_all {
         fn l_Lean_Language_SnapshotTree_waitAll(x0: lean_types::lean::language::basic::SnapshotTree, x1: void) -> lean_types::Task<lean_obj::Obj>;
         boxed l_Lean_Language_SnapshotTree_waitAll___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_structinst_pending;
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceFieldProjs" = crate::struct_inst::reduce_field_projs {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceFieldProjs(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceFieldProjs___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.zetaDeltaImplDetailsInProps" = crate::struct_inst::zeta_delta_impl_details_in_props {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_zetaDeltaImplDetailsInProps(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_zetaDeltaImplDetailsInProps___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.etaStructReduce'" = crate::struct_inst::eta_struct_reduce_prime {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27___boxed;
-        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27___redArg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_etaStructReduce_x27___redArg___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.val!" = crate::struct_inst::pending_field_val_bang {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_PendingField_val_x21(x0: &lean_types::lean::elab::struct_inst::PendingField) -> lean_types::lean::expr::Expr;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_PendingField_val_x21___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedField.isNested" = crate::struct_inst::expanded_field_is_nested {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedField_isNested(x0: &lean_types::lean::elab::struct_inst::ExpandedField) -> bool;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedField_isNested___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs" = crate::struct_inst::reduce_self_projs {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.parentProjInfo?" = crate::struct_inst::reduce_self_projs_parent_proj_info_q {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>> via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f___boxed;
-        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f___redArg(x0 borrowed, x2 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_parentProjInfo_x3f___redArg___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.withoutParentProj?" = crate::struct_inst::reduce_self_projs_without_parent_proj_q {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>> via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f___boxed;
-        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f___redArg(x0 borrowed, x2 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_withoutParentProj_x3f___redArg___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.reduceSelfProjs.replaceParentProj" = crate::struct_inst::reduce_self_projs_replace_parent_proj {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_replaceParentProj(x0: &lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_reduceSelfProjs_replaceParentProj___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getParentStructType?" = crate::struct_inst::get_parent_struct_type_q {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getParentStructType_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Option<lean_types::init::prelude::Name>>> via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getParentStructType_x3f___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processField" = crate::struct_inst::process_field {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::struct_inst::ExpandedField, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField___boxed;
-        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processField___redArg___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processNoField" = crate::struct_inst::process_no_field {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: u8 as lean_types::lean::expr::BinderInfo, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField___boxed;
-        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField___redArg___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addParentInstanceFields" = crate::struct_inst::add_parent_instance_fields {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addParentInstanceFields(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addParentInstanceFields___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields" = crate::struct_inst::synth_opt_param_fields {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields.handleStuck" = crate::struct_inst::synth_opt_param_fields_handle_stuck {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields_handleStuck(x0: lean_obj::LArray<lean_types::lean::elab::struct_inst::PendingField>, x1: lean_obj::LArray<lean_types::lean::message::MessageData>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::StructInstM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields_handleStuck___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.toFieldLHS" = crate::struct_inst::to_field_lhs {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_toFieldLHS(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::List<lean_types::lean::elab::struct_inst::FieldLHS>>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_toFieldLHS___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructView" = crate::struct_inst::mk_struct_view {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructView(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::elab::struct_inst::SourcesView, x2: &lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::lean::elab::struct_inst::StructInstView>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructView___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.throwUnknownExpectedType" = crate::struct_inst::get_struct_name_throw_unknown_expected_type {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnknownExpectedType(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>> via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnknownExpectedType___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.throwUnexpectedExpectedType" = crate::struct_inst::get_struct_name_throw_unexpected_expected_type {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnexpectedExpectedType(x0: lean_types::lean::expr::Expr, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>> via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_throwUnexpectedExpectedType___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.useSource" = crate::struct_inst::get_struct_name_use_source {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource(x0: lean_types::Option<lean_types::lean::expr::Expr>, x1: &lean_types::lean::elab::struct_inst::SourcesView, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>> via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource___boxed;
-        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName_useSource___redArg___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources" = crate::struct_inst::expand_non_atomic_explicit_sources {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::init::prelude::Syntax> via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.go" = crate::struct_inst::expand_non_atomic_explicit_sources_go {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_go(x0: lean_types::init::prelude::Syntax, x1: lean_types::List<lean_types::init::prelude::Syntax>, x2: lean_obj::LArray<lean_types::init::prelude::Syntax>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Syntax via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_go___boxed;
-    }
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.isSuitableLocalIdent" = crate::struct_inst::expand_non_atomic_explicit_sources_is_suitable_local_ident {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_isSuitableLocalIdent(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandNonAtomicExplicitSources_isSuitableLocalIdent___boxed;
     }
 }
 
