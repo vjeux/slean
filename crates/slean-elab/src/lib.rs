@@ -70,6 +70,7 @@ pub mod pre_definition {
         pub mod preprocess;
     }
 }
+pub mod elab_rules;
 pub mod macro_arg_util;
 pub mod macro_elab;
 pub mod macro_m;

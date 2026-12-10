@@ -1,1 +1,5 @@
 # Pending port entries (switched off until the next batch's gate)
+Lean.Elab.Command.elabElabRulesAux = elab_rules::entries::elab_elab_rules_aux
+Lean.Elab.Command.elabElabRules._lam_2 = elab_rules::entries::lam_2 (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.Command.elabElabRules._lam_0 = elab_rules::entries::lam_0
+Lean.Elab.Command.elabElabRules = elab_rules::entries::elab_elab_rules

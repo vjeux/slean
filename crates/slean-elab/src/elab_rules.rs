@@ -1,0 +1,528 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/ElabRules.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0) on lean-obj's safe API: `elab_rules`, which becomes an `aux_def` of the category's
+//! elaborator type (`elabElabRulesAux`) after its alternatives are grouped by kind.
+
+#![forbid(unsafe_code)]
+
+use crate::macro_arg_util::command_quot;
+use crate::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
+use crate::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, throw_error_at_cmd};
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::message::MessageData;
+use lean_types::monad::CommandM;
+use lean_types::prelude::*;
+
+type R<T> = Result<T, Exception>;
+
+lean_obj::import! {
+    /// `elabElabRules`' expander (`elabElabRules._lam_2`, this module's port below), as a closure
+    /// over its `$[…]?` default (`elabElabRules._lam_0`).
+    pap fn expander_pap(default: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabElabRules___lam__2___boxed" / 5;
+    /// `elabElabRules._lam_0` (this module's port below), as a closure.
+    pap fn default_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabElabRules___lam__0___boxed" / 1;
+}
+
+fn term(k: &str) -> Name {
+    name(&["Lean", "Parser", "Term", k])
+}
+
+fn cmd(k: &str) -> Name {
+    name(&["Lean", "Parser", "Command", k])
+}
+
+fn unsupported<T>() -> R<T> {
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+fn msg(parts: Vec<MessageData>) -> MessageData {
+    parts.into_iter().reduce(MessageData::compose).unwrap()
+}
+
+fn s(t: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(t))
+}
+
+/// `throwError msg` at `CommandElabM`.
+fn throw_error<T>(m: &mut CommandM<'_>, mm: MessageData) -> R<T> {
+    crate::macro_arg_util::imports::throw_error(m, mm)?;
+    unreachable!("throwError returned")
+}
+
+/// `@[$attrs,*]` for an array of attribute instances: `mkAtom ","` separators.
+fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
+    let mut items = Vec::new();
+    for (i, a) in attrs.into_iter().enumerate() {
+        if i > 0 {
+            items.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
+        }
+        items.push(a);
+    }
+    q.node(
+        term("attributes"),
+        vec![q.atom("@["), q.null(items), q.atom("]")],
+    )
+}
+
+fn opt(q: &Quot, x: Option<Syntax>) -> Syntax {
+    q.null(x.into_iter().collect())
+}
+
+/// `(matchAltExpr| | $pats,* => $rhs)`: the comma-separated patterns and the right-hand side.
+fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
+    let a1 = arg(alt, 1);
+    if is_of_kind(alt, &term("matchAlt")) && matches_null(&a1, 1) {
+        Some((arg(&a1, 0), arg(alt, 3)))
+    } else {
+        None
+    }
+}
+
+/// The alternatives of kind `k`, choice patterns narrowed to it (`elabElabRulesAux`'s `mapM`).
+fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>> {
+    let mut out = Vec::with_capacity(alts.len());
+    for alt in alts {
+        let Some((pats, rhs)) = match_alt_parts(alt) else {
+            return unsupported();
+        };
+        let pats_v = args(&pats);
+        let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
+        if !lean_calls::lean::syntax::is_quot(&pat) {
+            return unsupported();
+        }
+        let quoted = lean_calls::lean::syntax::get_quot_content(pat.clone());
+        let k2 = lean_calls::init::prelude::get_kind(quoted.clone());
+        if check_rule_kind(&k2, k) {
+            out.push(alt.clone());
+        } else if k2 == name(&["choice"]) {
+            let found = args(&quoted)
+                .into_iter()
+                .find(|qa| check_rule_kind(&lean_calls::init::prelude::get_kind(qa.clone()), k));
+            match found {
+                None => {
+                    let mm = msg(vec![
+                        s("invalid elab_rules alternative, expected syntax node kind `"),
+                        lean_calls::lean::message::of_name(k.clone()),
+                        s("`"),
+                    ]);
+                    return throw_error_at_cmd(m, alt, mm);
+                }
+                Some(qd) => {
+                    let pat = set_arg(pat, 1, qd);
+                    let mut ps = pats_v.clone();
+                    if !ps.is_empty() {
+                        ps[0] = pat;
+                    }
+                    let q = command_quot(m);
+                    out.push(q.node(
+                        term("matchAlt"),
+                        vec![q.atom("|"), q.null(vec![q.null(ps)]), q.atom("=>"), rhs],
+                    ));
+                }
+            }
+        } else {
+            let mm = msg(vec![
+                s("invalid elab_rules alternative, unexpected syntax node kind `"),
+                lean_calls::lean::message::of_name(k2),
+                s("`"),
+            ]);
+            return throw_error_at_cmd(m, alt, mm);
+        }
+    }
+    Ok(out)
+}
+
+/// `match stx with $alts:matchAlt* | _ => no_error_if_unused% throwUnsupportedSyntax`'s
+/// alternatives: the checked ones and the catch-all.
+fn alts_with_catch_all(q: &Quot, alts: Vec<Syntax>) -> Syntax {
+    let unsupported_id = q.global(
+        "throwUnsupportedSyntax",
+        name(&["Lean", "Elab", "throwUnsupportedSyntax"]),
+    );
+    let catch_all = q.node(
+        term("matchAlt"),
+        vec![
+            q.atom("|"),
+            q.null(vec![q.null(vec![q.node(term("hole"), vec![q.atom("_")])])]),
+            q.atom("=>"),
+            q.node(
+                term("noErrorIfUnused"),
+                vec![q.atom("no_error_if_unused%"), unsupported_id],
+            ),
+        ],
+    );
+    let mut all = alts;
+    all.push(catch_all);
+    q.node(term("matchAlts"), vec![q.null(all)])
+}
+
+/// `fun $binders* => $body`.
+fn basic_fun(q: &Quot, binders: Vec<Syntax>, body: Syntax) -> Syntax {
+    q.node(
+        term("fun"),
+        vec![
+            q.atom("fun"),
+            q.node(
+                term("basicFun"),
+                vec![q.null(binders), q.null(vec![]), q.atom("=>"), body],
+            ),
+        ],
+    )
+}
+
+/// `match stx with $alts`.
+fn match_stx(q: &Quot, alts: Syntax) -> Syntax {
+    q.node(
+        term("match"),
+        vec![
+            q.atom("match"),
+            q.null(vec![]),
+            q.null(vec![]),
+            q.null(vec![q.node(
+                term("matchDiscr"),
+                vec![q.null(vec![]), q.ident("stx")],
+            )]),
+            q.atom("with"),
+            alts,
+        ],
+    )
+}
+
+/// The elaborator types of `aux_def elabRules`: `Lean.Elab.<ns>.<ty>` as quoted.
+fn elab_type(q: &Quot, ns: &str, ty: &str) -> Syntax {
+    let raw = format!("Lean.Elab.{ns}.{ty}");
+    let n = name(&["Lean", "Elab", ns, ty]);
+    q.ident_pre(&raw, n.clone(), vec![Preresolved::decl(n, List::nil())])
+}
+
+/// `elabElabRulesAux doc? attrs? attrKind k cat? expty? alts`: the `aux_def elabRules` of the
+/// category's elaborator over the alternatives (of kind `k`, choice patterns narrowed to it).
+#[allow(clippy::too_many_arguments)]
+pub fn elab_elab_rules_aux(
+    m: &mut CommandM<'_>,
+    doc: Option<Syntax>,
+    attrs: Option<Vec<Syntax>>,
+    attr_kind: &Syntax,
+    k: &Name,
+    cat: Option<Syntax>,
+    expty: Option<Syntax>,
+    alts: &[Syntax],
+) -> R<Syntax> {
+    let alts = check_alts(m, k, alts)?;
+    let cat_name = match (&cat, &expty) {
+        (Some(c), _) => crate::quot::get_id(c),
+        (None, Some(_)) => name(&["term"]),
+        (None, None) => {
+            return throw_error(
+                m,
+                s("invalid elab_rules command, specify category using `elab_rules : <cat> ...`"),
+            );
+        }
+    };
+    // `mkAttrs kind`: the given attributes, then `$attrKind:attrKind $(mkIdent kind) k`.
+    let mk_attrs = |m: &mut CommandM<'_>, kind: &[&str]| -> Vec<Syntax> {
+        use lean_types::lean::elab::command::ContextApi as _;
+        let r = m.ctx().r#ref().clone();
+        let k_id = lean_calls::init::meta::defs::mk_ident_from(&r, k.clone(), false)
+            .raw()
+            .clone();
+        let q = command_quot(m);
+        let attr = q.node(
+            term("attrInstance"),
+            vec![
+                attr_kind.clone(),
+                q.node(
+                    name(&["Lean", "Parser", "Attr", "simple"]),
+                    vec![
+                        lean_calls::init::meta::defs::lean_mk_ident(name(kind))
+                            .raw()
+                            .clone(),
+                        q.null(vec![k_id]),
+                    ],
+                ),
+            ],
+        );
+        let mut list: Vec<Syntax> = match &attrs {
+            Some(a) => a.iter().cloned().step_by(2).collect(),
+            None => Vec::new(),
+        };
+        list.push(attr);
+        list
+    };
+    let vis = crate::command::visibility_of_attr_kind(
+        lean_types::init::prelude::TSyntax::from_obj(attr_kind.clone().into_obj()),
+    );
+    let aux_def = |q: &Quot, attrs: Vec<Syntax>, ty: Syntax, fun: Syntax| -> Syntax {
+        q.node(
+            name(&["Lean", "Elab", "Command", "aux_def"]),
+            vec![
+                opt(q, doc.clone()),
+                q.null(vec![attributes(q, attrs)]),
+                vis.raw().clone(),
+                q.atom("aux_def"),
+                q.null(vec![
+                    q.ident("elabRules"),
+                    lean_calls::init::meta::defs::lean_mk_ident(k.clone())
+                        .raw()
+                        .clone(),
+                ]),
+                q.atom(":"),
+                ty,
+                q.atom(":="),
+                fun,
+            ],
+        )
+    };
+    let is = |c: &str| cat_name == name(&[c]);
+    if let Some(exp_id) = &expty {
+        if is("term") {
+            let attrs = mk_attrs(m, &["term_elab"]);
+            let q = command_quot(m);
+            let inner = basic_fun(
+                &q,
+                vec![exp_id.clone()],
+                match_stx(&q, alts_with_catch_all(&q, alts)),
+            );
+            let with_expected = q.global(
+                "Lean.Elab.Term.withExpectedType",
+                name(&["Lean", "Elab", "Term", "withExpectedType"]),
+            );
+            let body = q.node(
+                term("app"),
+                vec![with_expected, q.null(vec![q.ident("expectedType?"), inner])],
+            );
+            let fun = basic_fun(&q, vec![q.ident("stx"), q.ident("expectedType?")], body);
+            return Ok(aux_def(&q, attrs, elab_type(&q, "Term", "TermElab"), fun));
+        }
+        if is("doElem") {
+            let attrs = mk_attrs(m, &["doElem_elab"]);
+            let q = command_quot(m);
+            let fun = basic_fun(
+                &q,
+                vec![q.ident("stx"), exp_id.clone()],
+                match_stx(&q, alts_with_catch_all(&q, alts)),
+            );
+            return Ok(aux_def(&q, attrs, elab_type(&q, "Do", "DoElab"), fun));
+        }
+        let mm = msg(vec![
+            s("syntax category `"),
+            lean_calls::lean::message::of_name(cat_name),
+            s("` does not support expected type specification"),
+        ]);
+        return throw_error_at_cmd(m, exp_id, mm);
+    }
+    if is("term") {
+        let attrs = mk_attrs(m, &["term_elab"]);
+        let q = command_quot(m);
+        let hole = q.node(term("hole"), vec![q.atom("_")]);
+        let fun = basic_fun(
+            &q,
+            vec![q.ident("stx"), hole],
+            match_stx(&q, alts_with_catch_all(&q, alts)),
+        );
+        return Ok(aux_def(&q, attrs, elab_type(&q, "Term", "TermElab"), fun));
+    }
+    if is("command") {
+        let attrs = mk_attrs(m, &["command_elab"]);
+        let q = command_quot(m);
+        let fun = q.node(
+            term("fun"),
+            vec![q.atom("fun"), alts_with_catch_all(&q, alts)],
+        );
+        return Ok(aux_def(
+            &q,
+            attrs,
+            elab_type(&q, "Command", "CommandElab"),
+            fun,
+        ));
+    }
+    if is("tactic") || is("conv") {
+        let attrs = mk_attrs(m, &["tactic"]);
+        let q = command_quot(m);
+        let fun = q.node(
+            term("fun"),
+            vec![q.atom("fun"), alts_with_catch_all(&q, alts)],
+        );
+        return Ok(aux_def(&q, attrs, elab_type(&q, "Tactic", "Tactic"), fun));
+    }
+    if is("doElem") {
+        let attrs = mk_attrs(m, &["doElem_elab"]);
+        let q = command_quot(m);
+        let fun = basic_fun(
+            &q,
+            vec![q.ident("stx"), q.ident("cont")],
+            match_stx(&q, alts_with_catch_all(&q, alts)),
+        );
+        return Ok(aux_def(&q, attrs, elab_type(&q, "Do", "DoElab"), fun));
+    }
+    throw_error(
+        m,
+        msg(vec![
+            s("unsupported syntax category `"),
+            lean_calls::lean::message::of_name(cat_name),
+            s("`"),
+        ]),
+    )
+}
+
+/// `$[$x]?` of a node of kind `k`: `Some(None)` for an empty optional, `None` if it does not
+/// match.
+fn opt_of_kind(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
+    if is_none(stx) {
+        Some(None)
+    } else if matches_null(stx, 1) && is_of_kind(&arg(stx, 0), k) {
+        Some(Some(arg(stx, 0)))
+    } else {
+        None
+    }
+}
+
+/// `$[$tk $x:ident]?` (`: $cat` or `<= $expty`): `Some(None)` for an empty optional.
+fn opt_ident(stx: &Syntax) -> Option<Option<Syntax>> {
+    if is_none(stx) {
+        Some(None)
+    } else if matches_null(stx, 2) && is_of_kind(&arg(stx, 1), &name(&["ident"])) {
+        Some(Some(arg(stx, 1)))
+    } else {
+        None
+    }
+}
+
+/// The parts of an `elab_rules` command: `(doc?, attrs? (elements and separators), attrKind,
+/// kind option node, cat?, expty?, alts)`.
+type Parts = (
+    Option<Syntax>,
+    Option<Vec<Syntax>>,
+    Syntax,
+    Syntax,
+    Option<Syntax>,
+    Option<Syntax>,
+    Vec<Syntax>,
+);
+
+fn parts(stx: &Syntax) -> Option<Parts> {
+    if !is_of_kind(stx, &cmd("elab_rules")) {
+        return None;
+    }
+    let doc = opt_of_kind(&arg(stx, 0), &cmd("docComment"))?;
+    let attrs = opt_of_kind(&arg(stx, 1), &term("attributes"))?.map(|a| args(&arg(&a, 1)));
+    let attr_kind = arg(stx, 2);
+    if !is_of_kind(&attr_kind, &term("attrKind")) {
+        return None;
+    }
+    let kind_opt = arg(stx, 4);
+    let cat = opt_ident(&arg(stx, 5))?;
+    let expty = opt_ident(&arg(stx, 6))?;
+    let alts_node = arg(stx, 7);
+    if !is_of_kind(&alts_node, &term("matchAlts")) {
+        return None;
+    }
+    let alts = args(&arg(&alts_node, 0));
+    Some((doc, attrs, attr_kind, kind_opt, cat, expty, alts))
+}
+
+/// `elabElabRules`' expander: an `elab_rules` command without a kind as one command per kind
+/// (`expandNoKindMacroRulesAux`), one with a kind as its `aux_def`.
+pub fn expand_elab_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
+    let Some((doc, attrs, attr_kind, kind_opt, cat, expty, alts)) = parts(stx) else {
+        return unsupported();
+    };
+    if matches_null(&kind_opt, 0) {
+        let mut mk_cmd =
+            |m: &mut CommandM<'_>, kind: Option<Name>, alts: Vec<Syntax>| -> R<Syntax> {
+                let q = command_quot(m);
+                let kind_part = match kind {
+                    Some(k) => q.null(vec![
+                        q.atom("("),
+                        q.atom("kind"),
+                        q.atom(":="),
+                        lean_calls::init::meta::defs::lean_mk_ident(k).raw().clone(),
+                        q.atom(")"),
+                    ]),
+                    None => q.null(vec![]),
+                };
+                let attrs_part = match &attrs {
+                    Some(a) => q.null(vec![q.node(
+                        term("attributes"),
+                        vec![q.atom("@["), q.null(a.clone()), q.atom("]")],
+                    )]),
+                    None => q.null(vec![]),
+                };
+                let cat_part = match &cat {
+                    Some(c) => q.null(vec![q.atom(":"), c.clone()]),
+                    None => q.null(vec![]),
+                };
+                let expty_part = match &expty {
+                    Some(e) => q.null(vec![q.atom("<="), e.clone()]),
+                    None => q.null(vec![]),
+                };
+                Ok(q.node(
+                    cmd("elab_rules"),
+                    vec![
+                        opt(&q, doc.clone()),
+                        attrs_part,
+                        attr_kind.clone(),
+                        q.atom("elab_rules"),
+                        kind_part,
+                        cat_part,
+                        expty_part,
+                        q.node(term("matchAlts"), vec![q.null(alts)]),
+                    ],
+                ))
+            };
+        return expand_no_kind_macro_rules_aux(m, &alts, "elab_rules", &mut mk_cmd);
+    }
+    // `(kind := $kind)`
+    if !(matches_null(&kind_opt, 5) && is_of_kind(&arg(&kind_opt, 3), &name(&["ident"]))) {
+        return unsupported();
+    }
+    let kind = arg(&kind_opt, 3);
+    let k = crate::syntax::resolve_syntax_kind(m, &crate::quot::get_id(&kind))?;
+    elab_elab_rules_aux(m, doc, attrs, &attr_kind, &k, cat, expty, &alts)
+}
+
+/// Port entries of `elab_rules`.
+pub mod entries {
+    use super::*;
+
+    /// `elabElabRulesAux`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn elab_elab_rules_aux(
+        m: &mut CommandM<'_>,
+        doc: lean_types::Option<lean_types::init::prelude::TSyntax>,
+        attrs: &lean_types::Option<lean_types::init::prelude::TSepArray>,
+        attr_kind: lean_types::init::prelude::TSyntax,
+        k: Name,
+        cat: &lean_types::Option<lean_types::init::prelude::TSyntax>,
+        expty: lean_types::Option<lean_types::init::prelude::TSyntax>,
+        alts: LArray<lean_types::init::prelude::TSyntax>,
+    ) -> R<Syntax> {
+        use lean_types::init::prelude::TSepArrayApi as _;
+        let doc = doc.get().map(|d| d.raw().clone());
+        let attrs = attrs
+            .get()
+            .map(|a| a.elems_and_seps().iter().cloned().collect());
+        let cat = cat.get().map(|c| c.raw().clone());
+        let expty = expty.get().map(|e| e.raw().clone());
+        let alts: Vec<Syntax> = alts.iter().map(|a| a.raw().clone()).collect();
+        super::elab_elab_rules_aux(m, doc, attrs, attr_kind.raw(), &k, cat, expty, &alts)
+    }
+
+    /// `elabElabRules._lam_2` (the expander; its first argument is the `$[…]?` default).
+    pub fn lam_2(m: &mut CommandM<'_>, _default: Obj, stx: Obj) -> R<Obj> {
+        super::expand_elab_rules(m, &Syntax::from_obj(stx)).map(Value::into_obj)
+    }
+
+    /// `elabElabRules._lam_0`: the `$[…]?` default, `#[]`.
+    pub fn lam_0(_x: &Obj) -> LArray<Obj> {
+        LArray::new()
+    }
+
+    /// `elabElabRules stx`: `adaptExpander` over the expander.
+    pub fn elab_elab_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        let exp = expander_pap(default_pap().into_obj()).into_obj();
+        crate::command::adapt_expander(m, exp, stx)
+    }
+}
