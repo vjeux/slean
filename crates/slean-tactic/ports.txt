@@ -884,3 +884,7 @@ Lean.Elab.Tactic.elabDecideConfig = elab::tactic::decide::exports::elab_decide_c
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwCouldNotSplitHyp = elab::tactic::split::exports::throw_could_not_split_hyp
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwCouldNotSplitWildcard = elab::tactic::split::exports::throw_could_not_split_wildcard
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwMultipleLocationsAt = elab::tactic::split::exports::throw_multiple_locations_at
+# pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.withEqs = meta::tactic::split::exports::with_eqs
+# pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchPropDiscrs = meta::tactic::split::exports::generalize_match_prop_discrs
+# pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs = meta::tactic::split::exports::generalize_match_discrs
+# pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.substDiscrEqs = meta::tactic::split::exports::subst_discr_eqs

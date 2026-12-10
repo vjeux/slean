@@ -186,6 +186,366 @@ fn subst_discr_eqs(
     })
 }
 
+// ---------------------------------------------------------------------------------------------
+// `generalizeMatchDiscrs` and its helpers (tactic-meta track, module handed over by tactics).
+
+/// `withEqs lhs rhs k`: `k hs rfls` with a local `heq : lhs[i] = rhs[i]` (or `HEq`) per pair and
+/// the matching reflexivity proofs.
+fn with_eqs<R>(
+    m: &mut MetaM<'_>,
+    lhs: &[Expr],
+    rhs: &[Expr],
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], &[Expr]) -> MetaResult<R>,
+) -> MetaResult<R> {
+    fn go<R>(
+        m: &mut MetaM<'_>,
+        lhs: &[Expr],
+        rhs: &[Expr],
+        i: usize,
+        hs: Vec<Expr>,
+        rfls: Vec<Expr>,
+        k: Box<dyn FnOnce(&mut MetaM<'_>, &[Expr], &[Expr]) -> MetaResult<R> + '_>,
+    ) -> MetaResult<R> {
+        if i < lhs.len() {
+            let name = calls::mk_fresh_user_name(m, names::simple("heq"))?;
+            let r = rhs.get(i).cloned().unwrap_or_else(calls::default_expr);
+            let ty = lean_calls::lean::meta::app_builder::mk_eq_h_eq(m, lhs[i].clone(), r)?;
+            m.with_local_decl(
+                name,
+                lean_types::lean::expr::BinderInfo::Default,
+                ty,
+                move |m, h| {
+                    let hty = m.infer_type(h.clone())?;
+                    let rfl = if lean_calls::lean::expr::is_app_of_arity(
+                        &hty,
+                        &names::simple("Eq"),
+                        Nat::small(3),
+                    ) {
+                        calls::mk_eq_refl(m, lhs[i].clone())?
+                    } else {
+                        calls::mk_heq_refl(m, lhs[i].clone())?
+                    };
+                    let (mut hs, mut rfls) = (hs, rfls);
+                    hs.push(h);
+                    rfls.push(rfl);
+                    go(m, lhs, rhs, i + 1, hs, rfls, k)
+                },
+            )
+        } else {
+            k(m, &hs, &rfls)
+        }
+    }
+    go(m, lhs, rhs, 0, Vec::new(), Vec::new(), Box::new(k))
+}
+
+/// `generalizeMatchDiscrs.withNewAltEqs matcherInfo eqs altEqs k`: `k altEqsNew subst` with a
+/// local `h : discrVar = pattern` per `h : discr = pattern` of `altEqs`, and `subst` their
+/// `h_eq.trans h_altEqNew : discr = pattern`.
+fn with_new_alt_eqs(
+    m: &mut MetaM<'_>,
+    info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+    eqs: &[Expr],
+    alt_eqs: &[Expr],
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], &[Expr]) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
+    use lean_types::lean::meta::r#match::matcher_info::DiscrInfoApi as _;
+    let eqs_prime: Vec<Expr> = eqs
+        .iter()
+        .zip(info.discr_infos().iter())
+        .filter_map(|(eq, di)| di.h_name_q().get().map(|_| eq.clone()))
+        .collect();
+    #[allow(clippy::too_many_arguments)]
+    fn go(
+        m: &mut MetaM<'_>,
+        alt_eqs: &[Expr],
+        eqs_prime: &[Expr],
+        i: usize,
+        alt_eqs_new: Vec<Expr>,
+        subst: Vec<Expr>,
+        k: Box<dyn FnOnce(&mut MetaM<'_>, &[Expr], &[Expr]) -> MetaResult<Expr> + '_>,
+    ) -> MetaResult<Expr> {
+        use slean_meta::basic::LocalDeclExt as _;
+        if i >= alt_eqs.len() {
+            return k(m, &alt_eqs_new, &subst);
+        }
+        let alt_eq_decl = m.get_fvar_local_decl(&alt_eqs[i])?;
+        let eq = eqs_prime
+            .get(i)
+            .cloned()
+            .unwrap_or_else(calls::default_expr);
+        let eq_type = m.infer_type(eq.clone())?;
+        let alt_eq_type = alt_eq_decl.type_().clone();
+        let user_name = lean_calls::lean::local_context::user_name(&alt_eq_decl);
+        let next = move |m: &mut MetaM<'_>, ty: Expr, heq: bool| -> MetaResult<Expr> {
+            m.with_local_decl(
+                user_name,
+                lean_types::lean::expr::BinderInfo::Default,
+                ty,
+                move |m, alt_eq_new| {
+                    let t = if heq {
+                        lean_calls::lean::meta::app_builder::mk_h_eq_trans(
+                            m,
+                            eq,
+                            alt_eq_new.clone(),
+                        )?
+                    } else {
+                        lean_calls::lean::meta::app_builder::mk_eq_trans(m, eq, alt_eq_new.clone())?
+                    };
+                    let (mut a, mut s) = (alt_eqs_new, subst);
+                    a.push(alt_eq_new);
+                    s.push(t);
+                    go(m, alt_eqs, eqs_prime, i + 1, a, s, k)
+                },
+            )
+        };
+        if let (Some((_, _, discr_var)), Some((_, _, pattern))) =
+            (calls::eq_q(&eq_type), calls::eq_q(&alt_eq_type))
+        {
+            let ty = calls::mk_eq(m, discr_var, pattern)?;
+            return next(m, ty, false);
+        }
+        let heq4 = |e: &Expr| {
+            // `(α, a, β, b)`: the last two.
+            lean_calls::lean::util::recognizers::heq_q(e)
+                .get()
+                .map(|p| (p.snd().snd().fst().clone(), p.snd().snd().snd().clone()))
+        };
+        if let (Some((_, discr_var)), Some((_, pattern))) = (heq4(&eq_type), heq4(&alt_eq_type)) {
+            let ty = lean_calls::lean::meta::app_builder::mk_h_eq(m, discr_var, pattern)?;
+            return next(m, ty, true);
+        }
+        throw_internal_misuse_error(
+            m,
+            m!(
+                "Internal error in `split` tactic: Encountered unexpected auxiliary equalities created to generalize `match`-expression discriminant"
+            ),
+        )
+    }
+    go(
+        m,
+        alt_eqs,
+        &eqs_prime,
+        0,
+        Vec::new(),
+        Vec::new(),
+        Box::new(k),
+    )
+}
+
+/// What `generalizeMatchDiscrs.mkNewTarget` closes over.
+struct NewTarget<'a> {
+    matcher_decl_name: &'a Name,
+    info: &'a lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+    arity: Nat,
+    num_discr_eqs: usize,
+    discrs: &'a [Expr],
+    discr_vars: &'a [Expr],
+    eqs: &'a [Expr],
+    found: &'a std::cell::Cell<bool>,
+}
+
+/// `generalizeMatchDiscrs.mkNewTarget e`: `e` with the `match` on `discrs` matching on
+/// `discrVars`, its alternatives' discriminant equations restated over them.
+fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<Expr> {
+    use slean_meta::transform::Step;
+    let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Step> {
+        if !lean_calls::lean::expr::is_app_of_arity(e, cx.matcher_decl_name, cx.arity.clone()) {
+            return Ok(Step::Continue(None));
+        }
+        let app: Option<MatcherApp> =
+            lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+                m,
+                e.clone(),
+                false,
+            )?
+            .get()
+            .cloned();
+        let Some(app) = app else {
+            return Ok(Step::Continue(None));
+        };
+        for (md, d) in app.discrs().iter().zip(cx.discrs.iter()) {
+            if !lean_calls::lean::expr::eqv(md, d) {
+                let (md, d) = (md.clone(), d.clone());
+                trace(m, TRACE_SPLIT_DEBUG.get(), || {
+                    m!("discr mismatch ", md, " != ", d)
+                })?;
+                return Ok(Step::Continue(None));
+            }
+        }
+        let app = app.with_discrs(LArray::from_vec(cx.discr_vars.to_vec()));
+        cx.found.set(true);
+        let alt_num_params =
+            lean_calls::lean::meta::r#match::matcher_app::basic::alt_num_params(app.clone());
+        let mut alts_new = Vec::new();
+        for (i, alt) in app.alts().iter().enumerate() {
+            let anp = alt_num_params
+                .get(i)
+                .and_then(|n| n.to_small())
+                .unwrap_or(0);
+            let nde = cx.num_discr_eqs;
+            let alt_new = slean_meta::imports::lambda_telescope_imp(
+                m,
+                alt.clone(),
+                true,
+                false,
+                true,
+                false,
+                None,
+                false,
+                |m, xs, body| {
+                    if xs.len() < anp || xs.len() < nde {
+                        let note = lean_calls::lean::message::note(m!(
+                            "This error typically occurs when the `match` expression has been constructed using metaprogramming."
+                        ));
+                        return throw_error(
+                            m,
+                            calls::message_append(
+                                m!(
+                                    "Internal error in `split` tactic: Encountered an unexpected `match` expression alternative"
+                                ),
+                                note,
+                            ),
+                        );
+                    }
+                    let inner = mk_new_target(m, cx, &body)?;
+                    let body = calls::mk_lambda_fvars(m, &xs[anp..], inner)?;
+                    let ys = &xs[..anp.saturating_sub(nde)];
+                    if nde == 0 {
+                        calls::mk_lambda_fvars(m, ys, body)
+                    } else {
+                        let alt_eqs = &xs[anp.saturating_sub(nde)..anp];
+                        with_new_alt_eqs(m, cx.info, cx.eqs, alt_eqs, |m, alt_eqs_new, subst| {
+                            let body = lean_calls::lean::expr::replace_f_vars(
+                                &body,
+                                &LArray::from_vec(alt_eqs.to_vec()),
+                                &LArray::from_vec(subst.to_vec()),
+                            );
+                            let mut v = ys.to_vec();
+                            v.extend(alt_eqs_new.iter().cloned());
+                            calls::mk_lambda_fvars(m, &v, body)
+                        })
+                    }
+                },
+            )?;
+            alts_new.push(alt_new);
+        }
+        let app = app.with_alts(LArray::from_vec(alts_new));
+        Ok(Step::Done(
+            lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(app),
+        ))
+    };
+    let e = m.instantiate_mvars(e.clone());
+    slean_meta::transform::transform(
+        m,
+        &e,
+        &mut pre,
+        &mut slean_meta::transform::meta_done,
+        false,
+        false,
+    )
+}
+
+/// `generalizeMatchDiscrs mvarId matcherDeclName motiveType discrs`: every discriminant made a
+/// free variable, with the equations relating the new ones to the terms they replace.
+fn generalize_match_discrs(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    matcher_decl_name: &Name,
+    motive_type: &Expr,
+    discrs: &[Expr],
+) -> MetaResult<(Vec<FVarId>, Vec<FVarId>, MVarId)> {
+    m.with_mvar_context(mvar_id, |m| {
+        if discrs.iter().all(|d| fvar_of(d).is_some()) {
+            trace(m, TRACE_SPLIT_DEBUG.get(), || {
+                m!("no need to generalize discriminants, all are fvars")
+            })?;
+            let ids = discrs.iter().filter_map(fvar_of).collect();
+            return Ok((ids, Vec::new(), mvar_id.clone()));
+        }
+        let info = lean_calls::lean::meta::r#match::matcher_info::get_matcher_info_core_q(
+            m.env().clone(),
+            matcher_decl_name.clone(),
+        )
+        .get()
+        .cloned()
+        .expect("unreachable code: a matcher's info");
+        let num_discr_eqs = lean_calls::lean::meta::r#match::matcher_info::get_num_discr_eqs(&info)
+            .to_small()
+            .unwrap_or(usize::MAX);
+        let arity = lean_calls::lean::meta::r#match::matcher_info::arity(&info);
+        let (target_new, rfls) = m.forall_telescope(motive_type.clone(), false, |m, discr_vars, _| {
+            with_eqs(m, discrs, discr_vars, |m, eqs, rfls| {
+                let found = std::cell::Cell::new(false);
+                let cx = NewTarget {
+                    matcher_decl_name,
+                    info: &info,
+                    arity: arity.clone(),
+                    num_discr_eqs,
+                    discrs,
+                    discr_vars,
+                    eqs,
+                    found: &found,
+                };
+                let goal_ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
+                let target_new = mk_new_target(m, &cx, &goal_ty)?;
+                if !found.get() {
+                    return throw_internal_misuse_error(
+                        m,
+                        m!("Internal error in `split` tactic: Failed to find match-expression discriminants"),
+                    );
+                }
+                let mut vs = discr_vars.to_vec();
+                vs.extend(eqs.iter().cloned());
+                let target_new = calls::mk_forall_fvars(m, &vs, target_new)?;
+                let checked = lean_obj::except::try_catch(
+                    m,
+                    |m| {
+                        slean_meta::check::check(
+                            m,
+                            &target_new,
+                            slean_meta::basic::TransparencyMode::All,
+                        )
+                        .map(|()| None)
+                    },
+                    |_, ex| Ok(Some(ex)),
+                )?;
+                if let Some(ex) = checked {
+                    let t = target_new.clone();
+                    trace(m, TRACE_SPLIT_DEBUG.get(), || {
+                        m!(
+                            "targetNew not type correct:",
+                            indent_expr(&t),
+                            "\n",
+                            calls::exception_to_message_data(&ex)
+                        )
+                    })?;
+                    return Err(Exception::internal(
+                        lean_calls::lean::meta::tactic::split::DISCR_GEN_EX_ID.get().clone(),
+                        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+                    ));
+                }
+                Ok((target_new, rfls.to_vec()))
+            })
+        })?;
+        let tag = crate::meta::tactic::util::get_tag(m, mvar_id)?;
+        let mvar_new =
+            crate::meta::tactic::util::mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
+        let new_id = match mvar_new.view() {
+            ExprView::Mvar { mvar_id } => mvar_id.clone(),
+            _ => unreachable!("a metavariable"),
+        };
+        trace(m, TRACE_SPLIT_DEBUG.get(), || m!("targetNew:\n", goal_msg(&new_id)))?;
+        let val = crate::expr_util::mk_app_n(
+            crate::expr_util::mk_app_n(mvar_new.clone(), discrs.to_vec()),
+            rfls,
+        );
+        calls::assign(m, mvar_id, val);
+        let (discrs_new, g) = crate::meta::tactic::intro::intro_np(m, &new_id, discrs.len())?;
+        let (discr_eqs, g) = crate::meta::tactic::intro::intro_np(m, &g, discrs.len())?;
+        Ok((discrs_new, discr_eqs, g))
+    })
+}
+
 /// `applyMatchSplitter mvarId matcherDeclName us params discrs`.
 pub fn apply_match_splitter(
     m: &mut MetaM<'_>,
@@ -232,16 +592,8 @@ pub fn apply_match_splitter(
     trace(m, TRACE_SPLIT_DEBUG.get(), || {
         m!("after generalizeMatchPropDiscrs\n", goal_msg(&g))
     })?;
-    let r = lean_calls::lean::meta::tactic::split::generalize_match_discrs(
-        m,
-        g,
-        matcher_decl_name.clone(),
-        motive_type.clone(),
-        LArray::from_vec(discrs.clone()),
-    )?;
-    let discr_fvar_ids: Vec<FVarId> = r.fst().iter().cloned().collect();
-    let discr_eqs: Vec<FVarId> = r.snd().fst().iter().cloned().collect();
-    let g = r.snd().snd().clone();
+    let (discr_fvar_ids, discr_eqs, g) =
+        generalize_match_discrs(m, &g, matcher_decl_name, &motive_type, &discrs)?;
     trace(m, TRACE_SPLIT_DEBUG.get(), || {
         m!("after generalizeMatchDiscrs\n", goal_msg(&g))
     })?;
@@ -884,6 +1236,73 @@ pub fn simp_match_target_core(
 
 pub mod exports {
     use super::*;
+
+    /// `withEqs lhs rhs k` (its type argument erased; `k` a Lean `MetaM` continuation).
+    pub fn with_eqs(
+        m: &mut MetaM<'_>,
+        lhs: LArray<Expr>,
+        rhs: LArray<Expr>,
+        k: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        use lean_obj::Value as _;
+        crate::init_ports();
+        let (lhs, rhs): (Vec<Expr>, Vec<Expr>) =
+            (lhs.iter().cloned().collect(), rhs.iter().cloned().collect());
+        super::with_eqs(m, &lhs, &rhs, |m, hs, rfls| {
+            lean_obj::closure::Closure::cast_ref(&k)
+                .call(
+                    m,
+                    vec![
+                        LArray::from_vec(hs.to_vec()).into_obj(),
+                        LArray::from_vec(rfls.to_vec()).into_obj(),
+                    ],
+                )
+                .map_err(Exception::from_obj)
+        })
+    }
+
+    /// `generalizeMatchPropDiscrs mvarId discrs`.
+    pub fn generalize_match_prop_discrs(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        discrs: LArray<Expr>,
+    ) -> MetaResult<lean_types::Prod<LArray<Expr>, MVarId>> {
+        crate::init_ports();
+        let ds: Vec<Expr> = discrs.iter().cloned().collect();
+        let (out, g) = super::generalize_match_prop_discrs(m, &mvar_id, &ds)?;
+        Ok(lean_types::Prod::new(LArray::from_vec(out), g))
+    }
+
+    /// `generalizeMatchDiscrs mvarId matcherDeclName motiveType discrs`.
+    pub fn generalize_match_discrs(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        matcher_decl_name: Name,
+        motive_type: Expr,
+        discrs: LArray<Expr>,
+    ) -> MetaResult<lean_types::Prod<LArray<FVarId>, lean_types::Prod<LArray<FVarId>, MVarId>>>
+    {
+        crate::init_ports();
+        let ds: Vec<Expr> = discrs.iter().cloned().collect();
+        let (a, b, g) =
+            super::generalize_match_discrs(m, &mvar_id, &matcher_decl_name, &motive_type, &ds)?;
+        Ok(lean_types::Prod::new(
+            LArray::from_vec(a),
+            lean_types::Prod::new(LArray::from_vec(b), g),
+        ))
+    }
+
+    /// `substDiscrEqs mvarId fvarSubst discrEqs`.
+    pub fn subst_discr_eqs(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_subst: FVarSubst,
+        discr_eqs: LArray<FVarId>,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        let es: Vec<FVarId> = discr_eqs.iter().cloned().collect();
+        super::subst_discr_eqs(m, &mvar_id, fvar_subst, &es)
+    }
 
     pub fn mk_discr_gen_error_msg(e: Expr) -> lean_types::lean::message::MessageData {
         super::mk_discr_gen_error_msg(&e)
