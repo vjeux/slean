@@ -475,7 +475,7 @@ pub fn simp(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
 
 /// `Simp.dsimp e` (`@[extern "lean_dsimp"]`).
 pub fn dsimp(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
-    lc::meta::tactic::simp::types::dsimp(m, e)
+    crate::dsimp::dsimp_impl(m, e)
 }
 
 fn whnf_d_type_is_arrow(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
@@ -811,20 +811,9 @@ fn mk_congr_simp_go_q(
     if kinds.iter().all(|k| matches!(k, K::Fixed | K::Eq)) {
         return Ok(None);
     }
-    let core =
-        |m: &mut MetaM<'_>, kinds: &[K]| {
-            let kinds: LArray<lean_types::Boxed<K>> =
-                kinds.iter().map(|k| lean_types::Boxed::new(*k)).collect();
-            Ok(lc::meta::congr_theorems::mk_congr_simp_core_q(
-                m,
-                f.clone(),
-                info.clone(),
-                kinds,
-                true,
-            )?
-            .get()
-            .cloned())
-        };
+    let core = |m: &mut MetaM<'_>, kinds: &[K]| {
+        slean_meta::congr_theorems::mk_congr_simp_core_q(m, f, &info, kinds, true)
+    };
     if !congr_consts {
         return core(m, &kinds);
     }

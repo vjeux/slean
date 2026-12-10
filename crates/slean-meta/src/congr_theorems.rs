@@ -765,17 +765,7 @@ pub fn mk_congr_simp_q(
     let f = lc::expr::cleanup_annotations(m.instantiate_mvars(f));
     let info = crate::fun_info::get_fun_info(m, &f, max_args)?;
     let kinds = get_congr_simp_kinds(m, &f, &info)?;
-    let kinds: LArray<lean_types::Boxed<CongrArgKind>> =
-        kinds.into_iter().map(lean_types::Boxed::new).collect();
-    Ok(lc::meta::congr_theorems::mk_congr_simp_core_q(
-        m,
-        f,
-        info,
-        kinds,
-        subsingleton_inst_implicit_rhs,
-    )?
-    .get()
-    .cloned())
+    mk_congr_simp_core_q(m, &f, &info, &kinds, subsingleton_inst_implicit_rhs)
 }
 
 slean_core::static_name! {

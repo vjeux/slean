@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dc81823dab13bd50
+//! ports.txt fingerprint: d497353933b2b514
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -2440,7 +2440,6 @@ lean_obj::export! {
         l_Lean_Meta_Simp_lambdaTelescopeDSimp___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.lambdaTelescopeDSimp (boxed)
         l_Lean_Meta_Simp_lambdaTelescopeDSimp___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.lambdaTelescopeDSimp._redArg def (Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_lambdaTelescopeDSimp___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.lambdaTelescopeDSimp._redArg (boxed)
-        lean_dsimp(O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl def (Object, TObject, Object, TObject, Object, TObject, Object, TObject, Void) : Object
     ];
     aliases [l_Lean_Meta_Simp_instMonadSimpSimpM];
     globals [l_Lean_Meta_Simp_backward_dsimp_proofs, l_Lean_Meta_Simp_congrHypothesisExceptionId, l_Lean_Meta_Simp_debug_simp_check_have];
@@ -2653,6 +2652,10 @@ lean_obj::export! {
     port "Lean.Meta.dsimp" = crate::main::exports::meta_dsimp {
         fn l_Lean_Meta_dsimp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::lean::meta::tactic::simp::types::Stats, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_dsimp___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl" = crate::dsimp::exports::dsimp_impl {
+        fn lean_dsimp(x0: lean_types::lean::expr::Expr, x1: slot owned, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: slot owned, x7: slot owned cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaSimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_dsimpImpl___boxed;
     }
 }
 
@@ -2986,10 +2989,6 @@ lean_obj::export! {
         l_Lean_Meta_ppSimpTheorem(O, O, O, O, O) -> O; // Lean.Meta.ppSimpTheorem def (Erased, Object, @& Object, @& Object, Object) : TObject
         l_Lean_Meta_ppSimpTheorem___boxed(O, O, O, O, O) -> O; // Lean.Meta.ppSimpTheorem (boxed)
         l_Lean_Meta_ppSimpTheorem___redArg(O, O) -> O; // Lean.Meta.ppSimpTheorem._redArg def (Object, Object) : TObject
-        l_Lean_Meta_withSimpGlobalConfig(O, O, O, O, O, O) -> O; // Lean.Meta.withSimpGlobalConfig def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_withSimpGlobalConfig___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.withSimpGlobalConfig (boxed)
-        l_Lean_Meta_withSimpGlobalConfig___redArg(O, O, O, O, O) -> O; // Lean.Meta.withSimpGlobalConfig._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_withSimpGlobalConfig___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.withSimpGlobalConfig._redArg (boxed)
     ];
     aliases [l_Lean_Meta_instBEqOrigin, l_Lean_Meta_instBEqSimpTheorem, l_Lean_Meta_instHashableOrigin, l_Lean_Meta_instInhabitedOrigin, l_Lean_Meta_instInhabitedOrigin_default, l_Lean_Meta_instReprOrigin];
     globals [l_Lean_Meta_backward_dsimp_useDefEqAttr, l_Lean_Meta_debug_tactic_simp_checkDefEqAttr, l_Lean_Meta_instInhabitedSimpEntry, l_Lean_Meta_instInhabitedSimpEntry_default, l_Lean_Meta_instInhabitedSimpTheorem, l_Lean_Meta_instInhabitedSimpTheorem_default, l_Lean_Meta_instInhabitedSimpTheorems, l_Lean_Meta_instInhabitedSimpTheorems_default, l_Lean_Meta_simpExtensionMapRef, l_Lean_Meta_simpGlobalConfig, l_Lean_Meta_simp_rfl_checkTransparency, l_Lean_Meta_warning_simp_otherHead, l_Lean_Meta_warning_simp_varHead, l_Lean_Meta_mkSimpExt___auto__1];
@@ -3152,6 +3151,11 @@ lean_obj::export! {
     port "Lean.Meta.getSimpExtension?" = crate::simp_theorems::exports::get_simp_extension_q {
         fn l_Lean_Meta_getSimpExtension_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getSimpExtension_x3f___boxed;
+    }
+    port "Lean.Meta.withSimpGlobalConfig" = crate::simp_theorems::exports::with_simp_global_config {
+        fn l_Lean_Meta_withSimpGlobalConfig(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withSimpGlobalConfig___boxed;
+        red_arg l_Lean_Meta_withSimpGlobalConfig___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_withSimpGlobalConfig___redArg___boxed;
     }
 }
 
@@ -3776,10 +3780,6 @@ lean_obj::export! {
         fn l_Lean_Meta_dsimp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::lean::meta::tactic::simp::types::Stats, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_dsimp___boxed;
     }
-    port "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl" = crate::dsimp::exports::dsimp_impl {
-        fn lean_dsimp(x0: lean_types::lean::expr::Expr, x1: slot owned, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: slot owned, x7: slot owned cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaSimpM<'_>;
-        boxed l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_dsimpImpl___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -3823,11 +3823,6 @@ lean_obj::export! {
     port "Lean.Meta.getSimpExtension?" = crate::simp_theorems::exports::get_simp_extension_q {
         fn l_Lean_Meta_getSimpExtension_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getSimpExtension_x3f___boxed;
-    }
-    port "Lean.Meta.withSimpGlobalConfig" = crate::simp_theorems::exports::with_simp_global_config {
-        fn l_Lean_Meta_withSimpGlobalConfig(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_withSimpGlobalConfig___boxed;
-        red_arg l_Lean_Meta_withSimpGlobalConfig___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_withSimpGlobalConfig___redArg___boxed;
     }
 }
 

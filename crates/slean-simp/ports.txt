@@ -695,5 +695,5 @@ _private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.dischargeEqnThmHypothesi
 Lean.Meta.Simp.dischargeEqnThmHypothesis? = rewrite::exports::discharge_eqn_thm_hypothesis_q
 Lean.Meta.Simp.checkLoops = loop_protection::exports::check_loops
 Lean.Meta.addSimpCongrTheorem = simp_congr_theorems::exports::add_simp_congr_theorem
-# pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl = dsimp::exports::dsimp_impl
-# pending (batch off until the landing gate): Lean.Meta.withSimpGlobalConfig = simp_theorems::exports::with_simp_global_config
+_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl = dsimp::exports::dsimp_impl
+Lean.Meta.withSimpGlobalConfig = simp_theorems::exports::with_simp_global_config
