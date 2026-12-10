@@ -439,3 +439,61 @@ pub fn extension_erase_fun_cc_attr(
     });
     Ok(())
 }
+
+/// `modifyEnv fun env => ext.modifyState env f` in `MetaM` (`MonadEnv MetaM`: the `MetaM` cache
+/// resets too).
+fn modify_ext_state_meta(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: &lean_obj::Obj,
+    v: lean_obj::Obj,
+    with: fn(
+        lean_types::lean::meta::tactic::grind::extension::ExtensionState,
+        lean_obj::Obj,
+    ) -> lean_types::lean::meta::tactic::grind::extension::ExtensionState,
+) {
+    modify_ext_state(m.inner_mut(), ext, v, with);
+    m.state().update(|ms| {
+        ms.with_cache(
+            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+                .get()
+                .clone(),
+        )
+    });
+}
+
+/// `ext.eraseEMatchAttr declName` (tactic-meta track).
+pub fn extension_erase_e_match_attr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    use lean_types::lean::meta::tactic::grind::theorems::Theorems;
+    let s = state(m.inner_mut(), &ext);
+    let ematch = lean_calls::lean::meta::tactic::grind::theorems::erase_decl(
+        m,
+        s.ematch().clone(),
+        decl_name,
+    )?;
+    modify_ext_state_meta(m, &ext, ematch.into_obj(), |s, v| {
+        s.with_ematch(Theorems::from_obj(v))
+    });
+    Ok(())
+}
+
+/// `ext.eraseInjectiveAttr declName` (tactic-meta track).
+pub fn extension_erase_injective_attr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    use lean_types::lean::meta::tactic::grind::theorems::Theorems;
+    let s = state(m.inner_mut(), &ext);
+    let inj =
+        lean_calls::lean::meta::tactic::grind::theorems::erase_decl(m, s.inj().clone(), decl_name)?;
+    modify_ext_state_meta(m, &ext, inj.into_obj(), |s, v| {
+        s.with_inj(Theorems::from_obj(v))
+    });
+    Ok(())
+}

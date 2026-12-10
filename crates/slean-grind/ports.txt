@@ -1619,3 +1619,5 @@ Lean.Meta.Grind.mkOnlyParams = main_driver::exports::mk_only_params
 # pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseExtAttr = attr::extension_erase_ext_attr
 # pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseCasesAttr = attr::extension_erase_cases_attr
 # pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseFunCCAttr = attr::extension_erase_fun_cc_attr
+# pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseEMatchAttr = attr::extension_erase_e_match_attr
+# pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseInjectiveAttr = attr::extension_erase_injective_attr
