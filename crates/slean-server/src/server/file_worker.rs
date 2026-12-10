@@ -1326,12 +1326,13 @@ pub fn report_snapshots(
         );
         let delay = (delay.to_small().unwrap_or(0) as u64 & 0xffff_ffff) as u32;
         let _ = lean_calls::init::system::io::sleep(delay);
-        let to_tree =
+        // `toSnapshotTree doc.initSnap`: the instance gives a `ToSnapshotTreeM` action, run with the
+        // identity transformation.
+        let tree = lean_calls::lean::language::basic::to_snapshot_tree(
             lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
                 .get()
-                .clone();
-        let tree = SnapshotTree::from_obj(
-            Closure::from_obj(to_tree.into_obj()).apply1(doc.init_snap().clone().into_obj()),
+                .clone(),
+            doc.init_snap().clone(),
         );
         let root =
             lean_calls::lean::language::basic::finished::<SnapshotTree>(LOption::none(), tree);
