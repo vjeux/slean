@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c2de57e2c0f4fd66
+//! ports.txt fingerprint: 034ad04317a3575a
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -83,13 +83,14 @@ lean_obj::export! {
         l_Lean_Linter_Coe_shouldWarnOnDeprecatedCoercions(O, O, O) -> O; // Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions def (Erased, Object, Object) : TObject
         l_Lean_Linter_Coe_shouldWarnOnDeprecatedCoercions___redArg(O, O) -> O; // Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions._redArg def (Object, Object) : TObject
     ];
-    aliases [l_Lean_Linter_Coe_coeLinter, l_Lean_Linter_Coe_coercionsBannedInCore];
+    aliases [l_Lean_Linter_Coe_coeLinter];
     globals [l_Lean_Linter_Coe_linter_deprecatedCoercions];
     scalar_globals [];
     port "Lean.Linter.Coe.coeLinter._lam_0" = crate::coe::entries::lam_0 {
         fn l_Lean_Linter_Coe_coeLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_Coe_coeLinter___lam__0___boxed;
     }
+    global l_Lean_Linter_Coe_coercionsBannedInCore = crate::constants::coercions_banned_in_core;
 }
 
 lean_obj::export! {
@@ -535,7 +536,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_PrivateName] meta [];
     forward [
     ];
-    aliases [l_Lean_Linter_InternalModule_internalDeclNamespaces, l_Lean_Linter_InternalModule_internalModuleLinter, l_Lean_Linter_InternalModule_internalModulePrefixes, l_Lean_Linter_InternalModule_internalNameComponents];
+    aliases [l_Lean_Linter_InternalModule_internalModuleLinter];
     globals [l_Lean_Linter_linter_coreInternal_internalModule];
     scalar_globals [];
     port "Lean.Linter.InternalModule.hasInternalNameComponent" = crate::internal_module::entries::has_internal_name_component {
@@ -554,6 +555,9 @@ lean_obj::export! {
         fn l_Lean_Linter_InternalModule_internalModuleLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed;
     }
+    global l_Lean_Linter_InternalModule_internalNameComponents = crate::constants::internal_name_components;
+    global l_Lean_Linter_InternalModule_internalModulePrefixes = crate::constants::internal_module_prefixes;
+    global l_Lean_Linter_InternalModule_internalDeclNamespaces = crate::constants::internal_decl_namespaces;
 }
 
 lean_obj::export! {
@@ -572,7 +576,7 @@ lean_obj::export! {
         l_Lean_Linter_List_numericalIndices(O) -> O; // Lean.Linter.List.numericalIndices def (Object) : TObject
         l_Lean_Linter_List_numericalWidths(O) -> O; // Lean.Linter.List.numericalWidths def (Object) : TObject
     ];
-    aliases [l_Lean_Linter_List_allowedArrayNames, l_Lean_Linter_List_allowedBitVecWidths, l_Lean_Linter_List_allowedIndices, l_Lean_Linter_List_allowedListNames, l_Lean_Linter_List_allowedVectorNames, l_Lean_Linter_List_allowedWidths, l_Lean_Linter_List_indexLinter, l_Lean_Linter_List_listVariablesLinter];
+    aliases [l_Lean_Linter_List_indexLinter, l_Lean_Linter_List_listVariablesLinter];
     globals [l_Lean_Linter_List_linter_indexVariables, l_Lean_Linter_List_linter_listVariables];
     scalar_globals [];
     port "Lean.Linter.List.indexLinter._lam_0" = crate::list::entries::index_linter_lam_0 {
@@ -586,6 +590,12 @@ lean_obj::export! {
         fn l_Lean_Linter_List_listVariablesLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_List_listVariablesLinter___lam__0___boxed;
     }
+    global l_Lean_Linter_List_allowedIndices = crate::constants::allowed_indices;
+    global l_Lean_Linter_List_allowedWidths = crate::constants::allowed_widths;
+    global l_Lean_Linter_List_allowedBitVecWidths = crate::constants::allowed_bit_vec_widths;
+    global l_Lean_Linter_List_allowedListNames = crate::constants::allowed_list_names;
+    global l_Lean_Linter_List_allowedArrayNames = crate::constants::allowed_array_names;
+    global l_Lean_Linter_List_allowedVectorNames = crate::constants::allowed_vector_names;
 }
 
 lean_obj::export! {
@@ -931,30 +941,12 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_linter_coe_pending;
-    global l_Lean_Linter_Coe_coercionsBannedInCore = crate::constants::coercions_banned_in_core;
     global l_Lean_Linter_Coe_coeLinter = crate::constants::coe_linter;
 }
 
 lean_obj::export! {
     pending lean_linter_constructorasvariable_pending;
     global l_Lean_Linter_constructorNameAsVariable = crate::constants::constructor_name_as_variable;
-}
-
-lean_obj::export! {
-    pending lean_linter_internalmodule_pending;
-    global l_Lean_Linter_InternalModule_internalNameComponents = crate::constants::internal_name_components;
-    global l_Lean_Linter_InternalModule_internalModulePrefixes = crate::constants::internal_module_prefixes;
-    global l_Lean_Linter_InternalModule_internalDeclNamespaces = crate::constants::internal_decl_namespaces;
-}
-
-lean_obj::export! {
-    pending lean_linter_list_pending;
-    global l_Lean_Linter_List_allowedIndices = crate::constants::allowed_indices;
-    global l_Lean_Linter_List_allowedWidths = crate::constants::allowed_widths;
-    global l_Lean_Linter_List_allowedBitVecWidths = crate::constants::allowed_bit_vec_widths;
-    global l_Lean_Linter_List_allowedListNames = crate::constants::allowed_list_names;
-    global l_Lean_Linter_List_allowedArrayNames = crate::constants::allowed_array_names;
-    global l_Lean_Linter_List_allowedVectorNames = crate::constants::allowed_vector_names;
 }
 
 lean_obj::export! {
