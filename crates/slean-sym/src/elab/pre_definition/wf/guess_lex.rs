@@ -1135,3 +1135,64 @@ pub fn entry_generate_measures(
     let nm: Vec<usize> = num_measures.iter().map(nat_to_usize).collect();
     Ok(LArray::from_vec(generate_measures(&nm)))
 }
+
+lean_obj::import! {
+    /// `ST.Prim.mkRef` (`BaseIO`: the reference itself).
+    fn st_mk_ref_gl(a: lean_obj::Obj) -> lean_obj::Obj = "lean_st_mk_ref";
+}
+
+/// `xs[i]!` with the default on an out-of-bounds index.
+fn get_or_default<T: Value + Clone>(xs: &LArray<T>, i: &Nat, default: impl FnOnce() -> T) -> T {
+    match i.to_usize().and_then(|i| xs.get(i)) {
+        Some(x) => x.clone(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            default()
+        }
+    }
+}
+
+/// `RecCallCache.mk funNames decrTactics measuress rcc`: the call's memo table, all entries
+/// unknown.
+pub fn rec_call_cache_mk(
+    fun_names: &LArray<Name>,
+    decr_tactics: &LArray<
+        lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>,
+    >,
+    measuress: &LArray<LArray<BasicMeasure>>,
+    rcc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
+) -> lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::{
+        RecCallCacheApi, RecCallWithContextApi,
+    };
+    let caller = rcc.caller().clone();
+    let callee = rcc.callee().clone();
+    let caller_name = get_or_default(fun_names, &caller, Name::anonymous);
+    let decr = get_or_default(decr_tactics, &caller, lean_types::Option::none);
+    let caller_measures = get_or_default(measuress, &caller, || LArray::from_vec(Vec::new()));
+    let callee_measures = get_or_default(measuress, &callee, || LArray::from_vec(Vec::new()));
+    let row: LArray<lean_types::Option<lean_types::Boxed<GuessLexRel>>> =
+        LArray::from_vec(vec![lean_types::Option::none(); callee_measures.len()]);
+    let rows: CacheRows = LArray::from_vec(vec![row; caller_measures.len()]);
+    let cache = st_mk_ref_gl(rows.into_obj());
+    lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache::mk(
+        caller_name,
+        decr,
+        caller_measures,
+        callee_measures,
+        rcc,
+        cache,
+    )
+}
+
+/// `RecCallCache.mk funNames decrTactics measuress rcc`.
+pub fn entry_rec_call_cache_mk(
+    fun_names: &LArray<Name>,
+    decr_tactics: &LArray<
+        lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>,
+    >,
+    measuress: &LArray<LArray<BasicMeasure>>,
+    rcc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
+) -> lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache {
+    rec_call_cache_mk(fun_names, decr_tactics, measuress, rcc)
+}
