@@ -89,3 +89,71 @@ pub fn inst_and_then_dsimproc() -> Closure {
         .into_obj()
     })
 }
+
+// -------------------------------------------------------------------------------------------------
+// Simp.Arith (Lean/Meta/Tactic/Simp/Arith/{Nat,Int}/Basic.lean)
+
+use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+
+slean_core::static_name! {
+    N_NAT_LINEAR_EXPR = "Nat.Internal.Linear.Expr";
+    N_NAT_LINEAR_EXPR_CNSTR = "Nat.Internal.Linear.ExprCnstr";
+    N_INT_LINEAR_POLY = "Int.Internal.Linear.Poly";
+    N_INT_LINEAR_EXPR = "Int.Internal.Linear.Expr";
+}
+
+/// A `ToExpr` instance: `toExpr` the closure over `f`, `toTypeExpr` the type's constant.
+fn to_expr_inst<T: Value>(f: fn(Obj) -> Expr, type_name: &Name) -> ToExpr<T>
+where
+    ToExpr<T>: ToExprApi<T>,
+{
+    let to_expr = Closure::from_fn(1, move |mut args| f(args.remove(0)).into_obj());
+    ToExpr::mk(
+        to_expr.into_obj(),
+        Expr::r#const(type_name.clone(), lean_types::List::nil()),
+    )
+}
+
+/// `instance : ToExpr LinearExpr`: `a.toExpr`, the type `Nat.Internal.Linear.Expr`.
+pub fn nat_inst_to_expr_linear_expr() -> ToExpr<Obj> {
+    to_expr_inst(
+        |x| {
+            crate::arith::nat::linear_expr_to_expr(
+                &lean_types::init::data::nat::internal::linear::Expr::from_obj(x),
+            )
+        },
+        N_NAT_LINEAR_EXPR.get(),
+    )
+}
+
+/// `instance : ToExpr LinearCnstr`: `a.toExpr`, the type `Nat.Internal.Linear.ExprCnstr`.
+pub fn nat_inst_to_expr_linear_cnstr() -> ToExpr<Obj> {
+    to_expr_inst(
+        |x| {
+            crate::arith::nat::linear_cnstr_to_expr(
+                &lean_types::init::data::nat::internal::linear::ExprCnstr::from_obj(x),
+            )
+        },
+        N_NAT_LINEAR_EXPR_CNSTR.get(),
+    )
+}
+
+/// `instance : ToExpr Int.Internal.Linear.Poly`: `ofPoly a`.
+pub fn int_inst_to_expr_poly() -> ToExpr<Obj> {
+    to_expr_inst(
+        |x| crate::arith::int::of_poly(&lean_types::init::data::int::linear::Poly::from_obj(x)),
+        N_INT_LINEAR_POLY.get(),
+    )
+}
+
+/// `instance : ToExpr Int.Internal.Linear.Expr`: `ofLinearExpr a`.
+pub fn int_inst_to_expr_expr() -> ToExpr<Obj> {
+    to_expr_inst(
+        |x| {
+            crate::arith::int::of_linear_expr(&lean_types::init::data::int::linear::Expr::from_obj(
+                x,
+            ))
+        },
+        N_INT_LINEAR_EXPR.get(),
+    )
+}

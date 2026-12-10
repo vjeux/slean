@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8d396f1d051f256f
+//! ports.txt fingerprint: 85d8f785144e8a7b
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3479,6 +3479,18 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_DStep_addExtraArgs(x0: lean_types::lean::meta::transform::TransformStep, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::meta::transform::TransformStep;
         boxed l_Lean_Meta_Simp_DStep_addExtraArgs___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_arith_int_basic_pending;
+    global l_Lean_Meta_Simp_Arith_Int_instToExprPoly = crate::inst_globals::int_inst_to_expr_poly;
+    global l_Lean_Meta_Simp_Arith_Int_instToExprExpr = crate::inst_globals::int_inst_to_expr_expr;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_arith_nat_basic_pending;
+    global l_Lean_Meta_Simp_Arith_Nat_instToExprLinearExpr = crate::inst_globals::nat_inst_to_expr_linear_expr;
+    global l_Lean_Meta_Simp_Arith_Nat_instToExprLinearCnstr = crate::inst_globals::nat_inst_to_expr_linear_cnstr;
 }
 
 lean_obj::export! {
