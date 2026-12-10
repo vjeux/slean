@@ -25,3 +25,4 @@ Lean.Meta.Grind.Arith.Linear.toContextExpr = arith::linear::proof::entry_to_cont
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.toContextExprCore = arith::cutsat::proof::entry_to_context_expr_core
 _private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.toContextExpr = ac::proof::entry_to_context_expr
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment? = arith::cutsat::model::entry_get_cutsat_assignment_q
+Lean.Meta.Grind.casesMatch = cases_match::entry_cases_match

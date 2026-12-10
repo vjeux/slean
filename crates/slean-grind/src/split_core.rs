@@ -88,11 +88,11 @@ pub fn split_core(
             let env = slean_core::rt::core_m::CoreOps::env(crate::handles::core(g));
             lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, &c_expr)
         } {
-            lean_calls::lean::meta::tactic::grind::cases_match::cases_match(
+            lean_types::List::from_vec(crate::cases_match::cases_match(
                 meta(g),
                 mvar_id.clone(),
                 c_expr.clone(),
-            )?
+            )?)
         } else {
             let major = crate::split::mk_cases_major(g, c_expr.clone())?;
             crate::split::cases_with_trace(g, mvar_id.clone(), major)?

@@ -235,3 +235,94 @@ pub fn update_tags(m: &mut MetaM<'_>, mvar_id: MVarId, mvars: &LArray<Expr>) -> 
     }
     Ok(())
 }
+
+slean_sym::name! {
+    CM_TACTIC = "grind.casesMatch",
+}
+
+/// `casesMatch mvarId e`: case analysis on the `match` application `e` through its splitter, the
+/// motive generalizing the discriminants with equalities, the alternatives' overlap conditions
+/// marked, the new goals tagged.
+pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarId>> {
+    use lean_types::ProdApi;
+    use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi;
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    use slean_meta::basic::MetaOps;
+    let id = mvar_id.clone();
+    m.with_mvar_context(&id, move |m| {
+        let Some(app) = lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+            m,
+            e.clone(),
+            false,
+        )?
+        .get()
+        .cloned() else {
+            let msg = slean_core::m!(
+                "`match`-expression expected",
+                slean_core::rt::message::indent_expr(&e)
+            );
+            return lean_calls::lean::meta::tactic::util::throw_tactic_ex::<lean_obj::Obj>(
+                m,
+                CM_TACTIC.get().clone(),
+                mvar_id.clone(),
+                lean_types::Option::some(msg),
+            )
+            .map(|_| Vec::new());
+        };
+        let r = mk_motive_and_refls(m, mvar_id.clone(), &e, app.clone())?;
+        let (motive, eq_refls) = (r.fst().clone(), r.snd().clone());
+        let target = get_type(m, mvar_id.clone())?;
+        let mut us: Vec<Level> = app.matcher_levels().iter().cloned().collect();
+        if let Some(i) = app.to_matcher_info().u_elim_pos_q().get().cloned() {
+            let l = get_level(m, target)?;
+            // `us.set! i`: out of range leaves the array unchanged.
+            if let Some(slot) = i.to_small().and_then(|i| us.get_mut(i)) {
+                *slot = l;
+            }
+        }
+        let eqns = lean_calls::lean::meta::r#match::match_eqs_ext::get_equations_for(
+            m,
+            app.matcher_name().clone(),
+        )?;
+        let mut splitter_app =
+            Expr::r#const(eqns.splitter_name().clone(), lean_types::List::from_vec(us));
+        for p in app.params().iter() {
+            splitter_app = Expr::app(splitter_app, p.clone());
+        }
+        splitter_app = Expr::app(splitter_app, motive);
+        for d in app.discrs().iter() {
+            splitter_app = Expr::app(splitter_app, d.clone());
+        }
+        let num_alts = app.alts().len();
+        let splitter_type = infer_type(m, splitter_app.clone())?;
+        let splitter_type = add_match_conds_to_splitter(&splitter_type, num_alts);
+        // `forallMetaBoundedTelescope splitterType numAlts (kind := .syntheticOpaque)`.
+        let t = lean_calls::lean::meta::basic::forall_meta_bounded_telescope(
+            m,
+            splitter_type,
+            Nat::small(num_alts),
+            2,
+        )?;
+        let mvars: LArray<Expr> = t.fst().clone();
+        for x in mvars.iter() {
+            splitter_app = Expr::app(splitter_app, x.clone());
+        }
+        let mut val = splitter_app;
+        for r in eq_refls.iter() {
+            val = Expr::app(val, r.clone());
+        }
+        slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), val)?;
+        update_tags(m, mvar_id.clone(), &mvars)?;
+        Ok(mvars.iter().map(|x| mvar_id_bang(x)).collect())
+    })
+}
+
+/// `casesMatch`'s C entry signature.
+pub fn entry_cases_match(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    e: Expr,
+) -> Res<lean_types::List<MVarId>> {
+    Ok(lean_types::List::from_vec(cases_match(m, mvar_id, e)?))
+}
