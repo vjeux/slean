@@ -328,8 +328,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     "--details",
                     "20",
                 ])?;
+                // The variant's wall time against the default's (identical results can still cost
+                // time).
+                let reports = work_dir(None).join("reports");
+                let wall = |label: &str| {
+                    slean_oracle::report::Report::read(
+                        &reports.join(format!("mathlib-modules-variant-{label}.json")),
+                    )
+                    .ok()
+                    .map(|r| r.wall_s)
+                };
+                let wall_note = match (wall("default"), wall("SLEAN_JIT=1")) {
+                    (Some(d), Some(v)) if d > 0.0 => {
+                        format!(
+                            " (wall {v:.0} s against {d:.0} s, {:+.0}%)",
+                            (v / d - 1.0) * 100.0
+                        )
+                    }
+                    _ => String::new(),
+                };
                 summaries.push(format!(
-                    "mathlib-modules with SLEAN_JIT=1: {}",
+                    "mathlib-modules with SLEAN_JIT=1: {}{wall_note}",
                     if jit.success() {
                         "identical to the default"
                     } else {

@@ -623,16 +623,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             reports[0].1.results.len()
         );
         println!(
-            "| pass | pass | fail | declined | timeout/error | regressions against {} |",
+            "| pass | pass | fail | declined | timeout/error | regressions against {} | wall |",
             reports[0].0
         );
-        println!("|---|--:|--:|--:|--:|--:|");
+        println!("|---|--:|--:|--:|--:|--:|--:|");
         let mut total = 0;
+        let base_wall = reports[0].1.wall_s;
         for (label, r) in &reports {
             let reg = r.regressions(&reports[0].1);
             total += reg.len();
+            // A variant's wall time against the first run: a change that is identical in its
+            // results can still cost time (the JIT: +66% on Mathlib).
+            let wall = if base_wall > 0.0 && !std::ptr::eq(r, &reports[0].1) {
+                format!(
+                    "{:.0} s ({:+.0}%)",
+                    r.wall_s,
+                    (r.wall_s / base_wall - 1.0) * 100.0
+                )
+            } else {
+                format!("{:.0} s", r.wall_s)
+            };
             println!(
-                "| {label} | {} | {} | {} | {} | {} |",
+                "| {label} | {} | {} | {} | {} | {} | {wall} |",
                 count(r, Status::Pass),
                 count(r, Status::Fail),
                 count(r, Status::Declined),
