@@ -22,6 +22,7 @@ use super::proof::{
     diseq_cnstr_set_unsat, eq_cnstr_set_unsat, get_multiplier, propagate_eq,
     set_non_comm_ring_diseq_unsat, set_non_comm_semiring_diseq_unsat, set_semiring_diseq_unsat,
 };
+use super::reify::reify_q;
 use super::ring_m::{
     check_coeff_dvd, check_max_degree, check_max_steps, get_comm_ring, get_comm_ring_state,
     get_prime, get_term_ring_id_q, has_char, inc_steps, is_field, is_queue_empty, no_zero_divisors,
@@ -38,7 +39,6 @@ use lean_calls::init::grind::ring::comm_solver as cs;
 use lean_calls::lean::meta::app_builder::mk_eq;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_m::{get_next_q, get_one};
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
     simp_m_q, spol_m, to_poly_m_q,

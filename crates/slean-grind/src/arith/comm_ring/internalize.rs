@@ -11,6 +11,7 @@
 
 use super::eq_cnstr::pre;
 use super::non_comm::{set_term_non_comm_ring_id, set_term_non_comm_semiring_id};
+use super::reify::{ncreify_q, ncsreify_q, reify_q, sreify_q};
 use super::ring_id::{
     get_comm_ring_id, get_comm_semiring_id, get_non_comm_ring_id, get_non_comm_semiring_id,
 };
@@ -26,9 +27,6 @@ use crate::arith::util::is_int_module_virtual_parent;
 use crate::handles::{Res, config, meta, trace_goal};
 use lean_calls::lean::meta::app_builder::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::meta::lit_values::get_nat_value_q;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::{
-    ncreify_q, ncsreify_q, reify_q, sreify_q,
-};
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;
 use lean_calls::lean::meta::tactic::grind::types::{mark_term, push_eq, push_new_fact_core};
