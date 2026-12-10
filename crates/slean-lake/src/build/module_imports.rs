@@ -1746,6 +1746,15 @@ fn module_setup_in(
     jm.log = crate::util::elog::Log::of(log);
     let p = field(field(m, 0), 0);
     let path_of = |a: &Obj| field(a, 0).clone();
+    // `ModuleSetup.plugins` holds `Plugin`s (`[path, initFn?]`, `Plugin.ofFilePath`).
+    let plugins = || {
+        let ds = LArray::<Obj>::cast_ref(pc.field(6)).iter();
+        LArray::from_vec(
+            ds.map(|d| Obj::new_ctor(0, [path_of(d), Obj::boxed(0)], 0).finish())
+                .collect(),
+        )
+        .into_obj()
+    };
     let paths = |i: usize| {
         LArray::from_vec(
             LArray::<Obj>::cast_ref(pc.field(i))
@@ -1763,7 +1772,7 @@ fn module_setup_in(
             Obj::boxed(0),
             arts,
             paths(7),
-            paths(6),
+            plugins(),
             pc.field(8).clone(),
         ],
         1,
@@ -1800,6 +1809,15 @@ pub fn mk_module_setup(
         Ok((arts, log)) => {
             let p = field(field(&m, 0), 0);
             let path_of = |a: &Obj| field(a, 0).clone();
+            // `ModuleSetup.plugins` holds `Plugin`s (`[path, initFn?]`, `Plugin.ofFilePath`).
+            let plugins = || {
+                let ds = LArray::<Obj>::cast_ref(pc.field(6)).iter();
+                LArray::from_vec(
+                    ds.map(|d| Obj::new_ctor(0, [path_of(d), Obj::boxed(0)], 0).finish())
+                        .collect(),
+                )
+                .into_obj()
+            };
             let paths = |i: usize| {
                 LArray::from_vec(
                     LArray::<Obj>::cast_ref(pc.field(i))
@@ -1817,7 +1835,7 @@ pub fn mk_module_setup(
                     Obj::boxed(0),
                     arts,
                     paths(7),
-                    paths(6),
+                    plugins(),
                     pc.field(8).clone(),
                 ],
                 1,
@@ -1901,7 +1919,7 @@ pub fn module_rec_fetch_setup(
 
 lean_obj::import! {
     /// `Lake.ModuleOutputDescrs.fromJson? j`.
-    fn module_output_descrs_from_json_q(j: Obj) -> Obj = "l_Lake_ModuleOutputDescrs_fromJson_x";
+    fn module_output_descrs_from_json_q(j: Obj) -> Obj = "l_Lake_ModuleOutputDescrs_fromJson_x3f";
 }
 
 fn has_llvm() -> bool {
@@ -2507,7 +2525,7 @@ pub fn adjust_m_time(
 /// `Module.buildLean mod presetup` within a job: a build action over the job's trace and the
 /// module's trace file that writes the module setup, clears the old outputs and their hashes,
 /// compiles the module with `lean` (the weak then regular Lean arguments, the workspace's
-/// augmented Lean path) and computes the new artifacts.
+/// Lean path) and computes the new artifacts.
 fn build_lean_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
@@ -2559,7 +2577,7 @@ fn build_lean_in(
             jm.log
                 .io(crate::build::module_misc::clear_output_hashes(m.clone()))?;
             let ws = field(jm.ctx, 1).clone();
-            let lean_path = crate::config::workspace::augmented_lean_path(&ws);
+            let lean_path = crate::config::workspace::lean_path(&ws);
             let lean = lean_types::init::system::file_path::FilePath::cast_ref(field(
                 &field(field(&ws, 0), 1).clone(),
                 7,
@@ -3428,7 +3446,7 @@ pub fn module_rec_build_ir_arts(
                     jm.log
                         .io(crate::build::module_misc::clear_ir_output_hashes(m.clone()))?;
                     let ws = field(jm.ctx, 1).clone();
-                    let lean_path = crate::config::workspace::augmented_lean_path(&ws);
+                    let lean_path = crate::config::workspace::lean_path(&ws);
                     let leanir = lean_types::init::system::file_path::FilePath::cast_ref(field(
                         &field(field(&ws, 0), 1).clone(),
                         8,
