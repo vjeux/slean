@@ -886,3 +886,8 @@ Lean.Meta.Tactic.Grind.SimpUtil
 Lean.Meta.Sym.Simp.Attr
 Lean.Meta.Sym.Simp.Goal
 Std.Time.Format
+Lean.Meta.Tactic.BVDecide.Attr
+Lean.Meta.Tactic.BVDecide.TacticContext
+Lean.Meta.Tactic.BVDecide.Normalize
+Lean.Elab.Tactic.BVDecide
+Lean.Meta.Tactic.BVDecide.Main
