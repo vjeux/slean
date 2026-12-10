@@ -2781,3 +2781,392 @@ fn fvar_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarI
     use lean_types::lean::expr::FVarIdApi as _;
     lean_containers::name::quick_cmp(a.name(), b.name()) == std::cmp::Ordering::Equal
 }
+
+// `elabWhere` (BuiltinCommand.lean): `#where` describes the current scope as the commands that
+// would recreate it.
+
+use lean_obj::Value as _;
+use lean_types::init::data::format::basic::FormatApi as _;
+use lean_types::init::prelude::{SourceInfoApi as _, SyntaxApi as _};
+use lean_types::lean::exception::ExceptionApi as _;
+
+static NAMESPACE_CMD: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "namespace"]));
+static UNIVERSE_CMD: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "universe"]));
+static INCLUDE_CMD: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "include"]));
+static OPEN_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "open"]));
+static OPEN_SIMPLE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "openSimple"]));
+static OPEN_HIDING: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "openHiding"]));
+static OPEN_RENAMING: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "openRenaming"]));
+static OPEN_RENAMING_ITEM: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "openRenamingItem"]));
+static SET_OPTION_CMD: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "set_option"]));
+static NUM_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["num"]));
+static ELAB_ASYNC: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "async"]));
+
+/// The quotation helpers of `elabWhere`: nodes and atoms at the command's reference.
+struct WhereQuot {
+    info: lean_types::init::prelude::SourceInfo,
+}
+
+impl WhereQuot {
+    fn new(m: &mut CommandM<'_>) -> CommandResult<Self> {
+        let r = crate::command::get_ref(m)?;
+        Ok(WhereQuot {
+            info: lean_calls::init::prelude::from_ref(&r, false),
+        })
+    }
+    fn atom(&self, s: &str) -> Syntax {
+        Syntax::atom(self.info.clone(), LString::new(s))
+    }
+    fn node(&self, k: &Name, args: Vec<Syntax>) -> Syntax {
+        Syntax::node(
+            self.info.clone(),
+            k.clone(),
+            lean_obj::LArray::from_vec(args),
+        )
+    }
+    fn null(&self, args: Vec<Syntax>) -> Syntax {
+        self.node(NULL.get(), args)
+    }
+}
+
+/// `mkIdent n`.
+fn mk_ident_raw(n: Name) -> Syntax {
+    use lean_types::init::prelude::TSyntaxApi as _;
+    lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone()
+}
+
+/// A coerced string's message (`ofFormat (text s)`).
+fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+        LString::new(s),
+    ))
+}
+
+/// `ofFormat (text s)` of an owned string.
+fn fmt_msg_owned(s: LString) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(s))
+}
+
+/// `elabWhere`: logs the commands that recreate the current scope (its section header, namespace,
+/// open declarations, universes, variables, included and omitted variables and set options).
+pub fn elab_where(m: &mut CommandM<'_>, _stx: Syntax) -> CommandResult<()> {
+    use lean_types::init::prelude::TSyntaxApi as _;
+    let scope = get_scope(m)?;
+    let mut msg: Vec<lean_types::lean::message::MessageData> = Vec::new();
+    let is_expose = scope.attrs().iter().any(|a| {
+        let a = a.raw();
+        let is = |s: &Syntax, k: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), k);
+        let null0 =
+            |s: &Syntax| lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(0));
+        is(a, ATTR_INSTANCE.get())
+            && is(&arg(a, 0), ATTR_KIND.get())
+            && null0(&arg(&arg(a, 0), 0))
+            && is(&arg(a, 1), ATTR_SIMPLE.get())
+            && lean_calls::init::prelude::matches_ident(&arg(&arg(a, 1), 0), EXPOSE.get())
+            && null0(&arg(&arg(a, 1), 1))
+    });
+    // Section header
+    if is_expose || scope.is_public() || scope.is_noncomputable() || scope.is_meta() {
+        let q = WhereQuot::new(m)?;
+        // The tokens are `Syntax.missing`, so their atoms have no source information.
+        let tk_atom = |s: &str| {
+            Syntax::atom(
+                lean_calls::init::prelude::from_ref(&Syntax::missing(), true),
+                LString::new(s),
+            )
+        };
+        let opt = |on: bool, parts: Vec<Syntax>| q.null(if on { parts } else { vec![] });
+        let header = q.node(
+            SECTION_HEADER.get(),
+            vec![
+                opt(
+                    is_expose,
+                    vec![q.atom("@["), tk_atom("expose"), q.atom("]")],
+                ),
+                opt(scope.is_public(), vec![tk_atom("public")]),
+                opt(scope.is_noncomputable(), vec![tk_atom("noncomputable")]),
+                opt(scope.is_meta(), vec![tk_atom("meta")]),
+            ],
+        );
+        let section = q.node(
+            SECTION.get(),
+            vec![header, q.atom("section"), q.null(vec![])],
+        );
+        msg.push(lean_calls::lean::message::of_syntax(section));
+    }
+    // Namespace
+    if !matches!(scope.curr_namespace().view(), NameView::Anonymous) {
+        let q = WhereQuot::new(m)?;
+        let ns = q.node(
+            NAMESPACE_CMD.get(),
+            vec![
+                q.atom("namespace"),
+                mk_ident_raw(scope.curr_namespace().clone()),
+            ],
+        );
+        msg.push(lean_calls::lean::message::of_syntax(ns));
+    }
+    // Open namespaces
+    let open_decls: Vec<lean_types::lean::data::open_decl::OpenDecl> =
+        scope.open_decls().iter().cloned().collect();
+    if let Some(open_msg) = describe_open_decls(m, open_decls.into_iter().rev().collect())? {
+        msg.push(open_msg);
+    }
+    // Universe levels
+    if scope.level_names().iter().next().is_some() {
+        let q = WhereQuot::new(m)?;
+        let levels: Vec<Syntax> = scope
+            .level_names()
+            .iter()
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .map(|n| mk_ident_raw(n.clone()))
+            .collect();
+        let u = q.node(UNIVERSE_CMD.get(), vec![q.atom("universe"), q.null(levels)]);
+        msg.push(lean_calls::lean::message::of_syntax(u));
+    }
+    // Variables
+    if !scope.var_decls().is_empty() {
+        let q = WhereQuot::new(m)?;
+        let decls: Vec<Syntax> = scope
+            .var_decls()
+            .iter()
+            .map(|d| lean_calls::init::meta::defs::unset_trailing(d.raw().clone()))
+            .collect();
+        let v = q.node(
+            VARIABLE.get(),
+            vec![q.null(vec![]), q.atom("variable"), q.null(decls)],
+        );
+        msg.push(lean_calls::lean::message::of_syntax(v));
+    }
+    let idents = |names: &lean_types::List<Name>| -> Vec<Syntax> {
+        names
+            .iter()
+            .map(|n| mk_ident_raw(lean_calls::init::prelude::erase_macro_scopes(n)))
+            .collect()
+    };
+    // Included variables
+    if scope.included_vars().iter().next().is_some() {
+        let q = WhereQuot::new(m)?;
+        let ids = idents(scope.included_vars());
+        let c = q.node(INCLUDE_CMD.get(), vec![q.atom("include"), q.null(ids)]);
+        msg.push(lean_calls::lean::message::of_syntax(c));
+    }
+    // Omitted variables
+    if scope.omitted_vars().iter().next().is_some() {
+        let q = WhereQuot::new(m)?;
+        let ids = idents(scope.omitted_vars());
+        let c = q.node(OMIT.get(), vec![q.atom("omit"), q.null(ids)]);
+        msg.push(lean_calls::lean::message::of_syntax(c));
+    }
+    // Options
+    if let Some(options_msg) = describe_options(m, scope.opts())? {
+        msg.push(options_msg);
+    }
+    let out = if msg.is_empty() {
+        lean_calls::lean::message::string_to_message_data(LString::new(
+            "-- In root namespace with initial scope",
+        ))
+    } else {
+        lean_calls::lean::message::join_sep(lean_types::List::from_vec(msg), fmt_msg("\n\n"))
+    };
+    lean_calls::lean::elab::builtin_command::log_info_at_elab_version(m, out)?;
+    Ok(())
+}
+
+/// `elabWhere.describeOpenDecls ds`: `open` commands for the open declarations (simple ones
+/// grouped, `hiding` and `renaming` ones alone).
+fn describe_open_decls(
+    m: &mut CommandM<'_>,
+    ds: Vec<lean_types::lean::data::open_decl::OpenDecl>,
+) -> CommandResult<Option<lean_types::lean::message::MessageData>> {
+    use lean_types::lean::data::open_decl::OpenDeclView;
+    let mut lines: Vec<lean_types::lean::message::MessageData> = Vec::new();
+    let mut simple: Vec<Name> = Vec::new();
+    let flush = |m: &mut CommandM<'_>,
+                 lines: &mut Vec<lean_types::lean::message::MessageData>,
+                 simple: &mut Vec<Name>|
+     -> CommandResult<()> {
+        if simple.is_empty() {
+            return Ok(());
+        }
+        let q = WhereQuot::new(m)?;
+        let ids: Vec<Syntax> = simple.iter().map(|n| mk_ident_raw(n.clone())).collect();
+        let c = q.node(
+            OPEN_CMD.get(),
+            vec![q.atom("open"), q.node(OPEN_SIMPLE.get(), vec![q.null(ids)])],
+        );
+        lines.push(lean_calls::lean::message::of_syntax(c));
+        simple.clear();
+        Ok(())
+    };
+    for d in ds {
+        match d.view() {
+            OpenDeclView::Explicit { id, decl_name } => {
+                flush(m, &mut lines, &mut simple)?;
+                let ns = lean_calls::lean::data::name::get_prefix(decl_name);
+                let from = Name::str(
+                    Name::anonymous(),
+                    lean_calls::lean::data::name::get_string_bang(decl_name),
+                );
+                let q = WhereQuot::new(m)?;
+                let item = q.node(
+                    OPEN_RENAMING_ITEM.get(),
+                    vec![mk_ident_raw(from), q.atom("→"), mk_ident_raw(id.clone())],
+                );
+                let c = q.node(
+                    OPEN_CMD.get(),
+                    vec![
+                        q.atom("open"),
+                        q.node(
+                            OPEN_RENAMING.get(),
+                            vec![mk_ident_raw(ns), q.atom("renaming"), q.null(vec![item])],
+                        ),
+                    ],
+                );
+                lines.push(lean_calls::lean::message::of_syntax(c));
+            }
+            OpenDeclView::Simple { ns, except } => {
+                if except.iter().next().is_none() {
+                    simple.push(ns.clone());
+                } else {
+                    flush(m, &mut lines, &mut simple)?;
+                    let q = WhereQuot::new(m)?;
+                    let ex: Vec<Syntax> = except.iter().map(|n| mk_ident_raw(n.clone())).collect();
+                    let c = q.node(
+                        OPEN_CMD.get(),
+                        vec![
+                            q.atom("open"),
+                            q.node(
+                                OPEN_HIDING.get(),
+                                vec![mk_ident_raw(ns.clone()), q.atom("hiding"), q.null(ex)],
+                            ),
+                        ],
+                    );
+                    lines.push(lean_calls::lean::message::of_syntax(c));
+                }
+            }
+            OpenDeclView::_Phantom(..) => unreachable!(),
+        }
+    }
+    flush(m, &mut lines, &mut simple)?;
+    Ok(if lines.is_empty() {
+        None
+    } else {
+        Some(lean_calls::lean::message::join_sep(
+            lean_types::List::from_vec(lines),
+            fmt_msg("\n"),
+        ))
+    })
+}
+
+/// `elabWhere.describeOptions opts`: `set_option` commands for the options set to other than their
+/// default (unknown ones commented), `Elab.async` left out.
+fn describe_options(
+    m: &mut CommandM<'_>,
+    opts: &lean_types::lean::data::options::Options,
+) -> CommandResult<Option<lean_types::lean::message::MessageData>> {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueView};
+    use lean_types::lean::data::options::{OptionDecl, OptionDeclApi as _, OptionsApi as _};
+    // `liftIO`: an IO error becomes an error at the reference.
+    let decls = match lean_calls::lean::data::options::get_option_decls() {
+        Ok(d) => d,
+        Err(e) => {
+            let r = crate::command::get_ref(m)?;
+            let msg = fmt_msg_owned(lean_calls::init::system::io_error::to_string(e));
+            return Err(Exception::error(r, msg));
+        }
+    };
+    let mut entries: Vec<(Name, DataValue)> = Vec::new();
+    lean_containers::tree_map::raw::foldl(opts.map(), (), |(), k, v| {
+        entries.push((Name::cast_ref(k).clone(), DataValue::cast_ref(v).clone()));
+    });
+    let mut lines: Vec<lean_types::lean::message::MessageData> = Vec::new();
+    for (name, val) in entries {
+        // `#guard_msgs` sets this option internally; it does not belong in its output.
+        if lean_containers::name::quick_cmp(&name, ELAB_ASYNC.get()) == std::cmp::Ordering::Equal {
+            continue;
+        }
+        let decl = lean_containers::tree_map::raw::get_entry(
+            &|a: &Obj, b: &Obj| {
+                lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+            },
+            &decls,
+            name.as_obj(),
+        )
+        .map(|(_, d)| OptionDecl::cast_ref(d).clone());
+        let (is_set, is_unknown) = match &decl {
+            Some(d) => (
+                !lean_calls::lean::data::kv_map::beq(d.def_value(), &val),
+                false,
+            ),
+            None => (true, true),
+        };
+        if !is_set {
+            continue;
+        }
+        let q = WhereQuot::new(m)?;
+        let value = match val.view() {
+            DataValueView::OfBool { v: true } => q.atom("true"),
+            DataValueView::OfBool { v: false } => q.atom("false"),
+            DataValueView::OfString { v } => {
+                use lean_types::init::prelude::TSyntaxApi as _;
+                lean_calls::init::meta::defs::mk_str_lit(
+                    v.clone(),
+                    lean_types::init::prelude::SourceInfo::none(),
+                )
+                .raw()
+                .clone()
+            }
+            DataValueView::OfNat { v } => {
+                use lean_types::init::prelude::TSyntaxApi as _;
+                lean_calls::init::meta::defs::mk_nat_lit(
+                    v.clone(),
+                    lean_types::init::prelude::SourceInfo::none(),
+                )
+                .raw()
+                .clone()
+            }
+            _ => q.node(NUM_KIND.get(), vec![q.atom("0")]),
+        };
+        let cmd = q.node(
+            SET_OPTION_CMD.get(),
+            vec![
+                q.atom("set_option"),
+                mk_ident_raw(name.clone()),
+                q.null(vec![]),
+                value,
+            ],
+        );
+        if is_unknown {
+            lines.push(compose(
+                compose(
+                    lean_calls::lean::message::string_to_message_data(LString::new("-- ")),
+                    lean_calls::lean::message::of_syntax(cmd),
+                ),
+                lean_calls::lean::message::string_to_message_data(LString::new(
+                    " -- unknown option",
+                )),
+            ));
+        } else {
+            lines.push(lean_calls::lean::message::of_syntax(cmd));
+        }
+    }
+    Ok(if lines.is_empty() {
+        None
+    } else {
+        Some(lean_calls::lean::message::join_sep(
+            lean_types::List::from_vec(lines),
+            fmt_msg("\n"),
+        ))
+    })
+}
