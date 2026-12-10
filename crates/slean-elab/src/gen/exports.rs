@@ -3753,8 +3753,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_addAutoBoundImplicits_x27___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.addAutoBoundImplicits' (boxed)
         l_Lean_Elab_Term_addAutoBoundImplicits_x27___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.addAutoBoundImplicits'._redArg def (@& Object, Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_addAutoBoundImplicits_x27___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.addAutoBoundImplicits'._redArg (boxed)
-        l_Lean_Elab_Term_blockImplicitLambda(O) -> u8; // Lean.Elab.Term.blockImplicitLambda def (TObject) : UInt8
-        l_Lean_Elab_Term_blockImplicitLambda___boxed(O) -> O; // Lean.Elab.Term.blockImplicitLambda (boxed)
         l_Lean_Elab_Term_containsPendingMVar(O, O, O, O, O) -> O; // Lean.Elab.Term.containsPendingMVar def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_containsPendingMVar___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Term.containsPendingMVar (boxed)
         l_Lean_Elab_Term_elabFixedTermElab(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabFixedTermElab def (@& TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -3763,10 +3761,8 @@ lean_obj::export! {
         l_Lean_Elab_Term_elabToSyntax___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabToSyntax (boxed)
         l_Lean_Elab_Term_elabToSyntax___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabToSyntax._redArg def (Object, Object, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabToSyntax___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabToSyntax._redArg (boxed)
-        l_Lean_Elab_Term_ensureHasType(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.ensureHasType def (TObject, Object, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_ensureHasTypeWithErrorMsgs(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.ensureHasTypeWithErrorMsgs def (TObject, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_ensureHasTypeWithErrorMsgs___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.ensureHasTypeWithErrorMsgs (boxed)
-        l_Lean_Elab_Term_ensureHasType___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.ensureHasType (boxed)
         l_Lean_Elab_Term_exposeLevelMVars(O, O, O, O, O) -> O; // Lean.Elab.Term.exposeLevelMVars def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_exposeLevelMVars___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Term.exposeLevelMVars (boxed)
         l_Lean_Elab_Term_exprToSyntax(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.exprToSyntax def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -4296,6 +4292,54 @@ lean_obj::export! {
     port "Lean.Elab.Term.isLocalIdent?" = crate::term::term_elab_m::is_local_ident_q {
         fn l_Lean_Elab_Term_isLocalIdent_x3f(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_isLocalIdent_x3f___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isExplicit" = crate::term::term_elab_m::is_explicit {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isExplicit(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isExplicit___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isExplicitApp" = crate::term::term_elab_m::is_explicit_app {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isExplicitApp(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isExplicitApp___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isLambdaWithImplicit" = crate::term::term_elab_m::is_lambda_with_implicit {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isLambdaWithImplicit(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isLambdaWithImplicit___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isHole" = crate::term::term_elab_m::is_hole {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isHole(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isHole___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isTacticBlock" = crate::term::term_elab_m::is_tactic_block {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isTacticBlock(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isTacticBlock___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isNoImplicitLambda" = crate::term::term_elab_m::is_no_implicit_lambda {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isNoImplicitLambda(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isNoImplicitLambda___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isTypeAscription" = crate::term::term_elab_m::is_type_ascription {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isTypeAscription(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isTypeAscription___boxed;
+    }
+    port "Lean.Elab.Term.blockImplicitLambda" = crate::term::term_elab_m::block_implicit_lambda {
+        fn l_Lean_Elab_Term_blockImplicitLambda(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Elab_Term_blockImplicitLambda___boxed;
+    }
+    port "Lean.Elab.Term.ensureHasType" = crate::term::term_elab_m::ensure_has_type {
+        fn l_Lean_Elab_Term_ensureHasType(x0: lean_types::Option<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_obj::LString>, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_ensureHasType___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabImplicitLambdaAux" = crate::term::term_elab_m::elab_implicit_lambda_aux {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabImplicitLambdaAux(x0: lean_types::init::prelude::Syntax, x1: bool, x2: lean_types::lean::expr::Expr, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabImplicitLambdaAux___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabImplicitLambda" = crate::term::term_elab_m::elab_implicit_lambda {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabImplicitLambda(x0: lean_types::init::prelude::Syntax, x1: bool, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabImplicitLambda___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabImplicitLambda.loop" = crate::term::term_elab_m::elab_implicit_lambda_loop {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabImplicitLambda_loop(x0: lean_types::init::prelude::Syntax, x1: bool, x2: lean_types::lean::expr::Expr, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabImplicitLambda_loop___boxed;
     }
 }
 

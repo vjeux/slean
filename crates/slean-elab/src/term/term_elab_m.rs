@@ -2353,3 +2353,264 @@ pub fn is_local_ident_q(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LOption<Ex
         _ => LOption::none(),
     })
 }
+
+// ---------------------------------------------------------------------------------------------
+// Implicit-lambda blocking and `ensureHasType`.
+
+fn term_kind(s: &str) -> Name {
+    crate::options::name_of(&["Lean", "Parser", "Term", s])
+}
+
+static K_EXPLICIT: LeanLazy<Name> = LeanLazy::new(|| term_kind("explicit"));
+static K_APP: LeanLazy<Name> = LeanLazy::new(|| term_kind("app"));
+static K_FUN: LeanLazy<Name> = LeanLazy::new(|| term_kind("fun"));
+static K_BASIC_FUN: LeanLazy<Name> = LeanLazy::new(|| term_kind("basicFun"));
+static K_IMPLICIT_BINDER: LeanLazy<Name> = LeanLazy::new(|| term_kind("implicitBinder"));
+static K_INST_BINDER: LeanLazy<Name> = LeanLazy::new(|| term_kind("instBinder"));
+static K_HOLE: LeanLazy<Name> = LeanLazy::new(|| term_kind("hole"));
+static K_SYNTHETIC_HOLE: LeanLazy<Name> = LeanLazy::new(|| term_kind("syntheticHole"));
+static K_BY_TACTIC: LeanLazy<Name> = LeanLazy::new(|| term_kind("byTactic"));
+static K_TACTIC_SEQ: LeanLazy<Name> =
+    LeanLazy::new(|| crate::options::name_of(&["Lean", "Parser", "Tactic", "tacticSeq"]));
+static K_NO_IMPLICIT_LAMBDA: LeanLazy<Name> = LeanLazy::new(|| term_kind("noImplicitLambda"));
+static K_TYPE_ASCRIPTION: LeanLazy<Name> = LeanLazy::new(|| term_kind("typeAscription"));
+
+fn stx_is_of_kind(stx: &Syntax, k: &Name) -> bool {
+    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+}
+
+fn stx_arg(stx: &Syntax, i: u64) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::from_u64(i))
+}
+
+/// `isExplicit stx`: `@f`.
+pub fn is_explicit(stx: Syntax) -> bool {
+    stx_is_of_kind(&stx, K_EXPLICIT.get())
+}
+
+/// `isExplicitApp stx`: `@f a ...`.
+pub fn is_explicit_app(stx: Syntax) -> bool {
+    lean_calls::init::prelude::name_beq(
+        &lean_calls::init::prelude::get_kind(stx.clone()),
+        K_APP.get(),
+    ) && is_explicit(stx_arg(&stx, 0))
+}
+
+/// `isLambdaWithImplicit stx`: `fun` with a `{}` or `[]` binder (and no type ascription).
+pub fn is_lambda_with_implicit(stx: Syntax) -> bool {
+    if !stx_is_of_kind(&stx, K_FUN.get()) {
+        return false;
+    }
+    let basic = stx_arg(&stx, 1);
+    if !stx_is_of_kind(&basic, K_BASIC_FUN.get()) {
+        return false;
+    }
+    if !lean_calls::init::prelude::matches_null(stx_arg(&basic, 1), &lean_obj::Nat::from_u64(0)) {
+        return false;
+    }
+    lean_calls::init::prelude::get_args(&stx_arg(&basic, 0))
+        .iter()
+        .any(|b| {
+            stx_is_of_kind(b, K_IMPLICIT_BINDER.get()) || stx_is_of_kind(b, K_INST_BINDER.get())
+        })
+}
+
+/// `isHole stx`: `_` or `?x`.
+pub fn is_hole(stx: Syntax) -> bool {
+    stx_is_of_kind(&stx, K_HOLE.get()) || stx_is_of_kind(&stx, K_SYNTHETIC_HOLE.get())
+}
+
+/// `isTacticBlock stx`: `by tacs`.
+pub fn is_tactic_block(stx: Syntax) -> bool {
+    stx_is_of_kind(&stx, K_BY_TACTIC.get()) && stx_is_of_kind(&stx_arg(&stx, 1), K_TACTIC_SEQ.get())
+}
+
+/// `isNoImplicitLambda stx`: `no_implicit_lambda% e`.
+pub fn is_no_implicit_lambda(stx: Syntax) -> bool {
+    stx_is_of_kind(&stx, K_NO_IMPLICIT_LAMBDA.get())
+}
+
+/// `isTypeAscription stx`.
+pub fn is_type_ascription(stx: Syntax) -> bool {
+    stx_is_of_kind(&stx, K_TYPE_ASCRIPTION.get())
+}
+
+/// `blockImplicitLambda stx`: implicit lambdas are not introduced for `@f`, `@f a ...`, `fun`
+/// with implicit binders, holes, tactic blocks, `no_implicit_lambda%` and type ascriptions
+/// (parentheses dropped first).
+pub fn block_implicit_lambda(stx: Syntax) -> bool {
+    let stx = lean_calls::lean::parser::term::drop_parens(stx);
+    is_explicit(stx.clone())
+        || is_explicit_app(stx.clone())
+        || is_lambda_with_implicit(stx.clone())
+        || is_hole(stx.clone())
+        || is_tactic_block(stx.clone())
+        || is_no_implicit_lambda(stx.clone())
+        || is_type_ascription(stx)
+}
+
+/// `ensureHasType expectedType? e errorMsgHeader? f?`: `e`, coerced to the expected type when its
+/// type is not definitionally equal to it.
+pub fn ensure_has_type(
+    m: &mut TermM<'_>,
+    expected_type_q: LOption<Expr>,
+    e: Expr,
+    error_msg_header_q: LOption<LString>,
+    f_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use lean_types::OptionApi;
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        return Ok(e);
+    };
+    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+    if lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), ty, expected_type.clone())? {
+        return Ok(e);
+    }
+    lean_calls::lean::elab::term::term_elab_m::mk_coe(
+        m,
+        expected_type,
+        e,
+        f_q,
+        error_msg_header_q,
+        LOption::none(),
+        LOption::none(),
+    )
+}
+
+static ELAB_IMPLICIT_FORALL: LeanLazy<Name> =
+    LeanLazy::new(|| crate::options::name_of(&["Elab", "implicitForall"]));
+
+/// `withFreshMacroScope x` in `TermElabM` (`Core.withFreshMacroScope`): `x` under a fresh macro
+/// scope taken from the core state's counter.
+pub(crate) fn with_fresh_macro_scope_r<R>(
+    m: &mut TermM<'_>,
+    f: impl FnOnce(&mut TermM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::{ColdApi as _, StateApi as _};
+    let st = m.inner().inner().with_state(|s| s.clone());
+    let fresh = st.next_macro_scope().clone();
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .set(st.with_next_macro_scope(fresh.add(&lean_obj::Nat::from_u64(1))));
+    let core_ctx = m.inner().inner().ctx().clone();
+    let cold = core_ctx.to_cold().clone().with_curr_macro_scope(fresh);
+    let core_ctx = core_ctx.with_to_cold(cold);
+    m.with_inner(
+        |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
+        |m| f(m),
+    )
+}
+
+/// `elabImplicitLambdaAux stx catchExPostpone expectedType impFVars`: the body elaborated against
+/// the expected type, abstracted over the implicit variables (errors mention them).
+pub fn elab_implicit_lambda_aux(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    catch_ex_postpone: bool,
+    expected_type: Expr,
+    imp_fvars: &LArray<Expr>,
+) -> TermResult<Expr> {
+    let body = elab_using_elab_fns(
+        m,
+        stx,
+        LOption::some(expected_type.clone()),
+        catch_ex_postpone,
+    )?;
+    let r = (|| -> TermResult<Expr> {
+        let body = ensure_has_type(
+            m,
+            LOption::some(expected_type),
+            body,
+            LOption::none(),
+            LOption::none(),
+        )?;
+        let r = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            m.inner_mut(),
+            imp_fvars,
+            body,
+            false,
+            true,
+            false,
+            true,
+            1,
+        )?;
+        let r2 = r.clone();
+        slean_core::rt::trace::trace(m, ELAB_IMPLICIT_FORALL.get(), move || {
+            lean_calls::lean::message::of_expr(r2)
+        })?;
+        Ok(r)
+    })();
+    match r {
+        Ok(r) => Ok(r),
+        Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) || lean_calls::lean::core_m::is_runtime(ex.clone()) => Err(ex),
+        Err(ex) => Err(lean_calls::lean::elab::term::term_elab_m::decorate_error_message_with_lambda_implicit_vars(m, ex, imp_fvars)?),
+    }
+}
+
+/// `elabImplicitLambda stx catchExPostpone type`: implicit lambdas introduced for the type's
+/// leading implicit binders, then the body (`elabImplicitLambdaAux`).
+pub fn elab_implicit_lambda(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    catch_ex_postpone: bool,
+    ty: Expr,
+) -> TermResult<Expr> {
+    elab_implicit_lambda_loop(m, stx, catch_ex_postpone, ty, LArray::new())
+}
+
+/// `elabImplicitLambda.loop stx catchExPostpone type fvars`.
+pub fn elab_implicit_lambda_loop(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    catch_ex_postpone: bool,
+    ty: Expr,
+    fvars: LArray<Expr>,
+) -> TermResult<Expr> {
+    use lean_types::lean::core_m::ColdApi as _;
+    use lean_types::lean::expr::BinderInfo;
+    let w = lean_calls::lean::meta::basic::whnf_forall(m.inner_mut(), ty.clone())?;
+    let ExprView::ForallE {
+        binder_name: n,
+        binder_type: d,
+        body: b,
+        binder_info: c,
+    } = w.view()
+    else {
+        return elab_implicit_lambda_aux(m, stx, catch_ex_postpone, ty, &fvars);
+    };
+    if c == BinderInfo::Default {
+        return elab_implicit_lambda_aux(m, stx, catch_ex_postpone, ty, &fvars);
+    }
+    let (n, d, b) = (n.clone(), d.clone(), b.clone());
+    with_fresh_macro_scope_r(m, move |m| {
+        let core_ctx = m.inner().inner().ctx().clone();
+        let n = lean_calls::init::prelude::lean_add_macro_scope(
+            core_ctx.to_cold().quot_context().clone(),
+            n,
+            core_ctx.to_cold().curr_macro_scope().clone(),
+        );
+        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+            let fvar = Expr::from_obj(args[0].clone());
+            let ty = lean_calls::lean::expr::instantiate1(&b, &fvar);
+            elab_implicit_lambda_loop(
+                m,
+                stx.clone(),
+                catch_ex_postpone,
+                ty,
+                fvars.clone().push(fvar),
+            )
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+        });
+        let r = lean_calls::lean::elab::term::term_elab_m::with_local_decl_at_elab_implicit_lambda_loop(
+            m,
+            n,
+            c as u8,
+            d,
+            k.into_obj(),
+            lean_types::lean::local_context::LocalDeclKind::Default as u8,
+        )?;
+        Ok(Expr::from_obj(r))
+    })
+}
