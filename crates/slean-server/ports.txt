@@ -611,3 +611,6 @@ _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.Signature
 # pending (batch off until the landing gate): Lean.Server.Watchdog.watchdogMain = server::watchdog::watchdog_main
 # pending (batch off until the landing gate): Lean.Server.Watchdog.initAndRunWatchdogAux = server::watchdog::init_and_run_watchdog_aux
 # pending (batch off until the landing gate): Lean.Server.Watchdog.runMessageLoggingTask = server::watchdog::run_message_logging_task
+# pending (batch off until the landing gate): Lean.Server.Watchdog.emitServerRequestResponse = server::watchdog::emit_server_request_response
+# pending (batch off until the landing gate): Lean.Server.Watchdog.emitServerRequestResponseError = server::watchdog::emit_server_request_response_error
+# pending (batch off until the landing gate): Lean.Server.Watchdog.handleQueryModule = server::watchdog::handle_query_module
