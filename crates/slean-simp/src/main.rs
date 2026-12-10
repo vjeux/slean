@@ -1392,6 +1392,63 @@ pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    // The helpers' own entries (the module's sweep).
+
+    pub fn throw_congr_hypothesis_failed_obj(_m: &mut MetaM<'_>) -> R<lean_obj::Obj> {
+        super::throw_congr_hypothesis_failed()
+    }
+    pub fn unfold_definition_any_q_e(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(
+            super::unfold_definition_any_q(m, &e)?,
+        ))
+    }
+    pub fn reduce_proj_fn_q_e(m: &mut SimpM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::reduce_proj_fn_q(
+            m, &e,
+        )?))
+    }
+    pub fn unfold_q_e(m: &mut SimpM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::unfold_q(m, &e)?))
+    }
+    pub fn reduce_step_e(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
+        super::reduce_step(m, e)
+    }
+    pub fn reduce_e(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
+        super::reduce(m, e)
+    }
+    /// `withNewLemmas xs f` (`f` a `SimpM α`).
+    pub fn with_new_lemmas_obj(
+        m: &mut SimpM<'_>,
+        xs: &lean_obj::LArray<Expr>,
+        f: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        let c = lean_obj::closure::Closure::from_obj(f);
+        super::with_new_lemmas(m, &xs, |m| {
+            c.call(m, vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+    pub fn visit_post_e(m: &mut SimpM<'_>, e: Expr, cfg: &SimpConfig, r: SimpResult) -> Res {
+        super::visit_post(m, &e, cfg, r)
+    }
+    pub fn visit_post_continue_e(
+        m: &mut SimpM<'_>,
+        e: Expr,
+        cfg: &SimpConfig,
+        r: SimpResult,
+    ) -> Res {
+        super::visit_post_continue(m, &e, cfg, r)
+    }
+    pub fn visit_pre_continue_e(
+        m: &mut SimpM<'_>,
+        e: Expr,
+        cfg: &SimpConfig,
+        r: SimpResult,
+    ) -> Res {
+        super::visit_pre_continue(m, &e, cfg, r)
+    }
     use super::*;
     type Res = R<SimpResult>;
 
