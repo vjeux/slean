@@ -425,3 +425,12 @@ Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue._lam_0 = for
 Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue._lam_0 = formatter::alias_lam_entries::alias_const
 Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue._lam_0 = formatter::alias_lam_entries::alias_unary
 Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue._lam_0 = formatter::alias_lam_entries::alias_binary
+# runtime: the DelabM instances built from their definitions (spec 002 FR16):
+# pending (runtime, constants batch 6): Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM = delab_consts::inst_monad_reader_of_sub_expr
+# pending (runtime, constants batch 6): Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM = delab_consts::inst_monad_with_reader_of_sub_expr
+# pending (runtime, constants batch 6): Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM = delab_consts::inst_monad_state_of_hole_iterator
+# pending (runtime, constants batch 6): Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM._lam_0 = delab_consts::lam_entries::read_sub_expr (via Lean.PrettyPrinter.Delaborator.DelabM)
+# pending (runtime, constants batch 6): Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM._lam_0 = delab_consts::lam_entries::with_reader_sub_expr (via Lean.PrettyPrinter.Delaborator.DelabM)
+# pending (runtime, constants batch 6): Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._lam_0 = delab_consts::lam_entries::hole_iter_get (via Lean.PrettyPrinter.Delaborator.DelabM)
+# pending (runtime, constants batch 6): Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._lam_1 = delab_consts::lam_entries::hole_iter_set (via Lean.PrettyPrinter.Delaborator.DelabM)
+# pending (runtime, constants batch 6): Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._lam_2 = delab_consts::lam_entries::hole_iter_modify_get (via Lean.PrettyPrinter.Delaborator.DelabM)
