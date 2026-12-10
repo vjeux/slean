@@ -85,3 +85,7 @@ Lean.Elab.Command.elabSyntaxAbbrev = syntax::sa_entries::elab_syntax_abbrev
 Lean.Elab.Term.elabParserName? = syntax::pn_entries::elab_parser_name_q
 Lean.Elab.Term.elabParserName = syntax::pn_entries::elab_parser_name
 Lean.Elab.ConfigEval.EvalConfigItem.evalSetOptions = config_eval::extra::entries::eval_set_options
+Lean.Elab.ConfigEval.elabEnsureEvalTermInstance = config_eval::builtins::entries::elab_ensure_eval_term_instance
+Lean.Elab.ConfigEval.elabEnsureEvalExprInstance = config_eval::builtins::entries::elab_ensure_eval_expr_instance
+Lean.Elab.ConfigEval.elabDeriveEvalExprUsingMeta = config_eval::builtins::entries::elab_derive_eval_expr_using_meta
+Lean.Elab.ConfigEval.expandEnsureEvalTermExprInstance = config_eval::builtins::macro_entries::expand_ensure_eval_term_expr_instance
