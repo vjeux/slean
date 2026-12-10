@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 22c75225daa1bf9e
+//! ports.txt fingerprint: 03554cc199117a00
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9137,6 +9137,22 @@ lean_obj::export! {
     pending lean_meta_tactic_grind_ematch_pending;
     global l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_unassigned = crate::e_match::unassigned;
     global l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_delayedEqProof = crate::e_match::delayed_eq_proof;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedChoice_default = crate::inhabited::ematch_choice;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedChoice = crate::inhabited::ematch_choice;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedCnstr_default = crate::inhabited::ematch_cnstr;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedCnstr = crate::inhabited::ematch_cnstr;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedContext_default = crate::inhabited::ematch_context;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedContext = crate::inhabited::ematch_context;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedSearchState_default = crate::inhabited::ematch_search_state;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedSearchState = crate::inhabited::ematch_search_state;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_ematchdiagnostics_pending;
+    global l_Lean_Meta_Grind_instInhabitedInstGraph_default = crate::inhabited::inst_graph;
+    global l___private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_instInhabitedInstGraph = crate::inhabited::inst_graph;
+    global l_Lean_Meta_Grind_instInhabitedNodeInfo_default = crate::inhabited::node_info;
+    global l___private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_instInhabitedNodeInfo = crate::inhabited::node_info;
 }
 
 lean_obj::export! {

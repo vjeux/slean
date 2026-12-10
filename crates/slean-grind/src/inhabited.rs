@@ -277,3 +277,46 @@ pub fn cases_types() -> ext::CasesTypes {
 pub fn symbol_priorities() -> ext::SymbolPriorities {
     ext::SymbolPriorities::from_obj(phashmap())
 }
+
+// ---------------------------------------------------------------------------------------------
+// EMatch.lean and EMatchDiagnostics.lean
+// ---------------------------------------------------------------------------------------------
+
+use lean_types::lean::meta::tactic::grind::e_match as em;
+use lean_types::lean::meta::tactic::grind::e_match_diagnostics as emd;
+
+defaults! {
+    /// `EMatch.instInhabitedChoice.default`.
+    ematch_choice: em::Choice = {
+        use em::ChoiceApi;
+        em::Choice::mk(List::nil(), Nat::small(0), LArray::from_vec(Vec::new()), phashmap())
+    };
+    /// `EMatch.instInhabitedCnstr.default`: `.match default default default`.
+    ematch_cnstr: em::Cnstr = {
+        use em::CnstrApi;
+        em::Cnstr::r#match(LOption::none(), expr_default(), expr_default())
+    };
+    /// `EMatch.instInhabitedContext.default`: `{ useMT := true, thm := default, initApp := default }`.
+    ematch_context: em::Context = {
+        use em::ContextApi;
+        em::Context::mk(true, crate::emt_misc::inst_inhabited_ematch_theorem_default(), expr_default())
+    };
+    /// `EMatch.instInhabitedSearchState.default`: `{}`.
+    ematch_search_state: em::SearchState = {
+        use em::SearchStateApi;
+        em::SearchState::mk(List::nil(), std_hash_map())
+    };
+    /// `instInhabitedInstGraph.default` (private): `{ info := {} }`.
+    inst_graph: emd::InstGraph = {
+        use emd::InstGraphApi;
+        emd::InstGraph::mk(std_hash_map())
+    };
+    /// `instInhabitedNodeInfo.default` (private).
+    node_info: emd::NodeInfo = {
+        use emd::NodeInfoApi;
+        emd::NodeInfo::mk(
+            std_hash_map(),
+            lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT.get().default().clone(),
+        )
+    };
+}
