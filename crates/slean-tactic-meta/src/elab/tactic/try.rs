@@ -2978,7 +2978,7 @@ pub mod exports {
 
     pub fn eval_suggest_attempt_all(
         m: &mut lean_types::monad::TryTacticM<'_>,
-        tacs: LArray<TSyntax>,
+        tacs: &LArray<TSyntax>,
     ) -> TacticResult<TSyntax> {
         let ctx = m.ctx().clone();
         let t = m.inner_mut();
@@ -3098,7 +3098,7 @@ pub mod exports {
 
     pub fn eval_suggest_seq1_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
-        tac: TSyntax,
+        tac: &TSyntax,
     ) -> TacticResult<TSyntax> {
         let ctx = m.ctx().clone();
         let t = m.inner_mut();
@@ -3108,7 +3108,7 @@ pub mod exports {
 
     pub fn eval_suggest_exact_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
-        tac: TSyntax,
+        tac: &TSyntax,
     ) -> TacticResult<TSyntax> {
         let ctx = m.ctx().clone();
         let t = m.inner_mut();
