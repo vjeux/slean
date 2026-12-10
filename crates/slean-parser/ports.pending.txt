@@ -1,8 +1,0 @@
-# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
-_private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory = safe::extension::builtin_entries::add_builtin_parser_category
-_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial = safe::extension::builtin_entries::parser_extension_mk_initial
-_private.Lean.Parser.Extension.0.Lean.Parser.updateBuiltinTokens = safe::extension::builtin_entries::update_builtin_tokens
-Lean.Parser.addBuiltinParser = safe::extension::builtin_entries::add_builtin_parser
-Lean.Parser.addBuiltinLeadingParser = safe::extension::builtin_entries::add_builtin_leading_parser
-Lean.Parser.addBuiltinTrailingParser = safe::extension::builtin_entries::add_builtin_trailing_parser
-Lean.Parser.runParserAttributeHooks = safe::extension::builtin_entries::run_parser_attribute_hooks

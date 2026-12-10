@@ -584,3 +584,11 @@ Lean.Parser.ensureUnaryParserAlias = safe::extension::alias_entries::ensure_unar
 Lean.Parser.ensureBinaryParserAlias = safe::extension::alias_entries::ensure_binary_parser_alias
 Lean.Parser.ensureConstantParserAlias = safe::extension::alias_entries::ensure_constant_parser_alias
 Lean.Parser.registerParserAttributeHook = safe::extension::alias_entries::register_parser_attribute_hook
+# Parser.Extension: builtin parser tables over LeanRef (batch switched on after its landing gate):
+_private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory = safe::extension::builtin_entries::add_builtin_parser_category
+_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial = safe::extension::builtin_entries::parser_extension_mk_initial
+_private.Lean.Parser.Extension.0.Lean.Parser.updateBuiltinTokens = safe::extension::builtin_entries::update_builtin_tokens
+Lean.Parser.addBuiltinParser = safe::extension::builtin_entries::add_builtin_parser
+Lean.Parser.addBuiltinLeadingParser = safe::extension::builtin_entries::add_builtin_leading_parser
+Lean.Parser.addBuiltinTrailingParser = safe::extension::builtin_entries::add_builtin_trailing_parser
+Lean.Parser.runParserAttributeHooks = safe::extension::builtin_entries::run_parser_attribute_hooks
