@@ -56,7 +56,8 @@ fn elab_with_attribute(
 }
 
 /// `elabSymSimproc stx`.
-pub fn elab_sym_simproc(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+pub fn elab_sym_simproc(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
+    let stx = &stx;
     let attr = lean_calls::lean::elab::tactic::grind::simproc_dsl::SYM_SIMPROC_ELAB_ATTRIBUTE
         .get()
         .clone();
@@ -64,7 +65,8 @@ pub fn elab_sym_simproc(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
 }
 
 /// `elabSymDischarger stx`.
-pub fn elab_sym_discharger(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+pub fn elab_sym_discharger(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
+    let stx = &stx;
     let attr = lean_calls::lean::elab::tactic::grind::simproc_dsl::SYM_DISCHARGER_ELAB_ATTRIBUTE
         .get()
         .clone();
@@ -72,7 +74,8 @@ pub fn elab_sym_discharger(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
 }
 
 /// `elabSymDSimproc stx`.
-pub fn elab_sym_d_simproc(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+pub fn elab_sym_d_simproc(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
+    let stx = &stx;
     let attr = lean_calls::lean::elab::tactic::grind::d_simproc_dsl::SYM_D_SIMPROC_ELAB_ATTRIBUTE
         .get()
         .clone();
