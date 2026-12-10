@@ -41,3 +41,8 @@ lean_obj::import! {
     #[slot]
     pub fn mk_simp_call_stx(m: &mut lean_types::monad::MetaM<'_>, stx0: lean_types::init::prelude::Syntax, used_simps1: &lean_types::lean::meta::tactic::simp::types::UsedSimps) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_mkSimpCallStx"(stx0, used_simps1, m..4);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.resolveGlobalConst._at_.Lean.Elab.Tactic.evalSimpTrace.spec_1` (calls-aux.txt)
+    pub fn resolve_global_const_at_eval_simp_trace(m: &mut lean_types::monad::TacticM<'_>, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_resolveGlobalConst___at___00Lean_Elab_Tactic_evalSimpTrace_spec__1"(stx, m..8);
+}
