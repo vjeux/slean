@@ -27,6 +27,7 @@ pub mod get_unfoldable_const;
 pub mod has_assignable_m_var;
 pub mod has_not_bit;
 pub mod have_telescope;
+pub mod hint;
 pub mod infer_type;
 pub mod injective;
 pub mod instances;

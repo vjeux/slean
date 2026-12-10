@@ -1,0 +1,19 @@
+[package]
+name = "slean-tactic-meta"
+description = "Lean's functional induction, cbv, try?, \"Try this\" and IndependentOf (Lean.Meta.Tactic.FunInd, Cbv, Try, TryThis, IndependentOf; Lean.Elab.Tactic.Try, AutoTry) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; tactic-meta track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-meta = { path = "../slean-meta" }
+slean-core = { path = "../slean-core" }
+slean-sym = { path = "../slean-sym" }
+slean-tactic = { path = "../slean-tactic" }

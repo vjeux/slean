@@ -43,6 +43,7 @@ pub mod reserved_name_action;
 pub mod resolve_name;
 pub mod runtime;
 pub mod scoped_env_extension;
+pub mod server;
 pub mod structure;
 pub mod syntax;
 pub mod to_expr;

@@ -96,9 +96,12 @@ pub fn parser_entry_points() -> Vec<*const ()> {
 }
 
 /// The tactics track's ports (slean-tactic: `Lean.Elab.Tactic.*`, `Lean.Meta.Tactic.*`, deriving
-/// handlers), which `lake` links too. A reference from code the binary runs keeps them in the link.
+/// handlers; slean-tactic-meta: functional induction, `cbv`, `try?`), which `lake` links too. A
+/// reference from code the binary runs keeps them in the link.
 pub fn tactic_entry_points() -> Vec<*const ()> {
-    slean_tactic::entry_points()
+    let mut v = slean_tactic::entry_points();
+    v.extend(slean_tactic_meta::entry_points());
+    v
 }
 
 /// The elaborator core's port of `simp` (slean-simp: `Lean.Meta.Tactic.Simp.*`), which `lake`

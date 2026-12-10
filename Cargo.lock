@@ -1101,6 +1101,7 @@ dependencies = [
  "slean-simp",
  "slean-sym",
  "slean-tactic",
+ "slean-tactic-meta",
 ]
 
 [[package]]
@@ -1434,6 +1435,22 @@ dependencies = [
  "slean-leanobj",
  "slean-meta",
  "slean-rt",
+]
+
+[[package]]
+name = "slean-tactic-meta"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "slean-core",
+ "slean-leanobj",
+ "slean-meta",
+ "slean-rt",
+ "slean-sym",
+ "slean-tactic",
 ]
 
 [[package]]

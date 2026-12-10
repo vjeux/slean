@@ -16,6 +16,7 @@ pub mod level;
 pub mod r#match;
 pub mod mutual_def;
 pub mod open;
+pub mod parallel;
 pub mod parse_imports_fast;
 pub mod pre_definition;
 pub mod rec_app_syntax;

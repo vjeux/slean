@@ -1,0 +1,79 @@
+//! Environment extension access shared by the ports: `EnvExtension.getState`/`modifyState` and
+//! `ScopedEnvExtension.getState`/`modifyState`, through Lean's compiled functions (lean-calls) on
+//! the extensions' global objects.
+
+use lean_obj::Value;
+use lean_obj::closure::Closure;
+use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::environment::{
+    EnvExtension, EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi, WriteLog,
+    WriteLogApi,
+};
+use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
+
+/// `ext.getState env` for an `EnvExtension σ` (its own async mode, `asyncDecl := .anonymous`,
+/// `genRecorded := false`).
+pub fn env_ext_get_state<S: Value>(
+    inst: &Inhabited<S>,
+    ext: &EnvExtension<S>,
+    env: LeanEnvironment,
+) -> S {
+    let mode = ext.async_mode().clone();
+    lean_calls::lean::environment::get_state_unsafe(inst, ext, env, &mode, anonymous(), false)
+}
+
+/// `ext.modifyState env f` for an `EnvExtension σ` (its own async mode, `bumpGen := true`,
+/// `log := .missing`).
+pub fn env_ext_modify_state<S: Value>(
+    ext: &EnvExtension<S>,
+    env: LeanEnvironment,
+    f: impl Fn(S) -> S + 'static,
+) -> LeanEnvironment {
+    let mode = ext.async_mode().clone();
+    let f = Closure::from_fn(1, move |mut args| {
+        f(S::from_obj(args.pop().expect("one argument"))).into_obj()
+    });
+    lean_calls::lean::environment::env_extension_modify_state(
+        ext.clone(),
+        env,
+        f.into_obj(),
+        &mode,
+        anonymous(),
+        true,
+        WriteLog::missing(),
+    )
+}
+
+/// The scoped extension `obj` is (a `builtin_initialize` global).
+pub fn scoped_ext<A: Value, B: Value, S: Value>(
+    obj: &lean_obj::Obj,
+) -> ScopedEnvExtension<A, B, S> {
+    ScopedEnvExtension::from_obj(obj.clone())
+}
+
+/// `ext.getState env` for a `ScopedEnvExtension α β σ` (its async mode, `genRecorded := false`).
+pub fn scoped_get_state<A: Value, B: Value, S: Value>(
+    inst: &Inhabited<S>,
+    ext: &ScopedEnvExtension<A, B, S>,
+    env: LeanEnvironment,
+) -> S {
+    let mode = ext.ext().to_env_extension().async_mode().clone();
+    lean_calls::lean::scoped_env_extension::get_state(inst, ext, env, &mode, false)
+}
+
+/// `ext.modifyState env f` for a `ScopedEnvExtension α β σ`.
+pub fn scoped_modify_state<A: Value, B: Value, S: Value>(
+    ext: &ScopedEnvExtension<A, B, S>,
+    env: LeanEnvironment,
+    f: impl Fn(S) -> S + 'static,
+) -> LeanEnvironment {
+    let f = Closure::from_fn(1, move |mut args| {
+        f(S::from_obj(args.pop().expect("one argument"))).into_obj()
+    });
+    lean_calls::lean::scoped_env_extension::modify_state(ext.clone(), env, f.into_obj())
+}
+
+/// `Name.anonymous`.
+pub fn anonymous() -> Name {
+    Name::from_obj(lean_obj::Obj::boxed(0))
+}
