@@ -5164,3 +5164,54 @@ pub fn inst_to_string_mvar_error_kind() -> Obj {
 pub fn inst_to_string_synthetic_mvar_kind() -> Obj {
     to_string_paps::synthetic_mvar_kind().into_obj()
 }
+
+/// `TermElabM.toIO x ctxCore sCore ctxMeta sMeta ctx s`: `x` run as `IO` from the given contexts
+/// and states, returning its value with the final core, meta and term states.
+#[allow(clippy::too_many_arguments)]
+pub fn term_elab_m_to_io(
+    x: Obj,
+    ctx_core: lean_types::lean::core_m::Context,
+    s_core: lean_types::lean::core_m::State,
+    ctx_meta: &lean_types::lean::meta::basic::Context,
+    s_meta: lean_types::lean::meta::basic::State,
+    ctx: lean_types::lean::elab::term::term_elab_m::Context,
+    s: lean_types::lean::elab::term::term_elab_m::TermState,
+) -> core::result::Result<
+    lean_types::Prod<
+        Obj,
+        lean_types::Prod<
+            lean_types::lean::core_m::State,
+            lean_types::Prod<
+                lean_types::lean::meta::basic::State,
+                lean_types::lean::elab::term::term_elab_m::TermState,
+            >,
+        >,
+    >,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::ProdApi as _;
+    let run = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![x, ctx.into_obj(), s.into_obj()],
+        0,
+        |m, caps, _| {
+            term_elab_m_run(
+                m,
+                caps[0].clone(),
+                Value::from_obj(caps[1].clone()),
+                Value::from_obj(caps[2].clone()),
+            )
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+        },
+    );
+    let r = lean_calls::lean::meta::basic::to_io::<
+        lean_types::Prod<Obj, lean_types::lean::elab::term::term_elab_m::TermState>,
+    >(run.into_obj(), ctx_core, s_core, ctx_meta.clone(), s_meta)?;
+    let (a_s, cores) = (r.fst().clone(), r.snd().clone());
+    let (a, s) = (a_s.fst().clone(), a_s.snd().clone());
+    let (s_core, s_meta) = (cores.fst().clone(), cores.snd().clone());
+    Ok(lean_types::Prod::new(
+        a,
+        lean_types::Prod::new(s_core, lean_types::Prod::new(s_meta, s)),
+    ))
+}
