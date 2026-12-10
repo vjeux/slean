@@ -194,7 +194,57 @@ pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                     lc::expr::mk_raw_nat_lit(pred),
                 ));
             }
-            LiteralView::StrVal { .. } => return lc::meta::whnf::to_ctor_if_lit(m, e),
+            LiteralView::StrVal { val } => {
+                // `Lean.Meta.whnf (mkApp (mkConst ``String.ofList) (toExpr v.toList))`.
+                let char_ty = Expr::r#const(
+                    Name::str(Name::anonymous(), LString::new("Char")),
+                    List::nil(),
+                );
+                let lvl = List::cons(Level::zero(), List::nil());
+                let nil = Expr::app(
+                    Expr::r#const(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("List")),
+                            LString::new("nil"),
+                        ),
+                        lvl.clone(),
+                    ),
+                    char_ty.clone(),
+                );
+                let cons = Expr::app(
+                    Expr::r#const(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("List")),
+                            LString::new("cons"),
+                        ),
+                        lvl,
+                    ),
+                    char_ty,
+                );
+                let of_nat = Expr::r#const(
+                    Name::str(
+                        Name::str(Name::anonymous(), LString::new("Char")),
+                        LString::new("ofNat"),
+                    ),
+                    List::nil(),
+                );
+                let chars: Vec<char> = val.as_str().chars().collect();
+                let list = chars.iter().rev().fold(nil, |rest, c| {
+                    let ce = Expr::app(
+                        of_nat.clone(),
+                        lc::expr::mk_raw_nat_lit(Nat::small(*c as usize)),
+                    );
+                    Expr::app(Expr::app(cons.clone(), ce), rest)
+                });
+                let of_list = Expr::r#const(
+                    Name::str(
+                        Name::str(Name::anonymous(), LString::new("String")),
+                        LString::new("ofList"),
+                    ),
+                    List::nil(),
+                );
+                return m.whnf(Expr::app(of_list, list));
+            }
         }
     }
     Ok(e)
@@ -1496,7 +1546,7 @@ fn nat_value(m: &mut MetaM<'_>, a: &Expr) -> MetaResult<Option<Nat>> {
 
 fn reduce_bin_nat_op(
     m: &mut MetaM<'_>,
-    f: fn(&Nat, &Nat) -> Nat,
+    f: &dyn Fn(&Nat, &Nat) -> Nat,
     a: &Expr,
     b: &Expr,
 ) -> MetaResult<Option<Expr>> {
@@ -1532,7 +1582,7 @@ fn reduce_pow(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<Expr>>
 
 fn reduce_bin_nat_pred(
     m: &mut MetaM<'_>,
-    f: fn(&Nat, &Nat) -> bool,
+    f: &dyn Fn(&Nat, &Nat) -> bool,
     a: &Expr,
     b: &Expr,
 ) -> MetaResult<Option<Expr>> {
@@ -1637,14 +1687,14 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
                 None
             };
             if let Some(op) = op {
-                return reduce_bin_nat_op(m, op, a1, a2);
+                return reduce_bin_nat_op(m, &op, a1, a2);
             }
             if fname == N_NAT_POW.get() {
                 reduce_pow(m, a1, a2)
             } else if fname == N_NAT_BEQ.get() {
-                reduce_bin_nat_pred(m, |a, b| a == b, a1, a2)
+                reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a == b, a1, a2)
             } else if fname == N_NAT_BLE.get() {
-                reduce_bin_nat_pred(m, |a, b| a <= b, a1, a2)
+                reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a <= b, a1, a2)
             } else {
                 Ok(None)
             }
@@ -1752,6 +1802,109 @@ fn nat_str(n: &Nat) -> String {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    use lean_obj::closure::Closure;
+
+    pub fn mk_proj_fn(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        ctor_val: ConstructorVal,
+        us: List<Level>,
+        params: &lean_obj::LArray<Expr>,
+        i: Nat,
+        major: Expr,
+    ) -> slean_core::rt::core_m::CoreResult<Expr> {
+        use slean_core::rt::core_m::CoreOps as _;
+        let env = m.env();
+        let induct = ctor_val.induct().clone();
+        let r = match lc::structure::get_structure_info_q(env, induct.clone()).get() {
+            None => Expr::proj(induct, i, major),
+            Some(info) => match lc::structure::get_proj_fn_q(info, &i).get() {
+                None => Expr::proj(induct, i, major),
+                Some(proj_fn) => {
+                    let ps: Vec<Expr> = params.iter().cloned().collect();
+                    Expr::app(mk_app_n(Expr::r#const(proj_fn.clone(), us), &ps), major)
+                }
+            },
+        };
+        Ok(r)
+    }
+    pub fn mk_smart_unfolding_name_for(n: Name) -> Name {
+        super::mk_smart_unfolding_name_for(&n)
+    }
+    pub fn has_smart_unfolding_decl(
+        env: lean_types::lean::environment::LeanEnvironment,
+        n: Name,
+    ) -> bool {
+        lc::environment::contains(env, super::mk_smart_unfolding_name_for(&n), true)
+    }
+    pub fn mark_smart_unfolding_match(e: Expr) -> Expr {
+        lc::expr::mk_annotation(N_SUNFOLD_MATCH.get().clone(), e)
+    }
+    pub fn smart_unfolding_match_q(e: &Expr) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(super::smart_unfolding_match_q(e))
+    }
+    pub fn mark_smart_unfolding_match_alt(e: Expr) -> Expr {
+        lc::expr::mk_annotation(N_SUNFOLD_MATCH_ALT.get().clone(), e)
+    }
+    pub fn smart_unfolding_match_alt_q(e: &Expr) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(super::smart_unfolding_match_alt_q(e))
+    }
+    pub fn is_aux_def(m: &mut MetaM<'_>, n: Name) -> MetaResult<bool> {
+        Ok(super::is_aux_def(m, &n))
+    }
+    pub fn reduce_bin_nat_op(
+        m: &mut MetaM<'_>,
+        f: lean_obj::Obj,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let g = move |x: &Nat, y: &Nat| -> Nat {
+            Nat::from_obj(Closure::cast_ref(&f).apply2(x.clone().into_obj(), y.clone().into_obj()))
+        };
+        Ok(lean_types::Option::from_option(super::reduce_bin_nat_op(
+            m, &g, &a, &b,
+        )?))
+    }
+    pub fn reduce_pow(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::reduce_pow(
+            m, &a, &b,
+        )?))
+    }
+    pub fn reduce_bin_nat_pred(
+        m: &mut MetaM<'_>,
+        f: lean_obj::Obj,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let g = move |x: &Nat, y: &Nat| -> bool {
+            Closure::cast_ref(&f)
+                .apply2(x.clone().into_obj(), y.clone().into_obj())
+                .unbox()
+                == Some(1)
+        };
+        Ok(lean_types::Option::from_option(super::reduce_bin_nat_pred(
+            m, &g, &a, &b,
+        )?))
+    }
+    pub fn whnf_head_pred(m: &mut MetaM<'_>, e: Expr, pred: lean_obj::Obj) -> MetaResult<Expr> {
+        let c = Closure::from_obj(pred);
+        super::whnf_head_pred(m, e, &mut |m, x| {
+            let r = c
+                .call(m, vec![x.clone().into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            Ok(r.unbox() == Some(1))
+        })
+    }
+    pub fn reduce_proj_of_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        p: lean_obj::Obj,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let r = super::reduce_proj_of_q(m, &e, |n| {
+            Closure::cast_ref(&p).apply1(n.clone().into_obj()).unbox() == Some(1)
+        })?;
+        Ok(lean_types::Option::from_option(r))
+    }
     use super::*;
 
     fn rmr(r: ReduceMatcherResult) -> lean_types::lean::meta::whnf::ReduceMatcherResult {
