@@ -10,6 +10,7 @@
 use super::le_cnstr::{self, is_neg_eq};
 use super::nat::{is_nat_term, mk_nat_var, nat_to_int};
 use super::norm::to_linear_expr;
+use super::util::poly_norm_comm_ring_q as norm_comm_ring_q;
 use super::util::{
     CUTSAT_EXT, add_occ, at, can_be_evaluated, diseq_is_trivial, diseq_pp, diseq_satisfied,
     eq_is_trivial, eq_pp, eq_satisfied, gcd_coeffs_prime, get, get_var, has_var, idx, inconsistent,
@@ -30,7 +31,6 @@ use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::nat_inst_testers as nat_inst;
 use lean_calls::lean::meta::sym::arith::types::get_exp_threshold;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::comm_ring::norm_comm_ring_q;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::proof::set_inconsistent;
 use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;
 use lean_calls::lean::meta::tactic::grind::types::{

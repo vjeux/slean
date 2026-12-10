@@ -750,3 +750,102 @@ pub fn poly_get_generation_go(g: &mut GoalM<'_>, p: &Poly, generation: Nat) -> R
 pub fn entry_poly_get_generation(g: &mut GoalM<'_>, p: Poly) -> Res<Nat> {
     poly_get_generation_go(g, &p, Nat::small(0))
 }
+
+slean_sym::name! {
+    CLS_LIA_ASSERT_NONLINEAR = "grind.lia.assert.nonlinear",
+}
+
+/// `Poly.normCommRing? p` (`Cutsat/CommRing.lean`): a nonlinear `p` normalized through `Int`'s
+/// commutative ring: the reified ring term, its ring polynomial, and the cutsat polynomial of its
+/// (internalized) denotation; `none` when nothing changes.
+#[allow(clippy::type_complexity)]
+pub fn poly_norm_comm_ring_q(
+    g: &mut GoalM<'_>,
+    p: Poly,
+) -> Res<
+    LOption<
+        Prod<
+            lean_types::init::grind::ring::comm_solver::Expr,
+            Prod<lean_types::init::grind::ring::comm_solver::Poly, Poly>,
+        >,
+    >,
+> {
+    use lean_types::ProdApi;
+    if !poly_is_nonlinear(g, &p)? {
+        return Ok(LOption::none());
+    }
+    let Some(ring_id) = crate::arith::cutsat::proof::get_int_ring_id_q(g)?
+        .get()
+        .cloned()
+    else {
+        return Ok(LOption::none());
+    };
+    crate::arith::comm_ring::types::ring_m_run(g, ring_id, |r| {
+        let e = poly_denote_expr(r.inner_mut(), p.clone())?;
+        let e =
+            lean_calls::lean::meta::sym::canon::sym_canon(crate::handles::sym(r.inner_mut()), e)?;
+        let e = lean_calls::lean::meta::sym::sym_m::share_common(
+            crate::handles::sym(r.inner_mut()),
+            e,
+        )?;
+        let generation = poly_get_generation_go(r.inner_mut(), &p, Nat::small(0))?;
+        let Some(re) =
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q(r, e, true)?
+                .get()
+                .cloned()
+        else {
+            return Ok(LOption::none());
+        };
+        let Some(p1) =
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::to_poly_m_q(
+                r,
+                re.clone(),
+            )?
+            .get()
+            .cloned()
+        else {
+            return Ok(LOption::none());
+        };
+        let e1 =
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::eq_cnstr::ring_denote_poly(
+                r,
+                p1.clone(),
+            )?;
+        let e1 = lean_calls::lean::meta::tactic::grind::simp::preprocess_light(r.inner_mut(), e1)?;
+        lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+            r.inner_mut(),
+            e1.clone(),
+            generation,
+            LOption::some(crate::arith::util::get_int_module_virtual_parent()),
+        )?;
+        let p2 = crate::arith::cutsat::var::to_poly(r.inner_mut(), e1)?;
+        if poly_ops::inst_b_eq_poly_beq(&p, &p2) {
+            return Ok(LOption::none());
+        }
+        modify(r.inner_mut(), |s| s.with_used_comm_ring(true));
+        if crate::handles::is_tracing_enabled(r.inner_mut(), CLS_LIA_ASSERT_NONLINEAR.get()) {
+            let a = poly_pp(r.inner_mut(), p.clone())?;
+            let b = poly_pp(r.inner_mut(), p2.clone())?;
+            crate::handles::trace(r.inner_mut(), CLS_LIA_ASSERT_NONLINEAR.get(), |_| {
+                Ok(m!(a.clone(), " ===> ", b.clone()))
+            })?;
+        }
+        Ok(LOption::some(Prod::new(re, Prod::new(p1, p2))))
+    })
+}
+
+/// `Poly.normCommRing?`'s C entry signature.
+#[allow(clippy::type_complexity)]
+pub fn entry_poly_norm_comm_ring_q(
+    g: &mut GoalM<'_>,
+    p: Poly,
+) -> Res<
+    LOption<
+        Prod<
+            lean_types::init::grind::ring::comm_solver::Expr,
+            Prod<lean_types::init::grind::ring::comm_solver::Poly, Poly>,
+        >,
+    >,
+> {
+    poly_norm_comm_ring_q(g, p)
+}

@@ -1573,3 +1573,4 @@ _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.applyInjection? = intro:
 # pending: Lean.Meta.Grind.Arith.Linear.normNatModuleDiseq = arith::linear::of_nat_module::entry_norm_nat_module_diseq
 # pending: Lean.Meta.Grind.Arith.Linear.instMonadGetVarLinearM._lam_1 = arith::comm_ring::instances::entry_get_var_linear_lam (via Lean.Meta.Grind.Arith.Linear.LinearM)
 # pending: Lean.Meta.Grind.Arith.Linear.instMonadGetVarLinearM = arith::comm_ring::instances::inst_monad_get_var_linear_m
+# pending: Int.Internal.Linear.Poly.normCommRing? = arith::cutsat::util::entry_poly_norm_comm_ring_q

@@ -8,6 +8,7 @@
 
 use super::nat::nat_to_int;
 use super::norm::to_linear_expr;
+use super::util::poly_norm_comm_ring_q as norm_comm_ring_q;
 use super::util::{
     at, eq_pp, gcd_coeffs_prime, get, get_var, idx, inconsistent, le_is_trivial, le_is_unsat,
     le_pp, le_satisfied, modify, poly_find_var_to_subst, poly_is_sorted, poly_update_occs,
@@ -20,7 +21,6 @@ use lean_calls::lean::data::persistent_array::set as parray_set;
 use lean_calls::lean::expr::{mk_int_add, mk_int_lit};
 use lean_calls::lean::meta::int_inst_testers as int_inst;
 use lean_calls::lean::meta::lit_values::get_int_value_q;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::comm_ring::norm_comm_ring_q;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::proof::set_inconsistent;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::eq_cnstr_assert;
 use lean_calls::lean::meta::tactic::grind::types::grind_get_generation;

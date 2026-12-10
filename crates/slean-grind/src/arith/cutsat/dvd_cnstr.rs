@@ -14,7 +14,7 @@ use crate::arith::util::gcd_ext;
 use crate::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::data::persistent_array;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::{comm_ring, proof};
+use lean_calls::lean::meta::tactic::grind::arith::cutsat::proof;
 use lean_calls::lean::meta::tactic::grind::{simp as grind_simp, types as grind_types};
 use lean_calls::lean::meta::{app_builder, basic, int_inst_testers, lit_values, nat_inst_testers};
 use lean_obj::{Int, Nat, Value};
@@ -237,7 +237,7 @@ fn assert_body(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
 /// `DvdCnstr.assertCore c` (private): the polynomial normalized by the commutative ring
 /// solver first, when it applies.
 fn assert_core(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
-    let r = comm_ring::norm_comm_ring_q(g, c.p().clone())?;
+    let r = super::util::poly_norm_comm_ring_q(g, c.p().clone())?;
     match r.get() {
         Some(r) => {
             let (re, rest) = (r.fst().clone(), r.snd());
