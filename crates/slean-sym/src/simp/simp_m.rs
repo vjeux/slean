@@ -408,3 +408,40 @@ pub fn lambda_telescope<R>(
 pub fn entry_cache_result(d: &mut SimpM<'_>, e: Expr, r: SResult) -> Res<SResult> {
     Ok(cache_result(d, &e, r))
 }
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.take`.
+    fn st_ref_take_sm(r: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
+    /// `ST.Prim.Ref.set` (the runtime's `lean_st_ref_put`).
+    fn st_ref_put_sm(r: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
+}
+
+/// `getMethods._redArg methodsRef`: the compiler's reduced form of [`get_methods`] (the
+/// methods reference is the methods).
+pub fn get_methods_red_arg(methods_ref: &lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::est_out(Ok(methods_ref.clone()))
+}
+
+/// `cacheResult._redArg e r`: [`cache_result`] on the `SimpM` state reference alone.
+pub fn cache_result_red_arg(
+    e: lean_obj::Obj,
+    r: lean_obj::Obj,
+    st: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+    use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
+    let key = ExprPtr::mk(Expr::from_obj(e));
+    let r = SResult::from_obj(r);
+    let cd = result_is_context_dependent(&r);
+    let s = State::from_obj(st_ref_take_sm(st));
+    let s = if cd {
+        let c = Cache::from_obj(s.transient_cache().clone()).insert(key, r.clone());
+        s.with_transient_cache(c.into_obj())
+    } else {
+        let c = Cache::from_obj(s.persistent_cache().clone()).insert(key, r.clone());
+        s.with_persistent_cache(c.into_obj())
+    };
+    let _ = st_ref_put_sm(st, s.into_obj());
+    lean_obj::closure::est_out(Ok(r.into_obj()))
+}

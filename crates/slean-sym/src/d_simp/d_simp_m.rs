@@ -206,3 +206,16 @@ pub fn with_let_decl_s<R>(
     let ctx = m.ctx().clone().with_lctx(lctx);
     with_meta_ctx(d, &ctx, |d| with_new_fvar(d, fvar_id, ty, k))
 }
+
+/// `getConfig._redArg ctx`: the compiler's reduced form of [`get_config`] (only the
+/// `DSimpM` context is read).
+pub fn get_config_red_arg(ctx: &lean_obj::Obj) -> lean_obj::Obj {
+    // `Context` has one field, so the context is its `Config`.
+    lean_obj::closure::est_out(Ok(ctx.clone()))
+}
+
+/// `getMethods._redArg methodsRef`: the compiler's reduced form of [`get_methods`] (the
+/// methods reference is the methods).
+pub fn get_methods_red_arg(methods_ref: &lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::est_out(Ok(methods_ref.clone()))
+}

@@ -679,3 +679,16 @@ pub(crate) fn with_new_mctx_depth_sym<R>(
         .update(|ms| ms.with_mctx(saved_mctx).with_postponed(saved_postponed));
     r
 }
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_symm(r: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
+}
+
+/// `isDebugEnabled._redArg`: the reduced form of [`is_debug_enabled`] on the `SymM` state
+/// reference.
+pub fn is_debug_enabled_red_arg(st: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::meta::sym::sym_m::{SymState, SymStateApi};
+    let s = SymState::from_obj(st_ref_get_symm(st));
+    lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(s.debug() as usize)))
+}

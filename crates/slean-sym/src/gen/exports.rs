@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3f2ce9269e537561
+//! ports.txt fingerprint: 08978518590f429e
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5736,6 +5736,38 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_sym_dsimp_dsimpm_pending;
+    port "Lean.Meta.Sym.DSimp.getConfig._redArg" = crate::d_simp::d_simp_m::get_config_red_arg {
+        fn l_Lean_Meta_Sym_DSimp_getConfig___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_DSimp_getConfig___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.getMethods._redArg" = crate::d_simp::d_simp_m::get_methods_red_arg {
+        fn l_Lean_Meta_Sym_DSimp_getMethods___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_DSimp_getMethods___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_simpm_pending;
+    port "Lean.Meta.Sym.Simp.getMethods._redArg" = crate::simp::simp_m::get_methods_red_arg {
+        fn l_Lean_Meta_Sym_Simp_getMethods___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_getMethods___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.cacheResult._redArg" = crate::simp::simp_m::cache_result_red_arg {
+        fn l_Lean_Meta_Sym_Simp_cacheResult___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_cacheResult___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_symm_pending;
+    port "Lean.Meta.Sym.isDebugEnabled._redArg" = crate::sym_m::is_debug_enabled_red_arg {
+        fn l_Lean_Meta_Sym_isDebugEnabled___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_isDebugEnabled___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_bvdecide_normalize_andflatten_pending;
     port "Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass._lam_0" = crate::bv_decide::normalize::and_flatten::entry_and_flattening_run {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_andFlatteningPass___lam__0(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
@@ -5756,6 +5788,62 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_1" = crate::bv_decide::normalize::short_circuit::entry_short_circuit_run {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_prover_cegar_basic_pending;
+    port "Lean.Meta.Tactic.BVDecide.CegarM.getDidChange._redArg" = crate::bv_decide::prover::cegar::red_args::get_did_change {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_getDidChange___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_getDidChange___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.setDidChange._redArg" = crate::bv_decide::prover::cegar::red_args::set_did_change {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_setDidChange___redArg(x0: u8, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_setDidChange___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.getTheoryState._redArg" = crate::bv_decide::prover::cegar::red_args::get_theory_state {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_getTheoryState___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_getTheoryState___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.pushNewHyp._redArg" = crate::bv_decide::prover::cegar::red_args::push_new_hyp {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_pushNewHyp___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_pushNewHyp___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.getUsedHyps._redArg" = crate::bv_decide::prover::cegar::red_args::get_used_hyps {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_getUsedHyps___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_getUsedHyps___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.drainNewHyps._redArg" = crate::bv_decide::prover::cegar::red_args::drain_new_hyps {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_drainNewHyps___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_drainNewHyps___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.getTacticContext._redArg" = crate::bv_decide::prover::cegar::red_args::get_tactic_context {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_getTacticContext___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_getTacticContext___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.hasRefinementProcedures._redArg" = crate::bv_decide::prover::cegar::red_args::has_refinement_procedures {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_hasRefinementProcedures___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_hasRefinementProcedures___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.consumeSolverTime._redArg" = crate::bv_decide::prover::cegar::red_args::consume_solver_time {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_consumeSolverTime___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_consumeSolverTime___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.getSolverTime._redArg" = crate::bv_decide::prover::cegar::red_args::get_solver_time {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_getSolverTime___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_getSolverTime___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.consumeRound._redArg" = crate::bv_decide::prover::cegar::red_args::consume_round {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_consumeRound___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_consumeRound___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.getRounds._redArg" = crate::bv_decide::prover::cegar::red_args::get_rounds {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_getRounds___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_getRounds___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.setPreProcessCaches._redArg" = crate::bv_decide::prover::cegar::red_args::set_pre_process_caches {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_setPreProcessCaches___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_setPreProcessCaches___redArg___boxed;
     }
 }
 
