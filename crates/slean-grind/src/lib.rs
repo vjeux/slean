@@ -40,6 +40,7 @@ pub mod emt_misc;
 pub mod emt_suggest;
 pub mod eq_resolution;
 pub mod ext;
+pub mod ext_attr;
 pub mod extension;
 pub mod filter;
 pub mod finish;

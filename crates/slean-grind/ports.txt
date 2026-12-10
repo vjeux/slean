@@ -1676,3 +1676,5 @@ Lean.Meta.Grind.Arith.CommRing.ncsreify? = arith::comm_ring::reify::ncsreify_q
 # pending: Lean.Meta.Grind.Action.linarith._lam_0 = solver_actions::entry_linarith_lam_0 (via Lean.Meta.Grind.GrindM)
 # pending: Lean.Meta.Grind.Action.ac = solver_actions::ac
 # pending: Lean.Meta.Grind.Action.ac._lam_0 = solver_actions::entry_ac_lam_0 (via Lean.Meta.Grind.GrindM)
+# pending: Lean.Meta.Grind.validateExtAttr = ext_attr::validate_ext_attr
+# pending: Lean.Meta.Grind.ExtTheorems.eraseDecl = ext_attr::ext_theorems_erase_decl
