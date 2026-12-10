@@ -798,9 +798,9 @@ Lean.Elab.WF.GuessLex.complexMeasures = elab::pre_definition::wf::guess_lex::com
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.unReplaceRecApps = elab::pre_definition::partial_fixpoint::main::un_replace_rec_apps
 Lean.Elab.WF.mkUnfoldEq = elab::pre_definition::wf::unfold::mk_unfold_eq
 # pending (batch off until the landing gate): _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkMatchArgPusher = elab::pre_definition::wf::unfold::mk_match_arg_pusher
-# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.withRecApps = elab::pre_definition::wf::guess_lex::with_rec_apps
-# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.collectRecCalls = elab::pre_definition::wf::guess_lex::collect_rec_calls
-# pending (batch off until the landing gate): Lean.Elab.WF.guessLex = elab::pre_definition::wf::guess_lex::guess_lex
+Lean.Elab.WF.GuessLex.withRecApps = elab::pre_definition::wf::guess_lex::with_rec_apps
+Lean.Elab.WF.GuessLex.collectRecCalls = elab::pre_definition::wf::guess_lex::collect_rec_calls
+Lean.Elab.WF.guessLex = elab::pre_definition::wf::guess_lex::guess_lex
 Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
 Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state
 # Batch T (kernel-perf): Sym.Simp.Rewrite.
