@@ -277,6 +277,116 @@ pub fn insert_key_value(beq: Obj, d: DiscrTree<Obj>, keys: &LArray<Key>, v: Obj)
     DiscrTree::mk(root)
 }
 
+/// `keysAsPattern.go parenIfNonAtomic` over the remaining keys (`next?` pops the front).
+fn keys_as_pattern_go(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    keys: &mut std::slice::Iter<'_, Key>,
+    paren_if_non_atomic: bool,
+) -> slean_core::rt::core_m::CoreResult<slean_core::rt::message::MessageData> {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    use slean_core::rt::message::{MessageData, of_expr, of_format};
+    let Some(key) = keys.next() else {
+        return Ok(of_format(Format::nil()));
+    };
+    let text = |s: &str| of_format(Format::text(lean_obj::LString::new(s)));
+    let go_n = |m: &mut slean_core::rt::core_m::CoreM<'_>,
+                keys: &mut std::slice::Iter<'_, Key>,
+                n: &lean_obj::Nat|
+     -> slean_core::rt::core_m::CoreResult<Vec<MessageData>> {
+        let mut r = Vec::new();
+        let n = n.to_small().unwrap_or(usize::MAX);
+        for _ in 0..n {
+            r.push(keys_as_pattern_go(m, keys, true)?);
+        }
+        Ok(r)
+    };
+    match key.view() {
+        KeyView::Const { a0, a1 } => {
+            // `mkConstWithLevelParams declName`.
+            let Some(info) = crate::imports::environment_find_q(&m.env(), a0) else {
+                let ex = lc::elab::tactic::cbv_simproc::get_const_info_at_check_cbv_simproc_type(
+                    m,
+                    a0.clone(),
+                )
+                .err()
+                .expect("getConstInfo of a missing constant throws");
+                return Err(ex);
+            };
+            let ps = lc::declaration::level_params(&info);
+            let us =
+                lean_types::List::from_vec(ps.iter().map(|p| Level::param(p.clone())).collect());
+            let f = of_expr(&Expr::r#const(a0.clone(), us));
+            let args = go_n(m, keys, a1)?;
+            Ok(keys_as_pattern_mk_app(f, args, paren_if_non_atomic))
+        }
+        KeyView::Fvar { a0, a1 } => {
+            let f = of_expr(&Expr::fvar(a0.clone()));
+            let args = go_n(m, keys, a1)?;
+            Ok(keys_as_pattern_mk_app(f, args, paren_if_non_atomic))
+        }
+        KeyView::Proj { a1, a2, .. } => {
+            let s = keys_as_pattern_go(m, keys, true)?;
+            let i = lean_calls::init::data::repr::repr_fast(a1.add(&lean_obj::Nat::small(1)));
+            let f = slean_core::m!(s, ".", of_format(Format::text(i)));
+            let args = go_n(m, keys, a2)?;
+            Ok(keys_as_pattern_mk_app(f, args, paren_if_non_atomic))
+        }
+        KeyView::Arrow => {
+            let args = go_n(m, keys, &lean_obj::Nat::small(1))?;
+            Ok(keys_as_pattern_mk_app(
+                text("∀ "),
+                args,
+                paren_if_non_atomic,
+            ))
+        }
+        KeyView::Star => Ok(text("_")),
+        KeyView::Other => Ok(text("<other>")),
+        KeyView::Lit { a0 } => match a0.view() {
+            lean_types::lean::expr::LiteralView::NatVal { val } => Ok(of_format(Format::text(
+                lean_calls::init::data::repr::repr_fast(val.clone()),
+            ))),
+            lean_types::lean::expr::LiteralView::StrVal { val } => {
+                Ok(slean_data::vocab::message_format::string_to_message_data_port(val.clone()))
+            }
+        },
+        _ => unreachable!("Key: not a key"),
+    }
+}
+
+/// `keysAsPattern.mkApp f args parenIfNonAtomic`: `f` alone, or `f` with the arguments each
+/// after a line break, nested by 2, in parentheses or a group.
+fn keys_as_pattern_mk_app(
+    f: slean_core::rt::message::MessageData,
+    args: Vec<slean_core::rt::message::MessageData>,
+    paren_if_non_atomic: bool,
+) -> slean_core::rt::message::MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use slean_core::rt::message::of_format;
+    if args.is_empty() {
+        return f;
+    }
+    let mut r = of_format(Format::text(lean_obj::LString::new("")));
+    for arg in args {
+        r = MessageData::compose(MessageData::compose(r, of_format(Format::line())), arg);
+    }
+    let r = MessageData::compose(f, MessageData::nest(lean_obj::Nat::small(2), r));
+    if paren_if_non_atomic {
+        lc::message::paren(r)
+    } else {
+        MessageData::group(r)
+    }
+}
+
+/// `keysAsPattern keys`: the keys read back as a pattern (`go` on the whole list, unparenthesized).
+pub fn keys_as_pattern(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    keys: &[Key],
+) -> slean_core::rt::core_m::CoreResult<slean_core::rt::message::MessageData> {
+    keys_as_pattern_go(m, &mut keys.iter(), false)
+}
+
 /// The ported declarations with the signatures of their compiled code (type parameters erased
 /// `Key.format k`: `*`, `◾`, the literal (a string quoted), the constant or free variable name,
 /// `S.i` for a projection, `∀` for an arrow.
@@ -311,6 +421,15 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 
 /// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
+
+    /// `keysAsPattern keys`.
+    pub fn keys_as_pattern(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        keys: LArray<Key>,
+    ) -> slean_core::rt::core_m::CoreResult<slean_core::rt::message::MessageData> {
+        let keys: Vec<Key> = keys.iter().cloned().collect();
+        super::keys_as_pattern(m, &keys)
+    }
 
     /// `DiscrTree.instInhabited`: `⟨{}⟩` (the empty tree).
     pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<DiscrTree<Obj>> {
