@@ -510,3 +510,61 @@ pub fn lift_builder<T>(
         ),
     }
 }
+
+// ----- `dummy` (private) and the `MonadShareCommon` instances of `SymM` and
+// `AlphaShareBuilderM` (structures of closures of the exported functions).
+
+/// `dummy` (private): the sentinel key `{ expr := mkConst `__dummy__ }` (`AlphaKey` is its one
+/// field, unboxed).
+pub fn dummy() -> Expr {
+    lean_calls::lean::expr::mk_const(
+        lean_calls::init::prelude::mk_str1(lean_obj::LString::new("__dummy__")),
+        lean_types::List::nil(),
+    )
+}
+
+lean_obj::import! {
+    pap fn sym_share1_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Internal_Sym_share1___boxed" / 8;
+    pap fn sym_assert_shared_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Internal_Sym_assertShared___boxed" / 8;
+    pap fn is_debug_enabled_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_isDebugEnabled___boxed" / 7;
+    pap fn builder_share1_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Internal_Builder_share1___boxed" / 4;
+    pap fn builder_assert_shared_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Internal_Builder_assertShared___boxed" / 4;
+    pap fn reader_read_pap(rho: lean_obj::Obj, m: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
+}
+
+/// `instMonadShareCommonSymM`: `⟨Sym.share1, Sym.assertShared, isDebugEnabled⟩`.
+pub fn inst_monad_share_common_sym_m() -> lean_obj::Obj {
+    lean_obj::Obj::new_ctor(
+        0,
+        [
+            sym_share1_pap().into_obj(),
+            sym_assert_shared_pap().into_obj(),
+            is_debug_enabled_pap().into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// `instMonadShareCommonAlphaShareBuilderM`: `⟨Builder.share1, Builder.assertShared, read⟩`, the
+/// debug flag read from the `ReaderT Bool` layer (over `AlphaShareCommonM`'s monad, as compiled).
+pub fn inst_monad_share_common_alpha_share_builder_m() -> lean_obj::Obj {
+    let m = lean_calls::init::prelude::reader_t_inst_monad(
+        lean_calls::init::prelude::e_state_m_inst_monad(),
+    );
+    let read = reader_read_pap(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        m.into_obj(),
+    );
+    lean_obj::Obj::new_ctor(
+        0,
+        [
+            builder_share1_pap().into_obj(),
+            builder_assert_shared_pap().into_obj(),
+            read.into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}

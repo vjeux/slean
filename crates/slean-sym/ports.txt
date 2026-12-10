@@ -951,3 +951,8 @@ Lean.Meta.Tactic.BVDecide.LemmaM.run = bv_decide::reflect::basic::entry_lemma_m_
 Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr = bv_decide::reflect::basic::entry_atoms_assignment_expr
 Lean.Meta.Tactic.BVDecide.Normalize.addDefaultTypeAnalysisLemmas = bv_decide::normalize::type_analysis::entry_add_default_type_analysis_lemmas
 Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize::int_to_bit_vec::entry_add_int_to_bit_vec_lemmas
+# Batch U (kernel-perf): AlphaShareBuilder's and AlphaShareCommon's dummy keys and the MonadShareCommon instances.
+# pending: _private.Lean.Meta.Sym.AlphaShareBuilder.0.Lean.Meta.Sym.Internal.dummy = alpha_share_builder::dummy
+# pending: _private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy = alpha_share_common_safe::dummy
+# pending: Lean.Meta.Sym.Internal.instMonadShareCommonSymM = alpha_share_builder::inst_monad_share_common_sym_m
+# pending: Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM = alpha_share_builder::inst_monad_share_common_alpha_share_builder_m
