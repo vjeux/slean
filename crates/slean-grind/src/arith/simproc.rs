@@ -568,14 +568,24 @@ pub fn norm_pow_rat_int(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
         return cont();
     };
     let (a, b) = (a.clone(), b.clone());
-    let Some(v1) = lean_calls::lean::meta::lit_values::get_rat_value_q(meta(m), a)?.get().cloned() else {
+    let Some(v1) = lean_calls::lean::meta::lit_values::get_rat_value_q(meta(m), a)?
+        .get()
+        .cloned()
+    else {
         return cont();
     };
-    let Some(v2) = lean_calls::lean::meta::lit_values::get_int_value_q(meta(m), b)?.get().cloned() else {
+    let Some(v2) = lean_calls::lean::meta::lit_values::get_int_value_q(meta(m), b)?
+        .get()
+        .cloned()
+    else {
         return cont();
     };
     let warning = m.inner().ctx().config().warn_exponents();
-    if !lean_calls::lean::util::safe_exponentiation::check_exponent(meta(m).inner_mut(), v2.nat_abs(), warning)? {
+    if !lean_calls::lean::util::safe_exponentiation::check_exponent(
+        meta(m).inner_mut(),
+        v2.nat_abs(),
+        warning,
+    )? {
         return cont();
     }
     if v2 < lean_obj::Int::from_i64(0) {
@@ -583,5 +593,7 @@ pub fn norm_pow_rat_int(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
         return cont();
     }
     let p = lean_calls::init::data::rat::basic::pow(v1, &v2.nat_abs());
-    Ok(TransformStep::done(crate::arith::field_norm_num::rat_to_expr(&p)))
+    Ok(TransformStep::done(
+        crate::arith::field_norm_num::rat_to_expr(&p),
+    ))
 }

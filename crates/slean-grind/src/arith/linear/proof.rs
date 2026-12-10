@@ -1864,7 +1864,6 @@ pub fn entry_mk_ring_var_decl(m: &mut LinearProofM<'_>, x: Nat) -> Res<Expr> {
 }
 
 fn collect_out(st: LeanDecVars) -> lean_obj::Obj {
-    use lean_obj::Value;
     use lean_types::ProdApi;
     lean_types::Prod::<lean_obj::Obj, lean_types::lean::meta::tactic::grind::arith::util::State>::new(
         lean_obj::Obj::boxed(0),
@@ -1873,33 +1872,50 @@ fn collect_out(st: LeanDecVars) -> lean_obj::Obj {
     .into_obj()
 }
 
-type DecVarSet = lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+type DecVarSet =
+    lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
 type CollectState = lean_types::lean::meta::tactic::grind::arith::util::State;
 
 /// `IneqCnstr.collectDecVars`'s C entry signature (`CollectDecVarsM`: the decision variables
 /// read, the state threaded).
-pub fn entry_ineq_collect_dec_vars(c: IneqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> lean_obj::Obj {
+pub fn entry_ineq_collect_dec_vars(
+    c: IneqCnstr,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     let mut st = LeanDecVars(s);
     ineq_collect(&c, &mut st);
     collect_out(st)
 }
 
 /// `DiseqCnstr.collectDecVars`'s C entry signature.
-pub fn entry_diseq_collect_dec_vars(c: DiseqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> lean_obj::Obj {
+pub fn entry_diseq_collect_dec_vars(
+    c: &DiseqCnstr,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     let mut st = LeanDecVars(s);
-    diseq_collect(&c, &mut st);
+    diseq_collect(c, &mut st);
     collect_out(st)
 }
 
 /// `EqCnstr.collectDecVars`'s C entry signature.
-pub fn entry_eq_collect_dec_vars(c: EqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> lean_obj::Obj {
+pub fn entry_eq_collect_dec_vars(
+    c: &EqCnstr,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     let mut st = LeanDecVars(s);
-    eq_collect(&c, &mut st);
+    eq_collect(c, &mut st);
     collect_out(st)
 }
 
 /// `UnsatProof.collectDecVars`'s C entry signature.
-pub fn entry_unsat_proof_collect_dec_vars(h: UnsatProof, _dec_vars: &DecVarSet, s: CollectState) -> lean_obj::Obj {
+pub fn entry_unsat_proof_collect_dec_vars(
+    h: UnsatProof,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     let mut st = LeanDecVars(s);
     match h.view() {
         UnsatProofView::Lt { c } => ineq_collect(c, &mut st),

@@ -939,11 +939,13 @@ pub fn get_methods_ref(m: &mut GrindM<'_>) -> Res<Obj> {
 }
 
 /// `getMethods` (`Types.lean`): GrindM's `Methods` reader.
-pub fn get_methods(m: &mut GrindM<'_>) -> Res<lean_types::lean::meta::tactic::grind::types::Methods> {
+pub fn get_methods(
+    m: &mut GrindM<'_>,
+) -> Res<lean_types::lean::meta::tactic::grind::types::Methods> {
     Ok(m.ctx().clone())
 }
 
 /// `EvalTactic.skip goal stx` (`Types.lean`): `[goal]`.
-pub fn eval_tactic_skip(_m: &mut GrindM<'_>, goal: Goal, _stx: TSyntax) -> Res<List<Goal>> {
+pub fn eval_tactic_skip(_m: &mut GrindM<'_>, goal: Goal, _stx: &TSyntax) -> Res<List<Goal>> {
     Ok(List::from_vec(vec![goal]))
 }

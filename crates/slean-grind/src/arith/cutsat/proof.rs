@@ -2186,43 +2186,71 @@ pub fn get_int_ring_id_q(g: &mut GoalM<'_>) -> Res<LOption<Nat>> {
     crate::arith::comm_ring::ring_id::get_comm_ring_id(g, int)
 }
 
-type DecVarSet = lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+type DecVarSet =
+    lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
 type CollectState = lean_types::lean::meta::tactic::grind::arith::util::State;
 
-fn collect_entry(s: CollectState, f: impl FnOnce(&mut crate::arith::linear::proof::LeanDecVars)) -> Obj {
+fn collect_entry(
+    s: CollectState,
+    f: impl FnOnce(&mut crate::arith::linear::proof::LeanDecVars),
+) -> lean_obj::Obj {
     use lean_types::ProdApi;
     let mut st = crate::arith::linear::proof::LeanDecVars(s);
     f(&mut st);
-    lean_types::Prod::<Obj, CollectState>::new(Obj::boxed(0), st.0).into_obj()
+    lean_types::Prod::<lean_obj::Obj, CollectState>::new(lean_obj::Obj::boxed(0), st.0).into_obj()
 }
 
 /// `EqCnstr.collectDecVars`'s C entry signature (`CollectDecVarsM`: the decision variables read,
 /// the state threaded).
-pub fn entry_eq_collect_dec_vars(c: EqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+pub fn entry_eq_collect_dec_vars(
+    c: EqCnstr,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     collect_entry(s, |st| dec_vars::eq(&c, st))
 }
 
 /// `CooperSplit.collectDecVars`'s C entry signature.
-pub fn entry_cooper_collect_dec_vars(c: CooperSplit, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+pub fn entry_cooper_collect_dec_vars(
+    c: CooperSplit,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     collect_entry(s, |st| dec_vars::cooper(&c, st))
 }
 
 /// `DvdCnstr.collectDecVars`'s C entry signature.
-pub fn entry_dvd_collect_dec_vars(c: DvdCnstr, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+pub fn entry_dvd_collect_dec_vars(
+    c: DvdCnstr,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     collect_entry(s, |st| dec_vars::dvd(&c, st))
 }
 
 /// `LeCnstr.collectDecVars`'s C entry signature.
-pub fn entry_le_collect_dec_vars(c: LeCnstr, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+pub fn entry_le_collect_dec_vars(
+    c: LeCnstr,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     collect_entry(s, |st| dec_vars::le(&c, st))
 }
 
 /// `DiseqCnstr.collectDecVars`'s C entry signature.
-pub fn entry_diseq_collect_dec_vars(c: DiseqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+pub fn entry_diseq_collect_dec_vars(
+    c: DiseqCnstr,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     collect_entry(s, |st| dec_vars::diseq(&c, st))
 }
 
 /// `UnsatProof.collectDecVars`'s C entry signature.
-pub fn entry_unsat_proof_collect_dec_vars(h: UnsatProof, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+pub fn entry_unsat_proof_collect_dec_vars(
+    h: UnsatProof,
+    _dec_vars: &DecVarSet,
+    s: CollectState,
+) -> lean_obj::Obj {
     collect_entry(s, |st| dec_vars::unsat_into(&h, st))
 }

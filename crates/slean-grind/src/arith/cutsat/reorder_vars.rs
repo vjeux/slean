@@ -413,37 +413,60 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `reorderVarMap m new2old`'s C entry signature (`[Inhabited α]` as its default value):
 /// `m.get! j` for each `j` of `new2old`, out of range Lean's panic and the default.
-pub fn entry_reorder_var_map(inst: Obj, m: &PersistentArray<Obj>, new2old: &LArray<Nat>) -> PersistentArray<Obj> {
-    new2old.iter().fold(PersistentArray::empty(), |r, j| {
-        let v = match j.to_small().filter(|&j| j < PersistentArrayExt::size(m)) {
-            Some(j) => at(m, j),
-            None => {
-                let _ = crate::handles::panic_m::<()>("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds");
-                inst.clone()
-            }
-        };
-        r.push(v)
-    })
+pub fn entry_reorder_var_map(
+    inst: lean_types::init::prelude::Inhabited<Obj>,
+    m: Obj,
+    new2old: LArray<Nat>,
+) -> Obj {
+    use lean_types::init::prelude::InhabitedApi;
+    let m = PersistentArray::<Obj>::cast_ref(&m);
+    let r = new2old
+        .iter()
+        .fold(PersistentArray::<Obj>::empty(), |r, j| {
+            let v = match j.to_small().filter(|&j| j < PersistentArrayExt::size(m)) {
+                Some(j) => at(m, j),
+                None => {
+                    let _ = crate::handles::panic_m::<()>(
+                        "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
+                    );
+                    inst.default().clone()
+                }
+            };
+            r.push(v)
+        });
+    r.into_obj()
 }
 
 /// `reorderDiseqSplits m old2new`: the decision variables of disequality splits keyed by the
 /// reordered polynomials (`for (p, h) in m`, in the map's fold order).
-pub fn entry_reorder_diseq_splits(
-    m: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Poly, lean_types::lean::expr::FVarId>,
-    old2new: &LArray<Nat>,
-) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<Poly, lean_types::lean::expr::FVarId> {
-    type M = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Poly, lean_types::lean::expr::FVarId>;
-    let entries = lean_containers::phash_map::raw::foldl(m.obj(), Vec::new(), |mut acc, k, v| {
-        acc.push((Poly::from_obj(k.clone()), lean_types::lean::expr::FVarId::from_obj(v.clone())));
+pub fn entry_reorder_diseq_splits(m: &Obj, old2new: LArray<Nat>) -> Obj {
+    type M = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+        Poly,
+        lean_types::lean::expr::FVarId,
+    >;
+    let old2new = &old2new;
+    let entries = lean_containers::phash_map::raw::foldl(m, Vec::new(), |mut acc, k, v| {
+        acc.push((
+            Poly::from_obj(k.clone()),
+            lean_types::lean::expr::FVarId::from_obj(v.clone()),
+        ));
         acc
     });
-    entries.into_iter().fold(M::empty(), |acc, (p, h)| {
-        lean_calls::lean::data::persistent_hash_map::insert(
-            lean_calls::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
-            lean_calls::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get().clone(),
-            acc,
-            poly_reorder(p, old2new),
-            h,
-        )
-    })
+    entries
+        .into_iter()
+        .fold(
+            lean_calls::lean::data::persistent_hash_map::empty::<Poly, lean_types::lean::expr::FVarId>(
+                lean_calls::init::data::int::linear::INST_B_EQ_POLY.get(),
+                lean_calls::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get(),
+            ),
+            |acc: M, (p, h)| {
+            lean_calls::lean::data::persistent_hash_map::insert(
+                lean_calls::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
+                lean_calls::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get().clone(),
+                acc,
+                poly_reorder(p, old2new),
+                h,
+            )
+        })
+        .into_obj()
 }

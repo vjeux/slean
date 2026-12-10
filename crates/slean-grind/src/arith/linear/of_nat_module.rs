@@ -310,14 +310,20 @@ pub fn of_nat_module_m_run<R>(
     nat_struct_id: Nat,
     x: impl FnOnce(&mut OfNatModuleM<'_>) -> Res<R>,
 ) -> Res<R> {
-    use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::{Context, ContextApi};
+    use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::{
+        Context, ContextApi,
+    };
     let ctx = Context::mk(nat_struct_id);
-    let mut m = lean_obj::monad::ReaderLayer::new(&ctx, g.reborrow());
+    let mut m = OfNatModuleM::new(&ctx, lean_obj::monad::MonadHandle::reborrow(g));
     x(&mut m)
 }
 
 /// `OfNatModuleM.run`'s C entry signature (`x` a Lean `OfNatModuleM α`).
-pub fn entry_of_nat_module_m_run(g: &mut GoalM<'_>, nat_struct_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+pub fn entry_of_nat_module_m_run(
+    g: &mut GoalM<'_>,
+    nat_struct_id: Nat,
+    x: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
     of_nat_module_m_run(g, nat_struct_id, |m| {
         lean_obj::closure::Closure::cast_ref(&x)
             .call(m, vec![])

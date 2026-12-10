@@ -379,7 +379,8 @@ pub fn ematch_theorems_erase_decl(
 }
 
 /// `hashEMatchTheoremPtr thm` (`EMatchTheoremPtr.lean`): the theorem's address `>>> 3`.
-pub fn hash_ematch_theorem_ptr(thm: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem) -> u64 {
-    use lean_obj::Value;
+pub fn hash_ematch_theorem_ptr(
+    thm: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
+) -> u64 {
     (thm.obj().addr() as u64) >> 3
 }
