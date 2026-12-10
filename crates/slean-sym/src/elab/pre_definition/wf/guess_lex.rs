@@ -532,3 +532,346 @@ pub fn entry_filter_subsumed(
 ) -> LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
     filter_subsumed(rcs)
 }
+
+/// `formatTable xss`: the rows aligned in columns, the first left-aligned, the others
+/// right-aligned, one space apart.
+pub fn format_table(xss: &[Vec<String>]) -> String {
+    let len = |s: &str| s.chars().count();
+    let mut col_widths: Vec<usize> = match xss.first() {
+        Some(r) => vec![0; r.len()],
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            Vec::new()
+        }
+    };
+    let width = |w: &[usize], j: usize| -> usize {
+        match w.get(j) {
+            Some(v) => *v,
+            None => {
+                crate::sym_m::lean_panic("Error: index out of bounds");
+                0
+            }
+        }
+    };
+    for row in xss {
+        for (j, s) in row.iter().enumerate() {
+            if len(s) > width(&col_widths, j) {
+                if j < col_widths.len() {
+                    col_widths[j] = len(s);
+                } else {
+                    crate::sym_m::lean_panic("Error: index out of bounds");
+                }
+            }
+        }
+    }
+    let mut out = String::new();
+    for (i, row) in xss.iter().enumerate() {
+        for (j, s) in row.iter().enumerate() {
+            let pad = width(&col_widths, j).saturating_sub(len(s));
+            if j > 0 {
+                out.extend(std::iter::repeat_n(' ', pad));
+            }
+            out.push_str(s);
+            if j == 0 {
+                out.extend(std::iter::repeat_n(' ', pad));
+            }
+            if j + 1 < row.len() {
+                out.push(' ');
+            }
+        }
+        if i + 1 < xss.len() {
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// `RecCallWithContext.posString rcc`: `line:col-endcol` (or `-endline:endcol`) of the call.
+pub fn pos_string(
+    m: &mut MetaM<'_>,
+    rcc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
+) -> Res<String> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContextApi;
+    let file_map = {
+        use lean_types::lean::core_m::{ColdApi, ContextApi};
+        m.inner().ctx().to_cold().file_map().clone()
+    };
+    let r = rcc.r#ref();
+    let Some(pos) = lean_calls::init::prelude::syntax_get_pos_q(r, false)
+        .get()
+        .cloned()
+    else {
+        return Ok(String::new());
+    };
+    let position = lean_calls::lean::data::position::to_position(file_map.clone(), &pos);
+    let end = match lean_calls::init::prelude::syntax_get_tail_pos_q(r, false)
+        .get()
+        .cloned()
+    {
+        Some(end_pos) => {
+            let ep = lean_calls::lean::data::position::to_position(file_map.clone(), &end_pos);
+            if ep.line() == position.line() {
+                format!("-{}", ep.column())
+            } else {
+                format!("-{}:{}", ep.line(), ep.column())
+            }
+        }
+        None => String::new(),
+    };
+    Ok(format!("{}:{}{}", position.line(), position.column(), end))
+}
+
+/// `measureHeader measure` with its state `(i, footer)`: the measure's text, abbreviated to
+/// `#i` with a footer line when longer than five characters.
+fn measure_header(
+    m: &mut MetaM<'_>,
+    measure: &BasicMeasure,
+    st: &mut (u64, String),
+) -> Res<String> {
+    let s = lean_calls::lean::elab::pre_definition::wf::guess_lex::to_string(m, measure.clone())?;
+    let s = s.as_str().to_string();
+    if s.chars().count() > 5 {
+        st.0 += 1;
+        st.1.push_str(&format!("#{}: {}\n", st.0, s));
+        Ok(format!("#{}", st.0))
+    } else {
+        Ok(s)
+    }
+}
+
+fn ftext(s: &str) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    Format::text(lean_obj::LString::new(s))
+}
+
+fn fappend(
+    a: lean_types::init::data::format::basic::Format,
+    b: lean_types::init::data::format::basic::Format,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    Format::append(a, b)
+}
+
+/// `explainNonMutualFailure measures rcs`: the table of the calls' relations (one function).
+pub fn explain_non_mutual_failure(
+    m: &mut MetaM<'_>,
+    measures: &[BasicMeasure],
+    rcs: &[lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache],
+) -> Res<lean_types::init::data::format::basic::Format> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCacheApi;
+    let mut st = (0u64, String::new());
+    let mut header = vec![String::new()];
+    for ms in measures {
+        header.push(measure_header(m, ms, &mut st)?);
+    }
+    let mut table = vec![header];
+    for (i, rc) in rcs.iter().enumerate() {
+        let mut row = vec![format!("{}) {}", i + 1, pos_string(m, rc.rcc())?)];
+        for arg_idx in 0..measures.len() {
+            let k = Nat::from_u64(arg_idx as u64);
+            row.push(
+                lean_calls::lean::elab::pre_definition::wf::guess_lex::pretty_entry(m, rc, &k, &k)?
+                    .as_str()
+                    .to_string(),
+            );
+        }
+        table.push(row);
+    }
+    let out = format_table(&table);
+    if st.1.is_empty() {
+        Ok(ftext(&out))
+    } else {
+        Ok(ftext(&format!("{out}\n\n{}", st.1)))
+    }
+}
+
+/// `explainMutualFailure declNames measuress rcs`: one table per call (a mutual block).
+pub fn explain_mutual_failure(
+    m: &mut MetaM<'_>,
+    decl_names: &[Name],
+    measuress: &[LArray<BasicMeasure>],
+    rcs: &[lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache],
+) -> Res<lean_types::init::data::format::basic::Format> {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::{
+        RecCallCacheApi, RecCallWithContextApi,
+    };
+    let mut st = (0u64, String::new());
+    let mut headerss: Vec<Vec<String>> = Vec::with_capacity(measuress.len());
+    for ms in measuress {
+        let mut hs = Vec::with_capacity(ms.len());
+        for x in ms.iter() {
+            hs.push(measure_header(m, x, &mut st)?);
+        }
+        headerss.push(hs);
+    }
+    let name_at = |j: usize| match decl_names.get(j) {
+        Some(n) => n.clone(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            Name::anonymous()
+        }
+    };
+    let fmt_name = |n: &Name| {
+        ftext(lean_calls::init::data::to_string::name::to_string(n.clone(), true).as_str())
+    };
+    let len_at = |j: usize| match measuress.get(j) {
+        Some(x) => x.len(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            0
+        }
+    };
+    let headers_at = |j: usize| match headerss.get(j) {
+        Some(x) => x.clone(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            Vec::new()
+        }
+    };
+    let mut r = Format::nil();
+    for rc in rcs {
+        let caller = rc.rcc().caller().to_usize().unwrap_or(usize::MAX);
+        let callee = rc.rcc().callee().to_usize().unwrap_or(usize::MAX);
+        let f1 = fappend(
+            fappend(
+                fappend(
+                    fappend(ftext("Call from "), fmt_name(&name_at(caller))),
+                    ftext(" to "),
+                ),
+                fmt_name(&name_at(callee)),
+            ),
+            ftext(" "),
+        );
+        let p = pos_string(m, rc.rcc())?;
+        let f2 = fappend(fappend(ftext("at "), ftext(&p)), ftext(":\n"));
+        r = fappend(fappend(r, f1), f2);
+        let mut first = vec![String::new()];
+        first.extend(headers_at(caller));
+        let mut table = vec![first];
+        if caller == callee {
+            let mut row = vec![String::new()];
+            for arg_idx in 0..len_at(caller) {
+                let k = Nat::from_u64(arg_idx as u64);
+                row.push(
+                    lean_calls::lean::elab::pre_definition::wf::guess_lex::pretty_entry(
+                        m, rc, &k, &k,
+                    )?
+                    .as_str()
+                    .to_string(),
+                );
+            }
+            table.push(row);
+        } else {
+            for arg_idx in 0..len_at(callee) {
+                let hs = headers_at(callee);
+                let h = match hs.get(arg_idx) {
+                    Some(h) => h.clone(),
+                    None => {
+                        crate::sym_m::lean_panic("Error: index out of bounds");
+                        String::new()
+                    }
+                };
+                let mut row = vec![h];
+                for param_idx in 0..len_at(caller) {
+                    let (pk, ak) = (
+                        Nat::from_u64(param_idx as u64),
+                        Nat::from_u64(arg_idx as u64),
+                    );
+                    row.push(
+                        lean_calls::lean::elab::pre_definition::wf::guess_lex::pretty_entry(
+                            m, rc, &pk, &ak,
+                        )?
+                        .as_str()
+                        .to_string(),
+                    );
+                }
+                table.push(row);
+            }
+        }
+        r = fappend(fappend(r, ftext(&format_table(&table))), ftext("\n"));
+    }
+    if !st.1.is_empty() {
+        r = fappend(fappend(r, ftext("\n\n")), ftext(&st.1));
+    }
+    Ok(r)
+}
+
+/// `explainFailure declNames measuress rcs`.
+pub fn explain_failure(
+    m: &mut MetaM<'_>,
+    decl_names: &[Name],
+    measuress: &[LArray<BasicMeasure>],
+    rcs: &[lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache],
+) -> Res<lean_types::init::data::format::basic::Format> {
+    let mut r = ftext(
+        "The basic measures relate at each recursive call as follows:\n(<, ≤, =: relation proved, ? all proofs failed, _: no proof attempted)\n",
+    );
+    if decl_names.len() == 1 {
+        let ms: Vec<BasicMeasure> = match measuress.first() {
+            Some(x) => x.iter().cloned().collect(),
+            None => {
+                crate::sym_m::lean_panic("Error: index out of bounds");
+                Vec::new()
+            }
+        };
+        r = fappend(r, explain_non_mutual_failure(m, &ms, rcs)?);
+    } else {
+        r = fappend(r, explain_mutual_failure(m, decl_names, measuress, rcs)?);
+    }
+    Ok(r)
+}
+
+/// `formatTable xss`.
+pub fn entry_format_table(xss: LArray<LArray<lean_obj::LString>>) -> lean_obj::LString {
+    let rows: Vec<Vec<String>> = xss
+        .iter()
+        .map(|r| r.iter().map(|s| s.as_str().to_string()).collect())
+        .collect();
+    lean_obj::LString::new(&format_table(&rows))
+}
+
+/// `RecCallWithContext.posString rcc`.
+pub fn entry_pos_string(
+    m: &mut MetaM<'_>,
+    rcc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
+) -> Res<lean_obj::LString> {
+    Ok(lean_obj::LString::new(&pos_string(m, &rcc)?))
+}
+
+/// `explainNonMutualFailure measures rcs`.
+pub fn entry_explain_non_mutual_failure(
+    m: &mut MetaM<'_>,
+    measures: LArray<BasicMeasure>,
+    rcs: LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache>,
+) -> Res<lean_types::init::data::format::basic::Format> {
+    let ms: Vec<BasicMeasure> = measures.iter().cloned().collect();
+    let r: Vec<_> = rcs.iter().cloned().collect();
+    explain_non_mutual_failure(m, &ms, &r)
+}
+
+/// `explainMutualFailure declNames measuress rcs`.
+pub fn entry_explain_mutual_failure(
+    m: &mut MetaM<'_>,
+    decl_names: LArray<Name>,
+    measuress: LArray<LArray<BasicMeasure>>,
+    rcs: LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache>,
+) -> Res<lean_types::init::data::format::basic::Format> {
+    let d: Vec<Name> = decl_names.iter().cloned().collect();
+    let ms: Vec<LArray<BasicMeasure>> = measuress.iter().cloned().collect();
+    let r: Vec<_> = rcs.iter().cloned().collect();
+    explain_mutual_failure(m, &d, &ms, &r)
+}
+
+/// `explainFailure declNames measuress rcs`.
+pub fn entry_explain_failure(
+    m: &mut MetaM<'_>,
+    decl_names: LArray<Name>,
+    measuress: LArray<LArray<BasicMeasure>>,
+    rcs: LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache>,
+) -> Res<lean_types::init::data::format::basic::Format> {
+    let d: Vec<Name> = decl_names.iter().cloned().collect();
+    let ms: Vec<LArray<BasicMeasure>> = measuress.iter().cloned().collect();
+    let r: Vec<_> = rcs.iter().cloned().collect();
+    explain_failure(m, &d, &ms, &r)
+}
