@@ -1670,7 +1670,7 @@ pub fn elab_elim_main(m: &mut ElabElimM<'_>) -> Result<Expr> {
             binder_info,
         } = w.view()
         else {
-            return lean_calls::lean::elab::app::elab_elim_finalize(m);
+            return elab_elim_finalize(m);
         };
         let (binder_name, binder_type, body, bi) = (
             binder_name.clone(),
@@ -1698,7 +1698,7 @@ pub fn elab_elim_main(m: &mut ElabElimM<'_>) -> Result<Expr> {
             let next = elab_elim_get_next_arg_q(m, &binder_name, bi)?;
             match next.view() {
                 LOptionView::Some { a0 } => elab_elim_elab_arg(m, a0.clone(), binder_type)?,
-                LOptionView::Undef => return lean_calls::lean::elab::app::elab_elim_finalize(m),
+                LOptionView::Undef => return elab_elim_finalize(m),
                 _ => elab_elim_mk_implicit_arg(m, binder_type, bi)?,
             }
         } else {
@@ -1716,7 +1716,7 @@ pub fn elab_elim_main(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     }
                     _ => unreachable!("Arg has two constructors"),
                 },
-                LOptionView::Undef => return lean_calls::lean::elab::app::elab_elim_finalize(m),
+                LOptionView::Undef => return elab_elim_finalize(m),
                 _ => elab_elim_mk_implicit_arg(m, binder_type, bi)?,
             }
         };
@@ -4579,4 +4579,149 @@ pub fn elab_pipe_proj(
     Ok(Expr::from_obj(
         crate::term::term_elab_m::universe_constraints_checkpoint(m, k.into_obj())?,
     ))
+}
+
+/// `ElabElim.finalize`: the eliminator application once its arguments are processed: the expected
+/// type specialized (under-application) or generalized over the extra arguments
+/// (over-application), the motive computed and unified, pending instances synthesized.
+pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
+    use lean_calls::lean::message::{indent_d, indent_expr, of_expr, of_name};
+    use lean_types::lean::elab::app::{ElabElimContextApi as _, ElabElimStateApi as _};
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let cls = name_of(&["Elab", "app", "elab_as_elim"]);
+    let of_list = |es: &[Expr]| {
+        lean_calls::lean::message::of_list(List::from_vec(
+            es.iter().map(|e| of_expr(e.clone())).collect(),
+        ))
+    };
+    let named: Vec<NamedArg> = est(m, |s| s.named_args().iter().cloned().collect());
+    if !named.is_empty() {
+        let names = lean_calls::lean::message::of_list(List::from_vec(
+            named.iter().map(|a| of_name(a.name().clone())).collect(),
+        ));
+        let msg = MessageData::compose(
+            text("failed to elaborate eliminator, unused named arguments: "),
+            names,
+        );
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+        unreachable!("throwError returns no value")
+    }
+    let Some(motive) = est(m, |s| s.motive_q().get().cloned()) else {
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+            m.inner_mut(),
+            text("failed to elaborate eliminator, insufficient number of arguments"),
+        )?;
+        unreachable!("throwError returns no value")
+    };
+    fn trace(m: &mut ElabElimM<'_>, cls: &Name, f: &dyn Fn() -> MessageData) -> Result<()> {
+        if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner().inner(), &cls) {
+            slean_core::rt::trace::add_trace(m.inner_mut(), &cls, f())?;
+        }
+        Ok(())
+    }
+    trace(m, &cls, &|| {
+        MessageData::compose(text("motive: "), of_expr(motive.clone()))
+    })?;
+    let f_type0 = est(m, |s| s.f_type().clone());
+    let k = Closure::from_monadic_fn::<lean_types::monad::ElabElimFamily>(2, move |m, a| {
+        let xs = LArray::<Expr>::from_obj(a[0].clone());
+        let f_type = Expr::from_obj(a[1].clone());
+        (|| -> Result<Expr> {
+            let xs_v: Vec<Expr> = xs.iter().cloned().collect();
+            trace(m, &cls, &|| MessageData::compose(text("xs: "), of_list(&xs_v)))?;
+            let mut expected_type = m.ctx().expected_type().clone();
+            let et0 = expected_type.clone();
+            trace(m, &cls, &|| MessageData::compose(text("expectedType:"), indent_d(of_expr(et0.clone()))))?;
+            let throw_insufficient = |m: &mut ElabElimM<'_>, et: &Expr| -> Result<Expr> {
+                let msg = MessageData::compose(
+                    text("failed to elaborate eliminator, insufficient number of arguments, expected type:"),
+                    indent_expr(et.clone()),
+                );
+                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+                unreachable!("throwError returns no value")
+            };
+            let mut f = est(m, |s| s.f().clone());
+            if !xs_v.is_empty() {
+                // Under-application: specialize the expected type with `xs` (`args` is empty here).
+                for x in &xs_v {
+                    let et = lean_calls::lean::meta::basic::whnf(m.inner_mut().inner_mut(), expected_type.clone())?;
+                    let lean_types::lean::expr::ExprView::ForallE { binder_type: t, body: b, .. } = et.view() else {
+                        return throw_insufficient(m, &expected_type);
+                    };
+                    let (t, b) = (t.clone(), b.clone());
+                    let x_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), x.clone())?;
+                    // `fullApproxDefEq`
+                    let ctx = m.inner().inner().ctx().clone();
+                    let cfg = {
+                        use lean_types::lean::meta::basic::{ConfigApi as _, ConfigWithKeyApi as _, ContextApi as _};
+                        let c = ctx.keyed_config().config().clone().with_fo_approx(true).with_ctx_approx(true).with_quasi_pattern_approx(true);
+                        ctx.clone().with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(c))
+                    };
+                    let ok = m.inner_mut().inner_mut().with_ctx(&cfg, |mm| lean_calls::lean::meta::basic::is_expr_def_eq(mm, t, x_ty))?;
+                    if !ok {
+                        return throw_insufficient(m, &expected_type);
+                    }
+                    expected_type = lean_calls::lean::expr::instantiate1(&b, x);
+                }
+                trace(m, &cls, &|| MessageData::compose(text("xs after specialization of expected type: "), of_list(&xs_v)))?;
+            } else {
+                // Over-application: generalize the expected type over the remaining arguments.
+                use lean_types::ProdApi as _;
+                let args = est(m, |s| s.args().clone());
+                let r = elab_elim_revert_args(m.inner_mut(), args, f.clone(), expected_type.clone())?;
+                f = r.fst().clone();
+                expected_type = r.snd().clone();
+                if !lean_calls::lean::meta::check::is_type_correct(m.inner_mut().inner_mut(), expected_type.clone())? {
+                    let msg = MessageData::compose(
+                        text("failed to elaborate eliminator, after generalizing over-applied arguments, expected type is type incorrect:"),
+                        indent_expr(expected_type.clone()),
+                    );
+                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+                    unreachable!("throwError returns no value")
+                }
+            }
+            let et1 = expected_type.clone();
+            trace(m, &cls, &|| MessageData::compose(text("expectedType after processing:"), indent_d(of_expr(et1.clone()))))?;
+            let result = lean_calls::lean::expr::mk_app_n(f, &xs);
+            let r1 = result.clone();
+            trace(m, &cls, &|| MessageData::compose(text("result:"), indent_d(of_expr(r1.clone()))))?;
+            let head = lean_calls::lean::expr::get_app_fn(&f_type);
+            let motive_q = est(m, |s| s.motive_q().get().cloned());
+            if !motive_q.as_ref().is_some_and(|mv| lean_calls::lean::expr::eqv(&head, mv)) {
+                lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                    m.inner_mut(),
+                    text("Internal error, eliminator target type isn't an application of the motive"),
+                )?;
+                unreachable!("throwError returns no value")
+            }
+            let discrs = lean_calls::lean::expr::get_app_args(f_type);
+            let dv: Vec<Expr> = discrs.iter().cloned().collect();
+            trace(m, &cls, &|| MessageData::compose(text("discrs: "), of_list(&dv)))?;
+            let motive_val = elab_elim_mk_motive(m.inner_mut().inner_mut(), &discrs, expected_type.clone())?;
+            if !lean_calls::lean::meta::check::is_type_correct(m.inner_mut().inner_mut(), motive_val.clone())? {
+                let msg = MessageData::compose(text("failed to elaborate eliminator, motive is not type correct:"), indent_d(of_expr(motive_val.clone())));
+                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+                unreachable!("throwError returns no value")
+            }
+            if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut().inner_mut(), motive.clone(), motive_val.clone())? {
+                let msg = MessageData::compose(text("failed to elaborate eliminator, invalid motive"), indent_expr(motive_val));
+                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+                unreachable!("throwError returns no value")
+            }
+            let inst_mvars = est(m, |s| s.inst_m_vars().clone());
+            synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, result.clone())?;
+            trace(m, &cls, &|| MessageData::compose(text("completed motive:"), indent_d(of_expr(motive.clone()))))?;
+            let result = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(m.inner_mut().inner_mut(), result)?;
+            lean_calls::lean::meta::basic::mk_lambda_f_vars(m.inner_mut().inner_mut(), &xs, result, false, true, false, true, 1)
+        })()
+        .map(Value::into_obj)
+        .map_err(|e| e.into_obj())
+    });
+    let r = lean_calls::lean::elab::app::forall_telescope_at_elab_elim_finalize(
+        m,
+        f_type0,
+        k.into_obj(),
+        false,
+    )?;
+    Ok(Expr::from_obj(r))
 }

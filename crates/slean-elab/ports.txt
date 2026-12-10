@@ -1166,3 +1166,4 @@ Lean.Elab.Term.elabLetDeclCore = binders::elab_let_decl_core
 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux = term::term_elab_m::elab_term_aux
 _private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.synthesizePendingAndNormalizeFunType = app::synthesize_pending_and_normalize_fun_type
 Lean.Elab.Term.elabPipeProj = app::elab_pipe_proj
+Lean.Elab.Term.ElabElim.finalize = app::elab_elim_finalize
