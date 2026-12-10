@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod basic;
+pub mod constants;
 pub mod doc;
 pub mod doc_entries;
 pub mod doc_extension;
