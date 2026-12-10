@@ -132,4 +132,6 @@ lean_obj::global! {
 lean_obj::import! {
     /// `Lean.ScopedEnvExtension.add._at_._private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addCasesAttr.spec_0._redArg` (calls-aux.txt)
     pub fn scoped_env_extension_add_at_add_cases_attr(m: &mut lean_types::monad::CoreM<'_>, ext: lean_obj::Obj, b: lean_types::lean::meta::tactic::grind::extension::Entry, kind: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ScopedEnvExtension_add___at___00__private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_addCasesAttr_spec__0___redArg"(ext, b, kind, m..2);
+    /// `Lean.recordExtraModUseFromDecl._at_.Lean.Meta.Grind.getExtension?.spec_0` (calls-aux.txt)
+    pub fn record_extra_mod_use_from_decl_at_get_extension_q(m: &mut lean_types::monad::CoreM<'_>, decl_name: lean_types::init::prelude::Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUseFromDecl___at___00Lean_Meta_Grind_getExtension_x3f_spec__0"(decl_name, is_meta, m..2);
 }

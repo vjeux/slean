@@ -497,3 +497,39 @@ pub fn extension_erase_injective_attr(
     });
     Ok(())
 }
+
+/// `getExtension? attrName` (tactic-meta track): the extension registered for a `grind`-like
+/// attribute, its declaration recorded as a meta use of this module.
+pub fn get_extension_q(
+    m: &mut CoreM<'_>,
+    attr_name: &Name,
+) -> Res<lean_types::Option<lean_obj::Obj>> {
+    use lean_containers::hash_map::HashMapExt as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let map = lean_obj::monad::LeanRef::<
+        lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj>,
+    >::new(
+        lean_calls::lean::meta::tactic::grind::attr::EXTENSION_MAP_REF
+            .get()
+            .clone(),
+    )
+    .map(|r| r.get());
+    let ext = map.and_then(|map| map.get(attr_name).cloned());
+    let Some(ext) = ext else {
+        return Ok(lean_types::Option::none());
+    };
+    let decl_name = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >::from_obj(ext.clone())
+    .ext()
+    .name()
+    .clone();
+    lean_calls::lean::meta::tactic::grind::attr::record_extra_mod_use_from_decl_at_get_extension_q(
+        m, decl_name, true,
+    )?;
+    Ok(lean_types::Option::some(ext))
+}
