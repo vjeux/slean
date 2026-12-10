@@ -206,6 +206,7 @@ Lean.Elab.Tactic.AutoTry
 Lean.Meta.Hint
 Lean.Elab.PreDefinition.WF.Eqns
 Lean.Meta.Tactic.ExposeNames
+Lean.Elab.Tactic.Simp
 Lean.Elab.Tactic.SimpTrace
 Lean.Elab.Parallel
 Lean.Meta.Tactic.Grind.Attr
@@ -459,6 +460,7 @@ Lean.Meta.Tactic.Simp.Arith.Int.Simp
 Lean.Meta.Tactic.Simp.SimpTheorems
 Lean.Meta.Tactic.Simp.SimpCongrTheorems
 Lean.Meta.Tactic.Simp.Simproc
+Lean.Meta.Tactic.Simp.LoopProtection
 Lean.Meta.ACLt
 Lean.DefEqAttrib
 Lean.Meta.Transform

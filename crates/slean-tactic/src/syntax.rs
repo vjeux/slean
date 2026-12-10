@@ -149,3 +149,18 @@ pub fn atom(s: &str) -> Syntax {
 pub fn sep_args(stx: &Syntax) -> Vec<Syntax> {
     args(stx).iter().step_by(2).cloned().collect()
 }
+
+/// `mkNullNode args`.
+pub fn mk_null_node(args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    Syntax::node(
+        SourceInfo::none(),
+        null_kind().clone(),
+        LArray::from_vec(args),
+    )
+}
+
+/// `stx.setArg i arg`.
+pub fn set_arg(stx: Syntax, i: usize, arg: Syntax) -> Syntax {
+    lean_calls::init::syntax::set_arg(stx, &lean_obj::Nat::small(i), arg)
+}
