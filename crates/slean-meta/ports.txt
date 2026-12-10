@@ -819,3 +819,6 @@ Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_
 # pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withExistingLocalDeclsImp = scoped::exports::with_existing_local_decls_imp
 # pending (batch off until the landing gate): Lean.Meta.mapErrorImp = scoped::exports::map_error_imp
 # pending (batch off until the landing gate): Lean.Meta.addDefaultInstanceEntry = instances::exports::add_default_instance_entry
+# pending (batch off until the landing gate): Lean.Meta.mkSorry = sorry::exports::mk_sorry
+# pending (batch off until the landing gate): Lean.Meta.SorryLabelView.encode = sorry::exports::sorry_label_view_encode
+# pending (batch off until the landing gate): Lean.Meta.mkLabeledSorry = sorry::exports::mk_labeled_sorry
