@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1c2c9f39bfb56a6c
+//! ports.txt fingerprint: 0943a7bfd268b930
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5922,6 +5922,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_sym_dsimp_variant_pending;
+    port "Lean.Meta.Sym.DSimp.getSymDSimpVariant?" = crate::d_simp::variant::get_sym_d_simp_variant_q {
+        fn l_Lean_Meta_Sym_DSimp_getSymDSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::d_simp::variant::SymDSimpVariant>;
+        boxed l_Lean_Meta_Sym_DSimp_getSymDSimpVariant_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_sym_exprptr_pending;
     port "Lean.Meta.Sym.instHashableExprPtr._lam_0" = crate::expr_ptr::entry_inst_hashable_expr_ptr_lam_0 {
         fn l_Lean_Meta_Sym_instHashableExprPtr___lam__0(x0: &lean_obj::Obj) -> u64;
@@ -6027,6 +6035,14 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0___boxed;
     }
     global l_Lean_Meta_Sym_Simp_instBEqTheorem = crate::simp::theorems::inst_beq_theorem;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_variant_pending;
+    port "Lean.Meta.Sym.Simp.getSymSimpVariant?" = crate::simp::variant::get_sym_simp_variant_q {
+        fn l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::simp::variant::SymSimpVariant>;
+        boxed l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f___boxed;
+    }
 }
 
 lean_obj::export! {

@@ -819,3 +819,6 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # Batch T (kernel-perf): CongrInfo.toMessageData and its ToMessageData instance.
 # pending: _private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.CongrInfo.toMessageData = simp::congr_info::entry_congr_info_to_message_data
 # pending: _private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.instToMessageDataCongrInfo = simp::congr_info::inst_to_message_data_congr_info
+# Batch T (kernel-perf): Sym.Simp.Variant and Sym.DSimp.Variant.
+# pending: Lean.Meta.Sym.Simp.getSymSimpVariant? = simp::variant::get_sym_simp_variant_q
+# pending: Lean.Meta.Sym.DSimp.getSymDSimpVariant? = d_simp::variant::get_sym_d_simp_variant_q
