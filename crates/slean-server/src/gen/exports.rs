@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f6d68e255c92542b
+//! ports.txt fingerprint: 4e3074dc558b42c1
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3061,6 +3061,15 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_codeactions_basic_pending;
+    global l_Lean_Server_instCoeCodeActionLazyCodeAction = crate::server::code_actions::basic::inst_coe_code_action_lazy_code_action;
+    global l_Lean_Server_instFileSourceCodeAction = crate::server::code_actions::basic::inst_file_source_code_action;
+    global l_Lean_Server_instFromJsonCodeActionResolveData = crate::server::code_actions::basic::inst_from_json_code_action_resolve_data;
+    global l_Lean_Server_instToJsonCodeActionResolveData = crate::server::code_actions::basic::inst_to_json_code_action_resolve_data;
+    global l_Lean_Server_instInhabitedCodeActionProvider = crate::server::code_actions::basic::inst_inhabited_code_action_provider;
+}
+
+lean_obj::export! {
     pending lean_server_codeactions_provider_pending;
     port "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.visit" = crate::server::code_actions::provider::exports::visit {
         fn l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_visit(x0: &lean_types::lean::syntax::Range, x1: &lean_types::init::prelude::Syntax, x2: lean_types::Option<lean_types::init::prelude::PosRaw>) -> lean_types::Option<lean_types::Boxed<bool>>;
@@ -3573,6 +3582,9 @@ lean_obj::export! {
         fn l_Lean_Server_locationLinksOfInfo(x0: lean_types::lean::server::utils::DocumentMeta, x1: u8 as lean_types::lean::server::go_to::GoToKind, x2: lean_types::lean::elab::info_tree::util::InfoWithCtx, x3: lean_types::Option<lean_types::lean::elab::info_tree::types::InfoTree>, x4: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::internal::LeanLocationLink>;
         boxed l_Lean_Server_locationLinksOfInfo___boxed;
     }
+    global l_Lean_Server_instBEqGoToKind = crate::server::go_to::inst_beq_go_to_kind;
+    global l_Lean_Server_instFromJsonGoToKind = crate::server::go_to::inst_from_json_go_to_kind;
+    global l_Lean_Server_instToJsonGoToKind = crate::server::go_to::inst_to_json_go_to_kind;
 }
 
 lean_obj::export! {
@@ -3833,6 +3845,15 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_rpc_basic_pending;
+    global l_Lean_Lsp_instBEqRpcRef = crate::server::rpc::basic::inst_beq_rpc_ref;
+    global l_Lean_Lsp_instHashableRpcRef = crate::server::rpc::basic::inst_hashable_rpc_ref;
+    global l_Lean_Lsp_instToStringRpcRef = crate::server::rpc::basic::inst_to_string_rpc_ref;
+    global l_Lean_Lsp_instFromJsonRpcWireFormat = crate::server::rpc::basic::inst_from_json_rpc_wire_format;
+    global l_Lean_Lsp_instToJsonRpcWireFormat = crate::server::rpc::basic::inst_to_json_rpc_wire_format;
+}
+
+lean_obj::export! {
     pending lean_server_rpc_deriving_pending;
     port "Lean.Server.RpcEncodable.isOptField" = crate::server::rpc::deriving::is_opt_field {
         fn l_Lean_Server_RpcEncodable_isOptField(x0: lean_types::init::prelude::Name) -> bool;
@@ -3875,6 +3896,13 @@ lean_obj::export! {
         fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_evalRpcProcedureUnsafe(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::rpc::request_handling::RpcProcedure>;
         boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_evalRpcProcedureUnsafe___boxed;
     }
+    global l_Lean_Server_instInhabitedRpcProcedure_default = crate::server::rpc::request_handling::inst_inhabited_rpc_procedure_default;
+    global l_Lean_Server_instInhabitedRpcProcedure = crate::server::rpc::request_handling::inst_inhabited_rpc_procedure;
+}
+
+lean_obj::export! {
+    pending lean_server_servertask_pending;
+    global l_Lean_Server_ServerTask_waitAny___auto__1 = crate::server::server_task::wait_any_auto_1;
 }
 
 lean_obj::export! {

@@ -273,3 +273,29 @@ impl<T> Pipe for T {}
 pub fn tasks_of(ts: &List<ServerTask<Obj>>) -> List<Task<Obj>> {
     List::from_obj(ts.as_obj().clone())
 }
+
+/// `Lean.Server.ServerTask.waitAny._auto_1`: the auto-parameter tactic `by exact Nat.zero_lt_succ
+/// _` as `waitAny`'s signature elaborates it (syntax without source information).
+pub fn wait_any_auto_1() -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
+    use lean_types::prelude::*;
+    let node = |kind: &[&str], args: Vec<Syntax>| {
+        Syntax::node(SourceInfo::none(), crate::support::name(kind), lean_obj::LArray::from_vec(args))
+    };
+    let atom = |s: &str| Syntax::from_obj(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(s)).into_obj());
+    let ident = Syntax::ident(
+        SourceInfo::none(),
+        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new("Nat.zero_lt_succ")),
+        crate::support::name(&["Nat", "zero_lt_succ"]),
+        lean_types::List::nil(),
+    );
+    let app = node(
+        &["Lean", "Parser", "Term", "app"],
+        vec![ident, node(&["null"], vec![node(&["Lean", "Parser", "Term", "hole"], vec![atom("_")])])],
+    );
+    let exact = node(&["Lean", "Parser", "Tactic", "exact"], vec![atom("exact"), app]);
+    node(
+        &["Lean", "Parser", "Tactic", "tacticSeq"],
+        vec![node(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"], vec![node(&["null"], vec![exact])])],
+    )
+}

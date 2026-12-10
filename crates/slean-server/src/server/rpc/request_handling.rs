@@ -671,3 +671,23 @@ pub fn register_rpc_procedure(
     });
     Ok(Obj::boxed(0))
 }
+
+// The module's constants and instances, built here (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn inst_inhabited_rpc_procedure_default_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Server_instInhabitedRpcProcedure_default___lam__0___boxed" / 4;
+}
+
+/// `Lean.Server.instInhabitedRpcProcedure.default` (`deriving Inhabited`: a wrapper answering
+/// with the default).
+pub fn inst_inhabited_rpc_procedure_default() -> lean_types::lean::server::rpc::request_handling::RpcProcedure {
+    lean_types::lean::server::rpc::request_handling::RpcProcedure::from_obj(
+        inst_inhabited_rpc_procedure_default_lam_0_pap().into_obj(),
+    )
+}
+
+/// `Lean.Server.instInhabitedRpcProcedure`.
+pub fn inst_inhabited_rpc_procedure()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::rpc::request_handling::RpcProcedure> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_rpc_procedure_default().into_obj())
+}

@@ -78,11 +78,6 @@ fn _unused(_: Obj, _: Json) {
 // The `FileSource` instances: `FileSource` has one field, so an instance is its function.
 
 use lean_obj::closure::Closure;
-use lean_types::lean::data::lsp::basic::{
-    LocationApi as _, TextDocumentEditApi as _, TextDocumentIdentifierApi as _,
-    TextDocumentItemApi as _, TextDocumentPositionParamsApi as _,
-    VersionedTextDocumentIdentifierApi as _,
-};
 use lean_types::lean::server::file_source::FileSource;
 
 /// An instance of `fun x => uri x`.

@@ -469,3 +469,57 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
         _ => unreachable!(),
     }
 }
+
+// The module's constants and instances, built here (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn inst_beq_rpc_ref_beq_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqRpcRef_beq___boxed" / 2;
+    pap fn inst_hashable_rpc_ref_hash_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashableRpcRef_hash___boxed" / 1;
+    pap fn inst_to_string_rpc_ref_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringRpcRef___lam__0___boxed" / 1;
+    pap fn inst_from_json_rpc_wire_format_from_json_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcWireFormat_fromJson" / 1;
+    pap fn inst_to_json_rpc_wire_format_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcWireFormat_toJson___boxed" / 1;
+}
+
+/// `Lean.Lsp.instInhabitedRpcRef.default` (`deriving Inhabited`: `⟨0⟩`).
+pub fn inst_inhabited_rpc_ref_default() -> usize {
+    0
+}
+
+/// `Lean.Lsp.instInhabitedRpcRef`.
+pub fn inst_inhabited_rpc_ref() -> usize {
+    inst_inhabited_rpc_ref_default()
+}
+
+/// `Lean.Lsp.instBEqRpcRef` (`deriving BEq`).
+pub fn inst_beq_rpc_ref() -> lean_types::init::prelude::BEq<lean_types::Boxed<usize>> {
+    lean_types::init::prelude::BEq::from_obj(inst_beq_rpc_ref_beq_pap().into_obj())
+}
+
+/// `Lean.Lsp.instHashableRpcRef` (`deriving Hashable`).
+pub fn inst_hashable_rpc_ref() -> lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> {
+    lean_types::init::prelude::Hashable::from_obj(inst_hashable_rpc_ref_hash_pap().into_obj())
+}
+
+/// `Lean.Lsp.instToStringRpcRef`: `toString r.p`.
+pub fn inst_to_string_rpc_ref()
+-> lean_types::init::data::to_string::basic::ToString<lean_types::Boxed<usize>> {
+    lean_types::init::data::to_string::basic::ToString::from_obj(inst_to_string_rpc_ref_lam_0_pap().into_obj())
+}
+
+/// `Lean.Lsp.instFromJsonRpcWireFormat` (`deriving FromJson`).
+pub fn inst_from_json_rpc_wire_format() -> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
+> {
+    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
+        inst_from_json_rpc_wire_format_from_json_pap().into_obj(),
+    )
+}
+
+/// `Lean.Lsp.instToJsonRpcWireFormat` (`deriving ToJson`).
+pub fn inst_to_json_rpc_wire_format() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
+> {
+    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
+        inst_to_json_rpc_wire_format_to_json_pap().into_obj(),
+    )
+}
