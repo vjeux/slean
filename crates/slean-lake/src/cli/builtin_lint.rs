@@ -133,7 +133,7 @@ fn core_io<T>(r: Result<T, IoError>) -> Result<T, Obj> {
 /// linting passes.
 fn run_core(
     env: &Obj,
-    f: impl Fn(&mut CoreM<'_>) -> Result<Obj, Obj> + 'static,
+    f: impl Fn(&mut CoreM<'_>) -> Result<Obj, Obj> + Send + Sync + 'static,
 ) -> Result<Obj, IoError> {
     let x = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, move |m, _| f(m));
     let ctx = crate::toml::load::core_context(
@@ -689,15 +689,21 @@ pub fn run_deferred_checks(
         return Ok(Obj::new_ctor(0, [outcome, doc_checked], 0).finish());
     }
     let record = mode(args) == RECORD_EXCEPTIONS;
-    let (root, checked, sp2) = (pkg_root.clone(), doc_checked.clone(), sp.clone());
+    let (root, checked, sp2) = (
+        lean_obj::Shared::new(pkg_root.clone()),
+        lean_obj::Shared::new(doc_checked.clone()),
+        lean_obj::Shared::new(sp.clone()),
+    );
     let outcome = run_core(&env, move |m| {
         let (root2, checked2) = (root.clone(), checked.clone());
+        let sp2 = sp2.get().clone();
         // `fun m => pkgRoot.isPrefixOf m && !docCheckedModules.contains m`
         let in_package = Closure::from_fn(1, move |a: Vec<Obj>| {
             let n = Name::cast_ref(&a[0]);
-            let set =
-                lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(&checked2);
-            let b = lean_calls::lean::data::name::is_prefix_of(&root2, n)
+            let set = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(
+                checked2.get(),
+            );
+            let b = lean_calls::lean::data::name::is_prefix_of(root2.get(), n)
                 && !lean_calls::lean::data::name_map::basic::name_set_contains(set, n);
             Obj::boxed(usize::from(b))
         });
@@ -811,7 +817,19 @@ pub fn run_environment_linters(
     m: Name,
 ) -> Result<Obj, IoError> {
     let (args, mode) = (args.clone(), mode(args));
+    let (args, linter_opts, sp, m) = (
+        lean_obj::Shared::new(args),
+        lean_obj::Shared::new(linter_opts),
+        lean_obj::Shared::new(sp),
+        lean_obj::Shared::new(m),
+    );
     run_core(&env, move |cm| {
+        let (args, linter_opts, sp, m) = (
+            args.get().clone(),
+            linter_opts.get().clone(),
+            sp.get().clone(),
+            m.get().clone(),
+        );
         let root = lean_calls::init::meta::defs::get_root(&m);
         let decls = get_decls_in_package(cm, &root)?;
         let opts = if lint_only(&args) {
@@ -948,7 +966,9 @@ fn hash_map_keys(m: &Obj) -> Vec<Name> {
 /// `Lake.BuiltinLint.runPackageCodeQualityChecks sp env mod` (private): the registered package
 /// code quality checks over the package of `mod`; their errors on standard error.
 pub fn run_package_code_quality_checks(sp: Obj, env: Obj, m: Name) -> Result<Obj, IoError> {
+    let (sp, m) = (lean_obj::Shared::new(sp), lean_obj::Shared::new(m));
     let r = run_core(&env, move |cm| {
+        let (sp, m) = (sp.get().clone(), m.get().clone());
         let checks = get_package_checks(cm)?;
         let ctx = Obj::new_ctor(0, [sp.clone(), m.clone().into_obj()], 0).finish();
         let result = run_package_checks(cm, checks, ctx)?;
@@ -1091,6 +1111,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                 field(p, 1).unbox() == Some(1),
             );
         }
+        let overrides = lean_obj::Shared::new(overrides);
         let linter_opts = run_core(&env, move |cm| {
             let monad = lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone();
             let menv = lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
@@ -1098,7 +1119,11 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                 .clone();
             run_action(
                 cm,
-                lean_calls::lean::linter::init::to_linter_options(monad, menv, overrides.clone()),
+                lean_calls::lean::linter::init::to_linter_options(
+                    monad,
+                    menv,
+                    overrides.get().clone(),
+                ),
             )
         })?;
         match_outcome(

@@ -2409,11 +2409,12 @@ lean_obj::global! {
 
 /// `info.fetch` as a `FetchM` action: the recursive fetch applied to `info`.
 fn build_info_fetch(info: Obj) -> Closure {
+    let info = lean_obj::Shared::new(info);
     // `FetchM`: the fetch function, three contexts, the job state reference's context, the
     // state, and the world.
     Closure::from_fn(7, move |mut args| {
         let fetch = args.remove(0);
-        let mut all = vec![info.clone()];
+        let mut all = vec![info.get().clone()];
         all.extend(args);
         Closure::cast_ref(&fetch).apply(all)
     })
@@ -3601,16 +3602,17 @@ fn lake_query_kind_cmd(c: &mut Cli) -> R<()> {
         keys.push(rc.field(0).clone());
     }
     let build_cfg = build_config(&opts);
-    let root = crate::config::workspace::root(&ws);
+    let root = lean_obj::Shared::new(crate::config::workspace::root(&ws));
+    let keys: Vec<lean_obj::Shared<Obj>> = keys.into_iter().map(lean_obj::Shared::new).collect();
     // `keys.mapM fun key => do ...` (FetchM): the fetch function, four contexts, the log, the
     // world.
     let action = Closure::from_fn(7, move |args| {
         let [fetch, pkg, stack, store, ctx, mut log, _world]: [Obj; 7] =
             args.try_into().expect("a FetchM action's arguments");
         let mut out = Vec::new();
-        for key in &keys {
+        for key in keys.iter().map(|k| k.get()) {
             let r = partial_build_key_fetch_in_core(
-                root.clone(),
+                root.get().clone(),
                 key.clone(),
                 fetch.clone(),
                 &pkg,

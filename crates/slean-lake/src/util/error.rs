@@ -13,12 +13,13 @@ use lean_types::init::prelude::MonadLift;
 /// `MonadError` have one method each, so the instances are those methods' closures; the result
 /// takes the erased type and the message.
 pub fn inst_monad_error_of_monad_lift(lift: MonadLift<Obj>, error: Obj) -> Obj {
-    let lift = Closure::from_obj(lift.into_obj());
-    let error = Closure::from_obj(error);
+    let lift = lean_obj::Shared::new(lift.into_obj());
+    let error = lean_obj::Shared::new(error);
     Closure::from_fn(2, move |mut args| {
         let msg = args.pop().expect("two arguments");
         let ty = args.pop().expect("two arguments");
-        lift.apply2(ty.clone(), error.apply2(ty, msg))
+        Closure::cast_ref(lift.get())
+            .apply2(ty.clone(), Closure::cast_ref(error.get()).apply2(ty, msg))
     })
     .into_obj()
 }

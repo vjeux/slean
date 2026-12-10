@@ -61,7 +61,7 @@ pub fn elab_meta_if(
     // `withRef c <| runTermElabM fun _ => unsafe evalTerm Bool (toTypeExpr Bool) c .unsafe`
     let r = lean_calls::init::prelude::replace_ref(&c, m.ctx().r#ref());
     let ctx = m.ctx().clone().with_ref(r);
-    let c0 = c.clone();
+    let c0 = lean_obj::Shared::new(c.clone());
     let eval = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
         1,
         move |m, _vars| {
@@ -70,7 +70,7 @@ pub fn elab_meta_if(
                 lean_types::List::nil()
             });
             // `DefinitionSafety.unsafe`
-            lean_calls::lean::elab::eval::eval_term::<Obj>(m, bool_ty, c0.clone(), 0)
+            lean_calls::lean::elab::eval::eval_term::<Obj>(m, bool_ty, c0.get().clone(), 0)
                 .map_err(|e| e.into_obj())
         },
     );
@@ -205,10 +205,11 @@ pub fn elab_run_io(
             let io: Obj =
                 lean_calls::lean::meta::eval::eval_expr(m.inner_mut(), io_expr_ty, v, 1, true)?;
             // `io.toBaseIO`, lifted to `TermElabM`
+            let io = lean_obj::Shared::new(io);
             let run = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
                 0,
                 move |m, _| {
-                    let r = lean_obj::closure::Closure::cast_ref(&io)
+                    let r = lean_obj::closure::Closure::cast_ref(io.get())
                         .call(m.inner_mut().inner_mut().inner_mut(), vec![]);
                     Ok(match r {
                         Ok(x) => Obj::new_ctor(1, [x], 0).finish(),

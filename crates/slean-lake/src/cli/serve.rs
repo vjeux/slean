@@ -55,8 +55,10 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 /// `Lake.serve config args`: the server's exit code.
 pub fn serve(config: Obj, args: &LArray<LString>) -> Result<u32, IoError> {
-    let cfg = config.clone();
-    let action = Closure::from_fn(2, move |a| est_out(load_workspace(cfg.clone(), &a[0])));
+    let cfg = lean_obj::Shared::new(config.clone());
+    let action = Closure::from_fn(2, move |a| {
+        est_out(load_workspace(cfg.get().clone(), &a[0]))
+    });
     let captured = capture_log(Obj::boxed(0), action.into_obj());
     let (ws, log) = (field(&captured, 0), field(&captured, 1));
     // `log.replay (logger := MonadLog.stderr)`: entries at `info` and above, ANSI when stderr

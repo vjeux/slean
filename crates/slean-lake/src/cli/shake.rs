@@ -1885,8 +1885,8 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         return Err(IoError::from_obj(rc.field(0).clone()));
     }
     let new_state = rc.field(0).clone();
-    let full = Obj::new_ctor(0, [imported, new_state.clone()], 0).finish();
-    let f = lean_obj::closure::Closure::from_fn(1, move |_| full.clone());
+    let full = lean_obj::Shared::new(Obj::new_ctor(0, [imported, new_state.clone()], 0).finish());
+    let f = lean_obj::closure::Closure::from_fn(1, move |_| full.get().clone());
     let env = if unlogged {
         lean_calls::lean::environment::panic_unlogged_write(env_ext.clone(), &env)
     } else {

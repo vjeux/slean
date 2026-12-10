@@ -10,12 +10,13 @@ use lean_types::init::prelude::{MonadLift, Pure};
 /// `Lake.instMonadExitOfMonadLift`: `exit rc := liftM (m := m) (exit rc)`, over the one-method
 /// instances' closures; the result takes the erased type and the exit code.
 pub fn inst_monad_exit_of_monad_lift(lift: MonadLift<Obj>, exit: Obj) -> Obj {
-    let lift = Closure::from_obj(lift.into_obj());
-    let exit = Closure::from_obj(exit);
+    let lift = lean_obj::Shared::new(lift.into_obj());
+    let exit = lean_obj::Shared::new(exit);
     Closure::from_fn(2, move |mut args| {
         let rc = args.pop().expect("two arguments");
         let ty = args.pop().expect("two arguments");
-        lift.apply2(ty.clone(), exit.apply2(ty, rc))
+        Closure::cast_ref(lift.get())
+            .apply2(ty.clone(), Closure::cast_ref(exit.get()).apply2(ty, rc))
     })
     .into_obj()
 }
