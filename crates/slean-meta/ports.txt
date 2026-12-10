@@ -933,3 +933,6 @@ Lean.Expr.replaceFVarsM = basic_misc::exports::replace_fvars_m
 # pending (batch off until the landing gate): Lean.Meta.ArgsPacker.numFuncs = args_packer::exports::num_funcs
 # pending (batch off until the landing gate): Lean.Meta.ArgsPacker.arities = args_packer::exports::arities
 # pending (batch off until the landing gate): Lean.Meta.ArgsPacker.onlyOneUnary = args_packer::exports::only_one_unary
+# pending (batch off until the landing gate): Lean.Meta.Closure.mkBinding = closure::exports::mk_binding_e
+# pending (batch off until the landing gate): Lean.Meta.Closure.mkLambda = closure::exports::mk_lambda_e
+# pending (batch off until the landing gate): Lean.Meta.Closure.mkForall = closure::exports::mk_forall_e

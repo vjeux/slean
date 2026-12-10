@@ -744,6 +744,30 @@ pub fn mk_aux_definition(
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `Closure.mkBinding isLambda decls b`.
+    pub fn mk_binding_e(
+        is_lambda: bool,
+        decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>,
+        b: &Expr,
+    ) -> Expr {
+        let decls: Vec<_> = decls.iter().cloned().collect();
+        super::mk_binding(is_lambda, &decls, b)
+    }
+    /// `Closure.mkLambda decls b`.
+    pub fn mk_lambda_e(
+        decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>,
+        b: &Expr,
+    ) -> Expr {
+        mk_binding_e(true, decls, b)
+    }
+    /// `Closure.mkForall decls b`.
+    pub fn mk_forall_e(
+        decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>,
+        b: &Expr,
+    ) -> Expr {
+        mk_binding_e(false, decls, b)
+    }
     use super::*;
 
     /// `Lean.Meta.Closure.mkValueTypeClosure`.

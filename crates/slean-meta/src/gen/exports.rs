@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 779e73d40dd6bb36
+//! ports.txt fingerprint: 88368a446cd6aaa1
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6030,6 +6030,22 @@ lean_obj::export! {
         fn l_Lean_Meta_throwAppTypeMismatch(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_throwAppTypeMismatch___boxed;
         red_arg l_Lean_Meta_throwAppTypeMismatch___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_throwAppTypeMismatch___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_closure_pending;
+    port "Lean.Meta.Closure.mkBinding" = crate::closure::exports::mk_binding_e {
+        fn l_Lean_Meta_Closure_mkBinding(x0: bool, x1: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>, x2: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Meta_Closure_mkBinding___boxed;
+    }
+    port "Lean.Meta.Closure.mkLambda" = crate::closure::exports::mk_lambda_e {
+        fn l_Lean_Meta_Closure_mkLambda(x0: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>, x1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Meta_Closure_mkLambda___boxed;
+    }
+    port "Lean.Meta.Closure.mkForall" = crate::closure::exports::mk_forall_e {
+        fn l_Lean_Meta_Closure_mkForall(x0: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>, x1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Meta_Closure_mkForall___boxed;
     }
 }
 
