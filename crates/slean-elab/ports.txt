@@ -1149,3 +1149,5 @@ Lean.Elab.Term.expandWhereDeclsOpt = binders::expand_where_decls_opt
 _private.Lean.Elab.Binders.0.Lean.Elab.Term.expandMatchAltsIntoMatchAux = binders::expand_match_alts_into_match_aux
 Lean.Elab.Term.expandMatchAltsIntoMatch = binders::expand_match_alts_into_match
 Lean.Elab.Term.expandMatchAltsIntoMatchTactic = binders::expand_match_alts_into_match_tactic
+Lean.Elab.Term.expandMatchAltsWhereDecls = binders::expand_match_alts_where_decls
+_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandMatchAltsWhereDecls.loop = binders::expand_match_alts_where_decls_loop

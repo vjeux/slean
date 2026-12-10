@@ -1650,3 +1650,129 @@ pub fn expand_match_alts_into_match_tactic(
     });
     m.finish(r)
 }
+
+/// `expandMatchAltsWhereDecls matchAltsWhereDecls expectedType`: `fun x₁ … xₙ => match @x₁, …
+/// with alts` (its `where` declarations as `let rec`), after checking the pattern counts.
+pub fn expand_match_alts_where_decls(
+    m: &mut TermM<'_>,
+    match_alts_where_decls: &Syntax,
+    expected_type: Expr,
+) -> TermResult<Syntax> {
+    let match_alts = crate::quot::arg(match_alts_where_decls, 0);
+    // `matchAltsWhereDecls[1]` holds the termination hints, collected elsewhere.
+    let where_decls_opt = crate::quot::arg(match_alts_where_decls, 2);
+    let n = lean_calls::lean::elab::binders_util::get_match_alts_num_patterns(&match_alts);
+    expand_match_alts_where_decls_loop(
+        m,
+        expected_type,
+        match_alts,
+        where_decls_opt,
+        &n,
+        LArray::new(),
+    )
+}
+
+/// `expandMatchAltsWhereDecls.loop i discrs` (private in Lean).
+pub fn expand_match_alts_where_decls_loop(
+    m: &mut TermM<'_>,
+    expected_type: Expr,
+    match_alts: Syntax,
+    where_decls_opt: Syntax,
+    i: &Nat,
+    discrs: LArray<Syntax>,
+) -> TermResult<Syntax> {
+    if i.to_u64() == Some(0) {
+        check_match_alt_pattern_counts(
+            m.inner_mut(),
+            &match_alts,
+            Nat::from_u64(discrs.len() as u64),
+            expected_type,
+        )?;
+        let q = crate::syntax::term_quot(m);
+        let ds: Vec<Syntax> = discrs
+            .iter()
+            .map(|d| {
+                let e = q.node(mt_term_kind("explicit"), vec![q.atom("@"), d.clone()]);
+                q.node(mt_term_kind("matchDiscr"), vec![q.null(vec![]), e])
+            })
+            .collect();
+        let match_stx = q.node(
+            mt_term_kind("match"),
+            vec![
+                q.atom("match"),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.null(sep_array(ds, ",")),
+                q.atom("with"),
+                match_alts,
+            ],
+        );
+        let xs: LArray<TSyntax> = LArray::from_vec(
+            discrs
+                .iter()
+                .map(|d| TSyntax::from_obj(d.clone().into_obj()))
+                .collect(),
+        );
+        // `liftMacroM do let matchStx ← clearInMatch matchStx discrs; expandWhereDeclsOpt …`
+        let act = Closure::from_fn(2, move |a| {
+            use lean_types::init::prelude::{Context, ResultApi as _, ResultView, State};
+            let (ctx, st) = (
+                Context::from_obj(a[0].clone()),
+                State::from_obj(a[1].clone()),
+            );
+            let r = lean_calls::lean::elab::binders_util::clear_in_match(
+                match_stx.clone(),
+                &xs,
+                &ctx,
+                st,
+            );
+            match r.view() {
+                ResultView::Ok { a0, a1 } => {
+                    if crate::quot::is_none(&where_decls_opt) {
+                        lean_types::init::prelude::Result::<
+                            lean_types::init::prelude::Exception,
+                            State,
+                            Syntax,
+                        >::ok(a0.clone(), a1.clone())
+                        .into_obj()
+                    } else {
+                        expand_where_decls_opt(&where_decls_opt, a0.clone(), &ctx, a1.clone())
+                            .into_obj()
+                    }
+                }
+                _ => r.into_obj(),
+            }
+        });
+        let r = lean_calls::lean::elab::binders::lift_macro_m_at_expand_match_alts_where_decls(
+            m,
+            act.into_obj(),
+        )?;
+        return Ok(Syntax::from_obj(r));
+    }
+    let n = Nat::from_u64(i.to_u64().unwrap_or(u64::MAX) - 1);
+    crate::term::term_elab_m::with_fresh_macro_scope_r(m, |m| {
+        let q = crate::syntax::term_quot(m);
+        let mut ds: Vec<Syntax> = discrs.iter().cloned().collect();
+        ds.push(q.ident("x"));
+        let body = expand_match_alts_where_decls_loop(
+            m,
+            expected_type,
+            match_alts,
+            where_decls_opt,
+            &n,
+            LArray::from_vec(ds),
+        )?;
+        let q = crate::syntax::term_quot(m);
+        let basic = q.node(
+            mt_term_kind("basicFun"),
+            vec![
+                q.null(vec![q.ident("x")]),
+                q.null(vec![]),
+                q.atom("=>"),
+                body,
+            ],
+        );
+        let fun = q.node(mt_term_kind("fun"), vec![q.atom("fun"), basic]);
+        Ok(q.node(mt_term_kind("explicit"), vec![q.atom("@"), fun]))
+    })
+}
