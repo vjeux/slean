@@ -437,3 +437,34 @@ pub fn query_specs(
     );
     ok(job, log)
 }
+
+/// `Lake.mkConfigBuildSpec info config h`: `{info, buildable := config.buildable, format :=
+/// config.format}` (a `FacetConfig`'s format is its object 3, `buildable` its first scalar).
+pub fn mk_config_build_spec(
+    _facet: &lean_types::init::prelude::Name,
+    info: Obj,
+    config: &Obj,
+) -> Obj {
+    let c = config.ctor().expect("a FacetConfig");
+    let buildable = c.u8(0);
+    Obj::new_ctor(0, [info, c.field(3).clone()], 1)
+        .u8(0, buildable)
+        .finish()
+}
+
+/// `Lake.BuildSpec.build self`: `return (← self.fetch).toOpaque`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_spec_build(
+    spec: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &crate::build::job_m::Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    match eresult_ok(build_spec_fetch(spec, fetch, pkg, stack, store, ctx, log)) {
+        Ok((job, log)) => ok(crate::build::job_basic::to_opaque(job), log),
+        Err(e) => e,
+    }
+}

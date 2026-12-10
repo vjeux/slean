@@ -3362,3 +3362,5 @@ Lake.Script.run = config::script::script_run
 # pending (batch off until the landing gate): Lake.BuildSpec.query = cli::build::build_spec_query
 # pending (batch off until the landing gate): Lake.buildSpecs = cli::build::build_specs
 # pending (batch off until the landing gate): Lake.querySpecs = cli::build::query_specs
+# pending (batch off until the landing gate): Lake.mkConfigBuildSpec = cli::build::mk_config_build_spec
+# pending (batch off until the landing gate): Lake.BuildSpec.build = cli::build::build_spec_build
