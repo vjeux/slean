@@ -331,3 +331,5 @@ Lean.Elab.Do.DoOps.default._lam_2 = do_::basic::do_ops_default_is_pure_app_q
 Lean.Elab.Do.DoOps.default._lam_3 = do_::basic::do_ops_default_mk_bind_app (via Lean.Elab.Do.DoElabM)
 Lean.Elab.Do.DoOps.default._lam_4 = do_::basic::do_ops_default_mk_pure_app (via Lean.Elab.Do.DoElabM)
 Lean.Elab.Do.DoOps.default = do_::basic::do_ops_default
+Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM._lam_0 = do_::basic::inst_monad_backtrack_restore (via Lean.Elab.Do.DoElabM)
+Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM = do_::basic::inst_monad_backtrack_saved_state_do_elab_m

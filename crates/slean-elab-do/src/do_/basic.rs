@@ -2696,3 +2696,31 @@ static DO_OPS_DEFAULT: LeanLazy<DoOps> = LeanLazy::new(|| {
 pub fn do_ops_default() -> DoOps {
     DO_OPS_DEFAULT.get().clone()
 }
+
+// ----- `instMonadBacktrackSavedStateDoElabM` (spec 002 FR16) -----
+
+/// `instMonadBacktrackSavedStateDoElabM`'s `restoreState b` (`_lam_0`): `b.restore`.
+pub fn inst_monad_backtrack_restore(m: &mut DoElabM<'_>, b: Obj) -> R<Obj> {
+    saved_state_restore(m, SavedState::from_obj(b), false)?;
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn do_elab_m_save_state_pap() -> Closure = "l_Lean_Elab_Do_DoElabM_saveState___boxed" / 8;
+    pap fn inst_monad_backtrack_restore_pap() -> Closure =
+        "l_Lean_Elab_Do_instMonadBacktrackSavedStateDoElabM___lam__0___boxed" / 9;
+}
+
+static INST_MONAD_BACKTRACK: LeanLazy<Obj> = LeanLazy::new(|| {
+    use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi};
+    MonadBacktrack::<Obj>::mk(
+        do_elab_m_save_state_pap().into_obj(),
+        inst_monad_backtrack_restore_pap().into_obj(),
+    )
+    .into_obj()
+});
+
+/// `instMonadBacktrackSavedStateDoElabM`: `DoElabM.saveState` and `SavedState.restore`.
+pub fn inst_monad_backtrack_saved_state_do_elab_m() -> Obj {
+    INST_MONAD_BACKTRACK.get().clone()
+}
