@@ -16,6 +16,7 @@ pub mod lcnf {
     pub mod closure;
     pub mod compatible_types;
     pub mod compiler_m;
+    pub mod compiler_m_ports;
     pub mod constant_fold;
     pub mod cse;
     pub mod decl_hash;
