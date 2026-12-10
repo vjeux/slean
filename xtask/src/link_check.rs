@@ -673,7 +673,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if seen.is_empty() {
             crashed += 1;
         }
-        for s in seen {
+        // A name the report's output cut short (`l_Lean_init…`) names nothing.
+        for s in seen.into_iter().filter(|s| !s.contains('…')) {
             *hits.entry(s).or_default() += 1;
         }
     }
