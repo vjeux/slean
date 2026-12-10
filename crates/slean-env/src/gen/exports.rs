@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f9f2431917015c8d
+//! ports.txt fingerprint: 9ead48feb3c0550a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -928,6 +928,12 @@ lean_obj::export! {
         boxed l_Lean_mkMapDeclarationExtension___boxed;
         red_arg l_Lean_mkMapDeclarationExtension___redArg(x1, x2, x3, x4, void) boxed l_Lean_mkMapDeclarationExtension___redArg___boxed;
     }
+    port "Lean.SimplePersistentEnvExtension.setState._redArg._lam_0" = crate::env_extension::spes_lam_0 {
+        fn l_Lean_SimplePersistentEnvExtension_setState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.SimplePersistentEnvExtension.modifyState._redArg._lam_0" = crate::env_extension::spems_lam_0 {
+        fn l_Lean_SimplePersistentEnvExtension_modifyState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -1042,12 +1048,6 @@ lean_obj::export! {
         l_Lean_EnvExtension_WriteLog_missing_elim___redArg(O, O) -> O; // Lean.EnvExtension.WriteLog.missing.elim._redArg def (TObject, TObject) : TObject
         l_Lean_EnvExtension_WriteLog_unlogged_elim(O, O, O, O) -> O; // Lean.EnvExtension.WriteLog.unlogged.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_EnvExtension_WriteLog_unlogged_elim___redArg(O, O) -> O; // Lean.EnvExtension.WriteLog.unlogged.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Environment_AddConstAsyncResult_commitCheckEnv(O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitCheckEnv def (Object, Object, Void) : Object
-        l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___boxed(O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitCheckEnv (boxed)
-        l_Lean_Environment_AddConstAsyncResult_commitConst(O, O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitConst def (Object, Object, TObject, TObject, Void) : Object
-        l_Lean_Environment_AddConstAsyncResult_commitConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitConst (boxed)
-        l_Lean_Environment_AddConstAsyncResult_commitSignature(O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitSignature def (Object, Object, Void) : Object
-        l_Lean_Environment_AddConstAsyncResult_commitSignature___boxed(O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitSignature (boxed)
         l_Lean_Environment_Visibility_ctorElim(O, O, u8, O, O) -> O; // Lean.Environment.Visibility.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
         l_Lean_Environment_Visibility_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Environment.Visibility.ctorElim (boxed)
         l_Lean_Environment_Visibility_ctorElim___redArg(O) -> O; // Lean.Environment.Visibility.ctorElim._redArg def (@& TObject) : TObject
@@ -1687,6 +1687,43 @@ lean_obj::export! {
     port "Lean.Environment.addConstAsync" = crate::environment::add_const_async {
         fn l_Lean_Environment_addConstAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::environment::ConstantKind, x3: lean_types::Option<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>, x4: bool, x5: bool, x6: void) -> eio lean_types::lean::environment::AddConstAsyncResult;
         boxed l_Lean_Environment_addConstAsync___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitSignature" = crate::environment::commit_signature {
+        fn l_Lean_Environment_AddConstAsyncResult_commitSignature(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::declaration::ConstantVal, x2: void) -> eio ();
+        boxed l_Lean_Environment_AddConstAsyncResult_commitSignature___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitConst" = crate::environment::commit_const {
+        fn l_Lean_Environment_AddConstAsyncResult_commitConst(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::Option<lean_types::lean::declaration::ConstantInfo>, x3: lean_types::Option<lean_types::lean::declaration::ConstantInfo>, x4: void) -> eio ();
+        boxed l_Lean_Environment_AddConstAsyncResult_commitConst___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_0" = crate::environment::cce_lam_0 {
+        fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__0___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_1" = crate::environment::cce_lam_1 {
+        fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__1___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitCheckEnv" = crate::environment::commit_check_env {
+        fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::environment::LeanEnvironment, x2: void) -> eio ();
+        boxed l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___boxed;
+    }
+    port "Lean.Environment.promiseChecked._lam_0" = crate::environment::pc_lam_0 {
+        fn l_Lean_Environment_promiseChecked___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_promiseChecked___lam__0___boxed;
+    }
+    port "Lean.PersistentEnvExtension.addEntry._redArg._lam_0" = crate::environment::pea_lam_0 {
+        fn l_Lean_PersistentEnvExtension_addEntry___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentEnvExtension.modifyState._redArg._lam_0" = crate::environment::pems_lam_0 {
+        fn l_Lean_PersistentEnvExtension_modifyState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentEnvExtension.setState._redArg._lam_0" = crate::environment::pess_lam_0 {
+        fn l_Lean_PersistentEnvExtension_setState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.EnvExtension.setState._redArg._lam_0" = crate::environment::ees_lam_0 {
+        fn l_Lean_EnvExtension_setState___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_EnvExtension_setState___redArg___lam__0___boxed;
     }
     port "_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync" = crate::environment::modify_checked_async {
         fn l___private_Lean_Environment_0__Lean_Environment_modifyCheckedAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;

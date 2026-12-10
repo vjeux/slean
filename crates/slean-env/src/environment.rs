@@ -2522,3 +2522,211 @@ pub fn add_const_async(
         all_promise,
     ))
 }
+
+// ----- AddConstAsyncResult commits (Lean source: src/Lean/Environment.lean) -----
+
+fn name_str(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+fn commit_error(msg: String) -> lean_types::init::system::io_error::Error {
+    lean_calls::init::system::io_error::user_error(lean_obj::LString::new(&msg))
+}
+/// `toString` of a level-parameter list (`List.toString`): `[u, v]`.
+fn names_str(l: &List<Name>) -> String {
+    let parts: Vec<String> = l.iter().map(name_str).collect();
+    format!("[{}]", parts.join(", "))
+}
+/// `repr k` of a constant kind, pretty-printed at the default width.
+fn kind_repr(k: ConstantKind) -> String {
+    let f = lean_calls::lean::environment::inst_repr_constant_kind_repr(k as u8, &Nat::small(0));
+    lean_calls::init::data::format::basic::pretty(
+        f,
+        lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+        Nat::small(0),
+        Nat::small(0),
+    )
+    .as_str()
+    .to_string()
+}
+/// `ConstantVal`'s derived `BEq`: name, level parameters and type (`Expr.eqv`).
+fn constant_val_beq(a: &ConstantVal, b: &ConstantVal) -> bool {
+    a.name() == b.name()
+        && a.level_params().len() == b.level_params().len()
+        && a.level_params()
+            .iter()
+            .zip(b.level_params().iter())
+            .all(|(x, y)| x == y)
+        && lean_calls::lean::expr::eqv(a.r#type(), b.r#type())
+}
+
+/// `AddConstAsyncResult.commitSignature res sig`: resolves the signature promise, after checking
+/// that `sig` names the constant.
+pub fn commit_signature(
+    res: lean_types::lean::environment::AddConstAsyncResult,
+    sig: ConstantVal,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::AddConstAsyncResultApi;
+    if sig.name() != res.const_name() {
+        return Err(commit_error(format!(
+            "AddConstAsyncResult.commitSignature: constant has name {} but expected {}",
+            name_str(sig.name()),
+            name_str(res.const_name())
+        )));
+    }
+    lean_calls::init::system::promise::resolve(sig, res.sig_promise());
+    Ok(())
+}
+
+/// `AddConstAsyncResult.commitConst res env info? exportedInfo?`: resolves the constant promise
+/// with the constant (found in `env` when not given) after checking it against the reserved
+/// name, kind and signature.
+pub fn commit_const(
+    res: lean_types::lean::environment::AddConstAsyncResult,
+    env: LeanEnvironment,
+    info_q: LOption<ConstantInfo>,
+    exported_info_q: LOption<ConstantInfo>,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{
+        AddConstAsyncResultApi, ConstPromiseVal, ConstPromiseValApi,
+    };
+    let info = match info_q.get() {
+        Some(i) => i.clone(),
+        None => match find_q(
+            set_exporting(env.clone(), false),
+            res.const_name().clone(),
+            false,
+        )
+        .get()
+        {
+            Some(i) => i.clone(),
+            None => {
+                return Err(commit_error(format!(
+                    "AddConstAsyncResult.commitConst: constant {} not found in async context",
+                    name_str(res.const_name())
+                )));
+            }
+        },
+    };
+    let val = decl::to_constant_val(&info);
+    commit_signature(res.clone(), val.clone())?;
+    let kind = constant_kind_of(&info);
+    if res.kind() != kind {
+        return Err(commit_error(format!(
+            "AddConstAsyncResult.commitConst: constant has kind {} but expected {}",
+            kind_repr(kind),
+            kind_repr(res.kind())
+        )));
+    }
+    let sig: ConstantVal = lean_calls::init::system::promise::result_bang(res.sig_promise())
+        .get()
+        .clone();
+    let lps = val.level_params();
+    if !(lps.len() == sig.level_params().len()
+        && lps
+            .iter()
+            .zip(sig.level_params().iter())
+            .all(|(x, y)| x == y))
+    {
+        return Err(commit_error(format!(
+            "AddConstAsyncResult.commitConst: constant has level params {} but expected {}",
+            names_str(lps),
+            names_str(sig.level_params())
+        )));
+    }
+    if !lean_calls::lean::expr::eqv(sig.r#type(), val.r#type()) {
+        return Err(commit_error(format!(
+            "AddConstAsyncResult.commitConst: constant has type {} but expected {}",
+            lean_calls::lean::expr::dbg_to_string(val.r#type()).as_str(),
+            lean_calls::lean::expr::dbg_to_string(sig.r#type()).as_str()
+        )));
+    }
+    let exported = match exported_info_q.get() {
+        Some(e) => {
+            if !constant_val_beq(&decl::to_constant_val(e), &val) {
+                return Err(commit_error(
+                    "AddConstAsyncResult.commitConst: exported constant has different signature"
+                        .to_string(),
+                ));
+            }
+            e.clone()
+        }
+        None => {
+            if res.exported_kind_q().get().is_none() {
+                info.clone()
+            } else {
+                match find_q(
+                    set_exporting(env.clone(), true),
+                    res.const_name().clone(),
+                    false,
+                )
+                .get()
+                {
+                    Some(e) => e.clone(),
+                    None => info.clone(),
+                }
+            }
+        }
+    };
+    let exts = env.base().private().extensions().clone();
+    let nested = env.async_consts_map().clone();
+    let v = ConstPromiseVal::mk(info, exported, exts, nested);
+    lean_calls::init::system::promise::resolve(v, res.const_promise());
+    Ok(())
+}
+
+lean_obj::import! {
+    pap fn cce_lam_0_pap(promise: Obj) -> Closure =
+        "l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__0___boxed" / 3;
+    pap fn cce_lam_1_pap(promise: Obj, env: Obj, then: Obj) -> Closure =
+        "l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__1___boxed" / 5;
+}
+
+/// `commitCheckEnv`'s `_lam_0` (given `allRealizationsPromise`): resolves it with the
+/// environment's realizations.
+pub fn cce_lam_0(promise: &Obj, v: Obj) -> Obj {
+    let p = lean_types::init::system::promise::Promise::<Obj>::cast_ref(promise);
+    lean_calls::init::system::promise::resolve(v, p)
+}
+
+/// `commitCheckEnv`'s `_lam_1` (given `checkedEnvPromise`, the environment and `_lam_0`): resolves
+/// the promise with the checked kernel environment, then chains the environment's realizations to
+/// `_lam_0`.
+pub fn cce_lam_1(promise: &Obj, env: Obj, then: Obj, kenv: Obj) -> Obj {
+    let p = lean_types::init::system::promise::Promise::<Obj>::cast_ref(promise);
+    lean_calls::init::system::promise::resolve(kenv, p);
+    let env = LeanEnvironment::from_obj(env);
+    lean_calls::init::system::io::base_io_chain_task(
+        env.all_realizations().clone(),
+        then,
+        Nat::small(0),
+        true,
+    )
+}
+
+/// `AddConstAsyncResult.commitCheckEnv res env`: commits the constant from `env` unless it was,
+/// then resolves the checked-environment and realization promises once `env`'s kernel check and
+/// realizations finish.
+pub fn commit_check_env(
+    res: lean_types::lean::environment::AddConstAsyncResult,
+    env: LeanEnvironment,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::AddConstAsyncResultApi;
+    let then = cce_lam_0_pap(res.all_realizations_promise().clone().into_obj());
+    let chain = cce_lam_1_pap(
+        res.checked_env_promise().clone().into_obj(),
+        env.clone().into_obj(),
+        then.into_obj(),
+    );
+    if !lean_calls::init::system::promise::is_resolved(res.const_promise()) {
+        commit_const(res.clone(), env.clone(), LOption::none(), LOption::none())?;
+    }
+    lean_calls::init::system::io::base_io_chain_task(
+        env.checked().clone(),
+        chain.into_obj(),
+        Nat::small(0),
+        true,
+    );
+    Ok(())
+}
