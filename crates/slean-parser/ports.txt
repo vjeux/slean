@@ -660,3 +660,7 @@ Lean.Parser.Tactic.Doc.getTacticExtensionString = safe::tactic_doc::entries::get
 # runtime: the comment-body parser functions of Lean.Parser.Term (all-Rust work-set forwards; pending until the pp-gen batch's gate):
 # pending (runtime, pp-gen batch): Lean.Parser.Command.docCommentCloseFn = safe::term_comments::entries::doc_comment_close_fn
 # pending (runtime, pp-gen batch): Lean.Parser.Command.commentBodyFn = safe::term_comments::entries::comment_body_fn
+# pending (runtime, pp-gen batch): Lean.Parser.Term.isIdent = safe::term_preds::entries::is_ident
+# pending (runtime, pp-gen batch): Lean.Parser.Term.isIdentOrDotIdentOrProj = safe::term_preds::entries::is_ident_or_dot_ident_or_proj
+# pending (runtime, pp-gen batch): Lean.Parser.Term.getDoElems = safe::term_preds::entries::get_do_elems
+# pending (runtime, pp-gen batch): Lean.Parser.instBEqLeadingIdentBehavior.beq = safe::term_preds::entries::leading_ident_behavior_beq

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f1c3e8d8516d0d11
+//! ports.txt fingerprint: 95633d986bea72b5
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2928,6 +2928,21 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_parser_basic_pending;
+    port "Lean.Parser.instBEqLeadingIdentBehavior.beq" = crate::safe::term_preds::entries::leading_ident_behavior_beq {
+        fn l_Lean_Parser_instBEqLeadingIdentBehavior_beq(x0: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x1: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> bool;
+        boxed l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_do_pending;
+    port "Lean.Parser.Term.getDoElems" = crate::safe::term_preds::entries::get_do_elems {
+        fn l_Lean_Parser_Term_getDoElems(x0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+}
+
+lean_obj::export! {
     pending lean_parser_extension_pending;
     port "_private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory" = crate::safe::extension::builtin_entries::add_builtin_parser_category {
         fn l___private_Lean_Parser_Extension_0__Lean_Parser_addBuiltinParserCategory(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x3: void) -> eio ();
@@ -2966,6 +2981,14 @@ lean_obj::export! {
     }
     port "Lean.Parser.Command.commentBodyFn" = crate::safe::term_comments::entries::comment_body_fn {
         fn l_Lean_Parser_Command_commentBodyFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Parser.Term.isIdent" = crate::safe::term_preds::entries::is_ident {
+        fn l_Lean_Parser_Term_isIdent(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Parser_Term_isIdent___boxed;
+    }
+    port "Lean.Parser.Term.isIdentOrDotIdentOrProj" = crate::safe::term_preds::entries::is_ident_or_dot_ident_or_proj {
+        fn l_Lean_Parser_Term_isIdentOrDotIdentOrProj(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Parser_Term_isIdentOrDotIdentOrProj___boxed;
     }
 }
 
