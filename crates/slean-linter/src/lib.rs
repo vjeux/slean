@@ -26,6 +26,7 @@ pub mod omit;
 pub mod persistent_lint_log;
 pub mod unnecessary_seq_focus;
 pub mod unreachable_tactic;
+pub mod unused_decidable_in_type;
 pub mod unused_simp_args;
 pub mod unused_variables;
 pub mod util;
