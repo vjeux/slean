@@ -211,3 +211,6 @@ Lean.Compiler.LCNF.mkFixedParamsMap = lcnf::fixed_params::entries::mk_fixed_para
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.isRuntimeBuiltinType = lcnf::util::entries::is_runtime_builtin_type
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.getOtherDeclBaseType = lcnf::base_types::entries::get_other_decl_base_type
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.getOtherDeclType = lcnf::base_types::entries::get_other_decl_type
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.isDeclPublic = lcnf::public_decls_ext::entries::is_decl_public
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.setDeclPublic = lcnf::public_decls_ext::entries::set_decl_public
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.toConfigOptions = lcnf::public_decls_ext::entries::to_config_options

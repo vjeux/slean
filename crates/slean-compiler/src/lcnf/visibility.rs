@@ -29,10 +29,7 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-lean_obj::import! {
-    fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment = "l_Lean_Compiler_LCNF_setDeclPublic";
-    fn is_decl_public(env: LeanEnvironment, decl_name: &Name) -> bool = "l_Lean_Compiler_LCNF_isDeclPublic";
-}
+use crate::lcnf::public_decls_ext::{is_decl_public, set_decl_public};
 
 /// `collectUsedDecls code`: the constants `code` references, in `NameSet` order.
 fn collect_used_decls(code: &Code) -> Vec<Name> {
@@ -128,7 +125,7 @@ pub fn mark_decl_public_rec(m: &mut CompilerM<'_>, pu: Purity, phase: u8, decl: 
                 let found =
                     lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_at_q(m, &r, phase)?;
                 if let Some(ref_decl) = found.get().cloned() {
-                    if !is_decl_public(m.inner().env().clone(), &r) {
+                    if !is_decl_public(&m.inner().env().clone(), &r) {
                         let cls = name(&["Compiler", "inferVisibility"]);
                         slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls, || {
                             slean_core::m!(
