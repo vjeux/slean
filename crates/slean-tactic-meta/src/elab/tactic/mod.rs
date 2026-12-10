@@ -5,6 +5,7 @@ pub mod cbv_simproc;
 pub mod classical;
 pub mod config;
 pub mod conv;
+pub mod impossible;
 pub mod meta;
 pub mod rewrites;
 pub mod rwa;
