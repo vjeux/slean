@@ -1664,3 +1664,189 @@ fn int_pow(m: &Int, n: &Nat) -> Int {
     }
     r
 }
+
+// ---------------------------------------------------------------------------------------------
+// The decision-variable collection (`collectDecVars`): the cutsat decisions a proof depends on,
+// each constraint visited once (by address).
+// ---------------------------------------------------------------------------------------------
+
+mod dec_vars {
+    use lean_types::ProdApi;
+    use lean_types::lean::expr::FVarId;
+    use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
+        CooperSplit, CooperSplitApi, CooperSplitPredApi, CooperSplitProofView, DiseqCnstr,
+        DiseqCnstrApi, DiseqCnstrProofView, DvdCnstr, DvdCnstrApi, DvdCnstrProofView, EqCnstr,
+        EqCnstrApi, EqCnstrProofView, LeCnstr, LeCnstrApi, LeCnstrProofView, UnsatProof,
+        UnsatProofView,
+    };
+    use lean_types::prelude::*;
+
+    pub struct St {
+        visited: std::collections::HashSet<usize>,
+        pub found: Vec<FVarId>,
+    }
+
+    impl St {
+        fn visit(&mut self, o: &lean_obj::Obj) -> bool {
+            !self.visited.insert(o.addr())
+        }
+    }
+
+    pub fn eq(c: &EqCnstr, st: &mut St) {
+        if st.visit(c.obj()) {
+            return;
+        }
+        use EqCnstrProofView as V;
+        match c.h().view() {
+            V::CommRingNorm { c, .. }
+            | V::Reorder { c }
+            | V::Norm { c }
+            | V::DivCoeffs { c }
+            | V::Div { c, .. }
+            | V::Mod { c, .. } => eq(c, st),
+            V::OfZeroDvd { c } => dvd(c, st),
+            V::Subst { c1, c2, .. } => {
+                eq(c1, st);
+                eq(c2, st);
+            }
+            V::OfLeGe { c1, c2 } => {
+                le(c1, st);
+                le(c2, st);
+            }
+            V::Mul { cs, .. } => {
+                for p in cs.iter() {
+                    eq(p.snd().snd(), st);
+                }
+            }
+            V::Pow { ca_q, cb_q, .. } => {
+                if let Some(c) = ca_q.get() {
+                    eq(c, st);
+                }
+                if let Some(c) = cb_q.get() {
+                    eq(c, st);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn cooper(s: &CooperSplit, st: &mut St) {
+        if st.visit(s.obj()) {
+            return;
+        }
+        let pred = s.pred();
+        le(pred.c1(), st);
+        le(pred.c2(), st);
+        if let Some(c3) = pred.c3_q().get() {
+            dvd(c3, st);
+        }
+        match s.h().view() {
+            CooperSplitProofView::Dec { h } => st.found.push(h.clone()),
+            CooperSplitProofView::Last { dec_vars, .. } => {
+                st.found.extend(dec_vars.iter().cloned())
+            }
+        }
+    }
+
+    pub fn dvd(c: &DvdCnstr, st: &mut St) {
+        if st.visit(c.obj()) {
+            return;
+        }
+        use DvdCnstrProofView as V;
+        match c.h().view() {
+            V::Cooper1 { c } | V::Cooper2 { c } => cooper(c, st),
+            V::CommRingNorm { c, .. }
+            | V::Reorder { c }
+            | V::Norm { c }
+            | V::Elim { c }
+            | V::DivCoeffs { c } => dvd(c, st),
+            V::OfEq { c, .. } => eq(c, st),
+            V::SolveCombine { c1, c2 } | V::SolveElim { c1, c2 } => {
+                dvd(c1, st);
+                dvd(c2, st);
+            }
+            V::Subst { c1, c2, .. } => {
+                eq(c1, st);
+                dvd(c2, st);
+            }
+            _ => {}
+        }
+    }
+
+    pub fn le(c: &LeCnstr, st: &mut St) {
+        if st.visit(c.obj()) {
+            return;
+        }
+        use LeCnstrProofView as V;
+        match c.h().view() {
+            V::Dec { h } => st.found.push(h.clone()),
+            V::CommRingNorm { c, .. } | V::Reorder { c } | V::Norm { c } | V::DivCoeffs { c } => {
+                le(c, st)
+            }
+            V::Cooper { c } => cooper(c, st),
+            V::DvdTight { c1, c2 } | V::NegDvdTight { c1, c2 } => {
+                dvd(c1, st);
+                le(c2, st);
+            }
+            V::Combine { c1, c2 } | V::CombineDivCoeffs { c1, c2, .. } => {
+                le(c1, st);
+                le(c2, st);
+            }
+            V::Subst { c1, c2, .. } => {
+                eq(c1, st);
+                le(c2, st);
+            }
+            V::OfLeDiseq { c1, c2 } => {
+                le(c1, st);
+                diseq(c2, st);
+            }
+            V::OfDiseqSplit { dec_vars, .. } => st.found.extend(dec_vars.iter().cloned()),
+            _ => {}
+        }
+    }
+
+    pub fn diseq(c: &DiseqCnstr, st: &mut St) {
+        if st.visit(c.obj()) {
+            return;
+        }
+        use DiseqCnstrProofView as V;
+        match c.h().view() {
+            V::CommRingNorm { c, .. }
+            | V::Reorder { c }
+            | V::Norm { c }
+            | V::DivCoeffs { c }
+            | V::Neg { c } => diseq(c, st),
+            V::Subst { c1, c2, .. } => {
+                eq(c1, st);
+                diseq(c2, st);
+            }
+            _ => {}
+        }
+    }
+
+    /// `UnsatProof.collectDecVars h`, run from an empty state.
+    pub fn unsat(h: &UnsatProof) -> Vec<FVarId> {
+        let mut st = St {
+            visited: std::collections::HashSet::new(),
+            found: Vec::new(),
+        };
+        match h.view() {
+            UnsatProofView::Le { c } => le(c, &mut st),
+            UnsatProofView::Dvd { c } => dvd(c, &mut st),
+            UnsatProofView::Eq { c } => eq(c, &mut st),
+            UnsatProofView::Diseq { c } => diseq(c, &mut st),
+            UnsatProofView::Cooper { c1, c2, c3 } => {
+                le(c1, &mut st);
+                le(c2, &mut st);
+                dvd(c3, &mut st);
+            }
+        }
+        st.found
+    }
+}
+
+/// `CollectDecVarsM.run (h.collectDecVars) decVars`: the decision variables `h` depends on (the
+/// collection's `found` set, possibly with repeats, which the caller's set drops).
+pub fn unsat_proof_collect_dec_vars(h: &UnsatProof) -> Vec<lean_types::lean::expr::FVarId> {
+    dec_vars::unsat(h)
+}
