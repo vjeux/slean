@@ -55,7 +55,10 @@ fn parse_items(s: &str) -> Vec<Item> {
             } else if t.starts_with("LEAN_SCALAR_PTR_LITERAL") {
                 Item::Bytes
             } else if let Some(i) = t.find("(size_t)(") {
-                let n: String = t[i + 9..].chars().take_while(|c| c.is_ascii_digit()).collect();
+                let n: String = t[i + 9..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect();
                 Item::Scalar(n.parse().unwrap_or(0))
             } else {
                 Item::Bytes
@@ -98,7 +101,12 @@ fn parse(text: &str) -> HashMap<String, Val> {
             let name: String = rest.chars().take_while(|c| *c != ' ').collect();
             let tag = rest
                 .find(".m_tag = ")
-                .map(|i| rest[i + 9..].chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+                .map(|i| {
+                    rest[i + 9..]
+                        .chars()
+                        .take_while(|c| c.is_ascii_digit())
+                        .collect::<String>()
+                })
                 .and_then(|t| t.parse().ok())
                 .unwrap_or(0);
             let items = rest
@@ -131,7 +139,12 @@ fn parse(text: &str) -> HashMap<String, Val> {
         if let Some(n) = &cur {
             let l = line.trim();
             if l.contains(" = l_") || l.contains(" = lean_") {
-                let call = l.split(" = ").nth(1).unwrap_or("").trim_end_matches(';').to_string();
+                let call = l
+                    .split(" = ")
+                    .nth(1)
+                    .unwrap_or("")
+                    .trim_end_matches(';')
+                    .to_string();
                 if !m.contains_key(n) {
                     m.insert(n.clone(), Val::Init(call));
                 }
@@ -164,7 +177,11 @@ fn show(m: &HashMap<String, Val>, name: &str, depth: usize) -> String {
             // `Name.str p s` / `Name.num p n` (with their hash)
             if has_hash && refs.len() == 2 {
                 let p = item(refs[0]);
-                let p = if p == "0" { String::new() } else { format!("{}.", p.trim_start_matches('`')) };
+                let p = if p == "0" {
+                    String::new()
+                } else {
+                    format!("{}.", p.trim_start_matches('`'))
+                };
                 match (tag, refs[1]) {
                     (1, Item::Ref(r)) if matches!(m.get(r.as_str()), Some(Val::Str(_))) => {
                         if let Some(Val::Str(s)) = m.get(r.as_str()) {
@@ -175,7 +192,11 @@ fn show(m: &HashMap<String, Val>, name: &str, depth: usize) -> String {
                     _ => {}
                 }
             }
-            let fields: Vec<String> = items.iter().filter(|i| !matches!(i, Item::Bytes)).map(item).collect();
+            let fields: Vec<String> = items
+                .iter()
+                .filter(|i| !matches!(i, Item::Bytes))
+                .map(item)
+                .collect();
             format!("C{tag}({})", fields.join(", "))
         }
     }
@@ -189,11 +210,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let m = parse(&text);
     let mut names: Vec<&String> = m
         .keys()
-        .filter(|k| k.starts_with(prefix.as_str()) && !k.contains("_value_aux_") && !k.ends_with("_value"))
+        .filter(|k| {
+            k.starts_with(prefix.as_str()) && !k.contains("_value_aux_") && !k.ends_with("_value")
+        })
         .collect();
     names.sort_by_key(|n| {
-        let num: String = n.rsplit("closed__").next().unwrap_or("").chars().take_while(|c| c.is_ascii_digit()).collect();
-        (n.split("closed__").next().unwrap_or("").to_string(), num.parse::<u64>().unwrap_or(0))
+        let num: String = n
+            .rsplit("closed__")
+            .next()
+            .unwrap_or("")
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        (
+            n.split("closed__").next().unwrap_or("").to_string(),
+            num.parse::<u64>().unwrap_or(0),
+        )
     });
     for n in names {
         let short = n.rsplit("___").next().unwrap_or(n);
