@@ -233,3 +233,5 @@ Lean.Doc.instMonadStateOfStateDocM = elab::doc_string::constants::inst_monad_sta
 Lean.Doc.instHAppendDocCodeString._lam_0 = elab::doc_string::builtin::constants::inst_h_append_doc_code_string_lam_0
 Lean.Doc.instHAppendDocCodeString = elab::doc_string::builtin::constants::inst_h_append_doc_code_string
 Lean.Doc.instAppendDocCode = elab::doc_string::builtin::constants::inst_append_doc_code
+Lean.Doc.instFromDocArgOption = elab::doc_string::constants::inst_from_doc_arg_option
+Lean.Doc.instFromDocArgWithSyntax = elab::doc_string::constants::inst_from_doc_arg_with_syntax

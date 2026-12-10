@@ -4552,4 +4552,30 @@ pub mod constants {
             state_paps::modify_get(),
         )
     }
+
+    mod param_paps {
+        lean_obj::import! {
+            pub pap fn option(erased: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgOption___private__1___boxed" / 10;
+            pub pap fn with_syntax(erased: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgWithSyntax___private__1___boxed" / 10;
+        }
+    }
+
+    /// `instFromDocArgOption [FromDocArg α]`: its ported method over the given instance.
+    pub fn inst_from_doc_arg_option(
+        inst: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>,
+    ) -> lean_types::lean::elab::doc_string::FromDocArg<LOption<lean_obj::Obj>> {
+        from_doc_arg_inst(param_paps::option(lean_obj::Obj::boxed(0), inst.into_obj()))
+    }
+
+    /// `instFromDocArgWithSyntax [FromDocArg α]`: its ported method over the given instance.
+    pub fn inst_from_doc_arg_with_syntax(
+        inst: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>,
+    ) -> lean_types::lean::elab::doc_string::FromDocArg<
+        lean_types::lean::elab::doc_string::WithSyntax<lean_obj::Obj>,
+    > {
+        from_doc_arg_inst(param_paps::with_syntax(
+            lean_obj::Obj::boxed(0),
+            inst.into_obj(),
+        ))
+    }
 }
