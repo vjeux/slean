@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4940256786d2eac7
+//! ports.txt fingerprint: e3160cd3e67e5f4d
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6173,6 +6173,10 @@ lean_obj::export! {
     port "Lean.Meta.isLitValue" = crate::lit_values::exports::is_lit_value {
         fn l_Lean_Meta_isLitValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_isLitValue___boxed;
+    }
+    port "Lean.Meta.normLitValue" = crate::lit_values::exports::norm_lit_value {
+        fn l_Lean_Meta_normLitValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_normLitValue___boxed;
     }
 }
 

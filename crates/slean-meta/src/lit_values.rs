@@ -435,6 +435,73 @@ pub fn get_float32_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f32
     Ok(lit(m, &args[2])?.map(|v| -v))
 }
 
+/// `toExpr v` through a `ToExpr` instance object (its `toExpr` closure).
+fn to_expr_via<T: lean_obj::Value>(inst: &lean_types::lean::to_expr::ToExpr<T>, v: T) -> Expr {
+    use lean_types::lean::to_expr::ToExprApi as _;
+    Expr::from_obj(lean_obj::closure::Closure::cast_ref(inst.to_expr()).apply1(v.into_obj()))
+}
+
+/// `normLitValue e`: a recognized literal (after instantiating `e`) rebuilt in its standard
+/// encoding by its `ToExpr` instance; anything else, `Float`/`Float32` literals included, as is.
+pub fn norm_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    use lean_calls::lean::to_expr as te;
+    let e = m.instantiate_mvars(e.clone());
+    if let Some(n) = get_nat_value_q(m, &e)? {
+        return Ok(to_expr_via(te::INST_TO_EXPR_NAT.get(), n));
+    }
+    if let Some(i) = get_int_value_q(m, &e)? {
+        return Ok(to_expr_via(te::INST_TO_EXPR_INT.get(), i));
+    }
+    if let Some((n, v)) = get_fin_value_q(m, &e)? {
+        let inst = te::inst_to_expr_fin(n);
+        return Ok(to_expr_via(
+            &inst,
+            lean_types::init::prelude::Fin::from_obj(v.into_obj()),
+        ));
+    }
+    if let Some((n, v)) = get_bit_vec_value_q(m, &e)? {
+        let inst = te::inst_to_expr_bit_vec(n);
+        return Ok(to_expr_via(
+            &inst,
+            lean_types::init::prelude::BitVec::from_obj(v.into_obj()),
+        ));
+    }
+    if let Some(s) = get_string_value_q(&e) {
+        return Ok(to_expr_via(te::INST_TO_EXPR_STRING.get(), s));
+    }
+    if let Some(c) = get_char_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_CHAR.get(),
+            lean_types::Boxed::new(c),
+        ));
+    }
+    if let Some(n) = get_uint8_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_U_INT8.get(),
+            lean_types::Boxed::new(n),
+        ));
+    }
+    if let Some(n) = get_uint16_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_U_INT16.get(),
+            lean_types::Boxed::new(n),
+        ));
+    }
+    if let Some(n) = get_uint32_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_U_INT32.get(),
+            lean_types::Boxed::new(n),
+        ));
+    }
+    if let Some(n) = get_uint64_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_U_INT64.get(),
+            lean_types::Boxed::new(n),
+        ));
+    }
+    Ok(e)
+}
+
 /// `isLitValue e`: a literal of one of the recognized types, after instantiating `e`.
 pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     let e = m.instantiate_mvars(e.clone());
@@ -454,6 +521,10 @@ pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn norm_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+        super::norm_lit_value(m, &e)
+    }
 
     pub fn get_float_lit_q(
         m: &mut MetaM<'_>,
