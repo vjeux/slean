@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: abc6fa71277fdc17
+//! ports.txt fingerprint: 3648eb53822467a4
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5712,6 +5712,11 @@ lean_obj::export! {
         boxed l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore___boxed;
         red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore___redArg(x0, x1, x2, x3, x4, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore___redArg___boxed;
     }
+    global l_Lean_Meta_instMonadLCtxMetaM = crate::inst_globals::inst_monad_lctx_meta_m;
+    global l_Lean_Meta_instMonadMCtxMetaM = crate::inst_globals::inst_monad_mctx_meta_m;
+    global l_Lean_Meta_instMonadEnvMetaM = crate::inst_globals::inst_monad_env_meta_m;
+    global l_Lean_Meta_instAddMessageContextMetaM = crate::inst_globals::inst_add_message_context_meta_m;
+    global l_Lean_Meta_instMonadBacktrackSavedStateMetaM = crate::inst_globals::inst_monad_backtrack_saved_state_meta_m;
 }
 
 lean_obj::export! {

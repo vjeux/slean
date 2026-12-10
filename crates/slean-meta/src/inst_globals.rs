@@ -387,3 +387,80 @@ pub fn suggestion_style_as_hypothesis() -> lean_types::lean::data::json::basic::
 pub fn suggestion_style_as_inaccessible() -> lean_types::lean::data::json::basic::Json {
     class_name_style("goal-inaccessible pointer dim")
 }
+
+// -------------------------------------------------------------------------------------------------
+// MetaM's class instances (Lean/Meta/Basic.lean). A `MetaM α` action is a closure over the
+// monad's arguments: `from_monadic_fn::<MetaFamily>(0, …)`.
+
+use crate::basic::{MetaM, MetaOps as _};
+use crate::imports::MetaResult;
+use lean_types::monad::MetaFamily;
+
+/// A `MetaM` action as its closure.
+fn meta_action(f: fn(&mut MetaM<'_>) -> MetaResult<Obj>) -> Closure {
+    Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| f(m).map_err(Value::into_obj))
+}
+
+/// A one-argument `MetaM` function as its closure.
+fn meta_fn1(f: fn(&mut MetaM<'_>, Obj) -> MetaResult<Obj>) -> Closure {
+    Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+        f(m, args.remove(0)).map_err(Value::into_obj)
+    })
+}
+
+/// `instance : MonadLCtx MetaM where getLCtx := return (← read).lctx` (one field, so the object
+/// is the action).
+pub fn inst_monad_lctx_meta_m() -> Closure {
+    meta_action(|m| Ok(m.lctx().clone().into_obj()))
+}
+
+/// `instance : MonadMCtx MetaM`: `getMCtx := return (← get).mctx` and
+/// `modifyMCtx f := modify fun s => { s with mctx := f s.mctx }`.
+pub fn inst_monad_mctx_meta_m() -> lean_types::lean::metavar_context::MonadMCtx<Obj> {
+    use lean_types::lean::metavar_context::{MetavarContext, MonadMCtx, MonadMCtxApi as _};
+    let get = meta_action(|m| Ok(m.mctx().clone().into_obj()));
+    let modify = meta_fn1(|m, f| {
+        let f = Closure::from_obj(f);
+        m.modify_mctx(|mctx| MetavarContext::from_obj(f.apply(vec![mctx.into_obj()])));
+        Ok(Obj::boxed(0))
+    });
+    MonadMCtx::mk(get.into_obj(), modify.into_obj())
+}
+
+/// `instance : MonadEnv MetaM`: `getEnv := return (← getThe Core.State).env`, and `modifyEnv f`
+/// sets Core's environment and resets Core's and Meta's caches (`meta_modify_env`).
+pub fn inst_monad_env_meta_m() -> lean_types::lean::environment::MonadEnv<Obj> {
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi as _};
+    let get = meta_action(|m| Ok(m.env().into_obj()));
+    let modify = meta_fn1(|m, f| {
+        let f = Closure::from_obj(f);
+        crate::imports::meta_modify_env(m, |env| {
+            lean_types::lean::environment::LeanEnvironment::from_obj(f.apply(vec![env.into_obj()]))
+        });
+        Ok(Obj::boxed(0))
+    });
+    MonadEnv::mk(get.into_obj(), modify.into_obj())
+}
+
+/// `instance : AddMessageContext MetaM where addMessageContext := addMessageContextFull`.
+pub fn inst_add_message_context_meta_m() -> Closure {
+    meta_fn1(|m, msg| {
+        use slean_core::rt::trace::TraceM as _;
+        let msg = lean_types::lean::message::MessageData::from_obj(msg);
+        Ok(m.add_message_context(msg)?.into_obj())
+    })
+}
+
+/// `instance : MonadBacktrack SavedState MetaM`: `saveState := Meta.saveState`,
+/// `restoreState s := s.restore`.
+pub fn inst_monad_backtrack_saved_state_meta_m()
+-> lean_types::lean::util::monad_backtrack::MonadBacktrack<Obj> {
+    use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi as _};
+    let save = meta_action(|m| Ok(crate::basic_state::save_state(m)?.into_obj()));
+    let restore = meta_fn1(|m, s| {
+        let s = lean_types::lean::meta::basic::SavedState::from_obj(s);
+        crate::basic_state::saved_state_restore(m, &s)?;
+        Ok(Obj::boxed(0))
+    });
+    MonadBacktrack::mk(save.into_obj(), restore.into_obj())
+}
