@@ -2,12 +2,11 @@
 //! FRO, LLC, Apache 2.0): running the external SAT solver on a DIMACS problem and reading its
 //! verdict, and the solver options.
 //!
-//! The model parser (`ModelParser`, Parsec over bytes) and `runInterruptible` (a child process
-//! polled with tasks) stay Lean's; `satQuery` calls them. Safe code over lean-types handles,
-//! calling compiled Lean through lean-calls; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! The model parser (`ModelParser`) is Rust Parsec over the witness bytes, and
+//! `runInterruptible` polls the solver's process (its output read by two tasks). Safe code over
+//! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
+//! (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::meta::tactic::bv_decide::external as compiled;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::cadical::basic::Solver;
 use lean_types::lean::exception::Exception;
@@ -159,7 +158,7 @@ pub fn sat_query(
         true,
         false,
     );
-    let out = compiled::run_interruptible(m, timeout, spawn)?;
+    let out = run_interruptible(m, timeout, spawn)?;
     match out.view() {
         TimedOutView::Timeout => throw_sat_timeout(m),
         TimedOutView::Success { x } => {
@@ -509,4 +508,161 @@ pub mod model_parser {
     pub fn entry_parse(it: Iterator) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
         on_iterator(it, parse, assignment)
     }
+}
+
+// ----- `runInterruptible`: the solver process, polled until it exits, times out or is
+// cancelled.
+
+/// `MonadLift IO CoreM`: an IO error becomes `Exception.error ref (toString e)`.
+fn lift_io<T>(
+    m: &mut CoreM<'_>,
+    r: Result<T, lean_types::init::system::io_error::Error>,
+) -> Res<T> {
+    use slean_core::rt::core_m::CoreOps;
+    r.map_err(|e| {
+        let s = lean_calls::init::system::io_error::to_string(e);
+        Exception::error(m.ref_(), slean_core::rt::message::of_text(s.as_str()))
+    })
+}
+
+lean_obj::import! {
+    /// `child.stderr.readToEnd` as an `IO String` action (the compiled `runInterruptible`'s lambda).
+    pap fn read_stderr_pap(h: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__0___boxed" / 2;
+    /// `child.stdout.readToEnd`.
+    pap fn read_stdout_pap(h: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1___boxed" / 2;
+}
+
+/// `runInterruptible._lam_0 stderr` / `_lam_1 stdout`: the handle read to its end.
+pub fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value;
+    lean_obj::closure::est_out(
+        lean_calls::init::system::io::handle_read_to_end(h)
+            .map(Value::into_obj)
+            .map_err(Value::into_obj),
+    )
+}
+
+/// `runInterruptible.killAndWait child` (private): the child killed and waited for.
+fn kill_and_wait(
+    cfg: &lean_types::init::system::io::StdioConfig,
+    child: &lean_types::init::system::io::Child,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    lean_calls::init::system::io::kill(cfg, child)?;
+    lean_calls::init::system::io::child_wait(cfg, child)?;
+    Ok(())
+}
+
+/// `runInterruptible timeout args`: `args` run with piped output and no input, read to the end by
+/// two dedicated tasks, and polled (sleeping 1 ms, doubling up to 64 ms) until it exits; killed
+/// and waited for when `timeout` seconds pass (`.timeout`) or the cancellation token is set (an
+/// interrupt exception). Its `go`, `killAndWait`, `withTimeoutCheck` and `withInterruptCheck` are
+/// this loop.
+pub fn run_interruptible(
+    m: &mut CoreM<'_>,
+    timeout: &lean_obj::Nat,
+    args: lean_types::init::system::io::SpawnArgs,
+) -> Res<
+    lean_types::lean::meta::tactic::bv_decide::external::TimedOut<
+        lean_types::init::system::io::Output,
+    >,
+> {
+    use lean_obj::Value;
+    use lean_types::init::system::io::{
+        ChildApi, OutputApi, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
+    };
+    use lean_types::lean::meta::tactic::bv_decide::external::{TimedOut, TimedOutApi};
+    let cfg = StdioConfig::mk(Stdio::Piped, Stdio::Piped, Stdio::Null);
+    let args = args.with_to_stdio_config(cfg.clone());
+    let child = lift_io(m, lean_calls::init::system::io::spawn(args))?;
+    // `Task.Priority.dedicated`
+    let dedicated = lean_obj::Nat::small(9);
+    type ReadTask = lean_types::Task<
+        lean_types::init::prelude::Except<
+            lean_types::init::system::io_error::Error,
+            lean_obj::LString,
+        >,
+    >;
+    let stdout: ReadTask = lean_calls::init::system::io::base_io_as_task(
+        read_stdout_pap(child.stdout().clone()).into_obj(),
+        dedicated.clone(),
+    );
+    let stderr: ReadTask = lean_calls::init::system::io::base_io_as_task(
+        read_stderr_pap(child.stderr().clone()).into_obj(),
+        dedicated,
+    );
+    // `go (timeout * 1000) 1 64 child stdout stderr`
+    let mut budget_ms: u64 = timeout
+        .to_u64()
+        .and_then(|t| t.checked_mul(1000))
+        .unwrap_or(u64::MAX);
+    let mut sleep_ms: u64 = 1;
+    let max_sleep_ms: u64 = 64;
+    let of_except = |m: &mut CoreM<'_>,
+                     r: &lean_types::init::prelude::Except<
+        lean_types::init::system::io_error::Error,
+        lean_obj::LString,
+    >| {
+        use lean_types::init::prelude::ExceptView;
+        let r = match r.view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            ExceptView::_Phantom(..) => unreachable!(),
+        };
+        lift_io(m, r)
+    };
+    loop {
+        // `withTimeoutCheck budgetMs cleanup`
+        if budget_ms == 0 {
+            lift_io(m, kill_and_wait(&cfg, &child))?;
+            return Ok(TimedOut::timeout());
+        }
+        // `withInterruptCheck cleanup`
+        let tk = {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            m.ctx().to_cold().cancel_tk_q().get().cloned()
+        };
+        if let Some(tk) = tk
+            && lean_calls::init::system::cancel_token::is_set_export(tk)
+        {
+            lift_io(m, kill_and_wait(&cfg, &child))?;
+            use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
+            let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+                .get()
+                .clone();
+            return Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())));
+        }
+        match lift_io(m, lean_calls::init::system::io::try_wait(&cfg, &child))?.get() {
+            Some(code) => {
+                let out = of_except(m, stdout.get())?;
+                let err = of_except(m, stderr.get())?;
+                let output = lean_types::init::system::io::Output::mk(code.get(), out, err);
+                return Ok(TimedOut::success(output));
+            }
+            None => {
+                let _ = lean_calls::init::system::io::sleep(sleep_ms as u32);
+                let next = if sleep_ms >= max_sleep_ms {
+                    sleep_ms
+                } else {
+                    sleep_ms * 2
+                };
+                budget_ms = budget_ms.saturating_sub(sleep_ms);
+                sleep_ms = next;
+            }
+        }
+    }
+}
+
+/// `runInterruptible timeout args`.
+pub fn entry_run_interruptible(
+    m: &mut CoreM<'_>,
+    timeout: &lean_obj::Nat,
+    args: lean_types::init::system::io::SpawnArgs,
+) -> Res<
+    lean_types::lean::meta::tactic::bv_decide::external::TimedOut<
+        lean_types::init::system::io::Output,
+    >,
+> {
+    run_interruptible(m, timeout, args)
 }
