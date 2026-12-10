@@ -1,11 +1,16 @@
 //! Port of `Lean.Compiler.ExportAttr` (`src/Lean/Compiler/ExportAttr.lean`): `@[export]`
-//! names. The attribute's registration stays Lean's.
+//! names. The attribute's registration (its `initFn`) is Rust too.
 
 use lean_calls::lean::compiler::export_attr::EXPORT_ATTR;
-use lean_obj::{Obj, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::attributes::ParametricAttribute;
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::attributes::{
+    AttributeApplicationTime, AttributeImplCore, ParametricAttribute, ParametricAttributeImpl,
+};
 use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CoreM;
 use lean_types::{Option as LOption, OptionApi};
 
 /// `Lean.isValidCppId` (private): a letter followed by letters, digits and `_` (an empty string
@@ -50,4 +55,69 @@ fn is_main(n: &Name) -> bool {
         }
         _ => false,
     }
+}
+
+slean_core::static_name! {
+    EXPORT = "export";
+    LEAN_EXPORT_ATTR = "Lean.exportAttr";
+}
+
+/// `builtin_initialize exportAttr : ParametricAttribute Name ← registerParametricAttribute {…}`:
+/// its `initFn`, the defaults spelled out (`ref := decl_name%`,
+/// `applicationTime := .afterTypeChecking`, `afterSet := fun _ _ _ => pure ()`,
+/// `preserveOrder := false`, `filterExport := fun env n _ => env.contains (skipRealize := false) n`).
+pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
+    use lean_types::lean::attributes::{
+        AttributeImplCoreApi as _, ParametricAttributeImplApi as _,
+    };
+    let core = AttributeImplCore::mk(
+        LEAN_EXPORT_ATTR.get().clone(),
+        EXPORT.get().clone(),
+        LString::new("name to be used by code generators"),
+        AttributeApplicationTime::AfterTypeChecking,
+    );
+    let r#impl = ParametricAttributeImpl::mk(
+        core,
+        init_fn_get_param().into_obj(),
+        init_fn_after_set().into_obj(),
+        false,
+        init_fn_filter_export(0).into_obj(),
+    );
+    lean_calls::lean::attributes::register_parametric_attribute(r#impl)
+}
+
+/// `initFn`'s `getParam`: the attribute's identifier, a valid C++ name.
+pub fn init_fn_lam_0(m: &mut CoreM<'_>, _decl: &Obj, stx: Obj) -> Result<Obj, Exception> {
+    let export_name =
+        lean_calls::lean::attributes::get_id(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
+    if !is_valid_cpp_name(&export_name) {
+        let msg = slean_core::m!(
+            "Invalid `export` function name: `",
+            export_name,
+            "` is not a valid C++ identifier"
+        );
+        return crate::throw_error(m, msg);
+    }
+    Ok(export_name.into_obj())
+}
+
+/// `initFn`'s `afterSet := fun _ _ _ => pure ()`.
+pub fn init_fn_lam_1(_m: &mut CoreM<'_>, _decl: &Obj, _param: &Obj) -> Result<Obj, Exception> {
+    Ok(Obj::boxed(0))
+}
+
+/// `initFn`'s `filterExport := fun env n _ => env.contains (skipRealize := false) n`, its
+/// `skipRealize` argument passed in.
+pub fn init_fn_lam_2(skip_realize: u8, env: Obj, n: Obj, _param: &Obj) -> u8 {
+    slean_env::environment::contains(
+        LeanEnvironment::from_obj(env),
+        Name::from_obj(n),
+        skip_realize != 0,
+    ) as u8
+}
+
+lean_obj::import! {
+    pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExportAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ExportAttr_1307678936____hygCtx___hyg_2____boxed" / 5;
+    pap fn init_fn_after_set() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExportAttr_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ExportAttr_1307678936____hygCtx___hyg_2____boxed" / 5;
+    pap fn init_fn_filter_export(skip_realize: u8) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExportAttr_0__Lean_initFn___lam__2_00___x40_Lean_Compiler_ExportAttr_1307678936____hygCtx___hyg_2____boxed" / 4;
 }
