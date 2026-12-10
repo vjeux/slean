@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e4de8109455c3a84
+//! ports.txt fingerprint: 5b6cd4c276cf4a5a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1127,10 +1127,6 @@ lean_obj::export! {
         l_Lean_Environment_raiseRecordingConstGen(O, O) -> O; // Lean.Environment.raiseRecordingConstGen def (Object, TObject) : Object
         l_Lean_Environment_realizeConst(O, O, O, O) -> O; // Lean.Environment.realizeConst def (Object, TObject, TObject, Object, Void) : Object
         l_Lean_Environment_realizeConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.realizeConst (boxed)
-        l_Lean_Environment_realizeValue(O, O, O, O, O, O, O, O) -> O; // Lean.Environment.realizeValue def (Erased, Object, Object, TObject, Object, TObject, TObject, Object, Void) : Object
-        l_Lean_Environment_realizeValue___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Environment.realizeValue (boxed)
-        l_Lean_Environment_realizeValue___redArg(O, O, O, O, O, O, O) -> O; // Lean.Environment.realizeValue._redArg def (Object, Object, TObject, Object, TObject, TObject, Object, Void) : Object
-        l_Lean_Environment_realizeValue___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Environment.realizeValue._redArg (boxed)
         l_Lean_Environment_replayConsts(O, O, O, u8) -> O; // Lean.Environment.replayConsts def (Object, Object, Object, UInt8, Void) : Object
         l_Lean_Environment_replayConsts___boxed(O, O, O, O, O) -> O; // Lean.Environment.replayConsts (boxed)
         l_Lean_Environment_setExporting(O, u8) -> O; // Lean.Environment.setExporting def (Object, UInt8) : Object
@@ -1750,6 +1746,11 @@ lean_obj::export! {
     port "Lean.mkEmptyEnvironment" = crate::environment::mk_empty_environment {
         fn l_Lean_mkEmptyEnvironment(x0: u32, x1: void) -> eio lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_mkEmptyEnvironment___boxed;
+    }
+    port "Lean.Environment.realizeValue" = crate::environment::realize_value {
+        fn l_Lean_Environment_realizeValue(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x4: lean_types::lean::environment::LeanEnvironment, x5: lean_types::init::prelude::Name, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Environment_realizeValue___boxed;
+        red_arg l_Lean_Environment_realizeValue___redArg(x1, x2, x3, x4, x5, x6, x7, void) boxed l_Lean_Environment_realizeValue___redArg___boxed;
     }
     port "Lean.instOrdOLeanLevel.ord" = crate::environment::inst_ord_olean_level_ord {
         fn l_Lean_instOrdOLeanLevel_ord(x0: u8 as lean_types::lean::environment::OLeanLevel, x1: u8 as lean_types::lean::environment::OLeanLevel) -> u8 as lean_types::init::data::ord::basic::Ordering;

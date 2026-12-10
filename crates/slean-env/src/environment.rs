@@ -2824,3 +2824,108 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
     // `{ base := .const kenv, importRealizationCtx? := none }`
     Ok(of_kernel_env(kenv))
 }
+
+// ----- `Environment.realizeValue` (Lean source: src/Lean/Environment.lean) -----
+
+/// `Environment.realizeValue env forConst key realize` (its `BEq`, `Hashable` and `TypeName`
+/// instances given): the value realized for `key` once per realization context, its task shared
+/// by every later request; heartbeats are restored after (the realization's count is not
+/// deterministic).
+#[allow(clippy::too_many_arguments)]
+pub fn realize_value(
+    inst_beq: lean_types::init::prelude::BEq<Obj>,
+    inst_hashable: lean_types::init::prelude::Hashable<Obj>,
+    inst_type_name: lean_types::init::dynamic::TypeName<Obj>,
+    env: LeanEnvironment,
+    for_const: Name,
+    key: Obj,
+    realize: Obj,
+) -> Result<Obj, ExtIoError> {
+    use lean_calls::lean::data::persistent_hash_map as phm;
+    use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
+    // `TypeName α` is a structure of one field: the type's name itself
+    let type_name = Name::from_obj(inst_type_name.into_obj());
+    let heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let ctx: RealizationContext = if !is_imported_const(&env, &for_const) {
+        match local_realization_ctxs(&env).get(quick_cmp, &for_const) {
+            Some(c) => c.clone(),
+            None => {
+                return Err(ext_io_user_error(&format!(
+                    "trying to realize `{}` value but `enableRealizationsForConst` must be called \
+                     for `{}` first",
+                    lean_calls::init::data::to_string::name::to_string(type_name, true).as_str(),
+                    lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
+                )));
+            }
+        }
+    } else {
+        match env.import_realization_ctx_q().get() {
+            Some(c) => c.clone(),
+            None => {
+                return Err(ext_io_user_error(
+                    "Environment.realizeConst: `realizedImportedConsts` is empty",
+                ));
+            }
+        }
+    };
+    let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(ctx.realize_map_ref().as_obj());
+    let typed = |m: &Obj| -> Option<PersistentHashMap<Obj, Obj>> {
+        NameMapOf::<Obj>::cast_ref(m)
+            .get(quick_cmp, &type_name)
+            .map(|v| PersistentHashMap::<Obj, Obj>::from_obj(v.clone()))
+    };
+    // First the key, non-atomically: (de)allocating the promise is expensive.
+    let m = lean_calls::init::system::st::r_ref_get_(r);
+    if let Some(m2) = typed(&m) {
+        if let Some(t) =
+            phm::find_q(inst_beq.clone(), inst_hashable.clone(), &m2, key.clone()).get()
+        {
+            let res = lean_obj::LTask::<Obj>::cast_ref(t).get().clone();
+            lean_calls::init::system::io::set_num_heartbeats(heartbeats);
+            return Ok(res);
+        }
+    }
+    drop(m);
+    // Then atomically.
+    let prom: lean_types::init::system::promise::Promise<Obj> =
+        lean_calls::init::system::promise::new();
+    let m = lean_calls::init::system::st::r_ref_take(r);
+    let m2 = typed(&m).unwrap_or_else(|| {
+        // an empty map has one representation whatever its key type
+        PersistentHashMap::<Obj, Obj>::from_obj(PersistentHashMap::<Name, Obj>::empty().into_obj())
+    });
+    let existing = phm::find_q(inst_beq.clone(), inst_hashable.clone(), &m2, key.clone());
+    let res = match existing.get() {
+        Some(t) => {
+            lean_calls::init::system::st::r_ref_put_(r, m);
+            lean_obj::LTask::<Obj>::cast_ref(t).get().clone()
+        }
+        None => {
+            let t = lean_calls::init::system::promise::result_bang(&prom);
+            let m2 = phm::insert(inst_beq, inst_hashable, m2, key, t.into_obj());
+            let m = NameMapOf::<Obj>::from_obj(m)
+                .insert(quick_cmp, type_name, m2.into_obj())
+                .into_obj();
+            lean_calls::init::system::st::r_ref_put_(r, m);
+            // `RealizationContext` is private: its saved environment is one
+            let renv = LeanEnvironment::from_obj(ctx.env().clone().into_obj());
+            // realizations may recursively realize other constants for `forConst`
+            let local =
+                local_realization_ctxs(&renv)
+                    .clone()
+                    .insert(quick_cmp, for_const, ctx.clone());
+            let renv = renv
+                .with_local_realization_ctx_map(local.into_obj())
+                .with_import_realization_ctx_q(env.import_realization_ctx_q().clone());
+            let res = Closure::cast_ref(&realize).apply3(
+                renv.into_obj(),
+                ctx.opts().clone().into_obj(),
+                Obj::boxed(0),
+            );
+            lean_calls::init::system::promise::resolve(res.clone(), &prom);
+            res
+        }
+    };
+    lean_calls::init::system::io::set_num_heartbeats(heartbeats);
+    Ok(res)
+}
