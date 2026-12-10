@@ -1,7 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/SimpUtil.lean`, part one: the legacy
 //! normalizer's simprocs on `Meta.Simp` (`simpEq` with `isBoolEqTarget`, `simpDIte`, `pushNot`,
 //! `simpOr`, `reduceCtorEqCheap`, `unfoldReducibleSimproc`). `registerNormTheorems`,
-//! `getSimprocs`, `getNormTheorems` and `getSimpContext` (the normalizer's set-up) stay Lean's.
+//! `getSimprocs` and `getNormTheorems` (the normalizer's set-up) stay Lean's; `getSimpContext` is
+//! the tactic-meta track's.
 //!
 //! Safe code over the `MetaSimpM` handle and lean-types views; entries from export!.
 
@@ -512,4 +513,61 @@ pub fn get_norm_theorems(
         thms = st::add_decl_to_unfold(m, thms, n.clone())?;
     }
     Ok(thms)
+}
+
+/// `Grind.getSimpContext config` (tactic-meta track): the normalizer's `Simp.Context` — the
+/// normalization theorems, simp's congruence theorems, and arithmetic on, `zeta`/`zetaDelta` from
+/// `config`, `bitVecOfNat`, `catchRuntime`, `warnExponents` and `implicitDefEqProofs` off (the
+/// other fields at their defaults).
+pub fn get_simp_context(
+    m: &mut MetaM<'_>,
+    config: &lean_types::init::grind::config::Config,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Context> {
+    use lean_types::init::grind::config::ConfigApi as _;
+    use lean_types::init::meta_types::{EtaStructMode, SimpConfig, SimpConfigApi as _};
+    let thms = lean_calls::lean::meta::tactic::grind::simp_util::get_norm_theorems(m)?;
+    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
+        m.inner_mut(),
+    )?;
+    let cfg = SimpConfig::mk(
+        lean_obj::Nat::small(100000),
+        lean_obj::Nat::small(2),
+        false, // contextual
+        true,  // memoize
+        false, // singlePass
+        config.zeta(),
+        true, // beta
+        true, // eta
+        EtaStructMode::All,
+        true,  // iota
+        true,  // proj
+        false, // decide
+        true,  // arith
+        false, // autoUnfold
+        true,  // dsimp
+        true,  // failIfUnchanged
+        false, // ground
+        false, // unfoldPartialApp
+        config.zeta_delta(),
+        true,  // index
+        false, // implicitDefEqProofs
+        true,  // zetaUnused
+        false, // catchRuntime
+        true,  // zetaHave
+        true,  // letToHave
+        true,  // congrConsts
+        false, // bitVecOfNat
+        false, // warnExponents
+        false, // suggestions
+        LOption::none(),
+        false, // locals
+        false, // instances
+    );
+    lean_calls::lean::meta::tactic::simp::types::mk_context(
+        m,
+        cfg,
+        lean_obj::LArray::from_vec(vec![thms]),
+        congr,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+    )
 }
