@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dc79bf750e67d2ee
+//! ports.txt fingerprint: 34dd69a903785ce9
 
 lean_obj::export! {
     module lean_elab_deriving_beq = "Lean.Elab.Deriving.BEq";
@@ -1664,10 +1664,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_Tactic_Cleanup, runtime_initialize_Lean_Meta_Native, runtime_initialize_Lean_Elab_Tactic_ElabTerm, runtime_initialize_Lean_Elab_ConfigEval] meta [];
     forward [
-        l_Lean_Elab_Tactic_elabDecideConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabDecideConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabDecideConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabDecideConfig (boxed)
-        l_Lean_Elab_Tactic_elabDecideConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabDecideConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabDecideConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabDecideConfig._redArg (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_instEvalExprDecideConfig];
@@ -1687,6 +1683,11 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.elabNativeDecideCore" = crate::elab::tactic::decide::exports::elab_native_decide_core {
         fn l_Lean_Elab_Tactic_elabNativeDecideCore(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_elabNativeDecideCore___boxed;
+    }
+    port "Lean.Elab.Tactic.elabDecideConfig" = crate::elab::tactic::decide::exports::elab_decide_config {
+        fn l_Lean_Elab_Tactic_elabDecideConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::tactics::DecideConfig, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::tactics::DecideConfig via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_elabDecideConfig___boxed;
+        red_arg l_Lean_Elab_Tactic_elabDecideConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_elabDecideConfig___redArg___boxed;
     }
 }
 
@@ -5643,6 +5644,233 @@ lean_obj::export! {
     port "Lean.Meta.saturate" = crate::meta::tactic::util::exports::saturate {
         fn l_Lean_Meta_saturate(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_saturate___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_deriving_basic_pending;
+    port "Lean.Elab.DerivingClassView.ofSyntax" = crate::elab::deriving::basic::exports::deriving_class_view_of_syntax {
+        fn l_Lean_Elab_DerivingClassView_ofSyntax(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::elab::deriving::basic::DerivingClassView via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_DerivingClassView_ofSyntax___boxed;
+    }
+    port "Lean.Elab.getOptDerivingClasses" = crate::elab::deriving::basic::exports::get_opt_deriving_classes {
+        fn l_Lean_Elab_getOptDerivingClasses(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::elab::deriving::basic::DerivingClassView> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_getOptDerivingClasses___boxed;
+    }
+    port "Lean.Elab.DerivingClassView.getClassName" = crate::elab::deriving::basic::exports::get_class_name {
+        fn l_Lean_Elab_DerivingClassView_getClassName(x0: lean_types::lean::elab::deriving::basic::DerivingClassView, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_DerivingClassView_getClassName___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_simp_pending;
+    port "Lean.Elab.Tactic.elabSimpConfigCore" = crate::elab::tactic::simp::exports::elab_simp_config_core {
+        fn l_Lean_Elab_Tactic_elabSimpConfigCore(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::meta_types::SimpConfig, x2: lean_types::lean::data::options::Options, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::tactic::simp::SimpConfigWithOptions via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_elabSimpConfigCore___boxed;
+        red_arg l_Lean_Elab_Tactic_elabSimpConfigCore___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_elabSimpConfigCore___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.elabSimpConfigCtxCore" = crate::elab::tactic::simp::exports::elab_simp_config_ctx_core {
+        fn l_Lean_Elab_Tactic_elabSimpConfigCtxCore(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::meta_types::ConfigCtx, x2: lean_types::lean::data::options::Options, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::tactic::simp::SimpConfigWithOptions via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_elabSimpConfigCtxCore___boxed;
+        red_arg l_Lean_Elab_Tactic_elabSimpConfigCtxCore___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_elabSimpConfigCtxCore___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDSimpConfigCore" = crate::elab::tactic::simp::exports::elab_d_simp_config_core {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::elab::tactic::simp::DSimpConfigWithOptions, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::tactic::simp::DSimpConfigWithOptions via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_solvebyelim_pending;
+    port "Lean.Elab.Tactic.SolveByElim.parseArgs" = crate::elab::tactic::solve_by_elim::exports::parse_args {
+        fn l_Lean_Elab_Tactic_SolveByElim_parseArgs(x0: lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_types::Prod<lean_types::Boxed<bool>, lean_types::Prod<lean_types::List<lean_types::init::prelude::TSyntax>, lean_types::List<lean_types::init::prelude::TSyntax>>>;
+    }
+    port "Lean.Elab.Tactic.SolveByElim.parseUsing" = crate::elab::tactic::solve_by_elim::exports::parse_using {
+        fn l_Lean_Elab_Tactic_SolveByElim_parseUsing(x0: lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "Lean.Elab.Tactic.SolveByElim.processSyntax" = crate::elab::tactic::solve_by_elim::exports::process_syntax {
+        fn l_Lean_Elab_Tactic_SolveByElim_processSyntax(x0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, x1: bool, x2: bool, x3: lean_types::List<lean_types::init::prelude::TSyntax>, x4: lean_types::List<lean_types::init::prelude::TSyntax>, x5: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x6: lean_types::List<lean_types::lean::expr::MVarId>, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Tactic_SolveByElim_processSyntax___boxed;
+    }
+    port "Lean.Elab.Tactic.SolveByElim.elabConfig" = crate::elab::tactic::solve_by_elim::exports::elab_config {
+        fn l_Lean_Elab_Tactic_SolveByElim_elabConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_SolveByElim_elabConfig___boxed;
+        red_arg l_Lean_Elab_Tactic_SolveByElim_elabConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_SolveByElim_elabConfig___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.SolveByElim.elabApplyRulesConfig" = crate::elab::tactic::solve_by_elim::exports::elab_apply_rules_config {
+        fn l_Lean_Elab_Tactic_SolveByElim_elabApplyRulesConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::meta::tactic::solve_by_elim::ApplyRulesConfig, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::tactic::solve_by_elim::ApplyRulesConfig via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_SolveByElim_elabApplyRulesConfig___boxed;
+        red_arg l_Lean_Elab_Tactic_SolveByElim_elabApplyRulesConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_SolveByElim_elabApplyRulesConfig___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_split_pending;
+    port "_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.mkCasesHint" = crate::elab::tactic::split::exports::mk_cases_hint {
+        fn l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_mkCasesHint(x0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData;
+    }
+    port "_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwCouldNotSplitGoal" = crate::elab::tactic::split::exports::throw_could_not_split_goal {
+        fn l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwCouldNotSplitGoal(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwCouldNotSplitGoal___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwCouldNotSplitHyp" = crate::elab::tactic::split::exports::throw_could_not_split_hyp {
+        fn l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwCouldNotSplitHyp(x0: lean_types::lean::expr::FVarId, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwCouldNotSplitHyp___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwCouldNotSplitWildcard" = crate::elab::tactic::split::exports::throw_could_not_split_wildcard {
+        fn l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwCouldNotSplitWildcard(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::FVarId>, x2: lean_types::lean::expr::MVarId, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwCouldNotSplitWildcard___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwCouldNotSplitWildcard___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwCouldNotSplitWildcard___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwMultipleLocationsAt" = crate::elab::tactic::split::exports::throw_multiple_locations_at {
+        fn l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwMultipleLocationsAt(x0: &lean_types::init::prelude::Syntax, x1: bool, x2: lean_obj::LArray<lean_types::init::prelude::Syntax>, x3: _ O, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwMultipleLocationsAt___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwMultipleLocationsAt___redArg(x0 borrowed, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_Tactic_Split_0__Lean_Elab_Tactic_evalSplit_throwMultipleLocationsAt___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_contradiction_pending;
+    port "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.nestedFalseElim" = crate::meta::tactic::contradiction::exports::nested_false_elim {
+        fn l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_nestedFalseElim(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_nestedFalseElim___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isElimEmptyInductiveCandidate" = crate::meta::tactic::contradiction::exports::is_elim_empty_inductive_candidate {
+        fn l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_isElimEmptyInductiveCandidate(x0: lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_isElimEmptyInductiveCandidate___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.elimEmptyInductive" = crate::meta::tactic::contradiction::exports::elim_empty_inductive {
+        fn l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_elimEmptyInductive(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_elimEmptyInductive___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq" = crate::meta::tactic::contradiction::exports::is_gen_diseq {
+        fn l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_isGenDiseq(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_isGenDiseq___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.mkGenDiseqMask.go" = crate::meta::tactic::contradiction::exports::mk_gen_diseq_mask_go {
+        fn l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_mkGenDiseqMask_go(x0: &lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::Boxed<bool>>) -> lean_obj::LArray<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_mkGenDiseqMask_go___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq" = crate::meta::tactic::contradiction::exports::process_gen_diseq {
+        fn l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_processGenDiseq(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::local_context::LocalDecl, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_processGenDiseq___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_rfl_pending;
+    port "Lean.MVarId.liftReflToEq" = crate::meta::tactic::rfl::exports::lift_refl_to_eq {
+        fn l_Lean_MVarId_liftReflToEq(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_liftReflToEq___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_solvebyelim_pending;
+    port "Lean.Meta.SolveByElim.mkAssumptionSet" = crate::meta::tactic::solve_by_elim::exports::mk_assumption_set {
+        fn l_Lean_Meta_SolveByElim_mkAssumptionSet(x0: bool, x1: bool, x2: lean_types::List<lean_types::init::prelude::TSyntax>, x3: lean_types::List<lean_types::init::prelude::TSyntax>, x4: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_SolveByElim_mkAssumptionSet___boxed;
+    }
+    port "Lean.Meta.SolveByElim.elabContextLemmas" = crate::meta::tactic::solve_by_elim::exports::elab_context_lemmas {
+        fn l_Lean_Meta_SolveByElim_elabContextLemmas(x0: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, x1: lean_types::lean::expr::MVarId, x2: lean_types::List<lean_obj::Obj>, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_SolveByElim_elabContextLemmas___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.solveByElim.run" = crate::meta::tactic::solve_by_elim::exports::solve_by_elim_run {
+        fn l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_solveByElim_run(x0: lean_types::List<lean_obj::Obj>, x1: lean_obj::Obj, x2: lean_types::lean::meta::tactic::solve_by_elim::SolveByElimConfig, x3: lean_types::List<lean_types::lean::expr::MVarId>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_solveByElim_run___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.mkAssumptionSet.elab'" = crate::meta::tactic::solve_by_elim::exports::mk_assumption_set_elab_prime {
+        fn l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_mkAssumptionSet_elab_x27(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_mkAssumptionSet_elab_x27___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_split_pending;
+    port "Lean.Meta.Split.getSimpMatchContext" = crate::meta::tactic::split::exports::get_simp_match_context {
+        fn l_Lean_Meta_Split_getSimpMatchContext(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::simp::types::Context via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Split_getSimpMatchContext___boxed;
+        red_arg l_Lean_Meta_Split_getSimpMatchContext___redArg(x0 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_Meta_Split_getSimpMatchContext___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatch.pre" = crate::meta::tactic::split::exports::simp_match_pre {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatch_pre(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatch_pre___boxed;
+    }
+    port "Lean.Meta.Split.simpMatch" = crate::meta::tactic::split::exports::simp_match {
+        fn l_Lean_Meta_Split_simpMatch(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Split_simpMatch___boxed;
+    }
+    port "Lean.Meta.Split.simpMatchTarget" = crate::meta::tactic::split::exports::simp_match_target {
+        fn l_Lean_Meta_Split_simpMatchTarget(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Split_simpMatchTarget___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchCore.pre" = crate::meta::tactic::split::exports::simp_match_core_pre {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchCore_pre(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchCore_pre___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchCore" = crate::meta::tactic::split::exports::simp_match_core {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchCore(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchCore___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchTargetCore" = crate::meta::tactic::split::exports::simp_match_target_core {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchTargetCore(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_simpMatchTargetCore___boxed;
+    }
+    port "Lean.Meta.Split.isDiscrGenException" = crate::meta::tactic::split::exports::is_discr_gen_exception {
+        fn l_Lean_Meta_Split_isDiscrGenException(x0: &lean_types::lean::exception::Exception) -> bool;
+        boxed l_Lean_Meta_Split_isDiscrGenException___boxed;
+    }
+    port "Lean.Meta.Split.mkDiscrGenErrorMsg" = crate::meta::tactic::split::exports::mk_discr_gen_error_msg {
+        fn l_Lean_Meta_Split_mkDiscrGenErrorMsg(x0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.Meta.Split.throwDiscrGenError" = crate::meta::tactic::split::exports::throw_discr_gen_error {
+        fn l_Lean_Meta_Split_throwDiscrGenError(x0: _ O, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Split_throwDiscrGenError___boxed;
+        red_arg l_Lean_Meta_Split_throwDiscrGenError___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_Split_throwDiscrGenError___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.withEqs" = crate::meta::tactic::split::exports::with_eqs {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_withEqs(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_withEqs___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_withEqs___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_withEqs___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchPropDiscrs" = crate::meta::tactic::split::exports::generalize_match_prop_discrs {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchPropDiscrs(x0: lean_types::lean::expr::MVarId, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchPropDiscrs___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs" = crate::meta::tactic::split::exports::generalize_match_discrs {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchDiscrs(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_generalizeMatchDiscrs___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.substDiscrEqs" = crate::meta::tactic::split::exports::subst_discr_eqs {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_substDiscrEqs(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, x2: lean_obj::LArray<lean_types::lean::expr::FVarId>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_substDiscrEqs___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_splitif_pending;
+    port "Lean.Meta.SplitIf.getSimpContext" = crate::meta::tactic::split_if::exports::get_simp_context {
+        fn l_Lean_Meta_SplitIf_getSimpContext(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::simp::types::Context via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_SplitIf_getSimpContext___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.discharge?" = crate::meta::tactic::split_if::exports::discharge_q {
+        fn l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_discharge_x3f(x0: &lean_obj::Nat, x1: bool, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaSimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_discharge_x3f___boxed;
+    }
+    port "Lean.Meta.SplitIf.mkDischarge?" = crate::meta::tactic::split_if::exports::mk_discharge_q {
+        fn l_Lean_Meta_SplitIf_mkDischarge_x3f(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_SplitIf_mkDischarge_x3f___boxed;
+        red_arg l_Lean_Meta_SplitIf_mkDischarge_x3f___redArg(x0, x1 borrowed, void) boxed l_Lean_Meta_SplitIf_mkDischarge_x3f___redArg___boxed;
+    }
+    port "Lean.Meta.SplitKind.considerIte" = crate::meta::tactic::split_if::exports::split_kind_consider_ite {
+        fn l_Lean_Meta_SplitKind_considerIte(x0: u8 as lean_types::lean::meta::tactic::split_if::SplitKind) -> bool;
+        boxed l_Lean_Meta_SplitKind_considerIte___boxed;
+    }
+    port "Lean.Meta.SplitKind.considerMatch" = crate::meta::tactic::split_if::exports::split_kind_consider_match {
+        fn l_Lean_Meta_SplitKind_considerMatch(x0: u8 as lean_types::lean::meta::tactic::split_if::SplitKind) -> bool;
+        boxed l_Lean_Meta_SplitKind_considerMatch___boxed;
     }
 }
 
