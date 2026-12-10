@@ -164,7 +164,7 @@ pub fn check_seq_at(
         let cfg = ctx.config().clone().with_trace(false);
         let ctx = ctx.with_config(cfg);
         let mut m2 = m.map_inner(|gctx| gctx.rebind(&ctx));
-        match lean_calls::lean::meta::tactic::grind::types::eval_tactic(&mut m2, goal, tac) {
+        match eval_tactic(&mut m2, goal, tac) {
             Ok(subgoals) => Ok(subgoals.is_nil()),
             Err(ex) => {
                 if lean_calls::lean::exception::is_interrupt(&ex)
@@ -875,4 +875,14 @@ pub fn entry_loop_ref(
     kp: Obj,
 ) -> Res<ActionResult> {
     action_loop_ref(m, n.clone(), x, goal, kp)
+}
+
+/// `evalTactic goal stx` (`Types.lean`): the `evalTactic` method on the goal.
+pub fn eval_tactic(m: &mut GrindM<'_>, goal: Goal, stx: TSyntax) -> Res<List<Goal>> {
+    use lean_types::lean::meta::tactic::grind::types::MethodsApi;
+    let f = m.ctx().eval_tactic().clone();
+    let r = Closure::cast_ref(&f)
+        .call(m, vec![goal.into_obj(), stx.into_obj()])
+        .map_err(Exception::from_obj)?;
+    Ok(List::from_obj(r))
 }

@@ -86,3 +86,4 @@ _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.SolverExtension.modifySt
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.SolverExtension.getStateCoreImpl = solver_ext::entry_solver_extension_get_state_core
 Lean.Meta.Grind.simpForall = forall_prop::simp_forall
 Lean.Meta.Grind.simpExists = forall_prop::simp_exists
+Lean.Meta.Grind.evalTactic = action::eval_tactic
