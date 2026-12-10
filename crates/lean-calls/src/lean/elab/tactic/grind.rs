@@ -4,6 +4,7 @@ pub mod annotated;
 pub mod basic;
 pub mod builtin_tactic;
 pub mod config;
+pub mod d_simp;
 pub mod d_simproc_dsl;
 pub mod filter;
 pub mod lint;
