@@ -109,7 +109,7 @@ fn int_e(k: &Int) -> Expr {
 }
 
 /// `toExpr (k : Nat)`.
-fn nat_e(k: &Nat) -> Expr {
+pub(crate) fn nat_e(k: &Nat) -> Expr {
     slean_sym::arith::to_expr::nat_to_expr(k)
 }
 
@@ -1367,7 +1367,7 @@ fn cnst0(n: &Name) -> Expr {
 
 /// `mkLetOfMap m e varPrefix varType toExpr` (Grind/ProofUtil.lean): the map's declarations
 /// abstracted out of `e` and bound by `let`s, in the map's order.
-fn mk_let_of_map(
+pub(crate) fn mk_let_of_map(
     map: &lean_obj::Obj,
     e: Expr,
     var_prefix: &Name,
@@ -1394,7 +1394,7 @@ fn mk_let_of_map(
 }
 
 /// `collectMapVars m collectVars s`: the variables a map's keys mention.
-fn collect_map_vars(
+pub(crate) fn collect_map_vars(
     map: &lean_obj::Obj,
     s: FoundVars,
     collect: impl Fn(&lean_obj::Obj, FoundVars) -> FoundVars,
@@ -1403,7 +1403,7 @@ fn collect_map_vars(
 }
 
 /// `vars'.map fun x => vars[x]!`.
-fn vars_at(
+pub(crate) fn vars_at(
     all: &lean_types::lean::data::persistent_array::PersistentArray<Expr>,
     xs: &lean_obj::LArray<Nat>,
 ) -> Res<lean_obj::LArray<Expr>> {
