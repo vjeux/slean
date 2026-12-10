@@ -146,8 +146,13 @@ fn apply(dir: &Path, base: &str, entries: &[Entry]) -> Result<Applied, String> {
     let mut head = base.to_string();
     let mut applied = vec![];
     let mut rejected = vec![];
+    // A check leaves regenerated files behind when it fails (21:45: every later checkout failed
+    // on them): the worktree is the merger's, so it starts clean.
+    let _ = git(dir, &["rebase", "--abort"]);
+    git_out(dir, &["reset", "-q", "--hard"])?;
+    git_out(dir, &["clean", "-fdq"])?;
     for e in entries {
-        git_out(dir, &["checkout", "-q", "--detach", &e.commit])?;
+        git_out(dir, &["checkout", "-q", "-f", "--detach", &e.commit])?;
         match rebase_with(dir, &["rebase", &head]) {
             Ok(()) => {
                 head = git_out(dir, &["rev-parse", "HEAD"])?.trim().to_string();
