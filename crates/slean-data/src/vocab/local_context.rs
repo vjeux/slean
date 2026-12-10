@@ -603,3 +603,146 @@ pub fn get_at_q(l: &LocalContext, i: &Nat) -> LOption<LocalDecl> {
 pub fn lctx_size(l: &LocalContext) -> Nat {
     nat(decl_list(l).len() as u64)
 }
+
+// ----- leftovers the all-Rust work set reaches (runtime, assigned by olean/db) -----
+
+/// `LocalContext.modifyLocalDecl l fvarId f`: the declaration replaced by `f decl` (in the map
+/// under its new id and in the array at its new index), or `l` when `fvarId` is unknown.
+pub fn modify_local_decl(l: LocalContext, fvar_id: &FVarId, f: &Obj) -> LocalContext {
+    let Some(decl) = map(&l).find(fvar_id).cloned() else {
+        return l;
+    };
+    let decl = LocalDecl::from_obj(
+        lean_obj::closure::Closure::from_obj(f.clone()).apply1(decl.into_obj()),
+    );
+    replace(l, decl)
+}
+
+/// `isSubPrefixOfAux a₁ a₂ exceptFVars i j`: whether the declarations of `a₁` from `i` (but those
+/// of `exceptFVars`) appear in order in `a₂` from `j`.
+pub fn is_sub_prefix_of_aux(
+    a1: &Decls,
+    a2: &Decls,
+    except: &lean_obj::LArray<Expr>,
+    i: u64,
+    j: u64,
+) -> bool {
+    let (n1, n2) = (size(a1), size(a2));
+    let (mut i, mut j) = (i, j);
+    loop {
+        if i >= n1 {
+            return true;
+        }
+        let Some(d1) = at(a1, i).get().cloned() else {
+            i += 1;
+            continue;
+        };
+        let f1 = fvar_id(&d1);
+        if except
+            .iter()
+            .any(|x| lean_calls::lean::expr::fvar_id_bang(x) == f1)
+        {
+            i += 1;
+            continue;
+        }
+        if j >= n2 {
+            return false;
+        }
+        match at(a2, j).get().cloned() {
+            None => j += 1,
+            Some(d2) => {
+                if fvar_id(&d2) == f1 {
+                    i += 1;
+                }
+                j += 1;
+            }
+        }
+    }
+}
+
+/// `LocalContext.isSubPrefixOf l₁ l₂ exceptFVars`.
+pub fn is_sub_prefix_of(
+    l1: &LocalContext,
+    l2: &LocalContext,
+    except: &lean_obj::LArray<Expr>,
+) -> bool {
+    is_sub_prefix_of_aux(decls(l1), decls(l2), except, 0, 0)
+}
+
+/// `LocalDecl.replaceFVarId fvarId e d`: `fvarId` replaced by `e` in the type and value, unless
+/// `d` declares `fvarId`.
+pub fn local_decl_replace_fvar_id(f: &FVarId, e: &Expr, d: LocalDecl) -> LocalDecl {
+    if fvar_id(&d) == *f {
+        return d;
+    }
+    let ty = lean_calls::lean::expr::replace_f_var_id(&ty(&d), f.clone(), e);
+    let d2 = set_type(d, ty);
+    match value_q(&d2, true).get().cloned() {
+        Some(v) => {
+            let v = lean_calls::lean::expr::replace_f_var_id(&v, f.clone(), e);
+            set_value(d2, v)
+        }
+        None => d2,
+    }
+}
+
+/// `getUnusedName lctx suggestion`: the suggestion without macro scopes, indexed (`_1`, `_2`, …)
+/// past the names the context uses.
+pub fn get_unused_name(l: &LocalContext, suggestion: &Name) -> Name {
+    let suggestion = lean_calls::init::prelude::erase_macro_scopes(suggestion);
+    if !uses_user_name(l, &suggestion) {
+        return suggestion;
+    }
+    let mut i = 1u64;
+    loop {
+        let curr =
+            lean_calls::init::meta::defs::append_index_after(suggestion.clone(), Nat::from_u64(i));
+        if !uses_user_name(l, &curr) {
+            return curr;
+        }
+        i += 1;
+    }
+}
+
+/// Port entries of the leftovers.
+pub mod odb_entries {
+    use super::*;
+
+    /// `Lean.LocalContext.modifyLocalDecl`.
+    pub fn modify_local_decl(l: LocalContext, fvar_id: FVarId, f: Obj) -> LocalContext {
+        super::modify_local_decl(l, &fvar_id, &f)
+    }
+    /// `Lean.LocalContext.isSubPrefixOfAux`.
+    pub fn is_sub_prefix_of_aux(
+        a1: &Obj,
+        a2: &Obj,
+        except: &lean_obj::LArray<Expr>,
+        i: Nat,
+        j: Nat,
+    ) -> bool {
+        let (a1, a2) = (Decls::from_obj(a1.clone()), Decls::from_obj(a2.clone()));
+        super::is_sub_prefix_of_aux(
+            &a1,
+            &a2,
+            except,
+            i.to_u64().unwrap_or(u64::MAX),
+            j.to_u64().unwrap_or(u64::MAX),
+        )
+    }
+    /// `Lean.LocalContext.isSubPrefixOf`.
+    pub fn is_sub_prefix_of(
+        l1: &LocalContext,
+        l2: &LocalContext,
+        except: &lean_obj::LArray<Expr>,
+    ) -> bool {
+        super::is_sub_prefix_of(l1, l2, except)
+    }
+    /// `Lean.LocalDecl.replaceFVarId`.
+    pub fn local_decl_replace_fvar_id(f: FVarId, e: &Expr, d: LocalDecl) -> LocalDecl {
+        super::local_decl_replace_fvar_id(&f, e, d)
+    }
+    /// `Lean.LocalContext.getUnusedName`.
+    pub fn get_unused_name(l: &LocalContext, suggestion: &Name) -> Name {
+        super::get_unused_name(l, suggestion)
+    }
+}

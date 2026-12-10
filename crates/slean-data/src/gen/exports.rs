@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3ba8b3fa153eb2a7
+//! ports.txt fingerprint: d8e6927c5031f1ea
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -10100,6 +10100,29 @@ lean_obj::export! {
     }
     port "Lean.MVarIdSet.insert" = crate::vocab::expr_odb::entries::mvar_id_set_insert {
         fn l_Lean_MVarIdSet_insert(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>, x1: lean_types::lean::expr::MVarId) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_localcontext_pending;
+    port "Lean.LocalContext.modifyLocalDecl" = crate::vocab::local_context::odb_entries::modify_local_decl {
+        fn l_Lean_LocalContext_modifyLocalDecl(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::expr::FVarId, x2: lean_obj::Obj) -> lean_types::lean::local_context::LocalContext;
+    }
+    port "Lean.LocalContext.isSubPrefixOfAux" = crate::vocab::local_context::odb_entries::is_sub_prefix_of_aux {
+        fn l_Lean_LocalContext_isSubPrefixOfAux(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::Nat, x4: lean_obj::Nat) -> bool;
+        boxed l_Lean_LocalContext_isSubPrefixOfAux___boxed;
+    }
+    port "Lean.LocalContext.isSubPrefixOf" = crate::vocab::local_context::odb_entries::is_sub_prefix_of {
+        fn l_Lean_LocalContext_isSubPrefixOf(x0: &lean_types::lean::local_context::LocalContext, x1: &lean_types::lean::local_context::LocalContext, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> bool;
+        boxed l_Lean_LocalContext_isSubPrefixOf___boxed;
+    }
+    port "Lean.LocalDecl.replaceFVarId" = crate::vocab::local_context::odb_entries::local_decl_replace_fvar_id {
+        fn l_Lean_LocalDecl_replaceFVarId(x0: lean_types::lean::expr::FVarId, x1: &lean_types::lean::expr::Expr, x2: lean_types::lean::local_context::LocalDecl) -> lean_types::lean::local_context::LocalDecl;
+        boxed l_Lean_LocalDecl_replaceFVarId___boxed;
+    }
+    port "Lean.LocalContext.getUnusedName" = crate::vocab::local_context::odb_entries::get_unused_name {
+        fn l_Lean_LocalContext_getUnusedName(x0: &lean_types::lean::local_context::LocalContext, x1: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l_Lean_LocalContext_getUnusedName___boxed;
     }
 }
 
