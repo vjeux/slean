@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 13d1f51e11f035d1
+//! ports.txt fingerprint: 2cdc4e4ccceb48d5
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -254,10 +254,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM(O) -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM def (Erased) : Object
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM___redArg() -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg def (Void) : Object
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg (boxed)
-        l_Lean_PrettyPrinter_delab(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.delab def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_delabLevel(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.delabLevel def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_delabLevel___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.delabLevel (boxed)
-        l_Lean_PrettyPrinter_delab___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.delab (boxed)
     ];
     aliases [l_Lean_PrettyPrinter_Delaborator_attrApp__delab__];
     globals [l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute, l_Lean_PrettyPrinter_Delaborator_delabAttribute, l_Lean_PrettyPrinter_Delaborator_delabFailureId, l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM];
@@ -422,6 +418,14 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._lam_2" = crate::delab_consts::lam_entries::hole_iter_modify_get {
         fn l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__2___boxed;
+    }
+    port "Lean.PrettyPrinter.delabLevel" = crate::delab_basic::pp_delab_level {
+        fn l_Lean_PrettyPrinter_delabLevel(x0: lean_types::lean::level::Level, x1: &lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_delabLevel___boxed;
+    }
+    port "Lean.PrettyPrinter.delab" = crate::delab_basic::entries7::delab_at_meta {
+        fn l_Lean_PrettyPrinter_delab(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_delab___boxed;
     }
 }
 
@@ -2173,18 +2177,6 @@ lean_obj::export! {
     pending lean_parsercompiler_attribute_pending;
     port "Lean.ParserCompiler.CombinatorAttribute.setDeclFor" = crate::parser_compiler::combinator_attribute_set_decl_for {
         fn l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor(x0: lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name, x3: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
-    }
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_delaborator_basic_pending;
-    port "Lean.PrettyPrinter.delabLevel" = crate::delab_basic::pp_delab_level {
-        fn l_Lean_PrettyPrinter_delabLevel(x0: lean_types::lean::level::Level, x1: &lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_PrettyPrinter_delabLevel___boxed;
-    }
-    port "Lean.PrettyPrinter.delab" = crate::delab_basic::entries7::delab_at_meta {
-        fn l_Lean_PrettyPrinter_delab(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_PrettyPrinter_delab___boxed;
     }
 }
 

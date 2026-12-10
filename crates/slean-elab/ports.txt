@@ -1352,3 +1352,6 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instToMessageDataExpan
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instToMessageDataExpandedField = struct_inst::message_data_instances::inst_to_message_data_expanded_field
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instMonadBacktrackSavedStateStructInstM._lam_0 = struct_inst::inst_monad_backtrack_saved_state_struct_inst_m_lam_0 (via _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM)
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instMonadBacktrackSavedStateStructInstM = struct_inst::inst_monad_backtrack_saved_state_struct_inst_m
+Lean.Elab.ConfigEval.runConfigElab = config_eval::basic::run_config_elab
+Lean.Elab.ConfigEval.EvalExpr.instOption = config_eval::instances::inst_option
+Lean.Elab.ConfigEval.EvalExpr.instList = config_eval::instances::inst_list
