@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Util.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0), part one: the goal transformations grind's preprocessing applies,
-//! and the `MatchCond`/`ite`/binary-operator recognizers. `instantiateGoalMVars`,
-//! `abstractMVars`, `eraseIrrelevantMData`, `replacePreMatchCond`, `addPreMatchCondSimproc` and
-//! the `reducePreMatchCond` simproc stay Lean's.
+//! the `MatchCond`/`ite`/binary-operator recognizers, `eraseIrrelevantMData`,
+//! `replacePreMatchCond` and the `reducePreMatchCond` dsimproc. `instantiateGoalMVars`,
+//! `abstractMVars` and `addPreMatchCondSimproc` stay Lean's.
 //!
 //! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
 //! lean-calls; entries from export!.
