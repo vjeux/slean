@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 95633d986bea72b5
+//! ports.txt fingerprint: 6064e7da609c3417
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -1512,8 +1512,6 @@ lean_obj::export! {
         l_Lean_Parser_TokenMap_instInhabited(O) -> O; // Lean.Parser.TokenMap.instInhabited def (Erased) : TObject
         l_Lean_Parser_TokenMap_instInhabited___redArg() -> O; // Lean.Parser.TokenMap.instInhabited._redArg def (Void) : TObject
         l_Lean_Parser_TokenMap_instInhabited___redArg___boxed(O) -> O; // Lean.Parser.TokenMap.instInhabited._redArg (boxed)
-        l_Lean_Parser_instBEqLeadingIdentBehavior_beq(u8, u8) -> u8; // Lean.Parser.instBEqLeadingIdentBehavior.beq def (UInt8, UInt8) : UInt8
-        l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed(O, O) -> O; // Lean.Parser.instBEqLeadingIdentBehavior.beq (boxed)
         l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq(u8, u8) -> u8; // Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq def (UInt8, UInt8) : UInt8
         l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq___boxed(O, O) -> O; // Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq (boxed)
         l_Lean_Parser_instBEqRecoveryContext_beq(O, O) -> u8; // Lean.Parser.instBEqRecoveryContext.beq def (@& Object, @& Object) : UInt8
@@ -2189,6 +2187,10 @@ lean_obj::export! {
         fn l_Lean_Parser_errorFn(x0: lean_obj::LString, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l_Lean_Parser_errorFn___boxed;
         red_arg l_Lean_Parser_errorFn___redArg(x0, x2);
+    }
+    port "Lean.Parser.instBEqLeadingIdentBehavior.beq" = crate::safe::term_preds::entries::leading_ident_behavior_beq {
+        fn l_Lean_Parser_instBEqLeadingIdentBehavior_beq(x0: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x1: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> bool;
+        boxed l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed;
     }
 }
 
@@ -2928,21 +2930,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_parser_basic_pending;
-    port "Lean.Parser.instBEqLeadingIdentBehavior.beq" = crate::safe::term_preds::entries::leading_ident_behavior_beq {
-        fn l_Lean_Parser_instBEqLeadingIdentBehavior_beq(x0: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x1: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> bool;
-        boxed l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_do_pending;
-    port "Lean.Parser.Term.getDoElems" = crate::safe::term_preds::entries::get_do_elems {
-        fn l_Lean_Parser_Term_getDoElems(x0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
-    }
-}
-
-lean_obj::export! {
     pending lean_parser_extension_pending;
     port "_private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory" = crate::safe::extension::builtin_entries::add_builtin_parser_category {
         fn l___private_Lean_Parser_Extension_0__Lean_Parser_addBuiltinParserCategory(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x3: void) -> eio ();
@@ -2971,24 +2958,6 @@ lean_obj::export! {
     port "Lean.Parser.runParserAttributeHooks" = crate::safe::extension::builtin_entries::run_parser_attribute_hooks {
         fn l_Lean_Parser_runParserAttributeHooks(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Parser_runParserAttributeHooks___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_term_pending;
-    port "Lean.Parser.Command.docCommentCloseFn" = crate::safe::term_comments::entries::doc_comment_close_fn {
-        fn l_Lean_Parser_Command_docCommentCloseFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "Lean.Parser.Command.commentBodyFn" = crate::safe::term_comments::entries::comment_body_fn {
-        fn l_Lean_Parser_Command_commentBodyFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "Lean.Parser.Term.isIdent" = crate::safe::term_preds::entries::is_ident {
-        fn l_Lean_Parser_Term_isIdent(x0: &lean_types::init::prelude::Syntax) -> bool;
-        boxed l_Lean_Parser_Term_isIdent___boxed;
-    }
-    port "Lean.Parser.Term.isIdentOrDotIdentOrProj" = crate::safe::term_preds::entries::is_ident_or_dot_ident_or_proj {
-        fn l_Lean_Parser_Term_isIdentOrDotIdentOrProj(x0: lean_types::init::prelude::Syntax) -> bool;
-        boxed l_Lean_Parser_Term_isIdentOrDotIdentOrProj___boxed;
     }
 }
 

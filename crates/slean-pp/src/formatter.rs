@@ -1285,7 +1285,8 @@ pub fn pp_hard_line_unless_ungrouped_formatter(m: &mut FormatterM<'_>) -> FResul
     if m.with_state(|st| st.is_ungrouped()) {
         push_line(m)
     } else {
-        crate::gen_pp::extra::lean_pp_line_formatter(m)?;
+        // `ppLine.formatter`, through its symbol (generated with the parser modules' formatters)
+        lean_calls::lean::parser::extra::pp_line_formatter(m)?;
         unit()
     }
 }

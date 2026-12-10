@@ -81,7 +81,6 @@ pub mod entries {
     pub fn get_do_elems(
         do_seq: lean_types::init::prelude::TSyntax,
     ) -> LArray<lean_types::init::prelude::TSyntax> {
-        use lean_obj::Value;
         // `TSyntax k` is its `raw` syntax at runtime (a single-field structure).
         let elems = super::get_do_elems(&Syntax::from_obj(do_seq.into_obj()));
         LArray::from_vec(

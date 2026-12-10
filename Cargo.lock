@@ -1190,6 +1190,8 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-leanobj",
+ "slean-parser",
+ "slean-pp",
  "slean-rt",
 ]
 
