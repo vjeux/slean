@@ -971,3 +971,4 @@ Lean.Meta.mkHasTypeButIsExpectedMsg = check::exports::mk_has_type_but_is_expecte
 Lean.Meta.DiscrTree.Key.format = discr_tree::basic::exports::key_format
 Lean.Meta.mkDiagSynthPendingFailure = diagnostics::exports::mk_diag_synth_pending_failure
 # pending (batch off until the landing gate): Lean.Meta.DiscrTree.instInhabited = discr_tree::basic::exports::inst_inhabited
+# pending (batch off until the landing gate): Lean.Meta.mkCongrSimpCore? = congr_theorems::exports::mk_congr_simp_core_q

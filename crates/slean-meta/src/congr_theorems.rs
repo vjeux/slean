@@ -1,7 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/CongrTheorems.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `simp`'s congruence argument kinds (`getCongrSimpKinds`,
 //! `getCongrSimpKindsForArgZero`) and the heterogeneous congruence theorems (`mkHCongrWithArity`,
-//! `mkHCongr`). `mkCongrSimpCore?`/`mkCongrSimp?` (casts through `substCore`) stay compiled.
+//! `mkHCongr`) and the simp congruence theorems (`mkCongrSimpCore?`, its casts through
+//! `substCore`, `mkCongrSimp?`).
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
@@ -395,6 +396,364 @@ pub fn is_hcongr_reserved_name_suffix(s: &str) -> bool {
     }
 }
 
+slean_core::static_name! {
+    N_SUBSINGLETON_ELIM_CONGR = "Subsingleton.elim";
+    N_H_CONGR = "h";
+}
+
+/// `EqInfo` (private): how an argument's type is cast in `mkCongrSimpCore?`.
+#[derive(Clone)]
+enum EqInfo {
+    /// `hyp fvarId`: the equation `fvarId` casts.
+    Hyp(FVarId),
+    /// `decSubsingleton lhs rhs`: two `Decidable` instances made equal by `Subsingleton.elim`.
+    DecSubsingleton(FVarId, FVarId),
+}
+
+/// `getFVarId s fvarId`: the variable `s` maps `fvarId` to, else `fvarId`.
+fn subst_fvar_id(
+    s: &lean_types::lean::meta::tactic::f_var_subst::FVarSubst,
+    fvar_id: &FVarId,
+) -> FVarId {
+    match lc::meta::tactic::f_var_subst::find_q(s, fvar_id).get() {
+        Some(h) => lc::expr::fvar_id_bang(h),
+        None => fvar_id.clone(),
+    }
+}
+
+/// `mkCast fvarId type deps eqs`: `fvarId` cast to `type` by substituting the equations among
+/// `eqs` that `deps` selects (a `Decidable` pair through an asserted `Subsingleton.elim`), in a
+/// fresh metavariable.
+fn mk_cast(
+    m: &mut MetaM<'_>,
+    fvar_id: &FVarId,
+    ty: Expr,
+    deps: &LArray<Nat>,
+    eqs: &[Option<EqInfo>],
+) -> MetaResult<Expr> {
+    use lean_types::lean::metavar_context::MetavarKind;
+    let eqs: Vec<EqInfo> = deps
+        .iter()
+        .filter_map(|idx| eqs[idx.to_small().unwrap_or(usize::MAX)].clone())
+        .collect();
+    if eqs.is_empty() {
+        return Ok(Expr::fvar(fvar_id.clone()));
+    }
+    let mvar =
+        crate::imports::mk_fresh_expr_mvar(m, Some(ty), MetavarKind::Natural, Name::anonymous())?;
+    let mut mvar_id = lc::expr::mvar_id_bang(&mvar);
+    let mut s =
+        <lean_types::lean::meta::tactic::f_var_subst::FVarSubst as lean_obj::Value>::from_obj(
+            lean_obj::Obj::boxed(0),
+        );
+    for eq in eqs {
+        match eq {
+            EqInfo::Hyp(h) => {
+                let h = subst_fvar_id(&s, &h);
+                let r = lc::meta::tactic::subst::subst_core(m, mvar_id, h, true, s, true, false)?;
+                s = r.fst().clone();
+                mvar_id = r.snd().clone();
+            }
+            EqInfo::DecSubsingleton(l, r) => {
+                let lhs = Expr::fvar(subst_fvar_id(&s, &l));
+                let rhs = Expr::fvar(subst_fvar_id(&s, &r));
+                let eq = m.with_mvar_context(&mvar_id.clone(), |m| {
+                    crate::app_builder::mk_eq(m, lhs.clone(), rhs.clone())
+                })?;
+                let h = m.with_mvar_context(&mvar_id.clone(), |m| {
+                    crate::app_builder::mk_app_m(m, N_SUBSINGLETON_ELIM_CONGR.get(), &[lhs, rhs])
+                })?;
+                mvar_id =
+                    lc::meta::tactic::assert::assert(m, mvar_id, N_H_CONGR.get().clone(), eq, h)?;
+                let p = lc::meta::tactic::intro::intro1(m, mvar_id)?;
+                let (fv, mv) = (p.fst().clone(), p.snd().clone());
+                let r = lc::meta::tactic::subst::subst_core(m, mv, fv, true, s, true, false)?;
+                s = r.fst().clone();
+                mvar_id = r.snd().clone();
+            }
+        }
+    }
+    let f = subst_fvar_id(&s, fvar_id);
+    crate::imports::mvar_id_assign(m, mvar_id, Expr::fvar(f))?;
+    Ok(m.instantiate_mvars(mvar))
+}
+
+/// `withNext type k`: the first binder of `type` (annotations cleaned up) and the rest.
+fn with_next<T>(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    k: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> MetaResult<T>,
+) -> MetaResult<T> {
+    m.forall_telescope_reducing_aux(ty.clone(), Some(1), true, false, |m, xs, ty| {
+        k(m, xs[0].clone(), ty)
+    })
+}
+
+/// `mkLambdaFVars xs e` with its default flags.
+fn lambda_fvars(m: &mut MetaM<'_>, xs: Vec<Expr>, e: Expr) -> MetaResult<Expr> {
+    crate::imports::mk_lambda_fvars(
+        m,
+        &LArray::from_vec(xs),
+        e,
+        false,
+        true,
+        false,
+        true,
+        lean_types::lean::expr::BinderInfo::Implicit,
+    )
+}
+
+/// `mkCongrSimpCore?.mkProof.go i type`: the proof of the congruence theorem `type` from the
+/// `i`-th argument on: `Eq.rec` over each equation, `Eq.ndrec` over `Subsingleton.elim` for each
+/// instance pair, `Eq.refl` at the end.
+fn mk_congr_simp_proof_go(
+    m: &mut MetaM<'_>,
+    i: usize,
+    ty: Expr,
+    kinds: &[CongrArgKind],
+) -> MetaResult<Expr> {
+    const DECL: &str = "Lean.Meta.mkCongrSimpCore?.mkProof.go";
+    if i == kinds.len() {
+        let Some(lhs) = lc::util::recognizers::eq_q(&ty)
+            .get()
+            .map(|t| t.snd().fst().clone())
+        else {
+            return congr_unreachable(DECL, 355, 43);
+        };
+        return crate::app_builder::mk_eq_refl(m, lhs);
+    }
+    with_next(m, &ty, |m, lhs, ty| match kinds[i] {
+        CongrArgKind::Heq | CongrArgKind::FixedNoParam => congr_unreachable(DECL, 360, 34),
+        CongrArgKind::Fixed | CongrArgKind::Cast => {
+            let p = mk_congr_simp_proof_go(m, i + 1, ty, kinds)?;
+            lambda_fvars(m, vec![lhs], p)
+        }
+        CongrArgKind::Eq => {
+            let refl = crate::app_builder::mk_eq_refl(m, lhs.clone())?;
+            let type_sub = lc::expr::instantiate(
+                &binding_body(&binding_body(&ty)),
+                &LArray::from_vec(vec![refl, lhs.clone()]),
+            );
+            with_next(m, &ty, |m, rhs, ty| {
+                with_next(m, &ty, |m, heq, ty| {
+                    let motive = lambda_fvars(m, vec![rhs.clone(), heq.clone()], ty)?;
+                    let proof_sub = mk_congr_simp_proof_go(m, i + 1, type_sub, kinds)?;
+                    let r = crate::app_builder::mk_eq_rec(m, motive, proof_sub, heq.clone())?;
+                    lambda_fvars(m, vec![lhs, rhs, heq], r)
+                })
+            })
+        }
+        CongrArgKind::SubsingletonInst => {
+            let type_sub =
+                lc::expr::instantiate(&binding_body(&ty), &LArray::from_vec(vec![lhs.clone()]));
+            with_next(m, &ty, |m, rhs, ty| {
+                let motive = lambda_fvars(m, vec![rhs.clone()], ty)?;
+                let proof_sub = mk_congr_simp_proof_go(m, i + 1, type_sub, kinds)?;
+                let heq = crate::app_builder::mk_app_m(
+                    m,
+                    N_SUBSINGLETON_ELIM_CONGR.get(),
+                    &[lhs.clone(), rhs.clone()],
+                )?;
+                let r = crate::app_builder::mk_eq_nd_rec(m, motive, proof_sub, heq)?;
+                lambda_fvars(m, vec![lhs, rhs], r)
+            })
+        }
+    })
+}
+
+/// `mkCongrSimpCore?.mk?.go i rhss eqs hyps`: the theorem's hypotheses from the `i`-th argument
+/// on (a right-hand side and an equation for `eq`, the argument itself for `fixed`, a cast for
+/// `cast`, an instance for `subsingletonInst`), then its type and proof.
+#[allow(clippy::too_many_arguments)]
+fn mk_congr_simp_go(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    info: &FunInfo,
+    kinds: &[CongrArgKind],
+    subsingleton_inst_implicit_rhs: bool,
+    lhss: &[Expr],
+    i: usize,
+    mut rhss: Vec<Expr>,
+    mut eqs: Vec<Option<EqInfo>>,
+    mut hyps: Vec<Expr>,
+) -> MetaResult<CongrTheorem> {
+    use lean_types::lean::expr::BinderInfo;
+    if i == kinds.len() {
+        let lhs = lhss
+            .iter()
+            .fold(f.clone(), |acc, x| Expr::app(acc, x.clone()));
+        let rhs = rhss
+            .iter()
+            .fold(f.clone(), |acc, x| Expr::app(acc, x.clone()));
+        let eq = crate::app_builder::mk_eq(m, lhs, rhs)?;
+        let ty = crate::imports::mk_forall_fvars(
+            m,
+            &LArray::from_vec(hyps),
+            eq,
+            false,
+            true,
+            true,
+            BinderInfo::Implicit,
+        )?;
+        let proof = mk_congr_simp_proof_go(m, 0, ty.clone(), kinds)?;
+        let kinds = LArray::from_vec(kinds.iter().map(|k| lean_types::Boxed::new(*k)).collect());
+        return Ok(CongrTheorem::mk(ty, proof, kinds));
+    }
+    hyps.push(lhss[i].clone());
+    let go = |m: &mut MetaM<'_>, rhss, eqs, hyps| {
+        mk_congr_simp_go(
+            m,
+            f,
+            info,
+            kinds,
+            subsingleton_inst_implicit_rhs,
+            lhss,
+            i + 1,
+            rhss,
+            eqs,
+            hyps,
+        )
+    };
+    match kinds[i] {
+        CongrArgKind::Heq | CongrArgKind::FixedNoParam => {
+            congr_unreachable("Lean.Meta.mkCongrSimpCore?.mk?.go", 328, 38)
+        }
+        CongrArgKind::Eq => {
+            use crate::basic::LocalDeclExt as _;
+            let decl = crate::imports::fvar_id_get_decl(m, fvar_id(&lhss[i]))?;
+            let user_name = local_decl_user_name(&decl);
+            let bi = decl.binder_info();
+            let ty = decl.type_().clone();
+            m.with_local_decl(user_name.clone(), bi, ty, |m, rhs| {
+                let eq_ty = crate::app_builder::mk_eq(m, lhss[i].clone(), rhs.clone())?;
+                let eq_name = lean_calls::init::meta::defs::append_before(
+                    user_name,
+                    lean_obj::LString::new("e_"),
+                );
+                m.with_local_decl(eq_name, BinderInfo::Default, eq_ty, |m, eq| {
+                    rhss.push(rhs.clone());
+                    eqs.push(Some(EqInfo::Hyp(fvar_id(&eq))));
+                    hyps.push(rhs);
+                    hyps.push(eq);
+                    go(m, rhss, eqs, hyps)
+                })
+            })
+        }
+        CongrArgKind::Fixed => {
+            rhss.push(lhss[i].clone());
+            eqs.push(None);
+            go(m, rhss, eqs, hyps)
+        }
+        CongrArgKind::Cast => {
+            let t = m.infer_type(lhss[i].clone())?;
+            let rhs_type = lc::expr::replace_f_vars(
+                &t,
+                &LArray::from_vec(lhss[..rhss.len()].to_vec()),
+                &LArray::from_vec(rhss.clone()),
+            );
+            let back_deps = info
+                .param_info()
+                .get(i)
+                .map(|p| p.back_deps().clone())
+                .unwrap_or_default();
+            let rhs = mk_cast(m, &fvar_id(&lhss[i]), rhs_type, &back_deps, &eqs)?;
+            rhss.push(rhs);
+            eqs.push(None);
+            go(m, rhss, eqs, hyps)
+        }
+        CongrArgKind::SubsingletonInst => {
+            let mut lctx = m.lctx().clone();
+            lctx = lc::local_context::local_context_set_binder_info(
+                lctx,
+                fvar_id(&lhss[i]),
+                BinderInfo::Implicit as u8,
+            );
+            m.with_lctx(lctx, |m| {
+                let lhs = lhss[i].clone();
+                let lhs_type = m.infer_type(lhs.clone())?;
+                let rhs_type = lc::expr::replace_f_vars(
+                    &lhs_type,
+                    &LArray::from_vec(lhss[..rhss.len()].to_vec()),
+                    &LArray::from_vec(rhss.clone()),
+                );
+                let rhs_bi = if subsingleton_inst_implicit_rhs {
+                    BinderInfo::InstImplicit
+                } else {
+                    BinderInfo::Implicit
+                };
+                let decl = crate::imports::fvar_id_get_decl(m, fvar_id(&lhss[i]))?;
+                m.with_local_decl(local_decl_user_name(&decl), rhs_bi, rhs_type, |m, rhs| {
+                    rhss.push(rhs.clone());
+                    eqs.push(Some(EqInfo::DecSubsingleton(fvar_id(&lhs), fvar_id(&rhs))));
+                    hyps.push(rhs);
+                    go(m, rhss, eqs, hyps)
+                })
+            })
+        }
+    }
+}
+
+/// `mkCongrSimpCore?.mk? f info kinds`: the theorem over the first `kinds.size` binders of `f`'s
+/// type, `none` when there are fewer or on any non-runtime exception.
+fn mk_congr_simp_mk_q(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    info: &FunInfo,
+    kinds: &[CongrArgKind],
+    subsingleton_inst_implicit_rhs: bool,
+) -> MetaResult<Option<CongrTheorem>> {
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            let f_type = m.infer_type(f.clone())?;
+            m.forall_telescope_reducing_aux(f_type, Some(kinds.len()), true, false, |m, lhss, _| {
+                if lhss.len() != kinds.len() {
+                    return Ok(None);
+                }
+                Ok(Some(mk_congr_simp_go(
+                    m,
+                    f,
+                    info,
+                    kinds,
+                    subsingleton_inst_implicit_rhs,
+                    lhss,
+                    0,
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                )?))
+            })
+        },
+        |_, _| Ok(None),
+    )
+}
+
+/// `mkCongrSimpCore? f info kinds subsingletonInstImplicitRhs`: the simp congruence theorem for
+/// `kinds`, else (when some kind casts) for the kinds with casts and instances fixed.
+pub fn mk_congr_simp_core_q(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    info: &FunInfo,
+    kinds: &[CongrArgKind],
+    subsingleton_inst_implicit_rhs: bool,
+) -> MetaResult<Option<CongrTheorem>> {
+    if let Some(r) = mk_congr_simp_mk_q(m, f, info, kinds, subsingleton_inst_implicit_rhs)? {
+        return Ok(Some(r));
+    }
+    if has_cast_like(kinds) {
+        let kinds: Vec<CongrArgKind> = kinds
+            .iter()
+            .map(|k| match k {
+                CongrArgKind::Cast | CongrArgKind::SubsingletonInst => CongrArgKind::Fixed,
+                k => *k,
+            })
+            .collect();
+        mk_congr_simp_mk_q(m, f, info, &kinds, subsingleton_inst_implicit_rhs)
+    } else {
+        Ok(None)
+    }
+}
+
 /// `mkCongrSimp? f subsingletonInstImplicitRhs maxArgs?`: `mkCongrSimpCore?` over the
 /// instantiated, annotation-free function's info and congruence kinds.
 pub fn mk_congr_simp_q(
@@ -539,6 +898,20 @@ pub fn mk_congr_simp_for_const_q(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `mkCongrSimpCore? f info kinds subsingletonInstImplicitRhs`.
+    pub fn mk_congr_simp_core_q(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        info: FunInfo,
+        kinds: LArray<lean_types::Boxed<CongrArgKind>>,
+        subsingleton_inst_implicit_rhs: bool,
+    ) -> MetaResult<lean_types::Option<CongrTheorem>> {
+        let kinds: Vec<CongrArgKind> = kinds.iter().map(|k| k.get()).collect();
+        Ok(lean_types::Option::from_option(
+            super::mk_congr_simp_core_q(m, &f, &info, &kinds, subsingleton_inst_implicit_rhs)?,
+        ))
+    }
 
     pub fn mk_congr_simp_q(
         m: &mut MetaM<'_>,
