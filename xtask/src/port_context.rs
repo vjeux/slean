@@ -72,6 +72,8 @@ pub struct Chunk {
     pub start: usize,
     pub end: usize,
     pub text: String,
+    /// The declaration keyword (`def`, `theorem`, `structure`, …).
+    pub kind: &'static str,
 }
 
 const DECL_KEYWORDS: &[&str] = &[
@@ -180,23 +182,25 @@ pub fn chunks(text: &str) -> Vec<Chunk> {
         ) && decl_start(l).is_none()
     };
     let mut out: Vec<Chunk> = vec![];
-    let mut open: Option<(String, usize)> = None; // name, start index
+    let mut open: Option<(String, usize, &'static str)> = None; // name, start index, keyword
     let mut pending_doc: Option<usize> = None; // first line of a docstring/attribute block above
     let mut in_comment = 0usize;
-    let close = |out: &mut Vec<Chunk>, open: &mut Option<(String, usize)>, end: usize| {
-        if let Some((name, start)) = open.take() {
-            let mut e = end;
-            while e > start && lines[e - 1].trim().is_empty() {
-                e -= 1;
+    let close =
+        |out: &mut Vec<Chunk>, open: &mut Option<(String, usize, &'static str)>, end: usize| {
+            if let Some((name, start, kind)) = open.take() {
+                let mut e = end;
+                while e > start && lines[e - 1].trim().is_empty() {
+                    e -= 1;
+                }
+                out.push(Chunk {
+                    name,
+                    kind,
+                    start: start + 1,
+                    end: e,
+                    text: lines[start..e].join("\n"),
+                });
             }
-            out.push(Chunk {
-                name,
-                start: start + 1,
-                end: e,
-                text: lines[start..e].join("\n"),
-            });
-        }
-    };
+        };
     for (i, line) in lines.iter().enumerate() {
         // Block comments that are not docstrings (`/- … -/`) are skipped as text.
         let col0 = !line.starts_with(' ') && !line.starts_with('\t') && !line.is_empty();
@@ -235,7 +239,7 @@ pub fn chunks(text: &str) -> Vec<Chunk> {
             pending_doc.get_or_insert(i);
             continue;
         }
-        if let Some((_, name)) = decl_start(line) {
+        if let Some((kw, name)) = decl_start(line) {
             close(&mut out, &mut open, i);
             let start = pending_doc.take().unwrap_or(i);
             let prefix = current(&ns);
@@ -247,7 +251,7 @@ pub fn chunks(text: &str) -> Vec<Chunk> {
                 },
                 None => format!("{prefix}.<instance at line {}>", i + 1),
             };
-            open = Some((name, start));
+            open = Some((name, start, kw));
             continue;
         }
         if is_command(line) {

@@ -36,6 +36,7 @@ mod prepush;
 mod push;
 mod ra;
 mod record_added;
+mod remaining;
 mod rt;
 mod rust_bisect;
 mod scoreboard;
@@ -74,6 +75,7 @@ fn usage() -> String {
         push::USAGE,
         merge_queue::USAGE,
         port_context::USAGE,
+        remaining::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
         grammar_gen::USAGE,
@@ -137,6 +139,7 @@ fn main() {
         Some("push") => push::run(args),
         Some("merge-queue") => merge_queue::run(args),
         Some("port-context") => port_context::run(args),
+        Some("remaining") => remaining::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("gen-check") => gen_check::run(args),

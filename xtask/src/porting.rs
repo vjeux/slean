@@ -16,13 +16,13 @@ pub const USAGE: &str = "  porting [--lean-src DIR] [--out FILE] [--check] [--ow
 ";
 
 /// A Lean module of Lean's own sources.
-struct Module {
-    name: String,
+pub(crate) struct Module {
+    pub(crate) name: String,
     /// Path relative to the source root, e.g. `Lean/Elab/Term.lean`.
-    rel: String,
+    pub(crate) rel: String,
     lines: usize,
     /// Lines with code: at least one token that is not a comment or doc comment.
-    code: usize,
+    pub(crate) code: usize,
     imports: Vec<String>,
     /// Has `prelude`: imports nothing implicitly (not even `Init`).
     prelude: bool,
@@ -147,7 +147,7 @@ fn imports(text: &str) -> Vec<String> {
     out
 }
 
-fn collect(src: &Path) -> Result<Vec<Module>, String> {
+pub(crate) fn collect(src: &Path) -> Result<Vec<Module>, String> {
     let mut modules = Vec::new();
     for (dir, root_file) in ROOTS {
         modules.push(read_module(src, root_file)?);
