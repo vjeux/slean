@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3a0b098be46ca201
+//! ports.txt fingerprint: 9bfbf20f44c74729
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5352,6 +5352,38 @@ lean_obj::export! {
         fn l_Lean_Meta_instantiateMVarsIfMVarApp(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_instantiateMVarsIfMVarApp___boxed;
         red_arg l_Lean_Meta_instantiateMVarsIfMVarApp___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_instantiateMVarsIfMVarApp___redArg___boxed;
+    }
+    port "Lean.Meta.liftMkBindingM" = crate::binding::exports::lift_mk_binding_m_obj {
+        fn l_Lean_Meta_liftMkBindingM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_liftMkBindingM___boxed;
+    }
+    port "Lean.Meta.mkForallFVars" = crate::binding::exports::mk_forall_fvars {
+        fn l_Lean_Meta_mkForallFVars(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: bool, x3: bool, x4: bool, x5: u8 as lean_types::lean::expr::BinderInfo, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkForallFVars___boxed;
+    }
+    port "Lean.Meta.mkLambdaFVars" = crate::binding::exports::mk_lambda_fvars {
+        fn l_Lean_Meta_mkLambdaFVars(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: bool, x3: bool, x4: bool, x5: bool, x6: u8 as lean_types::lean::expr::BinderInfo, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkLambdaFVars___boxed;
+    }
+    port "Lean.Meta.mkLetFVars" = crate::binding::exports::mk_let_fvars {
+        fn l_Lean_Meta_mkLetFVars(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: bool, x3: bool, x4: u8 as lean_types::lean::expr::BinderInfo, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkLetFVars___boxed;
+    }
+    port "Lean.Expr.abstractRangeM" = crate::binding::exports::abstract_range_m {
+        fn l_Lean_Expr_abstractRangeM(x0: lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Expr_abstractRangeM___boxed;
+    }
+    port "Lean.Expr.abstractM" = crate::binding::exports::abstract_m {
+        fn l_Lean_Expr_abstractM(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Expr_abstractM___boxed;
+    }
+    port "Lean.Meta.collectForwardDeps" = crate::binding::exports::collect_forward_deps {
+        fn l_Lean_Meta_collectForwardDeps(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: bool, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_collectForwardDeps___boxed;
+    }
+    port "Lean.Meta.elimMVarDeps" = crate::binding::exports::elim_mvar_deps {
+        fn l_Lean_Meta_elimMVarDeps(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_elimMVarDeps___boxed;
     }
 }
 
