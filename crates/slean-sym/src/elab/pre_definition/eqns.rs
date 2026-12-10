@@ -499,3 +499,117 @@ pub fn entry_find_match_to_split_q(
     });
     lean_types::Option::from_option(r)
 }
+
+crate::name! {
+    ELAB_DEFINITION = "Elab.definition",
+    NAMED_PATTERN = "namedPattern",
+}
+
+/// `simpEqnType.collect e`: the equation proofs bound by `namedPattern`s in `e`.
+fn simp_eqn_type_collect(e: &Expr) -> Vec<FVarId> {
+    let mut out: Vec<FVarId> = Vec::new();
+    let _ = crate::sym_m::exists_subterm(e, &mut |s: &Expr| {
+        if lean_calls::lean::expr::is_app_of_arity(s, NAMED_PATTERN.get(), lean_obj::Nat::small(4))
+        {
+            if let ExprView::App { arg, .. } = s.view() {
+                let arg = lean_calls::lean::expr::consume_m_data(arg);
+                if let ExprView::Fvar { fvar_id } = arg.view() {
+                    if !out.iter().any(|f| f.key_eq(fvar_id)) {
+                        out.push(fvar_id.clone());
+                    }
+                }
+            }
+        }
+        false
+    });
+    out
+}
+
+/// `simpEqnType eqnType`: `namedPattern`s and trivial hypotheses eliminated from an equation.
+pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
+    let ty0 = m.instantiate_mvars(eqn_type.clone());
+    let eqn_type = eqn_type.clone();
+    m.forall_telescope_reducing(ty0, false, false, move |m, ys, ty| {
+        let proof_vars = simp_eqn_type_collect(&ty);
+        let t0 = ty.clone();
+        slean_core::rt::trace::trace(m, ELAB_DEFINITION.get(), || {
+            c(of_str("simpEqnType type: "), of_expr(&t0))
+        })?;
+        let mut ty = lean_calls::lean::meta::r#match::named_patterns::unfold_named_pattern(m, ty)?;
+        let mut eliminated: Vec<FVarId> = Vec::new();
+        for y in ys.iter().rev() {
+            let y_ty = m.infer_type(y.clone())?;
+            let (a, b) = (y_ty.clone(), ty.clone());
+            slean_core::rt::trace::trace(m, ELAB_DEFINITION.get(), || {
+                c(
+                    c(c(of_str(">> simpEqnType: "), of_expr(&a)), of_str(", ")),
+                    of_expr(&b),
+                )
+            })?;
+            let y_id = match y.view() {
+                ExprView::Fvar { fvar_id } => fvar_id.clone(),
+                _ => unreachable!("telescope variables are free variables"),
+            };
+            if proof_vars.iter().any(|f| f.key_eq(&y_id)) {
+                let y_ty = m.infer_type(y.clone())?;
+                let eq = lean_calls::lean::meta::match_util::match_eq_q(m, y_ty)?
+                    .get()
+                    .cloned();
+                let hit = eq.and_then(|p| {
+                    let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
+                    match lhs.view() {
+                        ExprView::Fvar { fvar_id } => Some((fvar_id.clone(), rhs)),
+                        _ => None,
+                    }
+                });
+                let Some((fvar_id, rhs)) = hit else {
+                    return throw(
+                        m,
+                        c(
+                            of_str("unexpected hypothesis in alternative"),
+                            slean_core::rt::message::indent_expr(&eqn_type),
+                        ),
+                    );
+                };
+                eliminated.push(fvar_id.clone());
+                ty = lean_calls::lean::expr::replace_f_var_id(&ty, fvar_id, &rhs);
+            } else if eliminated.iter().any(|f| f.key_eq(&y_id)) {
+                if slean_meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                    ty = crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
+                        m,
+                        std::slice::from_ref(y),
+                        ty,
+                    )?;
+                }
+            } else {
+                let y_ty = m.infer_type(y.clone())?;
+                if let Some(p) = lean_calls::lean::meta::match_util::match_eq_q(m, y_ty)?
+                    .get()
+                    .cloned()
+                {
+                    let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
+                    if m.is_def_eq(lhs.clone(), rhs.clone())? {
+                        if !slean_meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                            continue;
+                        } else if !lhs_depends_on(m, &ty, &y_id)? {
+                            let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, lhs)?;
+                            ty = lean_calls::lean::expr::replace_f_var(&ty, y.clone(), &refl);
+                            continue;
+                        }
+                    }
+                }
+                ty = crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
+                    m,
+                    std::slice::from_ref(y),
+                    ty,
+                )?;
+            }
+        }
+        Ok(ty)
+    })
+}
+
+/// `simpEqnType eqnType`.
+pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
+    simp_eqn_type(m, &eqn_type)
+}
