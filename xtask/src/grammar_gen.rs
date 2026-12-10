@@ -633,7 +633,11 @@ fn term(a: &Arena, index: &Index, e: u32, depth: usize) -> Term {
                     Term::List(xs) => Term::Array(xs),
                     _ => Term::Unsupported("List.toArray of a non-literal".into()),
                 },
-                "ite" if args.len() == 5 => {
+                "ite"
+                | "Lean.PrettyPrinter.Formatter.ite"
+                | "Lean.PrettyPrinter.Parenthesizer.ite"
+                    if args.len() == 5 =>
+                {
                     // `ite (c = true) t e` (`if c then t else e` on a `Bool`)
                     let (eh, eargs) = a.spine(args[1]);
                     let cond = match (&a.exprs[eh as usize], eargs.len()) {
@@ -681,7 +685,12 @@ fn term(a: &Arena, index: &Index, e: u32, depth: usize) -> Term {
             }
         }
         Node::Lam(..) => Term::Unsupported("a lambda".into()),
-        Node::Let(..) => Term::Unsupported("a let".into()),
+        // `let x := v; b`: `b` with `x` replaced by `v` (a value is pure: computing it twice is
+        // the same value)
+        Node::Let(v, b) => {
+            let value = term(a, index, *v, depth);
+            subst(term(a, index, *b, depth + 1), depth, &value)
+        }
         Node::Proj(..) => Term::Unsupported("a projection".into()),
         Node::Pi(..) | Node::Other => Term::Unsupported("a type".into()),
     }
@@ -701,6 +710,26 @@ fn is_proof(a: &Arena, e: u32) -> bool {
 
 /// `t` was translated under one more binder than the definition's parameters (a thunk's):
 /// parameters at or above `depth` don't occur in it, the rest keep their index.
+/// `t`, under a `let`'s binder at `depth`, with its variable replaced by `v`.
+fn subst(t: Term, depth: usize, v: &Term) -> Term {
+    match t {
+        Term::Param(p) if p == depth => v.clone(),
+        Term::Param(p) if p > depth => Term::Unsupported("a variable bound inside a let".into()),
+        Term::Call(f, args) => {
+            Term::Call(f, args.into_iter().map(|x| subst(x, depth, v)).collect())
+        }
+        Term::List(xs) => Term::List(xs.into_iter().map(|x| subst(x, depth, v)).collect()),
+        Term::Array(xs) => Term::Array(xs.into_iter().map(|x| subst(x, depth, v)).collect()),
+        Term::If(c, t, e) => Term::If(
+            Box::new(subst(*c, depth, v)),
+            Box::new(subst(*t, depth, v)),
+            Box::new(subst(*e, depth, v)),
+        ),
+        Term::Not(c) => Term::Not(Box::new(subst(*c, depth, v))),
+        t => t,
+    }
+}
+
 fn unshift(t: Term, depth: usize) -> Term {
     match t {
         Term::Param(p) if p >= depth => Term::Unsupported("a thunk's argument".into()),

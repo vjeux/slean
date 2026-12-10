@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 48cec34c7f183986
+//! ports.txt fingerprint: fa234b9f7b88d110
 
 lean_obj::export! {
     module lean_parsercompiler = "Lean.ParserCompiler";
@@ -2202,6 +2202,10 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_quot_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_quot_parenthesizer___boxed;
     }
+    port "Lean.Parser.Command.declModifiers.formatter" = crate::gen_pp::command::command_decl_modifiers_formatter {
+        fn l_Lean_Parser_Command_declModifiers_formatter(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_declModifiers_formatter___boxed;
+    }
     port "Lean.Parser.Command.assertNotImported.parenthesizer" = crate::gen_pp::command::command_assert_not_imported_parenthesizer {
         fn l_Lean_Parser_Command_assertNotImported_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Command_assertNotImported_parenthesizer___boxed;
@@ -2317,6 +2321,10 @@ lean_obj::export! {
     port "Lean.Parser.Command.eval.parenthesizer" = crate::gen_pp::command::command_eval_parenthesizer {
         fn l_Lean_Parser_Command_eval_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Command_eval_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.declModifiers.parenthesizer" = crate::gen_pp::command::command_decl_modifiers_parenthesizer {
+        fn l_Lean_Parser_Command_declModifiers_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_declModifiers_parenthesizer___boxed;
     }
     port "Lean.Parser.Command.contractDeclVal.parenthesizer" = crate::gen_pp::command::command_contract_decl_val_parenthesizer {
         fn l_Lean_Parser_Command_contractDeclVal_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -3776,6 +3784,10 @@ lean_obj::export! {
         fn l_Lean_Parser_sepBy1Indent_formatter(x0: lean_obj::Obj, x1: &lean_obj::LString, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_sepBy1Indent_formatter___boxed;
     }
+    port "Lean.Parser.mkAntiquot.formatter" = crate::gen_pp::extra::mk_antiquot_formatter {
+        fn l_Lean_Parser_mkAntiquot_formatter(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_mkAntiquot_formatter___boxed;
+    }
     port "Lean.Parser.scientificLit.formatter" = crate::gen_pp::extra::scientific_lit_formatter {
         fn l_Lean_Parser_scientificLit_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_scientificLit_formatter___boxed;
@@ -3862,6 +3874,10 @@ lean_obj::export! {
         fn l_Lean_Parser_ppDedent_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_ppDedent_parenthesizer___boxed;
     }
+    port "Lean.Parser.mkAntiquotSplice.parenthesizer" = crate::gen_pp::extra::mk_antiquot_splice_parenthesizer {
+        fn l_Lean_Parser_mkAntiquotSplice_parenthesizer(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_mkAntiquotSplice_parenthesizer___boxed;
+    }
     port "Lean.Parser.leadingNode.formatter" = crate::gen_pp::extra::leading_node_formatter_entry {
         fn l_Lean_Parser_leadingNode_formatter(x0: lean_types::init::prelude::Name, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_leadingNode_formatter___boxed;
@@ -3915,6 +3931,10 @@ lean_obj::export! {
     port "Lean.Parser.notSymbol.formatter" = crate::gen_pp::extra::not_symbol_formatter_entry {
         fn l_Lean_Parser_notSymbol_formatter(x0: &lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_notSymbol_formatter___boxed;
+    }
+    port "Lean.Parser.mkAntiquotSplice.formatter" = crate::gen_pp::extra::mk_antiquot_splice_formatter {
+        fn l_Lean_Parser_mkAntiquotSplice_formatter(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_mkAntiquotSplice_formatter___boxed;
     }
     port "Lean.Parser.ppAllowUngrouped.parenthesizer" = crate::gen_pp::extra::pp_allow_ungrouped_parenthesizer {
         fn l_Lean_Parser_ppAllowUngrouped_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -4029,6 +4049,10 @@ lean_obj::export! {
     port "Lean.Parser.charLit.parenthesizer" = crate::gen_pp::extra::char_lit_parenthesizer {
         fn l_Lean_Parser_charLit_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_charLit_parenthesizer___boxed;
+    }
+    port "Lean.Parser.mkAntiquot.parenthesizer" = crate::gen_pp::extra::mk_antiquot_parenthesizer {
+        fn l_Lean_Parser_mkAntiquot_parenthesizer(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_mkAntiquot_parenthesizer___boxed;
     }
     port "Lean.Parser.sepBy.formatter" = crate::gen_pp::extra::sep_by_formatter {
         fn l_Lean_Parser_sepBy_formatter(x0: lean_obj::Obj, x1: lean_obj::LString, x2: lean_obj::Obj, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -4860,6 +4884,10 @@ lean_obj::export! {
     port "Lean.Parser.Term.posConfigItem.formatter" = crate::gen_pp::term::term_pos_config_item_formatter {
         fn l_Lean_Parser_Term_posConfigItem_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_posConfigItem_formatter___boxed;
+    }
+    port "Lean.Parser.Term.letPatDecl.formatter" = crate::gen_pp::term::term_let_pat_decl_formatter {
+        fn l_Lean_Parser_Term_letPatDecl_formatter(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Term_letPatDecl_formatter___boxed;
     }
     port "Lean.Parser.Term.letConfig.parenthesizer" = crate::gen_pp::term::term_let_config_parenthesizer {
         fn l_Lean_Parser_Term_letConfig_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -5757,6 +5785,10 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_posConfigItem_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_posConfigItem_parenthesizer___boxed;
     }
+    port "Lean.Parser.Term.letPatDecl.parenthesizer" = crate::gen_pp::term::term_let_pat_decl_parenthesizer {
+        fn l_Lean_Parser_Term_letPatDecl_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Term_letPatDecl_parenthesizer___boxed;
+    }
     port "Lean.Parser.Term.ellipsis.formatter" = crate::gen_pp::term::term_ellipsis_formatter {
         fn l_Lean_Parser_Term_ellipsis_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_ellipsis_formatter___boxed;
@@ -6291,6 +6323,10 @@ lean_obj::export! {
         fn l_Lean_Parser_Tactic_seq1_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Tactic_seq1_formatter___boxed;
     }
+    port "Lean.Parser.Term.binderType.formatter" = crate::gen_pp::term_basic::term_binder_type_formatter {
+        fn l_Lean_Parser_Term_binderType_formatter(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Term_binderType_formatter___boxed;
+    }
     port "Lean.Parser.Term.structInstField.formatter" = crate::gen_pp::term_basic::term_struct_inst_field_formatter {
         fn l_Lean_Parser_Term_structInstField_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_structInstField_formatter___boxed;
@@ -6326,6 +6362,10 @@ lean_obj::export! {
     port "Lean.Parser.Term.structInstField.parenthesizer" = crate::gen_pp::term_basic::term_struct_inst_field_parenthesizer {
         fn l_Lean_Parser_Term_structInstField_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_structInstField_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Term.binderType.parenthesizer" = crate::gen_pp::term_basic::term_binder_type_parenthesizer {
+        fn l_Lean_Parser_Term_binderType_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Term_binderType_parenthesizer___boxed;
     }
 }
 

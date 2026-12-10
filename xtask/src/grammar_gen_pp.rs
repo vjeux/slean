@@ -90,6 +90,7 @@ impl Ctx<'_> {
                     || f.ends_with(".parenthesizer") && self.kind == GrammarKind::Parenthesizer
             }
             Term::Param(i) => self.ptypes[*i] == PType::Pp,
+            Term::If(_, a, b) => self.is_pp(a) && self.is_pp(b),
             _ => false,
         }
     }
@@ -192,6 +193,31 @@ impl Ctx<'_> {
     /// A value the parser generator's `emit` does not write: a constructor of `Format` or
     /// `Option`, and a pure function applied to fewer arguments than it takes (a closure over the
     /// arguments given, through `Closure::from_fn`; its parameters must be objects).
+    /// Whether `t` is a `Name` (for `++`).
+    fn is_name_term(&self, t: &Term) -> bool {
+        match t {
+            Term::Name(_) => true,
+            Term::Param(i) => self.ptypes[*i] == PType::Name,
+            Term::If(_, a, b) => self.is_name_term(a) && self.is_name_term(b),
+            Term::Call(f, args) if f == "HAppend.hAppend" && args.len() == 2 => {
+                self.is_name_term(&args[0]) || self.is_name_term(&args[1])
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `t` is a `String` (for `++`).
+    fn is_str_term(&self, t: &Term) -> bool {
+        match t {
+            Term::Str(_) => true,
+            Term::Param(i) => self.ptypes[*i] == PType::Str,
+            Term::Call(f, args) if f == "HAppend.hAppend" && args.len() == 2 => {
+                self.is_str_term(&args[0]) || self.is_str_term(&args[1])
+            }
+            _ => false,
+        }
+    }
+
     fn special_value(&mut self, t: &Term, ty: Option<&str>) -> Option<String> {
         let wants_obj = ty.is_some_and(|ty| ty.trim_start_matches('&') == "lean_obj::Obj");
         let obj = |e: String| {
@@ -211,6 +237,22 @@ impl Ctx<'_> {
                 let s = self.value(&args[0], false, None);
                 return Some(obj(format!(
                     "lean_types::init::data::format::basic::Format::text({s})"
+                )));
+            }
+            ("HAppend.hAppend", 2)
+                if self.is_name_term(&args[0]) || self.is_name_term(&args[1]) =>
+            {
+                let x = self.value(&args[0], false, None);
+                let y = self.value(&args[1], false, None);
+                return Some(obj(format!(
+                    "lean_calls::init::prelude::name_append({x}, {y})"
+                )));
+            }
+            ("HAppend.hAppend", 2) if self.is_str_term(&args[0]) || self.is_str_term(&args[1]) => {
+                let x = self.value(&args[0], false, None);
+                let y = self.value(&args[1], false, None);
+                return Some(obj(format!(
+                    "LString::new(&format!(\"{{}}{{}}\", ({x}).as_str(), ({y}).as_str()))"
                 )));
             }
             ("Option.none", 0) => {
@@ -361,7 +403,12 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
                         format!("p{i}")
                     } else {
                         let s = lean_abi_gen::types::snake(n);
-                        if s == "m" { "m_".to_string() } else { s }
+                        // a parameter must not shadow the handle or the file's helpers
+                        if matches!(s.as_str(), "m" | "name" | "fclo" | "frun" | "pclo" | "prun") {
+                            format!("{s}_")
+                        } else {
+                            s
+                        }
                     }
                 })
                 .collect();
