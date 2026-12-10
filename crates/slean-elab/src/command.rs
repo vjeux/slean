@@ -539,3 +539,65 @@ fn run_term_elab_m_body(
         )
     })
 }
+
+/// `withInitQuotContext hint? act`: with a hint, `act` under a fresh quotation context
+/// `<mainModule>.<idx>._hygCtx` (the first unused one from the hint) and the first frontend macro
+/// scope, the next macro scope restored afterwards.
+pub fn with_init_quot_context(
+    m: &mut CommandM<'_>,
+    hint_q: lean_types::Option<lean_types::Boxed<u64>>,
+    act: Obj,
+) -> CommandResult<()> {
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::{BoxedApi as _, OptionApi as _};
+    let Some(hint) = hint_q.get().map(|h| h.get()) else {
+        Closure::cast_ref(&act)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)?;
+        return Ok(());
+    };
+    let main = get_main_module(m)?;
+    let ctx_name = |idx: u64| {
+        lean_calls::init::prelude::mk_str(
+            lean_calls::init::prelude::mk_num(main.clone(), Nat::from_u64(idx)),
+            lean_obj::LString::new("_hygCtx"),
+        )
+    };
+    let mut idx = u64::from(hint as u32);
+    while m.with_state(|s| {
+        s.used_quot_ctxts()
+            .contains(lean_containers::name::quick_cmp, &ctx_name(idx))
+    }) {
+        idx += 1;
+    }
+    let quot_ctx = ctx_name(idx);
+    let next_macro_scope = m.with_state(|s| s.next_macro_scope().clone());
+    let first = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        .get()
+        .clone();
+    let r = (|| -> CommandResult<()> {
+        let (qc, first1) = (quot_ctx.clone(), first.clone());
+        m.state().update(move |s| {
+            let used = s
+                .used_quot_ctxts()
+                .clone()
+                .insert(lean_containers::name::quick_cmp, qc);
+            let next = Nat::from_u64(first1.to_u64().unwrap_or(1) + 1);
+            s.with_used_quot_ctxts(used).with_next_macro_scope(next)
+        });
+        let ctx = m
+            .ctx()
+            .clone()
+            .with_quot_context_q(lean_types::Option::some(quot_ctx))
+            .with_curr_macro_scope(first);
+        m.with_ctx(&ctx, |m| {
+            Closure::cast_ref(&act)
+                .call(m, vec![])
+                .map(|_| ())
+                .map_err(Exception::from_obj)
+        })
+    })();
+    m.state()
+        .update(move |s| s.with_next_macro_scope(next_macro_scope));
+    r
+}

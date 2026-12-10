@@ -1000,3 +1000,6 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions.toName = app::elab_
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions.toName.go = app::elab_app_fn_resolutions_to_name_go
 _private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.funMsg = app::add_lval_arg_fun_msg
 _private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.throwUnusableParameter = app::add_lval_arg_throw_unusable_parameter
+_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppAux = app::elab_app_aux
+Lean.Elab.Term.addAutoBoundImplicitsInlayHint = term::term_elab_m::add_auto_bound_implicits_inlay_hint
+Lean.Elab.Command.withInitQuotContext = command::with_init_quot_context

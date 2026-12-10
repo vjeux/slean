@@ -3617,3 +3617,180 @@ pub fn add_lval_arg_throw_unusable_parameter(
     .expect("nonempty");
     lean_calls::lean::elab::app::throw_error_at_get_elab_elim_expr_info(m, msg)
 }
+
+/// `elabAppAux f namedArgs args ellipsis expectedType?` (private in Lean): the application
+/// elaborated; with several successful interpretations, an ambiguity error (their info trees kept
+/// under a choice node), with none, the merged failures.
+pub fn elab_app_aux(
+    m: &mut TermM<'_>,
+    f: lean_types::init::prelude::Syntax,
+    named_args: LArray<NamedArg>,
+    args: LArray<lean_types::lean::elab::arg::Arg>,
+    ellipsis: bool,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        ChoiceInfo, ElabInfo, ElabInfoApi, Info, InfoApi,
+    };
+    let candidates = lean_calls::lean::elab::app::elab_app_fn(
+        m,
+        f.clone(),
+        List::nil(),
+        named_args,
+        args,
+        expected_type_q.clone(),
+        false,
+        ellipsis,
+        false,
+        LArray::new(),
+    )?;
+    if candidates.len() == 1 {
+        return crate::term::term_elab_m::apply_result(
+            m,
+            candidates.iter().next().cloned().expect("one candidate"),
+        )
+        .map(Expr::from_obj);
+    }
+    let successes = get_successes(m, &candidates)?;
+    if successes.len() == 1 {
+        return crate::term::term_elab_m::apply_result(
+            m,
+            successes.iter().next().cloned().expect("one success"),
+        )
+        .map(Expr::from_obj);
+    }
+    if successes.is_empty() {
+        let f2 = f.clone();
+        return crate::term::term_elab_m::with_ref(m, &f2, move |m| {
+            lean_calls::lean::elab::app::merge_failures::<Expr>(m, candidates.clone())
+        });
+    }
+    let r#ref = m.inner().inner().ctx().r#ref().clone();
+    let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
+    let (et, f3) = (expected_type_q, f);
+    crate::info_tree::main::with_info_context(
+        m,
+        move |m| {
+            let mut msgs = Vec::new();
+            for success in successes.iter() {
+                let (tree_q, msg) = ambiguous_candidate_info(m, success, &et)?;
+                if let Some(tree) = tree_q {
+                    crate::info_tree::main::push_info_tree(m, tree);
+                }
+                msgs.push(msg);
+            }
+            let msg = [
+                string_to_message_data(LString::new("Ambiguous term")),
+                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+                    f3.clone(),
+                )),
+                string_to_message_data(LString::new("\nPossible interpretations:")),
+                lean_calls::lean::message::to_message_list(LArray::from_vec(msgs)),
+            ]
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("nonempty");
+            lean_calls::lean::elab::app::throw_error_at_elab_app_aux(m, &f3, msg)?;
+            unreachable!("throwErrorAt returns no value")
+        },
+        move |_m| {
+            Ok(Info::of_choice_info(ChoiceInfo::from_obj(
+                ElabInfo::mk(anonymous, r#ref).into_obj(),
+            )))
+        },
+    )
+}
+
+/// One successful interpretation of an ambiguous application: its message `e : type` and its info
+/// trees (choice resolutions dropped) under a context and partial-term node, computed in the
+/// candidate's state without keeping it.
+fn ambiguous_candidate_info(
+    m: &mut TermM<'_>,
+    success: &Obj,
+    expected_type_q: &LOption<Expr>,
+) -> Result<(
+    Option<lean_types::lean::elab::info_tree::types::InfoTree>,
+    MessageData,
+)> {
+    use lean_types::init::prelude::ResultView;
+    use lean_types::lean::core_m::{ContextApi as _, SavedStateApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi, ElabInfo, ElabInfoApi, Info, InfoApi,
+        InfoStateApi as _, InfoTree, InfoTreeApi, InfoTreeView, InfoView, PartialContextInfo,
+        PartialContextInfoApi, PartialTermInfo, PartialTermInfoApi,
+    };
+    use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi as _};
+    use lean_types::lean::meta::basic::SavedStateApi as _;
+    let r = lean_types::init::prelude::Result::<Exception, TermSavedState, Expr>::from_obj(
+        success.clone(),
+    );
+    let (e, s) = match r.view() {
+        ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+        _ => unreachable!("getSuccesses keeps successes only"),
+    };
+    let saved = crate::term::term_elab_m::save_state(m)?;
+    let out = (|| -> Result<(Option<InfoTree>, MessageData)> {
+        crate::term::term_elab_m::saved_state_restore(m, s.clone(), false)?;
+        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+        let msg = MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::of_expr(e.clone()),
+                string_to_message_data(LString::new(" : ")),
+            ),
+            lean_calls::lean::message::of_expr(ty),
+        );
+        let msg = lean_calls::lean::elab::term::term_elab_m::add_message_context_full_at_throw_error_if_errors(m.inner_mut(), msg)?;
+        let all = lean_calls::lean::data::persistent_array::to_array(
+            s.meta().core().to_state().info_state().trees(),
+        );
+        let kept: Vec<InfoTree> = all
+            .iter()
+            .filter(|t| !matches!(t.view(), InfoTreeView::Node { i, .. } if matches!(i.view(), InfoView::OfChoiceResolutionInfo { .. })))
+            .cloned()
+            .collect();
+        if kept.is_empty() {
+            return Ok((None, msg));
+        }
+        let cold = m.inner().inner().ctx().to_cold().clone();
+        let (env, ngen) = m
+            .inner()
+            .inner()
+            .with_state(|s| (s.env().clone(), s.ngen().clone()));
+        let mctx = m.inner().with_state(|s| {
+            use lean_types::lean::meta::basic::StateApi as _;
+            s.mctx().clone()
+        });
+        use lean_types::lean::core_m::ColdApi as _;
+        let ctx = CommandContextInfo::mk(
+            env,
+            LOption::none(),
+            cold.file_map().clone(),
+            mctx,
+            cold.options().clone(),
+            cold.curr_namespace().clone(),
+            cold.open_decls().clone(),
+            ngen,
+        );
+        let r#ref = m.inner().inner().ctx().r#ref().clone();
+        let lctx = m.inner().ctx().lctx().clone();
+        let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
+        let node = InfoTree::node(
+            Info::of_partial_term_info(PartialTermInfo::mk(
+                ElabInfo::mk(anonymous, r#ref),
+                lctx,
+                expected_type_q.clone(),
+            )),
+            lean_calls::lean::data::persistent_array::list_to_p_array_prime(List::from_vec(kept)),
+        );
+        Ok((
+            Some(InfoTree::context(
+                PartialContextInfo::command_ctx(ctx),
+                node,
+            )),
+            msg,
+        ))
+    })();
+    crate::term::term_elab_m::saved_state_restore(m, saved, false)?;
+    out
+}

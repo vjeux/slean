@@ -4295,3 +4295,94 @@ fn run_attribute(
         },
     )
 }
+
+/// `addAutoBoundImplicitsInlayHint autos inlayHintPos`: an inlay hint ` {x y …}` at `inlayHintPos`
+/// naming the auto-bound implicit free variables (their types shown in the tooltip, resolved
+/// lazily).
+pub fn add_auto_bound_implicits_inlay_hint(
+    m: &mut TermM<'_>,
+    autos: &LArray<Expr>,
+    inlay_hint_pos: lean_types::init::prelude::PosRaw,
+) -> TermResult<()> {
+    use lean_types::lean::elab::info_tree::inlay_hints::{
+        InlayHint, InlayHintApi, InlayHintInfo, InlayHintInfoApi, InlayHintKind, InlayHintLabel,
+        InlayHintLabelApi, InlayHintTextEdit, InlayHintTextEditApi,
+    };
+    use lean_types::lean::elab::info_tree::types::{Info, InfoApi};
+    use lean_types::lean::syntax::{Range, RangeApi};
+    let autos: Vec<Expr> = autos
+        .iter()
+        .filter(|e| lean_calls::lean::expr::is_f_var(e))
+        .cloned()
+        .collect();
+    if autos.is_empty() {
+        return Ok(());
+    }
+    let mut names = Vec::with_capacity(autos.len());
+    for a in &autos {
+        let n = lean_calls::lean::meta::basic::get_user_name(
+            m.inner_mut(),
+            lean_calls::lean::expr::fvar_id_bang(a),
+        )?;
+        names.push(
+            lean_calls::init::data::to_string::name::to_string(n, true)
+                .as_str()
+                .to_string(),
+        );
+    }
+    let formatted = LString::new(&format!(" {{{}}}", names.join(" ")));
+    let lctx = m.inner().ctx().lctx().clone();
+    let edit = InlayHintTextEdit::mk(
+        Range::mk(inlay_hint_pos.clone(), inlay_hint_pos.clone()),
+        formatted.clone(),
+    );
+    let info = InlayHintInfo::mk(
+        inlay_hint_pos,
+        InlayHintLabel::name(formatted),
+        LOption::some(lean_types::Boxed::new(InlayHintKind::Parameter)),
+        LArray::from_vec(vec![edit]),
+        LOption::none(),
+        false,
+        false,
+    );
+    let autos_arr = LArray::from_vec(autos);
+    let deferred = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        1,
+        move |m, args| {
+            let ih = InlayHintInfo::from_obj(args[0].clone());
+            (|| -> core::result::Result<InlayHintInfo, Exception> {
+                let mut lines = vec![
+                    "Automatically-inserted implicit parameters:".to_string(),
+                    "```lean".to_string(),
+                ];
+                for a in autos_arr.iter() {
+                    let n = lean_calls::lean::meta::basic::get_user_name(
+                        m,
+                        lean_calls::lean::expr::fvar_id_bang(a),
+                    )?;
+                    let name = lean_calls::init::data::to_string::name::to_string(n, true)
+                        .as_str()
+                        .to_string();
+                    let ty = lean_calls::lean::meta::basic::infer_type(m, a.clone())?;
+                    let ty = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(m, ty)?;
+                    let fmt = lean_calls::lean::meta::basic::pp_expr(m, ty)?;
+                    let s = lean_calls::init::data::format::basic::pretty(
+                        fmt,
+                        &lean_obj::Nat::from_u64(120),
+                        lean_obj::Nat::from_u64(0),
+                        lean_obj::Nat::from_u64(0),
+                    );
+                    lines.push(format!("{name} : {}", s.as_str()));
+                }
+                lines.push("```".to_string());
+                Ok(ih.with_tooltip_q(LOption::some(LString::new(&lines.join("\n")))))
+            })()
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let hint = InlayHint::mk(info, lctx, deferred.into_obj());
+    let custom = lean_calls::lean::elab::info_tree::inlay_hints::to_custom_info(hint);
+    crate::info_tree::main::push_info_leaf(m, Info::of_custom_info(custom));
+    Ok(())
+}

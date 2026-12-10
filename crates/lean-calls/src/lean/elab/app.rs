@@ -569,4 +569,6 @@ lean_obj::import! {
     pub fn get_const_info_induct_at_elab_app_lvals_aux(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::InductiveVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoInduct___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLValsAux_loop_spec__0"(n, m..6);
     /// `Lean.throwError._at_.Lean.Elab.Term.getElabElimExprInfo.spec_1._redArg` (calls-aux.txt)
     pub fn throw_error_at_get_elab_elim_expr_info(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_Term_getElabElimExprInfo_spec__1___redArg"(msg, m..4);
+    /// `Lean.throwErrorAt._at_.Lean.Elab.Term.throwInvalidNamedArg.spec_0._redArg` (calls-aux.txt)
+    pub fn throw_error_at_elab_app_aux(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00Lean_Elab_Term_throwInvalidNamedArg_spec__0___redArg"(r, msg, m..6);
 }
