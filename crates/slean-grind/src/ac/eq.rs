@@ -1078,3 +1078,13 @@ pub fn entry_eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> u8 {
         Ordering::Greater => 2,
     }
 }
+
+/// `withExprs`'s C entry signature (`k` a Lean `ACM Unit`).
+pub fn entry_with_exprs(g: &mut GoalM<'_>, a: &Expr, b: &Expr, k: lean_obj::Obj) -> Res<()> {
+    with_exprs(g, a, b, |m| {
+        lean_obj::closure::Closure::cast_ref(&k)
+            .call(m, vec![])
+            .map(|_| ())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}

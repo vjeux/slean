@@ -1403,3 +1403,7 @@ Lean.Meta.Grind.Action.loop = action::entry_loop
 # pending: Lean.Meta.Grind.Arith.Linear.LinearM.run = arith::linear::linear_m::entry_run
 # pending: Lean.Meta.Grind.Order.OrderM.run = order::order_m::entry_run
 # pending: Lean.Meta.Grind.AC.ACM.run = ac::util::entry_run
+# pending: Lean.Meta.Grind.Arith.Linear.throwNotRing = arith::linear::linear_m::entry_throw_not_ring
+# pending: Lean.Meta.Grind.Arith.Linear.throwNotCommRing = arith::linear::linear_m::entry_throw_not_comm_ring
+# pending: Lean.Meta.Grind.Arith.Linear.withRingM = arith::linear::linear_m::entry_with_ring_m
+# pending: Lean.Meta.Grind.AC.withExprs = ac::eq::entry_with_exprs

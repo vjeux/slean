@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 624da1388130baba
+//! ports.txt fingerprint: 3503437c2154dc73
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8649,6 +8649,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_ac_eq_pending;
+    port "Lean.Meta.Grind.AC.withExprs" = crate::ac::eq::entry_with_exprs {
+        fn l_Lean_Meta_Grind_AC_withExprs(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio () via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_AC_withExprs___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_ac_inv_pending;
     port "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars" = crate::ac::inv::entry_check_vars {
         fn l___private_Lean_Meta_Tactic_Grind_AC_Inv_0__Lean_Meta_Grind_AC_checkVars(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::ACM<'_>;
@@ -8865,6 +8873,21 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Arith.Linear.LinearM.run" = crate::arith::linear::linear_m::entry_run {
         fn l_Lean_Meta_Grind_Arith_Linear_LinearM_run(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Arith_Linear_LinearM_run___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.throwNotRing" = crate::arith::linear::linear_m::entry_throw_not_ring {
+        fn l_Lean_Meta_Grind_Arith_Linear_throwNotRing(x0: _ O, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_throwNotRing___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_throwNotRing___redArg(x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Grind_Arith_Linear_throwNotRing___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.throwNotCommRing" = crate::arith::linear::linear_m::entry_throw_not_comm_ring {
+        fn l_Lean_Meta_Grind_Arith_Linear_throwNotCommRing(x0: _ O, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_throwNotCommRing___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_throwNotCommRing___redArg(x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Grind_Arith_Linear_throwNotCommRing___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.withRingM" = crate::arith::linear::linear_m::entry_with_ring_m {
+        fn l_Lean_Meta_Grind_Arith_Linear_withRingM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_withRingM___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_withRingM___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Meta_Grind_Arith_Linear_withRingM___redArg___boxed;
     }
 }
 

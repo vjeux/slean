@@ -643,3 +643,41 @@ pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lea
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
+
+/// `throwNotRing` (`LinearM.lean`).
+pub fn entry_throw_not_ring(m: &mut LinearM<'_>) -> Res<Obj> {
+    throw_not_ring(m)
+}
+
+/// `throwNotCommRing` (`LinearM.lean`).
+pub fn throw_not_comm_ring<T>(m: &mut LinearM<'_>) -> Res<T> {
+    throw_error(
+        m.inner_mut(),
+        m!("`grind linarith` internal error, structure is not a commutative ring"),
+    )
+}
+
+/// `throwNotCommRing`'s C entry signature.
+pub fn entry_throw_not_comm_ring(m: &mut LinearM<'_>) -> Res<Obj> {
+    throw_not_comm_ring(m)
+}
+
+/// `withRingM x` (`LinearM.lean`): `x` run in the structure's commutative ring.
+pub fn with_ring_m<R>(
+    m: &mut LinearM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::RingM<'_>) -> Res<R>,
+) -> Res<R> {
+    let Some(ring_id) = get_struct(m)?.ring_id_q().get().cloned() else {
+        return throw_not_comm_ring(m);
+    };
+    crate::arith::comm_ring::types::ring_m_run(m.inner_mut(), ring_id, x)
+}
+
+/// `withRingM`'s C entry signature (`x` a Lean `RingM α`).
+pub fn entry_with_ring_m(m: &mut LinearM<'_>, x: Obj) -> Res<Obj> {
+    with_ring_m(m, |r| {
+        Closure::cast_ref(&x)
+            .call(r, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
