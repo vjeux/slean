@@ -780,3 +780,13 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # Batch T (kernel-perf): Cadical.Basic ToString instances.
 # pending: Lean.Cadical.State.instToString = cadical::basic::state_inst_to_string
 # pending: Lean.Cadical.Status.instToString = cadical::basic::status_inst_to_string
+# Batch T (kernel-perf): External.ModelParser, the SAT witness parser.
+# pending: _private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment = bv_decide::external::model_parser::entry_parse_partial_assignment
+# pending: _private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment.wsLit = bv_decide::external::model_parser::entry_ws_lit
+# pending: _private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines = bv_decide::external::model_parser::entry_parse_lines
+# pending: _private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines.go = bv_decide::external::model_parser::entry_parse_lines_go
+# pending: _private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseHeader = bv_decide::external::model_parser::entry_parse_header
+# pending: _private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parse = bv_decide::external::model_parser::entry_parse
+# Batch T (kernel-perf): LRAT.Cert's ToExpr IntAction instance.
+# pending: _private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction._lam_0 = bv_decide::lrat::cert::entry_inst_to_expr_int_action_lam_0
+# pending: _private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction = bv_decide::lrat::cert::inst_to_expr_int_action

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 40aa469a1b516436
+//! ports.txt fingerprint: 517c84ad15df1904
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5929,6 +5929,36 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Sym_Simp_instAndThenSimproc = crate::simp::simproc::inst_and_then_simproc;
     global l_Lean_Meta_Sym_Simp_instOrElseSimproc = crate::simp::simproc::inst_or_else_simproc;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_external_pending;
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment" = crate::bv_decide::external::model_parser::entry_parse_partial_assignment {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_ModelParser_parsePartialAssignment(x0: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>, lean_types::init::data::byte_array::basic::Iterator>;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment.wsLit" = crate::bv_decide::external::model_parser::entry_ws_lit {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_ModelParser_parsePartialAssignment_wsLit(x0: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::Int, lean_types::init::data::byte_array::basic::Iterator>;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines" = crate::bv_decide::external::model_parser::entry_parse_lines {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_ModelParser_parseLines(x0: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>, lean_types::init::data::byte_array::basic::Iterator>;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines.go" = crate::bv_decide::external::model_parser::entry_parse_lines_go {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_ModelParser_parseLines_go(x0: lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>, x1: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>, lean_types::init::data::byte_array::basic::Iterator>;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseHeader" = crate::bv_decide::external::model_parser::entry_parse_header {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_ModelParser_parseHeader(x0: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::Obj, lean_types::init::data::byte_array::basic::Iterator>;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parse" = crate::bv_decide::external::model_parser::entry_parse {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_ModelParser_parse(x0: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>, lean_types::init::data::byte_array::basic::Iterator>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_lrat_cert_pending;
+    port "_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction._lam_0" = crate::bv_decide::lrat::cert::entry_inst_to_expr_int_action_lam_0 {
+        fn l___private_Lean_Meta_Tactic_BVDecide_LRAT_Cert_0__Lean_Meta_Tactic_BVDecide_instToExprIntAction___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l___private_Lean_Meta_Tactic_BVDecide_LRAT_Cert_0__Lean_Meta_Tactic_BVDecide_instToExprIntAction = crate::bv_decide::lrat::cert::inst_to_expr_int_action;
 }
 
 lean_obj::export! {

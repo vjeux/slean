@@ -8,7 +8,7 @@
 //! `gen/exports.rs`).
 
 use lean_calls::lean::meta::tactic::bv_decide::external as compiled;
-use lean_obj::{LArray, LString, Nat, Value};
+use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::cadical::basic::Solver;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::bv_decide::external::{
@@ -118,21 +118,9 @@ pub fn sat_options_configure_solver(opts: &SatOptions, solver: &Solver) {
 /// `ModelParser.parse.run bytes` (`Std.Internal.Parsec.ByteArray.Parser.run`): the assignment,
 /// or the error at its offset.
 fn run_model_parser(bytes: &[u8]) -> Result<LArray<Prod<Boxed<bool>, Nat>>, String> {
-    use lean_types::init::data::byte_array::basic::{Iterator, IteratorApi};
-    use lean_types::lean_std::internal::parsec::basic::{ErrorView, ParseResultView};
-    let arr = lean_types::ByteArray::from_obj(lean_obj::LByteArray::from_slice(bytes).into_obj());
-    let r = compiled::parse(Iterator::mk(arr, Nat::small(0)));
-    match r.view() {
-        ParseResultView::Success { res, .. } => Ok(res.clone()),
-        ParseResultView::Error { pos, err } => {
-            let e = match err.view() {
-                ErrorView::Eof => "unexpected end of input".to_string(),
-                ErrorView::Other { s } => s.as_str().to_string(),
-                ErrorView::_Phantom(..) => unreachable!(),
-            };
-            Err(format!("offset {}: {e}", pos.idx()))
-        }
-        ParseResultView::_Phantom(..) => unreachable!(),
+    match model_parser::parse(bytes, 0) {
+        Ok((_, a)) => Ok(model_parser::assignment(a)),
+        Err((pos, e)) => Err(format!("offset {pos}: {e}")),
     }
 }
 
@@ -268,4 +256,257 @@ pub fn entry_sat_query(
         binary_proofs,
         mode,
     )
+}
+
+/// Port of `ModelParser` (`External.lean`): the SAT solver's witness, `s SATISFIABLE\n` then
+/// `v` lines of literals, the last ending in ` 0`, parsed with `Std.Internal.Parsec.ByteArray`'s
+/// combinators over the bytes (positions are byte offsets; errors keep Parsec's position and
+/// message).
+pub mod model_parser {
+    use lean_obj::{Int, LArray, Nat, Value};
+    use lean_types::init::data::byte_array::basic::{Iterator, IteratorApi};
+    use lean_types::lean_std::internal::parsec::basic::{
+        Error, ErrorApi, ParseResult, ParseResultApi,
+    };
+    use lean_types::prelude::*;
+    use lean_types::{Boxed, Prod};
+
+    /// `Std.Internal.Parsec.Error`.
+    pub enum PErr {
+        Eof,
+        Other(String),
+    }
+
+    impl std::fmt::Display for PErr {
+        /// `instToStringError`.
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                PErr::Eof => f.write_str("unexpected end of input"),
+                PErr::Other(s) => f.write_str(s),
+            }
+        }
+    }
+
+    /// A parse: the position after it and its value, or the position of the error.
+    pub type P<T> = Result<(usize, T), (usize, PErr)>;
+
+    /// `skipByte b` (`pbyte b`): fails without consuming input.
+    fn skip_byte(s: &[u8], i: usize, b: u8) -> P<()> {
+        match s.get(i) {
+            Some(&got) if got == b => Ok((i + 1, ())),
+            Some(_) => Err((i, PErr::Other(format!("expected: '{b}'")))),
+            None => Err((i, PErr::Eof)),
+        }
+    }
+
+    /// `skipString str` (`skipBytes str.toUTF8`): fails at the first byte that differs.
+    fn skip_string(s: &[u8], i: usize, want: &[u8]) -> P<()> {
+        let mut j = i;
+        for &w in want {
+            match s.get(j) {
+                Some(&got) if got == w => j += 1,
+                Some(&got) => {
+                    return Err((j, PErr::Other(format!("expected byte {w}, got {got}"))));
+                }
+                None => return Err((j, PErr::Eof)),
+            }
+        }
+        Ok((j, ()))
+    }
+
+    /// `LRAT.Parser.Text.skipNewline`: `skipByteChar '\n' <|> skipString "\r\n"`.
+    fn skip_newline(s: &[u8], i: usize) -> P<()> {
+        match skip_byte(s, i, b'\n') {
+            Ok(r) => Ok(r),
+            Err((j, _)) if j == i => skip_string(s, i, b"\r\n"),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// `digits`: one or more ASCII digits.
+    fn digits(s: &[u8], i: usize) -> P<Nat> {
+        match s.get(i) {
+            None => Err((i, PErr::Eof)),
+            Some(b) if !b.is_ascii_digit() => Err((i, PErr::Other("digit expected".to_string()))),
+            Some(_) => {
+                let ten = Nat::from_u64(10);
+                let mut acc = Nat::from_u64(0);
+                let mut j = i;
+                while let Some(&b) = s.get(j) {
+                    if !b.is_ascii_digit() {
+                        break;
+                    }
+                    acc = acc.mul(&ten).add(&Nat::from_u64((b - b'0') as u64));
+                    j += 1;
+                }
+                Ok((j, acc))
+            }
+        }
+    }
+
+    /// `LRAT.Parser.Text.parsePos`: a positive number.
+    fn parse_pos(s: &[u8], i: usize) -> P<Nat> {
+        let (j, n) = digits(s, i)?;
+        if n.is_zero() {
+            return Err((j, PErr::Other("id was 0".to_string())));
+        }
+        Ok((j, n))
+    }
+
+    /// `LRAT.Parser.Text.parseLit`: a nonzero literal, negative after a `-`.
+    fn parse_lit(s: &[u8], i: usize) -> P<Int> {
+        match s.get(i) {
+            None => Err((i, PErr::Eof)),
+            Some(b'-') => {
+                let (j, ()) = skip_byte(s, i, b'-')?;
+                let (k, n) = parse_pos(s, j)?;
+                Ok((k, n.to_int().neg()))
+            }
+            Some(_) => {
+                let (j, n) = parse_pos(s, i)?;
+                Ok((j, n.to_int()))
+            }
+        }
+    }
+
+    /// `parsePartialAssignment.wsLit`: a space, then a literal.
+    pub fn ws_lit(s: &[u8], i: usize) -> P<Int> {
+        let (j, ()) = skip_byte(s, i, b' ')?;
+        parse_lit(s, j)
+    }
+
+    /// The assignment of a literal: its sign and variable.
+    pub type Lit = (bool, Nat);
+
+    /// `parsePartialAssignment`: a `v` line, terminal when it ends in ` 0`.
+    pub fn parse_partial_assignment(s: &[u8], i: usize) -> P<(bool, Vec<Lit>)> {
+        let (mut j, ()) = skip_byte(s, i, b'v')?;
+        // `many (attempt wsLit)`.
+        let mut idents = Vec::new();
+        while let Ok((k, lit)) = ws_lit(s, j) {
+            idents.push(lit);
+            j = k;
+        }
+        let zero = Int::from_i64(0);
+        let idents: Vec<Lit> = idents
+            .into_iter()
+            .map(|l| (l > zero, l.nat_abs()))
+            .collect();
+        // `tryCatch (skipString " 0") (fun _ => pure (true, idents)) (fun _ => skipNewline …)`.
+        match skip_string(s, j, b" 0") {
+            Ok((k, ())) => Ok((k, (true, idents))),
+            Err((k, _)) if k == j => {
+                let (k, ()) = skip_newline(s, j)?;
+                Ok((k, (false, idents)))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// `parseLines.go acc`: `v` lines up to the terminal one.
+    pub fn parse_lines_go(s: &[u8], i: usize, mut acc: Vec<Lit>) -> P<Vec<Lit>> {
+        let mut i = i;
+        loop {
+            let (j, (terminal, more)) = parse_partial_assignment(s, i)?;
+            acc.extend(more);
+            if terminal {
+                return Ok((j, acc));
+            }
+            i = j;
+        }
+    }
+
+    /// `parseHeader`: `s SATISFIABLE` and a newline.
+    pub fn parse_header(s: &[u8], i: usize) -> P<()> {
+        let (j, ()) = skip_string(s, i, b"s SATISFIABLE")?;
+        skip_newline(s, j)
+    }
+
+    /// `parse`: the header, then the lines.
+    pub fn parse(s: &[u8], i: usize) -> P<Vec<Lit>> {
+        let (j, ()) = parse_header(s, i)?;
+        parse_lines_go(s, j, Vec::new())
+    }
+
+    /// The parsed assignment as Lean's `Array (Bool × Nat)`.
+    pub fn assignment(a: Vec<Lit>) -> LArray<Prod<Boxed<bool>, Nat>> {
+        LArray::from_vec(
+            a.into_iter()
+                .map(|(b, n)| Prod::new(Boxed::new(b), n))
+                .collect(),
+        )
+    }
+
+    /// Runs `p` on a `ByteArray.Iterator`, its result as Parsec's `ParseResult` (the iterator
+    /// itself when the position is unchanged).
+    fn on_iterator<T, R: Value>(
+        it: Iterator,
+        p: impl FnOnce(&[u8], usize) -> P<T>,
+        out: impl FnOnce(T) -> R,
+    ) -> ParseResult<R, Iterator> {
+        let bytes = lean_obj::LByteArray::from_obj(it.array().clone().into_obj());
+        let i = it.idx().to_u64().map_or(usize::MAX, |v| v as usize);
+        let at = |j: usize| {
+            if j == i {
+                it.clone()
+            } else {
+                Iterator::mk(it.array().clone(), Nat::from_u64(j as u64))
+            }
+        };
+        match p(bytes.as_slice(), i) {
+            Ok((j, v)) => ParseResult::success(at(j), out(v)),
+            Err((j, e)) => {
+                let err = match e {
+                    PErr::Eof => Error::eof(),
+                    PErr::Other(m) => Error::other(lean_obj::LString::new(&m)),
+                };
+                ParseResult::error(at(j), err)
+            }
+        }
+    }
+
+    // ----- entries (the compiled signatures' argument forms)
+
+    /// `ModelParser.parsePartialAssignment`.
+    pub fn entry_parse_partial_assignment(
+        it: Iterator,
+    ) -> ParseResult<Prod<Boxed<bool>, LArray<Prod<Boxed<bool>, Nat>>>, Iterator> {
+        on_iterator(it, parse_partial_assignment, |(t, a)| {
+            Prod::new(Boxed::new(t), assignment(a))
+        })
+    }
+
+    /// `ModelParser.parsePartialAssignment.wsLit`.
+    pub fn entry_ws_lit(it: Iterator) -> ParseResult<Int, Iterator> {
+        on_iterator(it, ws_lit, |l| l)
+    }
+
+    /// `ModelParser.parseLines`.
+    pub fn entry_parse_lines(
+        it: Iterator,
+    ) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
+        on_iterator(it, |s, i| parse_lines_go(s, i, Vec::new()), assignment)
+    }
+
+    /// `ModelParser.parseLines.go acc`.
+    pub fn entry_parse_lines_go(
+        acc: LArray<Prod<Boxed<bool>, Nat>>,
+        it: Iterator,
+    ) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
+        let acc: Vec<Lit> = acc
+            .iter()
+            .map(|p| (p.fst().get(), p.snd().clone()))
+            .collect();
+        on_iterator(it, |s, i| parse_lines_go(s, i, acc), assignment)
+    }
+
+    /// `ModelParser.parseHeader`.
+    pub fn entry_parse_header(it: Iterator) -> ParseResult<lean_obj::Obj, Iterator> {
+        on_iterator(it, parse_header, |()| lean_obj::Obj::boxed(0))
+    }
+
+    /// `ModelParser.parse`.
+    pub fn entry_parse(it: Iterator) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
+        on_iterator(it, parse, assignment)
+    }
 }
