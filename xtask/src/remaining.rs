@@ -163,6 +163,52 @@ pub fn rust_fns(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
             }
         }
     }
+    // A declaration still forwarded to its compiled original is not ported, whatever a doc
+    // comment says (kernel-perf, Dec 10: "X stays Lean's (forwarded)" docs hid ~300 live lines).
+    for (m, names) in forwarded_names(root) {
+        if let Some(set) = out.get_mut(&m) {
+            for n in names {
+                set.remove(&n);
+            }
+        }
+    }
+    out
+}
+
+/// Per swapped module, the normalized names of the declarations its export block still
+/// forwards to their compiled originals (a `forward [...]` line's `// <name> def` comment; aux
+/// declarations such as `._redArg` or `._lam_0` are left out).
+pub fn forwarded_names(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
+    let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        let (mut module, mut in_forward) = (String::new(), false);
+        for l in text.lines().map(str::trim) {
+            if let Some(m) = l
+                .strip_prefix("module ")
+                .and_then(|r| r.split_once('"'))
+                .and_then(|(_, r)| r.split_once('"'))
+            {
+                module = m.0.to_string();
+            } else if l.starts_with("forward [") {
+                in_forward = !l.ends_with("];");
+            } else if in_forward && l.starts_with(']') {
+                in_forward = false;
+            } else if in_forward
+                && let Some((_, c)) = l.split_once("// ")
+                && let Some(name) = c.split_whitespace().next()
+                && !name.split('.').any(|s| s.starts_with('_'))
+            {
+                let last = name.rsplit('.').next().unwrap_or(name);
+                out.entry(module.clone()).or_default().insert(norm(last));
+            }
+        }
+    }
     out
 }
 
@@ -987,6 +1033,39 @@ mod tests {
             chunk_status_from(name, Some(189), m, &decls, &on, &none, &fns),
             Status::On
         );
+    }
+
+    /// spec 040 FR26: a declaration its module's export block still forwards to the compiled
+    /// original is not Internal, whatever a doc comment names (kernel-perf, Dec 10).
+    #[test]
+    fn forwarded_declarations_are_not_internal() {
+        let root = std::env::temp_dir().join(format!("slean-rem-fwd-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("crates/slean-sym/src/gen")).unwrap();
+        std::fs::write(
+            root.join("crates/slean-sym/src/gen/exports.rs"),
+            "lean_obj::export! {\n    module sym_m = \"Lean.Meta.Sym.SymM\";\n    forward [\n        l_Lean_Meta_Sym_SymM_run(O) -> O; // Lean.Meta.Sym.SymM.run def (@& TObject) : TObject\n        l_Lean_Meta_Sym_SymM_run___redArg(O) -> O; // Lean.Meta.Sym.SymM.run._redArg def (@& TObject) : TObject\n    ];\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/slean-sym/src/sym_m.rs"),
+            "//! Port of `src/Lean/Meta/Sym/SymM.lean`.\n/// `SymM.run` stays Lean's (forwarded).\nfn share() {}\n",
+        )
+        .unwrap();
+        let fwd = forwarded_names(&root);
+        assert_eq!(fwd.get("Lean.Meta.Sym.SymM").map(|s| s.len()), Some(1));
+        let fns = rust_fns(&root);
+        let (none, on) = (BTreeSet::new(), BTreeSet::new());
+        assert_eq!(
+            status(
+                "Lean.Meta.Sym.SymM.run",
+                "Lean.Meta.Sym.SymM",
+                &on,
+                &none,
+                &fns
+            ),
+            Status::Left
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// code of its own), and a type-valued `opaque` has no code at all (server, Dec 10).
