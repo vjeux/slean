@@ -6,3 +6,6 @@ _private.Lean.Parser.Extension.0.Lean.Parser.ParserAttribute.add = safe::extensi
 Lean.Parser.declareBuiltinParser = safe::extension::declare_entries::declare_builtin_parser
 Lean.Parser.declareLeadingBuiltinParser = safe::extension::declare_entries::declare_leading_builtin_parser
 Lean.Parser.declareTrailingBuiltinParser = safe::extension::declare_entries::declare_trailing_builtin_parser
+Lean.Parser.Term.Doc.getRecommendedSpellingString = safe::term_doc::entries::get_recommended_spelling_string
+_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.bullet = safe::term_doc::entries::bullet
+_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.indentLine = safe::term_doc::entries::indent_line

@@ -1,0 +1,85 @@
+//! Port of Lean v4.36.0's `src/Lean/Parser/Term/Doc.lean` (Copyright Lean FRO, Apache 2.0) on
+//! lean-obj's safe API: rendering a declaration's recommended spellings for its docstring.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::LString;
+use lean_types::init::prelude::Name;
+use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::parser::term::doc::RecommendedSpelling;
+use lean_types::prelude::*;
+
+/// `Char.isWhitespace`: space, tab, carriage return or newline.
+fn is_whitespace(c: char) -> bool {
+    c == ' ' || c == '\t' || c == '\r' || c == '\n'
+}
+
+/// `String.trimAsciiEnd`.
+fn trim_end(s: &str) -> &str {
+    s.trim_end_matches(is_whitespace)
+}
+
+/// `getRecommendedSpellingString.indentLine str` (private).
+pub fn indent_line(s: &str) -> String {
+    let mut out = if s.chars().all(is_whitespace) {
+        s.to_string()
+    } else {
+        format!("   {s}")
+    };
+    out.push('\n');
+    out
+}
+
+/// `getRecommendedSpellingString.bullet spelling` (private): the spelling's markdown bullet.
+pub fn bullet(spelling: &RecommendedSpelling) -> String {
+    let first = format!(
+        " * The recommended spelling of `{}` in identifiers is `{}`",
+        spelling.notation().as_str(),
+        spelling.recommended_spelling().as_str()
+    );
+    let lines: Option<Vec<&str>> = spelling
+        .additional_information_q()
+        .get()
+        .map(|s| s.as_str().split('\n').collect());
+    match lines.as_deref() {
+        None | Some([]) => format!("{first}.\n\n"),
+        Some([l]) => format!("{first} ({}).\n\n", trim_end(l)),
+        Some(ls) => {
+            let body: String = ls.iter().map(|l| indent_line(l)).collect();
+            format!("{first}.\n\n{body}\n\n")
+        }
+    }
+}
+
+/// `getRecommendedSpellingString env declName`: the docstring appendix listing the declaration's
+/// recommended spellings, or "".
+pub fn get_recommended_spelling_string(env: LeanEnvironment, decl_name: Name) -> String {
+    let spellings =
+        lean_calls::lean::parser::term::doc::get_recommended_spellings_for_name(env, decl_name);
+    if spellings.is_empty() {
+        return String::new();
+    }
+    let mut s = String::from("\n\nConventions for notations in identifiers:\n\n");
+    for sp in spellings.iter() {
+        s.push_str(&bullet(sp));
+    }
+    trim_end(&s).to_string()
+}
+
+/// Port entries of `Lean.Parser.Term.Doc`.
+pub mod entries {
+    use super::*;
+
+    /// `getRecommendedSpellingString`.
+    pub fn get_recommended_spelling_string(env: LeanEnvironment, decl_name: Name) -> LString {
+        LString::new(&super::get_recommended_spelling_string(env, decl_name))
+    }
+    /// `getRecommendedSpellingString.bullet` (private).
+    pub fn bullet(spelling: RecommendedSpelling) -> LString {
+        LString::new(&super::bullet(&spelling))
+    }
+    /// `getRecommendedSpellingString.indentLine` (private).
+    pub fn indent_line(s: LString) -> LString {
+        LString::new(&super::indent_line(s.as_str()))
+    }
+}
