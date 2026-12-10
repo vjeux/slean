@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 33168904e8f5b619
+//! ports.txt fingerprint: 3ba8b3fa153eb2a7
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -10063,6 +10063,43 @@ lean_obj::export! {
     port "Lean.Lsp.Ipc.shutdown" = crate::data::lsp_ipc::shutdown {
         fn l_Lean_Lsp_Ipc_shutdown(x0: lean_obj::Nat, x1: &lean_types::init::system::io::Child, x2: void) -> eio ();
         boxed l_Lean_Lsp_Ipc_shutdown___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_expr_pending;
+    port "Lean.Literal.hash" = crate::vocab::expr_odb::entries::literal_hash {
+        fn l_Lean_Literal_hash(x0: &lean_types::lean::expr::Literal) -> u64;
+        boxed l_Lean_Literal_hash___boxed;
+    }
+    port "Lean.Literal.lt" = crate::vocab::expr_odb::entries::literal_lt {
+        fn l_Lean_Literal_lt(x0: &lean_types::lean::expr::Literal, x1: &lean_types::lean::expr::Literal) -> bool;
+        boxed l_Lean_Literal_lt___boxed;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.getAppArgsAux" = crate::vocab::expr_odb::entries::get_app_args_aux {
+        fn l___private_Lean_Expr_0__Lean_Expr_getAppArgsAux(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.getAppRevArgsAux" = crate::vocab::expr_odb::entries::get_app_rev_args_aux {
+        fn l___private_Lean_Expr_0__Lean_Expr_getAppRevArgsAux(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "Lean.Expr.getAppArgsN" = crate::vocab::expr_odb::entries::get_app_args_n {
+        fn l_Lean_Expr_getAppArgsN(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop" = crate::vocab::expr_odb::entries::get_app_args_n_loop {
+        fn l___private_Lean_Expr_0__Lean_Expr_getAppArgsN_loop(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "Lean.FVarIdSet.insert" = crate::vocab::expr_odb::entries::fvar_id_set_insert {
+        fn l_Lean_FVarIdSet_insert(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x1: lean_types::lean::expr::FVarId) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+    }
+    port "Lean.FVarIdSet.union" = crate::vocab::expr_odb::entries::fvar_id_set_union {
+        fn l_Lean_FVarIdSet_union(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+    }
+    port "Lean.FVarIdSet.ofList" = crate::vocab::expr_odb::entries::fvar_id_set_of_list {
+        fn l_Lean_FVarIdSet_ofList(x0: &lean_types::List<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+        boxed l_Lean_FVarIdSet_ofList___boxed;
+    }
+    port "Lean.MVarIdSet.insert" = crate::vocab::expr_odb::entries::mvar_id_set_insert {
+        fn l_Lean_MVarIdSet_insert(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>, x1: lean_types::lean::expr::MVarId) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>;
     }
 }
 
