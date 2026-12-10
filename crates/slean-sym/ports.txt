@@ -752,4 +752,4 @@ Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_0 = bv_decide::n
 # pending: _private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.structuresPass.postprocess = bv_decide::normalize::structures::entry_postprocess
 # pending: Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_0 = bv_decide::normalize::embedded_constraint::entry_embedded_constraint_body (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
 # Batch S (kernel-perf): bv_decide Prover.Basic's reflectBV.
-# pending: Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
+Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
