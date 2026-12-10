@@ -756,3 +756,4 @@ Lean.Meta.Tactic.Grind.Homomorphism
 Lean.Meta.Tactic.Grind.Homo
 # kernel (slean-grind): Main's mkGlobalDiag calls mkEMatchDiagMessages
 Lean.Meta.Tactic.Grind.EMatchDiagnostics
+Lean.Meta.Tactic.Simp.Arith.Int.Basic

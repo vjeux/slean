@@ -142,3 +142,5 @@ _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.discharge? = main_hyps::d
 Lean.Meta.Grind.AC.check = ac::eq::check
 Lean.Meta.Grind.AC.check' = ac::eq::check_prime
 Lean.Meta.Grind.AC.mkEqData = ac::eq::mk_eq_data
+Lean.Meta.Grind.Arith.Cutsat.UnsatProof.toExprProof = arith::cutsat::proof::unsat_proof_to_expr_proof_safe
+Lean.Meta.Grind.Arith.Cutsat.setInconsistent = arith::cutsat::proof::set_inconsistent_safe
