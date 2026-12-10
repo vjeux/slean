@@ -11,6 +11,7 @@ pub mod command;
 pub mod decl_modifiers;
 pub mod decl_name_gen;
 pub mod def_view;
+pub mod deprecated_syntax;
 pub mod deriving;
 pub mod r#do;
 pub mod doc_string;

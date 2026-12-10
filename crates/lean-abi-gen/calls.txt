@@ -881,3 +881,4 @@ Lean.Meta.Tactic.Revert
 Lean.Elab.StructInstHint
 Lean.InternalExceptionId
 Init.System.Platform
+Lean.Elab.DeprecatedSyntax

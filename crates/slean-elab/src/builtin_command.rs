@@ -1341,3 +1341,69 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
     })?;
     Ok(())
 }
+
+/// `elabDeprecatedSyntax stx`: `deprecated_syntax kind "text"? (since := "...")?` records the
+/// kind's deprecation (warning when `since` is missing).
+pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::lean::elab::deprecated_syntax::{
+        SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
+    };
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let id = arg(&stx, 1);
+    let ns = get_scope(m)?.curr_namespace().clone();
+    let k = lean_calls::init::prelude::get_id(&id);
+    let kind: Name = lift_core_r(m, move |m| {
+        lean_calls::lean::elab::builtin_command::check_syntax_node_kind_at_namespaces_at_elab_deprecated_syntax(
+            m,
+            k.clone(),
+            ns.clone(),
+        )
+    })?;
+    let str_lit = |s: &Syntax| lean_calls::init::meta::defs::is_str_lit_q(s);
+    let a2 = arg(&stx, 2);
+    let text_q = if lean_calls::init::meta::defs::is_none(&a2) {
+        LOption::none()
+    } else {
+        str_lit(&arg(&a2, 0))
+    };
+    let a3 = arg(&stx, 3);
+    let since_q = if lean_calls::init::meta::defs::is_none(&a3) {
+        LOption::none()
+    } else {
+        str_lit(&arg(&a3, 3))
+    };
+    if since_q.get().is_none() {
+        let s = stx.clone();
+        let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
+            lean_calls::lean::linter::deprecated::mk_since_hint(m, s.clone())
+        })?;
+        let msg = compose(
+            sm(
+                "`deprecated_syntax` should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
+            ),
+            hint,
+        );
+        lean_calls::lean::elab::builtin_command::log_warning_at_builtin_command(m, msg)?;
+    }
+    let entry = SyntaxDeprecationEntry::mk(kind, text_q, since_q);
+    m.state().update(move |s| {
+        let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
+            lean_calls::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get(),
+        )
+        .clone();
+        let am = ext.to_env_extension().async_mode().clone();
+        let env = lean_calls::lean::environment::add_entry(
+            ext,
+            s.env().clone(),
+            entry.into_obj(),
+            &am,
+            Name::anonymous(),
+            {
+                use lean_types::lean::environment::WriteLogApi;
+                lean_types::lean::environment::WriteLog::missing()
+            },
+        );
+        s.with_env(env)
+    });
+    Ok(())
+}
