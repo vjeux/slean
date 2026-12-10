@@ -521,3 +521,171 @@ pub fn to_string_position(p: lean_obj::Obj) -> lean_obj::Obj {
     let p = Position::from_obj(p);
     LString::new(&format!("({}, {})", p.line(), p.character())).into_obj()
 }
+
+/// `Lean.Lsp.instToJsonImportInfo._lam_0`: `[module, isPrivate, isAll, isMeta]`.
+pub fn to_json_import_info(info: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    use lean_types::lean::data::lsp::internal::{ImportInfo, ImportInfoApi as _};
+    let i = ImportInfo::cast_ref(info);
+    Json::arr(LArray::from_vec(vec![
+        Json::str(i.module().clone()),
+        Json::bool(i.is_private()),
+        Json::bool(i.is_all()),
+        Json::bool(i.is_meta()),
+    ]))
+    .into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonImportInfo._lam_0`: the inverse, of an array of four.
+pub fn from_json_import_info(j: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::data::json::basic::{Json, JsonView};
+    use lean_types::lean::data::lsp::internal::{ImportInfo, ImportInfoApi as _};
+    let JsonView::Arr { elems } = Json::cast_ref(j).view() else {
+        return err("Expected array, got other JSON type".to_string());
+    };
+    if elems.len() != 4 {
+        return err("Expected array, got other JSON type".to_string());
+    }
+    let module = match crate::data::json::get_str_q(elems.get(0).unwrap().clone()).view() {
+        ExceptView::Ok { a0 } => a0.clone(),
+        ExceptView::Error { a0 } => {
+            return lean_types::init::prelude::Except::<LString, lean_obj::Obj>::error(a0.clone())
+                .into_obj();
+        }
+        _ => unreachable!(),
+    };
+    let mut flags = [false; 3];
+    for (k, f) in flags.iter_mut().enumerate() {
+        match crate::data::json::get_bool_q(elems.get(k + 1).unwrap()).view() {
+            ExceptView::Ok { a0 } => *f = a0.get(),
+            ExceptView::Error { a0 } => {
+                return lean_types::init::prelude::Except::<LString, lean_obj::Obj>::error(
+                    a0.clone(),
+                )
+                .into_obj();
+            }
+            _ => unreachable!(),
+        }
+    }
+    ok(ImportInfo::mk(module, flags[0], flags[1], flags[2]).into_obj())
+}
+
+/// `Lean.Lsp.instToJsonDeclInfo._lam_0`: the eight positions, in order.
+pub fn to_json_decl_info(i: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _, JsonNumber, JsonNumberApi as _};
+    use lean_types::lean::data::lsp::internal::{DeclInfo, DeclInfoApi as _};
+    let i = DeclInfo::from_obj(i);
+    let ns = [
+        i.range_start_pos_line(),
+        i.range_start_pos_character(),
+        i.range_end_pos_line(),
+        i.range_end_pos_character(),
+        i.selection_range_start_pos_line(),
+        i.selection_range_start_pos_character(),
+        i.selection_range_end_pos_line(),
+        i.selection_range_end_pos_character(),
+    ];
+    Json::arr(LArray::from_vec(
+        ns.iter()
+            .map(|n| Json::num(JsonNumber::mk(lean_obj::Int::of_nat(n), Nat::small(0))))
+            .collect(),
+    ))
+    .into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonDeclInfo._lam_0` (its first argument is `Inhabited Json`'s default, for
+/// `xs[i]!`): the inverse, of a list of eight.
+pub fn from_json_decl_info(_inhabited: &lean_obj::Obj, j: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonView};
+    use lean_types::lean::data::lsp::internal::{DeclInfo, DeclInfoApi as _};
+    let j = Json::from_obj(j);
+    let JsonView::Arr { elems } = j.view() else {
+        return err("Expected list".to_string());
+    };
+    if elems.len() != 8 {
+        return err(format!(
+            "Expected list of length 8, not length {}",
+            elems.len()
+        ));
+    }
+    let mut ns = Vec::with_capacity(8);
+    for e in elems.iter() {
+        match get_nat_full(e) {
+            Ok(n) => ns.push(n),
+            Err(e) => {
+                return lean_types::init::prelude::Except::<LString, lean_obj::Obj>::error(e)
+                    .into_obj();
+            }
+        }
+    }
+    let mut it = ns.into_iter();
+    let mut n = || it.next().unwrap();
+    ok(DeclInfo::mk(n(), n(), n(), n(), n(), n(), n(), n()).into_obj())
+}
+
+/// `Lean.Lsp.RefIdent.toJson id`: `toJson (toJsonRepr id)`.
+pub fn ref_ident_to_json(id: RefIdent) -> lean_types::lean::data::json::basic::Json {
+    let inst = lean_calls::lean::data::lsp::internal::INST_TO_JSON_REF_IDENT_JSON_REPR
+        .get()
+        .clone();
+    Value::from_obj(
+        lean_obj::closure::Closure::from_obj(inst.into_obj())
+            .apply1(ref_ident_to_json_repr(id).into_obj()),
+    )
+}
+
+/// `Lean.Lsp.RefIdent.fromJson? s`: `fromJsonRepr <$> fromJson? s`.
+pub fn ref_ident_from_json_q(
+    s: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<LString, RefIdent> {
+    use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
+    let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_REF_IDENT_JSON_REPR
+        .get()
+        .clone();
+    let r = Except::<LString, lean_obj::Obj>::from_obj(
+        lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(s.into_obj()),
+    );
+    match r.view() {
+        ExceptView::Ok { a0 } => Except::ok(ref_ident_from_json_repr(Value::from_obj(a0.clone()))),
+        ExceptView::Error { a0 } => Except::error(a0.clone()),
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Lsp.instFromJsonMarkupKind._lam_0`: `"plaintext"`, `"markdown"`.
+pub fn from_json_markup_kind(j: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonView};
+    match Json::cast_ref(j).view() {
+        JsonView::Str { s } if s.as_str() == "plaintext" => ok_idx(0),
+        JsonView::Str { s } if s.as_str() == "markdown" => ok_idx(1),
+        _ => err("unknown MarkupKind".to_string()),
+    }
+}
+
+/// `Lean.Lsp.instToJsonMarkupKind._lam_0`.
+pub fn to_json_markup_kind(a: u8) -> lean_obj::Obj {
+    json_str(["plaintext", "markdown"][a as usize])
+}
+
+/// `Lean.Lsp.instToStringTextDocumentPositionParams._lam_0`: `uri:line:character`.
+pub fn to_string_text_document_position_params(p: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::lsp::basic::{
+        TextDocumentIdentifierApi as _, TextDocumentPositionParams,
+        TextDocumentPositionParamsApi as _,
+    };
+    use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
+    let p = TextDocumentPositionParams::from_obj(p);
+    LString::new(&format!(
+        "{}:{}:{}",
+        p.text_document().uri().as_str(),
+        p.position().line(),
+        p.position().character()
+    ))
+    .into_obj()
+}
+
+/// `Lean.Lsp.instCoeTextEditTextEditBatch._lam_0`: `#[te]`.
+pub fn coe_text_edit_text_edit_batch(te: lean_obj::Obj) -> lean_obj::Obj {
+    LArray::<lean_obj::Obj>::from_vec(vec![te]).into_obj()
+}

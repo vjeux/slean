@@ -1811,6 +1811,16 @@ Lean.JsonRpc.instCoeOutResponseErrorMessageOfToJson._redArg = data::json_rpc::in
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonFileChangeType._lam_0 = data::lsp::from_json_file_change_type
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonFileChangeType._lam_0 = data::lsp::to_json_file_change_type
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToStringPosition._lam_0 = data::lsp::to_string_position
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonImportInfo._lam_0 = data::lsp::to_json_import_info
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonImportInfo._lam_0 = data::lsp::from_json_import_info
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonDeclInfo._lam_0 = data::lsp::to_json_decl_info
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonDeclInfo._lam_0 = data::lsp::from_json_decl_info
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.RefIdent.toJson = data::lsp::ref_ident_to_json
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.RefIdent.fromJson? = data::lsp::ref_ident_from_json_q
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonMarkupKind._lam_0 = data::lsp::from_json_markup_kind
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonMarkupKind._lam_0 = data::lsp::to_json_markup_kind
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToStringTextDocumentPositionParams._lam_0 = data::lsp::to_string_text_document_position_params
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instCoeTextEditTextEditBatch._lam_0 = data::lsp::coe_text_edit_text_edit_batch
 
 # Lean.DocString.Types (docstring track)
 Lean.Doc.Inline.cast = doc_string_types::inline_cast
