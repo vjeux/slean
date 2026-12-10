@@ -1503,3 +1503,303 @@ pub mod es_aux_entries {
         super::elab_syntax(m, &stx).map(|_| ())
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Syntax categories (Syntax.lean: declareSyntaxCatQuotParser, elabDeclareSyntaxCat)
+
+/// `(t)` in a `Lean/Elab/Syntax.lean` command quotation.
+fn cmd_paren(q: &Quot, t: Syntax) -> Syntax {
+    q.paren(CMD_OPENS, t)
+}
+
+/// A quotation identifier `Lean.ParserDescr.<c>` (written in full): the constructor, also a
+/// namespace.
+fn full_pd_ident(q: &Quot, c: &str) -> Syntax {
+    let n = name(&["Lean", "ParserDescr", c]);
+    q.ident_pre(
+        &format!("Lean.ParserDescr.{c}"),
+        n.clone(),
+        vec![
+            Preresolved::decl(n.clone(), lean_types::List::nil()),
+            Preresolved::namespace(n),
+        ],
+    )
+}
+
+/// `` `n `` written in a quotation: a `quotedName` with the quotation's source information.
+fn quoted_name_lit(q: &Quot, text: &str) -> Syntax {
+    q.node(
+        term_k("quotedName"),
+        vec![q.node(name(&["name"]), vec![q.atom(text)])],
+    )
+}
+
+/// The command declaration `[doc?] [@[attrs]] public meta def <declId> : <ty> := <body>`, as
+/// this file's quotations build it.
+fn meta_def(
+    q: &Quot,
+    doc: Option<Syntax>,
+    attrs: Option<Syntax>,
+    decl_id: Syntax,
+    ty: Syntax,
+    body: Syntax,
+) -> Syntax {
+    let modifiers = q.node(
+        cmd_k("declModifiers"),
+        vec![
+            q.null(doc.into_iter().collect()),
+            q.null(attrs.into_iter().collect()),
+            q.null(vec![q.node(cmd_k("public"), vec![q.atom("public")])]),
+            q.null(vec![]),
+            q.null(vec![q.node(cmd_k("meta"), vec![q.atom("meta")])]),
+            q.null(vec![]),
+            q.null(vec![]),
+        ],
+    );
+    let def = q.node(
+        cmd_k("definition"),
+        vec![
+            q.atom("def"),
+            decl_id,
+            q.node(
+                cmd_k("optDeclSig"),
+                vec![
+                    q.null(vec![]),
+                    q.null(vec![q.node(term_k("typeSpec"), vec![q.atom(":"), ty])]),
+                ],
+            ),
+            q.node(
+                cmd_k("declValSimple"),
+                vec![
+                    q.atom(":="),
+                    body,
+                    q.node(
+                        name(&["Lean", "Parser", "Termination", "suffix"]),
+                        vec![q.null(vec![]), q.null(vec![])],
+                    ),
+                    q.null(vec![]),
+                ],
+            ),
+            q.null(vec![]),
+        ],
+    );
+    q.node(cmd_k("declaration"), vec![modifiers, def])
+}
+
+/// `ident` coerced to `declId` (an antiquotation of an identifier term): no source information.
+fn coerced_decl_id(id: Syntax) -> Syntax {
+    let none_null = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![]));
+    lean_calls::init::prelude::mk_node(
+        cmd_k("declId"),
+        lean_obj::LArray::from_vec(vec![id, none_null]),
+    )
+    .raw()
+    .clone()
+}
+
+/// `declareSyntaxCatQuotParser catName` (private): the `` `(cat| …) `` quotation parser of a
+/// new syntax category.
+pub fn declare_syntax_cat_quot_parser(
+    m: &mut CommandM<'_>,
+    cat_name: &Name,
+) -> Result<(), Exception> {
+    use lean_types::init::prelude::NameView;
+    let NameView::Str { str: suffix, .. } = cat_name.view() else {
+        return Ok(());
+    };
+    let quot_symbol = LString::new(&format!("`({}| ", suffix.as_str()));
+    let nm = lean_calls::init::prelude::name_append(cat_name.clone(), name(&["quot"]));
+    let q = crate::macro_arg_util::command_quot(m);
+    let max_prec = lean_calls::lean::parser::types::MAX_PREC.get().clone();
+    let andthen = || quoted_name_lit(&q, "`andthen");
+    let symbol_quot = cmd_paren(
+        &q,
+        app(
+            &q,
+            full_pd_ident(&q, "symbol"),
+            vec![quote_str(&quot_symbol)],
+        ),
+    );
+    let cat = cmd_paren(
+        &q,
+        app(
+            &q,
+            full_pd_ident(&q, "cat"),
+            vec![
+                crate::quot::quote_name(cat_name),
+                q.node(name(&["num"]), vec![q.atom("0")]),
+            ],
+        ),
+    );
+    let close = cmd_paren(
+        &q,
+        app(
+            &q,
+            full_pd_ident(&q, "symbol"),
+            vec![q.node(name(&["str"]), vec![q.atom("\")\"")])],
+        ),
+    );
+    let inner_seq = cmd_paren(
+        &q,
+        app(&q, full_pd_ident(&q, "binary"), vec![andthen(), cat, close]),
+    );
+    let seq = cmd_paren(
+        &q,
+        app(
+            &q,
+            full_pd_ident(&q, "binary"),
+            vec![andthen(), symbol_quot, inner_seq],
+        ),
+    );
+    let node = cmd_paren(
+        &q,
+        app(
+            &q,
+            full_pd_ident(&q, "node"),
+            vec![
+                crate::quot::quote_name(&nm),
+                crate::quot::quote_nat(&max_prec),
+                seq,
+            ],
+        ),
+    );
+    let body = app(
+        &q,
+        full_pd_ident(&q, "node"),
+        vec![
+            quoted_name_lit(&q, "`Lean.Parser.Term.quot"),
+            crate::quot::quote_nat(&max_prec),
+            node,
+        ],
+    );
+    let attr = q.node(
+        term_k("attributes"),
+        vec![
+            q.atom("@["),
+            q.null(vec![q.node(
+                term_k("attrInstance"),
+                vec![
+                    q.node(term_k("attrKind"), vec![q.null(vec![])]),
+                    q.node(
+                        name(&["Lean", "Parser", "Attr", "simple"]),
+                        vec![q.ident("term_parser"), q.null(vec![])],
+                    ),
+                ],
+            )]),
+            q.atom("]"),
+        ],
+    );
+    let n = name(&["Lean", "ParserDescr"]);
+    let ty = q.ident_pre(
+        "Lean.ParserDescr",
+        n.clone(),
+        vec![
+            Preresolved::decl(n.clone(), lean_types::List::nil()),
+            Preresolved::namespace(n),
+        ],
+    );
+    let decl_id = coerced_decl_id(
+        lean_calls::init::meta::defs::lean_mk_ident(nm)
+            .raw()
+            .clone(),
+    );
+    let cmd = meta_def(&q, None, Some(attr), decl_id, ty, body);
+    lean_calls::lean::elab::command::elab_command(m, cmd)?;
+    Ok(())
+}
+
+/// `elabDeclareSyntaxCat stx`: registers the category, declares its `Lean.Parser.Category`
+/// constant and its quotation parser.
+pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
+    use lean_types::lean::elab::command::StateApi as _;
+    let doc = crate::quot::get_optional(&arg(stx, 0));
+    let cat_name = crate::quot::get_id(&arg(stx, 2));
+    let behavior: u8 = if is_none(&arg(stx, 3)) {
+        0
+    } else if lean_calls::init::prelude::get_kind(arg(&arg(stx, 3), 3)) == cmd_k("catBehaviorBoth")
+    {
+        2
+    } else {
+        1
+    };
+    let attr_name = es_imports::name_append_after(cat_name.clone(), LString::new("_parser"));
+    let cat_decl_name = lean_calls::init::prelude::name_append(
+        name(&["Lean", "Parser", "Category"]),
+        cat_name.clone(),
+    );
+    let env = cmd_env(m);
+    let r = lean_calls::lean::parser::extension::register_parser_category(
+        env,
+        attr_name,
+        cat_name.clone(),
+        behavior,
+        cat_decl_name.clone(),
+    );
+    let env = match r {
+        Ok(e) => e,
+        Err(e) => {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            use lean_types::lean::elab::command::ContextApi as _;
+            let msg = lean_calls::lean::message::of_format(Format::text(
+                lean_calls::init::system::io_error::to_string(e),
+            ));
+            return Err(Exception::error(m.ctx().r#ref().clone(), msg));
+        }
+    };
+    m.state().update(|s| s.with_env(env));
+    let q = crate::macro_arg_util::command_quot(m);
+    let id = lean_calls::init::meta::defs::mk_ident_from(
+        &arg(stx, 2),
+        lean_calls::init::prelude::name_append(name(&["_root_"]), cat_decl_name),
+        true,
+    )
+    .raw()
+    .clone();
+    let n = name(&["Lean", "Parser", "Category"]);
+    let ty = q.ident_pre(
+        "Lean.Parser.Category",
+        n.clone(),
+        vec![
+            Preresolved::decl(n.clone(), lean_types::List::nil()),
+            Preresolved::namespace(n),
+        ],
+    );
+    let empty_struct = q.node(
+        name(&["choice"]),
+        vec![
+            q.node(name(&["term{}"]), vec![q.atom("{"), q.atom("}")]),
+            q.node(
+                term_k("structInst"),
+                vec![
+                    q.atom("{"),
+                    q.null(vec![]),
+                    q.node(term_k("structInstFields"), vec![q.null(vec![])]),
+                    q.node(term_k("optEllipsis"), vec![q.null(vec![])]),
+                    q.null(vec![]),
+                    q.atom("}"),
+                ],
+            ),
+        ],
+    );
+    let cmd = meta_def(&q, doc, None, coerced_decl_id(id), ty, empty_struct);
+    declare_syntax_cat_quot_parser(m, &cat_name)?;
+    lean_calls::lean::elab::command::elab_command(m, cmd)?;
+    Ok(())
+}
+
+/// Port entries of syntax categories.
+pub mod cat_entries {
+    use super::*;
+
+    /// `declareSyntaxCatQuotParser` (private).
+    pub fn declare_syntax_cat_quot_parser(
+        m: &mut CommandM<'_>,
+        cat_name: Name,
+    ) -> Result<(), Exception> {
+        super::declare_syntax_cat_quot_parser(m, &cat_name)
+    }
+    /// `elabDeclareSyntaxCat` (a `CommandElab`).
+    pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
+        super::elab_declare_syntax_cat(m, &stx)
+    }
+}
