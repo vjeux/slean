@@ -1046,7 +1046,7 @@ pub fn kw_impl_make_hint_r(
 
 /// `kw cat of xs`: the role's single code element as a reference to a syntax kind.
 pub fn kw(m: &mut lean_types::monad::DocM<'_>, cat: &TSyntax, of: TSyntax, xs: Obj) -> R<ds::Inl> {
-    let s = c::doc_only_code_kw(m, xs)?;
+    let s = super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))?;
     let cat = cat.clone();
     ds::lift(m, |t| kw_impl_r(t, cat, of, false, s))
 }
@@ -1058,7 +1058,7 @@ pub fn kw_q(
     of: TSyntax,
     xs: Obj,
 ) -> R<ds::Inl> {
-    let s = c::doc_only_code_kw(m, xs)?;
+    let s = super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))?;
     let cat = cat.clone();
     ds::lift(m, |t| kw_impl_r(t, cat, of, true, s))
 }
@@ -1125,7 +1125,7 @@ pub fn kw_bang_r(
         KW_Q = "Lean.Doc.kw?";
         KW_BANG = "Lean.Doc.kw!";
     }
-    let s = c::doc_only_code_kw(m, xs)?;
+    let s = super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))?;
     let text = slean_parser::safe::doc_syntax::entries::get_verso_code(&s);
     let Some(of_q) = of.get().cloned() else {
         let r = ds::get_ref(m);
@@ -1220,7 +1220,7 @@ pub fn kw_bang_r(
 
 /// `onlyCode xs` at `DocM`: the role's single code element.
 pub fn only_code(m: &mut lean_types::monad::DocM<'_>, xs: Obj) -> R<TSyntax> {
-    c::doc_only_code_kw(m, xs)
+    super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -542,7 +542,7 @@ pub fn whitespace_then_category(cat: Name) -> Obj {
 
 /// `parseVersoCode p code` at `DocM`.
 pub fn parse_verso_code(m: &mut DocM<'_>, p: Obj, code: &TSyntax) -> R<Syntax> {
-    c::doc_parse_verso_code(m, p, code)
+    parsing::parse_verso_code(m, &p, code)
 }
 
 /// A `CodeSuggestion` of the role `role` with no arguments or details.
@@ -1001,7 +1001,7 @@ pub fn given_r(
                                 .r#fn()
                                 .clone()
                         });
-                        Some(c::doc_parse_quoted_str_lit_given(m, p, type_str)?)
+                        Some(parsing::parse_quoted_str_lit(m, &p, &type_str)?)
                     }
                     None => None,
                 }
@@ -1374,7 +1374,12 @@ pub fn get_conv_tactic(m: &mut DocM<'_>, tok: &Syntax, text: LString) -> R<Name>
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::parser::basic::ParserCategoryApi;
     use lean_types::lean::parser::extension::StateApi;
-    let stx = c::doc_parse_content_get_conv_tactic(m, tok, text)?;
+    let stx = parsing::parse_content(
+        m,
+        &parser_fn(|c, s| lean_calls::lean::parser::basic::raw_ident_fn(true, c, s)),
+        tok,
+        &text,
+    )?;
     let name = lean_calls::init::prelude::get_id(&stx);
     let env = ds::get_env(m);
     let parser_state = slean_parser::safe::extension::ext_state(&env);
@@ -2036,7 +2041,7 @@ pub fn suggest_lean_term_block(
     let ok = lean_obj::except::try_catch(
         m,
         |m| {
-            let stx = c::doc_parse_verso_code_block(m, parser_fn(c::lean_term_contents), code)?;
+            let stx = parsing::parse_verso_code_block(m, &parser_fn(c::lean_term_contents), &code)?;
             if only_ident_r(&stx) {
                 let ty_q = lean_term_type(m, &stx)?;
                 let tm = at(&stx, 0);
@@ -2077,7 +2082,7 @@ pub fn suggest_lean_block(
     );
     let ok = lean_obj::except::try_catch(
         m,
-        |m| c::doc_parse_verso_code_block(m, p, code).map(|_| true),
+        |m| parsing::parse_verso_code_block(m, &p, &code).map(|_| true),
         |_, _| Ok(false),
     )?;
     Ok(if ok {
@@ -2204,7 +2209,7 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
                             .r#fn()
                             .clone(),
                     );
-                    let tstx = c::doc_parse_quoted_str_lit_given(m, p, ty_str)?;
+                    let tstx = parsing::parse_quoted_str_lit(m, &p, &ty_str)?;
                     let ty = ds::lift(m, |t| {
                         without_err_to_sorry(t, |t| {
                             lean_calls::lean::elab::term::term_elab_m::elab_type(t, tstx)
@@ -2248,7 +2253,7 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
 /// `leanTerm code`: the code block elaborated as a term, highlighted when it produced info.
 pub fn lean_term(m: &mut DocM<'_>, code: &TSyntax) -> R<Blk> {
     let text = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
-    let stx = c::doc_parse_verso_code_block(m, parser_fn(c::lean_term_contents), code)?;
+    let stx = parsing::parse_verso_code_block(m, &parser_fn(c::lean_term_contents), &code)?;
     let (_, trees) = with_highlighting_info_trees(m, |m| {
         let ty_q = lean_term_type(m, &stx)?;
         let tm = at(&stx, 0);
@@ -2321,7 +2326,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                             .into_obj()
                         })
                         .into_obj();
-                        let res = c::doc_parse_verso_code_prime(m, p, &s)?;
+                        let res = parsing::parse_verso_code_prime(m, &p, &s)?;
                         let (stx, err) = (res.fst().clone(), res.snd().get());
                         c::doc_add_completion_info(m, CompletionInfo::option(at(&stx, 0)))?;
                         if err {
@@ -2749,7 +2754,7 @@ fn doc_code_append(
 pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{LeanTerm, LeanTermApi};
     use slean_meta::basic::MetaOps;
-    let codes = c::doc_only_codes(m, xs)?;
+    let codes = parsing::only_codes(m, <LArray<TSyntax> as lean_obj::Value>::cast_ref(xs))?;
     let codes: Vec<TSyntax> = codes.iter().cloned().collect();
     let (lhs_code, rhs_code, ty_code_q) = match codes.len() {
         2 => (codes[0].clone(), codes[1].clone(), None),
