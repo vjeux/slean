@@ -156,12 +156,13 @@ pub fn pp_level(ctx: PPContext, l: Level) -> Format {
         Ok(f) => Format::from_obj(f),
         Err(ex) => fallback(&ctx, "level", ex, || {
             lean_calls::lean::level::level_format(l, true, {
-                let mctx = ctx.mctx().clone();
-                Closure::from_fn(1, move |mut args| {
+                let mctx = ctx.mctx().clone().into_obj();
+                Closure::from_fn_with(vec![mctx], 1, |c, mut args| {
                     let m = lean_types::lean::level::LevelMVarId::from_obj(
                         args.pop().expect("a level metavariable"),
                     );
-                    lean_calls::lean::metavar_context::find_level_index_q(&mctx, &m).into_obj()
+                    let mctx = lean_types::lean::metavar_context::MetavarContext::cast_ref(&c[0]);
+                    lean_calls::lean::metavar_context::find_level_index_q(mctx, &m).into_obj()
                 })
                 .into_obj()
             })
