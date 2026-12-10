@@ -27,3 +27,4 @@ Lean.Meta.Grind.mkAnchorSyntaxFromPrefix = split_anchor::entry_mk_anchor_syntax_
 Lean.Meta.Grind.mkAnchorSyntax = split_anchor::entry_mk_anchor_syntax
 Lean.Meta.Grind.SplitAnchorRefInfo.toSyntax = split_anchor::entry_split_anchor_ref_info_to_syntax
 Lean.Meta.Grind.EMatchTheoremKind.toSyntax = emt_misc::entry_ematch_theorem_kind_to_syntax
+_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.getFalseProof? = split_anchor::entry_get_false_proof_q
