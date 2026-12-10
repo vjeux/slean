@@ -2246,3 +2246,13 @@ lean_obj::import! {
 pub fn inst_to_string_log_level() -> Obj {
     log_level_to_string_pap().into_obj()
 }
+
+/// `Lake.instDecidableEqLogLevel a b` (derived): equal constructors.
+pub fn inst_decidable_eq_log_level(a: u8, b: u8) -> bool {
+    a == b
+}
+
+/// `Lake.instDecidableEqVerbosity a b` (derived): equal constructors.
+pub fn inst_decidable_eq_verbosity(a: u8, b: u8) -> bool {
+    a == b
+}

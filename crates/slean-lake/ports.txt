@@ -3439,3 +3439,5 @@ Lake.instMonadStore1OfOfMonadDStoreOfFamilyOut._redArg._lam_0 = util::store_inst
 Lake.instDecidableRelPosLt = util::log::inst_decidable_rel_pos_lt
 Lake.instDecidableRelPosLe = util::log::inst_decidable_rel_pos_le
 _private.Lake.Util.Log.0.Lake.instToStringLogLevel = util::log::inst_to_string_log_level
+# pending (batch off until the landing gate): Lake.instDecidableEqLogLevel = util::log::inst_decidable_eq_log_level
+# pending (batch off until the landing gate): Lake.instDecidableEqVerbosity = util::log::inst_decidable_eq_verbosity
