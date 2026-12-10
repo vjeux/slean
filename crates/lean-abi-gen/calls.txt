@@ -878,3 +878,4 @@ Lean.Meta.Tactic.Grind.Homo
 Lean.Meta.Tactic.Grind.EMatchDiagnostics
 Lean.Meta.Tactic.Simp.Arith.Int.Basic
 Lean.Meta.Tactic.Revert
+Lean.Elab.StructInstHint

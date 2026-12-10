@@ -704,3 +704,5 @@ Lean.Elab.Term.Quotation.getAntiquotKindSpec? = quotation::util::get_antiquot_ki
 # pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processField = struct_inst::process_field
 # pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processNoField = struct_inst::process_no_field
 # pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addParentInstanceFields = struct_inst::add_parent_instance_fields
+# pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields = struct_inst::synth_opt_param_fields
+# pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields.handleStuck = struct_inst::synth_opt_param_fields_handle_stuck

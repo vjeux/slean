@@ -295,7 +295,7 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
     let inst_mvars = m.with_state(|s| s.inst_m_vars().clone());
     crate::app::synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, val.clone())?;
     trace_val(m, "constructor after synthesizing instMVars", &val)?;
-    lean_calls::lean::elab::struct_inst::synth_opt_param_fields(m)?;
+    synth_opt_param_fields(m)?;
     trace_val(m, "constructor after synthesizing defaults", &val)?;
     let val = eta_struct_reduce_prime(m, val)?;
     let lifted = m.with_state(|s| s.lifted_f_vars().clone());
@@ -2860,4 +2860,403 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// A pending field of `synthOptParamFields` (`PendingField`): name, type, whether it is
+/// required, and its default value with the fields it depends on.
+#[derive(Clone)]
+struct Pending {
+    field_name: Name,
+    field_type: Expr,
+    required: bool,
+    val_q: Option<(
+        lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        Expr,
+    )>,
+}
+
+impl Pending {
+    /// `PendingField.isReady pending hasDep`: a default value whose dependencies all pass.
+    fn is_ready(&self, has_dep: impl Fn(&Name) -> bool) -> bool {
+        match &self.val_q {
+            Some((deps, _)) => {
+                lean_containers::tree_map::raw::foldl(deps.as_obj(), true, |acc, k, _| {
+                    acc && has_dep(Name::cast_ref(k))
+                })
+            }
+            None => false,
+        }
+    }
+
+    /// `PendingField.val! pending`.
+    fn val_bang(&self) -> Expr {
+        use lean_types::lean::elab::struct_inst::{PendingField, PendingFieldApi as _};
+        let val_q = match &self.val_q {
+            Some((d, v)) => LOption::some(lean_types::Prod::new(d.clone(), v.clone())),
+            None => LOption::none(),
+        };
+        pending_field_val_bang(&PendingField::mk(
+            self.field_name.clone(),
+            self.field_type.clone(),
+            self.required,
+            val_q,
+        ))
+    }
+}
+
+/// `synthOptParamFields`: the pending optional-parameter fields solved from their default values
+/// (those whose dependencies are solved first, until no progress), after the pending synthetic
+/// metavariables; the stuck ones reported by `handleStuck`.
+pub fn synth_opt_param_fields(m: &mut StructInstM<'_>) -> Result<()> {
+    let opt_param_fields = m.with_state(|s| s.opt_param_fields().clone());
+    m.state()
+        .update(|s| s.with_opt_param_fields(lean_obj::LArray::new()));
+    if opt_param_fields.is_empty() {
+        return Ok(());
+    }
+    let fields_for_msg = opt_param_fields.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_STRUCT_INST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| {
+            let msgs: Vec<MessageData> = fields_for_msg
+                .iter()
+                .map(|p| {
+                    let required = p.snd().snd().get();
+                    let base = slean_core::m!(
+                        "`",
+                        lean_calls::lean::message::of_name(p.fst().clone()),
+                        "`"
+                    );
+                    MessageData::compose(base, text(if required { "" } else { " (not required)" }))
+                })
+                .collect();
+            Ok(slean_core::m!(
+                "default value synthesis for ",
+                lean_calls::lean::message::join_sep(lean_types::List::from_vec(msgs), text(", "))
+            ))
+        },
+        move |m| synth_opt_param_fields_body(m, opt_param_fields),
+        true,
+        "",
+    )
+}
+
+fn synth_opt_param_fields_body(
+    m: &mut StructInstM<'_>,
+    opt_param_fields: lean_obj::LArray<
+        lean_types::Prod<Name, lean_types::Prod<Expr, lean_types::Boxed<bool>>>,
+    >,
+) -> Result<()> {
+    use lean_types::lean::elab::struct_inst::StructInstContextApi as _;
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(
+        m.inner_mut(),
+    )?;
+    {
+        let field_map = m.with_state(|s| s.field_map().clone());
+        trace_si(m, move || {
+            let msgs: Vec<MessageData> =
+                lean_containers::tree_map::raw::foldl(&field_map, Vec::new(), |mut acc, k, v| {
+                    acc.push(lean_calls::lean::message::nest_d(slean_core::m!(
+                        lean_calls::lean::message::of_name(Name::cast_ref(k).clone()),
+                        " := ",
+                        lean_calls::lean::message::of_expr(Expr::cast_ref(v).clone())
+                    )));
+                    acc
+                });
+            let sep = slean_core::m!(
+                ",",
+                lean_calls::lean::message::of_format(
+                    lean_types::init::data::format::basic::Format::line()
+                )
+            );
+            slean_core::m!(
+                "field values before default value synth:",
+                lean_calls::lean::message::indent_d(lean_calls::lean::message::join_sep(
+                    lean_types::List::from_vec(msgs),
+                    sep
+                ))
+            )
+        })?;
+    }
+    let mut pending_fields: Vec<Pending> = Vec::new();
+    for p in opt_param_fields.iter() {
+        let field_name = p.fst().clone();
+        let field_type = p.snd().fst().clone();
+        let required = p.snd().snd().get();
+        if required || is_field_not_solved_q(m, &field_name)?.get().is_some() {
+            let val_q = if m.ctx().use_defaults() {
+                get_field_default_value_q(m, field_name.clone())?
+            } else {
+                LOption::none()
+            };
+            let val_q = if val_q.get().is_some() {
+                val_q
+            } else if m.ctx().use_inhabited() {
+                get_field_default_value_using_inhabited(m, field_type.clone())?
+            } else {
+                LOption::none()
+            };
+            let val_q: Option<(
+                lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+                Expr,
+            )> = val_q.get().map(|p| (p.fst().clone(), p.snd().clone()));
+            {
+                let (n, v) = (field_name.clone(), val_q.clone());
+                trace_si(m, move || match v {
+                    Some((deps, val)) => {
+                        let base = slean_core::m!(
+                            "default value for `",
+                            lean_calls::lean::message::of_name(n),
+                            "`:",
+                            lean_calls::lean::message::inline_expr(val, lean_obj::Nat::small(30))
+                        );
+                        let deps_arr: Vec<Name> = lean_containers::tree_map::raw::foldl(
+                            deps.as_obj(),
+                            Vec::new(),
+                            |mut acc, k, _| {
+                                acc.push(Name::cast_ref(k).clone());
+                                acc
+                            },
+                        );
+                        let tail = if deps_arr.is_empty() {
+                            slean_core::m!("")
+                        } else {
+                            let items: Vec<MessageData> = deps_arr
+                                .iter()
+                                .map(|d| lean_calls::lean::message::of_name(d.clone()))
+                                .collect();
+                            slean_core::m!(
+                                "(depends on fields ",
+                                lean_calls::lean::message::of_list(lean_types::List::from_vec(
+                                    items
+                                )),
+                                ")"
+                            )
+                        };
+                        MessageData::compose(base, tail)
+                    }
+                    None => slean_core::m!(
+                        "no default value for `",
+                        lean_calls::lean::message::of_name(n),
+                        "`"
+                    ),
+                })?;
+            }
+            pending_fields.push(Pending {
+                field_name,
+                field_type,
+                required,
+                val_q,
+            });
+        }
+    }
+    let mut pending_set: Vec<Name> = Vec::new();
+    for p in &pending_fields {
+        if !pending_set.contains(&p.field_name) {
+            pending_set.push(p.field_name.clone());
+        }
+    }
+    while !pending_set.is_empty() {
+        let selected_fields: Vec<Pending> = pending_fields
+            .iter()
+            .filter(|p| p.is_ready(|d| !pending_set.contains(d)))
+            .cloned()
+            .collect();
+        let mut to_remove: Vec<Name> = Vec::new();
+        let mut assign_errors: Vec<MessageData> = Vec::new();
+        for selected in &selected_fields {
+            let selected_val = selected.val_bang();
+            if let Some(mvar_id) = is_field_not_solved_q(m, &selected.field_name)?
+                .get()
+                .cloned()
+            {
+                let field_type = selected.field_type.clone();
+                let meta = m.inner_mut().inner_mut();
+                let selected_type = slean_meta::imports::infer_type(meta, selected_val.clone())?;
+                if lean_calls::lean::meta::basic::is_def_eq(
+                    meta,
+                    field_type.clone(),
+                    selected_type.clone(),
+                )? {
+                    if lean_calls::lean::meta::basic::checked_assign(
+                        meta,
+                        mvar_id,
+                        selected_val.clone(),
+                    )? {
+                        to_remove.push(selected.field_name.clone());
+                    } else {
+                        assign_errors.push(slean_core::m!(
+                            "Occurs check failed: Field `",
+                            lean_calls::lean::message::of_name(selected.field_name.clone()),
+                            "` of type",
+                            lean_calls::lean::message::indent_expr(field_type),
+                            "\ncannot be assigned the default value",
+                            lean_calls::lean::message::indent_expr(selected_val)
+                        ));
+                    }
+                } else {
+                    let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                        meta,
+                        selected_type,
+                        field_type,
+                        LOption::none(),
+                        &lean_obj::LArray::new(),
+                    )?;
+                    assign_errors.push(slean_core::m!(
+                        "default value for field `",
+                        lean_calls::lean::message::of_name(selected.field_name.clone()),
+                        "` ",
+                        msg
+                    ));
+                }
+            } else {
+                if selected.required {
+                    for p in pending_fields.iter_mut() {
+                        if p.field_name == selected.field_name {
+                            p.val_q = None;
+                        }
+                    }
+                }
+                to_remove.push(selected.field_name.clone());
+            }
+        }
+        if to_remove.is_empty() {
+            return synth_opt_param_fields_handle_stuck_r(m, pending_fields, assign_errors);
+        }
+        pending_set.retain(|n| !to_remove.contains(n));
+        pending_fields.retain(|p| p.val_q.is_none() || !to_remove.contains(&p.field_name));
+    }
+    Ok(())
+}
+
+/// `synthOptParamFields.handleStuck pendingFields assignErrors`: with `unsynthesizedAsMVars`, the
+/// unsolved fields' errors registered; otherwise the missing fields reported (with the
+/// assignment errors and the solved required fields), as sorries under `errToSorry`.
+fn synth_opt_param_fields_handle_stuck_r(
+    m: &mut StructInstM<'_>,
+    pending_fields: Vec<Pending>,
+    assign_errors: Vec<MessageData>,
+) -> Result<()> {
+    use lean_types::lean::elab::struct_inst::{StructInstContextApi as _, StructInstViewApi as _};
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::expr::ExprApi as _;
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    use slean_meta::basic::MetaOps;
+    let view_ref = m.ctx().view_().r#ref().clone();
+    if m.ctx().unsynthesized_as_m_vars() {
+        for p in &pending_fields {
+            if let Some(mvar_id) = is_field_not_solved_q(m, &p.field_name)?.get().cloned() {
+                register_field_mvar_error(
+                    m,
+                    &Expr::mvar(mvar_id),
+                    view_ref.clone(),
+                    p.field_name.clone(),
+                )?;
+            }
+        }
+        return Ok(());
+    }
+    let nl2 = |x: MessageData| slean_core::m!("\n\n", x);
+    let assign_errors_msg = lean_calls::lean::message::join_sep(
+        lean_types::List::from_vec(assign_errors.into_iter().map(nl2).collect()),
+        text(""),
+    );
+    let mut required_errors: Vec<MessageData> = Vec::new();
+    let mut unsolved_fields: Vec<Name> = Vec::new();
+    for p in &pending_fields {
+        if is_field_not_solved_q(m, &p.field_name)?.get().is_none() {
+            if !unsolved_fields.contains(&p.field_name) {
+                unsolved_fields.push(p.field_name.clone());
+            }
+            let field_map = m.with_state(|s| s.field_map().clone());
+            let e = name_map_get_bang(&field_map, &p.field_name);
+            required_errors.push(slean_core::m!(
+                "Field `",
+                lean_calls::lean::message::of_name(p.field_name.clone()),
+                "` must be explicitly provided; its synthesized value is",
+                lean_calls::lean::message::indent_expr(e)
+            ));
+        }
+    }
+    let required_errors_msg = lean_calls::lean::message::join_sep(
+        lean_types::List::from_vec(required_errors.into_iter().map(nl2).collect()),
+        text(""),
+    );
+    let missing_fields: Vec<&Pending> = pending_fields
+        .iter()
+        .filter(|p| p.val_q.is_none())
+        .collect();
+    let missing_fields: Vec<&Pending> = if missing_fields.is_empty() {
+        pending_fields.iter().collect()
+    } else {
+        missing_fields
+    };
+    let missing: Vec<String> = missing_fields
+        .iter()
+        .map(|p| {
+            format!(
+                "`{}`",
+                lean_calls::init::data::to_string::name::to_string(p.field_name.clone(), true)
+                    .as_str()
+            )
+        })
+        .collect();
+    let mut values = Vec::new();
+    for f in &missing_fields {
+        if unsolved_fields.contains(&f.field_name) {
+            let field_map = m.with_state(|s| s.field_map().clone());
+            values.push(lean_types::Prod::new(
+                f.field_name.clone(),
+                LOption::some(name_map_get_bang(&field_map, &f.field_name)),
+            ));
+        } else {
+            values.push(lean_types::Prod::new(f.field_name.clone(), LOption::none()));
+        }
+    }
+    let hint = lean_calls::lean::elab::struct_inst_hint::mk_missing_fields_hint(
+        m.inner_mut().inner_mut(),
+        lean_obj::LArray::from_vec(values),
+        view_ref,
+    )?;
+    let msg = slean_core::m!(
+        "Fields missing: ",
+        text(&missing.join(", ")),
+        assign_errors_msg,
+        required_errors_msg,
+        hint
+    );
+    if m.inner().ctx().err_to_sorry() {
+        for p in &pending_fields {
+            if let Some(mvar_id) = is_field_not_solved_q(m, &p.field_name)?.get().cloned() {
+                let meta = m.inner_mut().inner_mut();
+                let ty = meta.get_mvar_decl(&mvar_id)?.r#type().clone();
+                let s = lean_calls::lean::meta::sorry::mk_labeled_sorry(meta, ty, true, true)?;
+                slean_meta::imports::mvar_id_assign(meta, mvar_id, s)?;
+            }
+        }
+        lean_calls::lean::elab::struct_inst::log_error_at_get_field_default_value_q(m, msg)?;
+        return Ok(());
+    }
+    Err(throw_struct_inst_error(m, msg))
+}
+
+/// `synthOptParamFields.handleStuck`'s entry.
+pub fn synth_opt_param_fields_handle_stuck(
+    m: &mut StructInstM<'_>,
+    pending_fields: lean_obj::LArray<lean_types::lean::elab::struct_inst::PendingField>,
+    assign_errors: lean_obj::LArray<MessageData>,
+) -> Result<()> {
+    use lean_types::lean::elab::struct_inst::PendingFieldApi as _;
+    let pending: Vec<Pending> = pending_fields
+        .iter()
+        .map(|p| Pending {
+            field_name: p.field_name().clone(),
+            field_type: p.field_type().clone(),
+            required: p.required(),
+            val_q: p.val_q().get().map(|v| (v.fst().clone(), v.snd().clone())),
+        })
+        .collect();
+    synth_opt_param_fields_handle_stuck_r(m, pending, assign_errors.iter().cloned().collect())
 }
