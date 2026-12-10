@@ -621,11 +621,11 @@ pub fn info_format(
     use lean_calls::lean::elab::info_tree::main as lc;
     use lean_types::lean::elab::info_tree::types::InfoView as V;
     match info.view() {
-        V::OfTacticInfo { i } => lc::tactic_info_format(ctx, i.clone()),
+        V::OfTacticInfo { i } => tactic_info_format(ctx, i.clone()),
         V::OfTermInfo { i } => lc::term_info_format(ctx, i.clone()),
         V::OfPartialTermInfo { i } => Ok(partial_term_info_format(ctx, i.clone())),
         V::OfCommandInfo { i } => command_info_format(ctx, i.clone()),
-        V::OfMacroExpansionInfo { i } => lc::macro_expansion_info_format(&ctx, i.clone()),
+        V::OfMacroExpansionInfo { i } => macro_expansion_info_format(&ctx, i.clone()),
         V::OfOptionInfo { i } => option_info_format(ctx, i.clone()),
         V::OfErrorNameInfo { i } => error_name_info_format(ctx, i.clone()),
         V::OfFieldInfo { i } => lc::field_info_format(ctx, i.clone()),
@@ -684,4 +684,120 @@ pub fn info_tree_format(
         }
         _ => unreachable!("InfoTree has three constructors"),
     }
+}
+
+/// `ContextInfo.toPPContext info lctx`.
+pub fn context_info_to_pp_context(
+    info: &lean_types::lean::elab::info_tree::types::ContextInfo,
+    lctx: LocalContext,
+) -> lean_types::lean::data::pp_context::PPContext {
+    use lean_types::lean::data::pp_context::{PPContext, PPContextApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfoApi as _, ContextInfoApi as _,
+    };
+    let c = info.to_command_context_info();
+    PPContext::mk(
+        c.env().clone(),
+        c.mctx().clone(),
+        lctx,
+        c.options().clone(),
+        c.curr_namespace().clone(),
+        c.open_decls().clone(),
+    )
+}
+
+/// `ContextInfo.ppSyntax info lctx stx`: `stx` printed as a term.
+pub fn context_info_pp_syntax(
+    info: &lean_types::lean::elab::info_tree::types::ContextInfo,
+    lctx: LocalContext,
+    stx: Syntax,
+) -> IoResult<Format> {
+    Ok(lean_calls::lean::util::pp_ext::pp_term(
+        context_info_to_pp_context(info, lctx),
+        lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
+    ))
+}
+
+/// `MacroExpansionInfo.format ctx info`: the macro call and its expansion.
+pub fn macro_expansion_info_format(
+    ctx: &lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: MacroExpansionInfo,
+) -> IoResult<Format> {
+    use lean_types::lean::elab::info_tree::types::MacroExpansionInfoApi as _;
+    let stx = context_info_pp_syntax(ctx, info.lctx().clone(), info.stx().clone())?;
+    let out = context_info_pp_syntax(ctx, info.lctx().clone(), info.output().clone())?;
+    Ok(fapp(
+        fapp(fapp(ftext("[MacroExpansion]\n"), stx), ftext("\n===>\n")),
+        out,
+    ))
+}
+
+/// `ContextInfo.ppGoals ctx goals`: the goals one per line (`no goals` when there are none).
+pub fn context_info_pp_goals(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    goals: List<MVarId>,
+) -> IoResult<Format> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    if goals.iter().next().is_none() {
+        return Ok(ftext("no goals"));
+    }
+    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
+        let mut out: Option<Format> = None;
+        for g in goals.iter() {
+            let f = lean_calls::lean::meta::pp_goal::pp_goal(mm, g).map_err(|e| e.into_obj())?;
+            // `Std.Format.prefixJoin "\n"`
+            let f = fapp(ftext("\n"), f);
+            out = Some(match out {
+                None => f,
+                Some(acc) => fapp(acc, f),
+            });
+        }
+        Ok(out.expect("goals are nonempty").into_obj())
+    });
+    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
+        ctx,
+        lctx,
+        k.into_obj(),
+    )
+}
+
+/// `TacticInfo.format ctx info`: the tactic's syntax and its goals before and after.
+pub fn tactic_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::TacticInfo,
+) -> IoResult<Format> {
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfoApi as _, ContextInfoApi as _, ElabInfoApi as _, TacticInfoApi as _,
+    };
+    let with_mctx = |m: lean_types::lean::metavar_context::MetavarContext| {
+        let c = ctx.to_command_context_info().clone().with_mctx(m);
+        ctx.clone().with_to_command_context_info(c)
+    };
+    let before = context_info_pp_goals(
+        with_mctx(info.mctx_before().clone()),
+        info.goals_before().clone(),
+    )?;
+    let after = context_info_pp_goals(
+        with_mctx(info.mctx_after().clone()),
+        info.goals_after().clone(),
+    )?;
+    let elab = info.to_elab_info().clone();
+    let stx = lean_calls::init::data::format::syntax::format_stx(
+        elab.stx().clone(),
+        LOption::none(),
+        false,
+    );
+    let f = fapp(
+        fapp(
+            fapp(ftext("[Tactic] @ "), format_elab_info(ctx, elab)),
+            ftext("\n"),
+        ),
+        stx,
+    );
+    Ok(fapp(
+        fapp(fapp(fapp(f, ftext("\nbefore ")), before), ftext("\nafter ")),
+        after,
+    ))
 }
