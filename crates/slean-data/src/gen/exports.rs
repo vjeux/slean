@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3178e9857df3d1b0
+//! ports.txt fingerprint: 576f6c3da88c7d46
 
 lean_obj::export! {
     module lean = "Lean";
@@ -10669,6 +10669,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_data_html_basic_pending;
+    port "Lean.Html.ofCollection" = crate::data::html::of_collection {
+        fn l_Lean_Html_ofCollection(x0: _ O, x1: lean_types::init::core::ForIn<lean_obj::Obj, lean_obj::Obj>, x2: lean_obj::Obj) -> lean_types::lean::data::html::basic::Html;
+        red_arg l_Lean_Html_ofCollection___redArg(x1, x2);
+    }
+    port "Lean.Html.rewritePostM" = crate::data::html::rewrite_post_m {
+        fn l_Lean_Html_rewritePostM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean::data::html::basic::Html) -> lean_obj::Obj;
+        red_arg l_Lean_Html_rewritePostM___redArg(x1, x2, x3);
+    }
+    port "Lean.Html.instToJson.to" = crate::data::html::to_json_to {
+        fn l_Lean_Html_instToJson_to(x0: lean_types::lean::data::html::basic::Html) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lean.Html.instFromJson.from?" = crate::data::html::from_json_from_q {
+        fn l_Lean_Html_instFromJson_from_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::html::basic::Html>;
+    }
+}
+
+lean_obj::export! {
     pending lean_data_html_syntax_pending;
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany" = crate::data::html_syntax::parse_first_many {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_types::lean::parser::types::Parser;
@@ -10694,6 +10712,80 @@ lean_obj::export! {
     }
     port "Lean.Html.Syntax.contentWith" = crate::data::html_syntax::content_with {
         fn l_Lean_Html_Syntax_contentWith(x0: lean_obj::Obj) -> lean_types::lean::parser::types::Parser;
+    }
+    port "Lean.Html.Syntax.Interp.view" = crate::data::html_syntax::interp_view {
+        fn l_Lean_Html_Syntax_Interp_view(x0: _ O, x1: bool, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_Interp_view___boxed;
+        red_arg l_Lean_Html_Syntax_Interp_view___redArg(x1, x2, x3, x4) boxed l_Lean_Html_Syntax_Interp_view___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.InterpView.of" = crate::data::html_syntax::interp_view {
+        fn l_Lean_Html_Syntax_InterpView_of(x0: _ O, x1: bool, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_InterpView_of___boxed;
+    }
+    port "Lean.Html.Syntax.Comment.view" = crate::data::html_syntax::comment_view {
+        fn l_Lean_Html_Syntax_Comment_view(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_Comment_view___redArg(x1, x2, x3);
+    }
+    port "Lean.Html.Syntax.TagName.view" = crate::data::html_syntax::tag_name_view {
+        fn l_Lean_Html_Syntax_TagName_view(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_TagName_view___boxed;
+    }
+    port "Lean.Html.Syntax.AttrName.view" = crate::data::html_syntax::attr_name_view {
+        fn l_Lean_Html_Syntax_AttrName_view(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrName_view___boxed;
+    }
+    port "Lean.Html.Syntax.AttrVal.view" = crate::data::html_syntax::attr_val_view {
+        fn l_Lean_Html_Syntax_AttrVal_view(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrVal_view___boxed;
+        red_arg l_Lean_Html_Syntax_AttrVal_view___redArg(x1, x2, x3 borrowed) boxed l_Lean_Html_Syntax_AttrVal_view___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.AttrValView.of" = crate::data::html_syntax::attr_val_view {
+        fn l_Lean_Html_Syntax_AttrValView_of(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrValView_of___boxed;
+    }
+    port "Lean.Html.Syntax.Attr.view" = crate::data::html_syntax::attr_view {
+        fn l_Lean_Html_Syntax_Attr_view(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_Attr_view___boxed;
+        red_arg l_Lean_Html_Syntax_Attr_view___redArg(x1, x2, x3 borrowed) boxed l_Lean_Html_Syntax_Attr_view___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.AttrView.of" = crate::data::html_syntax::attr_view {
+        fn l_Lean_Html_Syntax_AttrView_of(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrView_of___boxed;
+    }
+    port "Lean.Html.Syntax.Element.view" = crate::data::html_syntax::element_view {
+        fn l_Lean_Html_Syntax_Element_view(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_Element_view___redArg(x1, x2, x3);
+    }
+    port "Lean.Html.Syntax.ElementView.of" = crate::data::html_syntax::element_view {
+        fn l_Lean_Html_Syntax_ElementView_of(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+    }
+    port "Lean.Html.Syntax.Content.view" = crate::data::html_syntax::content_view {
+        fn l_Lean_Html_Syntax_Content_view(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: &lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_Content_view___boxed;
+        red_arg l_Lean_Html_Syntax_Content_view___redArg(x1, x2, x3 borrowed) boxed l_Lean_Html_Syntax_Content_view___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.TagName.view._redArg" = crate::data::html_syntax::tag_name_view_red_arg {
+        fn l_Lean_Html_Syntax_TagName_view___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_TagName_view___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.AttrName.view._redArg" = crate::data::html_syntax::attr_name_view_red_arg {
+        fn l_Lean_Html_Syntax_AttrName_view___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrName_view___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.InterpView.of._redArg" = crate::data::html_syntax::interp_view_of_red_arg {
+        fn l_Lean_Html_Syntax_InterpView_of___redArg(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_InterpView_of___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.AttrValView.of._redArg" = crate::data::html_syntax::attr_val_view_of_red_arg {
+        fn l_Lean_Html_Syntax_AttrValView_of___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrValView_of___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.AttrView.of._redArg" = crate::data::html_syntax::attr_view_of_red_arg {
+        fn l_Lean_Html_Syntax_AttrView_of___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrView_of___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.ElementView.of._redArg" = crate::data::html_syntax::element_view_of_red_arg {
+        fn l_Lean_Html_Syntax_ElementView_of___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -10888,6 +10980,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_util_heartbeats_pending;
+    port "Lean.withHeartbeats" = crate::util::heartbeats::with_heartbeats {
+        fn l_Lean_withHeartbeats(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_withHeartbeats___redArg(x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
     pending lean_util_monadbacktrack_pending;
     port "Lean.commitWhenSome?" = crate::util::monad_backtrack::commit_when_some_q {
         fn l_Lean_commitWhenSome_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
@@ -10924,6 +11024,50 @@ lean_obj::export! {
     port "Lean.Util.ParamMinimizer.search" = crate::util::param_minimizer::search {
         fn l_Lean_Util_ParamMinimizer_search(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Boxed<bool>>, x3: lean_obj::Obj, x4: lean_obj::Nat) -> lean_obj::Obj;
         red_arg l_Lean_Util_ParamMinimizer_search___redArg(x1, x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
+    pending lean_util_ptrset_pending;
+    port "Lean.instBEqPtr._redArg._lam_0" = crate::util::ptr_set::inst_beq_ptr_lam_0 {
+        fn l_Lean_instBEqPtr___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_instBEqPtr___redArg___lam__0___boxed;
+    }
+    port "Lean.instHashablePtr._redArg._lam_0" = crate::util::ptr_set::inst_hashable_ptr_lam_0 {
+        fn l_Lean_instHashablePtr___redArg___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_instHashablePtr___redArg___lam__0___boxed;
+    }
+    port "Lean.instBEqPtr" = crate::util::ptr_set::inst_beq_ptr {
+        fn l_Lean_instBEqPtr(x0: _ O) -> lean_types::init::prelude::BEq<lean_types::lean::util::ptr_set::Ptr<lean_obj::Obj>>;
+    }
+    port "Lean.instBEqPtr._redArg" = crate::util::ptr_set::inst_beq_ptr_red_arg {
+        fn l_Lean_instBEqPtr___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_instBEqPtr___redArg___boxed;
+    }
+    port "Lean.instHashablePtr" = crate::util::ptr_set::inst_hashable_ptr {
+        fn l_Lean_instHashablePtr(x0: _ O) -> lean_types::init::prelude::Hashable<lean_types::lean::util::ptr_set::Ptr<lean_obj::Obj>>;
+    }
+    port "Lean.instHashablePtr._redArg" = crate::util::ptr_set::inst_hashable_ptr_red_arg {
+        fn l_Lean_instHashablePtr___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_instHashablePtr___redArg___boxed;
+    }
+    port "Lean.PtrSet.insert._redArg" = crate::util::ptr_set::ptr_set_insert_red_arg {
+        fn l_Lean_PtrSet_insert___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PtrSet.contains._redArg" = crate::util::ptr_set::ptr_set_contains_red_arg {
+        fn l_Lean_PtrSet_contains___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l_Lean_PtrSet_contains___redArg___boxed;
+    }
+    port "Lean.PtrMap.insert._redArg" = crate::util::ptr_set::ptr_map_insert_red_arg {
+        fn l_Lean_PtrMap_insert___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PtrMap.contains._redArg" = crate::util::ptr_set::ptr_map_contains_red_arg {
+        fn l_Lean_PtrMap_contains___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l_Lean_PtrMap_contains___redArg___boxed;
+    }
+    port "Lean.PtrMap.find?._redArg" = crate::util::ptr_set::ptr_map_find_q_red_arg {
+        fn l_Lean_PtrMap_find_x3f___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PtrMap_find_x3f___redArg___boxed;
     }
 }
 
