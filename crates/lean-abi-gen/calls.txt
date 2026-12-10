@@ -934,3 +934,4 @@ Lean.Meta.Tactic.BVDecide.TacticContext
 Lean.Meta.Tactic.BVDecide.Normalize
 Lean.Elab.Tactic.BVDecide
 Lean.Meta.Tactic.BVDecide.Main
+Lean.Elab.Command.Scope

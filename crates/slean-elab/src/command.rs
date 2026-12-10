@@ -689,3 +689,87 @@ pub fn inst_monad_log_log_message(m: &mut CommandM<'_>, msg: Obj) -> CommandResu
     });
     Ok(Obj::boxed(0))
 }
+
+// `instance : MonadRef CommandElabM`, `instance : MonadOptions CommandElabM` and
+// `instance : MonadTrace CommandElabM` (Lean.Elab.Command), built from exported Rust lambdas.
+mod monad_paps {
+    lean_obj::import! {
+        pub pap fn get_ref() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_getRef___boxed" / 3;
+        pub pap fn with_ref() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadRefCommandElabM___lam__0___boxed" / 6;
+        pub pap fn get_options(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadOptionsCommandElabM___lam__0___boxed" / 4;
+        pub pap fn modify_trace_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadTraceCommandElabM___lam__0___boxed" / 4;
+        pub pap fn get_trace_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadTraceCommandElabM___lam__1___boxed" / 3;
+        pub pap fn get_inherited_trace_options(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadTraceCommandElabM___lam__2___boxed" / 4;
+    }
+}
+
+/// `instMonadRefCommandElabM`: `MonadRef CommandElabM`.
+pub fn inst_monad_ref_command_elab_m() -> lean_types::init::prelude::MonadRef<Obj> {
+    use lean_types::init::prelude::MonadRefApi as _;
+    lean_types::init::prelude::MonadRef::mk(
+        monad_paps::get_ref().into_obj(),
+        monad_paps::with_ref().into_obj(),
+    )
+}
+
+/// `instMonadRefCommandElabM`'s `withRef ref x := withReader ({ · with ref }) x`.
+pub fn inst_monad_ref_with_ref(m: &mut CommandM<'_>, r#ref: Obj, x: Obj) -> CommandResult<Obj> {
+    let ctx = m.ctx().clone().with_ref(Syntax::from_obj(r#ref));
+    m.with_ctx(&ctx, |m| run(m, &x))
+}
+
+/// `instMonadOptionsCommandElabM`: `MonadOptions CommandElabM` (both fields the same closure).
+pub fn inst_monad_options_command_elab_m() -> lean_types::lean::data::options::MonadOptions<Obj> {
+    use lean_types::lean::data::options::MonadOptionsApi as _;
+    let default = lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE
+        .get()
+        .clone()
+        .into_obj();
+    let get = monad_paps::get_options(default).into_obj();
+    lean_types::lean::data::options::MonadOptions::mk(get.clone(), get)
+}
+
+/// `instMonadOptionsCommandElabM`'s `getOptions := return (← get).scopes.head!.opts` (the
+/// captured default scope is `head!`'s fallback; the stack is never empty).
+pub fn inst_monad_options_get_options(m: &mut CommandM<'_>, _default: &Obj) -> CommandResult<Obj> {
+    Ok(get_scope(m)?.opts().clone().into_obj())
+}
+
+/// `instMonadTraceCommandElabM`: `MonadTrace CommandElabM`.
+pub fn inst_monad_trace_command_elab_m() -> lean_types::lean::util::trace::MonadTrace<Obj> {
+    use lean_types::lean::util::trace::MonadTraceApi as _;
+    let inherited = lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+        .get()
+        .clone();
+    lean_types::lean::util::trace::MonadTrace::mk(
+        monad_paps::modify_trace_state().into_obj(),
+        monad_paps::get_trace_state().into_obj(),
+        monad_paps::get_inherited_trace_options(inherited).into_obj(),
+    )
+}
+
+/// `instMonadTraceCommandElabM`'s `modifyTraceState f := modify ({ · with traceState := f · })`.
+pub fn inst_monad_trace_modify_trace_state(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
+    m.state().update(|s| {
+        let ts = s.trace_state().clone();
+        let ts = Value::from_obj(Closure::cast_ref(&f).apply1(ts.into_obj()));
+        s.with_trace_state(ts)
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `instMonadTraceCommandElabM`'s `getTraceState := return (← get).traceState`.
+pub fn inst_monad_trace_get_trace_state(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.trace_state().clone().into_obj()))
+}
+
+/// `instMonadTraceCommandElabM`'s `getInheritedTraceOptions := inheritedTraceOptions.get` (the
+/// reference captured).
+pub fn inst_monad_trace_get_inherited_trace_options(
+    _m: &mut CommandM<'_>,
+    r: &Obj,
+) -> CommandResult<Obj> {
+    let r = lean_obj::monad::LeanRef::<Obj>::new(r.clone())
+        .expect("inheritedTraceOptions is a reference");
+    Ok(r.get())
+}
