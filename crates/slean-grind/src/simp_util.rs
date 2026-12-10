@@ -602,3 +602,43 @@ pub fn get_simp_context(
         lean_calls::lean::data::options::EMPTY.get().clone(),
     )
 }
+
+/// `registerNormTheorems preDeclNames postDeclNames` (tactic-meta track): the `grind`
+/// normalizer's pre and post simp theorems, registered once (`init_grind_norm`).
+pub fn register_norm_theorems(
+    m: &mut MetaM<'_>,
+    pre_decl_names: &lean_obj::LArray<Name>,
+    post_decl_names: &lean_obj::LArray<Name>,
+) -> Res<()> {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
+    let norm_ext = lean_calls::lean::meta::tactic::grind::attr::NORM_EXT.get();
+    let thms =
+        lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(m.inner_mut(), norm_ext)?;
+    // `thms.lemmaNames.isEmpty`: the set's map's root node has no entries.
+    let root =
+        lean_types::lean::data::persistent_hash_map::Node::<lean_obj::Obj, lean_obj::Obj>::cast_ref(
+            thms.lemma_names(),
+        );
+    if !lean_calls::lean::data::persistent_hash_map::node_is_empty(root) {
+        return slean_meta::synth_instance::throw_error(
+            m,
+            slean_core::m!("`grind` normalization theorems have already been initialized"),
+        );
+    }
+    let prio = || lean_obj::Nat::small(1000);
+    for (names, post) in [(pre_decl_names, false), (post_decl_names, true)] {
+        for decl_name in names.iter() {
+            lean_calls::lean::meta::tactic::simp::simp_theorems::meta_add_simp_theorem(
+                m,
+                norm_ext.clone(),
+                decl_name.clone(),
+                post,
+                false,
+                0, // `.global`
+                prio(),
+            )?;
+        }
+    }
+    Ok(())
+}
