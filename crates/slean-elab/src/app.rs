@@ -4750,3 +4750,79 @@ pub fn resolve_dotted_ident_fn_with_forall_body(
         false,
     )
 }
+
+/// `throwInvalidNamedArg namedArg fn? validNames`: the invalid-argument-name error, with the valid
+/// names as code-action suggestions (when the argument's name has a source position) or listed.
+pub fn throw_invalid_named_arg(
+    m: &mut TermM<'_>,
+    named_arg: NamedArg,
+    fn_q: LOption<Name>,
+    valid_names: LArray<Name>,
+) -> Result<Obj> {
+    use lean_calls::lean::message::{hint_prime, of_name, or_list};
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::elab::arg::NamedArgApi as _;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let n = valid_names.len();
+    let r#ref = named_arg.r#ref().clone();
+    let hint = if n == 0 {
+        lean_calls::lean::message::NIL.get().clone()
+    } else {
+        let span = crate::quot::arg(&r#ref, 1);
+        let head = lean_calls::init::prelude::get_head_info(&span);
+        if matches!(head.view(), SourceInfoView::Original { .. }) {
+            let suggestions = lean_calls::lean::elab::app::invalid_named_arg_suggestions(
+                &Nat::from_u64(n as u64),
+                named_arg.clone(),
+                span,
+                n,
+                0,
+                valid_names.clone(),
+            );
+            let header = lean_calls::lean::message::of_format(
+                lean_types::init::data::format::basic::Format::text(LString::new(
+                    "Perhaps you meant one of the following parameter names:",
+                )),
+            );
+            lean_calls::lean::meta::hint::hint(
+                m.inner_mut().inner_mut(),
+                header,
+                &suggestions,
+                LOption::none(),
+                LOption::none(),
+                true,
+            )?
+        } else {
+            let names =
+                lean_calls::lean::elab::app::invalid_named_arg_name_msgs(n, 0, valid_names.clone());
+            let names = or_list(List::from_vec(names.iter().cloned().collect()));
+            hint_prime(MessageData::compose(
+                text("Perhaps you meant one of the following parameter names: "),
+                names,
+            ))
+        }
+    };
+    let fn_name = match fn_q.get() {
+        Some(f) => MessageData::compose(
+            MessageData::compose(
+                text(" `"),
+                lean_calls::lean::message::of_const_name(f.clone(), false),
+            ),
+            text("`"),
+        ),
+        None => lean_calls::lean::message::NIL.get().clone(),
+    };
+    let msg = [
+        text("Invalid argument name `"),
+        of_name(named_arg.name().clone()),
+        text("` for function"),
+        fn_name,
+        hint,
+    ]
+    .into_iter()
+    .reduce(MessageData::compose)
+    .expect("nonempty");
+    lean_calls::lean::elab::app::throw_error_at_throw_invalid_named_arg(m, &r#ref, msg)?;
+    unreachable!("throwErrorAt returns no value")
+}

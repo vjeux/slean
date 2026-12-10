@@ -1228,3 +1228,4 @@ Lean.Elab.Term.TermElabM.run' = term::term_elab_m::term_elab_m_run_prime
 Lean.Elab.Term.ppGoal = term::term_elab_m::pp_goal
 Lean.Elab.Term.hasDerivingHandler = term::term_elab_m::has_deriving_handler
 Lean.Elab.Term.registerDerivableClass = term::term_elab_m::register_derivable_class
+Lean.Elab.Term.throwInvalidNamedArg = app::throw_invalid_named_arg
