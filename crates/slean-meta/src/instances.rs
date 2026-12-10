@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Instances.lean` (Copyright Microsoft Corporation,
-//! Apache 2.0) on SAFETY.md's safe API: `computeSynthOrder` and `mkInstanceKey` (every instance
-//! declaration runs them), `checkNonClassInstance` and `Instances.eraseCore`. The extension and
-//! the attribute (`addInstanceEntry`, `addInstance`, `checkImpossibleInstance`, default
-//! instances) stay compiled.
+//! Apache 2.0) on SAFETY.md's safe API: `addInstance` and `registerInstance` (every instance
+//! declaration), with `computeSynthOrder`, `mkInstanceKey`, `checkNonClassInstance` and
+//! `checkImpossibleInstance`. The extension itself (`addInstanceEntry`, its state readers) and
+//! default instances stay compiled.
 
 #![forbid(unsafe_code)]
 
@@ -247,6 +247,213 @@ pub fn check_non_class_instance(m: &mut MetaM<'_>, c: &Expr) -> MetaResult<()> {
     })
 }
 
+/// `e.hasUnusedForallBindersWhere fun bi _ => !bi.isInstImplicit`.
+fn has_unused_non_inst_binders(e: &Expr) -> bool {
+    let mut e = e.clone();
+    loop {
+        let c = lc::expr::cleanup_annotations(e);
+        match c.view() {
+            ExprView::ForallE {
+                body, binder_info, ..
+            } => {
+                if binder_info != BinderInfo::InstImplicit
+                    && !lc::expr::has_loose_b_var(body, &Nat::small(0))
+                {
+                    return true;
+                }
+                e = body.clone();
+            }
+            ExprView::LetE { body, .. } => e = body.clone(),
+            _ => return false,
+        }
+    }
+}
+
+fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
+}
+
+/// `checkImpossibleInstance cinfo`.
+pub fn check_impossible_instance(
+    m: &mut MetaM<'_>,
+    cinfo: &lean_types::lean::declaration::ConstantInfo,
+) -> MetaResult<()> {
+    use lean_containers::{HashSetExt as _, TreeSetExt as _};
+    use lean_types::lean::util::collect_f_vars::{State, StateApi as _};
+    let ty = lc::declaration::r_type(cinfo);
+    if !has_unused_non_inst_binders(&ty) {
+        return Ok(());
+    }
+    let has_sorry = lc::util::sorry::expr_has_sorry(&ty);
+    m.forall_telescope(ty, false, |m, args, body| {
+        // `getInitialPossibleFVars.run {}`.
+        let s0 = State::mk(
+            lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
+            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+            LArray::new(),
+        );
+        let mut s = crate::collect_fvars::expr_collect_fvars(m, body, s0);
+        for arg in args {
+            let ExprView::Fvar { fvar_id } = arg.view() else { continue };
+            let decl = m.get_fvar_local_decl(arg)?;
+            if lc::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8 {
+                s = slean_data::util::collect_fvars::state_add(s, fvar_id.clone());
+            }
+        }
+        let possible = crate::collect_fvars::add_dependencies(m, s)?;
+        let cmp = fvar_cmp;
+        let mut msgs: Vec<MessageData> = Vec::new();
+        for (i, arg) in args.iter().enumerate() {
+            let ExprView::Fvar { fvar_id } = arg.view() else { continue };
+            if possible.fvar_set().contains(cmp, fvar_id) {
+                continue;
+            }
+            let Some(binder) = crate::pp_binder::fvar_id_pp_as_binder(m, fvar_id)? else { continue };
+            msgs.push(slean_core::rt::message::indent_d(m!("argument ", (i + 1).to_string(), ": `", binder, "`")));
+        }
+        if msgs.is_empty() {
+            return Ok(());
+        }
+        let n = msgs.len();
+        // `.joinSep msgs.toList .nil`.
+        let joined = msgs.into_iter().fold(None, |acc: Option<MessageData>, x| match acc {
+            None => Some(x),
+            Some(a) => Some(m!(a, "", x)),
+        });
+        let joined = joined.unwrap_or_else(|| m!(""));
+        let msg = m!(
+            "This instance has ",
+            n.to_string(),
+            " argument",
+            if n == 1 { "" } else { "s" },
+            " that cannot be inferred using typeclass synthesis. Specifically\n",
+            joined,
+            "\n\nThese arguments are not instance-implicit and appear neither in another instance-implicit argument nor the return type, so they cannot be inferred using typeclass synthesis."
+        );
+        if has_sorry {
+            lc::meta::tactic::simp::simp_theorems::log_warning_meta(m, msg)?;
+            Ok(())
+        } else {
+            crate::imports::throw_error_meta(m, msg)
+        }
+    })
+}
+
+/// `instanceExtension.add entry attrKind` in `MetaM` (`modifyEnv` resets the caches).
+fn instance_ext_add(
+    m: &mut MetaM<'_>,
+    entry: lean_types::lean::meta::instances::InstanceEntry,
+    attr_kind: u8,
+) {
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
+    let ext: ScopedEnvExtension<
+        lean_obj::Obj,
+        lean_types::lean::meta::instances::InstanceEntry,
+        lean_obj::Obj,
+    > = lean_obj::Value::from_obj(lc::meta::instances::INSTANCE_EXTENSION.get().clone());
+    match attr_kind {
+        0 => crate::imports::meta_modify_env(m, |env| {
+            lc::scoped_env_extension::add_entry(ext, env, entry)
+        }),
+        1 => crate::imports::meta_modify_env(m, |env| {
+            lc::scoped_env_extension::add_local_entry(ext, env, entry)
+        }),
+        _ => {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            let ns = m.inner().ctx().to_cold().curr_namespace().clone();
+            crate::imports::meta_modify_env(m, |env| {
+                lc::scoped_env_extension::add_scoped_entry(ext, env, ns, entry)
+            })
+        }
+    }
+}
+
+slean_core::static_name! {
+    O_WARN_CLASS_DEF_REDUCIBILITY = "warn.classDefReducibility";
+}
+
+/// `addInstance declName attrKind prio`.
+pub fn add_instance(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    attr_kind: u8,
+    prio: &Nat,
+) -> MetaResult<()> {
+    use lean_types::lean::declaration::ConstantInfoView;
+    use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
+    // `mkConstWithLevelParams declName`, then `getConstInfo declName`.
+    let Some(cinfo) = crate::imports::environment_find_q(&m.env(), decl_name) else {
+        return crate::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
+            .map(|_| ());
+    };
+    let lps: Vec<Name> = lc::declaration::level_params(&cinfo)
+        .iter()
+        .cloned()
+        .collect();
+    let us = lps
+        .into_iter()
+        .rev()
+        .fold(List::nil(), |l, p| List::cons(Level::param(p), l));
+    let c = Expr::r#const(decl_name.clone(), us);
+    if !lc::util::sorry::expr_has_sorry(&lc::declaration::r_type(&cinfo)) {
+        check_non_class_instance(m, &c)?;
+        check_impossible_instance(m, &cinfo)?;
+    }
+    let keys = mk_instance_key(m, &c)?;
+    let status = lc::reducibility_attrs::get_reducibility_status_core(m.env(), decl_name.clone());
+    if status == 1 {
+        // `.semireducible`.
+        if matches!(cinfo.view(), ConstantInfoView::DefnInfo { .. }) {
+            if slean_core::rt::options::get_bool(
+                m.options(),
+                O_WARN_CLASS_DEF_REDUCIBILITY.get(),
+                true,
+            ) {
+                let msg = m!(
+                    "Definition `",
+                    slean_core::rt::message::of_name(decl_name),
+                    "` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this\ndefinition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`."
+                );
+                lc::meta::tactic::simp::simp_theorems::log_warning_meta(m, msg)?;
+            }
+        } else if lc::original_const_kind::was_originally_defn(m.env(), decl_name.clone()) {
+            let msg = m!(
+                "instance `",
+                slean_core::rt::message::of_name(decl_name),
+                "` must be marked with `@[expose]`"
+            );
+            lc::meta::tactic::simp::simp_theorems::log_warning_meta(m, msg)?;
+        }
+    }
+    let proj_info = lc::proj_fns::environment_get_projection_fn_info_q(m.env(), decl_name.clone());
+    let synth_order = compute_synth_order(m, &c, proj_info.get())?;
+    let entry = InstanceEntry::mk(
+        keys,
+        c,
+        prio.clone(),
+        lean_types::Option::some(decl_name.clone()),
+        LArray::from_vec(synth_order.into_iter().map(Nat::small).collect()),
+        lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
+    );
+    instance_ext_add(m, entry, attr_kind);
+    Ok(())
+}
+
+/// `registerInstance declName attrKind prio`.
+pub fn register_instance(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    attr_kind: u8,
+    prio: &Nat,
+) -> MetaResult<()> {
+    // `setReducibilityStatus declName .instanceReducible`: `modifyEnv` with `.global` and no namespace.
+    let n = decl_name.clone();
+    crate::imports::meta_modify_env(m, |env| {
+        lc::reducibility_attrs::set_reducibility_status_core(env, n, 4, 0, Name::anonymous())
+    });
+    add_instance(m, decl_name, attr_kind, prio)
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -272,5 +479,33 @@ pub mod exports {
     /// `Lean.Meta.checkNonClassInstance`.
     pub fn check_non_class_instance(m: &mut MetaM<'_>, c: Expr) -> MetaResult<()> {
         super::check_non_class_instance(m, &c)
+    }
+
+    /// `Lean.Meta.checkImpossibleInstance`.
+    pub fn check_impossible_instance(
+        m: &mut MetaM<'_>,
+        cinfo: lean_types::lean::declaration::ConstantInfo,
+    ) -> MetaResult<()> {
+        super::check_impossible_instance(m, &cinfo)
+    }
+
+    /// `Lean.Meta.addInstance`.
+    pub fn add_instance(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        attr_kind: u8,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        super::add_instance(m, &decl_name, attr_kind, &prio)
+    }
+
+    /// `Lean.Meta.registerInstance`.
+    pub fn register_instance(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        attr_kind: u8,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        super::register_instance(m, &decl_name, attr_kind, &prio)
     }
 }

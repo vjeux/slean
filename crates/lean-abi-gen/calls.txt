@@ -96,6 +96,7 @@ Lean.Meta.Tactic.Grind.Arith.Cutsat.LeCnstr
 Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr
 # Elaborator core's runtime, more callees (Dec 8): heartbeats and clocks, exceptions' messages,
 # isClass, the term elaborator's save/restore, Level's updates.
+Init.System.ST
 Init.System.IO
 Lean.Exception
 Lean.Class
@@ -395,6 +396,7 @@ Lean.Meta.Tactic.Grind.Arith.ModelUtil
 Lean.Meta.Tactic.Grind.Arith.Cutsat.Model
 Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC
 Lean.Meta.Eqns
+Lean.Meta.RecExt
 Lean.Meta.Match.MatchEqsExt
 Lean.Meta.Tactic.Simp.Arith
 Lean.Meta.Tactic.Simp.Arith.Util

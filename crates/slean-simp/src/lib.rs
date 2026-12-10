@@ -7,6 +7,7 @@
 #![allow(special_module_name)]
 
 pub mod arith;
+pub mod attr;
 pub mod builtin_simprocs;
 pub mod diagnostics;
 pub mod have_telescope;

@@ -1,0 +1,192 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/GeneralizeVars.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0) on SAFETY.md's safe API: the free variables `induction`/`cases`/`generalize`
+//! revert along with their targets (`getFVarsToGeneralize`), and the forbidden set of variables
+//! the targets' types depend on (`mkGeneralizationForbiddenSet`).
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use lean_calls::lean as lc;
+use lean_containers::name::quick_cmp;
+use lean_containers::{HashSetExt as _, TreeSetExt as _};
+use lean_obj::LArray;
+use lean_types::lean::util::collect_f_vars::{State, StateApi as _};
+use lean_types::lean_std::data::hash_set::basic::HashSet;
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::prelude::*;
+use slean_core::rt::views::*;
+
+type R<T> = MetaResult<T>;
+type FVarIdSet = TreeSet<FVarId>;
+
+fn cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
+}
+
+fn fvar_id(e: &Expr) -> Option<FVarId> {
+    match e.view() {
+        ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
+        _ => None,
+    }
+}
+
+fn state_with(set: FVarIdSet) -> State {
+    State::mk(HashSet::empty(), set, LArray::new())
+}
+
+fn collect(s: State, e: Expr) -> State {
+    slean_data::util::collect_fvars::collect_fvars(s, e)
+}
+
+/// `mkGeneralizationForbiddenSet.visit fvarId todo s`.
+fn visit(
+    m: &mut MetaM<'_>,
+    id: &FVarId,
+    mut todo: Vec<FVarId>,
+    mut s: FVarIdSet,
+) -> R<(Vec<FVarId>, FVarIdSet)> {
+    let decl = m.get_fvar_local_decl(&Expr::fvar(id.clone()))?;
+    let ty = m.instantiate_mvars(lc::local_context::r_type(&decl));
+    let mut s2 = collect(state_with(TreeSet::empty()), ty);
+    if let Some(v) = lc::local_context::value_q(&decl, false).get() {
+        let v = m.instantiate_mvars(v.clone());
+        s2 = collect(s2, v);
+    }
+    let ids: Vec<FVarId> = s2.fvar_set().foldl(Vec::new(), |mut acc, k| {
+        acc.push(k.clone());
+        acc
+    });
+    for f in ids {
+        if !s.contains(cmp, &f) {
+            // `todo := fvarId :: todo`: the list's head is the vector's end.
+            todo.push(f.clone());
+            s = s.insert(cmp, f);
+        }
+    }
+    Ok((todo, s))
+}
+
+/// `mkGeneralizationForbiddenSet targets forbidden`.
+pub fn mk_generalization_forbidden_set(
+    m: &mut MetaM<'_>,
+    targets: &[Expr],
+    forbidden: FVarIdSet,
+) -> R<FVarIdSet> {
+    let mut s = state_with(forbidden);
+    let mut todo: Vec<FVarId> = Vec::new();
+    for t in targets {
+        if let Some(id) = fvar_id(t) {
+            todo.push(id);
+        } else {
+            let ty = m.infer_type(t.clone())?;
+            let ty = m.instantiate_mvars(ty);
+            s = collect(s, ty);
+        }
+    }
+    // `loop todo.toList s.fvarSet`, the list's head being the vector's end.
+    todo.reverse();
+    let mut set = s.fvar_set().clone();
+    while let Some(id) = todo.pop() {
+        if set.contains(cmp, &id) {
+            continue;
+        }
+        let (t, s2) = visit(m, &id, todo, set.insert(cmp, id.clone()))?;
+        todo = t;
+        set = s2;
+    }
+    Ok(set)
+}
+
+/// `getFVarSetToGeneralize targets forbidden ignoreLetDecls`.
+pub fn get_fvar_set_to_generalize(
+    m: &mut MetaM<'_>,
+    targets: &[Expr],
+    forbidden: &FVarIdSet,
+    ignore_let_decls: bool,
+) -> R<FVarIdSet> {
+    let mut s: FVarIdSet = TreeSet::empty();
+    for t in targets {
+        if let Some(id) = fvar_id(t) {
+            s = s.insert(cmp, id);
+        }
+    }
+    let mut r: FVarIdSet = TreeSet::empty();
+    let lctx = m.lctx().clone();
+    for decl in crate::expr_def_eq::local_decls(&lctx) {
+        let id = lc::local_context::fvar_id(&decl);
+        if forbidden.contains(cmp, &id) {
+            continue;
+        }
+        if lc::local_context::is_aux_decl(&decl)
+            || lc::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8
+            || (ignore_let_decls && lc::local_context::is_let(&decl, false))
+        {
+            continue;
+        }
+        let members: Vec<FVarId> = s.foldl(Vec::new(), |mut acc, k| {
+            acc.push(k.clone());
+            acc
+        });
+        if crate::expr_def_eq::find_local_decl_depends_on(m, &decl, &members)? {
+            r = r.insert(cmp, id.clone());
+            s = s.insert(cmp, id);
+        }
+    }
+    Ok(r)
+}
+
+/// `getFVarsToGeneralize targets forbidden ignoreLetDecls`.
+pub fn get_fvars_to_generalize(
+    m: &mut MetaM<'_>,
+    targets: &[Expr],
+    forbidden: FVarIdSet,
+    ignore_let_decls: bool,
+) -> R<Vec<FVarId>> {
+    let forbidden = mk_generalization_forbidden_set(m, targets, forbidden)?;
+    let s = get_fvar_set_to_generalize(m, targets, &forbidden, ignore_let_decls)?;
+    let arr: Vec<FVarId> = s.foldl(Vec::new(), |mut acc, k| {
+        acc.push(k.clone());
+        acc
+    });
+    let sorted = lc::meta::basic::sort_f_var_ids(m, LArray::from_vec(arr))?;
+    Ok(sorted.iter().cloned().collect())
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    fn v(a: &LArray<Expr>) -> Vec<Expr> {
+        a.iter().cloned().collect()
+    }
+
+    pub fn mk_generalization_forbidden_set(
+        m: &mut MetaM<'_>,
+        targets: LArray<Expr>,
+        forbidden: FVarIdSet,
+    ) -> R<FVarIdSet> {
+        super::mk_generalization_forbidden_set(m, &v(&targets), forbidden)
+    }
+    pub fn get_fvar_set_to_generalize(
+        m: &mut MetaM<'_>,
+        targets: LArray<Expr>,
+        forbidden: FVarIdSet,
+        ignore_let_decls: bool,
+    ) -> R<FVarIdSet> {
+        super::get_fvar_set_to_generalize(m, &v(&targets), &forbidden, ignore_let_decls)
+    }
+    pub fn get_fvars_to_generalize(
+        m: &mut MetaM<'_>,
+        targets: LArray<Expr>,
+        forbidden: FVarIdSet,
+        ignore_let_decls: bool,
+    ) -> R<LArray<FVarId>> {
+        Ok(LArray::from_vec(super::get_fvars_to_generalize(
+            m,
+            &v(&targets),
+            forbidden,
+            ignore_let_decls,
+        )?))
+    }
+}

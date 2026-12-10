@@ -1372,7 +1372,7 @@ pub(crate) fn local_decls(lctx: &LocalContext) -> Vec<LocalDecl> {
 
 /// `findLocalDeclDependsOn localDecl (toErase.contains ·)` (with `generalizeNondepLet := true`:
 /// the value of a nondependent `let` is not visited).
-fn find_local_decl_depends_on(
+pub(crate) fn find_local_decl_depends_on(
     m: &mut MetaM<'_>,
     d: &LocalDecl,
     to_erase: &[FVarId],

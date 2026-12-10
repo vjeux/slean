@@ -1,0 +1,436 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Eqns.lean` (Copyright Microsoft Corporation, Apache
+//! 2.0) on SAFETY.md's safe API: the equation-lemma names (`f.eq_1`, `f.eq_def`, `f.eq_unfold`),
+//! `getEqnsFor?` and `getUnfoldEqnFor?` (with `shouldGenerateEqnThms`, `alreadyGenerated?` and
+//! `mkSimpleEqThm`), running the registered getters (`getEqnsFnsRef`, `getUnfoldEqnFnsRef`). The
+//! environment extensions, `registerEqnThms` and the `withEqnOptions` wrapper stay Lean's
+//! compiled code.
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use lean_calls::lean as lc;
+use lean_obj::{LArray, LString, Nat, Value};
+use lean_types::lean::declaration::{
+    ConstantInfoView, ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _,
+    DefinitionSafety, DefinitionVal, DefinitionValApi as _, ReducibilityHints,
+    ReducibilityHintsApi as _, TheoremVal, TheoremValApi as _,
+};
+use lean_types::lean::environment::{AsyncConstantInfoApi as _, ConstantKind};
+use slean_core::rt::views::*;
+
+type R<T> = MetaResult<T>;
+
+const EQN_THM_SUFFIX_BASE_PREFIX: &str = "eq_";
+const EQN1_THM_SUFFIX: &str = "eq_1";
+const UNFOLD_THM_SUFFIX: &str = "eq_def";
+const EQ_UNFOLD_THM_SUFFIX: &str = "eq_unfold";
+
+/// `String.isNat`: decimal digits, `_` only between digits.
+fn is_nat(s: &str) -> bool {
+    let mut last_was_digit = false;
+    for c in s.chars() {
+        if c == '_' {
+            if !last_was_digit {
+                return false;
+            }
+            last_was_digit = false;
+        } else if c.is_ascii_digit() {
+            last_was_digit = true;
+        } else {
+            return false;
+        }
+    }
+    last_was_digit
+}
+
+/// `isEqnReservedNameSuffix s`.
+pub fn is_eqn_reserved_name_suffix(s: &str) -> bool {
+    s.starts_with(EQN_THM_SUFFIX_BASE_PREFIX) && is_nat(&s.chars().skip(3).collect::<String>())
+}
+
+/// `isEqnLikeSuffix s`.
+pub fn is_eqn_like_suffix(s: &str) -> bool {
+    s == UNFOLD_THM_SUFFIX || s == EQ_UNFOLD_THM_SUFFIX || is_eqn_reserved_name_suffix(s)
+}
+
+/// `declFromEqLikeName env name`.
+pub fn decl_from_eq_like_name(env: &Environment, name: &Name) -> Option<(Name, String)> {
+    let NameView::Str { pre, str: s } = name.view() else {
+        return None;
+    };
+    let s = s.as_str().to_string();
+    if !is_eqn_like_suffix(&s) {
+        return None;
+    }
+    let env_ne = lc::environment::set_exporting(env.clone(), false);
+    for p in [
+        pre.clone(),
+        lc::private_name::private_to_user_name(pre.clone()),
+    ] {
+        if lc::environment::is_safe_definition(env_ne.clone(), p.clone())
+            && !lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), p.clone())
+        {
+            return Some((p, s));
+        }
+    }
+    None
+}
+
+/// `mkEqLikeNameFor env declName suffix`.
+pub fn mk_eq_like_name_for(env: &Environment, decl_name: &Name, suffix: &str) -> Name {
+    let is_exposed = lc::environment::has_exposed_body(env.clone(), decl_name.clone());
+    let name = Name::str(decl_name.clone(), LString::new(suffix));
+    if is_exposed {
+        name
+    } else {
+        lc::modifiers::mk_private_name(env, name)
+    }
+}
+
+/// `shouldGenerateEqnThms declName`.
+fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
+    let env = m.env();
+    let Some(info) = lc::environment::find_async_q(env.clone(), decl_name.clone(), false)
+        .get()
+        .cloned()
+    else {
+        return Ok(false);
+    };
+    if info.kind() != ConstantKind::Defn {
+        return Ok(false);
+    }
+    if lc::meta::r#match::matcher_info::is_matcher_core(env, decl_name.clone()) {
+        return Ok(false);
+    }
+    let ty = info.sig().get().r#type().clone();
+    Ok(!crate::infer_type::is_prop(m, &ty)?)
+}
+
+/// `alreadyGenerated? declName`.
+fn already_generated_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>> {
+    let env = m.env();
+    let eq1 = mk_eq_like_name_for(&env, decl_name, EQN1_THM_SUFFIX);
+    if !lc::environment::contains(env.clone(), eq1.clone(), true) {
+        return Ok(None);
+    }
+    let mut eqs = vec![eq1];
+    let mut idx = 1usize;
+    loop {
+        let next = mk_eq_like_name_for(
+            &env,
+            decl_name,
+            &format!("{EQN_THM_SUFFIX_BASE_PREFIX}{}", idx + 1),
+        );
+        if lc::environment::contains_on_branch(&env, &next) {
+            eqs.push(next);
+            idx += 1;
+        } else {
+            break;
+        }
+    }
+    lc::meta::eqns::register_eqn_thms(
+        m.core_mut(),
+        decl_name.clone(),
+        LArray::from_vec(eqs.clone()),
+    )?;
+    Ok(Some(eqs))
+}
+
+/// `mkThmOrUnsafeDef thm`.
+fn mk_thm_or_unsafe_def(env: &Environment, thm: TheoremVal) -> Declaration {
+    let cval = thm.to_constant_val().clone();
+    if lc::environment::has_unsafe(env.clone(), cval.r#type())
+        || lc::environment::has_unsafe(env.clone(), thm.value())
+    {
+        Declaration::defn_decl(DefinitionVal::mk(
+            cval,
+            thm.value().clone(),
+            ReducibilityHints::opaque(),
+            DefinitionSafety::Unsafe,
+            thm.all().clone(),
+        ))
+    } else {
+        Declaration::thm_decl(thm)
+    }
+}
+
+/// `mkSimpleEqThm.doRealize name info`.
+fn do_realize(m: &mut MetaM<'_>, name: &Name, info: &DefinitionVal) -> R<()> {
+    let cval = info.to_constant_val().clone();
+    let lps = cval.level_params().clone();
+    let us: Vec<Level> = lps.iter().map(|p| Level::param(p.clone())).collect();
+    let us = us
+        .into_iter()
+        .rev()
+        .fold(List::nil(), |l, u| List::cons(u, l));
+    let head = Expr::r#const(cval.name().clone(), us);
+    crate::imports::lambda_telescope_imp(
+        m,
+        info.value().clone(),
+        true,
+        false,
+        true,
+        false,
+        None,
+        true,
+        |m, xs, body| {
+            let lhs = xs.iter().fold(head.clone(), |f, x| Expr::app(f, x.clone()));
+            let eq = crate::app_builder::mk_eq(m, lhs.clone(), body)?;
+            let ty = crate::imports::mk_forall_fvars(
+                m,
+                &LArray::from_vec(xs.to_vec()),
+                eq,
+                false,
+                true,
+                true,
+                BinderInfo::Implicit,
+            )?;
+            let ty = crate::let_to_have::let_to_have(m, &ty)?;
+            let refl = crate::app_builder::mk_eq_refl(m, lhs)?;
+            let value = crate::imports::mk_lambda_fvars(
+                m,
+                &LArray::from_vec(xs.to_vec()),
+                refl,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::Implicit,
+            )?;
+            let thm = TheoremVal::mk(
+                ConstantVal::mk(name.clone(), lps.clone(), ty),
+                value,
+                List::cons(name.clone(), List::nil()),
+            );
+            let decl = mk_thm_or_unsafe_def(&m.env(), thm);
+            lc::add_decl::lean_add_decl(m.core_mut(), decl, false)?;
+            lc::def_eq_attrib::infer_def_eq_attr(m, name.clone())?;
+            Ok(())
+        },
+    )
+}
+
+/// `mkSimpleEqThm declName name`.
+pub fn mk_simple_eq_thm(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> R<Option<Name>> {
+    use lean_obj::closure::Closure;
+    use lean_types::monad::MetaFamily;
+    let Some(c) = crate::imports::environment_find_q(&m.env(), decl_name) else {
+        return Ok(None);
+    };
+    let ConstantInfoView::DefnInfo { val: info } = c.view() else {
+        return Ok(None);
+    };
+    let info = info.clone();
+    let (n2, d2) = (name.clone(), decl_name.clone());
+    // `withEqnOptions declName (doRealize name info)`, the action `realizeConst` runs.
+    let realize = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+        let (n3, i3) = (n2.clone(), info.clone());
+        let act =
+            Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match do_realize(m, &n3, &i3) {
+                Ok(()) => Ok(lean_obj::Obj::boxed(0)),
+                Err(e) => Err(e.into_obj()),
+            });
+        match lc::meta::eqns::with_eqn_options::<lean_obj::Obj>(m, d2.clone(), act.into_obj()) {
+            Ok(v) => Ok(v),
+            Err(e) => Err(e.into_obj()),
+        }
+    });
+    lc::meta::basic::realize_const(m, decl_name.clone(), name.clone(), realize.into_obj())?;
+    Ok(Some(name.clone()))
+}
+
+/// The registered getters of an `IO.Ref (List (Name → MetaM (Option α)))`, in list order.
+fn registered_fns(r: &lean_obj::Obj) -> Vec<lean_obj::Obj> {
+    let r: lean_types::init::system::st::Ref<lean_obj::Obj, List<lean_obj::Obj>> =
+        Value::from_obj(r.clone());
+    let l: List<lean_obj::Obj> = lean_calls::init::system::st::r_ref_get_(&r);
+    l.iter().cloned().collect()
+}
+
+/// `f declName` for a registered getter `f : Name → MetaM (Option α)`.
+fn call_getter(m: &mut MetaM<'_>, f: &lean_obj::Obj, decl_name: &Name) -> R<lean_obj::Obj> {
+    let c = lean_obj::closure::Closure::from_obj(f.clone());
+    c.call(m, vec![decl_name.clone().into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// `getEqnsFor?Core declName`.
+fn get_eqns_for_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>> {
+    m.with_local_context(
+        slean_core::rt::imports::local_context_empty(),
+        LArray::new(),
+        |m| {
+            if !should_generate_eqn_thms(m, decl_name)? {
+                return Ok(None);
+            }
+            if let Some(eqs) = already_generated_q(m, decl_name)? {
+                return Ok(Some(eqs));
+            }
+            for f in registered_fns(lc::meta::eqns::GET_EQNS_FNS_REF.get()) {
+                let r: lean_types::Option<LArray<Name>> =
+                    Value::from_obj(call_getter(m, &f, decl_name)?);
+                if let Some(r) = r.get().cloned() {
+                    lc::meta::eqns::register_eqn_thms(m.core_mut(), decl_name.clone(), r.clone())?;
+                    return Ok(Some(r.iter().cloned().collect()));
+                }
+            }
+            Ok(None)
+        },
+    )
+}
+
+/// `withEqnOptions declName act` (Lean's compiled wrapper) around a Rust action.
+fn with_eqn_options<T: Value>(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    act: impl Fn(&mut MetaM<'_>) -> R<T> + 'static,
+) -> R<T> {
+    use lean_obj::closure::Closure;
+    use lean_types::monad::MetaFamily;
+    let c = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match act(m) {
+        Ok(v) => Ok(v.into_obj()),
+        Err(e) => Err(e.into_obj()),
+    });
+    lc::meta::eqns::with_eqn_options::<T>(m, decl_name.clone(), c.into_obj())
+}
+
+/// `getEqnsFor? declName`.
+pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>> {
+    let d = decl_name.clone();
+    let r: lean_types::Option<LArray<Name>> = m.with_local_context(
+        slean_core::rt::imports::local_context_empty(),
+        LArray::new(),
+        |m| {
+            with_eqn_options(m, decl_name, move |m| {
+                Ok(lean_types::Option::from_option(
+                    get_eqns_for_core(m, &d)?.map(LArray::from_vec),
+                ))
+            })
+        },
+    )?;
+    Ok(r.get().map(|a| a.iter().cloned().collect()))
+}
+
+/// `getUnfoldEqnFor? declName nonRec`.
+pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) -> R<Option<Name>> {
+    m.with_local_context(
+        slean_core::rt::imports::local_context_empty(),
+        LArray::new(),
+        |m| {
+            let unfold_name = mk_eq_like_name_for(&m.env(), decl_name, UNFOLD_THM_SUFFIX);
+            // `withoutExporting do …`.
+            let old = lean_types::lean::environment::LeanEnvironmentApi::is_exporting(&m.env());
+            crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, false));
+            let r = (|| -> R<Option<Name>> {
+                let env = m.env();
+                if lc::environment::contains(env.clone(), unfold_name.clone(), true) {
+                    return Ok(Some(unfold_name.clone()));
+                }
+                if should_generate_eqn_thms(m, decl_name)? {
+                    if lc::meta::rec_ext::is_recursive_definition(m.core_mut(), decl_name.clone())?
+                    {
+                        for f in registered_fns(lc::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get()) {
+                            let r: lean_types::Option<Name> =
+                                Value::from_obj(call_getter(m, &f, decl_name)?);
+                            if let Some(r) = r.get().cloned() {
+                                return Ok(Some(r));
+                            }
+                        }
+                    } else if non_rec {
+                        let name = mk_eq_like_name_for(&m.env(), decl_name, UNFOLD_THM_SUFFIX);
+                        return mk_simple_eq_thm(m, decl_name, &name);
+                    }
+                }
+                Ok(None)
+            })();
+            crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
+            let r = r?;
+            if let Some(r) = &r {
+                if *r != unfold_name {
+                    let msg = slean_core::m!(
+                        "invalid unfold theorem name `",
+                        slean_core::rt::message::of_name(r),
+                        "` has been generated expected `",
+                        slean_core::rt::message::of_name(&unfold_name),
+                        "`"
+                    );
+                    return crate::imports::throw_error_meta(m, msg);
+                }
+            }
+            Ok(r)
+        },
+    )
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+    use lean_types::Prod;
+
+    pub fn is_eqn_reserved_name_suffix(s: LString) -> bool {
+        super::is_eqn_reserved_name_suffix(s.as_str())
+    }
+    pub fn is_eqn_like_suffix(s: LString) -> bool {
+        super::is_eqn_like_suffix(s.as_str())
+    }
+    pub fn decl_from_eq_like_name(
+        env: Environment,
+        name: Name,
+    ) -> lean_types::Option<Prod<Name, LString>> {
+        lean_types::Option::from_option(
+            super::decl_from_eq_like_name(&env, &name).map(|(p, s)| Prod::new(p, LString::new(&s))),
+        )
+    }
+    pub fn mk_eq_like_name_for(env: Environment, decl_name: Name, suffix: LString) -> Name {
+        super::mk_eq_like_name_for(&env, &decl_name, suffix.as_str())
+    }
+    pub fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: Name) -> R<bool> {
+        super::should_generate_eqn_thms(m, &decl_name)
+    }
+    pub fn already_generated_q(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+    ) -> R<lean_types::Option<LArray<Name>>> {
+        Ok(lean_types::Option::from_option(
+            super::already_generated_q(m, &decl_name)?.map(LArray::from_vec),
+        ))
+    }
+    pub fn mk_simple_eq_thm(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        name: Name,
+    ) -> R<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(super::mk_simple_eq_thm(
+            m, &decl_name, &name,
+        )?))
+    }
+    pub fn get_eqns_for_q_core(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+    ) -> R<lean_types::Option<LArray<Name>>> {
+        Ok(lean_types::Option::from_option(
+            super::get_eqns_for_core(m, &decl_name)?.map(LArray::from_vec),
+        ))
+    }
+    pub fn get_eqns_for_q(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+    ) -> R<lean_types::Option<LArray<Name>>> {
+        Ok(lean_types::Option::from_option(
+            super::get_eqns_for_q(m, &decl_name)?.map(LArray::from_vec),
+        ))
+    }
+    pub fn get_unfold_eqn_for_q(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        non_rec: bool,
+    ) -> R<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(
+            super::get_unfold_eqn_for_q(m, &decl_name, non_rec)?,
+        ))
+    }
+}
+
+#[allow(dead_code)]
+fn _nat(_: Nat) {}
