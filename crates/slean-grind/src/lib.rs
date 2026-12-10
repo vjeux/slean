@@ -50,6 +50,7 @@ pub mod injection;
 pub mod internalize;
 pub mod internalize_thms;
 pub mod intro;
+pub mod inv;
 
 pub mod main_hyps;
 pub mod main_result;

@@ -514,7 +514,7 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
     }
     // `checkInvariants` checks only with `grind.debug` (its expensive part is off here).
     if crate::handles::grind_ctx(g).debug() {
-        lean_calls::lean::meta::tactic::grind::inv::grind_check_invariants(g, false)?;
+        crate::inv::check_invariants(g, false)?;
     }
     Ok(())
 }
