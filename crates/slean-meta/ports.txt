@@ -976,3 +976,4 @@ Lean.Meta.mkDiagSynthPendingFailure = diagnostics::exports::mk_diag_synth_pendin
 # pending (batch off until the landing gate): Lean.Meta.PProdN.genMk = prod_n::exports::gen_mk
 # pending (batch off until the landing gate): Lean.Meta.ArgsPacker.curryParam = args_packer::exports::curry_param
 # pending (batch off until the landing gate): Lean.Meta.mkAuxDefinitionFor = closure::exports::mk_aux_definition_for
+# pending (batch off until the landing gate): Lean.Meta.instantiateForallWithParamInfos = basic_misc::exports::instantiate_forall_with_param_infos

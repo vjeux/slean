@@ -669,7 +669,84 @@ pub fn of_lazy_m_lam_2(_unit: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// The compiled entries.
+
+/// `instantiateForallWithParamInfos e args cleanupAnnotations`: each binder's name, type
+/// (instantiated with the arguments before it, annotations cleaned up on request) and binder
+/// info, `whnf` exposing more binders when needed, and the remaining body (with the arguments
+/// since the last `whnf` still loose, as Lean returns it); too many arguments throw.
+pub fn instantiate_forall_with_param_infos(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    args: &lean_obj::LArray<Expr>,
+    cleanup_annotations: bool,
+) -> MetaResult<(Vec<lean_types::lean::meta::basic::ExprParamInfo>, Expr)> {
+    use lean_types::lean::meta::basic::{ExprParamInfo, ExprParamInfoApi as _};
+    let mut e = e;
+    let mut res = Vec::with_capacity(args.len());
+    let mut j = 0usize;
+    for i in 0..args.len() {
+        if !matches!(e.view(), ExprView::ForallE { .. }) {
+            let inst = lean_calls::lean::expr::instantiate_rev_range(
+                &e,
+                &lean_obj::Nat::small(j),
+                &lean_obj::Nat::small(i),
+                args,
+            );
+            e = m.whnf(inst)?;
+            j = i;
+        }
+        let (name, ty, body, bi) = match e.view() {
+            ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => (
+                binder_name.clone(),
+                binder_type.clone(),
+                body.clone(),
+                binder_info,
+            ),
+            _ => {
+                return crate::imports::throw_error_meta(
+                    m,
+                    slean_core::m!(
+                        "invalid `instantiateForallWithParams`, too many parameters",
+                        slean_core::rt::message::indent_expr(&e)
+                    ),
+                );
+            }
+        };
+        let ty = lean_calls::lean::expr::instantiate_rev_range(
+            &ty,
+            &lean_obj::Nat::small(j),
+            &lean_obj::Nat::small(i),
+            args,
+        );
+        let ty = if cleanup_annotations {
+            lean_calls::lean::expr::cleanup_annotations(ty)
+        } else {
+            ty
+        };
+        res.push(ExprParamInfo::mk(name, ty, bi));
+        e = body;
+    }
+    Ok((res, e))
+}
 pub mod exports {
+
+    /// `instantiateForallWithParamInfos e args cleanupAnnotations`.
+    pub fn instantiate_forall_with_param_infos(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        args: &lean_obj::LArray<Expr>,
+        cleanup_annotations: bool,
+    ) -> MetaResult<
+        lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::basic::ExprParamInfo>, Expr>,
+    > {
+        let (res, e) = super::instantiate_forall_with_param_infos(m, e, args, cleanup_annotations)?;
+        Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(res), e))
+    }
 
     pub fn instantiate_mvars_profiling(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::instantiate_mvars_profiling(m, e)
