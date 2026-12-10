@@ -744,6 +744,101 @@ pub fn mk_congr_simp_q(
         .cloned())
 }
 
+/// `profileitM Exception category opts x` in `SimpM`: `x` timed under `category` when the
+/// profiler is on (Lean's `profileitIOUnsafe` over the action applied to the handle's context),
+/// as slean-meta's `profileit_meta` does for `MetaM`.
+pub fn profileit_simp<T: lean_obj::Value>(
+    m: &mut SimpM<'_>,
+    category: &str,
+    opts: &lean_types::lean::data::options::Options,
+    x: impl Fn(&mut SimpM<'_>) -> R<Option<T>> + 'static,
+) -> R<Option<T>> {
+    use lean_obj::closure::Closure;
+    let action =
+        Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(0, move |m, _| match x(m) {
+            Ok(v) => Ok(lean_types::Option::from_option(v).into_obj()),
+            Err(e) => Err(e.into_obj()),
+        });
+    // The action applied to the handle's context arguments: an `EIO Exception (Option T)`.
+    let n = <SimpM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn(n + 1, move |mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(action.apply(args)))
+    });
+    let eio = bind
+        .call(m, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    let r: Result<lean_types::Option<T>, lean_types::lean::exception::Exception> =
+        lc::util::profile::profileit_io_unsafe(
+            &lean_obj::LString::new(category),
+            opts,
+            eio,
+            Name::anonymous(),
+        );
+    r.map(|o| o.get().cloned())
+}
+
+/// `mkCongrSimp?.go?`: no theorem when every argument is fixed or rewritten by `Eq`, else
+/// `mkCongrSimpCore?` over the function's congruence kinds.
+fn mk_congr_simp_go_q(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+) -> R<Option<lean_types::lean::meta::congr_theorems::CongrTheorem>> {
+    use lean_types::lean::meta::congr_theorems::CongrArgKind as K;
+    let info = slean_meta::fun_info::get_fun_info(m, f, None)?;
+    let kinds = slean_meta::congr_theorems::get_congr_simp_kinds(m, f, &info)?;
+    if kinds.iter().all(|k| matches!(k, K::Fixed | K::Eq)) {
+        return Ok(None);
+    }
+    let kinds: LArray<lean_types::Boxed<K>> =
+        kinds.into_iter().map(lean_types::Boxed::new).collect();
+    Ok(
+        lc::meta::congr_theorems::mk_congr_simp_core_q(m, f.clone(), info, kinds, true)?
+            .get()
+            .cloned(),
+    )
+}
+
+/// `mkCongrSimp? f`, ported: none for a matcher application (simple congruence for those), else
+/// the cached or newly built congruence theorem, under `profileitM "congr simp thm"`.
+pub fn mk_congr_simp_q_ported(
+    m: &mut SimpM<'_>,
+    f: Expr,
+) -> R<Option<lean_types::lean::meta::congr_theorems::CongrTheorem>> {
+    use lean_containers::HashMapExt as _;
+    use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+    let opts = slean_core::rt::core_m::CoreOps::options(m.meta_m().inner()).clone();
+    type CongrCache = lean_types::lean_std::data::hash_map::basic::HashMap<
+        Expr,
+        lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem>,
+    >;
+    let r = profileit_simp(m, "congr simp thm", &opts, move |m| {
+        if let ExprView::Const { decl_name, .. } = f.view() {
+            let is_matcher = m
+                .meta_m()
+                .with_env_ref(|env| slean_meta::imports::is_matcher_core(env, decl_name));
+            if is_matcher {
+                return Ok(Some(lean_types::Option::none()));
+            }
+        }
+        let cache: CongrCache =
+            lean_obj::Value::from_obj(m.with_simp_state(|s| s.congr_cache().clone()));
+        if let Some(thm_q) = cache.get(&f) {
+            return Ok(Some(thm_q.clone()));
+        }
+        drop(cache);
+        let thm_q = lean_types::Option::from_option(mk_congr_simp_go_q(m.meta_m(), &f)?);
+        let key = f.clone();
+        let value = thm_q.clone();
+        m.modify_simp_state(|s| {
+            let cache: CongrCache = lean_obj::Value::from_obj(s.congr_cache().clone());
+            s.with_congr_cache(lean_obj::Value::into_obj(cache.insert(key, value)))
+        });
+        Ok(Some(thm_q))
+    })?;
+    Ok(r.expect("profileitM: the action's result").get().cloned())
+}
+
 /// `tryAutoCongrTheorem? e`.
 pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpResult>> {
     use lean_types::lean::meta::congr_theorems::{CongrArgKind as K, CongrTheoremApi};
@@ -1299,6 +1394,15 @@ pub fn simp_m_run(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn mk_congr_simp_q_e(
+        m: &mut SimpM<'_>,
+        f: Expr,
+    ) -> R<lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem>> {
+        Ok(lean_types::Option::from_option(
+            super::mk_congr_simp_q_ported(m, f)?,
+        ))
+    }
 
     pub fn simp_m_run(
         m: &mut MetaM<'_>,

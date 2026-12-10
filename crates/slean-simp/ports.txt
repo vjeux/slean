@@ -705,3 +705,4 @@ Lean.Meta.Simp.dsimpMain = main::exports::dsimp_main
 # pending (batch off until the landing gate): Lean.Meta.simpCore = main::exports::meta_simp_core
 # pending (batch off until the landing gate): Lean.Meta.simp = main::exports::meta_simp
 # pending (batch off until the landing gate): Lean.Meta.dsimp = main::exports::meta_dsimp
+# pending (batch off until the landing gate): Lean.Meta.Simp.mkCongrSimp? = types::exports::mk_congr_simp_q_e
