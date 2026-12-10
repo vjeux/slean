@@ -1815,7 +1815,8 @@ slean_sym::name! {
 
 /// `elabInitGrindNorm`: `init_grind_norm pre* | post*`, grind's normalization theorems
 /// registered (exporting, aux declarations named under `Lean.Grind`).
-pub fn elab_init_grind_norm(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> Res<()> {
+pub fn elab_init_grind_norm(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> Res<()> {
+    let stx = &stx;
     use lean_obj::Value;
     let stx = stx.clone();
     let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(

@@ -69,7 +69,8 @@ pub fn elab_proj(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
 }
 
 /// `elabRewriteInline`: `rewrite [names,*]`, the declarations' equations as a dsimproc.
-pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
+    let stx = &stx;
     if !stx_is_of_kind(stx, K_REWRITE_INLINE.get()) {
         return unsupported();
     }
@@ -99,7 +100,8 @@ pub fn elab_none(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
 }
 
 /// `elabDSimprocAndThen`: `left >> right`.
-pub fn elab_d_simproc_and_then(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+pub fn elab_d_simproc_and_then(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
+    let stx = &stx;
     if !stx_is_of_kind(stx, K_AND_THEN.get()) {
         return unsupported();
     }
@@ -109,7 +111,8 @@ pub fn elab_d_simproc_and_then(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Ob
 }
 
 /// `elabDSimprocOrElse`: `left <|> right`.
-pub fn elab_d_simproc_or_else(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+pub fn elab_d_simproc_or_else(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
+    let stx = &stx;
     if !stx_is_of_kind(stx, K_OR_ELSE.get()) {
         return unsupported();
     }
@@ -119,7 +122,8 @@ pub fn elab_d_simproc_or_else(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj
 }
 
 /// `elabDSimprocParen`: `(proc)`.
-pub fn elab_d_simproc_paren(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+pub fn elab_d_simproc_paren(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
+    let stx = &stx;
     if !stx_is_of_kind(stx, K_PAREN.get()) {
         return unsupported();
     }

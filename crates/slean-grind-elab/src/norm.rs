@@ -166,7 +166,8 @@ fn norm(
 }
 
 /// `evalGrindNorm`: `grind_norm config (sym | check)?`, the goal's target normalized.
-pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: &Syntax) -> Res<()> {
+pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
+    let stx = &stx;
     let stx = stx.clone();
     slean_tactic::elab::tactic::basic::with_main_context(t, move |t| {
         let config = lean_calls::lean::elab::tactic::grind::config::elab_grind_config(

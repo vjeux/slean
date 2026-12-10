@@ -568,33 +568,33 @@ pub fn entry_elab_opt_discharger(
 pub fn entry_add_extra_theorems(
     t: &mut GrindTacticM<'_>,
     post: Obj,
-    extra_thms: lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
     d: Obj,
 ) -> Res<Obj> {
-    add_extra_theorems(t, post, &extra_thms, d)
+    add_extra_theorems(t, post, extra_thms, d)
 }
 
 /// The export of `mkSimpDefaultMethods`.
 pub fn entry_mk_simp_default_methods(
     t: &mut GrindTacticM<'_>,
-    extra_thms: lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
     d: Obj,
 ) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
-    mk_simp_default_methods(t, &extra_thms, d)
+    mk_simp_default_methods(t, extra_thms, d)
 }
 
 /// The export of `elabSimpVariant`.
 pub fn entry_elab_simp_variant(
     t: &mut GrindTacticM<'_>,
     variant_name: Name,
-    extra_thms: lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
 ) -> Res<
     lean_types::Prod<
         lean_types::lean::meta::sym::simp::simp_m::Methods,
         lean_types::lean::meta::sym::simp::simp_m::Config,
     >,
 > {
-    let (m, c) = elab_simp_variant(t, variant_name, &extra_thms)?;
+    let (m, c) = elab_simp_variant(t, variant_name, extra_thms)?;
     Ok(lean_types::Prod::new(m, c))
 }
 

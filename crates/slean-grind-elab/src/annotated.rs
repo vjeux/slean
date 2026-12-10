@@ -38,8 +38,9 @@ slean_sym::name! {
 /// (the date validated as a plain date).
 pub fn elab_grind_annotated(
     c: &mut lean_types::monad::CommandM<'_>,
-    stx: &lean_types::init::prelude::Syntax,
+    stx: lean_types::init::prelude::Syntax,
 ) -> crate::runtime::Res<()> {
+    let stx = &stx;
     use lean_types::init::prelude::ExceptView;
     if !crate::runtime::stx_is_of_kind(stx, K_GRIND_ANNOTATED.get()) {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
