@@ -331,3 +331,101 @@ pub fn inst_beq_tagged_text_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
 pub fn inst_from_json_tagged_text_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::Value::into_obj(inst_from_json_tagged_text(lean_obj::Value::from_obj(inst)))
 }
+
+// The monad-generic traversals (PORTING.md: plain Rust over the caller's `Monad` dictionary).
+
+type Dict = std::rc::Rc<slean_data::monad::Dict>;
+
+/// `Array.mapM g items` from `i` on, the results pushed onto `acc`: effects left to right.
+fn array_map_m(d: &Dict, items: std::rc::Rc<Vec<TT>>, i: usize, acc: LArray<TT>, g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj>) -> Obj {
+    if i >= items.len() {
+        return d.pure(acc.into_obj());
+    }
+    let x = g(d, items[i].clone());
+    let d2 = d.clone();
+    d.bind(x, move |y| array_map_m(&d2, items.clone(), i + 1, acc.clone().push(TT::from_obj(y)), g.clone()))
+}
+
+fn map_m_go(d: &Dict, f: &Closure, t: TT) -> Obj {
+    match t.view() {
+        TaggedTextView::Text { a0 } => d.pure(TT::text(a0.clone()).into_obj()),
+        TaggedTextView::Append { a0 } => {
+            let items = std::rc::Rc::new(a0.iter().cloned().collect::<Vec<TT>>());
+            let f = f.clone();
+            let g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj> = std::rc::Rc::new(move |d, x| map_m_go(d, &f, x));
+            let d2 = d.clone();
+            d.bind(array_map_m(d, items, 0, LArray::new(), g), move |arr| {
+                d2.pure(TT::append(LArray::from_obj(arr)).into_obj())
+            })
+        }
+        TaggedTextView::Tag { a0, a1 } => {
+            let (d2, f2, a) = (d.clone(), f.clone(), a1.clone());
+            d.bind(f.apply1(a0.clone()), move |t2| {
+                let d3 = d2.clone();
+                d2.bind(map_m_go(&d2, &f2, a.clone()), move |a2| {
+                    d3.pure(TT::tag(t2.clone(), TT::from_obj(a2)).into_obj())
+                })
+            })
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Widget.TaggedText.mapM f t`: `f` on every tag, in order.
+pub fn map_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> Obj {
+    let d: Dict = std::rc::Rc::new(slean_data::monad::Dict::new(&inst));
+    map_m_go(&d, &Closure::from_obj(f), t)
+}
+
+fn for_m_go(d: &Dict, f: &Closure, t: TT) -> Obj {
+    match t.view() {
+        TaggedTextView::Text { .. } => d.pure(Obj::boxed(0)),
+        TaggedTextView::Append { a0 } => {
+            // `as.forM forM`.
+            let items = std::rc::Rc::new(a0.iter().cloned().collect::<Vec<TT>>());
+            fn go(d: &Dict, f: &Closure, items: std::rc::Rc<Vec<TT>>, i: usize) -> Obj {
+                if i >= items.len() {
+                    return d.pure(Obj::boxed(0));
+                }
+                let x = for_m_go(d, f, items[i].clone());
+                let (d2, f2) = (d.clone(), f.clone());
+                d.bind(x, move |_| go(&d2, &f2, items.clone(), i + 1))
+            }
+            go(d, f, items, 0)
+        }
+        TaggedTextView::Tag { a0, a1 } => {
+            let (d2, f2, a) = (d.clone(), f.clone(), a1.clone());
+            d.bind(f.apply2(a0.clone(), a1.clone().into_obj()), move |_| for_m_go(&d2, &f2, a.clone()))
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Widget.TaggedText.forM f t`: `f t a` at every tag, then its subtree, in order.
+pub fn for_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> Obj {
+    let d: Dict = std::rc::Rc::new(slean_data::monad::Dict::new(&inst));
+    for_m_go(&d, &Closure::from_obj(f), t)
+}
+
+fn rewrite_m_go(d: &Dict, f: &Closure, t: TT) -> Obj {
+    match t.view() {
+        TaggedTextView::Text { a0 } => d.pure(TT::text(a0.clone()).into_obj()),
+        TaggedTextView::Append { a0 } => {
+            let items = std::rc::Rc::new(a0.iter().cloned().collect::<Vec<TT>>());
+            let f = f.clone();
+            let g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj> = std::rc::Rc::new(move |d, x| rewrite_m_go(d, &f, x));
+            let d2 = d.clone();
+            d.bind(array_map_m(d, items, 0, LArray::new(), g), move |arr| {
+                d2.pure(TT::append(LArray::from_obj(arr)).into_obj())
+            })
+        }
+        TaggedTextView::Tag { a0, a1 } => f.apply2(a0.clone(), a1.clone().into_obj()),
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Widget.TaggedText.rewriteM f t`: like `mapM`, `f t a` replacing each tagged subtree.
+pub fn rewrite_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> Obj {
+    let d: Dict = std::rc::Rc::new(slean_data::monad::Dict::new(&inst));
+    rewrite_m_go(&d, &Closure::from_obj(f), t)
+}

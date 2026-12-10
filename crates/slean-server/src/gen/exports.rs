@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5ae41b9cbd973ede
+//! ports.txt fingerprint: 26b679c7a04f9fb1
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -4198,6 +4198,18 @@ lean_obj::export! {
     }
     port "Lean.Widget.instFromJsonTaggedText._redArg" = crate::widget::tagged_text::inst_from_json_tagged_text_red_arg {
         fn l_Lean_Widget_instFromJsonTaggedText___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.TaggedText.mapM" = crate::widget::tagged_text::map_m {
+        fn l_Lean_Widget_TaggedText_mapM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_TaggedText_mapM___redArg(x3, x4, x5);
+    }
+    port "Lean.Widget.TaggedText.forM" = crate::widget::tagged_text::for_m {
+        fn l_Lean_Widget_TaggedText_forM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_TaggedText_forM___redArg(x2, x3, x4);
+    }
+    port "Lean.Widget.TaggedText.rewriteM" = crate::widget::tagged_text::rewrite_m {
+        fn l_Lean_Widget_TaggedText_rewriteM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_TaggedText_rewriteM___redArg(x3, x4, x5);
     }
 }
 
