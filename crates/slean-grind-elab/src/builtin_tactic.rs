@@ -166,11 +166,23 @@ pub fn eval_paren(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     eval_grind_tactic(t, arg(&stx, 1))
 }
 
-/// A grind `Action` from a Rust function of the goal and the two continuations, in `GrindM`.
+/// A grind `Action` from a Rust function of the goal and the two continuations, in `GrindM`,
+/// capturing no Lean value.
 pub(crate) fn action(
-    f: impl Fn(&mut GrindM<'_>, Goal, Obj, Obj) -> Res<ActionResult> + 'static,
+    f: impl Fn(&mut GrindM<'_>, Goal, Obj, Obj) -> Res<ActionResult> + Send + Sync + 'static,
 ) -> Closure {
-    Closure::from_monadic_fn::<GrindFamily>(3, move |g, mut args| {
+    action_with(Vec::new(), move |g, _, goal, kna, kp| f(g, goal, kna, kp))
+}
+
+/// [`action`] over the Lean values `captures` (the closure's own fixed arguments, spec 003 FR13),
+/// which `f` gets borrowed.
+pub(crate) fn action_with(
+    captures: Vec<Obj>,
+    f: impl Fn(&mut GrindM<'_>, &[Obj], Goal, Obj, Obj) -> Res<ActionResult> + Send + Sync + 'static,
+) -> Closure {
+    let packed = crate::runtime::pack_captures(captures);
+    Closure::from_monadic_fn_with::<GrindFamily>(packed, 3, move |g, caps, mut args| {
+        let caps = crate::runtime::unpack_captures(caps);
         let kp = args
             .pop()
             .unwrap_or_else(|| unreachable!("three arguments"));
@@ -181,28 +193,40 @@ pub(crate) fn action(
             args.pop()
                 .unwrap_or_else(|| unreachable!("three arguments")),
         );
-        f(g, goal, kna, kp)
+        f(g, &caps, goal, kna, kp)
             .map(|r| r.into_obj())
             .map_err(|e| e.into_obj())
     })
 }
 
+/// `Action.intros generation`.
+fn intros_action(generation: Nat) -> Closure {
+    action_with(vec![generation.into_obj()], |g, caps, goal, kna, kp| {
+        let generation = Nat::cast_ref(&caps[0]).clone();
+        lean_calls::lean::meta::tactic::grind::intro::intros(g, generation, goal, kna, kp)
+    })
+}
+
+/// `x >> y` on two actions (`Action.andThen`).
+pub(crate) fn and_then_action(x: Closure, y: Closure) -> Closure {
+    action_with(
+        vec![x.into_obj(), y.into_obj()],
+        |g, caps, goal, kna, kp| {
+            lean_calls::lean::meta::tactic::grind::action::and_then(
+                g,
+                caps[0].clone(),
+                caps[1].clone(),
+                goal,
+                kna,
+                kp,
+            )
+        },
+    )
+}
+
 /// `Action.intros generation >> Action.assertAll`.
 fn intros_assert_all(generation: Nat) -> Closure {
-    let intros = action(move |g, goal, kna, kp| {
-        lean_calls::lean::meta::tactic::grind::intro::intros(g, generation.clone(), goal, kna, kp)
-    });
-    let assert_all = assert_all_action();
-    action(move |g, goal, kna, kp| {
-        lean_calls::lean::meta::tactic::grind::action::and_then(
-            g,
-            intros.clone().into_obj(),
-            assert_all.clone().into_obj(),
-            goal,
-            kna,
-            kp,
-        )
-    })
+    and_then_action(intros_action(generation), assert_all_action())
 }
 
 /// `Action.assertAll`.
@@ -989,34 +1013,24 @@ pub fn split_q(
     };
     // `Action.splitCore c numCases isRec (stopAtFirstFailure := false) (compress := false) >>
     //   Action.intros genNew >> Action.assertAll` (`>>` associates to the right)
-    let split_core = action(move |g, goal, kna, kp| {
-        lean_calls::lean::meta::tactic::grind::split::split_core(
-            g,
-            c.clone(),
-            num_cases.clone(),
-            is_rec,
-            false,
-            false,
-            lean_types::Option::none(),
-            goal,
-            &kna,
-            kp,
-        )
-    });
-    let intros = action(move |g, goal, kna, kp| {
-        lean_calls::lean::meta::tactic::grind::intro::intros(g, gen_new.clone(), goal, kna, kp)
-    });
-    let assert_all = assert_all_action();
-    let rest = action(move |g, goal, kna, kp| {
-        lean_calls::lean::meta::tactic::grind::action::and_then(
-            g,
-            intros.clone().into_obj(),
-            assert_all.clone().into_obj(),
-            goal,
-            kna,
-            kp,
-        )
-    });
+    let split_core = action_with(
+        vec![c.into_obj(), num_cases.into_obj()],
+        move |g, caps, goal, kna, kp| {
+            lean_calls::lean::meta::tactic::grind::split::split_core(
+                g,
+                lean_types::lean::meta::tactic::grind::types::SplitInfo::cast_ref(&caps[0]).clone(),
+                Nat::cast_ref(&caps[1]).clone(),
+                is_rec,
+                false,
+                false,
+                lean_types::Option::none(),
+                goal,
+                &kna,
+                kp,
+            )
+        },
+    );
+    let rest = intros_assert_all(gen_new);
     lean_calls::lean::meta::tactic::grind::action::and_then(
         g,
         split_core.into_obj(),
@@ -1109,7 +1123,10 @@ pub fn eval_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         })?;
         crate::basic::lift_action(
             t,
-            &action(move |g, goal, kna, kp| split_q(g, c.clone(), goal, kna, kp)),
+            &action_with(vec![c.into_obj()], |g, caps, goal, kna, kp| {
+                let c = lean_types::lean::meta::tactic::grind::types::SplitInfo::cast_ref(&caps[0]);
+                split_q(g, c.clone(), goal, kna, kp)
+            }),
         )
     })
 }
@@ -1214,13 +1231,18 @@ pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     crate::basic::with_main_context(t, move |t| {
         let filter = crate::filter::elab_filter(t, filter_q)?;
         // `filter.eval`
-        let eval =
-            Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(1, move |gm, mut args| {
+        let eval = Closure::from_monadic_fn_with::<lean_types::monad::GoalFamily>(
+            vec![filter.into_obj()],
+            1,
+            |gm, caps, mut args| {
+                let filter =
+                    lean_types::lean::meta::tactic::grind::filter::Filter::cast_ref(&caps[0]);
                 let e = lean_types::lean::expr::Expr::from_obj(args.remove(0));
                 lean_calls::lean::meta::tactic::grind::filter::eval(gm, filter.clone(), e)
                     .map(|b| Obj::boxed(b as usize))
                     .map_err(|e| e.into_obj())
-            });
+            },
+        );
         let r = lift_goal_m(t, move |gm| {
             lean_calls::lean::meta::tactic::grind::split::get_split_candidate_anchors(
                 gm,
@@ -1647,46 +1669,63 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let goal = get_main_goal(t)?;
     let recover = t.ctx().to_context().recover();
-    let x = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |tac, _| {
-        let (tk, arr, seq) = (tk.clone(), arr.clone(), seq.clone());
-        let arr2 = arr.clone();
-        let seq2 = seq.clone();
-        let inner =
-            Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |tac, _| {
-                let (tk, arr, seq) = (tk.clone(), arr.clone(), seq.clone());
-                let body = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
-                    0,
-                    move |tac, _| {
-                        let seq = seq.clone();
-                        let k = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
-                            0,
-                            move |tac, _| {
-                                // `Tactic.withRecover recover (evalTactic seq)`
-                                let ctx = tac.ctx().clone().with_recover(recover);
-                                let mut tac2 = tac.rebind(&ctx);
-                                lean_calls::lean::elab::tactic::basic::eval_tactic(
-                                    &mut tac2,
-                                    seq.clone(),
-                                )
-                                .map_err(|e| e.into_obj())
-                            },
-                        );
-                        lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
-                            tac,
-                            mk_null_node(vec![tk.clone(), arr.clone()]),
-                            k.into_obj(),
-                        )
-                        .map_err(|e| e.into_obj())
-                    },
-                );
-                lean_calls::lean::elab::tactic::basic::close_using_or_admit(tac, body.into_obj())
+    let x = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+        vec![tk.into_obj(), arr.into_obj(), seq.into_obj()],
+        0,
+        move |tac, caps, _| {
+            let (arr2, seq2) = (
+                Syntax::from_obj(caps[1].clone()),
+                Syntax::from_obj(caps[2].clone()),
+            );
+            let inner = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+                caps.to_vec(),
+                0,
+                move |tac, caps, _| {
+                    let body = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+                        caps.to_vec(),
+                        0,
+                        move |tac, caps, _| {
+                            let k = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+                                vec![caps[2].clone()],
+                                0,
+                                move |tac, caps, _| {
+                                    // `Tactic.withRecover recover (evalTactic seq)`
+                                    let ctx = tac.ctx().clone().with_recover(recover);
+                                    let mut tac2 = tac.rebind(&ctx);
+                                    lean_calls::lean::elab::tactic::basic::eval_tactic(
+                                        &mut tac2,
+                                        Syntax::from_obj(caps[0].clone()),
+                                    )
+                                    .map_err(|e| e.into_obj())
+                                },
+                            );
+                            let (tk, arr) = (
+                                Syntax::from_obj(caps[0].clone()),
+                                Syntax::from_obj(caps[1].clone()),
+                            );
+                            lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                                tac,
+                                mk_null_node(vec![tk, arr]),
+                                k.into_obj(),
+                            )
+                            .map_err(|e| e.into_obj())
+                        },
+                    );
+                    lean_calls::lean::elab::tactic::basic::close_using_or_admit(
+                        tac,
+                        body.into_obj(),
+                    )
                     .map_err(|e| e.into_obj())
-            });
-        // `withCaseRef arr seq`: `withRef (mkNullNode #[arr, seq])`.
-        slean_tactic::elab::tactic::basic::with_ref(tac, &mk_null_node(vec![arr2, seq2]), |tac| {
-            inner.call(tac, vec![])
-        })
-    });
+                },
+            );
+            // `withCaseRef arr seq`: `withRef (mkNullNode #[arr, seq])`.
+            slean_tactic::elab::tactic::basic::with_ref(
+                tac,
+                &mk_null_node(vec![arr2, seq2]),
+                |tac| inner.call(tac, vec![]),
+            )
+        },
+    );
     lean_calls::lean::elab::tactic::basic::run(term(t), goal.mvar_id().clone(), x.into_obj())?;
     replace_main_goal(t, List::nil())
 }

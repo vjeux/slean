@@ -453,3 +453,20 @@ pub fn term_with_decl_name_for_aux_naming<R>(
     set(m, ngen);
     r
 }
+
+/// Lean values a closure captures, as its one fixed argument (an array): the closure trampolines
+/// take at most 15 arguments in all, which a `GrindM` action with two captures exceeds (spec 003
+/// FR13 captures).
+pub fn pack_captures(caps: Vec<lean_obj::Obj>) -> Vec<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    vec![lean_obj::LArray::<lean_obj::Obj>::from_vec(caps).into_obj()]
+}
+
+/// The values [`pack_captures`] packed.
+pub fn unpack_captures(caps: &[lean_obj::Obj]) -> Vec<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    lean_obj::LArray::<lean_obj::Obj>::cast_ref(&caps[0])
+        .iter()
+        .cloned()
+        .collect()
+}

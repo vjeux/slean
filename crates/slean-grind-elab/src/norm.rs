@@ -198,13 +198,16 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             t.inner_mut().inner_mut(),
             config,
         )?;
-        let tgt = target.clone();
-        let body = Closure::from_monadic_fn::<GrindFamily>(0, move |g, _| {
-            let tgt = tgt.clone();
-            with_g_transparency(g, move |g| norm(g, mode, tgt))
-                .map(|r| r.into_obj())
-                .map_err(|e| e.into_obj())
-        });
+        let body = Closure::from_monadic_fn_with::<GrindFamily>(
+            vec![target.clone().into_obj()],
+            0,
+            move |g, caps, _| {
+                let tgt = Expr::from_obj(caps[0].clone());
+                with_g_transparency(g, move |g| norm(g, mode, tgt))
+                    .map(|r| r.into_obj())
+                    .map_err(|e| e.into_obj())
+            },
+        );
         let r: lean_types::lean::meta::tactic::simp::types::Result =
             lean_calls::lean::meta::tactic::grind::main::run(
                 t.inner_mut().inner_mut(),

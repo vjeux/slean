@@ -848,17 +848,27 @@ pub fn register_simproc(
             ),
         );
     }
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
-        let s = lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState::from_obj(
-            args.pop().expect("the state"),
-        );
-        let entries = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-            Name,
-            LArray<lean_types::lean::meta::discr_tree::types::Key>,
-        >::from_obj(s.new_entries().clone())
-        .insert(decl_name.clone(), keys.clone());
-        s.with_new_entries(entries.into_obj()).into_obj()
-    })
+    // The state transformer may run in another thread: the Lean values it uses are the closure's
+    // own fixed arguments (spec 003 FR13).
+    let f = lean_obj::closure::Closure::from_fn_with(
+        vec![decl_name.clone().into_obj(), keys.clone().into_obj()],
+        1,
+        |caps, mut args| {
+            let s = lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState::from_obj(
+                args.pop().expect("the state"),
+            );
+            let entries = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+                Name,
+                LArray<lean_types::lean::meta::discr_tree::types::Key>,
+            >::from_obj(s.new_entries().clone())
+            .insert(
+                Name::cast_ref(&caps[0]).clone(),
+                LArray::<lean_types::lean::meta::discr_tree::types::Key>::cast_ref(&caps[1])
+                    .clone(),
+            );
+            s.with_new_entries(entries.into_obj()).into_obj()
+        },
+    )
     .into_obj();
     let ext = simproc_decl_ext().clone();
     let mode = ext.to_env_extension().async_mode().clone();
@@ -1141,13 +1151,19 @@ pub fn erase_simproc_attr(
             ),
         );
     }
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
-        simprocs_erase(
-            Simprocs::from_obj(args.pop().expect("the state")),
-            &decl_name,
-        )
-        .into_obj()
-    })
+    // The state transformer may run in another thread: the Lean values it uses are the closure's
+    // own fixed arguments (spec 003 FR13).
+    let f = lean_obj::closure::Closure::from_fn_with(
+        vec![decl_name.clone().into_obj()],
+        1,
+        |caps, mut args| {
+            simprocs_erase(
+                Simprocs::from_obj(args.pop().expect("the state")),
+                Name::cast_ref(&caps[0]),
+            )
+            .into_obj()
+        },
+    )
     .into_obj();
     let e = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
         ext.into_obj(),

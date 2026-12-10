@@ -22,9 +22,9 @@ use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi;
 use lean_types::lean::elab::tactic::grind::basic::ContextApi;
 use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal, GoalApi};
+use lean_types::lean::meta::tactic::grind::types::GoalApi;
 use lean_types::lean::metavar_context::MetavarKind;
-use lean_types::monad::{GrindFamily, GrindTacticM};
+use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 use slean_core::m;
 use slean_sym::name;
@@ -84,20 +84,8 @@ pub fn elab_term_go(
 
 /// `Action.intros 0`.
 fn intros0() -> Closure {
-    Closure::from_monadic_fn::<GrindFamily>(3, move |g, mut args| {
-        let kp = args
-            .pop()
-            .unwrap_or_else(|| unreachable!("three arguments"));
-        let kna = args
-            .pop()
-            .unwrap_or_else(|| unreachable!("three arguments"));
-        let goal = Goal::from_obj(
-            args.pop()
-                .unwrap_or_else(|| unreachable!("three arguments")),
-        );
+    crate::builtin_tactic::action(|g, goal, kna, kp| {
         lean_calls::lean::meta::tactic::grind::intro::intros(g, Nat::small(0), goal, kna, kp)
-            .map(|r: ActionResult| r.into_obj())
-            .map_err(|e| e.into_obj())
     })
 }
 

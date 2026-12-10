@@ -395,10 +395,15 @@ pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let filter = filter_arg(stx)?;
         let filter = elab_filter(t, filter)?;
         let r = lift_goal_m(t, move |g| {
-            let f = filter.clone();
-            let eval = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(
+            let eval = lean_obj::closure::Closure::from_monadic_fn_with::<
+                lean_types::monad::GoalFamily,
+            >(
+                vec![lean_obj::Value::into_obj(filter.clone())],
                 1,
-                move |g, mut args| {
+                |g, caps, mut args| {
+                    let f = <lean_types::lean::meta::tactic::grind::filter::Filter as lean_obj::Value>::cast_ref(
+                            &caps[0],
+                        );
                     let e = Expr::from_obj(args.remove(0));
                     lean_calls::lean::meta::tactic::grind::filter::eval(g, f.clone(), e)
                         .map(|b| lean_obj::Obj::boxed(usize::from(b)))

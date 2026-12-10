@@ -292,11 +292,16 @@ pub fn grind(
             } else {
                 params
             };
-        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+        let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+            vec![params.into_obj(), seq.into_obj(), head.into_obj()],
             1,
-            move |t, mut args| {
+            |t, caps, mut args| {
                 let mvar_id2 = MVarId::from_obj(args.remove(0));
-                grind_protected(t, mvar_id2, params.clone(), seq.clone(), head.clone())
+                let params =
+                    lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]).clone();
+                let seq = lean_types::Option::<TSyntax>::cast_ref(&caps[1]).clone();
+                let head = lean_types::Option::<Syntax>::cast_ref(&caps[2]).clone();
+                grind_protected(t, mvar_id2, params, seq, head)
                     .map(|()| lean_obj::Obj::boxed(0))
                     .map_err(|e| e.into_obj())
             },
@@ -323,15 +328,27 @@ fn grind_protected(
     use lean_obj::Value;
     let result = match seq.get().cloned() {
         Some(seq) => {
-            let params2 = params.clone();
-            let mvar_id3 = mvar_id2.clone();
-            let k = lean_obj::closure::Closure::from_monadic_fn::<
+            let k = lean_obj::closure::Closure::from_monadic_fn_with::<
                 lean_types::monad::GrindTacticFamily,
-            >(0, move |gt, _| {
-                grind_script(gt, &params2, &mvar_id3, &seq, &head)
-                    .map(|r| r.into_obj())
-                    .map_err(|e| e.into_obj())
-            });
+            >(
+                vec![
+                    params.clone().into_obj(),
+                    mvar_id2.clone().into_obj(),
+                    seq.into_obj(),
+                    head.into_obj(),
+                ],
+                0,
+                |gt, caps, _| {
+                    let params2 =
+                        lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]);
+                    let mvar_id3 = MVarId::cast_ref(&caps[1]);
+                    let seq = TSyntax::cast_ref(&caps[2]);
+                    let head = lean_types::Option::<Syntax>::cast_ref(&caps[3]);
+                    grind_script(gt, params2, mvar_id3, seq, head)
+                        .map(|r| r.into_obj())
+                        .map_err(|e| e.into_obj())
+                },
+            );
             let r: lean_types::Prod<
                 lean_types::lean::meta::tactic::grind::main::Result,
                 lean_types::lean::elab::tactic::grind::basic::State,
@@ -869,17 +886,23 @@ pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             mvar_id.clone(),
             lean_types::Option::none(),
         )?;
-        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+        let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+            vec![
+                params.into_obj(),
+                tk.clone().into_obj(),
+                arrow.clone().into_obj(),
+                seq.clone().into_obj(),
+            ],
             1,
-            move |t, mut args| {
+            |t, caps, mut args| {
                 let mvar_id2 = MVarId::from_obj(args.remove(0));
                 sym_protected(
                     t,
                     mvar_id2,
-                    params.clone(),
-                    tk.clone(),
-                    arrow.clone(),
-                    seq.clone(),
+                    lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]).clone(),
+                    Syntax::from_obj(caps[1].clone()),
+                    Syntax::from_obj(caps[2].clone()),
+                    Syntax::from_obj(caps[3].clone()),
                 )
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
@@ -906,21 +929,30 @@ fn sym_protected(
 ) -> Res<()> {
     use lean_obj::Value;
     use lean_types::lean::elab::tactic::grind::basic::StateApi;
-    let params2 = params.clone();
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::GrindTacticFamily>(
+        vec![
+            tk.into_obj(),
+            arrow.into_obj(),
+            seq.into_obj(),
+            params.clone().into_obj(),
+        ],
         0,
-        move |gt, _| {
-            let info = null_node2(tk.clone(), arrow.clone());
-            let seq = seq.clone();
+        |gt, caps, _| {
+            let info = null_node2(
+                Syntax::from_obj(caps[0].clone()),
+                Syntax::from_obj(caps[1].clone()),
+            );
+            let seq = Syntax::from_obj(caps[2].clone());
+            let params2 =
+                lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[3]).clone();
             let r = crate::basic::with_tactic_info_context(gt, &info, move |gt| {
                 crate::basic::eval_grind_tactic(gt, seq)
             })
             .and_then(|()| {
                 let goal = crate::runtime::get(gt).goals().iter().next().cloned();
                 let goal_q = lean_types::Option::from_option(goal);
-                let params = params2.clone();
                 crate::basic::lift_grind_m(gt, move |g| {
-                    lean_calls::lean::meta::tactic::grind::main::mk_result(g, &params, goal_q)
+                    lean_calls::lean::meta::tactic::grind::main::mk_result(g, &params2, goal_q)
                 })
             });
             r.map(|res| res.into_obj()).map_err(|e| e.into_obj())
@@ -1050,16 +1082,21 @@ pub fn eval_grind_trace_core(
             mvar_id.clone(),
             lean_types::Option::none(),
         )?;
-        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+        let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+            vec![
+                params.into_obj(),
+                config_stx.clone().into_obj(),
+                term_param_stxs.clone().into_obj(),
+            ],
             1,
-            move |t, mut args| {
+            |t, caps, mut args| {
                 let mvar_id2 = MVarId::from_obj(args.remove(0));
                 grind_trace_protected(
                     t,
                     mvar_id2,
-                    params.clone(),
-                    config_stx.clone(),
-                    term_param_stxs.clone(),
+                    lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]).clone(),
+                    Syntax::from_obj(caps[1].clone()),
+                    LArray::<TSyntax>::cast_ref(&caps[2]).clone(),
                 )
                 .map(|tacs| tacs.into_obj())
                 .map_err(|e| e.into_obj())
@@ -1084,11 +1121,18 @@ fn grind_trace_protected(
     term_param_stxs: LArray<TSyntax>,
 ) -> Res<LArray<TSyntax>> {
     use lean_obj::Value;
-    let params2 = params.clone();
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::GrindTacticFamily>(
+        vec![
+            params.clone().into_obj(),
+            config_stx.into_obj(),
+            term_param_stxs.into_obj(),
+        ],
         0,
-        move |gt, _| {
-            grind_trace_script(gt, &params2, &config_stx, &term_param_stxs)
+        |gt, caps, _| {
+            let params2 = lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]);
+            let config_stx = Syntax::cast_ref(&caps[1]);
+            let term_param_stxs = LArray::<TSyntax>::cast_ref(&caps[2]);
+            grind_trace_script(gt, params2, config_stx, term_param_stxs)
                 .map(|r| r.into_obj())
                 .map_err(|e| e.into_obj())
         },
@@ -1132,16 +1176,10 @@ fn grind_trace_script(
     let check = crate::builtin_tactic::action(|g, goal, kna, kp| {
         lean_calls::lean::meta::tactic::grind::action::check_tactic(g, true, goal, &kna, kp)
     });
-    let finish = crate::builtin_tactic::action(move |g, goal, kna, kp| {
-        lean_calls::lean::meta::tactic::grind::action::and_then(
-            g,
-            check.clone().into_obj(),
-            fin.clone(),
-            goal,
-            kna,
-            kp,
-        )
-    });
+    let finish = crate::builtin_tactic::and_then_action(
+        check,
+        lean_obj::closure::Closure::from_obj(fin.clone()),
+    );
     let goals: Vec<lean_types::lean::meta::tactic::grind::types::Goal> =
         crate::basic::get_goals(gt)?.iter().cloned().collect();
     if goals.is_empty() {
@@ -1529,15 +1567,28 @@ pub fn elab_grind_pattern_go(
     attr_kind: u8,
 ) -> Res<()> {
     use lean_obj::Value;
-    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![
+            lean_types::Option::from_option(attr_name).into_obj(),
+            thm_name.into_obj(),
+            LArray::from_vec(terms).into_obj(),
+            lean_types::Option::from_option(cnstrs).into_obj(),
+        ],
         0,
-        move |m, _| {
+        move |m, caps, _| {
             elab_grind_pattern_go_term(
                 m,
-                attr_name.clone(),
-                thm_name.clone(),
-                terms.clone(),
-                cnstrs.clone(),
+                lean_types::Option::<Syntax>::cast_ref(&caps[0])
+                    .get()
+                    .cloned(),
+                Syntax::from_obj(caps[1].clone()),
+                LArray::<Syntax>::cast_ref(&caps[2])
+                    .iter()
+                    .cloned()
+                    .collect(),
+                lean_types::Option::<Syntax>::cast_ref(&caps[3])
+                    .get()
+                    .cloned(),
                 attr_kind,
             )
             .map(|()| Obj::boxed(0))
@@ -1600,14 +1651,26 @@ fn elab_grind_pattern_go_term(
                 .map(drop);
         }
     };
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![
+            LArray::from_vec(terms).into_obj(),
+            lean_types::Option::from_option(cnstrs).into_obj(),
+            ext.into_obj(),
+            decl_name.into_obj(),
+        ],
         2,
-        move |m, mut args| {
+        move |m, caps, mut args| {
             let _ty = args.pop();
             let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(args.remove(0));
+            let terms = LArray::<Syntax>::cast_ref(&caps[0]);
+            let cnstrs = lean_types::Option::<Syntax>::cast_ref(&caps[1])
+                .get()
+                .cloned();
+            let ext = caps[2].clone();
+            let decl_name = lean_types::init::prelude::Name::cast_ref(&caps[3]);
             let r: Res<()> = (|| {
                 let mut patterns = Vec::new();
-                for term in &terms {
+                for term in terms.iter() {
                     let p = lean_calls::lean::elab::term::term_elab_m::elab_term(
                         m,
                         term.clone(),
@@ -1827,12 +1890,18 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
     if &kind(stx) != K_INIT_GRIND_NORM.get() || !pre.iter().all(slean_tactic::syntax::is_ident) {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![
+            LArray::from_vec(pre).into_obj(),
+            LArray::from_vec(post).into_obj(),
+        ],
         0,
-        move |m, _| {
+        |m, caps, _| {
+            let pre = LArray::<Syntax>::cast_ref(&caps[0]);
+            let post = LArray::<Syntax>::cast_ref(&caps[1]);
             let r: Res<()> = (|| {
                 let mut pre_names = Vec::with_capacity(pre.len());
-                for id in &pre {
+                for id in pre.iter() {
                     pre_names.push(lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
                     m.inner_mut().inner_mut(),
                     id.clone(),
@@ -1840,7 +1909,7 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
                 )?);
                 }
                 let mut post_names = Vec::with_capacity(post.len());
-                for id in &post {
+                for id in post.iter() {
                     post_names.push(lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
                     m.inner_mut().inner_mut(),
                     id.clone(),

@@ -141,11 +141,17 @@ pub fn check_e_match_theorem(c: &mut lean_types::monad::CoreM<'_>, decl_name: Na
     Ok(())
 }
 
-/// `liftTermElabM x` with a Rust `x`.
-fn lift_term(c: &mut CommandM<'_>, x: impl Fn(&mut TermM<'_>) -> Res<()> + 'static) -> Res<()> {
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+/// `liftTermElabM x` with a Rust `x` over the Lean values `captures` (the closure's own fixed
+/// arguments, spec 003 FR13).
+fn lift_term(
+    c: &mut CommandM<'_>,
+    captures: Vec<Obj>,
+    x: impl Fn(&mut TermM<'_>, &[Obj]) -> Res<()> + Send + Sync + 'static,
+) -> Res<()> {
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        captures,
         0,
-        move |m, _| x(m).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj()),
+        move |m, caps, _| x(m, caps).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj()),
     );
     lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, k.into_obj()).map(drop)
 }
@@ -166,8 +172,12 @@ pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let suffix = !crate::runtime::stx_is_none(&arg(&stx, 2));
-    let ids: Vec<Syntax> = args(&arg(&stx, 3)).iter().cloned().collect();
-    lift_term(c, move |m| {
+    let ids: LArray<Syntax> = args(&arg(&stx, 3)).iter().cloned().collect();
+    lift_term(c, vec![ids.into_obj()], move |m, caps| {
+        let ids: Vec<Syntax> = LArray::<Syntax>::cast_ref(&caps[0])
+            .iter()
+            .cloned()
+            .collect();
         if suffix {
             let ext = lean_calls::lean::elab::tactic::grind::lint::SKIP_SUFFIX_EXT
                 .get()
@@ -219,8 +229,12 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     if !crate::runtime::stx_is_of_kind(&stx, K_LINT_MUTE.get()) {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let ids: Vec<Syntax> = args(&arg(&stx, 2)).iter().cloned().collect();
-    lift_term(c, move |m| {
+    let ids: LArray<Syntax> = args(&arg(&stx, 2)).iter().cloned().collect();
+    lift_term(c, vec![ids.into_obj()], |m, caps| {
+        let ids: Vec<Syntax> = LArray::<Syntax>::cast_ref(&caps[0])
+            .iter()
+            .cloned()
+            .collect();
         let ext = lean_calls::lean::elab::tactic::grind::lint::MUTE_EXT
             .get()
             .clone();
@@ -461,9 +475,8 @@ pub fn elab_grind_lint_inspect(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
     };
-    let stx2 = stx.clone();
-    lift_term(c, move |m| {
-        let stx = stx2.clone();
+    lift_term(c, vec![stx.into_obj()], |m, caps| {
+        let stx = Syntax::from_obj(caps[0].clone());
         without_heartbeats(m, move |m| {
             if !crate::runtime::stx_is_of_kind(&stx, K_LINT_INSPECT.get()) {
                 return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
@@ -641,9 +654,8 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
     };
-    let stx2 = stx.clone();
-    lift_term(c, move |m| {
-        let stx = stx2.clone();
+    lift_term(c, vec![stx.into_obj()], |m, caps| {
+        let stx = Syntax::from_obj(caps[0].clone());
         without_heartbeats(m, move |m| {
             if !crate::runtime::stx_is_of_kind(&stx, K_LINT_CHECK.get()) {
                 return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();

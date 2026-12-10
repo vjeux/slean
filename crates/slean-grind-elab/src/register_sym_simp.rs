@@ -45,8 +45,8 @@ fn throw_error_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Res<
 /// `validateOptionSimprocSyntax proc?`: the simproc elaborated (and discarded) to check it.
 pub fn validate_option_simproc_syntax(c: &mut CommandM<'_>, proc: Option<Syntax>) -> Res<()> {
     let Some(proc) = proc else { return Ok(()) };
-    crate::with_grind_tactic_m::with_grind_tactic_m(c, move |t| {
-        crate::simproc_dsl::elab_sym_simproc(t, proc.clone())
+    crate::with_grind_tactic_m::with_grind_tactic_m(c, vec![proc.into_obj()], |t, caps| {
+        crate::simproc_dsl::elab_sym_simproc(t, Syntax::from_obj(caps[0].clone()))
     })
     .map(drop)
 }
@@ -54,8 +54,8 @@ pub fn validate_option_simproc_syntax(c: &mut CommandM<'_>, proc: Option<Syntax>
 /// `validateOptionDischargerSyntax d?`.
 pub fn validate_option_discharger_syntax(c: &mut CommandM<'_>, d: Option<Syntax>) -> Res<()> {
     let Some(d) = d else { return Ok(()) };
-    crate::with_grind_tactic_m::with_grind_tactic_m(c, move |t| {
-        crate::simproc_dsl::elab_sym_discharger(t, d.clone())
+    crate::with_grind_tactic_m::with_grind_tactic_m(c, vec![d.into_obj()], |t, caps| {
+        crate::simproc_dsl::elab_sym_discharger(t, Syntax::from_obj(caps[0].clone()))
     })
     .map(drop)
 }

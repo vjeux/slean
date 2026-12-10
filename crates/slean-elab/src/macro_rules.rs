@@ -473,11 +473,11 @@ pub mod entries {
     /// command, recorded as a macro expansion.
     pub fn elab_macro_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let stx2 = super::expand_macro_rules(m, &stx)?;
-        let s3 = stx2.clone();
-        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+        let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
+            vec![stx2.clone().into_obj()],
             0,
-            move |m, _| {
-                lean_calls::lean::elab::command::elab_command(m, s3.clone())
+            |m, caps, _| {
+                lean_calls::lean::elab::command::elab_command(m, Syntax::from_obj(caps[0].clone()))
                     .map_err(|e| e.into_obj())
             },
         );

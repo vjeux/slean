@@ -1326,8 +1326,6 @@ pub fn process_term_param(
 ) -> Res<Params> {
     use lean_types::lean::meta::basic::AbstractMVarsResultApi;
     use lean_types::lean::meta::tactic::grind::attr::AttrKindView;
-    use std::cell::RefCell;
-    use std::rc::Rc;
     let p_stx = Syntax::from_obj(p.into_obj());
     with_ref_term(m, &p_stx.clone(), move |m| {
         check_no_revert(m.inner_mut().inner_mut(), &params)?;
@@ -1353,19 +1351,19 @@ pub fn process_term_param(
             }
         };
         // `Term.withoutModifyingElabMetaStateWithInfo <| withRef p do ...`: the elaboration runs in
-        // a Rust closure the compiled combinator applies; its result comes back through `out`.
+        // a closure the compiled combinator applies; its result comes back as the closure's value
+        // (`none`, or `#[levelParams, proof, proofHolesOnly]`).
         type Thm = (LArray<Name>, lean_types::lean::expr::Expr, bool);
-        let out: Rc<RefCell<Option<Option<Thm>>>> = Rc::new(RefCell::new(None));
-        let out2 = out.clone();
         let term_stx = Syntax::from_obj(term.into_obj());
-        let p2 = p_stx.clone();
-        let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            vec![p_stx.clone().into_obj(), term_stx.into_obj()],
             0,
-            move |m, _| {
-                let r: Res<Option<Thm>> = with_ref_term(m, &p2, |m| {
+            |m, caps, _| {
+                let p2 = Syntax::cast_ref(&caps[0]);
+                let r: Res<Option<Thm>> = with_ref_term(m, p2, |m| {
                     let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
                         m,
-                        term_stx.clone(),
+                        Syntax::from_obj(caps[1].clone()),
                         lean_types::Option::none(),
                         true,
                         true,
@@ -1405,18 +1403,33 @@ pub fn process_term_param(
                     }
                 });
                 match r {
-                    Ok(v) => {
-                        *out2.borrow_mut() = Some(v);
-                        Ok(Obj::boxed(0))
+                    Ok(None) => Ok(lean_types::Option::<LArray<Obj>>::none().into_obj()),
+                    Ok(Some((lps, e, holes))) => {
+                        Ok(lean_types::Option::some(LArray::from_vec(vec![
+                            lps.into_obj(),
+                            e.into_obj(),
+                            Obj::boxed(usize::from(holes)),
+                        ]))
+                        .into_obj())
                     }
                     Err(e) => Err(e.into_obj()),
                 }
             },
         );
-        lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info::<
-            Obj,
-        >(m, x.into_obj())?;
-        let thm = out.borrow_mut().take().unwrap_or(None);
+        let res =
+            lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info::<
+                Obj,
+            >(m, x.into_obj())?;
+        let thm: Option<Thm> = lean_types::Option::<LArray<Obj>>::from_obj(res)
+            .get()
+            .map(|a| {
+                let a: Vec<Obj> = a.iter().cloned().collect();
+                (
+                    LArray::<Name>::from_obj(a[0].clone()),
+                    lean_types::lean::expr::Expr::from_obj(a[1].clone()),
+                    a[2].unbox() == Some(1),
+                )
+            });
         let Some((level_params, proof, proof_holes_only)) = thm else {
             return Ok(params);
         };

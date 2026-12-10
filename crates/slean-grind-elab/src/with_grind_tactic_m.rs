@@ -16,48 +16,53 @@ slean_sym::name! {
     REGISTER_SYM_SIMP = "registerSymSimp",
 }
 
-/// `withGrindTacticM k`.
+/// `withGrindTacticM k`, `k` over the Lean values `captures` (the closures built here keep them as
+/// their own fixed arguments, spec 003 FR13).
 pub fn with_grind_tactic_m(
     c: &mut CommandM<'_>,
-    k: impl Fn(&mut GrindTacticM<'_>) -> Res<Obj> + 'static,
+    captures: Vec<Obj>,
+    k: impl Fn(&mut GrindTacticM<'_>, &[Obj]) -> Res<Obj> + Send + Sync + 'static,
 ) -> Res<Obj> {
-    let k = std::rc::Rc::new(k);
-    let x = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
-        let k = k.clone();
+    let x = Closure::from_monadic_fn_with::<TermFamily>(captures, 0, move |m, caps, _| {
         let r: Res<Obj> = (|| {
             let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
                 m.inner_mut(),
                 crate::main_::default_config(),
             )?;
-            let params2 = params.clone();
-            let body = Closure::from_monadic_fn::<GrindFamily>(0, move |g, _| {
-                let r: Res<Obj> = (|| {
-                    let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
-                    let grind_ctx = g.inner().ctx().clone();
-                    let sym_ctx = g.inner().inner().ctx().clone();
-                    let grind_state = g.inner().with_state(|s| s.clone());
-                    let sym_state = g.inner().inner().with_state(|s| s.clone());
-                    let ctx = Context::mk(
-                        lean_types::lean::elab::tactic::basic::Context::mk(
-                            REGISTER_SYM_SIMP.get().clone(),
-                            true,
-                        ),
-                        grind_ctx,
-                        sym_ctx,
-                        methods,
-                        params2.clone(),
-                        false,
-                    );
-                    let st = State::mk(
-                        sym_state,
-                        grind_state,
-                        List::nil(),
-                        crate::basic::empty_cache(),
-                    );
-                    Ok(lean_types::Prod::new(ctx, st).into_obj())
-                })();
-                r.map_err(|e| e.into_obj())
-            });
+            let body = Closure::from_monadic_fn_with::<GrindFamily>(
+                vec![params.clone().into_obj()],
+                0,
+                |g, caps, _| {
+                    let r: Res<Obj> = (|| {
+                        let params =
+                            lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]);
+                        let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
+                        let grind_ctx = g.inner().ctx().clone();
+                        let sym_ctx = g.inner().inner().ctx().clone();
+                        let grind_state = g.inner().with_state(|s| s.clone());
+                        let sym_state = g.inner().inner().with_state(|s| s.clone());
+                        let ctx = Context::mk(
+                            lean_types::lean::elab::tactic::basic::Context::mk(
+                                REGISTER_SYM_SIMP.get().clone(),
+                                true,
+                            ),
+                            grind_ctx,
+                            sym_ctx,
+                            methods,
+                            params.clone(),
+                            false,
+                        );
+                        let st = State::mk(
+                            sym_state,
+                            grind_state,
+                            List::nil(),
+                            crate::basic::empty_cache(),
+                        );
+                        Ok(lean_types::Prod::new(ctx, st).into_obj())
+                    })();
+                    r.map_err(|e| e.into_obj())
+                },
+            );
             let r: lean_types::Prod<Context, State> =
                 lean_calls::lean::meta::tactic::grind::main::run(
                     m.inner_mut(),
@@ -66,7 +71,7 @@ pub fn with_grind_tactic_m(
                     lean_types::Option::none(),
                 )?;
             let (ctx, st) = (r.fst().clone(), r.snd().clone());
-            let (a, _) = crate::basic::grind_tactic_m_run(m, &ctx, st, |t| k(t))?;
+            let (a, _) = crate::basic::grind_tactic_m_run(m, &ctx, st, |t| k(t, caps))?;
             Ok(a)
         })();
         r.map_err(|e| e.into_obj())
@@ -76,9 +81,9 @@ pub fn with_grind_tactic_m(
 
 /// The export of `withGrindTacticM`: `k` is the Lean closure.
 pub fn entry_with_grind_tactic_m(c: &mut CommandM<'_>, k: Obj) -> Res<Obj> {
-    let k = Closure::from_obj(k);
-    with_grind_tactic_m(c, move |t| {
-        k.call(t, vec![])
+    with_grind_tactic_m(c, vec![k], |t, caps| {
+        Closure::cast_ref(&caps[0])
+            .call(t, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

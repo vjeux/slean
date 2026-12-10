@@ -170,22 +170,24 @@ fn profileit(
     category: &str,
     opts: &lean_types::lean::data::options::Options,
     decl: lean_types::init::prelude::Name,
-    x: impl Fn(&mut GrindTacticM<'_>) -> Res<()> + 'static,
+    stx: Syntax,
+    x: fn(&mut GrindTacticM<'_>, &Syntax) -> Res<()>,
 ) -> Res<()> {
     if !lean_calls::lean::util::profile::get_profiler(opts.clone()) {
-        return x(t);
+        return x(t, &stx);
     }
-    let action =
-        Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(0, move |t, _| {
-            match x(t) {
-                Ok(()) => Ok(Obj::boxed(0)),
-                Err(e) => Err(e.into_obj()),
-            }
-        });
+    let action = Closure::from_monadic_fn_with::<lean_types::monad::GrindTacticFamily>(
+        vec![stx.into_obj()],
+        0,
+        move |t, caps, _| match x(t, Syntax::cast_ref(&caps[0])) {
+            Ok(()) => Ok(Obj::boxed(0)),
+            Err(e) => Err(e.into_obj()),
+        },
+    );
     let n = <GrindTacticM<'static> as lean_obj::monad::MonadHandle>::ARGS;
-    let bind = Closure::from_fn(n + 1, move |mut args| {
+    let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(action.apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).apply(args)))
     });
     let eio = bind
         .call(t, Vec::new())
@@ -240,8 +242,8 @@ pub fn eval_grind_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     )?;
     let opts = lean_calls::lean::core_m::checked_options(core_ctx(t));
     let decl = crate::runtime::stx_kind(&stx);
-    profileit(t, "grind tactic execution", &opts, decl, move |t| {
-        with_ref_rec_depth_fresh_scope(t, &stx, |t| eval_grind_tactic_body(t, &stx))
+    profileit(t, "grind tactic execution", &opts, decl, stx, |t, stx| {
+        with_ref_rec_depth_fresh_scope(t, stx, |t| eval_grind_tactic_body(t, stx))
     })
 }
 
@@ -978,66 +980,88 @@ pub fn empty_cache() -> lean_types::lean::elab::tactic::grind::basic::Cache {
 
 /// `mkEvalTactic' elaborator params sym`: the evaluator `grind` runs `grind => ...` steps with
 /// (from its own search), in the elaboration context of this call (changes to its `Term.State`
-/// are discarded).
+/// are discarded). The evaluator is stored in grind's methods, so the Lean values it uses are the
+/// closure's own fixed arguments (spec 003 FR13).
 pub fn mk_eval_tactic_prime(
     m: &mut lean_types::monad::TermM<'_>,
     elaborator: lean_types::init::prelude::Name,
     params: lean_types::lean::meta::tactic::grind::main::Params,
     sym: bool,
 ) -> Res<Closure> {
+    let term_state = m.with_state(|s| s.clone());
+    let term_ctx = m.ctx().clone();
+    Ok(Closure::from_monadic_fn_with::<GrindFamily>(
+        crate::runtime::pack_captures(vec![
+            elaborator.into_obj(),
+            params.into_obj(),
+            term_state.into_obj(),
+            term_ctx.into_obj(),
+        ]),
+        2,
+        move |g, caps, mut args| {
+            let caps = crate::runtime::unpack_captures(caps);
+            let stx = Syntax::from_obj(args.pop().unwrap_or_else(|| unreachable!("two arguments")));
+            let goal = Goal::from_obj(args.pop().unwrap_or_else(|| unreachable!("two arguments")));
+            eval_tactic_at(g, &caps, sym, goal, stx)
+                .map(|gs| gs.into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    ))
+}
+
+/// The body of `mkEvalTactic'`'s evaluator on `goal` and the step `stx`; `caps` are its
+/// elaborator name, parameters, `Term.State` and `Term.Context`.
+fn eval_tactic_at(
+    g: &mut GrindM<'_>,
+    caps: &[Obj],
+    sym: bool,
+    goal: Goal,
+    stx: Syntax,
+) -> Res<List<Goal>> {
     use lean_types::lean::elab::tactic::grind::basic::{
         Context as GtContext, ContextApi as GtContextApi, State as GtState, StateApi as GtStateApi,
     };
-    let term_state = m.with_state(|s| s.clone());
-    let term_ctx = m.ctx().clone();
-    Ok(Closure::from_monadic_fn::<GrindFamily>(
-        2,
-        move |g, mut args| {
-            let stx = Syntax::from_obj(args.pop().unwrap_or_else(|| unreachable!("two arguments")));
-            let goal = Goal::from_obj(args.pop().unwrap_or_else(|| unreachable!("two arguments")));
-            let r: Res<List<Goal>> = (|| {
-                let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
-                let grind_ctx = g.inner().ctx().clone();
-                let sym_ctx = g.inner().inner().ctx().clone();
-                let grind_state = g.inner().with_state(|s| s.clone());
-                let sym_state = g.inner().inner().with_state(|s| s.clone());
-                let (elab, prms) = (elaborator.clone(), params.clone());
-                let meta = g.inner_mut().inner_mut().inner_mut();
-                // `Term.TermElabM.run' (ctx := termCtx) (s := termState)`
-                let (r, _) =
-                    Layer::run(&term_ctx, term_state.clone(), meta.reborrow(), move |tm| {
-                        let ctx = GtContext::mk(
-                            lean_types::lean::elab::tactic::basic::Context::mk(elab, false),
-                            grind_ctx,
-                            sym_ctx,
-                            methods,
-                            prms,
-                            sym,
-                        );
-                        let s = GtState::mk(
-                            sym_state,
-                            grind_state,
-                            List::cons(goal, List::nil()),
-                            empty_cache(),
-                        );
-                        let ((), s) = grind_tactic_m_run(&mut tm.reborrow(), &ctx, s, move |t| {
-                            eval_grind_tactic(t, stx)?;
-                            prune_solved_goals(t)
-                        })?;
-                        Ok((
-                            s.goals().clone(),
-                            s.grind_state().clone(),
-                            s.sym_state().clone(),
-                        ))
-                    });
-                let (subgoals, grind_state2, sym_state2) = r?;
-                g.inner_mut().state().set(grind_state2);
-                g.inner_mut().inner_mut().state().set(sym_state2);
-                Ok(subgoals)
-            })();
-            r.map(|gs| gs.into_obj()).map_err(|e| e.into_obj())
-        },
-    ))
+    let elab = lean_types::init::prelude::Name::cast_ref(&caps[0]).clone();
+    let prms = lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[1]).clone();
+    let term_state =
+        lean_types::lean::elab::term::term_elab_m::TermState::cast_ref(&caps[2]).clone();
+    let term_ctx = lean_types::lean::elab::term::term_elab_m::Context::cast_ref(&caps[3]);
+    let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
+    let grind_ctx = g.inner().ctx().clone();
+    let sym_ctx = g.inner().inner().ctx().clone();
+    let grind_state = g.inner().with_state(|s| s.clone());
+    let sym_state = g.inner().inner().with_state(|s| s.clone());
+    let meta = g.inner_mut().inner_mut().inner_mut();
+    // `Term.TermElabM.run' (ctx := termCtx) (s := termState)`
+    let (r, _) = Layer::run(term_ctx, term_state, meta.reborrow(), move |tm| {
+        let ctx = GtContext::mk(
+            lean_types::lean::elab::tactic::basic::Context::mk(elab, false),
+            grind_ctx,
+            sym_ctx,
+            methods,
+            prms,
+            sym,
+        );
+        let s = GtState::mk(
+            sym_state,
+            grind_state,
+            List::cons(goal, List::nil()),
+            empty_cache(),
+        );
+        let ((), s) = grind_tactic_m_run(&mut tm.reborrow(), &ctx, s, move |t| {
+            eval_grind_tactic(t, stx)?;
+            prune_solved_goals(t)
+        })?;
+        Ok((
+            s.goals().clone(),
+            s.grind_state().clone(),
+            s.sym_state().clone(),
+        ))
+    });
+    let (subgoals, grind_state2, sym_state2) = r?;
+    g.inner_mut().state().set(grind_state2);
+    g.inner_mut().inner_mut().state().set(sym_state2);
+    Ok(subgoals)
 }
 
 /// `mkEvalTactic params sym`.
@@ -1073,62 +1097,68 @@ pub fn grind_tactic_m_run_at_goal<R>(
         .clone()
         .with_config(params.config().clone().with_use_sorry(false));
     let config = params.config().clone();
-    let k0 = Closure::from_monadic_fn::<GrindFamily>(1, move |g, mut args| {
-        let goal = Goal::from_obj(args.remove(0));
-        let r: Res<Obj> = (|| {
-            let goals = if sym {
-                if goal.to_goal_state().inconsistent() {
-                    List::nil()
+    let k0 = Closure::from_monadic_fn_with::<GrindFamily>(
+        vec![config.into_obj()],
+        1,
+        move |g, caps, mut args| {
+            let config = lean_types::init::grind::config::Config::cast_ref(&caps[0]);
+            let goal = Goal::from_obj(args.remove(0));
+            let r: Res<Obj> = (|| {
+                let goals = if sym {
+                    if goal.to_goal_state().inconsistent() {
+                        List::nil()
+                    } else {
+                        let mvar_id = lean_calls::lean::meta::sym::util::preprocess_m_var(
+                            g.inner_mut().inner_mut(),
+                            goal.mvar_id().clone(),
+                        )?;
+                        List::cons(goal.with_mvar_id(mvar_id), List::nil())
+                    }
                 } else {
-                    let mvar_id = lean_calls::lean::meta::sym::util::preprocess_m_var(
-                        g.inner_mut().inner_mut(),
-                        goal.mvar_id().clone(),
-                    )?;
-                    List::cons(goal.with_mvar_id(mvar_id), List::nil())
-                }
-            } else {
-                let a = crate::builtin_tactic::action(|g, goal, kna, kp| {
-                    let intros = crate::builtin_tactic::action(|g, goal, kna, kp| {
-                        lean_calls::lean::meta::tactic::grind::intro::intros(
+                    let a = crate::builtin_tactic::action(|g, goal, kna, kp| {
+                        let intros = crate::builtin_tactic::action(|g, goal, kna, kp| {
+                            lean_calls::lean::meta::tactic::grind::intro::intros(
+                                g,
+                                lean_obj::Nat::small(0),
+                                goal,
+                                kna,
+                                kp,
+                            )
+                        });
+                        let assert_all = crate::builtin_tactic::assert_all_action();
+                        lean_calls::lean::meta::tactic::grind::action::and_then(
                             g,
-                            lean_obj::Nat::small(0),
+                            intros.into_obj(),
+                            assert_all.into_obj(),
                             goal,
                             kna,
                             kp,
                         )
                     });
-                    let assert_all = crate::builtin_tactic::assert_all_action();
-                    lean_calls::lean::meta::tactic::grind::action::and_then(
-                        g,
-                        intros.into_obj(),
-                        assert_all.into_obj(),
-                        goal,
-                        kna,
-                        kp,
-                    )
-                });
-                let r = lean_calls::lean::meta::tactic::grind::action::run(g, goal, a.into_obj())?;
-                match r.view() {
-                    ActionResultView::Closed { .. } => List::nil(),
-                    ActionResultView::Stuck { gs } => gs.clone(),
-                    _ => unreachable!("an ActionResult"),
-                }
-            };
-            let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
-            // Restore the original configuration.
-            let ctx = g.inner().ctx().clone().with_config(config.clone());
-            let sctx = g.inner().inner().ctx().clone();
-            let grind_state = g.inner().with_state(|s| s.clone());
-            let sym_state = g.inner().inner().with_state(|s| s.clone());
-            let st = GtState::mk(sym_state, grind_state, goals, empty_cache());
-            Ok(lean_types::Prod::new(
-                methods,
-                lean_types::Prod::new(ctx, lean_types::Prod::new(sctx, st)),
-            )
-            .into_obj())
-        })();
-        r.map_err(|e| e.into_obj())
-    });
+                    let r =
+                        lean_calls::lean::meta::tactic::grind::action::run(g, goal, a.into_obj())?;
+                    match r.view() {
+                        ActionResultView::Closed { .. } => List::nil(),
+                        ActionResultView::Stuck { gs } => gs.clone(),
+                        _ => unreachable!("an ActionResult"),
+                    }
+                };
+                let methods = lean_calls::lean::meta::tactic::grind::types::get_methods(g)?;
+                // Restore the original configuration.
+                let ctx = g.inner().ctx().clone().with_config(config.clone());
+                let sctx = g.inner().inner().ctx().clone();
+                let grind_state = g.inner().with_state(|s| s.clone());
+                let sym_state = g.inner().inner().with_state(|s| s.clone());
+                let st = GtState::mk(sym_state, grind_state, goals, empty_cache());
+                Ok(lean_types::Prod::new(
+                    methods,
+                    lean_types::Prod::new(ctx, lean_types::Prod::new(sctx, st)),
+                )
+                .into_obj())
+            })();
+            r.map_err(|e| e.into_obj())
+        },
+    );
     let r: lean_types::Prod<
         lean_types::lean::meta::tactic::grind::types::Methods,
         lean_types::Prod<

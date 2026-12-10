@@ -1458,10 +1458,16 @@ fn profileit_goal(
         Err(e) => Err(e.into_obj()),
     });
     let n = <GoalM<'static> as lean_obj::monad::MonadHandle>::ARGS;
-    let bind = Closure::from_fn(n + 1, move |mut args| {
-        args.pop();
-        lean_obj::closure::est_out(Ok(action.apply(args)))
-    });
+    let bind = Closure::from_fn_with(
+        vec![lean_obj::Value::into_obj(action)],
+        n + 1,
+        |caps, mut args| {
+            args.pop();
+            lean_obj::closure::est_out(Ok(
+                <Closure as lean_obj::Value>::cast_ref(&caps[0]).apply(args)
+            ))
+        },
+    );
     let eio = bind
         .call(g, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));

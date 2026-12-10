@@ -44,9 +44,9 @@ pub fn elab_filter(t: &mut GrindTacticM<'_>, filter: lean_types::Option<TSyntax>
 
 /// `.gen fun x => cmp x n`.
 fn gen_filter(n: Nat, cmp: fn(&Nat, &Nat) -> bool) -> Filter {
-    let pred = Closure::from_fn(1, move |mut args| {
+    let pred = Closure::from_fn_with(vec![n.into_obj()], 1, move |caps, mut args| {
         let x = Nat::from_obj(args.remove(0));
-        Obj::boxed(cmp(&x, &n) as usize)
+        Obj::boxed(cmp(&x, Nat::cast_ref(&caps[0])) as usize)
     });
     Filter::r#gen(pred.into_obj())
 }

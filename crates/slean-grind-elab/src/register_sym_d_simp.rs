@@ -27,8 +27,8 @@ fn throw_error_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Res<
 /// `validateOptionDSimprocSyntax proc?`: the dsimproc elaborated (and discarded) to check it.
 pub fn validate_option_d_simproc_syntax(c: &mut CommandM<'_>, proc: Option<Syntax>) -> Res<()> {
     let Some(proc) = proc else { return Ok(()) };
-    crate::with_grind_tactic_m::with_grind_tactic_m(c, move |t| {
-        crate::simproc_dsl::elab_sym_d_simproc(t, proc.clone())
+    crate::with_grind_tactic_m::with_grind_tactic_m(c, vec![proc.into_obj()], |t, caps| {
+        crate::simproc_dsl::elab_sym_d_simproc(t, Syntax::from_obj(caps[0].clone()))
     })
     .map(drop)
 }
