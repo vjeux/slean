@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1b9ff8643549c606
+//! ports.txt fingerprint: 2af3a7cc56fe802f
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5959,6 +5959,37 @@ lean_obj::export! {
     port "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve" = crate::level_def_eq::exports::solve {
         fn l___private_Lean_Meta_LevelDefEq_0__Lean_Meta_solve(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: void) -> eio u8 as lean_types::lean::data::l_bool::LBool via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_LevelDefEq_0__Lean_Meta_solve___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_litvalues_pending;
+    port "Lean.Meta.getRawNatValue?" = crate::lit_values::exports::get_raw_nat_value_q_e {
+        fn l_Lean_Meta_getRawNatValue_x3f(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_obj::Nat>;
+        boxed l_Lean_Meta_getRawNatValue_x3f___boxed;
+    }
+    port "Lean.Meta.getStringValue?" = crate::lit_values::exports::get_string_value_q_e {
+        fn l_Lean_Meta_getStringValue_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.Meta.getFinValue?" = crate::lit_values::exports::get_fin_value_q_e {
+        fn l_Lean_Meta_getFinValue_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::core::Sigma<lean_obj::Nat, lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getFinValue_x3f___boxed;
+    }
+    port "Lean.Meta.getBitVecValue?" = crate::lit_values::exports::get_bit_vec_value_q_e {
+        fn l_Lean_Meta_getBitVecValue_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::core::Sigma<lean_obj::Nat, lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getBitVecValue_x3f___boxed;
+    }
+    port "Lean.Meta.getLitValueModulus?" = crate::lit_values::exports::get_lit_value_modulus_q {
+        fn l_Lean_Meta_getLitValueModulus_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getLitValueModulus_x3f___boxed;
+    }
+    port "_private.Lean.Meta.LitValues.0.Lean.Meta.getBoolLit?" = crate::lit_values::exports::get_bool_lit_q {
+        fn l___private_Lean_Meta_LitValues_0__Lean_Meta_getBoolLit_x3f(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_LitValues_0__Lean_Meta_getBoolLit_x3f___boxed;
+    }
+    port "Lean.Meta.litToCtor" = crate::lit_values::exports::lit_to_ctor {
+        fn l_Lean_Meta_litToCtor(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_litToCtor___boxed;
     }
 }
 

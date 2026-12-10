@@ -28,6 +28,21 @@ slean_core::static_name! {
     N_LIST_NIL = "List.nil";
     N_LIST_CONS = "List.cons";
     N_LIST_TO_ARRAY = "List.toArray";
+    N_INT8 = "Int8";
+    N_INT16 = "Int16";
+    N_INT32 = "Int32";
+    N_INT64 = "Int64";
+    N_BOOL_TRUE = "Bool.true";
+    N_BOOL_FALSE = "Bool.false";
+    N_NAT_ZERO = "Nat.zero";
+    N_NAT_SUCC = "Nat.succ";
+    N_INT_NEG_SUCC = "Int.negSucc";
+    N_INT_OF_NAT = "Int.ofNat";
+    N_LT_LT = "LT.lt";
+    N_INST_LT_NAT = "instLTNat";
+    N_OF_DECIDE_EQ_TRUE = "of_decide_eq_true";
+    N_NAT_DEC_LT = "Nat.decLt";
+    N_FIN_MK = "Fin.mk";
 }
 
 fn consume_mdata(e: &Expr) -> &Expr {
@@ -216,6 +231,103 @@ pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Na
     Ok(Some((n, v)))
 }
 
+fn pow2(bits: &Nat) -> Nat {
+    lean_calls::init::prelude::pow(&Nat::small(2), bits)
+}
+
+/// `getLitValueModulus? α`: the number of values of a fixed-width literal type (`Fin n`,
+/// `BitVec w`, the `UInt`s and `Int`s), as a `match_expr` in a `do` block.
+pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: &Expr) -> MetaResult<Option<Nat>> {
+    let a = crate::offset::instantiate_mvars_if_mvar_app(m, alpha);
+    if let Some(args) = let_expr(&a, N_FIN.get(), 1) {
+        return get_nat_value_q(m, &args[0]);
+    }
+    if let Some(args) = let_expr(&a, N_BIT_VEC.get(), 1) {
+        let Some(w) = get_nat_value_q(m, &args[0])? else {
+            return Ok(None);
+        };
+        return Ok(Some(pow2(&w)));
+    }
+    for (n, bits) in [
+        (N_UINT8.get(), 8),
+        (N_UINT16.get(), 16),
+        (N_UINT32.get(), 32),
+        (N_UINT64.get(), 64),
+        (N_INT8.get(), 8),
+        (N_INT16.get(), 16),
+        (N_INT32.get(), 32),
+        (N_INT64.get(), 64),
+    ] {
+        if let_expr(&a, n, 0).is_some() {
+            return Ok(Some(pow2(&Nat::small(bits))));
+        }
+    }
+    Ok(None)
+}
+
+/// `getBoolLit? e`.
+pub fn get_bool_lit_q(e: &Expr) -> Option<bool> {
+    match consume_mdata(e).view() {
+        ExprView::Const { decl_name, .. } if decl_name == N_BOOL_TRUE.get() => Some(true),
+        ExprView::Const { decl_name, .. } if decl_name == N_BOOL_FALSE.get() => Some(false),
+        _ => None,
+    }
+}
+
+fn cnst(n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::nil())
+}
+
+/// `litToCtor e`: a `Nat`, `Int` or `Fin` literal as its constructor application, the proof of
+/// `Fin.mk`'s bound built by hand (`of_decide_eq_true` over `Nat.decLt` and `eagerReflBoolTrue`).
+pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    let e = m.instantiate_mvars(e);
+    if let Some(n) = get_nat_value_q(m, &e)? {
+        if n.is_zero() {
+            return Ok(cnst(N_NAT_ZERO.get()));
+        }
+        return Ok(Expr::app(
+            cnst(N_NAT_SUCC.get()),
+            lc::expr::mk_nat_lit(n.sub(&Nat::small(1))),
+        ));
+    }
+    if let Some(n) = get_int_value_q(m, &e)? {
+        if n < Int::from_i64(0) {
+            let k = n.add(&Int::from_i64(1)).neg().to_nat();
+            return Ok(Expr::app(
+                cnst(N_INT_NEG_SUCC.get()),
+                lc::expr::mk_nat_lit(k),
+            ));
+        }
+        return Ok(Expr::app(
+            cnst(N_INT_OF_NAT.get()),
+            lc::expr::mk_nat_lit(n.to_nat()),
+        ));
+    }
+    if let Some((n, v)) = get_fin_value_q(m, &e)? {
+        let i = lc::expr::mk_nat_lit(v);
+        let n = lc::expr::mk_nat_lit(n);
+        let lt = Expr::r#const(
+            N_LT_LT.get().clone(),
+            List::cons(Level::zero(), List::nil()),
+        );
+        let p = [
+            cnst(N_NAT.get()),
+            cnst(N_INST_LT_NAT.get()),
+            i.clone(),
+            n.clone(),
+        ]
+        .into_iter()
+        .fold(lt, Expr::app);
+        let dec = Expr::app(Expr::app(cnst(N_NAT_DEC_LT.get()), i.clone()), n.clone());
+        let h = [p, dec, lc::expr::EAGER_REFL_BOOL_TRUE.get().clone()]
+            .into_iter()
+            .fold(cnst(N_OF_DECIDE_EQ_TRUE.get()), Expr::app);
+        return Ok([n, i, h].into_iter().fold(cnst(N_FIN_MK.get()), Expr::app));
+    }
+    Ok(e)
+}
+
 /// `getListLit? e` (`getListLitOf? e (return some ·)`).
 pub fn get_list_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Expr>>> {
     let mut e = m.instantiate_mvars(consume_mdata(e).clone());
@@ -244,6 +356,43 @@ pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Exp
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    // The module's sweep.
+
+    fn sigma(
+        p: Option<(Nat, Nat)>,
+    ) -> lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>> {
+        use lean_types::init::core::{Sigma, SigmaApi as _};
+        // `Fin n` and `BitVec n` are represented by their value.
+        lean_types::Option::from_option(p.map(|(n, v)| Sigma::mk(n, lean_obj::Value::into_obj(v))))
+    }
+    pub fn get_raw_nat_value_q_e(e: &Expr) -> lean_types::Option<Nat> {
+        opt(super::get_raw_nat_value_q(e))
+    }
+    pub fn get_string_value_q_e(e: Expr) -> lean_types::Option<LString> {
+        opt(super::get_string_value_q(&e))
+    }
+    pub fn get_fin_value_q_e(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
+        Ok(sigma(super::get_fin_value_q(m, &e)?))
+    }
+    pub fn get_bit_vec_value_q_e(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
+        Ok(sigma(super::get_bit_vec_value_q(m, &e)?))
+    }
+    pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: Expr) -> R<lean_types::Option<Nat>> {
+        Ok(opt(super::get_lit_value_modulus_q(m, &alpha)?))
+    }
+    pub fn get_bool_lit_q(e: &Expr) -> lean_types::Option<lean_types::Boxed<bool>> {
+        opt(super::get_bool_lit_q(e).map(lean_types::Boxed::new))
+    }
+    pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+        super::lit_to_ctor(m, e)
+    }
     use super::*;
     use lean_obj::LArray;
     type R<T> = MetaResult<T>;
