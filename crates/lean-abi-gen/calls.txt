@@ -752,6 +752,7 @@ Init.Data.ByteArray.Extra
 Lean.Data.NameTrie
 Lean.Data.PrefixTree
 Lean.DeclarationRange
+Lean.Data.DeclarationRange
 Lean.Linter.UnusedVariables
 Init.Data.Format.Macro
 Init.Data.Format.Instances

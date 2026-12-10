@@ -66,7 +66,7 @@ pub fn worker_context_modify_get_partial_handler(
                     &LString::new("Std.Data.DTreeMap.Internal.Queries"),
                     &LString::new("Std.DTreeMap.Internal.Impl.Const.get!"),
                     Nat::small(227),
-                    Nat::small(14),
+                    Nat::small(13),
                     &LString::new("Key is not present in map"),
                 );
                 lean_calls::init::prelude::panic_core::<PartialHandlerInfo>(
