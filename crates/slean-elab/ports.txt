@@ -1253,3 +1253,5 @@ Lean.Elab.CommandInfo.format = info_tree::main::command_info_format
 Lean.Elab.OptionInfo.format = info_tree::main::option_info_format
 Lean.Elab.ErrorNameInfo.format = info_tree::main::error_name_info_format
 Lean.Elab.PartialContextInfo.format = info_tree::main::partial_context_info_format
+Lean.Elab.Info.format = info_tree::main::info_format
+Lean.Elab.InfoTree.format = info_tree::main::info_tree_format

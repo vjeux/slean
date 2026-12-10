@@ -612,3 +612,76 @@ pub fn partial_context_info_format(ctx: PartialContextInfo) -> Format {
         _ => unreachable!("PartialContextInfo has three constructors"),
     }
 }
+
+/// `Info.format ctx info`: the formatter of each kind of info node.
+pub fn info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: Info,
+) -> IoResult<Format> {
+    use lean_calls::lean::elab::info_tree::main as lc;
+    use lean_types::lean::elab::info_tree::types::InfoView as V;
+    match info.view() {
+        V::OfTacticInfo { i } => lc::tactic_info_format(ctx, i.clone()),
+        V::OfTermInfo { i } => lc::term_info_format(ctx, i.clone()),
+        V::OfPartialTermInfo { i } => Ok(partial_term_info_format(ctx, i.clone())),
+        V::OfCommandInfo { i } => command_info_format(ctx, i.clone()),
+        V::OfMacroExpansionInfo { i } => lc::macro_expansion_info_format(&ctx, i.clone()),
+        V::OfOptionInfo { i } => option_info_format(ctx, i.clone()),
+        V::OfErrorNameInfo { i } => error_name_info_format(ctx, i.clone()),
+        V::OfFieldInfo { i } => lc::field_info_format(ctx, i.clone()),
+        V::OfCompletionInfo { i } => lc::completion_info_format(ctx, i.clone()),
+        V::OfUserWidgetInfo { i } => Ok(lc::user_widget_info_format(i.clone())),
+        V::OfCustomInfo { i } => Ok(custom_info_format(i.clone())),
+        V::OfFVarAliasInfo { i } => Ok(fvar_alias_info_format(i.clone())),
+        V::OfFieldRedeclInfo { i } => Ok(field_redecl_info_format(ctx, i)),
+        V::OfDelabTermInfo { i } => lc::delab_term_info_format(ctx, i.clone()),
+        V::OfChoiceInfo { i } => Ok(choice_info_format(ctx, i.clone())),
+        V::OfChoiceResolutionInfo { i } => Ok(choice_resolution_info_format(ctx, i.clone())),
+        V::OfDocInfo { i } => Ok(doc_info_format(ctx, i.clone())),
+        V::OfDocElabInfo { i } => Ok(lc::doc_elab_info_format(ctx, i.clone())),
+        _ => unreachable!("Info has eighteen constructors"),
+    }
+}
+
+/// `InfoTree.format tree ctx?`: the tree as nested bullets (`• info`, each child on its own
+/// line), contexts merged on the way down.
+pub fn info_tree_format(
+    tree: InfoTree,
+    ctx_q: LOption<lean_types::lean::elab::info_tree::types::ContextInfo>,
+) -> IoResult<Format> {
+    use lean_calls::init::data::format::basic::nest_d;
+    use lean_calls::lean::elab::info_tree::basic::{merge_into_outer_q, update_context_q};
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoTreeView;
+    match tree.view() {
+        InfoTreeView::Hole { mvar_id } => {
+            let n = Name::from_obj(mvar_id.clone().into_obj());
+            Ok(nest_d(fapp(ftext("• ?"), fname(n))))
+        }
+        InfoTreeView::Context { i, t } => {
+            info_tree_format(t.clone(), merge_into_outer_q(i.clone(), ctx_q))
+        }
+        InfoTreeView::Node { i, children } => {
+            let Some(ctx) = ctx_q.get().cloned() else {
+                return Ok(ftext("• <context-not-available>"));
+            };
+            let fmt = info_format(ctx, i.clone())?;
+            let children = pa::to_array(children);
+            if children.is_empty() {
+                return Ok(nest_d(fapp(ftext("• "), fmt)));
+            }
+            let ctx_q = update_context_q(ctx_q, i);
+            let mut joined: Option<Format> = None;
+            for c in children.iter() {
+                let f = fapp(Format::line(), info_tree_format(c.clone(), ctx_q.clone())?);
+                joined = Some(match joined {
+                    None => f,
+                    Some(acc) => fapp(acc, f),
+                });
+            }
+            let joined = joined.expect("children are nonempty");
+            Ok(nest_d(fapp(fapp(ftext("• "), fmt), joined)))
+        }
+        _ => unreachable!("InfoTree has three constructors"),
+    }
+}
