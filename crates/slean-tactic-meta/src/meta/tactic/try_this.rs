@@ -33,6 +33,12 @@ slean_sym::name! {
     TACTIC = "tactic",
     PP_MVARS = "pp.mvars",
     PP_MVARS_ANONYMOUS = "pp.mvars.anonymous",
+    EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames",
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
+    PAREN = "Lean.Parser.Tactic.paren",
+    EXACT = "Lean.Parser.Tactic.exact",
+    REFINE = "Lean.Parser.Tactic.refine",
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -282,6 +288,87 @@ fn with_exposed_names<R>(
     m.with_new_mctx_depth(false, |m| m.with_local_context(lctx, insts, k))
 }
 
+/// `mkValidatedTactic tac msg initialState expectedType?`: `tac` when it succeeds in
+/// `initialState`, else `(expose_names; tac)` when that does, else `none`. The `(expose_names;
+/// _)` form (not `· expose_names; _`) avoids spurious tactic-abort exceptions for tactics that
+/// may not close the goal.
+fn mk_validated_tactic(
+    t: &mut TacticM<'_>,
+    tac: &TSyntax,
+    msg: &MessageData,
+    initial_state: &TacticSavedState,
+    expected_type: Option<&Expr>,
+) -> TacticResult<Option<(TSyntax, MessageData)>> {
+    use crate::quote::{atom, info, node, null_node, tsyntax};
+    use slean_core::rt::core_m::CoreOps;
+    if is_valid_tactic(t, initial_state, tac, expected_type)? {
+        return Ok(Some((tac.clone(), msg.clone())));
+    }
+    let i = info(&meta(t).inner().ref_());
+    let expose_names = node(&i, EXPOSE_NAMES.get(), vec![atom(&i, "expose_names")]);
+    let seq = null_node(&i, vec![expose_names, atom(&i, ";"), tac.raw().clone()]);
+    let tac_seq = node(
+        &i,
+        TACTIC_SEQ.get(),
+        vec![node(&i, TACTIC_SEQ1_INDENTED.get(), vec![seq])],
+    );
+    let tac = tsyntax(node(
+        &i,
+        PAREN.get(),
+        vec![atom(&i, "("), tac_seq, atom(&i, ")")],
+    ));
+    if is_valid_tactic(t, initial_state, &tac, expected_type)? {
+        Ok(Some((tac, m!("(expose_names; ", msg.clone(), ")"))))
+    } else {
+        Ok(None)
+    }
+}
+
+/// `mkExactSuggestionSyntax e useRefine`: `exact e` (or `refine e`) and its message with hover
+/// information, generated with exposed names (no unprintable characters).
+fn mk_exact_suggestion_syntax(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    use_refine: bool,
+) -> MetaResult<(TSyntax, MessageData)> {
+    use crate::quote::{atom, info, node, tsyntax};
+    use slean_core::rt::core_m::CoreOps;
+    let ctx = with_options_ctx(core(m), set_false(PP_MVARS.get().clone()));
+    m.with_inner(
+        |c| c.rebind(&ctx),
+        |m| {
+            with_exposed_names(m, |m| {
+                let expr_stx = delab_to_refinable_syntax(m, e)?;
+                let i = info(&m.inner().ref_());
+                let tac = if use_refine {
+                    tsyntax(node(
+                        &i,
+                        REFINE.get(),
+                        vec![atom(&i, "refine"), expr_stx.raw().clone()],
+                    ))
+                } else {
+                    tsyntax(node(
+                        &i,
+                        EXACT.get(),
+                        vec![atom(&i, "exact"), expr_stx.raw().clone()],
+                    ))
+                };
+                // The message context added here, for the exposed names.
+                let expr_message = slean_core::rt::trace::TraceM::add_message_context(
+                    m,
+                    slean_core::rt::message::of_expr(e),
+                )?;
+                let tac_message = if use_refine {
+                    m!("refine ", expr_message)
+                } else {
+                    m!("exact ", expr_message)
+                };
+                Ok((tac, tac_message))
+            })
+        },
+    )
+}
+
 /// `addExactSuggestionCore addSubgoalsMsg checkState? e`: the `exact e` (or `refine e`)
 /// suggestion, validated in `checkState?` when given (with `expose_names` if needed), or the
 /// message saying the generated tactic failed.
@@ -295,8 +382,7 @@ fn add_exact_suggestion_core(
     t.with_core_ctx_tactic(&ctx, |t| {
         let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(meta(t), e.clone())?;
         let has_mvars = !mvars.is_empty();
-        let r = orig::mk_exact_suggestion_syntax(meta(t), e.clone(), has_mvars)?;
-        let (suggestion, message_data) = (r.fst().clone(), r.snd().clone());
+        let (suggestion, message_data) = mk_exact_suggestion_syntax(meta(t), e, has_mvars)?;
         let Some(check_state) = check_state else {
             return Ok(Sum::inl(tactic_suggestion(
                 &suggestion,
@@ -304,21 +390,14 @@ fn add_exact_suggestion_core(
                 None,
             )));
         };
-        let validated = orig::mk_validated_tactic(
-            t,
-            suggestion,
-            message_data.clone(),
-            check_state.clone(),
-            lean_types::Option::none(),
-        )?;
-        let Some(validated) = validated.get().cloned() else {
+        let validated = mk_validated_tactic(t, &suggestion, &message_data, check_state, None)?;
+        let Some((suggestion, message_data)) = validated else {
             let message_data = m!("(expose_names; ", message_data, ")");
             return Ok(Sum::inr(mk_failed_to_make_tactic_msg(
                 m!("a ", if has_mvars { "partial " } else { "" }, "proof"),
                 message_data,
             )));
         };
-        let (suggestion, message_data) = (validated.fst().clone(), validated.snd().clone());
         let post_info = if !add_subgoals_msg || mvars.is_empty() {
             lean_types::Option::none()
         } else {
@@ -502,6 +581,28 @@ pub fn add_term_suggestions(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn mk_validated_tactic(
+        t: &mut TacticM<'_>,
+        tac: TSyntax,
+        msg: MessageData,
+        initial_state: TacticSavedState,
+        expected_type: lean_types::Option<Expr>,
+    ) -> TacticResult<lean_types::Option<lean_types::Prod<TSyntax, MessageData>>> {
+        crate::init_ports();
+        super::mk_validated_tactic(t, &tac, &msg, &initial_state, expected_type.get())
+            .map(|r| lean_types::Option::from_option(r.map(|(a, b)| lean_types::Prod::new(a, b))))
+    }
+
+    pub fn mk_exact_suggestion_syntax(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        use_refine: bool,
+    ) -> MetaResult<lean_types::Prod<TSyntax, MessageData>> {
+        crate::init_ports();
+        super::mk_exact_suggestion_syntax(m, &e, use_refine)
+            .map(|(a, b)| lean_types::Prod::new(a, b))
+    }
 
     pub fn delab_to_refinable_syntax(m: &mut MetaM<'_>, e: Expr) -> MetaResult<TSyntax> {
         crate::init_ports();

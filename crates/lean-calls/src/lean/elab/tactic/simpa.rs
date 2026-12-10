@@ -41,3 +41,12 @@ lean_obj::global! {
     /// `Lean.linter.unnecessarySimpa`
     pub static UNNECESSARY_SIMPA: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_linter_unnecessarySimpa";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Linter.logLint._at_._private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.logUnnecessarySimpa.spec_0` (calls-aux.txt)
+    pub fn log_lint_at_log_unnecessary_simpa(m: &mut lean_types::monad::TacticM<'_>, linter_option: lean_types::lean::data::options::Option<lean_types::Boxed<bool>>, r#ref: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Linter_logLint___at___00__private_Lean_Elab_Tactic_Simpa_0__Lean_Elab_Tactic_Simpa_logUnnecessarySimpa_spec__0"(linter_option, r#ref, msg, m..8);
+    /// `Lean.Linter.getLinterOptions._at_._private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.evalSimpaCore.spec_2` (calls-aux.txt)
+    pub fn get_linter_options_at_eval_simpa_core(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_types::lean::linter::init::LinterOptions, lean_types::lean::exception::Exception> = "l_Lean_Linter_getLinterOptions___at___00__private_Lean_Elab_Tactic_Simpa_0__Lean_Elab_Tactic_Simpa_evalSimpaCore_spec__2"(m..8);
+    /// `Lean.occursCheck._at_._private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.evalSimpaCore.spec_4` (calls-aux.txt)
+    pub fn occurs_check_at_eval_simpa_core(m: &mut lean_types::monad::TacticM<'_>, mvar_id: &lean_types::lean::expr::MVarId, e: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_occursCheck___at___00__private_Lean_Elab_Tactic_Simpa_0__Lean_Elab_Tactic_Simpa_evalSimpaCore_spec__4"(mvar_id, e, m..8);
+}

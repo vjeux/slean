@@ -3,4 +3,5 @@ pub mod auto_try;
 pub mod calc;
 pub mod conv;
 pub mod simp_trace;
+pub mod simpa;
 pub mod r#try;

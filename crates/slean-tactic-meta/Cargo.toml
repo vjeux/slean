@@ -17,3 +17,5 @@ slean-meta = { path = "../slean-meta" }
 slean-core = { path = "../slean-core" }
 slean-sym = { path = "../slean-sym" }
 slean-tactic = { path = "../slean-tactic" }
+slean-elab = { path = "../slean-elab" }
+slean-linter = { path = "../slean-linter" }
