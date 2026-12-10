@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cb181e511752a394
+//! ports.txt fingerprint: f1c3e8d8516d0d11
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2956,6 +2956,16 @@ lean_obj::export! {
     port "Lean.Parser.runParserAttributeHooks" = crate::safe::extension::builtin_entries::run_parser_attribute_hooks {
         fn l_Lean_Parser_runParserAttributeHooks(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Parser_runParserAttributeHooks___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_term_pending;
+    port "Lean.Parser.Command.docCommentCloseFn" = crate::safe::term_comments::entries::doc_comment_close_fn {
+        fn l_Lean_Parser_Command_docCommentCloseFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Parser.Command.commentBodyFn" = crate::safe::term_comments::entries::comment_body_fn {
+        fn l_Lean_Parser_Command_commentBodyFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
 }
 
