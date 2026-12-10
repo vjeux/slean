@@ -754,5 +754,5 @@ Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_0 = bv_decide::n
 # Batch S (kernel-perf): bv_decide Prover.Basic's reflectBV.
 Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
 # Globals (kernel-perf): SymM's extension-state spec and its hand-written Inhabited instance, built in Rust (spec 002 FR16).
-# pending: Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
-# pending: Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state
+Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
+Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state
