@@ -3,6 +3,7 @@
 pub mod den;
 pub mod ineq_cnstr;
 pub mod linear_m;
+pub mod mbtc;
 pub mod model;
 pub mod of_nat_module;
 pub mod proof;

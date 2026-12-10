@@ -2,6 +2,7 @@
 
 pub mod comm_ring;
 pub mod cutsat;
+pub mod field_norm_num;
 pub mod is_relevant;
 pub mod linear;
 pub mod main;

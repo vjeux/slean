@@ -1,0 +1,207 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, its round drivers: `ematch'`,
+//! `ematch` and `ematchOnly`, with `ematchCore` (one E-matching round: the active theorems with
+//! the modification-time filter, the new and extra theorems without it, then the new theorems
+//! moved to the active set) and `ematchOnly.go` run natively. Both run under
+//! `profileitM "grind ematch"` in Lean; with the profiler on they call Lean's (`ematchCore`,
+//! `ematchOnly.go`, which stay Lean's for that), so the profile keeps its category.
+//!
+//! Safe code over the `GoalM` / `EMatchM` handles and lean-types views; entries from export!.
+
+use crate::handles::{Res, config};
+use lean_containers::HashMapExt;
+use lean_containers::persistent_array::PersistentArrayExt;
+use lean_obj::monad::{MonadHandle, ReaderLayer, StateLayer};
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::grind::config::ConfigApi;
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::meta::tactic::grind::e_match::{
+    Context, ContextApi, SearchState, SearchStateApi,
+};
+use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
+use lean_types::lean::meta::tactic::grind::types::{
+    EMatchStateApi, GoalApi, GoalStateApi, GrindStateApi,
+};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use lean_types::{Boxed, List, Prod, ProdApi};
+
+type InstanceMap = HashMap<Name, EMatchTheorem>;
+
+/// `profiler.get (← getOptions)`.
+fn profiler_on(g: &mut GoalM<'_>) -> bool {
+    let (name, default) =
+        slean_core::rt::imports::bool_option(lean_calls::lean::util::profile::PROFILER.get());
+    let opts = crate::handles::meta(g)
+        .inner()
+        .ctx()
+        .to_cold()
+        .options()
+        .clone();
+    slean_core::rt::options::get_bool(&opts, &name, default)
+}
+
+/// `EMatch.M.run`'s initial context (`{}`).
+fn default_ctx() -> Context {
+    Context::mk(
+        true,
+        lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_E_MATCH_THEOREM
+            .get()
+            .default()
+            .clone(),
+        lean_calls::lean::expr::INST_INHABITED_EXPR
+            .get()
+            .default()
+            .clone(),
+    )
+}
+
+/// `EMatch.M.run`'s initial state (`{}`).
+fn default_search_state() -> SearchState {
+    SearchState::mk(
+        List::nil(),
+        <InstanceMap as HashMapExt<Name, EMatchTheorem>>::empty(),
+    )
+}
+
+/// `checkMaxInstancesExceeded <||> checkMaxEmatchExceeded`.
+fn limits_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
+    Ok(crate::goal_limits::check_max_instances_exceeded(g)?
+        || crate::goal_limits::check_max_ematch_exceeded(g)?)
+}
+
+fn pa(o: &Obj) -> &PersistentArray<EMatchTheorem> {
+    PersistentArray::<EMatchTheorem>::cast_ref(o)
+}
+
+/// `ematchCore extraThms` (private): one round of E-matching, its new instances.
+fn ematch_core(g: &mut GoalM<'_>, extra: &LArray<EMatchTheorem>) -> Res<InstanceMap> {
+    if profiler_on(g) {
+        return lean_calls::lean::meta::tactic::grind::e_match::ematch_core(g, extra.clone());
+    }
+    if limits_exceeded(g)? {
+        return Ok(<InstanceMap as HashMapExt<Name, EMatchTheorem>>::empty());
+    }
+    let (thms, new_thms) = g.with_state(|s| {
+        let em = s.to_goal_state().ematch();
+        (em.thms().clone(), em.new_thms().clone())
+    });
+    let ctx = default_ctx();
+    let (r, s) = StateLayer::run(default_search_state(), g.reborrow(), |sl| -> Res<()> {
+        let mut em = ReaderLayer::new(&ctx, sl.reborrow());
+        let c1 = ctx.clone().with_use_mt(true);
+        em.with_ctx(&c1, |em| crate::e_match::ematch_theorems(em, &thms))?;
+        let c2 = ctx.clone().with_use_mt(false);
+        em.with_ctx(&c2, |em| {
+            crate::e_match::ematch_theorems(em, &new_thms)?;
+            for thm in extra.iter() {
+                crate::e_match::ematch_theorem(em, thm.clone())?;
+            }
+            Ok(())
+        })
+    });
+    r?;
+    // Ground theorems are instantiated once: only the new theorems with parameters stay active.
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let em = gs.ematch().clone();
+        let mut thms = pa(em.thms()).clone();
+        let news = pa(em.new_thms());
+        for i in 0..PersistentArrayExt::size(news) {
+            if let Some(t) = news.get(i) {
+                if *t.num_params() > Nat::small(0) {
+                    thms = thms.push(t.clone());
+                }
+            }
+        }
+        let gmt = em.gmt().add(&Nat::small(1));
+        let num = em.num().add(&Nat::small(1));
+        let em = em
+            .with_thms(thms.into_obj())
+            .with_new_thms(
+                <PersistentArray<EMatchTheorem> as PersistentArrayExt<EMatchTheorem>>::empty()
+                    .into_obj(),
+            )
+            .with_gmt(gmt)
+            .with_num(num);
+        goal.with_to_goal_state(gs.with_ematch(em))
+    });
+    Ok(s.instance_map().clone())
+}
+
+/// `modifyThe Grind.State fun s => { s with instanceMap := s.instanceMap.insertMany map.toArray }`.
+fn insert_instances(g: &mut GoalM<'_>, map: &InstanceMap) {
+    let entries: Vec<(Name, EMatchTheorem)> = map.fold(Vec::new(), |mut acc, k, v| {
+        acc.push((k.clone(), v.clone()));
+        acc
+    });
+    g.inner_mut().inner_mut().state().update(|s| {
+        let mut m = s.instance_map().clone();
+        let s = s.with_instance_map(<InstanceMap as HashMapExt<Name, EMatchTheorem>>::empty());
+        for (k, v) in entries {
+            m = m.insert(k, v);
+        }
+        s.with_instance_map(m)
+    });
+}
+
+/// `ematch' extraThms`: one round of E-matching; whether it produced instances, and the new
+/// instances.
+pub fn ematch_prime(
+    g: &mut GoalM<'_>,
+    extra: LArray<EMatchTheorem>,
+) -> Res<Prod<Boxed<bool>, InstanceMap>> {
+    let (num_instances, num_delayed) = g.with_state(|s| {
+        let em = s.to_goal_state().ematch();
+        (
+            em.num_instances().clone(),
+            em.num_delayed_instances().clone(),
+        )
+    });
+    let map = ematch_core(g, &extra)?;
+    let progress = g.with_state(|s| {
+        let em = s.to_goal_state().ematch();
+        *em.num_instances() != num_instances || *em.num_delayed_instances() != num_delayed
+    });
+    // Matching offset patterns and activating guards internalizes terms, which queues work.
+    crate::core::process_to_do(g)?;
+    if config(g).mark_instances() {
+        insert_instances(g, &map);
+    }
+    Ok(Prod::new(Boxed::new(progress), map))
+}
+
+/// `ematch extraThms`: one round of E-matching, whether it produced instances.
+pub fn ematch(g: &mut GoalM<'_>, extra: LArray<EMatchTheorem>) -> Res<bool> {
+    Ok(ematch_prime(g, extra)?.fst().get())
+}
+
+/// `ematchOnly thms`: one round of E-matching over `thms` only.
+pub fn ematch_only(g: &mut GoalM<'_>, thms: LArray<EMatchTheorem>) -> Res<bool> {
+    let num_instances = g.with_state(|s| s.to_goal_state().ematch().num_instances().clone());
+    let profiler = profiler_on(g);
+    let ctx = default_ctx();
+    let (r, s) = StateLayer::run(default_search_state(), g.reborrow(), |sl| -> Res<()> {
+        let mut em = ReaderLayer::new(&ctx, sl.reborrow());
+        if profiler {
+            lean_calls::lean::meta::tactic::grind::e_match::ematch_only_go(&mut em, thms.clone())?;
+            return Ok(());
+        }
+        let c = ctx.clone().with_use_mt(false);
+        em.with_ctx(&c, |em| {
+            if limits_exceeded(em.inner_mut().inner_mut())? {
+                return Ok(());
+            }
+            for thm in thms.iter() {
+                crate::e_match::ematch_theorem(em, thm.clone())?;
+            }
+            Ok(())
+        })
+    });
+    r?;
+    if config(g).mark_instances() {
+        insert_instances(g, s.instance_map());
+    }
+    Ok(g.with_state(|st| *st.to_goal_state().ematch().num_instances() != num_instances))
+}
