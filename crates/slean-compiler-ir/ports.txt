@@ -15,6 +15,10 @@ Lean.Name.demangle? = compiler::name_mangling::name_demangle_q
 # Lean.Compiler.ExportAttr:
 Lean.getExportNameFor? = compiler::export_attr::get_export_name_for_q
 Lean.isExport = compiler::export_attr::is_export
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ExportAttr.0.Lean.initFn._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_0 (via Lean.Core.CoreM)
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_2
 # Lean.Compiler.ExternAttr:
 _private.Lean.Compiler.ExternAttr.0.Lean.syntaxToExternAttrData = compiler::extern_attr::syntax_to_extern_attr_data
 Lean.getExternAttrData? = compiler::extern_attr::get_extern_attr_data_q
@@ -29,6 +33,10 @@ Lean.isExternC = compiler::extern_attr::is_extern_c
 Lean.getExternNameFor = compiler::extern_attr::get_extern_name_for
 # Lean.Compiler.ImplementedByAttr:
 Lean.Compiler.getImplementedBy? = compiler::implemented_by_attr::get_implemented_by_q
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_2 (via Lean.Core.CoreM)
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_3
 Lean.Compiler.setImplementedBy = compiler::implemented_by_attr::set_implemented_by
 # Lean.Compiler.InitAttr:
 _private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg = compiler::init_attr::get_io_type_arg_entry
