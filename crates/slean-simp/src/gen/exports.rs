@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ab376202cc37afb6
+//! ports.txt fingerprint: 33fea0063fdd6166
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3812,6 +3812,10 @@ lean_obj::export! {
         fn l_Lean_Meta_getSimpCongrTheorems(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getSimpCongrTheorems___boxed;
         red_arg l_Lean_Meta_getSimpCongrTheorems___redArg(x1 borrowed, void) boxed l_Lean_Meta_getSimpCongrTheorems___redArg___boxed;
+    }
+    port "Lean.Meta.addSimpCongrTheorem" = crate::simp_congr_theorems::exports::add_simp_congr_theorem {
+        fn l_Lean_Meta_addSimpCongrTheorem(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::attributes::AttributeKind, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_addSimpCongrTheorem___boxed;
     }
 }
 

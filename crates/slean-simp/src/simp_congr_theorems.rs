@@ -235,8 +235,36 @@ pub fn mk_simp_congr_theorem(
     })
 }
 
+/// `addSimpCongrTheorem declName attrKind prio`: the theorem's congruence lemma added to the
+/// congruence extension at the attribute kind.
+pub fn add_simp_congr_theorem(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    attr_kind: u8,
+    prio: Nat,
+) -> MetaResult<()> {
+    let lemma = mk_simp_congr_theorem(m, decl_name, prio)?;
+    crate::attr::ext_add_entry(
+        m,
+        lean_calls::lean::meta::tactic::simp::simp_congr_theorems::CONGR_EXTENSION.get(),
+        lemma,
+        attr_kind,
+    );
+    Ok(())
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `addSimpCongrTheorem declName attrKind prio`.
+    pub fn add_simp_congr_theorem(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        super::add_simp_congr_theorem(m, &decl_name, attr_kind as u8, prio)
+    }
 
     /// `getSimpCongrTheorems`: the congruence extension's state in the current environment.
     pub fn get_simp_congr_theorems_core(

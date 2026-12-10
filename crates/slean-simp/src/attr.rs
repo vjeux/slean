@@ -18,8 +18,19 @@ type R<T> = slean_meta::imports::MetaResult<T>;
 
 /// `ext.add entry attrKind` in `MetaM` (`ScopedEnvExtension.add`; `modifyEnv` resets the caches).
 pub(crate) fn ext_add(m: &mut MetaM<'_>, ext: &lean_obj::Obj, entry: SimpEntry, attr_kind: u8) {
+    ext_add_entry(m, ext, entry, attr_kind)
+}
+
+/// `ext.add entry attrKind` for any scoped extension and entry type: a global, local or scoped
+/// (current namespace) entry.
+pub(crate) fn ext_add_entry<E: lean_obj::Value>(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    entry: E,
+    attr_kind: u8,
+) {
     use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
-    let ext: ScopedEnvExtension<lean_obj::Obj, SimpEntry, lean_obj::Obj> =
+    let ext: ScopedEnvExtension<lean_obj::Obj, E, lean_obj::Obj> =
         ScopedEnvExtension::from_obj(ext.clone());
     match attr_kind {
         0 => slean_meta::imports::meta_modify_env(m, |env| {
