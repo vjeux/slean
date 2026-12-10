@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4a3690fea52dc67f
+//! ports.txt fingerprint: 516cbc64c2fb869b
 
 lean_obj::export! {
     pending leanexport_basic_pending;
@@ -50,6 +50,31 @@ lean_obj::export! {
     port "LeanExport.dumpExpr" = crate::basic::dump_expr {
         fn l_LeanExport_dumpExpr(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
         boxed l_LeanExport_dumpExpr___boxed;
+    }
+    port "LeanExport.dumpConstant" = crate::constant::dump_constant {
+        fn l_LeanExport_dumpConstant(x0: lean_types::init::prelude::Name, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l_LeanExport_dumpConstant___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpRecRule" = crate::constant::dump_rec_rule_entry {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpRecRule(x0: lean_types::lean::declaration::RecursorRule, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_types::lean::data::json::basic::Json, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpRecRule___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpDeps" = crate::constant::dump_deps_entry {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpDeps(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpDeps___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpObj" = crate::constant::dump_obj_entry {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpObj(x0: &lean_types::List<lean_types::Prod<lean_obj::LString, lean_types::lean::data::json::basic::Json>>, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpObj___boxed;
+        red_arg l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpObj___redArg(x0 borrowed, x2, void) boxed l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpObj___redArg___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpNatDeps" = crate::basic::dump_nat_deps {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpNatDeps(x0: &lean_types::lean_export::basic::Context, x1: lean_types::lean_export::basic::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpNatDeps___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpStrDeps" = crate::basic::dump_str_deps {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpStrDeps(x0: &lean_types::lean_export::basic::Context, x1: lean_types::lean_export::basic::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpStrDeps___boxed;
     }
 }
 

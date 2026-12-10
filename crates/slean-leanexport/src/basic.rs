@@ -59,15 +59,15 @@ pub fn definition_safety_to_json(s: DefinitionSafety) -> Json {
     })
 }
 
-type IoError = lean_types::init::system::io_error::Error;
-type M<T> = Result<lean_types::Prod<T, State>, IoError>;
+pub(crate) type IoError = lean_types::init::system::io_error::Error;
+pub(crate) type M<T> = Result<lean_types::Prod<T, State>, IoError>;
 
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_export::basic::{Context, State, StateApi};
 
 /// `removeMData e`: `e` without metadata nodes (and with `nonDep := false` on `let`s),
 /// memoized in `noMDataExprs`.
-fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
+pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
     use lean_containers::HashMapExt;
     if let Some(x) = s.no_m_data_exprs().get(e) {
         let x = x.clone();
@@ -150,7 +150,7 @@ pub fn remove_m_data(e: Expr, _ctx: &Context, s: State) -> M<Expr> {
 }
 
 /// `panic! msg` (the message is printed; the caller returns the default value).
-fn lean_panic(msg: &str) {
+pub(crate) fn lean_panic(msg: &str) {
     let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
     let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
 }
@@ -160,12 +160,12 @@ lean_obj::global! {
     pub static INST_TO_STRING_STRING: lean_obj::Obj = "l_instToStringString";
 }
 
-fn nat_json(n: Nat) -> Json {
+pub(crate) fn nat_json(n: Nat) -> Json {
     Json::num(lean_calls::lean::data::json::basic::from_nat(n))
 }
 
 /// `Json.mkObj fields`.
-fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
+pub(crate) fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
     let list = fields
         .into_iter()
         .rev()
@@ -213,7 +213,10 @@ fn get_idx<K: lean_containers::Key + Clone>(
 }
 
 /// `dumpName n`.
-fn dump_name_go(n: &lean_types::init::prelude::Name, s: State) -> Result<(Nat, State), IoError> {
+pub(crate) fn dump_name_go(
+    n: &lean_types::init::prelude::Name,
+    s: State,
+) -> Result<(Nat, State), IoError> {
     use lean_types::init::prelude::NameView;
     get_idx(
         n,
@@ -244,7 +247,10 @@ fn dump_name_go(n: &lean_types::init::prelude::Name, s: State) -> Result<(Nat, S
 }
 
 /// `dumpLevel l`.
-fn dump_level_go(l: &lean_types::lean::level::Level, s: State) -> Result<(Nat, State), IoError> {
+pub(crate) fn dump_level_go(
+    l: &lean_types::lean::level::Level,
+    s: State,
+) -> Result<(Nat, State), IoError> {
     use lean_types::lean::level::LevelView;
     get_idx(
         l,
@@ -310,12 +316,11 @@ fn dump_const_dep(c: &str, ctx: &Context, s: State) -> Result<State, IoError> {
     {
         return Ok(s);
     }
-    let p = lean_calls::lean_export::basic::dump_constant(n, ctx, s)?;
-    Ok(p.snd().clone())
+    crate::constant::dump_constant_go(&n, ctx, s)
 }
 
 /// `dumpExprAux e`.
-fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat, State), IoError> {
+pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat, State), IoError> {
     get_idx(
         e,
         "ie",
@@ -459,13 +464,13 @@ pub fn dump_expr_aux(e: Expr, ctx: &Context, s: State) -> M<Nat> {
 }
 
 /// The `Name` of a dotted string (`Nat`, `Char.ofNat`).
-fn dotted(s: &str) -> lean_types::init::prelude::Name {
+pub(crate) fn dotted(s: &str) -> lean_types::init::prelude::Name {
     use lean_types::init::prelude::{Name, NameApi};
     s.split('.')
         .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
 }
 
-fn dump_names_go(
+pub(crate) fn dump_names_go(
     names: &lean_types::List<lean_types::init::prelude::Name>,
     s: State,
 ) -> Result<(Vec<Nat>, State), IoError> {
@@ -479,7 +484,7 @@ fn dump_names_go(
     Ok((idxs, s))
 }
 
-fn nats_json(idxs: Vec<Nat>) -> Json {
+pub(crate) fn nats_json(idxs: Vec<Nat>) -> Json {
     Json::arr(lean_obj::LArray::from_vec(
         idxs.into_iter().map(nat_json).collect(),
     ))
@@ -521,4 +526,39 @@ pub fn dump_expr(e: Expr, ctx: &Context, s: State) -> M<Nat> {
     };
     let (i, s) = dump_expr_aux_go(&e, ctx, s)?;
     Ok(lean_types::Prod::new(i, s))
+}
+
+/// `dumpExpr e` threading the state (shared with `dumpConstant`).
+pub(crate) fn dump_expr_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat, State), IoError> {
+    use lean_containers::HashMapExt;
+    let (e, s) = if s.export_m_data() {
+        (e.clone(), s)
+    } else {
+        let s = s.with_no_m_data_exprs(HashMapExt::empty());
+        remove_m_data_go(e, s)
+    };
+    dump_expr_aux_go(&e, ctx, s)
+}
+
+/// `IO.println (Json.mkObj fields).compress` (`dumpConstant.dumpObj`).
+pub(crate) fn print_json(j: Json) -> Result<(), IoError> {
+    let line = lean_calls::lean::data::json::printer::compress(j);
+    let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
+        INST_TO_STRING_STRING.get().clone(),
+    );
+    lean_calls::init::system::io::println::<LString>(inst, line)?;
+    Ok(())
+}
+
+/// `dumpExprAux.dumpNatDeps`.
+pub fn dump_nat_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
+    let s = dump_const_dep("Nat", ctx, s)?;
+    Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
+}
+
+/// `dumpExprAux.dumpStrDeps`.
+pub fn dump_str_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
+    let s = dump_const_dep("Char.ofNat", ctx, s)?;
+    let s = dump_const_dep("String.ofList", ctx, s)?;
+    Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
