@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ee7c318b89c9ab22
+//! ports.txt fingerprint: 2869985a84455cc0
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1197,6 +1197,15 @@ lean_obj::export! {
         boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__2___boxed;
     }
     global l_Lean_Doc_instMonadStateOfStateDocM = crate::elab::doc_string::constants::inst_monad_state_of_state_doc_m;
+}
+
+lean_obj::export! {
+    pending lean_elab_docstring_builtin_pending;
+    port "Lean.Doc.instHAppendDocCodeString._lam_0" = crate::elab::doc_string::builtin::constants::inst_h_append_doc_code_string_lam_0 {
+        fn l_Lean_Doc_instHAppendDocCodeString___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_instHAppendDocCodeString = crate::elab::doc_string::builtin::constants::inst_h_append_doc_code_string;
+    global l_Lean_Doc_instAppendDocCode = crate::elab::doc_string::builtin::constants::inst_append_doc_code;
 }
 
 lean_obj::export! {

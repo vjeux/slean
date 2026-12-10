@@ -3305,3 +3305,36 @@ pub fn lean_entry(
 ) -> R<Blk> {
     lean(m, name, error != 0, warning != 0, show != 0, code)
 }
+
+/// The instances of `Lean.Elab.DocString.Builtin` (spec 002 FR16): `import!` paps of their
+/// ported methods.
+pub mod constants {
+    use lean_obj::{LString, Obj, Value};
+    use lean_types::lean::elab::doc_string::builtin::DocCode;
+    use lean_types::{Option as LOption, OptionApi};
+
+    mod paps {
+        lean_obj::import! {
+            /// `Append DocCode`'s `append`: `⟨c1 ++ c2⟩`, which (DocCode being a single-field
+            /// structure) is `Array.append` itself.
+            pub pap fn append() -> lean_obj::closure::Closure = "l_Array_append___redArg___boxed" / 2;
+            /// `HAppend DocCode String DocCode`'s `hAppend`.
+            pub pap fn h_append() -> lean_obj::closure::Closure = "l_Lean_Doc_instHAppendDocCodeString___lam__0" / 2;
+        }
+    }
+
+    /// `instHAppendDocCodeString`'s method: `⟨c⟩, s => ⟨c.push (s, none)⟩`.
+    pub fn inst_h_append_doc_code_string_lam_0(c: Obj, s: Obj) -> Obj {
+        super::doc_code_push(DocCode::from_obj(c), LString::from_obj(s), LOption::none()).into_obj()
+    }
+
+    /// `instHAppendDocCodeString`.
+    pub fn inst_h_append_doc_code_string() -> Obj {
+        paps::h_append().into_obj()
+    }
+
+    /// `instAppendDocCode`.
+    pub fn inst_append_doc_code() -> Obj {
+        paps::append().into_obj()
+    }
+}

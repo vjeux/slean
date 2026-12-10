@@ -230,3 +230,6 @@ _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.runCommand = elab::doc_stri
 # pending (constants): Lean.Doc.instMonadStateOfStateDocM._lam_1 = elab::doc_string::constants::state_set
 # pending (constants): Lean.Doc.instMonadStateOfStateDocM._lam_2 = elab::doc_string::constants::state_modify_get
 # pending (constants): Lean.Doc.instMonadStateOfStateDocM = elab::doc_string::constants::inst_monad_state_of_state_doc_m
+# pending (constants): Lean.Doc.instHAppendDocCodeString._lam_0 = elab::doc_string::builtin::constants::inst_h_append_doc_code_string_lam_0
+# pending (constants): Lean.Doc.instHAppendDocCodeString = elab::doc_string::builtin::constants::inst_h_append_doc_code_string
+# pending (constants): Lean.Doc.instAppendDocCode = elab::doc_string::builtin::constants::inst_append_doc_code
