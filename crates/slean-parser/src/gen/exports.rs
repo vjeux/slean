@@ -2174,6 +2174,12 @@ lean_obj::export! {
         l_Lean_Parser_ParserResolution_ctorElim___redArg(O, O) -> O; // Lean.Parser.ParserResolution.ctorElim._redArg def (Object, TObject) : TObject
         l_Lean_Parser_ParserResolution_parser_elim(O, O, O, O) -> O; // Lean.Parser.ParserResolution.parser.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Parser_ParserResolution_parser_elim___redArg(O, O) -> O; // Lean.Parser.ParserResolution.parser.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Parser_addBuiltinLeadingParser(O, O, O, O) -> O; // Lean.Parser.addBuiltinLeadingParser def (TObject, TObject, Object, TObject, Void) : Object
+        l_Lean_Parser_addBuiltinLeadingParser___boxed(O, O, O, O, O) -> O; // Lean.Parser.addBuiltinLeadingParser (boxed)
+        l_Lean_Parser_addBuiltinParser(O, O, u8, O, O) -> O; // Lean.Parser.addBuiltinParser def (TObject, TObject, UInt8, Object, TObject, Void) : Object
+        l_Lean_Parser_addBuiltinParser___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.addBuiltinParser (boxed)
+        l_Lean_Parser_addBuiltinTrailingParser(O, O, O, O) -> O; // Lean.Parser.addBuiltinTrailingParser def (TObject, TObject, Object, TObject, Void) : Object
+        l_Lean_Parser_addBuiltinTrailingParser___boxed(O, O, O, O, O) -> O; // Lean.Parser.addBuiltinTrailingParser (boxed)
         l_Lean_Parser_addToken(O, u8, O, O) -> O; // Lean.Parser.addToken def (Object, UInt8, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_addToken___boxed(O, O, O, O, O) -> O; // Lean.Parser.addToken (boxed)
         l_Lean_Parser_commandParser(O) -> O; // Lean.Parser.commandParser def (TObject) : Object
@@ -2185,10 +2191,38 @@ lean_obj::export! {
         l_Lean_Parser_declareLeadingBuiltinParser___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.declareLeadingBuiltinParser (boxed)
         l_Lean_Parser_declareTrailingBuiltinParser(O, O, O, O, O) -> O; // Lean.Parser.declareTrailingBuiltinParser def (TObject, TObject, TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_declareTrailingBuiltinParser___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.declareTrailingBuiltinParser (boxed)
+        l_Lean_Parser_ensureBinaryParserAlias(O) -> O; // Lean.Parser.ensureBinaryParserAlias def (TObject, Void) : Object
+        l_Lean_Parser_ensureBinaryParserAlias___boxed(O, O) -> O; // Lean.Parser.ensureBinaryParserAlias (boxed)
+        l_Lean_Parser_ensureConstantParserAlias(O) -> O; // Lean.Parser.ensureConstantParserAlias def (TObject, Void) : Object
+        l_Lean_Parser_ensureConstantParserAlias___boxed(O, O) -> O; // Lean.Parser.ensureConstantParserAlias (boxed)
+        l_Lean_Parser_ensureUnaryParserAlias(O) -> O; // Lean.Parser.ensureUnaryParserAlias def (TObject, Void) : Object
+        l_Lean_Parser_ensureUnaryParserAlias___boxed(O, O) -> O; // Lean.Parser.ensureUnaryParserAlias (boxed)
         l_Lean_Parser_evalInsideQuot(O, O) -> O; // Lean.Parser.evalInsideQuot def (TObject, Object) : Object
         l_Lean_Parser_evalParserConstUnsafe(O, O, O, O) -> O; // Lean.Parser.evalParserConstUnsafe def (TObject, TObject, Object, Object) : Object
+        l_Lean_Parser_getAlias(O, O, O) -> O; // Lean.Parser.getAlias def (Erased, @& TObject, @& TObject, Void) : Object
+        l_Lean_Parser_getAlias___boxed(O, O, O, O) -> O; // Lean.Parser.getAlias (boxed)
+        l_Lean_Parser_getAlias___redArg(O, O) -> O; // Lean.Parser.getAlias._redArg def (@& TObject, @& TObject, Void) : Object
+        l_Lean_Parser_getAlias___redArg___boxed(O, O, O) -> O; // Lean.Parser.getAlias._redArg (boxed)
+        l_Lean_Parser_getBinaryAlias(O, O, O) -> O; // Lean.Parser.getBinaryAlias def (Erased, @& TObject, TObject, Void) : Object
+        l_Lean_Parser_getBinaryAlias___boxed(O, O, O, O) -> O; // Lean.Parser.getBinaryAlias (boxed)
+        l_Lean_Parser_getBinaryAlias___redArg(O, O) -> O; // Lean.Parser.getBinaryAlias._redArg def (@& TObject, TObject, Void) : Object
+        l_Lean_Parser_getBinaryAlias___redArg___boxed(O, O, O) -> O; // Lean.Parser.getBinaryAlias._redArg (boxed)
         l_Lean_Parser_getCategory(O, O) -> O; // Lean.Parser.getCategory def (@& Object, TObject) : TObject
         l_Lean_Parser_getCategory___boxed(O, O) -> O; // Lean.Parser.getCategory (boxed)
+        l_Lean_Parser_getConstAlias(O, O, O) -> O; // Lean.Parser.getConstAlias def (Erased, @& TObject, TObject, Void) : Object
+        l_Lean_Parser_getConstAlias___boxed(O, O, O, O) -> O; // Lean.Parser.getConstAlias (boxed)
+        l_Lean_Parser_getConstAlias___redArg(O, O) -> O; // Lean.Parser.getConstAlias._redArg def (@& TObject, TObject, Void) : Object
+        l_Lean_Parser_getConstAlias___redArg___boxed(O, O, O) -> O; // Lean.Parser.getConstAlias._redArg (boxed)
+        l_Lean_Parser_getParserAliasInfo(O) -> O; // Lean.Parser.getParserAliasInfo def (@& TObject, Void) : Object
+        l_Lean_Parser_getParserAliasInfo___boxed(O, O) -> O; // Lean.Parser.getParserAliasInfo (boxed)
+        l_Lean_Parser_getSyntaxKindOfParserAlias_x3f(O) -> O; // Lean.Parser.getSyntaxKindOfParserAlias? def (@& TObject, Void) : Object
+        l_Lean_Parser_getSyntaxKindOfParserAlias_x3f___boxed(O, O) -> O; // Lean.Parser.getSyntaxKindOfParserAlias? (boxed)
+        l_Lean_Parser_getUnaryAlias(O, O, O) -> O; // Lean.Parser.getUnaryAlias def (Erased, @& TObject, TObject, Void) : Object
+        l_Lean_Parser_getUnaryAlias___boxed(O, O, O, O) -> O; // Lean.Parser.getUnaryAlias (boxed)
+        l_Lean_Parser_getUnaryAlias___redArg(O, O) -> O; // Lean.Parser.getUnaryAlias._redArg def (@& TObject, TObject, Void) : Object
+        l_Lean_Parser_getUnaryAlias___redArg___boxed(O, O, O) -> O; // Lean.Parser.getUnaryAlias._redArg (boxed)
+        l_Lean_Parser_isParserAlias(O) -> O; // Lean.Parser.isParserAlias def (@& TObject, Void) : Object
+        l_Lean_Parser_isParserAlias___boxed(O, O) -> O; // Lean.Parser.isParserAlias (boxed)
         l_Lean_Parser_isValidSyntaxNodeKind(O, O) -> u8; // Lean.Parser.isValidSyntaxNodeKind def (Object, TObject) : UInt8
         l_Lean_Parser_isValidSyntaxNodeKind___boxed(O, O) -> O; // Lean.Parser.isValidSyntaxNodeKind (boxed)
         l_Lean_Parser_mkParserAttributeImpl(O, O, O) -> O; // Lean.Parser.mkParserAttributeImpl def (TObject, TObject, TObject) : Object
@@ -2197,14 +2231,26 @@ lean_obj::export! {
         l_Lean_Parser_mkParserOfConstantUnsafe___boxed(O, O, O, O) -> O; // Lean.Parser.mkParserOfConstantUnsafe (boxed)
         l_Lean_Parser_mkParserOfConstant___boxed(O, O, O, O) -> O; // Lean.Parser.mkParserOfConstant (boxed)
         l_Lean_Parser_parserOfStack(O, O) -> O; // Lean.Parser.parserOfStack def (TObject, TObject) : Object
+        l_Lean_Parser_registerAlias(O, O, O, O, O) -> O; // Lean.Parser.registerAlias def (TObject, TObject, Object, TObject, Object, Void) : Object
+        l_Lean_Parser_registerAliasCore(O, O, O, O) -> O; // Lean.Parser.registerAliasCore def (Erased, @& TObject, TObject, Object, Void) : Object
+        l_Lean_Parser_registerAliasCore___boxed(O, O, O, O, O) -> O; // Lean.Parser.registerAliasCore (boxed)
+        l_Lean_Parser_registerAliasCore___redArg(O, O, O) -> O; // Lean.Parser.registerAliasCore._redArg def (@& TObject, TObject, Object, Void) : Object
+        l_Lean_Parser_registerAliasCore___redArg___boxed(O, O, O, O) -> O; // Lean.Parser.registerAliasCore._redArg (boxed)
+        l_Lean_Parser_registerAlias___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.registerAlias (boxed)
         l_Lean_Parser_registerBuiltinDynamicParserAttribute(O, O, O) -> O; // Lean.Parser.registerBuiltinDynamicParserAttribute def (TObject, TObject, TObject, Void) : Object
         l_Lean_Parser_registerBuiltinDynamicParserAttribute___boxed(O, O, O, O) -> O; // Lean.Parser.registerBuiltinDynamicParserAttribute (boxed)
+        l_Lean_Parser_registerBuiltinNodeKind(O) -> O; // Lean.Parser.registerBuiltinNodeKind def (TObject, Void) : Object
+        l_Lean_Parser_registerBuiltinNodeKind___boxed(O, O) -> O; // Lean.Parser.registerBuiltinNodeKind (boxed)
         l_Lean_Parser_registerBuiltinParserAttribute(O, O, u8, O) -> O; // Lean.Parser.registerBuiltinParserAttribute def (TObject, TObject, UInt8, TObject, Void) : Object
         l_Lean_Parser_registerBuiltinParserAttribute___boxed(O, O, O, O, O) -> O; // Lean.Parser.registerBuiltinParserAttribute (boxed)
+        l_Lean_Parser_registerParserAttributeHook(O) -> O; // Lean.Parser.registerParserAttributeHook def (Object, Void) : Object
+        l_Lean_Parser_registerParserAttributeHook___boxed(O, O) -> O; // Lean.Parser.registerParserAttributeHook (boxed)
         l_Lean_Parser_registerParserCategory(O, O, O, u8, O) -> O; // Lean.Parser.registerParserCategory def (Object, TObject, TObject, UInt8, TObject, Void) : Object
         l_Lean_Parser_registerParserCategory___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.registerParserCategory (boxed)
         l_Lean_Parser_resolveParserName(O, O, O) -> O; // Lean.Parser.resolveParserName def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_resolveParserName___boxed(O, O, O, O) -> O; // Lean.Parser.resolveParserName (boxed)
+        l_Lean_Parser_runParserAttributeHooks(O, O, u8, O, O) -> O; // Lean.Parser.runParserAttributeHooks def (TObject, TObject, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_runParserAttributeHooks___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.runParserAttributeHooks (boxed)
         l_Lean_Parser_withOpen(O) -> O; // Lean.Parser.withOpen def (Object) : Object
         l_Lean_Parser_withOpenDecl(O) -> O; // Lean.Parser.withOpenDecl def (Object) : Object
         l_Lean_Parser_withSetOption(O) -> O; // Lean.Parser.withSetOption def (Object) : Object
@@ -2331,95 +2377,6 @@ lean_obj::export! {
     port "Lean.Parser.throwUnknownParserCategory" = crate::safe::extension::ext_entries4::throw_unknown_parser_category {
         fn l_Lean_Parser_throwUnknownParserCategory(x0: _ O, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_Parser_throwUnknownParserCategory___redArg(x1);
-    }
-    port "Lean.Parser.registerBuiltinNodeKind" = crate::safe::extension::alias_entries::register_builtin_node_kind {
-        fn l_Lean_Parser_registerBuiltinNodeKind(x0: lean_types::init::prelude::Name, x1: void) -> eio ();
-        boxed l_Lean_Parser_registerBuiltinNodeKind___boxed;
-    }
-    port "Lean.Parser.registerAliasCore" = crate::safe::extension::alias_entries::register_alias_core {
-        fn l_Lean_Parser_registerAliasCore(x0: _ O, x1: &lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: lean_types::lean::parser::extension::AliasValue<lean_obj::Obj>, x4: void) -> eio ();
-        boxed l_Lean_Parser_registerAliasCore___boxed;
-        red_arg l_Lean_Parser_registerAliasCore___redArg(x1 borrowed, x2, x3, void) boxed l_Lean_Parser_registerAliasCore___redArg___boxed;
-    }
-    port "Lean.Parser.getAlias" = crate::safe::extension::alias_entries::get_alias {
-        fn l_Lean_Parser_getAlias(x0: _ O, x1: &lean_obj::Obj, x2: &lean_types::init::prelude::Name, x3: void) -> eio lean_types::Option<lean_types::lean::parser::extension::AliasValue<lean_obj::Obj>>;
-        boxed l_Lean_Parser_getAlias___boxed;
-        red_arg l_Lean_Parser_getAlias___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Parser_getAlias___redArg___boxed;
-    }
-    port "Lean.Parser.getConstAlias" = crate::safe::extension::alias_entries::get_const_alias {
-        fn l_Lean_Parser_getConstAlias(x0: _ O, x1: &lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: void) -> eio lean_obj::Obj;
-        boxed l_Lean_Parser_getConstAlias___boxed;
-        red_arg l_Lean_Parser_getConstAlias___redArg(x1 borrowed, x2, void) boxed l_Lean_Parser_getConstAlias___redArg___boxed;
-    }
-    port "Lean.Parser.getUnaryAlias" = crate::safe::extension::alias_entries::get_unary_alias {
-        fn l_Lean_Parser_getUnaryAlias(x0: _ O, x1: &lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: void) -> eio lean_obj::Obj;
-        boxed l_Lean_Parser_getUnaryAlias___boxed;
-        red_arg l_Lean_Parser_getUnaryAlias___redArg(x1 borrowed, x2, void) boxed l_Lean_Parser_getUnaryAlias___redArg___boxed;
-    }
-    port "Lean.Parser.getBinaryAlias" = crate::safe::extension::alias_entries::get_binary_alias {
-        fn l_Lean_Parser_getBinaryAlias(x0: _ O, x1: &lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: void) -> eio lean_obj::Obj;
-        boxed l_Lean_Parser_getBinaryAlias___boxed;
-        red_arg l_Lean_Parser_getBinaryAlias___redArg(x1 borrowed, x2, void) boxed l_Lean_Parser_getBinaryAlias___redArg___boxed;
-    }
-    port "Lean.Parser.getParserAliasInfo" = crate::safe::extension::alias_entries::get_parser_alias_info {
-        fn l_Lean_Parser_getParserAliasInfo(x0: &lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::parser::extension::ParserAliasInfo;
-        boxed l_Lean_Parser_getParserAliasInfo___boxed;
-    }
-    port "Lean.Parser.registerAlias" = crate::safe::extension::alias_entries::register_alias {
-        fn l_Lean_Parser_registerAlias(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::parser::extension::AliasValue<lean_types::lean::parser::types::Parser>, x3: lean_types::Option<lean_types::init::prelude::Name>, x4: lean_types::lean::parser::extension::ParserAliasInfo, x5: void) -> eio ();
-        boxed l_Lean_Parser_registerAlias___boxed;
-    }
-    port "Lean.Parser.isParserAlias" = crate::safe::extension::alias_entries::is_parser_alias {
-        fn l_Lean_Parser_isParserAlias(x0: &lean_types::init::prelude::Name, x1: void) -> eio bool;
-        boxed l_Lean_Parser_isParserAlias___boxed;
-    }
-    port "Lean.Parser.getSyntaxKindOfParserAlias?" = crate::safe::extension::alias_entries::get_syntax_kind_of_parser_alias_q {
-        fn l_Lean_Parser_getSyntaxKindOfParserAlias_x3f(x0: &lean_types::init::prelude::Name, x1: void) -> eio lean_types::Option<lean_types::init::prelude::Name>;
-        boxed l_Lean_Parser_getSyntaxKindOfParserAlias_x3f___boxed;
-    }
-    port "Lean.Parser.ensureUnaryParserAlias" = crate::safe::extension::alias_entries::ensure_unary_parser_alias {
-        fn l_Lean_Parser_ensureUnaryParserAlias(x0: lean_types::init::prelude::Name, x1: void) -> eio ();
-        boxed l_Lean_Parser_ensureUnaryParserAlias___boxed;
-    }
-    port "Lean.Parser.ensureBinaryParserAlias" = crate::safe::extension::alias_entries::ensure_binary_parser_alias {
-        fn l_Lean_Parser_ensureBinaryParserAlias(x0: lean_types::init::prelude::Name, x1: void) -> eio ();
-        boxed l_Lean_Parser_ensureBinaryParserAlias___boxed;
-    }
-    port "Lean.Parser.ensureConstantParserAlias" = crate::safe::extension::alias_entries::ensure_constant_parser_alias {
-        fn l_Lean_Parser_ensureConstantParserAlias(x0: lean_types::init::prelude::Name, x1: void) -> eio ();
-        boxed l_Lean_Parser_ensureConstantParserAlias___boxed;
-    }
-    port "Lean.Parser.registerParserAttributeHook" = crate::safe::extension::alias_entries::register_parser_attribute_hook {
-        fn l_Lean_Parser_registerParserAttributeHook(x0: lean_types::lean::parser::extension::ParserAttributeHook, x1: void) -> eio ();
-        boxed l_Lean_Parser_registerParserAttributeHook___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory" = crate::safe::extension::builtin_entries::add_builtin_parser_category {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_addBuiltinParserCategory(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x3: void) -> eio ();
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_addBuiltinParserCategory___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial" = crate::safe::extension::builtin_entries::parser_extension_mk_initial {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_ParserExtension_mkInitial(x0: void) -> eio lean_types::lean::parser::extension::State;
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_ParserExtension_mkInitial___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.updateBuiltinTokens" = crate::safe::extension::builtin_entries::update_builtin_tokens {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_updateBuiltinTokens(x0: lean_types::lean::parser::types::ParserInfo, x1: lean_types::init::prelude::Name, x2: void) -> eio ();
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_updateBuiltinTokens___boxed;
-    }
-    port "Lean.Parser.addBuiltinParser" = crate::safe::extension::builtin_entries::add_builtin_parser {
-        fn l_Lean_Parser_addBuiltinParser(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: bool, x3: lean_types::lean::parser::types::Parser, x4: lean_obj::Nat, x5: void) -> eio ();
-        boxed l_Lean_Parser_addBuiltinParser___boxed;
-    }
-    port "Lean.Parser.addBuiltinLeadingParser" = crate::safe::extension::builtin_entries::add_builtin_leading_parser {
-        fn l_Lean_Parser_addBuiltinLeadingParser(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::parser::types::Parser, x3: lean_obj::Nat, x4: void) -> eio ();
-        boxed l_Lean_Parser_addBuiltinLeadingParser___boxed;
-    }
-    port "Lean.Parser.addBuiltinTrailingParser" = crate::safe::extension::builtin_entries::add_builtin_trailing_parser {
-        fn l_Lean_Parser_addBuiltinTrailingParser(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::parser::types::Parser, x3: lean_obj::Nat, x4: void) -> eio ();
-        boxed l_Lean_Parser_addBuiltinTrailingParser___boxed;
-    }
-    port "Lean.Parser.runParserAttributeHooks" = crate::safe::extension::builtin_entries::run_parser_attribute_hooks {
-        fn l_Lean_Parser_runParserAttributeHooks(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Parser_runParserAttributeHooks___boxed;
     }
 }
 
