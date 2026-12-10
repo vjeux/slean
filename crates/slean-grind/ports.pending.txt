@@ -59,3 +59,4 @@ _private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.mkCasesResultSeq 
 Lean.Meta.Grind.Action.splitCore = split_core::entry_split_core
 _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.introNext = intro::entry_intro_next
 Lean.Meta.Grind.Action.intro = intro::entry_action_intro
+Lean.Meta.Grind.Action.assertNext = intro::entry_assert_next
