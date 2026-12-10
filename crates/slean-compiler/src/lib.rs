@@ -19,6 +19,7 @@ pub mod lcnf {
     pub mod extract_closed;
     pub mod float_let_in;
     pub mod fvar_util;
+    pub mod infer_type;
     pub mod internalize;
     pub mod join_points;
     pub mod lambda_lifting;

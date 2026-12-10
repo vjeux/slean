@@ -429,7 +429,9 @@ fn with_local_decl(
     k: impl Fn(&mut MetaM<'_>, Expr) -> R<Expr> + 'static,
 ) -> R<Expr> {
     let c = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, move |m, a| {
-        k(m, Expr::from_obj(a[0].clone())).map(Value::into_obj).map_err(Value::into_obj)
+        k(m, Expr::from_obj(a[0].clone()))
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
     });
     lean_calls::lean::meta::basic::with_local_decl_imp::<Expr>(m, n, bi as u8, ty, c.into_obj(), 0)
 }
@@ -466,13 +468,20 @@ fn is_prop_former_type_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> R<bool>
     if is_sort_zero(&ty) {
         return Ok(true);
     }
-    if let ExprView::ForallE { binder_name, binder_type, body, binder_info } = ty.view() {
+    if let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = ty.view()
+    {
         let d = lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
         let body = body.clone();
         let r = with_local_decl(m, binder_name.clone(), binder_info, d, move |m, x| {
             let mut xs = xs.clone();
             xs.push(x);
-            is_prop_former_type_go(m, body.clone(), xs).map(|b| Expr::from_obj(Obj::boxed(b as usize)))
+            is_prop_former_type_go(m, body.clone(), xs)
+                .map(|b| Expr::from_obj(Obj::boxed(b as usize)))
         })?;
         return Ok(r.as_obj().unbox() == Some(1));
     }
@@ -520,7 +529,12 @@ fn to_lcnf_type_go(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     match ty.view() {
         ExprView::Sort { u } => Ok(Expr::sort(u.clone())),
         ExprView::Const { .. } | ExprView::Fvar { .. } => visit_app(m, ty.clone(), Vec::new()),
-        ExprView::Lam { binder_name, binder_type, body, binder_info } => {
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
             let (n, d, b) = (binder_name.clone(), binder_type.clone(), body.clone());
             with_local_decl(m, n.clone(), binder_info, d.clone(), move |m, x| {
                 let d = to_lcnf_type_go(m, d.clone())?;
@@ -535,15 +549,22 @@ fn to_lcnf_type_go(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
         ExprView::ForallE { .. } => visit_forall(m, ty.clone(), Vec::new()),
         ExprView::App { .. } => {
             let f = lean_calls::lean::expr::get_app_fn(&ty);
-            let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(ty.clone()).iter().cloned().collect();
+            let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(ty.clone())
+                .iter()
+                .cloned()
+                .collect();
             visit_app(m, f, args)
         }
-        ExprView::Proj { type_name, idx, r#struct } if *type_name == name(&["Subtype"]) && *idx == Nat::small(0) => {
-            match r#struct.view() {
-                ExprView::App { r#fn, .. } if is_const0(r#fn, &["Void", "nonemptyType"]) => Ok(konst(&["lcVoid"])),
-                _ => Ok(any_expr()),
+        ExprView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } if *type_name == name(&["Subtype"]) && *idx == Nat::small(0) => match r#struct.view() {
+            ExprView::App { r#fn, .. } if is_const0(r#fn, &["Void", "nonemptyType"]) => {
+                Ok(konst(&["lcVoid"]))
             }
-        }
+            _ => Ok(any_expr()),
+        },
         _ => Ok(any_expr()),
     }
 }
@@ -551,11 +572,18 @@ fn to_lcnf_type_go(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
 /// `toLCNFType.visitForall e xs`.
 fn visit_forall(m: &mut MetaM<'_>, e: Expr, xs: Vec<Expr>) -> R<Expr> {
     match e.view() {
-        ExprView::ForallE { binder_name, binder_type, body, binder_info } => {
-            let d = lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let d =
+                lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
             let (n, b) = (binder_name.clone(), body.clone());
             with_local_decl(m, n.clone(), binder_info, d.clone(), move |m, x| {
-                let is_borrowed = lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(&d);
+                let is_borrowed =
+                    lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(&d);
                 let mut d2 = abstract_(&to_lcnf_type_go(m, d.clone())?, &xs);
                 if is_borrowed {
                     d2 = lean_calls::lean::compiler::borrowed_annotation::mark_borrowed(d2);
@@ -567,7 +595,10 @@ fn visit_forall(m: &mut MetaM<'_>, e: Expr, xs: Vec<Expr>) -> R<Expr> {
             })
         }
         _ => {
-            let e = to_lcnf_type_go(m, lean_calls::lean::expr::instantiate_rev(&e, &LArray::from_vec(xs.clone())))?;
+            let e = to_lcnf_type_go(
+                m,
+                lean_calls::lean::expr::instantiate_rev(&e, &LArray::from_vec(xs.clone())),
+            )?;
             Ok(abstract_(&e, &xs))
         }
     }
@@ -587,7 +618,10 @@ fn visit_app(m: &mut MetaM<'_>, f: Expr, args: Vec<Expr>) -> R<Expr> {
                 return Err(throw_meta_error(m, msg));
             }
             let info = get_const_info(m, decl_name.clone())?;
-            if !matches!(info.view(), lean_types::lean::declaration::ConstantInfoView::InductInfo { .. }) {
+            if !matches!(
+                info.view(),
+                lean_types::lean::declaration::ConstantInfoView::InductInfo { .. }
+            ) {
                 return Ok(any_expr());
             }
             Expr::r#const(decl_name.clone(), us.clone())
@@ -637,7 +671,9 @@ pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     }
     let ty2 = ty.clone();
     let x = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        to_lcnf_type_go(m, ty2.clone()).map(Value::into_obj).map_err(Value::into_obj)
+        to_lcnf_type_go(m, ty2.clone())
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
     });
     // `observing`: the error is a value, the state kept.
     match with_exporting(m, x.into_obj(), 1) {
@@ -653,17 +689,29 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
     use lean_types::lean::meta::basic::{DiagnosticsApi as _, StateApi as _};
     use slean_core::rt::core_m::CoreOps;
     let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
-    let indent = |e: &Expr| lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(e.clone()));
+    let indent = |e: &Expr| {
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(e.clone()))
+    };
     let compose = lean_types::lean::message::MessageData::compose;
     let mut reason = compose(
-        compose(compose(compose(s("locally inferred compilation type"), indent(res)), s("\ndiffers from type")), indent(res2)),
-        s("\nthat would be inferred in other modules. This usually means that a type `def` involved with the mentioned declarations needs to be `@[expose]`d. "),
+        compose(
+            compose(
+                compose(s("locally inferred compilation type"), indent(res)),
+                s("\ndiffers from type"),
+            ),
+            indent(res2),
+        ),
+        s(
+            "\nthat would be inferred in other modules. This usually means that a type `def` involved with the mentioned declarations needs to be `@[expose]`d. ",
+        ),
     );
     let orig_diag = m.get_state().diag().clone();
     // `withOptions (diagnostics.set · true) <| withExporting <| go type`, observed.
     let ty2 = ty.clone();
     let x = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        to_lcnf_type_go(m, ty2.clone()).map(Value::into_obj).map_err(Value::into_obj)
+        to_lcnf_type_go(m, ty2.clone())
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
     });
     let observed = with_options_meta(
         m,
@@ -678,8 +726,14 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
     }
     let env = m.inner().env();
     let new_diag = m.get_state().diag().clone();
-    let orig = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::from_obj(orig_diag.unfold_axiom_counter().clone());
-    let counts = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::from_obj(new_diag.unfold_axiom_counter().clone());
+    let orig =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::from_obj(
+            orig_diag.unfold_axiom_counter().clone(),
+        );
+    let counts =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::from_obj(
+            new_diag.unfold_axiom_counter().clone(),
+        );
     let mut blocked = Vec::new();
     use lean_containers::PersistentHashMapExt;
     // `PersistentHashMap.toList`: `foldl (fun ps k v => (k, v) :: ps) []`.
@@ -691,14 +745,25 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
     for (n, count) in entries {
         let before = orig.find(&n).cloned().unwrap_or_else(|| Nat::small(0));
         let count = count.sub(&before);
-        let kind = lean_calls::lean::original_const_kind::get_original_const_kind_q(env.clone(), n.clone());
-        let is_defn = kind.get().map(|k| k.get() == lean_types::lean::environment::ConstantKind::Defn).unwrap_or(false);
+        let kind = lean_calls::lean::original_const_kind::get_original_const_kind_q(
+            env.clone(),
+            n.clone(),
+        );
+        let is_defn = kind
+            .get()
+            .map(|k| k.get() == lean_types::lean::environment::ConstantKind::Defn)
+            .unwrap_or(false);
         if count > Nat::small(0) && is_defn {
             let nat_msg = |k: Nat| {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
-                lean_calls::lean::message::of_format(Format::text(lean_calls::init::data::repr::repr_fast(k)))
+                lean_calls::lean::message::of_format(Format::text(
+                    lean_calls::init::data::repr::repr_fast(k),
+                ))
             };
-            blocked.push(compose(compose(lean_calls::lean::message::of_const_name(n, false), s(" ↦ ")), nat_msg(count)));
+            blocked.push(compose(
+                compose(lean_calls::lean::message::of_const_name(n, false), s(" ↦ ")),
+                nat_msg(count),
+            ));
         }
     }
     if !blocked.is_empty() {
@@ -707,7 +772,9 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
         let joined = lean_calls::lean::message::join_sep(lean_types::List::from_vec(blocked), sep);
         reason = compose(
             compose(
-                s("locally inferred compilation type differs from type that would be inferred in other modules. Some of the following definitions may need to be `@[expose]`d to fix this mismatch: "),
+                s(
+                    "locally inferred compilation type differs from type that would be inferred in other modules. Some of the following definitions may need to be `@[expose]`d to fix this mismatch: ",
+                ),
                 lean_calls::lean::message::indent_d(joined),
             ),
             s("\n"),
@@ -736,12 +803,17 @@ fn with_options_meta<T>(
     let flags = lean::option_flags_of_options(&options);
     let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if lean::kernel_is_diagnostics_enabled(&m.inner().env()) != diag {
-        m.inner_mut().modify_env(|env| lean::kernel_enable_diag(env, diag));
+        m.inner_mut()
+            .modify_env(|env| lean::kernel_enable_diag(env, diag));
     }
     let (n, default) = lean::max_rec_depth_option();
     let max_rec_depth = slean_core::rt::options::get_nat(&options, &n, default);
     let ctx = m.inner().ctx().clone();
-    let cold = ctx.to_cold().clone().with_options(options).with_max_rec_depth(Nat::small(max_rec_depth));
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_options(options)
+        .with_max_rec_depth(Nat::small(max_rec_depth));
     let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     k(&mut m2)
