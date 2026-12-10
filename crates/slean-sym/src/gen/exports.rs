@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3eb5bcf5f0d2df6e
+//! ports.txt fingerprint: 673be592e600b8be
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5929,6 +5929,38 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Goal_mkSymSimpDischarger(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
         boxed l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___boxed;
         red_arg l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___redArg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_arith_pending;
+    port "Lean.Meta.Sym.Simp.simpArith" = crate::simp::arith::entry_simp_arith value_only {
+        fn l_Lean_Meta_Sym_Simp_simpArith(x0: lean_obj::Obj, x1: bool, x2: bool, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_simpArith___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.simpArith._lam_0" = crate::simp::arith::lams::simp_arith_discharge value_only {
+        fn l_Lean_Meta_Sym_Simp_simpArith___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_simpArith___lam__0___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isRelation" = crate::simp::arith::entry_is_relation {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isRelation(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isRelation___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.cacheNormal" = crate::simp::arith::entry_cache_normal value_only {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_cacheNormal(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_cacheNormal___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_cacheNormal___redArg(x0, x1, x4 borrowed, void) boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_cacheNormal___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.postRelation" = crate::simp::arith::entry_post_relation value_only {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_postRelation(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: bool, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_postRelation___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatAddSucc?" = crate::simp::arith::entry_is_nat_add_succ_q {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isNatAddSucc_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>>;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero" = crate::simp::arith::entry_is_nat_zero {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isNatZero(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isNatZero___boxed;
     }
 }
 
