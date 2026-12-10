@@ -89,7 +89,12 @@ fn ported_modules(text: &str) -> Vec<String> {
             .strip_prefix("src/lake/")
             .or_else(|| path.strip_prefix("src/"))
             .unwrap_or(path);
-        if path.starts_with("Lean/") || path.starts_with("Lake/") || path == "Lean" {
+        if path.starts_with("Lean/")
+            || path.starts_with("Lake/")
+            || path.starts_with("LeanExport/")
+            || path == "Lean"
+            || path == "LeanExport"
+        {
             out.push(path.replace('/', "."));
         }
         rest = &rest[i + 5..];
