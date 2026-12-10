@@ -389,131 +389,196 @@ pub fn kernel_exception_to_message_data(
 
 // ----- Lazy message data (`ofLazy`: rendered with the context of a surrounding `withContext`) -----
 
-/// `Dynamic.mk msg` for a `MessageData`: the type name paired with the object.
-fn dynamic_of_message(msg: MessageData) -> Obj {
+/// The `TypeName MessageData` instance's name, the `Dynamic` tag of a lazy message's rendering.
+fn type_name() -> Obj {
     let tn = lean_calls::lean::message::INST_TYPE_NAME_MESSAGE_DATA.get();
-    Prod::<Name, Obj>::new(Name::cast_ref(tn.as_obj()).clone(), msg.into_obj()).into_obj()
+    Name::cast_ref(tn.as_obj()).clone().into_obj()
 }
-/// The `BaseIO` closure of an `ofLazy`: `ctx? ↦ Dynamic.mk (render ctx?)`, returned directly
-/// (a `BaseIO` function has no `EST.Out`).
-fn lazy_pp(render: impl Fn(Option<&PPContext>) -> MessageData + 'static) -> Obj {
-    Closure::from_fn(2, move |mut args| {
-        let _world = args.pop();
-        let ctx_q = args.pop().expect("ofLazy: the context argument");
-        let msg = render(LOption::<PPContext>::cast_ref(&ctx_q).get());
-        dynamic_of_message(msg)
-    })
-    .into_obj()
+/// `Dynamic.mk msg` for a `MessageData`: the type name paired with the object.
+fn dynamic_of(tn: Obj, msg: MessageData) -> Obj {
+    Prod::<Name, Obj>::new(Name::from_obj(tn), msg.into_obj()).into_obj()
 }
-/// `fun _ => false`.
-fn no_synthetic_sorry() -> Obj {
-    Closure::from_fn(1, |_| Obj::boxed(0)).into_obj()
+
+// A lazy message's closures are those of the compiled code's lambdas (exported from here), over
+// the message's arguments: a message crosses threads (snapshot reports), and only a Lean closure's
+// captures are visible to `lean_mark_mt`.
+lean_obj::import! {
+    /// `ofSyntax`'s `fun _ => false`, shared by the messages without synthetic sorries.
+    pap fn no_sorry_lam_pap() -> Closure = "l_Lean_MessageData_ofSyntax___lam__0___boxed" / 1;
+    /// `ofSyntax`'s rendering, over the type name and the syntax.
+    pap fn syntax_lam_1_pap(tn: Obj, stx: Obj) -> Closure = "l_Lean_MessageData_ofSyntax___lam__1___boxed" / 4;
+    /// `ofExpr`'s `hasSyntheticSorry`, over the expression.
+    pap fn expr_lam_0_pap(e: Obj) -> Closure = "l_Lean_MessageData_ofExpr___lam__0___boxed" / 2;
+    /// `ofExpr`'s rendering, over the type name and the expression.
+    pap fn expr_lam_1_pap(tn: Obj, e: Obj) -> Closure = "l_Lean_MessageData_ofExpr___lam__1___boxed" / 4;
+    /// `ofLevel`'s `fun _ => none` (the level formatter's metavariable names).
+    pap fn level_lam_0_pap() -> Closure = "l_Lean_MessageData_ofLevel___lam__0___boxed" / 1;
+    /// `ofLevel`'s rendering, over the type name, the level and the names.
+    pap fn level_lam_2_pap(tn: Obj, l: Obj, names: Obj) -> Closure = "l_Lean_MessageData_ofLevel___lam__2___boxed" / 5;
+    /// `ofConstName`'s rendering, over the type name, the name and `fullNames`.
+    pap fn const_lam_1_pap(tn: Obj, c: Obj, full_names: Obj) -> Closure = "l_Lean_MessageData_ofConstName___lam__1___boxed" / 5;
+    /// `lazy`'s rendering, over the type name, `onMissingContext` and `f`.
+    pap fn lazy_lam_0_pap(tn: Obj, on_missing: Obj, f: Obj) -> Closure = "l_Lean_MessageData_lazy___lam__0___boxed" / 5;
 }
+
+/// `fun _ => false` (`ofSyntax._closed_0`).
+static NO_SORRY: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| no_sorry_lam_pap().into_obj());
+/// `fun _ => none` (`ofLevel._closed_0`).
+static LEVEL_NAMES: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| level_lam_0_pap().into_obj());
+
 fn of_format_with_infos(f: lean_types::lean::util::pp_ext::FormatWithInfos) -> MessageData {
     MessageData::of_format_with_infos(f)
 }
+/// `{ fmt := .text s, infos := ∅ }`.
+fn text_with_no_infos(s: LString) -> MessageData {
+    use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi};
+    of_format_with_infos(FormatWithInfos::mk(
+        Format::text(s),
+        lean_types::lean_std::data::tree_map::basic::TreeMap::from_obj(
+            lean_containers::tree_map::raw::empty(),
+        ),
+    ))
+}
+
 /// `MessageData.ofSyntax stx`: the syntax without its leading and trailing whitespace, pretty
 /// printed as a term in context.
 pub fn of_syntax(stx: lean_types::init::prelude::Syntax) -> MessageData {
     let missing = lean_types::init::prelude::Syntax::missing();
     let stx = lean_calls::init::meta::defs::copy_head_tail_info_from(stx, &missing);
-    let pp = lazy_pp(move |ctx| {
-        crate::vocab::message::message_of_format(match ctx {
-            None => lean_calls::init::data::format::syntax::format_stx(
-                stx.clone(),
-                LOption::none(),
-                false,
-            ),
-            Some(c) => lean_calls::lean::util::pp_ext::pp_term(
-                c.clone(),
-                lean_types::init::prelude::TSyntax::from_obj(stx.clone().into_obj()),
-            ),
-        })
-    });
-    MessageData::of_lazy(pp, no_synthetic_sorry())
+    MessageData::of_lazy(
+        syntax_lam_1_pap(type_name(), stx.into_obj()).into_obj(),
+        NO_SORRY.get().clone(),
+    )
 }
 /// `MessageData.ofExpr e`.
 pub fn of_expr_port(e: Expr) -> MessageData {
-    let e1 = e.clone();
-    let pp = lazy_pp(move |ctx| match ctx {
-        None => crate::vocab::message::message_of_format(Format::text(
-            lean_calls::lean::expr::dbg_to_string(&e1),
-        )),
-        Some(c) => of_format_with_infos(lean_calls::lean::util::pp_ext::pp_expr_with_infos(
-            c.clone(),
-            e1.clone(),
-        )),
-    });
-    let has_sorry = Closure::from_fn(1, move |mut args| {
-        let mctx = args
-            .pop()
-            .expect("hasSyntheticSorry: the metavariable context");
-        let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(
-            lean_types::lean::metavar_context::MetavarContext::from_obj(mctx),
-            e.clone(),
-        );
-        Obj::boxed(crate::util::sorry::has_synthetic_sorry(r.fst()) as usize)
-    })
-    .into_obj();
-    MessageData::of_lazy(pp, has_sorry)
+    let has_sorry = expr_lam_0_pap(e.clone().into_obj());
+    MessageData::of_lazy(
+        expr_lam_1_pap(type_name(), e.into_obj()).into_obj(),
+        has_sorry.into_obj(),
+    )
 }
 /// `MessageData.ofLevel l`.
 pub fn of_level(l: lean_types::lean::level::Level) -> MessageData {
-    let pp = lazy_pp(move |ctx| {
-        crate::vocab::message::message_of_format(match ctx {
-            None => lean_calls::lean::level::level_format(
-                l.clone(),
-                true,
-                Closure::from_fn(1, |_| Obj::boxed(0)).into_obj(),
-            ),
-            Some(c) => lean_calls::lean::util::pp_ext::pp_level(c.clone(), l.clone()),
-        })
-    });
-    MessageData::of_lazy(pp, no_synthetic_sorry())
+    MessageData::of_lazy(
+        level_lam_2_pap(type_name(), l.into_obj(), LEVEL_NAMES.get().clone()).into_obj(),
+        NO_SORRY.get().clone(),
+    )
 }
 /// `MessageData.ofConstName constName fullNames`: hovers and go-to-definition in context.
 pub fn of_const_name_port(const_name: Name, full_names: bool) -> MessageData {
-    let pp = lazy_pp(move |ctx| match ctx {
-        None => crate::vocab::message::message_of_format(name_text(&const_name)),
-        Some(c) => {
-            let c = if full_names {
-                let opts = crate::data::options::set_bool(
-                    c.opts().clone(),
-                    crate::data::options::name("pp.fullNames"),
-                    true,
-                );
-                PPContext::mk(
-                    c.env().clone(),
-                    c.mctx().clone(),
-                    c.lctx().clone(),
-                    opts,
-                    c.curr_namespace().clone(),
-                    c.open_decls().clone(),
-                )
-            } else {
-                c.clone()
-            };
-            of_format_with_infos(lean_calls::lean::util::pp_ext::pp_const_name_with_infos(
-                c,
-                const_name.clone(),
-            ))
-        }
-    });
-    MessageData::of_lazy(pp, no_synthetic_sorry())
+    MessageData::of_lazy(
+        const_lam_1_pap(
+            type_name(),
+            const_name.into_obj(),
+            Obj::boxed(full_names as usize),
+        )
+        .into_obj(),
+        NO_SORRY.get().clone(),
+    )
 }
 /// `MessageData.lazy f hasSyntheticSorry onMissingContext`.
 pub fn message_lazy(f: Obj, has_synthetic_sorry: Obj, on_missing_context: Obj) -> MessageData {
-    let pp = Closure::from_fn(2, move |mut args| {
-        let world = args.pop().expect("BaseIO: the world");
-        let ctx_q = args.pop().expect("ofLazy: the context argument");
-        let r = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
-            None => Closure::cast_ref(&on_missing_context).apply2(Obj::boxed(0), world),
-            Some(c) => Closure::cast_ref(&f).apply2(c.clone().into_obj(), world),
+    MessageData::of_lazy(
+        lazy_lam_0_pap(type_name(), on_missing_context, f).into_obj(),
+        has_synthetic_sorry,
+    )
+}
+
+/// The exported lambdas of the lazy messages (their `BaseIO` results returned directly).
+pub mod lazy_lambdas {
+    use super::*;
+
+    /// `ofSyntax._lam_0`: `fun _ => false`.
+    pub fn no_sorry_lam(_mctx: &Obj) -> u8 {
+        0
+    }
+
+    /// `ofSyntax._lam_1`: the syntax formatted, or pretty printed as a term in context.
+    pub fn syntax_lam_1(tn: Obj, stx: Obj, ctx_q: Obj) -> Obj {
+        let stx = lean_types::init::prelude::Syntax::from_obj(stx);
+        let fmt = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
+            None => lean_calls::init::data::format::syntax::format_stx(stx, LOption::none(), false),
+            Some(c) => lean_calls::lean::util::pp_ext::pp_term(
+                c.clone(),
+                lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
+            ),
         };
-        dynamic_of_message(MessageData::from_obj(r))
-    })
-    .into_obj();
-    MessageData::of_lazy(pp, has_synthetic_sorry)
+        dynamic_of(tn, crate::vocab::message::message_of_format(fmt))
+    }
+
+    /// `ofExpr._lam_1`: the expression's debug string, or pretty printed with infos in context.
+    pub fn expr_lam_1(tn: Obj, e: Obj, ctx_q: Obj) -> Obj {
+        let e = Expr::from_obj(e);
+        let msg = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
+            None => text_with_no_infos(lean_calls::lean::expr::dbg_to_string(&e)),
+            Some(c) => of_format_with_infos(lean_calls::lean::util::pp_ext::pp_expr_with_infos(
+                c.clone(),
+                e,
+            )),
+        };
+        dynamic_of(tn, msg)
+    }
+
+    /// `ofLevel._lam_0`: `fun _ => none`.
+    pub fn level_lam_0(_m: &Obj) -> Obj {
+        LOption::<Obj>::none().into_obj()
+    }
+
+    /// `ofLevel._lam_2`: the level formatted, or pretty printed in context.
+    pub fn level_lam_2(tn: Obj, l: Obj, names: Obj, ctx_q: Obj) -> Obj {
+        let l = lean_types::lean::level::Level::from_obj(l);
+        let fmt = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
+            None => lean_calls::lean::level::level_format(l, true, names),
+            Some(c) => lean_calls::lean::util::pp_ext::pp_level(c.clone(), l),
+        };
+        dynamic_of(tn, crate::vocab::message::message_of_format(fmt))
+    }
+
+    /// `ofConstName._lam_1`: the name, or pretty printed with infos in context (with
+    /// `pp.fullNames` when `fullNames`).
+    pub fn const_lam_1(tn: Obj, c: Obj, full_names: u8, ctx_q: Obj) -> Obj {
+        let const_name = Name::from_obj(c);
+        let msg = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
+            None => text_with_no_infos(lean_calls::init::data::to_string::name::to_string(
+                const_name, true,
+            )),
+            Some(ctx) => {
+                let ctx = if full_names != 0 {
+                    let opts = crate::data::options::set_bool(
+                        ctx.opts().clone(),
+                        crate::data::options::name("pp.fullNames"),
+                        true,
+                    );
+                    PPContext::mk(
+                        ctx.env().clone(),
+                        ctx.mctx().clone(),
+                        ctx.lctx().clone(),
+                        opts,
+                        ctx.curr_namespace().clone(),
+                        ctx.open_decls().clone(),
+                    )
+                } else {
+                    ctx.clone()
+                };
+                of_format_with_infos(lean_calls::lean::util::pp_ext::pp_const_name_with_infos(
+                    ctx, const_name,
+                ))
+            }
+        };
+        dynamic_of(tn, msg)
+    }
+
+    /// `lazy._lam_0`: `onMissingContext ()` without a context, else `f ctx`.
+    pub fn lazy_lam_0(tn: Obj, on_missing: Obj, f: Obj, ctx_q: Obj) -> Obj {
+        let r = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
+            None => Closure::cast_ref(&on_missing).apply2(Obj::boxed(0), Obj::boxed(0)),
+            Some(c) => Closure::cast_ref(&f).apply2(c.clone().into_obj(), Obj::boxed(0)),
+        };
+        dynamic_of(tn, MessageData::from_obj(r))
+    }
 }
 
 // ----- Messages as strings -----

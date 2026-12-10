@@ -72,12 +72,10 @@ pub mod exports {
         match_decl_name: Name,
         match_eqns: MatchEqns,
     ) -> R<()> {
-        let n = match_decl_name.clone();
-        let me = match_eqns.clone();
-        let f = Closure::from_fn(1, move |mut args: Vec<Obj>| {
-            let s = MatchEqnsExtState::from_obj(args.pop().expect("one argument"));
-            super::register_state(s, &n, &me).into_obj()
-        });
+        // The state update is the compiled code's `_lam_0` over the equations and the name: an
+        // async extension may run it on another thread, where only a Lean closure's captures
+        // are marked shared.
+        let f = register_lam_0_pap(match_eqns.into_obj(), match_decl_name.into_obj());
         let ext = lean_calls::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT
             .get()
             .clone();
@@ -156,4 +154,19 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
         ),
     };
     MatchEqnsExtState::mk(map.into_obj(), eqns.into_obj())
+}
+
+lean_obj::import! {
+    /// `registerMatchEqns`'s state update, over the equations and the matcher's name.
+    pap fn register_lam_0_pap(match_eqns: Obj, match_decl_name: Obj) -> Closure = "l_Lean_Meta_Match_registerMatchEqns___redArg___lam__0" / 3;
+}
+
+/// `registerMatchEqns`'s `_lam_0`: the state with the matcher's equations registered.
+pub fn register_lam_0(match_eqns: Obj, match_decl_name: Obj, s: Obj) -> Obj {
+    register_state(
+        MatchEqnsExtState::from_obj(s),
+        Name::cast_ref(&match_decl_name),
+        MatchEqns::cast_ref(&match_eqns),
+    )
+    .into_obj()
 }
