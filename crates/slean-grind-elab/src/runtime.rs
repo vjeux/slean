@@ -346,3 +346,36 @@ pub fn stx_is_none(stx: &Syntax) -> bool {
         _ => false,
     }
 }
+
+/// `withOptions f x` at `GrindTacticM` (`MonadWithOptions CoreM`, lifted): inside a computation
+/// recording its dependencies the call is reported and the options kept (`reportViolation`);
+/// then `withOptionsUnrestricted`: the options, their flags and `maxRecDepth` replaced, the
+/// kernel's diagnostics switched to match.
+pub fn with_options<R>(
+    t: &mut GrindTacticM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::imports as core_lean;
+    let ctx = core_ctx(t).clone();
+    let opts0 = ctx.to_cold().options().clone();
+    let options = if ctx.is_recording_deps() {
+        lean_calls::lean::core_m::report_violation(opts0)
+    } else {
+        f(opts0)
+    };
+    let flags = core_lean::option_flags_of_options(&options);
+    let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    if core_lean::kernel_is_diagnostics_enabled(&core(t).env()) != diag {
+        core(t).modify_env(|env| core_lean::kernel_enable_diag(env, diag));
+    }
+    let (name, default) = core_lean::max_rec_depth_option();
+    let max_rec_depth = slean_core::rt::options::get_nat(&options, &name, default);
+    let cold = slean_core::rt::core_m::copy_of(ctx.to_cold())
+        .with_options(options)
+        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
+    let cctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    with_core_ctx(t, &cctx, x)
+}
