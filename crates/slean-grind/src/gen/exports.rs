@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b99359160957beeb
+//! ports.txt fingerprint: 716ed9cae8cf1e73
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9021,6 +9021,20 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Arith.CommRing.modify'" = crate::arith::comm_ring::types::entry_modify_prime {
         fn l_Lean_Meta_Grind_Arith_CommRing_modify_x27(x0: lean_obj::Obj, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Arith_CommRing_modify_x27___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_cutsat_commring_pending;
+    port "Int.Internal.Linear.Poly.isNonlinear" = crate::arith::cutsat::util::entry_poly_is_nonlinear {
+        fn l_Int_Internal_Linear_Poly_isNonlinear(x0: &lean_types::init::data::int::linear::Poly, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::GoalM<'_>;
+        boxed l_Int_Internal_Linear_Poly_isNonlinear___boxed;
+        red_arg l_Int_Internal_Linear_Poly_isNonlinear___redArg(x0 borrowed, x1 borrowed, x9 borrowed, void) boxed l_Int_Internal_Linear_Poly_isNonlinear___redArg___boxed;
+    }
+    port "Int.Internal.Linear.Poly.getGeneration" = crate::arith::cutsat::util::entry_poly_get_generation {
+        fn l_Int_Internal_Linear_Poly_getGeneration(x0: lean_types::init::data::int::linear::Poly, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Nat via lean_types::monad::GoalM<'_>;
+        boxed l_Int_Internal_Linear_Poly_getGeneration___boxed;
+        red_arg l_Int_Internal_Linear_Poly_getGeneration___redArg(x0, x1 borrowed, x9 borrowed, void) boxed l_Int_Internal_Linear_Poly_getGeneration___redArg___boxed;
     }
 }
 

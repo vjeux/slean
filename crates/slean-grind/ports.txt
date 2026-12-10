@@ -1457,3 +1457,5 @@ Lean.Meta.Grind.EMatch.M.run' = ematch_round::entry_m_run_prime
 # pending: Lean.Meta.Grind.Arith.Linear.DiseqCnstr.throwUnexpected = arith::linear::search::entry_diseq_throw_unexpected
 # pending: Lean.Meta.Grind.Arith.Linear.EqCnstr.throwUnexpected = arith::linear::search::entry_eq_throw_unexpected
 # pending: Lean.Meta.Grind.throwNonInternalizedExpr = goal_types::entry_throw_non_internalized_expr
+# pending: Int.Internal.Linear.Poly.isNonlinear = arith::cutsat::util::entry_poly_is_nonlinear
+# pending: Int.Internal.Linear.Poly.getGeneration = arith::cutsat::util::entry_poly_get_generation

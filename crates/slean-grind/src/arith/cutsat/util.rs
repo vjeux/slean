@@ -689,3 +689,64 @@ pub fn gcd_coeffs_prime(p: &Poly) -> Nat {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Cutsat/CommRing.lean: the nonlinear-polynomial probes.
+// ---------------------------------------------------------------------------------------------
+
+slean_sym::name! {
+    NL_HMUL = "HMul.hMul",
+    NL_HPOW = "HPow.hPow",
+}
+
+fn is_app_of_name(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
+    let mut f = e;
+    while let lean_types::lean::expr::ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    matches!(f.view(), lean_types::lean::expr::ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `Poly.isNonlinear p` (`Cutsat/CommRing.lean`): whether a variable of `p` denotes a product or a
+/// power.
+pub fn poly_is_nonlinear(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
+    let mut p = p.clone();
+    loop {
+        let PolyView::Add { v, p: rest, .. } = p.view() else {
+            return Ok(false);
+        };
+        let x = get_var(g, v)?;
+        if is_app_of_name(&x, NL_HMUL.get()) || is_app_of_name(&x, NL_HPOW.get()) {
+            return Ok(true);
+        }
+        p = rest.clone();
+    }
+}
+
+/// `Poly.isNonlinear`'s C entry signature.
+pub fn entry_poly_is_nonlinear(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
+    poly_is_nonlinear(g, p)
+}
+
+/// `Poly.getGeneration p` (`Cutsat/CommRing.lean`, with its `go`): the largest generation of `p`'s
+/// variables' terms (`0` without variables).
+pub fn poly_get_generation_go(g: &mut GoalM<'_>, p: &Poly, generation: Nat) -> Res<Nat> {
+    let mut p = p.clone();
+    let mut acc = generation;
+    loop {
+        match p.view() {
+            PolyView::Num { .. } => return Ok(acc),
+            PolyView::Add { v, p: rest, .. } => {
+                let x = get_var(g, v)?;
+                let gx = crate::goal_types::get_generation(g, &x)?;
+                acc = if gx > acc { gx } else { acc };
+                p = rest.clone();
+            }
+        }
+    }
+}
+
+/// `Poly.getGeneration`'s C entry signature.
+pub fn entry_poly_get_generation(g: &mut GoalM<'_>, p: Poly) -> Res<Nat> {
+    poly_get_generation_go(g, &p, Nat::small(0))
+}
