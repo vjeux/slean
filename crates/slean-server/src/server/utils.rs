@@ -346,3 +346,23 @@ pub fn syntax_range_to_lsp_range(text: FileMap, r: SyntaxRange) -> Range {
 
 #[allow(dead_code)]
 fn _unused(_: Nat) {}
+
+// The module's constants and instances, built here (spec 002 FR16).
+
+/// `Lean.Server.instInhabitedDocumentMeta.default` (`deriving Inhabited`).
+pub fn inst_inhabited_document_meta_default() -> lean_types::lean::server::utils::DocumentMeta {
+    use lean_types::lean::server::utils::{DocumentMeta, DocumentMetaApi as _};
+    DocumentMeta::mk(
+        lean_obj::LString::new(""),
+        lean_types::init::prelude::Name::anonymous(),
+        lean_obj::Nat::small(0),
+        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT.get().clone(),
+        lean_types::lean::data::lsp::extra::DependencyBuildMode::from_repr(0),
+    )
+}
+
+/// `Lean.Server.instInhabitedDocumentMeta`.
+pub fn inst_inhabited_document_meta()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::utils::DocumentMeta> {
+    lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(inst_inhabited_document_meta_default()))
+}

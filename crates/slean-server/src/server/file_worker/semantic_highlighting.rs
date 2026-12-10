@@ -581,3 +581,98 @@ fn collect_info_based_semantic_tokens_lam_0(
 
 #[allow(dead_code)]
 fn _unused_sh(_: Name) {}
+
+// The module's constants and instances, built here (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn inst_beq_absolute_lsp_semantic_token_beq_pap() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq___boxed" / 2;
+    pap fn inst_hashable_absolute_lsp_semantic_token_hash_pap() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash___boxed" / 1;
+    pap fn inst_to_json_absolute_lsp_semantic_token_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken_toJson" / 1;
+    pap fn inst_from_json_absolute_lsp_semantic_token_from_json_pap() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken_fromJson" / 1;
+}
+
+fn names(xs: &[&[&str]]) -> LArray<lean_types::init::prelude::Name> {
+    LArray::from_vec(xs.iter().map(|n| support::name(n)).collect())
+}
+
+/// `Lean.Server.FileWorker.noHighlightKinds`.
+pub fn no_highlight_kinds() -> LArray<lean_types::init::prelude::Name> {
+    names(&[
+        &["Lean", "Parser", "Term", "sorry"],
+        &["Lean", "Parser", "Term", "type"],
+        &["Lean", "Parser", "Term", "prop"],
+        &["antiquotName"],
+    ])
+}
+
+/// `Lean.Server.FileWorker.docKinds`.
+pub fn doc_kinds() -> LArray<lean_types::init::prelude::Name> {
+    names(&[
+        &["Lean", "Parser", "Command", "plainDocComment"],
+        &["Lean", "Parser", "Command", "docComment"],
+        &["Lean", "Parser", "Command", "moduleDoc"],
+    ])
+}
+
+/// `Lean.Server.FileWorker.keywordSemanticTokenMap`: `sorry`, `admit`, `stop` and `#exit` as
+/// `leanSorryLike`, inserted in that order.
+pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::basic::TreeMap<
+    lean_obj::LString,
+    lean_types::Boxed<SemanticTokenType>,
+> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    let cmp = |a: &lean_obj::LString, b: &lean_obj::LString| a.as_str().cmp(b.as_str());
+    ["sorry", "admit", "stop", "#exit"].iter().fold(
+        lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
+        |m, k| m.insert(cmp, lean_obj::LString::new(k), lean_types::Boxed::new(SemanticTokenType::LeanSorryLike)),
+    )
+}
+
+/// `Lean.Server.FileWorker.instInhabitedHandleOverlapState.default` (`deriving Inhabited`).
+pub fn inst_inhabited_handle_overlap_state_default() -> HandleOverlapState {
+    use lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapStateApi as _;
+    HandleOverlapState::mk(LArray::new(), lean_types::Option::none(), lean_types::List::nil())
+}
+
+/// `Lean.Server.FileWorker.instInhabitedSemanticTokensState.default`: the empty structure.
+pub fn inst_inhabited_semantic_tokens_state_default() -> SemanticTokensState {
+    SemanticTokensState::from_obj(Obj::boxed(0))
+}
+
+/// `Lean.Server.FileWorker.instInhabitedSemanticTokensState`.
+pub fn inst_inhabited_semantic_tokens_state() -> lean_types::init::prelude::Inhabited<SemanticTokensState> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_semantic_tokens_state_default().into_obj())
+}
+
+/// `Lean.Server.FileWorker.instTypeNameSemanticTokensState` (`deriving TypeName`).
+pub fn inst_type_name_semantic_tokens_state() -> lean_types::init::dynamic::TypeName<SemanticTokensState> {
+    lean_types::init::dynamic::TypeName::from_obj(
+        support::name(&["Lean", "Server", "FileWorker", "SemanticTokensState"]).into_obj(),
+    )
+}
+
+/// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken` (`deriving BEq`).
+pub fn inst_beq_absolute_lsp_semantic_token() -> lean_types::init::prelude::BEq<Tok> {
+    lean_types::init::prelude::BEq::from_obj(inst_beq_absolute_lsp_semantic_token_beq_pap().into_obj())
+}
+
+/// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken` (`deriving Hashable`).
+pub fn inst_hashable_absolute_lsp_semantic_token() -> lean_types::init::prelude::Hashable<Tok> {
+    lean_types::init::prelude::Hashable::from_obj(inst_hashable_absolute_lsp_semantic_token_hash_pap().into_obj())
+}
+
+/// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken` (`deriving ToJson`).
+pub fn inst_to_json_absolute_lsp_semantic_token()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<Tok> {
+    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
+        inst_to_json_absolute_lsp_semantic_token_to_json_pap().into_obj(),
+    )
+}
+
+/// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken` (`deriving FromJson`).
+pub fn inst_from_json_absolute_lsp_semantic_token()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<Tok> {
+    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
+        inst_from_json_absolute_lsp_semantic_token_from_json_pap().into_obj(),
+    )
+}

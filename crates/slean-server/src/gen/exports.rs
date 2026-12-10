@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ac37f674bb04dac4
+//! ports.txt fingerprint: f6d68e255c92542b
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3342,6 +3342,12 @@ lean_obj::export! {
         fn l_Lean_Server_FileWorker_initializeWorker(x0: lean_types::lean::server::utils::DocumentMeta, x1: lean_types::init::system::io::Stream, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::lsp::init_shutdown::InitializeParams, x4: lean_types::lean::data::options::Options, x5: void) -> eio lean_types::Prod<lean_types::lean::server::file_worker::WorkerContext, lean_types::lean::server::file_worker::WorkerState>;
         boxed l_Lean_Server_FileWorker_initializeWorker___boxed;
     }
+    global l_Lean_Server_FileWorker_instInhabitedOutputMessage_default = crate::server::file_worker::inst_inhabited_output_message_default;
+    global l_Lean_Server_FileWorker_instInhabitedOutputMessage = crate::server::file_worker::inst_inhabited_output_message;
+    global l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo_default = crate::server::file_worker::inst_inhabited_partial_handler_info_default;
+    global l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo = crate::server::file_worker::inst_inhabited_partial_handler_info;
+    global l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default = crate::server::file_worker::inst_inhabited_report_snapshots_state_default;
+    global l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics = crate::server::file_worker::inst_type_name_memorized_interactive_diagnostics;
 }
 
 lean_obj::export! {
@@ -3392,6 +3398,21 @@ lean_obj::export! {
         fn l_Lean_Server_FileWorker_handleWaitForDiagnostics(x0: lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
         boxed l_Lean_Server_FileWorker_handleWaitForDiagnostics___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_server_fileworker_semantichighlighting_pending;
+    global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
+    global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
+    global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
+    global l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default = crate::server::file_worker::semantic_highlighting::inst_inhabited_handle_overlap_state_default;
+    global l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default = crate::server::file_worker::semantic_highlighting::inst_inhabited_semantic_tokens_state_default;
+    global l_Lean_Server_FileWorker_instInhabitedSemanticTokensState = crate::server::file_worker::semantic_highlighting::inst_inhabited_semantic_tokens_state;
+    global l_Lean_Server_FileWorker_instTypeNameSemanticTokensState = crate::server::file_worker::semantic_highlighting::inst_type_name_semantic_tokens_state;
+    global l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken = crate::server::file_worker::semantic_highlighting::inst_beq_absolute_lsp_semantic_token;
+    global l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken = crate::server::file_worker::semantic_highlighting::inst_hashable_absolute_lsp_semantic_token;
+    global l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken = crate::server::file_worker::semantic_highlighting::inst_to_json_absolute_lsp_semantic_token;
+    global l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken = crate::server::file_worker::semantic_highlighting::inst_from_json_absolute_lsp_semantic_token;
 }
 
 lean_obj::export! {
@@ -3457,6 +3478,7 @@ lean_obj::export! {
         fn l_Lean_Server_FileWorker_RpcSession_hasExpired(x0: &lean_types::lean::server::file_worker::utils::RpcSession, x1: void) -> eio bool;
         boxed l_Lean_Server_FileWorker_RpcSession_hasExpired___boxed;
     }
+    global l_Lean_Server_FileWorker_RpcSession_keepAliveTimeMs = crate::server::file_worker::utils::rpc_session_keep_alive_time_ms;
 }
 
 lean_obj::export! {
@@ -3853,6 +3875,12 @@ lean_obj::export! {
         fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_evalRpcProcedureUnsafe(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::rpc::request_handling::RpcProcedure>;
         boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_evalRpcProcedureUnsafe___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_server_utils_pending;
+    global l_Lean_Server_instInhabitedDocumentMeta_default = crate::server::utils::inst_inhabited_document_meta_default;
+    global l_Lean_Server_instInhabitedDocumentMeta = crate::server::utils::inst_inhabited_document_meta;
 }
 
 lean_obj::export! {

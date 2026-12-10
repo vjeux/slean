@@ -1,6 +1,6 @@
 //! Port of `Lean.Server.FileWorker.Utils` (`src/Lean/Server/FileWorker/Utils.lean`): editable
 //! documents with their per-version diagnostics, the legacy command snapshot list and RPC
-//! sessions. `RpcSession.keepAliveTimeMs` (a constant) stays compiled.
+//! sessions, and `RpcSession.keepAliveTimeMs` (built here, spec 002 FR16).
 //!
 //! `Std.Mutex.atomically` at `BaseIO` is [`atomically`]: lock, run with the state reference,
 //! unlock.
@@ -349,4 +349,9 @@ pub fn rpc_session_has_expired(s: &RpcSession) -> Result<bool, IoError> {
 #[allow(dead_code)]
 fn _unused(_: List<Obj>) -> Cmds {
     Cmds::from_obj(of_list(List::nil()).into_obj())
+}
+
+/// `Lean.Server.FileWorker.RpcSession.keepAliveTimeMs`: 30 s.
+pub fn rpc_session_keep_alive_time_ms() -> Nat {
+    Nat::small(30000)
 }
