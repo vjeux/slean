@@ -659,7 +659,11 @@ pub fn make_doc_string_verso(
 // `addVersoDocStringCore` and `addVersoModDocStringCore`.
 
 /// `withRef ref x` in `TermElabM`.
-fn term_with_ref<T>(t: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> T) -> T {
+pub(crate) fn term_with_ref<T>(
+    t: &mut TermM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
     let core_ctx = t.inner().inner().ctx().clone();
     let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);

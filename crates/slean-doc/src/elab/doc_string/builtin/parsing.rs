@@ -144,6 +144,69 @@ use lean_types::{Prod, ProdApi};
 
 type R<T> = core::result::Result<T, Exception>;
 
+/// What the parsing functions use of their monad (`DocM` or `TermElabM`, their Rust callers').
+pub trait ParseM {
+    fn pm_env(&self) -> lean_types::lean::environment::LeanEnvironment;
+    fn pm_options(&self) -> lean_types::lean::data::options::Options;
+    fn pm_file_map(&self) -> FileMap;
+    fn pm_file_name(&self) -> LString;
+    fn pm_throw_error<T>(&mut self, msg: MessageData) -> R<T>;
+    fn pm_throw_error_at<T>(&mut self, r: &Syntax, msg: MessageData) -> R<T>;
+    fn pm_log_error(&mut self, msg: MessageData) -> R<()>;
+}
+
+impl ParseM for DocM<'_> {
+    fn pm_env(&self) -> lean_types::lean::environment::LeanEnvironment {
+        ds::get_env(self)
+    }
+    fn pm_options(&self) -> lean_types::lean::data::options::Options {
+        ds::get_options(self)
+    }
+    fn pm_file_map(&self) -> FileMap {
+        ds::get_file_map(self)
+    }
+    fn pm_file_name(&self) -> LString {
+        ds::get_file_name(self)
+    }
+    fn pm_throw_error<T>(&mut self, msg: MessageData) -> R<T> {
+        ds::throw_error(self, msg)
+    }
+    fn pm_throw_error_at<T>(&mut self, r: &Syntax, msg: MessageData) -> R<T> {
+        ds::throw_error_at(self, r, msg)
+    }
+    fn pm_log_error(&mut self, msg: MessageData) -> R<()> {
+        ds::log_error(self, msg)
+    }
+}
+
+impl ParseM for lean_types::monad::TermM<'_> {
+    fn pm_env(&self) -> lean_types::lean::environment::LeanEnvironment {
+        use slean_core::rt::CoreOps as _;
+        self.inner().inner().env()
+    }
+    fn pm_options(&self) -> lean_types::lean::data::options::Options {
+        ds::term_get_options(self)
+    }
+    fn pm_file_map(&self) -> FileMap {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.inner().inner().ctx().to_cold().file_map().clone()
+    }
+    fn pm_file_name(&self) -> LString {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.inner().inner().ctx().to_cold().file_name().clone()
+    }
+    fn pm_throw_error<T>(&mut self, msg: MessageData) -> R<T> {
+        lean_calls::lean::doc_string::add::add_term_throw_error(self, msg)
+            .map(|_| unreachable!("throwError returned"))
+    }
+    fn pm_throw_error_at<T>(&mut self, r: &Syntax, msg: MessageData) -> R<T> {
+        crate::doc_string::add::term_with_ref(self, r, |t| t.pm_throw_error(msg))
+    }
+    fn pm_log_error(&mut self, msg: MessageData) -> R<()> {
+        lean_calls::lean::doc_string::add::add_log_error(self, msg).map(drop)
+    }
+}
+
 fn is_whitespace(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\r' | '\n')
 }
@@ -174,10 +237,10 @@ pub fn only_codes(m: &mut DocM<'_>, xs: &LArray<TSyntax>) -> R<LArray<TSyntax>> 
             Some(InlineViewView::Text { view_ }) => {
                 let text = slean_parser::safe::doc_syntax::entries::get_verso_text(view_.content());
                 if !text.as_str().chars().all(is_whitespace) {
-                    ds::throw_error_at::<()>(m, stx.raw(), msg("Expected code"))?;
+                    m.pm_throw_error_at::<()>(stx.raw(), msg("Expected code"))?;
                 }
             }
-            _ => ds::throw_error_at::<()>(m, stx.raw(), msg("Expected code"))?,
+            _ => m.pm_throw_error_at::<()>(stx.raw(), msg("Expected code"))?,
         }
     }
     Ok(LArray::from_vec(codes))
@@ -212,7 +275,7 @@ pub fn only_code(m: &mut DocM<'_>, xs: &LArray<TSyntax>) -> R<TSyntax> {
         return Ok(codes.get(0).cloned().expect("one code element"));
     }
     let range = argument_range(m, xs);
-    ds::throw_error_at(m, &range, msg("Expected precisely 1 code argument"))
+    m.pm_throw_error_at(&range, msg("Expected precisely 1 code argument"))
 }
 
 /// `Option.get!` (`Init.Data.Option.BasicAux`): the value, or a panic with `default`.
@@ -241,11 +304,11 @@ fn str_lit_range(s: &Syntax) -> (PosRaw, PosRaw) {
 }
 
 /// `p.run ictx { env, options := ← getOptions } (getTokenTable env) s`.
-fn run_parser(m: &DocM<'_>, p: &Obj, ictx: &InputContext, s: ParserState) -> ParserState {
-    let env = ds::get_env(m);
+fn run_parser<M: ParseM>(m: &M, p: &Obj, ictx: &InputContext, s: ParserState) -> ParserState {
+    let env = m.pm_env();
     let pmctx = ParserModuleContext::mk(
         env.clone(),
-        ds::get_options(m),
+        m.pm_options(),
         Name::anonymous(),
         lean_types::List::nil(),
     );
@@ -254,33 +317,33 @@ fn run_parser(m: &DocM<'_>, p: &Obj, ictx: &InputContext, s: ParserState) -> Par
 }
 
 /// The end of `parseFromContents`/`parseContent`: the parse's result, or its error thrown.
-fn finish_parse(m: &mut DocM<'_>, ictx: &InputContext, s: ParserState) -> R<Syntax> {
+fn finish_parse<M: ParseM>(m: &mut M, ictx: &InputContext, s: ParserState) -> R<Syntax> {
     if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
         let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s);
-        ds::throw_error(m, str_msg(e))
+        m.pm_throw_error(str_msg(e))
     } else if lean_calls::lean::parser::types::at_end(ictx, s.pos()) {
         Ok(lean_calls::lean::parser::types::back(s.stx_stack()))
     } else {
         let s = lean_calls::lean::parser::types::mk_error(s, LString::new("end of input"));
         let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s);
-        ds::throw_error(m, str_msg(e))
+        m.pm_throw_error(str_msg(e))
     }
 }
 
 /// The end of `parseContent'`: the parse's result, its error logged (`true`) if it has one.
-fn finish_parse_prime(
-    m: &mut DocM<'_>,
+fn finish_parse_prime<M: ParseM>(
+    m: &mut M,
     ictx: &InputContext,
     s: ParserState,
 ) -> R<Prod<Syntax, lean_types::Boxed<bool>>> {
     let err = if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
         let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s.clone());
-        ds::log_error(m, str_msg(e))?;
+        m.pm_log_error(str_msg(e))?;
         true
     } else if !lean_calls::lean::parser::types::at_end(ictx, s.pos()) {
         let e = lean_calls::lean::parser::types::mk_error(s.clone(), LString::new("end of input"));
         let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), e);
-        ds::log_error(m, str_msg(e))?;
+        m.pm_log_error(str_msg(e))?;
         true
     } else {
         false
@@ -292,11 +355,11 @@ fn finish_parse_prime(
 }
 
 /// `mkInputContext input fileName` with its defaults (line endings normalized, the whole input).
-fn input_context(m: &DocM<'_>, input: &LString) -> InputContext {
+fn input_context<M: ParseM>(m: &M, input: &LString) -> InputContext {
     let end = PosRaw::mk(Nat::from_u64(input.as_str().len() as u64));
     lean_calls::lean::parser::extension::mk_input_context(
         input.clone(),
-        ds::get_file_name(m),
+        m.pm_file_name(),
         true,
         end,
     )
@@ -304,7 +367,7 @@ fn input_context(m: &DocM<'_>, input: &LString) -> InputContext {
 
 /// `parseFromContents p contents`: the literal's decoded value parsed on its own (no source
 /// position, as in a docstring from a macro).
-fn parse_from_contents(m: &mut DocM<'_>, p: &Obj, contents: &LString) -> R<Syntax> {
+fn parse_from_contents<M: ParseM>(m: &mut M, p: &Obj, contents: &LString) -> R<Syntax> {
     let ictx = input_context(m, contents);
     let s = lean_calls::lean::parser::extension::mk_parser_state(contents);
     let s = run_parser(m, p, &ictx, s);
@@ -313,9 +376,9 @@ fn parse_from_contents(m: &mut DocM<'_>, p: &Obj, contents: &LString) -> R<Synta
 
 /// The file's input context up to `endPos` (clamped to the source's end), the parse starting at
 /// `pos`.
-fn file_input(m: &DocM<'_>, end_pos: PosRaw) -> (LString, InputContext) {
+fn file_input<M: ParseM>(m: &M, end_pos: PosRaw) -> (LString, InputContext) {
     use lean_types::lean::data::position::FileMapApi as _;
-    let source = ds::get_file_map(m).source().clone();
+    let source = m.pm_file_map().source().clone();
     let raw_end = Nat::from_u64(source.as_str().len() as u64);
     let end_pos = if *end_pos.byte_idx() <= raw_end {
         end_pos
@@ -324,7 +387,7 @@ fn file_input(m: &DocM<'_>, end_pos: PosRaw) -> (LString, InputContext) {
     };
     let ictx = lean_calls::lean::parser::extension::mk_input_context(
         source.clone(),
-        ds::get_file_name(m),
+        m.pm_file_name(),
         true,
         end_pos,
     );
@@ -333,7 +396,7 @@ fn file_input(m: &DocM<'_>, end_pos: PosRaw) -> (LString, InputContext) {
 
 /// `parseContent p tok contents` at `DocM`: `contents` parsed in place in the file (or on its
 /// own when `tok` has no position), errors thrown.
-pub fn parse_content(m: &mut DocM<'_>, p: &Obj, tok: &Syntax, contents: &LString) -> R<Syntax> {
+pub fn parse_content<M: ParseM>(m: &mut M, p: &Obj, tok: &Syntax, contents: &LString) -> R<Syntax> {
     if lean_calls::init::prelude::syntax_get_pos_q(tok, true)
         .get()
         .is_none()
@@ -350,7 +413,7 @@ pub fn parse_content(m: &mut DocM<'_>, p: &Obj, tok: &Syntax, contents: &LString
 
 /// `parseQuotedStrLit p strLit` at `DocM`: the literal's decoded contents parsed, positions moved
 /// back into the file.
-pub fn parse_quoted_str_lit(m: &mut DocM<'_>, p: &Obj, str_lit: &TSyntax) -> R<Syntax> {
+pub fn parse_quoted_str_lit<M: ParseM>(m: &mut M, p: &Obj, str_lit: &TSyntax) -> R<Syntax> {
     use lean_types::lean::data::position::FileMapApi as _;
     let raw = str_lit.raw();
     if lean_calls::init::prelude::syntax_get_pos_q(raw, true)
@@ -360,7 +423,7 @@ pub fn parse_quoted_str_lit(m: &mut DocM<'_>, p: &Obj, str_lit: &TSyntax) -> R<S
         let s = lean_calls::init::meta::defs::get_string(str_lit);
         return parse_from_contents(m, p, &s);
     }
-    let text = ds::get_file_map(m);
+    let text = m.pm_file_map();
     let src = text.source().clone();
     let (pos, _) = str_lit_range(raw);
     let mut pos = pos.byte_idx().clone();
@@ -373,7 +436,7 @@ pub fn parse_quoted_str_lit(m: &mut DocM<'_>, p: &Obj, str_lit: &TSyntax) -> R<S
     let pos = if slean_rt_std::string::utf8_get(&src, &pos) == '"' as u32 {
         PosRaw::mk(slean_rt_std::string::utf8_next(&src, &pos))
     } else {
-        return ds::throw_error_at(m, raw, msg("Not a quoted string literal"));
+        return m.pm_throw_error_at(raw, msg("Not a quoted string literal"));
     };
     let str = lean_calls::init::meta::defs::get_string(str_lit);
     let ictx = input_context(m, &str);
@@ -382,7 +445,7 @@ pub fn parse_quoted_str_lit(m: &mut DocM<'_>, p: &Obj, str_lit: &TSyntax) -> R<S
     if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
         let s = reposition_state(&text, &pos, &str, s);
         let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s);
-        ds::throw_error(m, str_msg(e))
+        m.pm_throw_error(str_msg(e))
     } else if lean_calls::lean::parser::types::at_end(&ictx, s.pos()) {
         let stx = lean_calls::lean::parser::types::back(s.stx_stack());
         Ok(parse_quoted_str_lit_reposition_syntax(
@@ -391,7 +454,7 @@ pub fn parse_quoted_str_lit(m: &mut DocM<'_>, p: &Obj, str_lit: &TSyntax) -> R<S
     } else {
         let s = lean_calls::lean::parser::types::mk_error(s, LString::new("end of input"));
         let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s);
-        ds::throw_error(m, str_msg(e))
+        m.pm_throw_error(str_msg(e))
     }
 }
 
@@ -427,8 +490,8 @@ fn reposition_state(text: &FileMap, pos: &PosRaw, str: &LString, s: ParserState)
 
 /// `parseContent' p tok contents` at `DocM`: as [`parse_content`], errors logged rather than
 /// thrown (the flag says whether there was one).
-pub fn parse_content_prime(
-    m: &mut DocM<'_>,
+pub fn parse_content_prime<M: ParseM>(
+    m: &mut M,
     p: &Obj,
     tok: &Syntax,
     contents: &LString,

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 994b73a6f283437d
+//! ports.txt fingerprint: eda70ae602ef407f
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1223,5 +1223,35 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_docstring, lean_docstring_add, lean_elab_docstring, lean_elab_docstring_builtin, lean_elab_docstring_builtin_keywords, lean_elab_docstring_builtin_parsing, lean_elab_docstring_builtin_postponed];
+    module lean_elab_docstring_builtin_scopes = "Lean.Elab.DocString.Builtin.Scopes";
+    initializers runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, meta_initialize_Lean_Elab_DocString_Builtin_Scopes, initialize_Lean_Elab_DocString_Builtin_Scopes;
+    imports [
+        Lean_Elab_DocString: runtime_initialize_Lean_Elab_DocString, initialize_Lean_Elab_DocString;
+        Lean_Elab_DocString_Builtin_Parsing: runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, initialize_Lean_Elab_DocString_Builtin_Parsing;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_DocString, runtime_initialize_Lean_Elab_DocString_Builtin_Parsing] meta [];
+    forward [
+        l_Lean_Doc_DocScope_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.DocScope.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocScope_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.DocScope.ctorElim (boxed)
+        l_Lean_Doc_DocScope_ctorElim___redArg(O, O) -> O; // Lean.Doc.DocScope.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_DocScope_import_elim(O, O, O, O) -> O; // Lean.Doc.DocScope.import.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocScope_import_elim___redArg(O, O) -> O; // Lean.Doc.DocScope.import.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_DocScope_local_elim(O, O, O, O) -> O; // Lean.Doc.DocScope.local.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocScope_local_elim___redArg(O, O) -> O; // Lean.Doc.DocScope.local.elim._redArg def (TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_imports "_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.imports"] meta [constant l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_importsM "_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.importsM"];
+    global l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_imports = crate::elab::doc_string::builtin::scopes::imports;
+    global l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_importsM = crate::elab::doc_string::builtin::scopes::imports_m;
+    port "Lean.Doc.instFromDocArgDocScope._private_1" = crate::elab::doc_string::builtin::scopes::from_doc_arg_doc_scope {
+        fn l_Lean_Doc_instFromDocArgDocScope___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::doc_string::builtin::scopes::DocScope via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgDocScope___private__1___boxed;
+    }
+    global l_Lean_Doc_instFromDocArgDocScope = crate::elab::doc_string::builtin::scopes::inst_from_doc_arg_doc_scope;
+}
+
+lean_obj::export! {
+    entry_points [lean_docstring, lean_docstring_add, lean_elab_docstring, lean_elab_docstring_builtin, lean_elab_docstring_builtin_keywords, lean_elab_docstring_builtin_parsing, lean_elab_docstring_builtin_postponed, lean_elab_docstring_builtin_scopes];
 }

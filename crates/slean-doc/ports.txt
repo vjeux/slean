@@ -259,3 +259,7 @@ Lean.Doc.tactic.getArgs = elab::doc_string::builtin::get_args::tactic_get_args
 Lean.Doc.kw.getArgs = elab::doc_string::builtin::get_args::kw_get_args
 Lean.Doc.kw?.getArgs = elab::doc_string::builtin::get_args::kw_q_get_args
 Lean.Doc.kw!.getArgs = elab::doc_string::builtin::get_args::kw_bang_get_args
+_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.imports = elab::doc_string::builtin::scopes::imports
+_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.importsM = elab::doc_string::builtin::scopes::imports_m
+Lean.Doc.instFromDocArgDocScope._private_1 = elab::doc_string::builtin::scopes::from_doc_arg_doc_scope
+Lean.Doc.instFromDocArgDocScope = elab::doc_string::builtin::scopes::inst_from_doc_arg_doc_scope

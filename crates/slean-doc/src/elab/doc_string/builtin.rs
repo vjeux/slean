@@ -2961,6 +2961,7 @@ pub mod get_args;
 pub mod keywords;
 pub mod parsing;
 pub mod postponed;
+pub mod scopes;
 
 /// `throwOrNest msg exns`: the only exception itself, or `msg` with all of them nested.
 pub fn throw_or_nest<T>(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Exception>) -> R<T> {
