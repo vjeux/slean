@@ -2017,3 +2017,76 @@ pub fn enable_realizations_for_const(
         .insert(quick_cmp, c, rc);
     env.with_local_realization_ctx_map(m.into_obj())
 }
+
+// ---- `evalConst`, `evalConstCheck` ----
+
+type StrExcept = lean_types::init::prelude::Except<lean_obj::LString, Obj>;
+
+/// `Environment.evalConst α env opts constName checkMeta`: the constant's value, after checking
+/// (by default) that the imported constants it uses are `meta`.
+pub fn eval_const(
+    env: &LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    const_name: &Name,
+    check_meta: bool,
+) -> StrExcept {
+    use lean_types::init::prelude::{ExceptApi, ExceptView};
+    if check_meta {
+        let r = lean_calls::lean::environment::eval_check_meta(env.clone(), const_name.clone());
+        if let ExceptView::Error { a0 } = r.view() {
+            return StrExcept::error(a0.clone());
+        }
+    }
+    lean_calls::lean::environment::eval_const_core::<Obj>(env, opts, const_name)
+}
+
+fn name_to_string(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_owned()
+}
+
+/// `throwUnexpectedType typeName constName` (private): ``"unexpected type at 'c', `T` expected"``.
+pub fn throw_unexpected_type(type_name: Name, const_name: Name) -> Obj {
+    use lean_types::init::prelude::ExceptApi;
+    let msg = format!(
+        "unexpected type at '{}', `{}` expected",
+        name_to_string(&const_name),
+        name_to_string(&type_name)
+    );
+    StrExcept::error(lean_obj::LString::new(&msg)).into_obj()
+}
+
+/// `Environment.evalConstCheck α env opts typeName constName`: `evalConst`, once the constant's
+/// type is the constant `typeName`.
+pub fn eval_const_check(
+    env: LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    type_name: Name,
+    const_name: Name,
+) -> Obj {
+    use lean_types::init::prelude::ExceptApi;
+    use lean_types::lean::expr::ExprView;
+    let found = find_q(env.clone(), const_name.clone(), false);
+    let Some(info) = found.get() else {
+        let msg = format!("Unknown constant `{}`", name_to_string(&const_name));
+        return StrExcept::error(lean_obj::LString::new(&msg)).into_obj();
+    };
+    let ty = decl::r_type(info);
+    match ty.view() {
+        ExprView::Const { decl_name, .. } if *decl_name == type_name => {
+            eval_const(&env, opts, &const_name, true).into_obj()
+        }
+        _ => throw_unexpected_type(type_name, const_name),
+    }
+}
+
+/// `updateBaseAfterKernelAdd env kenv` (private, `lean_elab_environment_update_base_after_kernel_add`):
+/// `{ env with checked := .pure kenv }`.
+pub fn update_base_after_kernel_add(
+    env: LeanEnvironment,
+    kenv: KernelEnvironment,
+) -> LeanEnvironment {
+    let t = lean_obj::LTask::pure(kenv);
+    env.with_checked(Task::from_obj(t.into_obj()))
+}

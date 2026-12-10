@@ -153,9 +153,31 @@ pub fn kda_finalize_lam(s: &Obj) -> Obj {
 }
 
 /// `init`'s `ofOLeanEntry` (`_lam_1`, given the definition; an `ImportM` action returning its
-/// `EST.Out` cell): the entry's value by `evalConstCheck`, through the original.
-pub fn kda_of_olean_entry_lam(df: Obj, s: &Obj, entry: Obj, ctx: &Obj) -> Obj {
-    orig::kda_of_olean_entry_lam(df, s, entry, ctx)
+/// `EST.Out` cell): the entry with its value, by `evalConstCheck` in the importing environment.
+pub fn kda_of_olean_entry_lam(df: Obj, _s: &Obj, entry: Obj, ctx: &Obj) -> Obj {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::environment::ContextApi;
+    use lean_types::lean::keyed_decls_attribute::{DefApi, OLeanEntry};
+    let df = Def::<Obj>::from_obj(df);
+    let entry = OLeanEntry::from_obj(entry);
+    let ctx = lean_types::lean::environment::Context::cast_ref(ctx);
+    let r = crate::environment::eval_const_check(
+        ctx.env().clone(),
+        ctx.opts(),
+        df.value_type_name().clone(),
+        entry.decl_name().clone(),
+    );
+    let r = lean_types::init::prelude::Except::<lean_obj::LString, Obj>::from_obj(r);
+    match r.view() {
+        ExceptView::Ok { a0 } => {
+            let e = AttributeEntry::<Obj>::mk(entry.clone(), false, a0.clone());
+            lean_obj::closure::est_out(Ok(e.into_obj()))
+        }
+        ExceptView::Error { a0 } => lean_obj::closure::est_out(Err(
+            lean_calls::init::system::io_error::user_error(a0.clone()).into_obj(),
+        )),
+        ExceptView::_Phantom(..) => unreachable!(),
+    }
 }
 
 /// `init`'s `toOLeanEntry` (`_lam_2`): `(·.toOLeanEntry)`.
@@ -184,8 +206,43 @@ pub fn kda_mk_initial_lam(table_ref: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(mk_state_of_table(t).into_obj()))
 }
 
-/// `init`'s attribute `add` (`_lam_5`): through the original (`evalKey`, `evalConstCheck`, the
-/// scoped entry, `onAdded`).
+/// `evalConstCheck γ typeName constName` in `CoreM` (Lean/MonadEnv.lean): a constant with a
+/// compile error aborts the command; otherwise `Environment.evalConstCheck`, its error message
+/// thrown.
+fn core_eval_const_check(
+    m: &mut lean_types::monad::CoreM<'_>,
+    type_name: Name,
+    const_name: Name,
+) -> CoreResult<Obj> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::exception::{Exception, ExceptionApi};
+    let env = m.with_state(|s| s.env().clone());
+    if lean_calls::lean::monad_env::has_compile_error(env.clone(), const_name.clone()) {
+        // `Elab.throwAbortCommand`
+        return Err(Exception::internal(
+            lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+                .get()
+                .clone(),
+            lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
+        ));
+    }
+    let opts = crate::core_m_ops::checked_options(m.ctx());
+    let r = crate::environment::eval_const_check(env, &opts, type_name, const_name);
+    let r = lean_types::init::prelude::Except::<lean_obj::LString, Obj>::from_obj(r);
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => {
+            let msg = lean_calls::lean::message::string_to_message_data(a0.clone());
+            crate::attributes::core_throw_error(m, msg)
+        }
+        ExceptView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `init`'s attribute `add` (`_lam_5`): the declaration checked to be `meta`, its key, its value
+/// by `evalConstCheck` (none for a declaration depending on `sorry`), the scoped entry, then
+/// `onAdded`.
 #[allow(clippy::too_many_arguments)]
 pub fn kda_add_lam(
     m: &mut lean_types::monad::CoreM<'_>,
@@ -200,31 +257,149 @@ pub fn kda_add_lam(
     stx: Obj,
     kind: u8,
 ) -> CoreResult<Obj> {
-    orig::kda_add_lam(
+    use lean_types::lean::core_m::{ContextApi, StateApi};
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::keyed_decls_attribute::OLeanEntry;
+    let decl = Name::from_obj(decl);
+    lean_calls::lean::attributes::ensure_attr_decl_is_meta(
         m,
-        attr_decl_name,
-        eval_key,
-        b0,
-        value_type_name,
-        b1,
-        ext,
-        on_added,
-        decl,
-        stx,
+        Name::from_obj(attr_decl_name),
+        decl.clone(),
         kind,
-    )
+    )?;
+    let key = lean_obj::closure::Closure::cast_ref(&eval_key)
+        .call(m, vec![Obj::boxed(b0 as usize), stx])
+        .map_err(Exception::from_obj)?;
+    let env = m.with_state(|s| s.env().clone());
+    if lean_calls::lean::compiler::ir::compiler_m::get_sorry_dep(env, decl.clone())
+        .get()
+        .is_some()
+    {
+        return Ok(Obj::boxed(0));
+    }
+    let val = core_eval_const_check(m, Name::from_obj(value_type_name), decl.clone())?;
+    let key = Name::from_obj(key);
+    let entry = AttributeEntry::<Obj>::mk(OLeanEntry::mk(key.clone(), decl.clone()), b1 != 0, val);
+    // `ext.add entry kind`: `modifyEnv (ext.addCore · entry kind (← getCurrNamespace))`
+    let ns = {
+        use lean_types::lean::core_m::ColdApi;
+        m.ctx().to_cold().curr_namespace().clone()
+    };
+    let ext = ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
+    let kind = match kind {
+        0 => lean_types::lean::attributes::AttributeKind::Global,
+        1 => lean_types::lean::attributes::AttributeKind::Local,
+        _ => lean_types::lean::attributes::AttributeKind::Scoped,
+    };
+    m.state().update(|s| {
+        use lean_containers::PersistentHashMapExt;
+        use lean_types::lean::core_m::{Cache, CacheApi};
+        let env = scoped::add_core(
+            s.env().clone(),
+            ext.clone(),
+            entry.clone().into_obj(),
+            kind.clone(),
+            ns.clone(),
+        );
+        s.with_env(env).with_cache(Cache::mk(
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        ))
+    });
+    lean_obj::closure::Closure::cast_ref(&on_added)
+        .call(
+            m,
+            vec![Obj::boxed(b0 as usize), decl.into_obj(), key.into_obj()],
+        )
+        .map_err(Exception::from_obj)
 }
 
-/// `init`'s attribute `erase` (`_lam_7`): through the original.
+static M_CANNOT_ERASE_ATTR: LeanLazy<crate::attributes::Md> = LeanLazy::new(|| {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        "Cannot erase attribute `",
+    ))
+});
+static M_COLON_BACKTICK: LeanLazy<crate::attributes::Md> = LeanLazy::new(|| {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("`: `"))
+});
+static M_DOES_NOT_HAVE: LeanLazy<crate::attributes::Md> = LeanLazy::new(|| {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        "` does not have this attribute",
+    ))
+});
+
+/// `ExtensionState.erase s attrName declName`: the declaration erased (an error when it does not
+/// have the attribute).
+pub fn extension_state_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    s: ExtensionState<Obj>,
+    attr_name: Name,
+    decl_name: Name,
+) -> CoreResult<ExtensionState<Obj>> {
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let decl_names = NameSet::cast_ref(s.decl_names()).clone();
+    if !decl_names.contains(&decl_name) {
+        let msg = MessageData::compose(
+            M_CANNOT_ERASE_ATTR.get().clone(),
+            lean_calls::lean::message::of_name(attr_name),
+        );
+        let msg = MessageData::compose(msg, M_COLON_BACKTICK.get().clone());
+        let msg = MessageData::compose(
+            msg,
+            lean_calls::lean::message::of_const_name(decl_name, false),
+        );
+        let msg = MessageData::compose(msg, M_DOES_NOT_HAVE.get().clone());
+        return crate::attributes::core_throw_error(m, msg);
+    }
+    let erased = NameSet::cast_ref(s.erased())
+        .clone()
+        .insert(decl_name.clone());
+    Ok(s.with_erased(erased.into_obj())
+        .with_decl_names(decl_names.erase(&decl_name).into_obj()))
+}
+
+/// `init`'s `fun _ => s` (`_lam_6`, given `s`).
+pub fn kda_const_lam(s: &Obj, _x: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `init`'s attribute `erase` (`_lam_7`): the declaration erased from the extension's state.
 pub fn kda_erase_lam(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: Obj,
     inh: &Obj,
-    b0: u8,
+    gen_recorded: u8,
     name: Obj,
     decl: Obj,
 ) -> CoreResult<Obj> {
-    orig::kda_erase_lam(m, ext, inh, b0, name, decl)
+    use lean_types::lean::core_m::StateApi;
+    let ext_t = ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
+    let env = m.with_state(|s| s.env().clone());
+    let mode = ext_t.ext().to_env_extension().async_mode().clone();
+    let s = scoped::get_state(
+        &Inhabited::mk(inh.clone()),
+        &ext_t,
+        env,
+        &mode,
+        gen_recorded != 0,
+    );
+    let s = extension_state_erase(
+        m,
+        ExtensionState::from_obj(s),
+        Name::from_obj(name),
+        Name::from_obj(decl),
+    )?;
+    let f = kda_const_lam_pap(s.into_obj()).into_obj();
+    m.state().update(|st| {
+        use lean_containers::PersistentHashMapExt;
+        use lean_types::lean::core_m::{Cache, CacheApi};
+        let env = scoped::modify_state(ext_t.clone(), st.env().clone(), f.clone());
+        st.with_env(env).with_cache(Cache::mk(
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        ))
+    });
+    Ok(Obj::boxed(0))
 }
 
 /// `init`'s builtin attribute `add` (`_lam_8`): through the original (`declareBuiltin`).
@@ -284,6 +459,8 @@ lean_obj::import! {
         "l_Lean_KeyedDeclsAttribute_init___redArg___lam__8___boxed" / 12;
     pap fn kda_builtin_erase_lam_pap(builtin_name: Obj) -> lean_obj::closure::Closure =
         "l_Lean_KeyedDeclsAttribute_init___redArg___lam__9___boxed" / 5;
+    pap fn kda_const_lam_pap(s: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__6___boxed" / 2;
     pap fn kda_insert_pap() -> lean_obj::closure::Closure =
         "l_Lean_KeyedDeclsAttribute_ExtensionState_insert___redArg" / 2;
 }
