@@ -18,6 +18,7 @@ use slean_core::rt::views::*;
 type R<T> = MetaResult<T>;
 
 slean_core::static_name! {
+    N_COE_COE = "Coe.coe";
     N_COE_T = "CoeT";
     N_COE_T_COE = "CoeT.coe";
     N_COE_FUN = "CoeFun";
@@ -49,6 +50,77 @@ fn mk_const(n: &Name, us: &[Level]) -> Expr {
 fn expand_coe(m: &mut MetaM<'_>, e: Expr) -> R<(Expr, List<Name>)> {
     let r = lc::meta::coe::expand_coe(m, e)?;
     Ok((r.fst().clone(), r.snd().clone()))
+}
+
+/// `recProjTarget e nm`: through projection functions (`(f a b c).fst.snd` gives `f`).
+fn rec_proj_target(m: &mut MetaM<'_>, e: &Expr, nm: Name) -> R<Name> {
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+    let Some(info) = lc::proj_fns::environment_get_projection_fn_info_q(m.env(), nm.clone())
+        .get()
+        .cloned()
+    else {
+        return Ok(nm);
+    };
+    let n = info
+        .num_params()
+        .to_u64()
+        .map_or(usize::MAX, |n| n as usize);
+    let args = e.get_app_args();
+    let target = args
+        .get(n)
+        .cloned()
+        .unwrap_or_else(|| Expr::sort(Level::zero()));
+    match target.get_app_fn().view() {
+        ExprView::Const { decl_name, .. } => {
+            let d = decl_name.clone();
+            rec_proj_target(m, &target, d)
+        }
+        _ => Ok(nm),
+    }
+}
+
+/// `expandCoe e`, ported: coercion declarations unfolded (at reducible-and-instances
+/// transparency), each one's projection target recorded as an extra module use, and the
+/// instance of every `Coe.coe` unfolded collected (most recent first).
+pub fn expand_coe_ported(m: &mut MetaM<'_>, e: Expr) -> R<(Expr, List<Name>)> {
+    let mut names: Vec<Name> = Vec::new();
+    let r = m.with_transparency(crate::basic::TransparencyMode::Instances, |m| {
+        let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<crate::transform::Step> {
+            if let ExprView::Const { decl_name, .. } = e.get_app_fn().view() {
+                let decl_name = decl_name.clone();
+                if is_coe_decl(m.env(), decl_name.clone()) {
+                    let target = rec_proj_target(m, e, decl_name.clone())?;
+                    lc::meta::wrap_instance::record_extra_mod_use_from_decl_at_wrap_instance(
+                        m, target, false,
+                    )?;
+                    if let Some(e2) = crate::whnf::unfold_definition_q(m, e, false)? {
+                        if decl_name == *N_COE_COE.get() {
+                            if let Some(inst) = e.get_app_args().get(2) {
+                                if let ExprView::Const {
+                                    decl_name: inst_name,
+                                    ..
+                                } = inst.get_app_fn().view()
+                                {
+                                    names.insert(0, inst_name.clone());
+                                }
+                            }
+                        }
+                        return Ok(crate::transform::Step::Visit(lc::expr::head_beta(e2)));
+                    }
+                }
+            }
+            Ok(crate::transform::Step::Continue(None))
+        };
+        crate::transform::transform(
+            m,
+            &e,
+            &mut pre,
+            &mut crate::transform::meta_done,
+            false,
+            false,
+        )
+    })?;
+    Ok((r, List::from_vec(names)))
 }
 
 /// `throwError msg`.
@@ -431,6 +503,11 @@ pub fn is_coe_decl(env: lean_types::lean::environment::LeanEnvironment, decl_nam
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn expand_coe(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Prod<Expr, List<Name>>> {
+        let (r, names) = super::expand_coe_ported(m, e)?;
+        Ok(lean_types::Prod::new(r, names))
+    }
 
     pub fn is_coe_decl(
         env: lean_types::lean::environment::LeanEnvironment,

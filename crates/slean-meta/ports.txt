@@ -942,3 +942,4 @@ Lean.Meta.Closure.mkForall = closure::exports::mk_forall_e
 # pending (batch off until the landing gate): Lean.Meta.canUnfold = get_unfoldable_const::exports::can_unfold
 # pending (batch off until the landing gate): Lean.Meta.mkHInjectiveTheoremNameFor = injective::exports::mk_h_injective_theorem_name_for
 # pending (batch off until the landing gate): Lean.Meta.DiscrTree.mkNoindexAnnotation = discr_tree::basic::exports::mk_noindex_annotation
+# pending (batch off until the landing gate): Lean.Meta.expandCoe = coe::exports::expand_coe

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1e6c001b2519a0ec
+//! ports.txt fingerprint: 0c7fcace1130906a
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6103,6 +6103,14 @@ lean_obj::export! {
     pending lean_meta_basic_pending;
     port "Lean.Meta.SynthInstanceCache.rollBack" = crate::basic_state::exports::synth_instance_cache_roll_back {
         fn l_Lean_Meta_SynthInstanceCache_rollBack(x0: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>, x1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_coe_pending;
+    port "Lean.Meta.expandCoe" = crate::coe::exports::expand_coe {
+        fn l_Lean_Meta_expandCoe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::List<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_expandCoe___boxed;
     }
 }
 
