@@ -441,6 +441,61 @@ pub fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId, config: &Config) -> Me
 pub mod exports {
     use super::*;
 
+    /// `nestedFalseElim mvarId`.
+    pub fn nested_false_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
+        crate::init_ports();
+        super::nested_false_elim(m, &mvar_id)
+    }
+
+    /// `isElimEmptyInductiveCandidate fvarId`.
+    pub fn is_elim_empty_inductive_candidate(
+        m: &mut MetaM<'_>,
+        fvar_id: FVarId,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::is_elim_empty_inductive_candidate(m, &fvar_id)
+    }
+
+    /// `elimEmptyInductive mvarId fvarId fuel`.
+    pub fn elim_empty_inductive(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        fuel: lean_obj::Nat,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::elim_empty_inductive(m, &mvar_id, &fvar_id, fuel.to_small().unwrap_or(usize::MAX))
+    }
+
+    /// `isGenDiseq e`.
+    pub fn is_gen_diseq(e: Expr) -> bool {
+        super::is_gen_diseq(&e)
+    }
+
+    /// `mkGenDiseqMask.go e acc`.
+    pub fn mk_gen_diseq_mask_go(
+        e: &Expr,
+        acc: lean_obj::LArray<lean_types::Boxed<bool>>,
+    ) -> lean_obj::LArray<lean_types::Boxed<bool>> {
+        let mut v: Vec<lean_types::Boxed<bool>> = acc.iter().cloned().collect();
+        v.extend(
+            super::mk_gen_diseq_mask(e)
+                .into_iter()
+                .map(lean_types::Boxed::new),
+        );
+        lean_obj::LArray::from_vec(v)
+    }
+
+    /// `processGenDiseq mvarId localDecl`.
+    pub fn process_gen_diseq(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        local_decl: LocalDecl,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::process_gen_diseq(m, &mvar_id, &local_decl)
+    }
+
     /// `mkGenDiseqMask e`.
     pub fn mk_gen_diseq_mask(e: &Expr) -> lean_obj::LArray<lean_types::Boxed<bool>> {
         crate::init_ports();
