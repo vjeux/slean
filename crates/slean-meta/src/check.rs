@@ -291,8 +291,345 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
     crate::imports::throw_error_meta(m, msg)
 }
 
+slean_core::static_name! {
+    N_PP_ALL = "pp.all";
+    N_PP_EXPLICIT = "pp.explicit";
+    N_PP_SORRY_SOURCE = "pp.sorrySource";
+    N_OF_NAT_OF_NAT_DIFF = "OfNat.ofNat";
+    N_SORRY_AX_DIFF = "sorryAx";
+}
+
+/// `DeclarationLocation`'s derived `DecidableEq` (module, then the range's positions).
+fn decl_location_eq(
+    a: &lean_types::lean::data::declaration_range::DeclarationLocation,
+    b: &lean_types::lean::data::declaration_range::DeclarationLocation,
+) -> bool {
+    use lean_types::lean::data::declaration_range::{
+        DeclarationLocationApi as _, DeclarationRangeApi as _,
+    };
+    use lean_types::lean::data::position::PositionApi as _;
+    let pos_eq = |p: &lean_types::lean::data::position::Position,
+                  q: &lean_types::lean::data::position::Position| {
+        p.line() == q.line() && p.column() == q.column()
+    };
+    let (ra, rb) = (a.range(), b.range());
+    a.module() == b.module()
+        && pos_eq(ra.pos(), rb.pos())
+        && ra.char_utf16() == rb.char_utf16()
+        && pos_eq(ra.end_pos(), rb.end_pos())
+        && ra.end_char_utf16() == rb.end_char_utf16()
+}
+
+/// `addPPExplicitToExposeDiff a b`: `a` and `b` with pretty-printer options exposing where they
+/// differ, unless `pp.all` or `pp.explicit` is set; metavariable assignments and traces made on
+/// the way do not leak (`withoutModifyingState`, the trace state put back).
+pub fn add_pp_explicit_to_expose_diff(
+    m: &mut MetaM<'_>,
+    a: Expr,
+    b: Expr,
+) -> MetaResult<(Expr, Expr)> {
+    use lean_types::lean::core_m::StateApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let opts = m.inner().options().clone();
+    if slean_core::rt::options::get_bool(&opts, N_PP_ALL.get(), false)
+        || slean_core::rt::options::get_bool(&opts, N_PP_EXPLICIT.get(), false)
+    {
+        return Ok((a, b));
+    }
+    let saved = crate::basic_state::save_state(m)?;
+    let r = (|| {
+        let trace_state = m
+            .inner()
+            .with_state(|s: &lean_types::lean::core_m::State| s.trace_state().clone());
+        let a = m.instantiate_mvars(a);
+        let b = m.instantiate_mvars(b);
+        let r = expose_diff_visit(m, a, b)?;
+        m.inner_mut()
+            .state()
+            .update(|s| s.with_trace_state(trace_state));
+        Ok(r)
+    })();
+    crate::basic_state::saved_state_restore(m, &saved)?;
+    r
+}
+
+/// `addPPExplicitToExposeDiff.visit a b`: any non-runtime exception gives `(a, b)` back.
+fn expose_diff_visit(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Expr)> {
+    let (a0, b0) = (a.clone(), b.clone());
+    lean_obj::except::try_catch(m, |m| expose_diff_visit_core(m, a, b), |_, _| Ok((a0, b0)))
+}
+
+fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Expr)> {
+    match (a.view(), b.view()) {
+        (ExprView::Mdata { expr: a1, .. }, _) => {
+            let (a1, b) = expose_diff_visit(m, a1.clone(), b.clone())?;
+            Ok((lc::expr::update_m_data_bang_impl(a.clone(), a1), b))
+        }
+        (_, ExprView::Mdata { expr: b1, .. }) => {
+            let (a, b1) = expose_diff_visit(m, a.clone(), b1.clone())?;
+            Ok((a, lc::expr::update_m_data_bang_impl(b.clone(), b1)))
+        }
+        (ExprView::Const { decl_name: nm, .. }, ExprView::Const { decl_name: nm2, .. }) => {
+            if nm != nm2 {
+                Ok((a.clone(), b.clone()))
+            } else {
+                Ok((
+                    lc::expr::set_pp_universes(a.clone(), true),
+                    lc::expr::set_pp_universes(b.clone(), true),
+                ))
+            }
+        }
+        (
+            ExprView::Proj {
+                idx: i,
+                r#struct: a1,
+                ..
+            },
+            ExprView::Proj {
+                idx: j,
+                r#struct: b1,
+                ..
+            },
+        ) => {
+            if i != j {
+                return Ok((a.clone(), b.clone()));
+            }
+            let (a1, b1) = expose_diff_visit(m, a1.clone(), b1.clone())?;
+            Ok((
+                lc::expr::update_proj_bang_impl(a.clone(), a1),
+                lc::expr::update_proj_bang_impl(b.clone(), b1),
+            ))
+        }
+        (ExprView::App { .. }, ExprView::App { .. }) => expose_diff_app(m, a.clone(), b.clone()),
+        (
+            ExprView::ForallE {
+                binder_name: na,
+                binder_type: ta,
+                body: ba,
+                binder_info: bia,
+            },
+            ExprView::ForallE {
+                binder_name: nb,
+                binder_type: tb,
+                body: bb,
+                binder_info: bib,
+            },
+        ) => {
+            let (na, ta, ba, nb, tb, bb) = (
+                na.clone(),
+                ta.clone(),
+                ba.clone(),
+                nb.clone(),
+                tb.clone(),
+                bb.clone(),
+            );
+            if !m.is_def_eq(ta.clone(), tb.clone())? {
+                let (ta, tb) = expose_diff_visit(m, ta, tb)?;
+                let a = Expr::forall_e(na, ta, ba, bia);
+                let b = Expr::forall_e(nb, tb, bb, bib);
+                return Ok((
+                    lc::expr::set_pp_pi_binder_types(a, true),
+                    lc::expr::set_pp_pi_binder_types(b, true),
+                ));
+            }
+            m.with_local_decl(
+                na.clone(),
+                lean_types::lean::expr::BinderInfo::Default,
+                ta.clone(),
+                |m, arg| {
+                    let (ba2, bb2) = expose_diff_visit(
+                        m,
+                        lc::expr::instantiate1(&ba, &arg),
+                        lc::expr::instantiate1(&bb, &arg),
+                    )?;
+                    let xs = lean_obj::LArray::new().push(arg);
+                    Ok((
+                        Expr::forall_e(na, ta, lc::expr::r_abstract(&ba2, &xs), bia),
+                        Expr::forall_e(nb, tb, lc::expr::r_abstract(&bb2, &xs), bib),
+                    ))
+                },
+            )
+        }
+        (
+            ExprView::Lam {
+                binder_name: na,
+                binder_type: ta,
+                body: ba,
+                binder_info: bia,
+            },
+            ExprView::Lam {
+                binder_name: nb,
+                binder_type: tb,
+                body: bb,
+                binder_info: bib,
+            },
+        ) => {
+            let (na, ta, ba, nb, tb, bb) = (
+                na.clone(),
+                ta.clone(),
+                ba.clone(),
+                nb.clone(),
+                tb.clone(),
+                bb.clone(),
+            );
+            if !m.is_def_eq(ta.clone(), tb.clone())? {
+                let (ta, tb) = expose_diff_visit(m, ta, tb)?;
+                let a = Expr::lam(na, ta, ba, bia);
+                let b = Expr::lam(nb, tb, bb, bib);
+                return Ok((
+                    lc::expr::set_pp_fun_binder_types(a, true),
+                    lc::expr::set_pp_fun_binder_types(b, true),
+                ));
+            }
+            m.with_local_decl(
+                na.clone(),
+                lean_types::lean::expr::BinderInfo::Default,
+                ta.clone(),
+                |m, arg| {
+                    let (ba2, bb2) = expose_diff_visit(
+                        m,
+                        lc::expr::instantiate1(&ba, &arg),
+                        lc::expr::instantiate1(&bb, &arg),
+                    )?;
+                    let xs = lean_obj::LArray::new().push(arg);
+                    Ok((
+                        Expr::lam(na, ta, lc::expr::r_abstract(&ba2, &xs), bia),
+                        Expr::lam(nb, tb, lc::expr::r_abstract(&bb2, &xs), bib),
+                    ))
+                },
+            )
+        }
+        _ => Ok((a.clone(), b.clone())),
+    }
+}
+
+/// `visit`'s application case: the first differing explicit argument (else implicit one) is
+/// visited, after `isDefEq` on every argument (for its assignments); the special cases of
+/// `OfNat.ofNat` types and labeled `sorry`s from different places.
+fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Expr)> {
+    use lean_types::lean::meta::sorry::SorryLabelViewApi as _;
+    let a_args: Vec<Expr> = a.get_app_args().iter().cloned().collect();
+    let b_args: Vec<Expr> = b.get_app_args().iter().cloned().collect();
+    if a_args.len() != b_args.len() {
+        return Ok((a, b));
+    }
+    if lc::expr::get_app_fn_prime(&a).is_mvar() || lc::expr::get_app_fn_prime(&b).is_mvar() {
+        return Ok((a, b));
+    }
+    let a_fn = a.get_app_fn().clone();
+    let b_fn = b.get_app_fn().clone();
+    if !m.is_def_eq(a_fn.clone(), b_fn.clone())? {
+        let (fa, fb) = expose_diff_visit(m, a_fn, b_fn)?;
+        let fa = a_args.iter().fold(fa, |f, x| Expr::app(f, x.clone()));
+        let fb = b_args.iter().fold(fb, |f, x| Expr::app(f, x.clone()));
+        return Ok((fa, fb));
+    }
+    let mut as_ = a_args;
+    let mut bs = b_args;
+    let mut a_fn_type = m.infer_type(a_fn.clone())?;
+    let mut b_fn_type = m.infer_type(b_fn.clone())?;
+    let mut first_explicit_diff: Option<usize> = None;
+    let mut first_implicit_diff: Option<usize> = None;
+    for i in 0..as_.len() {
+        if !a_fn_type.is_forall() {
+            a_fn_type =
+                m.with_transparency(TransparencyMode::All, |m| m.whnf(a_fn_type.clone()))?;
+        }
+        if !b_fn_type.is_forall() {
+            b_fn_type =
+                m.with_transparency(TransparencyMode::All, |m| m.whnf(b_fn_type.clone()))?;
+        }
+        let (abody, abi) = match a_fn_type.view() {
+            ExprView::ForallE {
+                body, binder_info, ..
+            } => (body.clone(), binder_info),
+            _ => return Ok((a, b)),
+        };
+        let (bbody, bbi) = match b_fn_type.view() {
+            ExprView::ForallE {
+                body, binder_info, ..
+            } => (body.clone(), binder_info),
+            _ => return Ok((a, b)),
+        };
+        a_fn_type = lc::expr::instantiate1(&abody, &as_[i]);
+        b_fn_type = lc::expr::instantiate1(&bbody, &bs[i]);
+        if !m.is_def_eq(as_[i].clone(), bs[i].clone())? {
+            let explicit = |bi: lean_types::lean::expr::BinderInfo| {
+                matches!(bi, lean_types::lean::expr::BinderInfo::Default)
+            };
+            if explicit(abi) && explicit(bbi) {
+                first_explicit_diff = first_explicit_diff.or(Some(i));
+            } else {
+                first_implicit_diff = first_implicit_diff.or(Some(i));
+            }
+        }
+    }
+    let fn_q: Option<Name> = match (a_fn.view(), b_fn.view()) {
+        (ExprView::Const { decl_name: ca, .. }, ExprView::Const { decl_name: cb, .. }) => {
+            if ca == cb { Some(ca.clone()) } else { None }
+        }
+        _ => None,
+    };
+    if fn_q.as_ref() == Some(N_OF_NAT_OF_NAT_DIFF.get())
+        && as_.len() >= 3
+        && first_implicit_diff == Some(0)
+    {
+        return Ok((
+            lc::expr::set_pp_numeric_types(a, true),
+            lc::expr::set_pp_numeric_types(b, true),
+        ));
+    }
+    if fn_q.as_ref() == Some(N_SORRY_AX_DIFF.get()) {
+        if let Some(la) = lc::meta::sorry::is_labeled_sorry_q(&a).get().cloned() {
+            if let Some(lb) = lc::meta::sorry::is_labeled_sorry_q(&b).get().cloned() {
+                let (ma, mb) = (la.module_q().get().cloned(), lb.module_q().get().cloned());
+                let same = match (&ma, &mb) {
+                    (None, None) => true,
+                    (Some(x), Some(y)) => decl_location_eq(x, y),
+                    _ => false,
+                };
+                if !same {
+                    let set = |e: Expr| {
+                        lc::expr::set_option(
+                            e,
+                            N_PP_SORRY_SOURCE.get().clone(),
+                            lc::data::kv_map::INST_VALUE_BOOL.get().clone(),
+                            lean_types::Boxed::new(true),
+                        )
+                    };
+                    return Ok((set(a), set(b)));
+                }
+            }
+        }
+    }
+    if let Some(i) = first_explicit_diff.or(first_implicit_diff) {
+        let (ai, bi) = expose_diff_visit(m, as_[i].clone(), bs[i].clone())?;
+        as_[i] = ai;
+        bs[i] = bi;
+    }
+    let a = as_.iter().fold(a_fn, |f, x| Expr::app(f, x.clone()));
+    let b = bs.iter().fold(b_fn, |f, x| Expr::app(f, x.clone()));
+    if first_explicit_diff.is_some() {
+        Ok((a, b))
+    } else {
+        Ok((
+            lc::expr::set_pp_explicit(a, true),
+            lc::expr::set_pp_explicit(b, true),
+        ))
+    }
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn add_pp_explicit_to_expose_diff(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<lean_types::Prod<Expr, Expr>> {
+        let (a, b) = super::add_pp_explicit_to_expose_diff(m, a, b)?;
+        Ok(lean_types::Prod::new(a, b))
+    }
 
     pub fn throw_app_type_mismatch(
         m: &mut MetaM<'_>,
