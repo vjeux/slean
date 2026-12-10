@@ -845,3 +845,270 @@ pub fn text_edit_batch_append(x: LArray<TextEdit>, y: &LArray<TextEdit>) -> LArr
     v.extend(y.iter().cloned());
     LArray::from_vec(v)
 }
+
+// ### The ilean instances (`Decls`, `RefInfo`, `ModuleRefs`): their instance constants are built
+// here whole, the compiler's lambdas they are split into are then unreachable.
+
+mod ilean_json {
+    use super::*;
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{Except, ExceptView};
+    use lean_types::lean::data::json::basic::{Json, JsonNumber, JsonView};
+    use lean_types::lean::data::lsp::internal::{Location, RefIdentView, RefInfo};
+    use std::cmp::Ordering;
+
+    pub(super) type R<T> = Result<T, LString>;
+
+    pub(super) fn except(r: R<Obj>) -> Obj {
+        match r {
+            Ok(v) => Except::<LString, Obj>::ok(v).into_obj(),
+            Err(e) => Except::<LString, Obj>::error(e).into_obj(),
+        }
+    }
+    fn res<T: Value>(e: Except<LString, T>) -> R<T> {
+        match e.view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
+    fn nat_json(n: &Nat) -> Json {
+        Json::num(JsonNumber::mk(lean_obj::Int::of_nat(n), Nat::small(0)))
+    }
+    fn nat_of(j: &Json) -> R<Nat> {
+        res(crate::data::json::get_nat_q(j.clone()))
+    }
+    fn str_of(j: &Json) -> R<LString> {
+        res(crate::data::json::get_str_q(j.clone()))
+    }
+    /// `Array.fromJson?` at `FromJson Json`.
+    fn json_array(j: &Json) -> R<LArray<Json>> {
+        match j.view() {
+            JsonView::Arr { elems } => Ok(elems.clone()),
+            _ => Err(LString::new(&format!(
+                "expected JSON array, got '{}'",
+                show(j)
+            ))),
+        }
+    }
+    /// `j.getObjValAs? α k`: `fromJson? (j.getObjValD k)`.
+    fn field(j: &Json, k: &str) -> Json {
+        crate::data::json::get_obj_val_d(j.clone(), &LString::new(k))
+    }
+    fn str_cmp(a: &Obj, b: &Obj) -> Ordering {
+        LString::cast_ref(a)
+            .as_str()
+            .cmp(LString::cast_ref(b).as_str())
+    }
+    fn entries(kvs: Vec<(LString, Json)>) -> Json {
+        crate::data::json::mk_obj(&lean_types::List::from_vec(
+            kvs.into_iter()
+                .map(|(k, v)| lean_types::Prod::new(k, v))
+                .collect(),
+        ))
+    }
+    /// `node.foldlM (init := ∅) fun m k v => return m.insert (← key k) (← val v)`, in key order.
+    fn fold_obj(
+        j: Json,
+        cmp: &impl Fn(&Obj, &Obj) -> Ordering,
+        key: impl Fn(&LString) -> R<Obj>,
+        val: impl Fn(&Json) -> R<Obj>,
+    ) -> R<Obj> {
+        let node = res(crate::data::json::get_obj_q(j))?;
+        lean_containers::tree_map::raw::foldl(
+            node.as_obj(),
+            Ok(lean_containers::tree_map::raw::empty()),
+            |m, k, v| {
+                let m = m?;
+                let k = key(LString::cast_ref(k))?;
+                let v = val(Json::cast_ref(v))?;
+                Ok(lean_containers::tree_map::raw::insert(cmp, m, k, v))
+            },
+        )
+    }
+    fn to_list(m: &Obj) -> Vec<(Obj, Obj)> {
+        lean_containers::tree_map::raw::foldl(m, Vec::new(), |mut v, k, x| {
+            v.push((k.clone(), x.clone()));
+            v
+        })
+    }
+
+    /// `ToJson Decls`: `Json.mkObj <| m.toList.map fun (declName, info) => (declName, toJson info)`.
+    pub(super) fn decls_to_json(m: &Obj) -> Json {
+        entries(
+            to_list(m)
+                .into_iter()
+                .map(|(k, info)| {
+                    (
+                        LString::from_obj(k),
+                        Json::from_obj(super::to_json_decl_info(info)),
+                    )
+                })
+                .collect(),
+        )
+    }
+    /// `FromJson Decls`.
+    pub(super) fn decls_from_json(j: Json) -> R<Obj> {
+        let dummy = Obj::boxed(0);
+        fold_obj(
+            j,
+            &str_cmp,
+            |k| Ok(k.clone().into_obj()),
+            |v| {
+                res(Except::<LString, Obj>::from_obj(
+                    super::from_json_decl_info(&dummy, v.clone().into_obj()),
+                ))
+            },
+        )
+    }
+
+    /// `ToJson RefInfo`: `definition` and `usages`, each location a list of its four positions and
+    /// its parent declaration when it has one.
+    pub(super) fn ref_info_to_json(i: &RefInfo) -> Json {
+        let location_to_list = |l: &Location| -> Json {
+            let mut v = vec![
+                nat_json(l.start_pos_line()),
+                nat_json(l.start_pos_character()),
+                nat_json(l.end_pos_line()),
+                nat_json(l.end_pos_character()),
+            ];
+            if !l.parent_decl().as_str().is_empty() {
+                v.push(Json::str(l.parent_decl().clone()));
+            }
+            Json::arr(LArray::from_vec(v))
+        };
+        let definition = match i.definition_q().get() {
+            Some(l) => location_to_list(l),
+            None => Json::null(),
+        };
+        let usages = Json::arr(LArray::from_vec(
+            i.usages().iter().map(location_to_list).collect(),
+        ));
+        entries(vec![
+            (LString::new("definition"), definition),
+            (LString::new("usages"), usages),
+        ])
+    }
+    /// `FromJson RefInfo`.
+    pub(super) fn ref_info_from_json(j: &Json) -> R<RefInfo> {
+        let to_location = |a: &LArray<Json>| -> R<Location> {
+            let n = a.len();
+            if n != 4 && n != 5 {
+                return Err(LString::new(&format!(
+                    "Expected list of length 4 or 5, not {n}"
+                )));
+            }
+            let start_pos_line = nat_of(a.get(0).unwrap())?;
+            let start_pos_character = nat_of(a.get(1).unwrap())?;
+            let end_pos_line = nat_of(a.get(2).unwrap())?;
+            let end_pos_character = nat_of(a.get(3).unwrap())?;
+            let parent_decl = if n == 5 {
+                str_of(a.get(4).unwrap())?
+            } else {
+                LString::new("")
+            };
+            Ok(Location::mk(
+                start_pos_line,
+                start_pos_character,
+                end_pos_line,
+                end_pos_character,
+                parent_decl,
+            ))
+        };
+        // `getObjValAs? (Option (Array Json)) "definition"`.
+        let d = field(j, "definition");
+        let definition = match d.view() {
+            JsonView::Null => lean_types::Option::none(),
+            _ => lean_types::Option::some(to_location(&json_array(&d)?)?),
+        };
+        // `getObjValAs? (Array (Array Json)) "usages"`, then `mapM toLocation`.
+        let u = json_array(&field(j, "usages"))?;
+        let mut arrays = Vec::with_capacity(u.len());
+        for x in u.iter() {
+            arrays.push(json_array(x)?);
+        }
+        let mut usages = Vec::with_capacity(arrays.len());
+        for a in &arrays {
+            usages.push(to_location(a)?);
+        }
+        Ok(RefInfo::mk(definition, LArray::from_vec(usages)))
+    }
+
+    /// The derived `Ord RefIdent`: constructor, then the fields in order.
+    fn ref_ident_cmp(a: &Obj, b: &Obj) -> Ordering {
+        let key = |o: &Obj| match RefIdent::cast_ref(o).view() {
+            RefIdentView::Const {
+                module_name,
+                ident_name,
+            } => (0u8, module_name.clone(), ident_name.clone()),
+            RefIdentView::Fvar { module_name, id } => (1u8, module_name.clone(), id.clone()),
+            _ => unreachable!(),
+        };
+        let (ka, ma, na) = key(a);
+        let (kb, mb, nb) = key(b);
+        ka.cmp(&kb)
+            .then_with(|| ma.as_str().cmp(mb.as_str()))
+            .then_with(|| na.as_str().cmp(nb.as_str()))
+    }
+
+    /// `ToJson ModuleRefs`: keyed by each identifier's compressed JSON.
+    pub(super) fn module_refs_to_json(m: &Obj) -> Json {
+        entries(
+            to_list(m)
+                .into_iter()
+                .map(|(ident, info)| {
+                    let k = crate::data::json::compress(super::ref_ident_to_json(
+                        RefIdent::from_obj(ident),
+                    ));
+                    (k, ref_info_to_json(&RefInfo::from_obj(info)))
+                })
+                .collect(),
+        )
+    }
+    /// `FromJson ModuleRefs`: each key parsed back to its identifier.
+    pub(super) fn module_refs_from_json(j: Json) -> R<Obj> {
+        fold_obj(
+            j,
+            &ref_ident_cmp,
+            |k| {
+                let parsed = res(crate::data::json_parse::parse(k.clone()))?;
+                res(super::ref_ident_from_json_q(parsed)).map(Value::into_obj)
+            },
+            |v| ref_info_from_json(v).map(Value::into_obj),
+        )
+    }
+
+    pub(super) fn closure(f: impl Fn(Obj) -> Obj + 'static) -> Obj {
+        Closure::from_fn(1, move |a| f(a[0].clone())).into_obj()
+    }
+}
+
+/// `Lean.Lsp.instToJsonDecls`.
+pub fn inst_to_json_decls() -> lean_obj::Obj {
+    ilean_json::closure(|m| ilean_json::decls_to_json(&m).into_obj())
+}
+/// `Lean.Lsp.instFromJsonDecls`.
+pub fn inst_from_json_decls() -> lean_obj::Obj {
+    ilean_json::closure(|j| ilean_json::except(ilean_json::decls_from_json(Value::from_obj(j))))
+}
+/// `Lean.Lsp.instToJsonRefInfo`.
+pub fn inst_to_json_ref_info() -> lean_obj::Obj {
+    ilean_json::closure(|i| ilean_json::ref_info_to_json(&Value::from_obj(i)).into_obj())
+}
+/// `Lean.Lsp.instFromJsonRefInfo`.
+pub fn inst_from_json_ref_info() -> lean_obj::Obj {
+    ilean_json::closure(|j| {
+        ilean_json::except(ilean_json::ref_info_from_json(&Value::from_obj(j)).map(Value::into_obj))
+    })
+}
+/// `Lean.Lsp.instToJsonModuleRefs`.
+pub fn inst_to_json_module_refs() -> lean_obj::Obj {
+    ilean_json::closure(|m| ilean_json::module_refs_to_json(&m).into_obj())
+}
+/// `Lean.Lsp.instFromJsonModuleRefs`.
+pub fn inst_from_json_module_refs() -> lean_obj::Obj {
+    ilean_json::closure(|j| {
+        ilean_json::except(ilean_json::module_refs_from_json(Value::from_obj(j)))
+    })
+}

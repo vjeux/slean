@@ -1825,6 +1825,12 @@ Lean.JsonRpc.instCoeOutResponseErrorMessageOfToJson._redArg = data::json_rpc::in
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonDocumentChange._lam_0 = data::lsp::to_json_document_change
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonTextDocumentContentChangeEvent._lam_0 = data::lsp::from_json_text_document_content_change_event
 # pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instAppendTextEditBatch._aux_1 = data::lsp::text_edit_batch_append
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonDecls = data::lsp::inst_to_json_decls
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonDecls = data::lsp::inst_from_json_decls
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonRefInfo = data::lsp::inst_to_json_ref_info
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonRefInfo = data::lsp::inst_from_json_ref_info
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instToJsonModuleRefs = data::lsp::inst_to_json_module_refs
+# pending (explicit instances of Lean.Data.Lsp.*): Lean.Lsp.instFromJsonModuleRefs = data::lsp::inst_from_json_module_refs
 
 # Lean.DocString.Types (docstring track)
 Lean.Doc.Inline.cast = doc_string_types::inline_cast
