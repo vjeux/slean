@@ -311,14 +311,6 @@ pub fn lean_sysroot() -> Result<std::path::PathBuf, String> {
         .ok_or_else(|| "gen-check: set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
 }
 
-/// The xtask arguments that rerun `g` for the paths the checked commits touch (spec 016 FR28):
-/// the port exports regenerate only the crates whose `ports.txt` or generated exports changed
-/// (`--crate`), and every crate (`--force`) when the generator or the Lean patches changed, or
-/// when no crate is named (an empty `touched`: `--all`).
-pub fn run_args(root: &Path, g: &Generator, touched: &[&str]) -> Vec<String> {
-    run_args_with(root, g, touched, &[])
-}
-
 /// The handle tables: data the port exports read, a change to which regenerates only the crates
 /// with a port in a changed row's monad (spec 016 FR40).
 pub const TABLES: &[&str] = &[
@@ -326,15 +318,13 @@ pub const TABLES: &[&str] = &[
     "crates/lean-abi-gen/import-handles.txt",
 ];
 
-/// [`run_args`] with the monads whose handle-table rows the commits changed ([`table_monads`]):
-/// with no generator change, the port exports regenerate those monads' crates (`--monads`) besides
-/// the touched ones, not every crate (spec 016 FR40).
-pub fn run_args_with(
-    root: &Path,
-    g: &Generator,
-    touched: &[&str],
-    monads: &[String],
-) -> Vec<String> {
+/// The xtask arguments that rerun `g` for the paths the checked commits touch (spec 016 FR28):
+/// the port exports regenerate only the crates whose `ports.txt` or generated exports changed
+/// (`--crate`), and every crate (`--force`) when the generator or the Lean patches changed, or
+/// when no crate is named (an empty `touched`: `--all`). `monads` are those whose handle-table
+/// rows the commits changed ([`table_monads`]): their crates regenerate too (`--monads`), not every
+/// crate (spec 016 FR40).
+pub fn run_args(root: &Path, g: &Generator, touched: &[&str], monads: &[String]) -> Vec<String> {
     if !g.args.iter().any(|a| a == "--exports") {
         return g.args.clone();
     }
@@ -419,7 +409,7 @@ fn regenerate(
             );
             continue;
         }
-        let args = run_args_with(&root, g, touched, monads);
+        let args = run_args(&root, g, touched, monads);
         let t = std::time::Instant::now();
         eprintln!("gen-check: {} (cargo xtask {})", g.name, args.join(" "));
         let o = Command::new(&cargo)
@@ -523,7 +513,7 @@ mod tests {
             .find(|g| g.name == "port exports")
             .expect("the port exports generator");
         let monads = changed_table_monads(diff);
-        let args = run_args_with(
+        let args = run_args(
             &root,
             g,
             &["crates/lean-abi-gen/import-handles.txt"],
@@ -535,7 +525,7 @@ mod tests {
                 && w[1] == "Lean.Elab.Tactic.TryTacticM,Lean.Meta.Grind.GoalM")
         );
         // The generator's code itself still regenerates every crate.
-        let code = run_args_with(
+        let code = run_args(
             &root,
             g,
             &["crates/lean-abi-gen/src/calls/skeleton.rs"],
@@ -557,7 +547,7 @@ mod tests {
             .iter()
             .find(|g| g.name == "port exports")
             .expect("both sides touch the port exports");
-        let args = run_args(&root, g, &touched);
+        let args = run_args(&root, g, &touched, &[]);
         assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
         assert!(
             args.windows(2)
@@ -584,6 +574,7 @@ mod tests {
                 "crates/slean-meta/src/gen/exports.rs",
                 "crates/slean-meta/src/lib.rs",
             ],
+            &[],
         );
         assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
         let named: Vec<&str> = args
@@ -599,9 +590,10 @@ mod tests {
                 "crates/slean-compiler/ports.txt",
                 "crates/lean-abi-gen/src/calls/sig.rs",
             ],
+            &[],
         );
         assert_eq!(forced, g.args);
-        assert_eq!(run_args(&root, g, &[]), g.args);
+        assert_eq!(run_args(&root, g, &[], &[]), g.args);
         // calls.txt and calls-aux.txt feed lean-calls only: incremental exports, no crate named.
         let calls = run_args(
             &root,
@@ -611,6 +603,7 @@ mod tests {
                 "crates/lean-abi-gen/calls-aux.txt",
                 "crates/lean-calls/src/lean/meta.rs",
             ],
+            &[],
         );
         assert!(
             !calls.iter().any(|a| a == "--force" || a == "--crate"),
