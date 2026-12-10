@@ -19,6 +19,8 @@ struct State {
     main: String,
     main_secs: u64,
     lock: Option<(String, u64)>,
+    /// A reservation of the lock for a rebuilding retry (push::RESERVE_REF): holder, end.
+    reserved: Option<(String, u64)>,
     queued: usize,
     log_tail: String,
 }
@@ -77,10 +79,15 @@ fn read(dir: &Path, auth: &[String]) -> Result<State, String> {
         ],
     )
     .unwrap_or_default();
+    let reserved = crate::push::read_reservation(dir, "origin", auth, unix_now())
+        .ok()
+        .flatten()
+        .map(|(who, until, _)| (who, until));
     Ok(State {
         main,
         main_secs,
         lock,
+        reserved,
         queued,
         log_tail,
     })
@@ -90,13 +97,20 @@ fn read(dir: &Path, auth: &[String]) -> Result<State, String> {
 /// `minutes` while pushes wait.
 fn report(s: &State, since: u64, now: u64, minutes: u64) -> (String, bool) {
     let age = now.saturating_sub(since) / 60;
-    let waiting = s.lock.is_some() || s.queued > 0;
+    let waiting = s.lock.is_some() || s.reserved.is_some() || s.queued > 0;
     let lock = match &s.lock {
         Some((who, until)) => format!(
             "push lock held by {who} (lease ends in {} s)",
             until.saturating_sub(now) as i64
         ),
         None => "push lock free".into(),
+    };
+    let lock = match &s.reserved {
+        Some((who, until)) => format!(
+            "{lock}; reserved by {who} for its rebuilding retry (ends in {} s)",
+            until.saturating_sub(now) as i64
+        ),
+        None => lock,
     };
     let stalled = age >= minutes && waiting;
     (
@@ -198,6 +212,27 @@ mod tests {
         assert!(landed_line(old, new, "elab-decl").is_none());
     }
 
+    /// spec 004 FR13: a reservation of the lock shows in the report and counts as a waiting push.
+    #[test]
+    fn a_reservation_shows_in_the_report() {
+        let s = State {
+            main: "abc".into(),
+            main_secs: 0,
+            lock: None,
+            reserved: Some(("meta-match [1a2b3c4d]".into(), 4000)),
+            queued: 0,
+            log_tail: String::new(),
+        };
+        let (text, stalled) = report(&s, 0, 3600, 20);
+        assert!(stalled);
+        assert!(
+            text.contains(
+                "reserved by meta-match [1a2b3c4d] for its rebuilding retry (ends in 400 s)"
+            ),
+            "{text}"
+        );
+    }
+
     /// main with nothing waiting is not one.
     #[test]
     fn a_stall_needs_both_an_old_main_and_waiting_pushes() {
@@ -205,6 +240,7 @@ mod tests {
             main: "abc".into(),
             main_secs: 0,
             lock,
+            reserved: None,
             queued,
             log_tail: "22:01 push-log: IR waited 2 s held 3 s abc".into(),
         };
