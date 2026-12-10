@@ -3607,3 +3607,31 @@ pub mod exports {
             .map(|()| Obj::boxed(0))
     }
 }
+
+/// `instance : MonadBacktrack SavedState TryTacticM`: `saveState := fun _ => saveState`,
+/// `restoreState s := fun _ => restoreState s` (the tactic state, the reader's context unused).
+pub fn inst_monad_backtrack_saved_state_try_tactic_m()
+-> lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi as _};
+    let save = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TryTacticFamily>(
+        0,
+        |t, _| {
+            t.inner_mut()
+                .save_state()
+                .map(|s| s.into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let restore = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TryTacticFamily>(
+        1,
+        |t, mut args| {
+            let s = TacticSavedState::from_obj(args.pop().expect("one argument"));
+            t.inner_mut()
+                .restore(&s, false)
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    MonadBacktrack::mk(save.into_obj(), restore.into_obj())
+}

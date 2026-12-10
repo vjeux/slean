@@ -261,3 +261,7 @@ Lean.Elab.Tactic.evalSimpAllArithBang = elab::tactic::simp_arith::exports::eval_
 Lean.Elab.Tactic.mkConfigItemViews = elab::tactic::config::exports::mk_config_item_views
 Lean.Elab.Rewrites.evalExact = elab::tactic::rewrites::exports::eval_exact
 # pending (batch off until the landing gate): Lean.Meta.mkAuxLemma = meta::tactic::aux_lemma::exports::mk_aux_lemma
+# pending (batch off until the landing gate): Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase = meta::tactic::cbv::cbv_simproc::inst_to_expr_cbv_simproc_phase
+# pending (batch off until the landing gate): Lean.Meta.Tactic.Cbv.instBEqCbvSimprocEntry = meta::tactic::cbv::cbv_simproc::inst_beq_cbv_simproc_entry
+# pending (batch off until the landing gate): Lean.Meta.Tactic.Cbv.instToFormatCbvSimprocEntry = meta::tactic::cbv::cbv_simproc::inst_to_format_cbv_simproc_entry
+# pending (batch off until the landing gate): Lean.Elab.Tactic.Try.instMonadBacktrackSavedStateTryTacticM = elab::tactic::r#try::inst_monad_backtrack_saved_state_try_tactic_m

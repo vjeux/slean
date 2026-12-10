@@ -2,7 +2,8 @@
 //! procedures (`cbv_simproc`): their phases, the declarations' keys, the builtin registries and
 //! the scoped extension, and the dispatch through a discrimination tree.
 //!
-//! Stay compiled: the derived instances, the hand-written `ToExpr CbvSimprocPhase` instance, the
+//! The hand-written instances (`ToExpr CbvSimprocPhase`, `BEq` and `ToFormat CbvSimprocEntry`) are
+//! Rust constants (spec 002 FR16). Stay compiled: the derived instances (lean-derive), the
 //! extensions and attributes registered by the module's initializers (with their closures),
 //! `getCbvSimprocFromDecl` (`evalConst`, `implemented_by` an unsafe function), and the `ImportM`/
 //! `MetaM.run` attribute handlers `toCbvSimprocEntry`, `addCbvSimprocAttrCore`,
@@ -561,4 +562,68 @@ pub mod exports {
         crate::init_ports();
         super::cbv_simproc_dispatch(d, tree, PersistentHashSet::<Name>::cast_ref(erased), &e)
     }
+}
+
+slean_sym::name! {
+    N_PHASE = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase",
+    N_PHASE_PRE = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre",
+    N_PHASE_EVAL = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval",
+    N_PHASE_POST = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post",
+}
+
+/// The closed terms of `ToExpr CbvSimprocPhase` (spec 002 FR16: built once, shared).
+static PHASE_TYPE: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| Expr::r#const(N_PHASE.get().clone(), lean_types::List::nil()));
+static PHASE_PRE: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| Expr::r#const(N_PHASE_PRE.get().clone(), lean_types::List::nil()));
+static PHASE_EVAL: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| Expr::r#const(N_PHASE_EVAL.get().clone(), lean_types::List::nil()));
+static PHASE_POST: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| Expr::r#const(N_PHASE_POST.get().clone(), lean_types::List::nil()));
+
+/// `instance : ToExpr CbvSimprocPhase`: each phase as its constructor's constant.
+pub fn inst_to_expr_cbv_simproc_phase() -> lean_types::lean::to_expr::ToExpr<Obj> {
+    use lean_types::lean::to_expr::{ToExpr, ToExprApi as _};
+    let to_expr = lean_obj::closure::Closure::from_fn(1, |mut args| {
+        let phase = args.pop().expect("one argument");
+        let e = match phase.unbox() {
+            Some(0) => PHASE_PRE.get(),
+            Some(1) => PHASE_EVAL.get(),
+            _ => PHASE_POST.get(),
+        };
+        e.clone().into_obj()
+    });
+    ToExpr::mk(to_expr.into_obj(), PHASE_TYPE.get().clone())
+}
+
+/// `instance : BEq CbvSimprocEntry where beq e₁ e₂ := e₁.declName == e₂.declName`.
+pub fn inst_beq_cbv_simproc_entry() -> Obj {
+    use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
+        CbvSimprocEntry, CbvSimprocEntryApi as _, CbvSimprocOLeanEntryApi as _,
+    };
+    lean_obj::closure::Closure::from_fn(2, |mut args| {
+        let e2 = CbvSimprocEntry::from_obj(args.pop().expect("two arguments"));
+        let e1 = CbvSimprocEntry::from_obj(args.pop().expect("two arguments"));
+        let eq = lean_containers::name::quick_cmp(
+            e1.to_cbv_simproc_o_lean_entry().decl_name(),
+            e2.to_cbv_simproc_o_lean_entry().decl_name(),
+        ) == std::cmp::Ordering::Equal;
+        Obj::boxed(eq as usize)
+    })
+    .into_obj()
+}
+
+/// `instance : ToFormat CbvSimprocEntry where format e := format e.declName`.
+pub fn inst_to_format_cbv_simproc_entry() -> Obj {
+    use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
+        CbvSimprocEntry, CbvSimprocEntryApi as _, CbvSimprocOLeanEntryApi as _,
+    };
+    lean_obj::closure::Closure::from_fn(1, |mut args| {
+        let e = CbvSimprocEntry::from_obj(args.pop().expect("one argument"));
+        let name = e.to_cbv_simproc_o_lean_entry().decl_name().clone();
+        // `ToFormat Name`'s `format n := n.toString`.
+        let fmt = lean_calls::lean::data::format::INST_TO_FORMAT_NAME_LEAN.get();
+        lean_obj::closure::Closure::cast_ref(fmt.as_obj()).apply1(name.into_obj())
+    })
+    .into_obj()
 }

@@ -603,3 +603,7 @@ impl lean_obj::closure::MonadFamily for ComputedFieldsFamily {
 
 /// `TryTacticM := ReaderT Try.Ctx TacticM` (`Lean/Elab/Tactic/Try.lean`, the tactic-meta track).
 pub type TryTacticM<'a> = ReaderLayer<'a, crate::lean::elab::tactic::r#try::Ctx, TacticM<'a>>;
+pub struct TryTacticFamily;
+impl lean_obj::closure::MonadFamily for TryTacticFamily {
+    type Handle<'a> = TryTacticM<'a>;
+}

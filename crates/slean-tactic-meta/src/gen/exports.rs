@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8b889570958c992f
+//! ports.txt fingerprint: 2e9e8dabd14c54d8
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1705,11 +1705,23 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_tactic_try_pending;
+    global l_Lean_Elab_Tactic_Try_instMonadBacktrackSavedStateTryTacticM = crate::elab::tactic::r#try::inst_monad_backtrack_saved_state_try_tactic_m;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_auxlemma_pending;
     port "Lean.Meta.mkAuxLemma" = crate::meta::tactic::aux_lemma::exports::mk_aux_lemma {
         fn l_Lean_Meta_mkAuxLemma(x0: lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::Option<lean_types::init::prelude::Name>, x4: bool, x5: bool, x6: bool, x7: bool, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkAuxLemma___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_cbv_cbvsimproc_pending;
+    global l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase = crate::meta::tactic::cbv::cbv_simproc::inst_to_expr_cbv_simproc_phase;
+    global l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocEntry = crate::meta::tactic::cbv::cbv_simproc::inst_beq_cbv_simproc_entry;
+    global l_Lean_Meta_Tactic_Cbv_instToFormatCbvSimprocEntry = crate::meta::tactic::cbv::cbv_simproc::inst_to_format_cbv_simproc_entry;
 }
 
 lean_obj::export! {
