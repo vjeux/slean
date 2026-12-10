@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 41fa2d922d835b61
+//! ports.txt fingerprint: 40aa469a1b516436
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5847,6 +5847,88 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_cadical_basic_pending;
+    global l_Lean_Cadical_State_instToString = crate::cadical::basic::state_inst_to_string;
+    global l_Lean_Cadical_Status_instToString = crate::cadical::basic::status_inst_to_string;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_dsimp_dsimproc_pending;
+    port "Lean.Meta.Sym.DSimp.DSimproc.andThen" = crate::d_simp::dsimproc::entry_and_then {
+        fn l_Lean_Meta_Sym_DSimp_DSimproc_andThen(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_DSimproc_andThen___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.DSimproc.orElse" = crate::d_simp::dsimproc::entry_or_else {
+        fn l_Lean_Meta_Sym_DSimp_DSimproc_orElse(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_DSimproc_orElse___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.DSimproc.tryCatch" = crate::d_simp::dsimproc::entry_try_catch {
+        fn l_Lean_Meta_Sym_DSimp_DSimproc_tryCatch(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_DSimproc_tryCatch___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.instAndThenDSimproc._lam_0" = crate::d_simp::dsimproc::entry_inst_and_then_lam_0 {
+        fn l_Lean_Meta_Sym_DSimp_instAndThenDSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_instAndThenDSimproc___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.instOrElseDSimproc._lam_0" = crate::d_simp::dsimproc::entry_inst_or_else_lam_0 {
+        fn l_Lean_Meta_Sym_DSimp_instOrElseDSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_instOrElseDSimproc___lam__0___boxed;
+    }
+    global l_Lean_Meta_Sym_DSimp_instAndThenDSimproc = crate::d_simp::dsimproc::inst_and_then_dsimproc;
+    global l_Lean_Meta_Sym_DSimp_instOrElseDSimproc = crate::d_simp::dsimproc::inst_or_else_dsimproc;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_rewrite_pending;
+    port "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.mkValue" = crate::simp::rewrite::entry_mk_value {
+        fn l___private_Lean_Meta_Sym_Simp_Rewrite_0__Lean_Meta_Sym_Simp_mkValue(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::sym::pattern::Pattern, x2: lean_types::List<lean_types::lean::level::Level>, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Meta_Sym_Simp_Rewrite_0__Lean_Meta_Sym_Simp_mkValue___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.Theorem.rewrite" = crate::simp::rewrite::entry_theorem_rewrite {
+        fn l_Lean_Meta_Sym_Simp_Theorem_rewrite(x0: lean_types::lean::meta::sym::simp::theorems::Theorem, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_Theorem_rewrite___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.Theorem.rewrite.checkPerm" = crate::simp::rewrite::entry_check_perm {
+        fn l___private_Lean_Meta_Sym_Simp_Rewrite_0__Lean_Meta_Sym_Simp_Theorem_rewrite_checkPerm(x0: bool, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Rewrite_0__Lean_Meta_Sym_Simp_Theorem_rewrite_checkPerm___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.rewriteUsing" = crate::simp::rewrite::entry_rewrite_using {
+        fn l___private_Lean_Meta_Sym_Simp_Rewrite_0__Lean_Meta_Sym_Simp_rewriteUsing(x0: &lean_obj::LArray<lean_types::Prod<lean_types::lean::meta::sym::simp::theorems::Theorem, lean_obj::Nat>>, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: bool, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Prod<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::Boxed<bool>> via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Rewrite_0__Lean_Meta_Sym_Simp_rewriteUsing___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.Theorems.rewrite" = crate::simp::rewrite::entry_theorems_rewrite {
+        fn l_Lean_Meta_Sym_Simp_Theorems_rewrite(x0: &lean_types::lean::meta::sym::simp::theorems::Theorems, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_simproc_pending;
+    port "Lean.Meta.Sym.Simp.Simproc.andThen" = crate::simp::simproc::entry_and_then {
+        fn l_Lean_Meta_Sym_Simp_Simproc_andThen(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_Simproc_andThen___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.Simproc.orElse" = crate::simp::simproc::entry_or_else {
+        fn l_Lean_Meta_Sym_Simp_Simproc_orElse(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_Simproc_orElse___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.Simproc.tryCatch" = crate::simp::simproc::entry_try_catch {
+        fn l_Lean_Meta_Sym_Simp_Simproc_tryCatch(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_Simproc_tryCatch___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.instAndThenSimproc._lam_0" = crate::simp::simproc::entry_inst_and_then_lam_0 {
+        fn l_Lean_Meta_Sym_Simp_instAndThenSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_instAndThenSimproc___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.instOrElseSimproc._lam_0" = crate::simp::simproc::entry_inst_or_else_lam_0 {
+        fn l_Lean_Meta_Sym_Simp_instOrElseSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_instOrElseSimproc___lam__0___boxed;
+    }
+    global l_Lean_Meta_Sym_Simp_instAndThenSimproc = crate::simp::simproc::inst_and_then_simproc;
+    global l_Lean_Meta_Sym_Simp_instOrElseSimproc = crate::simp::simproc::inst_or_else_simproc;
 }
 
 lean_obj::export! {

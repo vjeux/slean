@@ -470,3 +470,21 @@ pub fn entry_solver_print_statistics(s: &Solver) -> IoRes<()> {
 pub fn entry_solver_print_resources(s: &Solver) -> IoRes<()> {
     solver_print_resources(s)
 }
+
+// ----- `State.instToString`, `Status.instToString`: `⟨toString⟩`, closures of the exported
+// `toString`s (one-field structures: the closure itself).
+
+lean_obj::import! {
+    pap fn state_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_Cadical_State_toString___boxed" / 1;
+    pap fn status_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_Cadical_Status_toString___boxed" / 1;
+}
+
+/// `State.instToString`.
+pub fn state_inst_to_string() -> lean_obj::Obj {
+    state_to_string_pap().into_obj()
+}
+
+/// `Status.instToString`.
+pub fn status_inst_to_string() -> lean_obj::Obj {
+    status_to_string_pap().into_obj()
+}

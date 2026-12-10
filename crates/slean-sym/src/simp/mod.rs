@@ -14,6 +14,8 @@ pub mod lambda;
 pub mod main;
 pub mod reduce;
 pub mod result;
+pub mod rewrite;
 pub mod simp_m;
+pub mod simproc;
 pub mod telescope;
 pub mod theorems;

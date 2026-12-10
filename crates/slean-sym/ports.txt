@@ -756,3 +756,27 @@ Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
 # Globals (kernel-perf): SymM's extension-state spec and its hand-written Inhabited instance, built in Rust (spec 002 FR16).
 Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
 Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state
+# Batch T (kernel-perf): Sym.Simp.Rewrite.
+# pending: _private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.mkValue = simp::rewrite::entry_mk_value
+# pending: Lean.Meta.Sym.Simp.Theorem.rewrite = simp::rewrite::entry_theorem_rewrite
+# pending: _private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.Theorem.rewrite.checkPerm = simp::rewrite::entry_check_perm
+# pending: _private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.rewriteUsing = simp::rewrite::entry_rewrite_using
+# pending: Lean.Meta.Sym.Simp.Theorems.rewrite = simp::rewrite::entry_theorems_rewrite
+# Batch T (kernel-perf): Sym.Simp.Simproc and Sym.DSimp.DSimproc combinators.
+# pending: Lean.Meta.Sym.Simp.Simproc.andThen = simp::simproc::entry_and_then
+# pending: Lean.Meta.Sym.Simp.Simproc.orElse = simp::simproc::entry_or_else
+# pending: Lean.Meta.Sym.Simp.Simproc.tryCatch = simp::simproc::entry_try_catch
+# pending: Lean.Meta.Sym.Simp.instAndThenSimproc._lam_0 = simp::simproc::entry_inst_and_then_lam_0 (via Lean.Meta.Sym.Simp.SimpM)
+# pending: Lean.Meta.Sym.Simp.instOrElseSimproc._lam_0 = simp::simproc::entry_inst_or_else_lam_0 (via Lean.Meta.Sym.Simp.SimpM)
+# pending: Lean.Meta.Sym.Simp.instAndThenSimproc = simp::simproc::inst_and_then_simproc
+# pending: Lean.Meta.Sym.Simp.instOrElseSimproc = simp::simproc::inst_or_else_simproc
+# pending: Lean.Meta.Sym.DSimp.DSimproc.andThen = d_simp::dsimproc::entry_and_then
+# pending: Lean.Meta.Sym.DSimp.DSimproc.orElse = d_simp::dsimproc::entry_or_else
+# pending: Lean.Meta.Sym.DSimp.DSimproc.tryCatch = d_simp::dsimproc::entry_try_catch
+# pending: Lean.Meta.Sym.DSimp.instAndThenDSimproc._lam_0 = d_simp::dsimproc::entry_inst_and_then_lam_0 (via Lean.Meta.Sym.DSimp.DSimpM)
+# pending: Lean.Meta.Sym.DSimp.instOrElseDSimproc._lam_0 = d_simp::dsimproc::entry_inst_or_else_lam_0 (via Lean.Meta.Sym.DSimp.DSimpM)
+# pending: Lean.Meta.Sym.DSimp.instAndThenDSimproc = d_simp::dsimproc::inst_and_then_dsimproc
+# pending: Lean.Meta.Sym.DSimp.instOrElseDSimproc = d_simp::dsimproc::inst_or_else_dsimproc
+# Batch T (kernel-perf): Cadical.Basic ToString instances.
+# pending: Lean.Cadical.State.instToString = cadical::basic::state_inst_to_string
+# pending: Lean.Cadical.Status.instToString = cadical::basic::status_inst_to_string
