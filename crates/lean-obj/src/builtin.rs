@@ -1,0 +1,196 @@
+//! spec 002 FR19: the registry of what builtin attributes register. A ported function carrying
+//! `#[builtin_term_elab(..)]`, `#[builtin_tactic(..)]` and the like (lean-obj-macros) adds one entry
+//! per registration (the attribute's own, its doc string, its declaration ranges) to the
+//! `slean_builtins` link section; a module's `init!` steps run the entry in place of the
+//! original's matching `_regBuiltin…` init entry, so the registrations keep Lean's order.
+//!
+//! Entries are data only: the linker keeps every one in every binary that links its crate, and an
+//! entry referring to code would pull that code (and the Lean symbols it calls) into binaries
+//! that never initialize a module. The code performing a registration (slean-core's
+//! `rt::builtin::run`) is reached from the `init!` steps alone.
+
+use crate::{Obj, Value as _};
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+/// What an entry registers: the kind of the `_regBuiltin…` init entry it replaces.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[repr(u8)]
+pub enum BuiltinKind {
+    /// The attribute's own registration (`addBuiltin`, `addBuiltinParser`, …).
+    Declare = 0,
+    /// `addBuiltinDocString`.
+    DocString = 1,
+    /// `addBuiltinDeclarationRanges`.
+    DeclRange = 2,
+}
+
+/// The `KeyedDeclsAttribute` table a keyed builtin attribute adds to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum BuiltinTable {
+    /// `Lean.Elab.Term.termElabAttribute` (`@[builtin_term_elab]`).
+    TermElab,
+    /// `Lean.Elab.Tactic.tacticElabAttribute` (`@[builtin_tactic]`).
+    Tactic,
+    /// `Lean.Elab.Command.commandElabAttribute` (`@[builtin_command_elab]`).
+    CommandElab,
+}
+
+/// A position of a declaration range: line, column and UTF-16 column.
+pub type BuiltinPos = (u64, u64, u64);
+
+/// What an entry registers, as data.
+#[derive(Debug)]
+pub enum BuiltinData {
+    /// `addBuiltin table key decl v`, `v` the closure of the declaration: its boxed entry `boxed`
+    /// (a C symbol) of `arity` arguments.
+    Keyed {
+        table: BuiltinTable,
+        key: &'static str,
+        boxed: &'static str,
+        arity: u32,
+    },
+    /// `addBuiltinDocString decl doc`.
+    DocString { doc: &'static str },
+    /// `addBuiltinDeclarationRanges decl { range, selectionRange }` (start and end of each).
+    DeclRange {
+        range: (BuiltinPos, BuiltinPos),
+        selection: (BuiltinPos, BuiltinPos),
+    },
+}
+
+/// A registration of the declaration `decl` of `module` (both Lean names, printed), run when the
+/// module initializes.
+#[derive(Debug)]
+pub struct BuiltinEntry {
+    pub module: &'static str,
+    pub decl: &'static str,
+    pub data: BuiltinData,
+}
+
+impl BuiltinEntry {
+    /// The kind of `_regBuiltin…` init entry the entry replaces.
+    pub fn kind(&self) -> BuiltinKind {
+        match self.data {
+            BuiltinData::Keyed { .. } => BuiltinKind::Declare,
+            BuiltinData::DocString { .. } => BuiltinKind::DocString,
+            BuiltinData::DeclRange { .. } => BuiltinKind::DeclRange,
+        }
+    }
+}
+
+/// `builtin_entry!(NAME = BuiltinEntry { .. })`: adds the entry to the registry (a static in the
+/// `slean_builtins` link section, kept by the linker).
+#[macro_export]
+macro_rules! builtin_entry {
+    ($name:ident = $entry:expr) => {
+        #[used]
+        #[unsafe(link_section = "slean_builtins")]
+        static $name: $crate::builtin::BuiltinEntry = $entry;
+    };
+}
+
+// The section exists even in a binary with no other entry (the linker defines its bounds only
+// then); lookups never match this one's empty module.
+builtin_entry!(
+    SENTINEL = BuiltinEntry {
+        module: "",
+        decl: "",
+        data: BuiltinData::DocString { doc: "" },
+    }
+);
+
+unsafe extern "C" {
+    // The bounds of the section the linker defines (markers, not values).
+    static __start_slean_builtins: u8;
+    static __stop_slean_builtins: u8;
+}
+
+/// Every entry of the binary.
+pub fn entries() -> &'static [BuiltinEntry] {
+    // SAFETY: the linker places the `builtin_entry!` statics, all of type `BuiltinEntry` (one size
+    // and alignment, so no padding between them), contiguously in `slean_builtins` and defines
+    // `__start_`/`__stop_slean_builtins` at its bounds; the sentinel makes the section nonempty.
+    // The entries are immutable statics, alive for the whole process.
+    unsafe {
+        let start = (&raw const __start_slean_builtins).cast::<BuiltinEntry>();
+        let stop = (&raw const __stop_slean_builtins).cast::<BuiltinEntry>();
+        let n = (stop as usize - start as usize) / size_of::<BuiltinEntry>();
+        std::slice::from_raw_parts(start, n)
+    }
+}
+
+/// The entry registering `kind` for the declaration `decl` of `module`, if a ported function
+/// carries it.
+pub fn find(module: &str, decl: &str, kind: BuiltinKind) -> Option<&'static BuiltinEntry> {
+    type Index = HashMap<(&'static str, &'static str, BuiltinKind), usize>;
+    static INDEX: OnceLock<Index> = OnceLock::new();
+    let index = INDEX.get_or_init(|| {
+        entries()
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.module.is_empty())
+            .map(|(i, e)| ((e.module, e.decl, e.kind()), i))
+            .collect()
+    });
+    let &i = index.get(&(module, decl, kind))?;
+    Some(&entries()[i])
+}
+
+/// spec 002 FR19: whether registrations are checked against the originals' (`SLEAN_BUILTIN_CHECK=1`): a
+/// module's `init!` step then runs the original's registration first, and the entry compares the
+/// value it registers with what the original registered.
+pub fn checking() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("SLEAN_BUILTIN_CHECK").is_some())
+}
+
+/// spec 002 FR19: checks that the entry's registered value (`ours`) is the original's (`original`,
+/// `None` when it registered none); a difference is reported and aborts.
+pub fn check(module: &str, decl: &str, what: &str, original: Option<&Obj>, ours: &Obj) {
+    let mut budget = usize::MAX;
+    let same = original.is_some_and(|o| crate::graph::eq(o, ours, &mut budget));
+    if !same {
+        let diff = match original {
+            None => "the original registered none".to_string(),
+            Some(o) if o.is_string() && ours.is_string() => {
+                let (a, b) = (
+                    crate::LString::cast_ref(o).as_str(),
+                    crate::LString::cast_ref(ours).as_str(),
+                );
+                format!("the original's {a:?}, this one {b:?}")
+            }
+            Some(o) => crate::graph::diff_path(o, ours, 32).unwrap_or_default(),
+        };
+        eprintln!(
+            "slean: {module}: the builtin {what} of {decl} differs from the original's: {diff}"
+        );
+        std::process::abort();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    builtin_entry!(
+        TEST_ENTRY = BuiltinEntry {
+            module: "Slean.Test",
+            decl: "Slean.Test.elab",
+            data: BuiltinData::DocString { doc: "a doc" },
+        }
+    );
+
+    /// spec 002 FR19: an entry added with `builtin_entry!` is found by module, declaration and
+    /// kind, and no other kind of the same declaration matches.
+    #[test]
+    fn entries_are_found_by_module_declaration_and_kind() {
+        assert!(entries().len() >= 2);
+        let e = find("Slean.Test", "Slean.Test.elab", BuiltinKind::DocString).expect("found");
+        assert_eq!(e.decl, "Slean.Test.elab");
+        assert!(matches!(e.data, BuiltinData::DocString { doc: "a doc" }));
+        assert!(find("Slean.Test", "Slean.Test.elab", BuiltinKind::Declare).is_none());
+        assert!(find("", "", BuiltinKind::DocString).is_none());
+    }
+}

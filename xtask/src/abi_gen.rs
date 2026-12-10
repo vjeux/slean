@@ -594,6 +594,37 @@ fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
 /// the module swaps whole. The required symbols come from the compiled objects (`--obj`, default
 /// `target/slean/obj`, from `cargo xtask slean`) and Lean's build (`--lean-build`, the directory
 /// with `lib/temp/libleanshell.a`).
+/// spec 002 FR19: the builtin registration an init entry `<…>._regBuiltin.<decl><suffix>` performs:
+/// the attribute's own (`<decl>_N`), its doc string (`<decl>.docString_N`) or its declaration
+/// ranges (`<decl>.declRange_N`), as the declaration's name and the registry kind; `None` for any
+/// other entry (formatters, parenthesizers, hygienic `declare` entries).
+fn builtin_registration(init: &str) -> Option<(String, &'static str)> {
+    let (_, rest) = init.split_once("._regBuiltin.")?;
+    if rest.contains("._@.") || rest.contains('«') {
+        return None;
+    }
+    let numbered = |s: &str| {
+        s.rsplit_once('_')
+            .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            .map(|(pre, _)| pre.to_string())
+    };
+    if let Some((decl, last)) = rest.rsplit_once('.') {
+        if let Some(kind) = numbered(last) {
+            match kind.as_str() {
+                "docString" => return Some((decl.to_string(), "DocString")),
+                "declRange" => return Some((decl.to_string(), "DeclRange")),
+                _ => {}
+            }
+        }
+    }
+    let decl = numbered(rest)?;
+    let last = decl.rsplit('.').next().unwrap_or_default();
+    if last.ends_with("formatter") || last.ends_with("parenthesizer") || last == "declare" {
+        return None;
+    }
+    Some((decl, "Declare"))
+}
+
 /// A computed constant whose IR body boxes an integer literal (`let x : T := n; let y := box x;
 /// ret y`, the boxing pass's `_boxed_const_` constants): its Rust type and the literal, which
 /// `init!` boxes natively instead of interpreting the body (spec 016 FR22).
@@ -1117,7 +1148,14 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                                                 None => format!("init {} -> {g}", c(f)),
                                             }
                                         }
-                                        None => format!("init {}", c(&e.decl)),
+                                        None => match builtin_registration(&e.decl.to_string()) {
+                                            // spec 002 FR19: a builtin attribute's registration, run
+                                            // from the registry when a port carries its attribute.
+                                            Some((decl, kind)) => {
+                                                format!("builtin {} \"{decl}\" {kind}", c(&e.decl))
+                                            }
+                                            None => format!("init {}", c(&e.decl)),
+                                        },
                                     }
                                 }
                                 Step::Constant { name, .. } => {
@@ -2285,6 +2323,37 @@ mod tests {
                 "match_alt_view"
             ]
         );
+    }
+
+    /// spec 002 FR19: the builtin registrations init entries perform, by their names: the
+    /// attribute's own, the doc string and the declaration ranges; formatters, parenthesizers and
+    /// hygienic `declare` entries are not registry entries.
+    #[test]
+    fn builtin_registrations_are_read_from_init_entry_names() {
+        use super::builtin_registration;
+        let p =
+            "_private.Lean.Elab.Tactic.AsAuxLemma.0.Lean.Elab.Tactic.elabAsAuxLemma._regBuiltin.";
+        assert_eq!(
+            builtin_registration(&format!("{p}Lean.Elab.Tactic.elabAsAuxLemma_1")),
+            Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "Declare"))
+        );
+        assert_eq!(
+            builtin_registration(&format!("{p}Lean.Elab.Tactic.elabAsAuxLemma.docString_2")),
+            Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "DocString"))
+        );
+        assert_eq!(
+            builtin_registration(&format!("{p}Lean.Elab.Tactic.elabAsAuxLemma.declRange_3")),
+            Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "DeclRange"))
+        );
+        assert_eq!(
+            builtin_registration(&format!("{p}Lean.Parser.Term.app.formatter_9")),
+            None
+        );
+        assert_eq!(
+            builtin_registration(&format!("{p}X.declare_1._@.M._hyg.354")),
+            None
+        );
+        assert_eq!(builtin_registration("Lean.initFn._@.M._hyg.2"), None);
     }
 
     /// spec 016 FR28: exports that record their `ports.txt`'s fingerprint are up to date; any edit
