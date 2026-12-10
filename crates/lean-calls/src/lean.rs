@@ -25,6 +25,7 @@ pub mod identifier_suggestion;
 pub mod importing_flag;
 pub mod internal_exception_id;
 pub mod keyed_decls_attribute;
+pub mod label_attribute;
 pub mod language;
 pub mod level;
 pub mod library_suggestions;

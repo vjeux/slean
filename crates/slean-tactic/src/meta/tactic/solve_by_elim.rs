@@ -2,7 +2,8 @@
 //! configuration combinators, `applyTactics`/`applyFirst`, and the search (`solveByElim`,
 //! `MVarId.applyRules`) on top of `backtrack`.
 //!
-//! Not ported (the compiled originals run): `mkAssumptionSet`.
+//! `mkAssumptionSet` is the tactic-meta track's (the module moved from tactics): its thunks are Rust
+//! `TermElabM` closures.
 
 use crate::calls;
 use crate::meta::tactic::util::throw_error;
@@ -573,8 +574,168 @@ pub fn apply_rules(
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+// ---------------------------------------------------------------------------------------------
+// `mkAssumptionSet` (tactic-meta track, from tactics).
+
+/// `elab' t`: `Term.elabTerm t none` as a `TermElabM Expr` thunk.
+fn elab_thunk(t: lean_types::init::prelude::Syntax) -> Obj {
+    Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        lean_calls::lean::elab::term::term_elab_m::elab_term(
+            m,
+            t.clone(),
+            lean_types::Option::none(),
+            true,
+            true,
+        )
+        .map(|e| e.into_obj())
+        .map_err(|ex| ex.into_obj())
+    })
+    .into_obj()
+}
+
+/// `liftM (mkConstWithFreshMVarLevels n)` as a `TermElabM Expr` thunk.
+fn const_thunk(n: Name) -> Obj {
+    Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m.inner_mut(), n.clone())
+            .map(|e| e.into_obj())
+            .map_err(|ex| ex.into_obj())
+    })
+    .into_obj()
+}
+
+/// `getLocalHyps`: the free variables of the local context's declarations that are not
+/// implementation details, in order.
+fn local_hyps(m: &MetaM<'_>) -> Vec<Expr> {
+    use slean_meta::basic::LocalDeclExt as _;
+    calls::lctx_decls(m.lctx())
+        .iter()
+        .filter(|d| !d.is_implementation_detail())
+        .map(|d| Expr::fvar(d.fvar_id().clone()))
+        .collect()
+}
+
+/// `mkAssumptionSet noDefaults star add remove use`: the lemmas `solve_by_elim` may apply (the
+/// terms `add`, the declarations labelled by the attributes `use`, and unless `only`, `rfl`,
+/// `trivial`, `congrFun` and `congrArg`) as elaboration thunks, and the local hypotheses it may
+/// use (none with `only` without `*`; else all but `remove`, closed under `symm` with
+/// `cfg.symm`).
+pub fn mk_assumption_set(
+    m: &mut MetaM<'_>,
+    no_defaults: bool,
+    star: bool,
+    add: List<lean_types::init::prelude::Syntax>,
+    remove: List<lean_types::init::prelude::Syntax>,
+    use_: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
+) -> MetaResult<lean_types::Prod<List<Obj>, Obj>> {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi as _, Syntax, SyntaxApi as _};
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    if star && !no_defaults {
+        return throw_error(
+            m,
+            slean_core::rt::message::of_str("It doesn't make sense to use `*` without `only`."),
+        );
+    }
+    // `['(rfl), '(trivial), '(congrFun), '(congrArg)]`: hygienic identifiers at the current ref.
+    let core_ctx = m.inner().ctx().clone();
+    let info = lean_calls::init::prelude::from_ref(&m.inner().ref_(), false);
+    let (quot_ctx, scope) = (
+        core_ctx.to_cold().quot_context().clone(),
+        core_ctx.to_cold().curr_macro_scope().clone(),
+    );
+    let defaults: Vec<Obj> = ["rfl", "trivial", "congrFun", "congrArg"]
+        .iter()
+        .map(|s| {
+            let n = names::simple(s);
+            let val = lean_calls::init::prelude::lean_add_macro_scope(
+                quot_ctx.clone(),
+                n.clone(),
+                scope.clone(),
+            );
+            let pre = List::cons(Preresolved::decl(n, List::nil()), List::nil());
+            let id = Syntax::ident(
+                info.clone(),
+                lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(s)),
+                val,
+                pre,
+            );
+            elab_thunk(id)
+        })
+        .collect();
+    let mut labelled = Vec::new();
+    for id in use_.iter() {
+        let attr = lean_calls::init::prelude::get_id(id);
+        for n in lean_calls::lean::label_attribute::labelled(m.inner_mut(), attr)?.iter() {
+            labelled.push(const_thunk(n.clone()));
+        }
+    }
+    let mut lemmas: Vec<Obj> = add.iter().map(|t| elab_thunk(t.clone())).collect();
+    lemmas.extend(labelled);
+    if !no_defaults {
+        lemmas.extend(defaults);
+    }
+    if remove.iter().next().is_some() && no_defaults && !star {
+        return throw_error(
+            m,
+            slean_core::rt::message::of_str(
+                "It doesn't make sense to remove local hypotheses when using `only` without `*`.",
+            ),
+        );
+    }
+    let locals = Closure::from_monadic_fn::<TermFamily>(1, move |m, mut args| {
+        let cfg = SolveByElimConfig::from_obj(args.pop().expect("one argument"));
+        (|| -> MetaResult<List<Expr>> {
+            if no_defaults && !star {
+                return Ok(List::nil());
+            }
+            let hyps = local_hyps(m.inner());
+            let mut removed = Vec::new();
+            for t in remove.iter() {
+                removed.push(lean_calls::lean::elab::term::term_elab_m::elab_term(
+                    m,
+                    t.clone(),
+                    lean_types::Option::none(),
+                    true,
+                    true,
+                )?);
+            }
+            // `List.removeAll` (`BEq Expr`: `Expr.eqv`).
+            let kept: Vec<Expr> = hyps
+                .into_iter()
+                .filter(|h| !removed.iter().any(|r| lean_calls::lean::expr::eqv(h, r)))
+                .collect();
+            saturate_symm(
+                m.inner_mut(),
+                cfg.to_apply_rules_config().symm(),
+                List::from_vec(kept),
+            )
+        })()
+        .map(|l| l.into_obj())
+        .map_err(|ex| ex.into_obj())
+    })
+    .into_obj();
+    Ok(lean_types::Prod::new(List::from_vec(lemmas), locals))
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn mk_assumption_set(
+        m: &mut MetaM<'_>,
+        no_defaults: bool,
+        star: bool,
+        add: List<lean_types::init::prelude::TSyntax>,
+        remove: List<lean_types::init::prelude::TSyntax>,
+        use_: lean_obj::LArray<lean_types::init::prelude::TSyntax>,
+    ) -> MetaResult<lean_types::Prod<List<Obj>, Obj>> {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        crate::init_ports();
+        let raw = |l: &List<lean_types::init::prelude::TSyntax>| {
+            List::from_vec(l.iter().map(|t| t.raw().clone()).collect())
+        };
+        let use_ = lean_obj::LArray::from_vec(use_.iter().map(|t| t.raw().clone()).collect());
+        super::mk_assumption_set(m, no_defaults, star, raw(&add), raw(&remove), &use_)
+    }
 
     pub fn accept(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
         crate::init_ports();
