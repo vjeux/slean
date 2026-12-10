@@ -62,3 +62,12 @@ lean_obj::import! {
     #[slot]
     pub fn mk_failed_to_make_tactic_msg(target_kind0: lean_types::lean::message::MessageData, invalid_tactic1: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData = "l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_mkFailedToMakeTacticMsg";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.logInfoAt._at_.Lean.Meta.Tactic.TryThis.addSuggestion.spec_0` (calls-aux.txt)
+    pub fn log_info_at_at_add_suggestion(m: &mut lean_types::monad::CoreM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfoAt___at___00Lean_Meta_Tactic_TryThis_addSuggestion_spec__0"(r#ref, msg, m..2);
+    /// `Lean.throwErrorAt._at_.Lean.Meta.Tactic.TryThis.addSuggestions.spec_1._redArg` (calls-aux.txt)
+    pub fn throw_error_at_at_add_suggestions(m: &mut lean_types::monad::CoreM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00Lean_Meta_Tactic_TryThis_addSuggestions_spec__1___redArg"(r#ref, msg, m..2);
+    /// `Lean.logInfo._at_.Lean.Meta.Tactic.TryThis.addExactSuggestion.spec_0` (calls-aux.txt)
+    pub fn log_info_at_add_exact_suggestion(m: &mut lean_types::monad::TacticM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00Lean_Meta_Tactic_TryThis_addExactSuggestion_spec__0"(msg, m..8);
+}

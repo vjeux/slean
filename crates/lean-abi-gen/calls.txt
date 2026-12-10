@@ -203,6 +203,8 @@ Lean.Meta.Sym.Simp.DiscrTree
 Lean.Meta.Tactic.Try.Collect
 Lean.Elab.Tactic.Try
 Lean.Elab.Tactic.AutoTry
+Lean.Elab.Tactic.Simp
+Lean.Elab.Tactic.Grind.Main
 Lean.Meta.Hint
 Lean.Elab.PreDefinition.WF.Eqns
 Lean.Meta.Tactic.ExposeNames
