@@ -30,6 +30,9 @@ use lean_calls::lean::meta::tactic::try_this as orig;
 
 slean_sym::name! {
     TERM = "term",
+    TACTIC = "tactic",
+    PP_MVARS = "pp.mvars",
+    PP_MVARS_ANONYMOUS = "pp.mvars.anonymous",
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -42,7 +45,7 @@ fn core<'a, 'b>(m: &'a mut MetaM<'b>) -> &'a mut CoreM<'b> {
 
 /// `delabToRefinableSuggestion e`: `e` delaborated for `refine`, shown as `e` itself.
 pub fn delab_to_refinable_suggestion(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Suggestion> {
-    let stx = orig::delab_to_refinable_syntax(m, e.clone())?;
+    let stx = delab_to_refinable_syntax(m, e)?;
     let msg =
         slean_core::rt::trace::TraceM::add_message_context(m, slean_core::rt::message::of_expr(e))?;
     Ok(Suggestion::mk(
@@ -209,6 +212,159 @@ fn mk_failed_to_make_tactic_msg(
     )
 }
 
+/// `withOptions f`'s context (`MonadWithOptions CoreM`): the options replaced (unchanged, with
+/// Lean's panic, inside a computation recording its dependencies), their flags and
+/// `maxRecDepth` with them; the kernel's diagnostics flag is switched to match first, in the
+/// environment.
+fn with_options_ctx(
+    c: &mut CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+) -> lean_types::lean::core_m::Context {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::imports as li;
+    let ctx = c.ctx().clone();
+    let opts = ctx.to_cold().options().clone();
+    let options = if ctx.is_recording_deps() {
+        lean_calls::lean::core_m::report_violation(opts)
+    } else {
+        f(opts)
+    };
+    let flags = li::option_flags_of_options(&options);
+    let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    if li::kernel_is_diagnostics_enabled(&c.env()) != diag {
+        c.modify_env(|env| li::kernel_enable_diag(env, diag));
+    }
+    let (name, default) = li::max_rec_depth_option();
+    let max_rec_depth = slean_core::rt::options::get_nat(&options, &name, default);
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_options(options)
+        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
+    ctx.with_to_cold(cold).with_option_flags(flags)
+}
+
+/// `opts.set name false`, a `Bool` option.
+fn set_false(
+    name: lean_types::init::prelude::Name,
+) -> impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options
+{
+    move |o| lean_calls::lean::data::options::set_bool(o, name, false)
+}
+
+/// `delabToRefinableSyntax e`: `e` delaborated for `refine` (anonymous metavariables as `?_`).
+pub fn delab_to_refinable_syntax(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<TSyntax> {
+    let ctx = with_options_ctx(core(m), set_false(PP_MVARS_ANONYMOUS.get().clone()));
+    let e = e.clone();
+    m.with_inner(
+        |c| c.rebind(&ctx),
+        |m| {
+            use lean_containers::TreeMapExt;
+            lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+                m,
+                e,
+                lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
+            )
+        },
+    )
+}
+
+/// `withExposedNames k`: `k` in the local context with inaccessible and shadowed names exposed,
+/// at a new metavariable context depth.
+fn with_exposed_names<R>(
+    m: &mut MetaM<'_>,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use slean_meta::basic::MetaOps;
+    let lctx = lean_calls::lean::meta::tactic::expose_names::get_l_ctx_with_exposed_names(m)?;
+    let insts = m.local_instances().clone();
+    m.with_new_mctx_depth(false, |m| m.with_local_context(lctx, insts, k))
+}
+
+/// `addExactSuggestionCore addSubgoalsMsg checkState? e`: the `exact e` (or `refine e`)
+/// suggestion, validated in `checkState?` when given (with `expose_names` if needed), or the
+/// message saying the generated tactic failed.
+fn add_exact_suggestion_core(
+    t: &mut TacticM<'_>,
+    add_subgoals_msg: bool,
+    check_state: Option<&TacticSavedState>,
+    e: &Expr,
+) -> TacticResult<Sum<Suggestion, MessageData>> {
+    let ctx = with_options_ctx(core(meta(t)), set_false(PP_MVARS.get().clone()));
+    t.with_core_ctx_tactic(&ctx, |t| {
+        let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(meta(t), e.clone())?;
+        let has_mvars = !mvars.is_empty();
+        let r = orig::mk_exact_suggestion_syntax(meta(t), e.clone(), has_mvars)?;
+        let (suggestion, message_data) = (r.fst().clone(), r.snd().clone());
+        let Some(check_state) = check_state else {
+            return Ok(Sum::inl(tactic_suggestion(
+                &suggestion,
+                lean_types::Option::none(),
+                None,
+            )));
+        };
+        let validated = orig::mk_validated_tactic(
+            t,
+            suggestion,
+            message_data.clone(),
+            check_state.clone(),
+            lean_types::Option::none(),
+        )?;
+        let Some(validated) = validated.get().cloned() else {
+            let message_data = m!("(expose_names; ", message_data, ")");
+            return Ok(Sum::inr(mk_failed_to_make_tactic_msg(
+                m!("a ", if has_mvars { "partial " } else { "" }, "proof"),
+                message_data,
+            )));
+        };
+        let (suggestion, message_data) = (validated.fst().clone(), validated.snd().clone());
+        let post_info = if !add_subgoals_msg || mvars.is_empty() {
+            lean_types::Option::none()
+        } else {
+            use lean_types::init::data::format::basic::Format;
+            let mut s = String::from("\n-- Remaining subgoals:");
+            for g in mvars.iter() {
+                let ty = slean_tactic::meta::tactic::util::get_type(meta(t), g)?;
+                let ty = slean_meta::basic::MetaOps::instantiate_mvars(meta(t), ty);
+                let e = with_exposed_names(meta(t), |m| {
+                    lean_calls::lean::pretty_printer::pp_expr(m, ty)
+                })?;
+                let f = Format::append(Format::text(LString::new("\n-- ⊢ ")), e);
+                let p = lean_calls::init::data::format::basic::pretty(
+                    f,
+                    &lean_obj::Nat::small(120),
+                    lean_obj::Nat::small(0),
+                    lean_obj::Nat::small(0),
+                );
+                s.push_str(p.as_str());
+            }
+            lean_types::Option::some(LString::new(&s))
+        };
+        Ok(Sum::inl(tactic_suggestion(
+            &suggestion,
+            post_info,
+            Some(message_data),
+        )))
+    })
+}
+
+/// `{ suggestion := tac, postInfo?, messageData? }` for a tactic.
+fn tactic_suggestion(
+    tac: &TSyntax,
+    post_info: lean_types::Option<LString>,
+    message_data: Option<MessageData>,
+) -> Suggestion {
+    Suggestion::mk(
+        SuggestionText::tsyntax(TACTIC.get().clone(), tac.clone()),
+        lean_types::Option::none(),
+        post_info,
+        lean_types::Option::none(),
+        lean_types::Option::from_option(message_data),
+        lean_types::Option::none(),
+    )
+}
+
 /// `addExactSuggestion ref e origSpan? addSubgoalsMsg codeActionPrefix? checkState?
 /// tacticErrorAsInfo`: an `exact e` (or `refine e`) suggestion.
 #[allow(clippy::too_many_arguments)]
@@ -222,7 +378,7 @@ pub fn add_exact_suggestion(
     check_state: lean_types::Option<TacticSavedState>,
     tactic_error_as_info: bool,
 ) -> TacticResult<()> {
-    let r = orig::add_exact_suggestion_core(t, add_subgoals_msg, check_state, e)?;
+    let r = add_exact_suggestion_core(t, add_subgoals_msg, check_state.get(), &e)?;
     match r.view() {
         SumView::Inl { val: suggestion } => add_suggestion(
             core(meta(t)),
@@ -260,11 +416,11 @@ pub fn add_exact_suggestions(
 ) -> TacticResult<()> {
     let mut suggestion_or_messages: Vec<Sum<Suggestion, MessageData>> = Vec::new();
     for e in es.iter() {
-        suggestion_or_messages.push(orig::add_exact_suggestion_core(
+        suggestion_or_messages.push(add_exact_suggestion_core(
             t,
             add_subgoals_msg,
-            check_state.clone(),
-            e.clone(),
+            check_state.get(),
+            e,
         )?);
     }
     let mut suggestions: Vec<Suggestion> = Vec::new();
@@ -346,6 +502,21 @@ pub fn add_term_suggestions(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn delab_to_refinable_syntax(m: &mut MetaM<'_>, e: Expr) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::delab_to_refinable_syntax(m, &e)
+    }
+
+    pub fn add_exact_suggestion_core(
+        t: &mut TacticM<'_>,
+        add_subgoals_msg: bool,
+        check_state: lean_types::Option<TacticSavedState>,
+        e: Expr,
+    ) -> TacticResult<Sum<Suggestion, MessageData>> {
+        crate::init_ports();
+        super::add_exact_suggestion_core(t, add_subgoals_msg, check_state.get(), &e)
+    }
 
     pub fn delab_to_refinable_suggestion(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Suggestion> {
         crate::init_ports();
