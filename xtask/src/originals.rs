@@ -197,6 +197,71 @@ pub fn unported_forwards(
     out
 }
 
+/// The constants each export! block's `init_steps` computes with the interpreter (spec 016 FR22):
+/// a `constant` step that is neither a `global` port of the block nor boxed natively from a
+/// literal. (module, symbol) pairs. Each such module pays the interpreter at startup (kernel,
+/// Dec 10: about 0.6 s a module).
+pub fn interpreted_constants(text: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut module = String::new();
+    let mut globals: std::collections::BTreeSet<String> = Default::default();
+    let mut steps: Vec<String> = vec![];
+    let flush = |module: &str,
+                 globals: &std::collections::BTreeSet<String>,
+                 steps: &mut Vec<String>,
+                 out: &mut Vec<(String, String)>| {
+        for s in steps.drain(..) {
+            let Some(rest) = s.trim().strip_prefix("constant ") else {
+                continue;
+            };
+            let sym = rest.split_whitespace().next().unwrap_or_default();
+            if !globals.contains(sym) && !rest.contains(" boxed") {
+                out.push((module.to_string(), sym.to_string()));
+            }
+        }
+    };
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(m) = t
+            .strip_prefix("module ")
+            .and_then(|r| r.split_once('"'))
+            .and_then(|(_, r)| r.split_once('"'))
+        {
+            flush(&module, &globals, &mut steps, &mut out);
+            module = m.0.to_string();
+            globals.clear();
+            continue;
+        }
+        if let Some(rest) = t.strip_prefix("global ") {
+            if let Some(sym) = rest.split_whitespace().next() {
+                globals.insert(sym.to_string());
+            }
+            continue;
+        }
+        if t.starts_with("init_steps ")
+            && let Some((_, list)) = t.split_once('[')
+        {
+            let list = list.trim_end_matches(';').trim_end_matches(']');
+            let mut cur = String::new();
+            for piece in list.split(", ") {
+                if (piece.starts_with("constant ") || piece.starts_with("init ")) && !cur.is_empty()
+                {
+                    steps.push(std::mem::take(&mut cur));
+                }
+                if !cur.is_empty() {
+                    cur.push_str(", ");
+                }
+                cur.push_str(piece);
+            }
+            if !cur.is_empty() {
+                steps.push(cur);
+            }
+        }
+    }
+    flush(&module, &globals, &mut steps, &mut out);
+    out
+}
+
 /// The globals each export! block copies or aliases from its original (`aliases`, `globals`,
 /// `scalar_globals` entries): (module, kind, symbol), for `originals --globals`.
 pub fn copied_globals(text: &str) -> Vec<(String, &'static str, String)> {
@@ -430,6 +495,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    // --init-interp: the modules whose init_steps compute constants with the interpreter.
+    if args.iter().any(|a| a == "--init-interp") {
+        let mut per: BTreeMap<(String, String), usize> = BTreeMap::new();
+        if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+            for d in dirs.flatten() {
+                if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
+                    for (m, _) in interpreted_constants(&t) {
+                        *per.entry((crate::porting::owner(&m).to_string(), m))
+                            .or_default() += 1;
+                    }
+                }
+            }
+        }
+        let total: usize = per.values().sum();
+        println!(
+            "Modules whose init! computes constants with the interpreter at {head} (spec 016 FR22; ~0.6 s each at startup): {} modules, {total} constants\n\n| owner | module | interpreted constants |\n|---|---|--:|",
+            per.len()
+        );
+        let mut rows: Vec<_> = per.into_iter().collect();
+        rows.sort_by(|a, b| a.0.0.cmp(&b.0.0).then(b.1.cmp(&a.1)));
+        for ((o, m), n) in rows {
+            println!("| {o} | {m} | {n} |");
+        }
+        return Ok(());
+    }
     // --globals: every global copied from an original, per owner (owner, module, kind, symbol).
     if args.iter().any(|a| a == "--globals") {
         let mut rows = vec![];
@@ -459,6 +549,17 @@ mod tests {
     /// spec 040 FR28: an export! block's forwards, copied globals and (without init_steps) its
     /// spec 040 FR28: an export! block's forwards (split into unported declarations and aux
     /// symbols of ported ones), copied globals and (without init_steps) its original's
+    /// spec 016 FR22: an init_steps constant that is neither a global port nor boxed natively is
+    /// computed by the interpreter.
+    #[test]
+    fn interpreted_init_constants_are_listed() {
+        let text = "export! {\n    module m = \"A.B\";\n    init_steps runtime [constant l_x \"A.B.x\", constant l_y \"A.B.y\", constant l_z \"A.B.z\" boxed (u8, 3), init l_i];\n    global l_x = crate::x;\n}\n";
+        assert_eq!(
+            interpreted_constants(text),
+            vec![("A.B".to_string(), "l_y".to_string())]
+        );
+    }
+
     /// initializer count; a hand-written lookup of an original counts.
     #[test]
     fn originals_reached_at_run_time_are_counted() {
