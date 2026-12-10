@@ -2003,3 +2003,320 @@ pub fn handle_request(
         st,
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// Refresh tasks and the worker's entry points.
+
+/// `runRefreshTasks.sleepWithCancellation ms` (BaseIO): naps of 200 ms; `true` when cancelled.
+pub fn run_refresh_tasks_sleep_with_cancellation(ms: u32) -> bool {
+    if lean_calls::init::system::io::check_canceled() {
+        return true;
+    }
+    let nap_ms = 200u32;
+    let mut remaining = ms;
+    while remaining > 0 {
+        let nap = if remaining < nap_ms {
+            remaining
+        } else {
+            nap_ms
+        };
+        let _ = lean_calls::init::system::io::sleep(nap);
+        remaining -= nap;
+        if lean_calls::init::system::io::check_canceled() {
+            return true;
+        }
+    }
+    false
+}
+
+fn nat_to_u32(n: &Nat) -> u32 {
+    // `Nat.toUInt32`: modulo 2^32.
+    match n.to_small() {
+        Some(v) => v as u32,
+        None => {
+            let m = n.clone().sub(
+                &n.clone()
+                    .div(&Nat::small(1usize << 32))
+                    .mul(&Nat::small(1usize << 32)),
+            );
+            m.to_small().unwrap_or(0) as u32
+        }
+    }
+}
+
+/// `Lean.Server.FileWorker.runRefreshTasks` (WorkerM): per partial request handler, a task
+/// asking the client to refresh while the handler's results are incomplete (at most 10 times
+/// in a row).
+pub fn run_refresh_tasks(
+    ctx: &WorkerContext,
+    _st: &StRef<Obj, WorkerState>,
+) -> Result<lean_obj::LArray<ServerTask<Obj>>, IoError> {
+    let max_successive_refresh_attempts = Nat::small(10);
+    let mut tasks = Vec::new();
+    for entry in crate::server::requests::partial_lsp_request_handler_methods()?.iter() {
+        let (method, rest) = entry.view();
+        let (refresh_method, refresh_interval_ms) = rest.view();
+        let (ctx, method, refresh_method, interval, max) = (
+            Shared::new(ctx.clone()),
+            Shared::new(method.clone()),
+            Shared::new(refresh_method.clone()),
+            Shared::new(refresh_interval_ms.clone()),
+            Shared::new(max_successive_refresh_attempts.clone()),
+        );
+        let act = Closure::from_fn(1, move |_| {
+            let (ctx, method, refresh_method, interval, max) = (
+                ctx.get(),
+                method.get(),
+                refresh_method.get(),
+                interval.get(),
+                max.get(),
+            );
+            loop {
+                let mut last = None;
+                partial_handlers_ref(ctx).modify(|hs| {
+                    let h = hs.get(cmp_str, method).cloned();
+                    let Some(h) = h else {
+                        return hs;
+                    };
+                    let Some(info) = h.pending_refresh_info_q().get().cloned() else {
+                        return hs;
+                    };
+                    if info.successive_refresh_attempts() >= max {
+                        return hs.insert(
+                            cmp_str,
+                            method.clone(),
+                            h.with_pending_refresh_info_q(LOption::none()),
+                        );
+                    }
+                    last = Some(info.last_refresh_timestamp().clone());
+                    hs
+                });
+                let Some(last_refresh_timestamp) = last else {
+                    if run_refresh_tasks_sleep_with_cancellation(nat_to_u32(interval)) {
+                        return Obj::boxed(0);
+                    }
+                    continue;
+                };
+                let now = lean_calls::init::system::io::mono_ms_now();
+                let passed = now.sub(&last_refresh_timestamp);
+                let remaining = interval.clone().sub(&passed);
+                if remaining > Nat::small(0)
+                    && run_refresh_tasks_sleep_with_cancellation(nat_to_u32(&remaining))
+                {
+                    return Obj::boxed(0);
+                }
+                let now = lean_calls::init::system::io::mono_ms_now();
+                let mut can_refresh = false;
+                partial_handlers_ref(ctx).modify(|hs| {
+                    let Some(h) = hs.get(cmp_str, method).cloned() else {
+                        return hs;
+                    };
+                    let Some(info) = h.pending_refresh_info_q().get().cloned() else {
+                        return hs;
+                    };
+                    if *h.requests_in_flight() > Nat::small(0) {
+                        return hs;
+                    }
+                    can_refresh = true;
+                    let info = lean_types::lean::server::file_worker::RefreshInfo::mk(
+                        now.clone(),
+                        info.successive_refresh_attempts()
+                            .clone()
+                            .add(&Nat::small(1)),
+                    );
+                    hs.insert(
+                        cmp_str,
+                        method.clone(),
+                        h.with_pending_refresh_info_q(LOption::some(info)),
+                    )
+                });
+                if !can_refresh {
+                    if run_refresh_tasks_sleep_with_cancellation(nat_to_u32(interval)) {
+                        return Obj::boxed(0);
+                    }
+                    continue;
+                }
+                let to_json =
+                    lean_calls::lean::data::json::from_to_json::basic::inst_to_json_option::<Nat>(
+                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_NAT
+                            .get()
+                            .clone(),
+                    );
+                let from_json =
+                    lean_calls::lean::data::json::from_to_json::basic::inst_from_json_option::<Nat>(
+                        lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAT
+                            .get()
+                            .clone(),
+                    );
+                let _ = send_server_request(
+                    Value::from_obj(to_json.into_obj()),
+                    Value::from_obj(from_json.into_obj()),
+                    &lean_types::init::prelude::Inhabited::from_obj(
+                        LOption::<Nat>::none().into_obj(),
+                    ),
+                    ctx.clone(),
+                    refresh_method.clone(),
+                    LOption::<Nat>::none().into_obj(),
+                );
+            }
+        });
+        tasks.push(crate::server::server_task::base_io_as_task(act.into_obj()));
+    }
+    Ok(lean_obj::LArray::from_vec(tasks))
+}
+
+/// `initAndRunWorker.writeErrorDiag o doc err` (IO): the error as the document's only diagnostic.
+pub fn init_and_run_worker_write_error_diag(
+    o: lean_types::init::system::io::Stream,
+    doc: DocumentMeta,
+    err: IoError,
+) -> Result<Obj, IoError> {
+    use lean_types::lean::data::lsp::basic_aux::{Position, Range};
+    use lean_types::lean::data::lsp::diagnostics::{DiagnosticSeverity, DiagnosticWith};
+    let text = doc.text().clone();
+    let end = lean_types::init::prelude::PosRaw::mk(Nat::small(text.source().as_bytes().len()));
+    let pos = |l: usize, c: usize| Position::mk(Nat::small(l), Nat::small(c));
+    let diag = DiagnosticWith::mk(
+        Range::mk(pos(0, 0), pos(1, 0)),
+        LOption::some(Range::mk(
+            pos(0, 0),
+            lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text, &end),
+        )),
+        LOption::some(lean_types::Boxed::new(DiagnosticSeverity::Error)),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        lean_calls::init::system::io_error::to_string(err),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
+    let n = crate::server::utils::mk_publish_diagnostics_notification(
+        doc,
+        lean_obj::LArray::from_vec(vec![diag]),
+        LOption::none(),
+    );
+    let msg = notification_msg(
+        &n,
+        lean_calls::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    lean_calls::lean::data::lsp::communication::write_lsp_message(o, msg)
+}
+
+/// `Lean.Server.FileWorker.initAndRunWorker i o e opts` (IO): the worker for the opened
+/// document, its errors also reported as a diagnostic.
+pub fn init_and_run_worker(
+    i: lean_types::init::system::io::Stream,
+    o: lean_types::init::system::io::Stream,
+    e: lean_types::init::system::io::Stream,
+    opts: lean_types::lean::data::options::Options,
+) -> Result<Obj, IoError> {
+    use lean_calls::lean::data::lsp as lsp_calls;
+    let init_params = lsp_calls::communication::read_lsp_request_as::<
+        lean_types::lean::data::lsp::init_shutdown::InitializeParams,
+    >(
+        i.clone(),
+        LString::new("initialize"),
+        FromJson::from_obj(
+            lsp_calls::init_shutdown::INST_FROM_JSON_INITIALIZE_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+    )?;
+    let n = lsp_calls::communication::read_lsp_notification_as::<
+        lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
+    >(
+        i.clone(),
+        LString::new("textDocument/didOpen"),
+        FromJson::from_obj(
+            lsp_calls::extra::INST_FROM_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+    )?;
+    let param = n.param().clone();
+    let item = param
+        .to_did_open_text_document_params()
+        .text_document()
+        .clone();
+    let doc = DocumentMeta::mk(
+        item.uri().clone(),
+        crate::server::utils::module_from_document_uri(item.uri().clone())?,
+        item.version().clone(),
+        lean_calls::lean::data::position::to_file_map(
+            lean_calls::init::data::string::extra::crlf_to_lf(item.text()),
+        ),
+        param
+            .dependency_build_mode_q()
+            .get()
+            .map(|m| m.get())
+            .unwrap_or(lean_types::lean::data::lsp::extra::DependencyBuildMode::Always),
+    );
+    let e =
+        crate::server::utils::with_prefix(e, LString::new(&format!("[{}] ", item.uri().as_str())));
+    let _ = lean_calls::init::system::io::set_stderr(e.clone());
+    let pr = match lean_calls::lean::server::file_worker::initialize_worker(
+        doc.clone(),
+        o.clone(),
+        e,
+        init_params.param().clone(),
+        opts,
+    ) {
+        Ok(pr) => pr,
+        Err(err) => {
+            init_and_run_worker_write_error_diag(o, doc, err.clone())?;
+            return Err(err);
+        }
+    };
+    let (ctx, st) = pr.view();
+    let ctx = ctx.clone();
+    let st_ref = LeanRef::alloc(st.clone());
+    let st = StRef::<Obj, WorkerState>::from_obj(st_ref.as_obj().clone());
+    let r: Result<(), IoError> = (|| {
+        let refresh_tasks = run_refresh_tasks(&ctx, &st)?;
+        main_loop(i, &ctx, &st)?;
+        for t in refresh_tasks.iter() {
+            crate::server::server_task::cancel(t);
+        }
+        Ok(())
+    })();
+    if let Err(err) = r {
+        let s = state_ref(&st).get();
+        init_and_run_worker_write_error_diag(
+            o,
+            s.doc().to_editable_document_core().meta().clone(),
+            err.clone(),
+        )?;
+        return Err(err);
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.FileWorker.workerMain opts` (IO): the worker on stdin/stdout, the process exiting
+/// at the end (1 after an error, printed to stderr).
+pub fn worker_main(opts: lean_types::lean::data::options::Options) -> Result<u32, IoError> {
+    let i = lean_calls::init::system::io::get_stdin();
+    let o = lean_calls::init::system::io::get_stdout();
+    let e = lean_calls::init::system::io::get_stderr();
+    let r: Result<u32, IoError> = match init_and_run_worker(i, o, e.clone(), opts) {
+        Ok(_) => {
+            lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(0).map(|b| b.get())
+        }
+        Err(err) => {
+            let s = lean_calls::init::system::io_error::to_string(err);
+            lean_calls::init::system::io::stream_put_str_ln(e, s).and_then(|_| {
+                lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(1)
+                    .map(|b| b.get())
+            })
+        }
+    };
+    // `finally`
+    let _ = r;
+    lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get())
+}
