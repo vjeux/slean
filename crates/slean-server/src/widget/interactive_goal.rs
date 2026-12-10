@@ -487,3 +487,62 @@ pub fn inst_inhabited_interactive_hypothesis_bundle() -> lean_types::init::prelu
         inst_inhabited_interactive_hypothesis_bundle_default().into_obj(),
     )
 }
+
+// The monad-generic definitions (PORTING.md: plain Rust over the caller's dictionaries).
+
+/// `Lean.Widget.withGoalCtx goal action`: `action` with the goal's (sanitized) local context and
+/// local instances, in any monad that controls `MetaM`; throws for an unknown goal.
+pub fn with_goal_ctx_generic(
+    inst_control: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>,
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    inst_mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>,
+    goal: lean_types::lean::expr::MVarId,
+    action: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::data::options::MonadOptionsApi as _;
+    use lean_types::lean::metavar_context::{MetavarContext, MetavarDeclApi as _, MonadMCtxApi as _};
+    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    let get_mctx = inst_mctx.get_m_ctx().clone();
+    let d2 = d.clone();
+    d.bind(get_mctx, move |mctx| {
+        let mctx = MetavarContext::from_obj(mctx);
+        match lean_calls::lean::metavar_context::find_decl_q(&mctx, &goal).get().cloned() {
+            Some(mvar_decl) => {
+                let (inst_control, inst_monad, action) = (inst_control.clone(), inst_monad.clone(), action.clone());
+                d2.bind(inst_options.get_options().clone(), move |opts| {
+                    use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi as _};
+                    let st = NameSanitizerState::mk(
+                        lean_types::lean::data::options::Options::from_obj(opts),
+                        lean_containers::tree_map::raw::empty(),
+                        lean_containers::tree_map::raw::empty(),
+                    );
+                    // `(lctx.sanitizeNames).run' st`.
+                    let r = lean_calls::lean::local_context::sanitize_names(mvar_decl.lctx().clone(), st);
+                    let lctx = lean_types::lean::local_context::LocalContext::from_obj(
+                        lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(r).fst().clone(),
+                    );
+                    let x = lean_obj::closure::Closure::cast_ref(&action)
+                        .apply2(lctx.clone().into_obj(), mvar_decl.clone().into_obj());
+                    lean_calls::lean::meta::basic::with_l_ctx(
+                        inst_control.clone(),
+                        inst_monad.clone(),
+                        lctx,
+                        mvar_decl.local_instances().clone(),
+                        x,
+                    )
+                })
+            }
+            None => {
+                use lean_types::lean::message::{MessageData, MessageDataApi as _};
+                let msg = MessageData::compose(
+                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("unknown goal ")),
+                    lean_calls::lean::message::of_name(goal.name().clone()),
+                );
+                lean_calls::lean::exception::throw_error(inst_monad.clone(), inst_error.clone(), msg)
+            }
+        }
+    })
+}

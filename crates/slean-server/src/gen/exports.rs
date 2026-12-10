@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0793aca1e6cc2f48
+//! ports.txt fingerprint: 7f5d85afc7bc0c85
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -4090,6 +4090,22 @@ lean_obj::export! {
     port "Lean.Server.Watchdog.handleQueryModule" = crate::server::watchdog::handle_query_module {
         fn l_Lean_Server_Watchdog_handleQueryModule(x0: lean_types::lean::server::watchdog::FileWorker, x1: lean_types::lean::data::json_rpc::RequestID, x2: lean_types::lean::data::lsp::internal::LeanQueryModuleParams, x3: &lean_types::lean::server::watchdog::ServerContext, x4: void) -> eio lean_types::Prod<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, lean_types::init::system::cancel_token::CancelToken>;
         boxed l_Lean_Server_Watchdog_handleQueryModule___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_widget_interactivecode_pending;
+    port "Lean.Widget.CodeWithInfos.mergePosMap" = crate::widget::interactive_code::code_with_infos_merge_pos_map {
+        fn l_Lean_Widget_CodeWithInfos_mergePosMap(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_CodeWithInfos_mergePosMap___redArg(x2, x3, x4, x5);
+    }
+}
+
+lean_obj::export! {
+    pending lean_widget_interactivegoal_pending;
+    port "Lean.Widget.withGoalCtx" = crate::widget::interactive_goal::with_goal_ctx_generic {
+        fn l_Lean_Widget_withGoalCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x6: _ O, x7: lean_types::lean::expr::MVarId, x8: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_withGoalCtx___redArg(x1, x2, x3, x4, x5, x7, x8);
     }
 }
 

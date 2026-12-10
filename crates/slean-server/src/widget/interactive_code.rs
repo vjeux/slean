@@ -177,3 +177,25 @@ pub fn inst_rpc_encodable_subexpr_info() -> lean_types::lean::server::rpc::basic
 > {
     crate::support::rpc_encodable(subexpr_info_enc_pap(), subexpr_info_dec_pap())
 }
+
+/// `Lean.Widget.CodeWithInfos.mergePosMap merger pm tt` (monad-generic): `merger` on each tag
+/// whose position `pm` maps, the other tags kept; `tt` itself when `pm` is empty.
+pub fn code_with_infos_merge_pos_map(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    merger: Obj,
+    pm: Obj,
+    tt: TaggedText<SubexprInfo>,
+) -> Obj {
+    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst));
+    if tree_raw::size(&pm) == 0 {
+        return d.pure(tt.into_obj());
+    }
+    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+        let info = SubexprInfo::from_obj(args.pop().expect("the info"));
+        match pos_map_get(&pm, info.subexpr_pos()) {
+            Some(a) => lean_obj::closure::Closure::cast_ref(&merger).apply2(info.into_obj(), a.clone()),
+            None => d.pure(info.into_obj()),
+        }
+    });
+    crate::widget::tagged_text::map_m(inst, f.into_obj(), TaggedText::from_obj(tt.into_obj()))
+}
