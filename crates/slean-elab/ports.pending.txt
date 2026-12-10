@@ -77,3 +77,5 @@ Lean.Elab.Term.addCategoryInfo = syntax::pd_entries::add_category_info
 Lean.Elab.Term.addAliasInfo = syntax::pd_entries::add_alias_info
 Lean.Elab.Command.elabSyntax = syntax::es_entries::elab_syntax
 _private.Lean.Elab.Syntax.0.Lean.Elab.Command.elabSyntaxAux = syntax::es_aux_entries::elab_syntax_aux
+Lean.Elab.Command.mkUnexpander = notation::unexpander_entries::mk_unexpander
+Lean.Elab.Command.elabNotation = notation::en_entries::elab_notation

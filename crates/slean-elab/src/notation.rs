@@ -7,7 +7,7 @@
 
 use crate::macro_m::{MResult, MacroM};
 use crate::quot::{Quot, arg, get_id, is_none, is_of_kind, matches_null, name};
-use lean_obj::{LArray, Nat};
+use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Name, Result as EResult, SourceInfo, SourceInfoView,
     State, Syntax, SyntaxApi, SyntaxView,
@@ -366,5 +366,420 @@ pub mod entries {
     pub fn has_duplicate_antiquot(stxs: &LArray<Syntax>) -> bool {
         let v: Vec<Syntax> = stxs.iter().cloned().collect();
         super::has_duplicate_antiquot(&v)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The unexpander (Notation.lean: mkUnexpander)
+
+/// The namespaces open at `Lean/Elab/Notation.lean`'s quotations (their `hygieneInfo`).
+const OPENS: &[&[&str]] = &[
+    &["Lean", "Elab", "Command"],
+    &["Lean", "Parser", "Command"],
+    &["Lean", "Parser", "Term"],
+    &["Lean", "Syntax"],
+];
+
+/// `mkUnexpander attrKind pat qrhs` (OptionT MacroM): for `notation … => c args`, an
+/// `app_unexpander` for `c` matching `args` back to the notation (`None` when it does not apply).
+pub fn mk_unexpander(
+    m: &mut MacroM,
+    attr_kind: &Syntax,
+    pat: &Syntax,
+    qrhs: &Syntax,
+) -> MResult<Option<Syntax>> {
+    use lean_types::List;
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi};
+    let (c, fargs) =
+        if is_of_kind(qrhs, &term_kind("app")) && is_of_kind(&arg(qrhs, 0), &ident_kind()) {
+            (arg(qrhs, 0), crate::quot::args(&arg(qrhs, 1)))
+        } else if is_of_kind(qrhs, &ident_kind()) {
+            (qrhs.clone(), Vec::new())
+        } else {
+            return Ok(None);
+        };
+    let cid = get_id(&c);
+    let res = m.call(|ctx, st| lean_calls::init::prelude::resolve_global_name(cid, ctx, st))?;
+    let rs: Vec<lean_types::Prod<Name, List<lean_obj::LString>>> = res.iter().cloned().collect();
+    let c = match rs.as_slice() {
+        [p] if p.snd().iter().next().is_none() => p.fst().clone(),
+        _ => return Ok(None),
+    };
+    let mut args2 = Vec::with_capacity(fargs.len());
+    for a in &fargs {
+        args2.push(remove_parentheses(m, a)?);
+    }
+    if has_duplicate_antiquot(&args2) {
+        return Ok(None);
+    }
+    let q = m.quot();
+    let f = q.ident("f");
+    let lhs_head = q.node(
+        name(&["ident", "antiquot"]),
+        vec![
+            q.atom("$"),
+            q.null(vec![]),
+            f.clone(),
+            q.node(name(&["antiquotName"]), vec![q.atom(":"), q.atom("ident")]),
+        ],
+    );
+    let lhs = lean_calls::init::meta::defs::mk_app(
+        lean_types::init::prelude::TSyntax::from_obj(lhs_head.into_obj()),
+        LArray::from_vec(args2).into_obj(),
+    )
+    .raw()
+    .clone();
+    let vis = lean_calls::lean::elab::command::of_attr_kind(
+        lean_types::init::prelude::TSyntax::from_obj(attr_kind.clone().into_obj()),
+    )
+    .raw()
+    .clone();
+    let cident = lean_calls::init::meta::defs::lean_mk_ident(c).raw().clone();
+    let attrs = q.node(
+        term_kind("attributes"),
+        vec![
+            q.atom("@["),
+            q.null(vec![q.node(
+                term_kind("attrInstance"),
+                vec![
+                    attr_kind.clone(),
+                    q.node(
+                        name(&["Lean", "Parser", "Attr", "simple"]),
+                        vec![q.ident("app_unexpander"), q.null(vec![cident.clone()])],
+                    ),
+                ],
+            )]),
+            q.atom("]"),
+        ],
+    );
+    let unexpander_ty = q.ident_pre(
+        "Lean.PrettyPrinter.Unexpander",
+        name(&["Lean", "PrettyPrinter", "Unexpander"]),
+        vec![Preresolved::decl(
+            name(&["Lean", "PrettyPrinter", "Unexpander"]),
+            List::nil(),
+        )],
+    );
+    let quot = |t: Syntax| q.node(term_kind("quot"), vec![q.atom("`("), t, q.atom(")")]);
+    let with_ref = q.ident_pre(
+        "withRef",
+        name(&["withRef"]),
+        vec![Preresolved::decl(name(&["Lean", "withRef"]), List::nil())],
+    );
+    let alt1 = q.node(
+        term_kind("matchAlt"),
+        vec![
+            q.atom("|"),
+            q.null(vec![q.null(vec![quot(lhs)])]),
+            q.atom("=>"),
+            q.node(
+                term_kind("app"),
+                vec![with_ref, q.null(vec![f, quot(pat.clone())])],
+            ),
+        ],
+    );
+    let throw_id = q.ident_pre(
+        "throw",
+        name(&["throw"]),
+        vec![Preresolved::decl(
+            name(&["MonadExcept", "throw"]),
+            List::nil(),
+        )],
+    );
+    let unit = q.node(
+        term_kind("tuple"),
+        vec![
+            q.node(
+                term_kind("hygienicLParen"),
+                vec![
+                    q.atom("("),
+                    q.node(term_kind("hygieneInfo"), vec![q.hygiene_ident(OPENS)]),
+                ],
+            ),
+            q.null(vec![]),
+            q.atom(")"),
+        ],
+    );
+    let alt2 = q.node(
+        term_kind("matchAlt"),
+        vec![
+            q.atom("|"),
+            q.null(vec![
+                q.null(vec![q.node(term_kind("hole"), vec![q.atom("_")])]),
+            ]),
+            q.atom("=>"),
+            q.node(term_kind("app"), vec![throw_id, q.null(vec![unit])]),
+        ],
+    );
+    let fun = q.node(
+        term_kind("fun"),
+        vec![
+            q.atom("fun"),
+            q.node(term_kind("matchAlts"), vec![q.null(vec![alt1, alt2])]),
+        ],
+    );
+    Ok(Some(q.node(
+        name(&["Lean", "Elab", "Command", "aux_def"]),
+        vec![
+            q.null(vec![]),
+            q.null(vec![attrs]),
+            vis,
+            q.atom("aux_def"),
+            q.null(vec![q.ident("unexpand"), cident]),
+            q.atom(":"),
+            unexpander_ty,
+            q.atom(":="),
+            fun,
+        ],
+    )))
+}
+
+/// Port entry of `mkUnexpander`.
+pub mod unexpander_entries {
+    use super::*;
+    type TS = lean_types::init::prelude::TSyntax;
+
+    /// `mkUnexpander` (OptionT MacroM).
+    pub fn mk_unexpander(
+        attr_kind: TS,
+        pat: TS,
+        qrhs: TS,
+        ctx: &Context,
+        st: State,
+    ) -> EResult<MacroException, State, lean_types::Option<Syntax>> {
+        let mut m = MacroM::new(ctx, st);
+        let r = super::mk_unexpander(&mut m, attr_kind.raw(), pat.raw(), qrhs.raw())
+            .map(lean_types::Option::from_option);
+        m.finish(r)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The `notation` command (Notation.lean: elabNotation)
+
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CommandM;
+
+mod en_imports {
+    lean_obj::import! {
+        /// `expandNotationItemIntoSyntaxItem item`, as a MacroM closure.
+        pub pap fn syntax_item_pap(item: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Command_expandNotationItemIntoSyntaxItem" / 3;
+        /// `expandNotationItemIntoPattern item`, as a MacroM closure.
+        pub pap fn pattern_pap(item: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Command_expandNotationItemIntoPattern" / 3;
+        /// `mkUnexpander attrKind pat qrhs`, as a MacroM closure (OptionT).
+        pub pap fn mk_unexpander_pap(attr_kind: lean_types::init::prelude::Syntax, pat: lean_types::init::prelude::Syntax, qrhs: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Command_mkUnexpander" / 5;
+        /// `evalOptPrio prio?`, as a MacroM closure.
+        pub pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio" / 3;
+    }
+}
+
+fn cmd_unsupported<T>() -> Result<T, Exception> {
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+/// `elabNotation stx`: the notation's `syntax` declaration, its `macro_rules` (local notations
+/// allowing section variables in the quotation precheck) and, when derivable, its unexpander.
+pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
+    use crate::macro_arg_util::imports::lift_macro_m;
+    let opt_node = |s: &Syntax, k: &Name| -> Option<Option<Syntax>> {
+        if is_none(s) {
+            Some(None)
+        } else if matches_null(s, 1) && is_of_kind(&arg(s, 0), k) {
+            Some(Some(arg(s, 0)))
+        } else {
+            None
+        }
+    };
+    if !is_of_kind(stx, &cmd("notation")) {
+        return cmd_unsupported();
+    }
+    let Some(doc) = opt_node(&arg(stx, 0), &cmd("docComment")) else {
+        return cmd_unsupported();
+    };
+    let Some(attrs) = opt_node(&arg(stx, 1), &term_kind("attributes")) else {
+        return cmd_unsupported();
+    };
+    let attrs: Option<Vec<Syntax>> = attrs.map(|a| crate::quot::args(&arg(&a, 1)));
+    let attr_kind = arg(stx, 2);
+    if !is_of_kind(&attr_kind, &term_kind("attrKind")) {
+        return cmd_unsupported();
+    }
+    let Some(prec) = opt_node(&arg(stx, 4), &name(&["Lean", "Parser", "precedence"])) else {
+        return cmd_unsupported();
+    };
+    let prec = prec.map(|p| arg(&p, 1));
+    let Some(name_q) = opt_node(&arg(stx, 5), &cmd("namedName")) else {
+        return cmd_unsupported();
+    };
+    let name_q = name_q.map(|n| arg(&n, 3));
+    let Some(prio_q) = opt_node(&arg(stx, 6), &cmd("namedPrio")) else {
+        return cmd_unsupported();
+    };
+    let prio_q = prio_q.map(|n| arg(&n, 3));
+    let items = crate::quot::args(&arg(stx, 7));
+    let rhs = arg(stx, 9);
+    let attrs = add_inherit_doc_default(&rhs, attrs);
+    let prio_obj = lean_types::Option::from_option(
+        prio_q.map(|p| lean_types::init::prelude::TSyntax::from_obj(p.into_obj())),
+    )
+    .into_obj();
+    let prio = Nat::from_obj(lift_macro_m(
+        m,
+        en_imports::eval_opt_prio_pap(prio_obj).into_obj(),
+    )?);
+    let mut syntax_parts = Vec::with_capacity(items.len());
+    for it in &items {
+        syntax_parts.push(Syntax::from_obj(lift_macro_m(
+            m,
+            en_imports::syntax_item_pap(it.clone()).into_obj(),
+        )?));
+    }
+    let cat = lean_calls::init::meta::defs::mk_ident_from(stx, name(&["term"]), false)
+        .raw()
+        .clone();
+    let q = crate::macro_arg_util::command_quot(m);
+    let opt = |x: Option<Syntax>| q.null(x.into_iter().collect());
+    let attrs_part = match &attrs {
+        Some(a) => q.null(vec![q.node(
+            term_kind("attributes"),
+            vec![q.atom("@["), q.null(a.clone()), q.atom("]")],
+        )]),
+        None => q.null(vec![]),
+    };
+    let syntax_cmd = q.node(
+        cmd("syntax"),
+        vec![
+            opt(doc.clone()),
+            attrs_part,
+            attr_kind.clone(),
+            q.atom("syntax"),
+            opt(prec.map(|p| {
+                q.node(
+                    name(&["Lean", "Parser", "precedence"]),
+                    vec![q.atom(":"), p],
+                )
+            })),
+            opt(name_q.map(|n| {
+                q.node(
+                    cmd("namedName"),
+                    vec![q.atom("("), q.atom("name"), q.atom(":="), n, q.atom(")")],
+                )
+            })),
+            q.null(vec![q.node(
+                cmd("namedPrio"),
+                vec![
+                    q.atom("("),
+                    q.atom("priority"),
+                    q.atom(":="),
+                    crate::quot::quote_nat(&prio),
+                    q.atom(")"),
+                ],
+            )]),
+            q.null(syntax_parts),
+            q.atom(":"),
+            cat,
+        ],
+    );
+    let kind = crate::syntax::elab_syntax(m, &syntax_cmd)?;
+    let vars: Vec<Syntax> = items
+        .iter()
+        .filter(|it| lean_calls::init::prelude::get_kind((*it).clone()) == cmd("identPrec"))
+        .map(|it| arg(it, 0))
+        .collect();
+    let qrhs = antiquote(&vars, &rhs);
+    let mut pat_args = Vec::with_capacity(items.len());
+    for it in &items {
+        pat_args.push(Syntax::from_obj(lift_macro_m(
+            m,
+            en_imports::pattern_pap(it.clone()).into_obj(),
+        )?));
+    }
+    let pat = lean_calls::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
+        .raw()
+        .clone();
+    let q = crate::macro_arg_util::command_quot(m);
+    let quot = |t: Syntax| q.node(term_kind("quot"), vec![q.atom("`("), t, q.atom(")")]);
+    let alt = q.node(
+        term_kind("matchAlt"),
+        vec![
+            q.atom("|"),
+            q.null(vec![q.null(vec![quot(pat.clone())])]),
+            q.atom("=>"),
+            q.node(
+                term_kind("precheckedQuot"),
+                vec![q.atom("`"), quot(qrhs.clone())],
+            ),
+        ],
+    );
+    let macro_decl = q.node(
+        cmd("macro_rules"),
+        vec![
+            q.null(vec![]),
+            q.null(vec![]),
+            attr_kind.clone(),
+            q.atom("macro_rules"),
+            q.null(vec![]),
+            q.node(term_kind("matchAlts"), vec![q.null(vec![alt])]),
+        ],
+    );
+    if crate::syntax::is_local_attr_kind(&attr_kind) {
+        use lean_types::lean::elab::command::StateApi as _;
+        use lean_types::lean::elab::command::scope::ScopeApi as _;
+        let opts = crate::command::get_scope(m)?.opts().clone();
+        let opts = lean_calls::lean::data::options::set_bool(
+            opts,
+            name(&["quotPrecheck", "allowSectionVars"]),
+            true,
+        );
+        // `withScope (fun sc => { sc with opts }) do elabCommand macroDecl`
+        let scopes: Vec<lean_types::lean::elab::command::scope::Scope> =
+            m.with_state(|s| s.scopes().iter().cloned().collect());
+        match scopes.first().cloned() {
+            None => {
+                lean_calls::lean::elab::command::elab_command(m, macro_decl)?;
+            }
+            Some(h) => {
+                let tail = lean_types::List::from_vec(scopes[1..].to_vec());
+                lean_obj::except::try_finally(
+                    m,
+                    |m| {
+                        let new_scopes =
+                            lean_types::List::cons(h.clone().with_opts(opts), tail.clone());
+                        m.state().update(|s| s.with_scopes(new_scopes));
+                        lean_calls::lean::elab::command::elab_command(m, macro_decl.clone())
+                            .map(|_| ())
+                    },
+                    |m| {
+                        let old = lean_types::List::cons(h.clone(), tail.clone());
+                        m.state().update(|s| s.with_scopes(old));
+                        Ok(())
+                    },
+                )?;
+            }
+        }
+    } else {
+        lean_calls::lean::elab::command::elab_command(m, macro_decl)?;
+    }
+    let r = lift_macro_m(
+        m,
+        en_imports::mk_unexpander_pap(attr_kind.clone(), pat, qrhs).into_obj(),
+    )?;
+    let delab: lean_types::Option<Syntax> = lean_types::Option::from_obj(r);
+    if let Some(d) = delab.get() {
+        lean_calls::lean::elab::command::elab_command(m, d.clone())?;
+    }
+    Ok(())
+}
+
+/// Port entry of `elabNotation`.
+pub mod en_entries {
+    use super::*;
+
+    /// `elabNotation` (a `CommandElab`).
+    pub fn elab_notation(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
+        super::elab_notation(m, &stx)
     }
 }
