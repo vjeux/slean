@@ -1050,3 +1050,159 @@ fn elab_declaration_body(
     )?;
     Ok(())
 }
+
+// ---------------------------------------------------------------------------------------------
+// `elabAttr` (docstring track).
+
+/// `elabAttr stx`: `attribute [$attrs,*] $ids*` — the attributes applied to (and `-attr`s erased
+/// from) each named declaration.
+pub fn elab_attr(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::monad::TermFamily;
+    let mut attr_insts: Vec<Syntax> = Vec::new();
+    let mut to_erase: Vec<Name> = Vec::new();
+    for attr_kind_stx in lean_calls::init::meta::defs::get_sep_args(&arg(&stx, 2)).iter() {
+        if name_beq(&kind(attr_kind_stx), &cmd("eraseAttr")) {
+            let attr_name = lean_calls::init::prelude::erase_macro_scopes(
+                &lean_calls::init::prelude::get_id(&arg(attr_kind_stx, 1)),
+            );
+            let env = m.with_state(|s| s.env().clone());
+            if lean_calls::lean::attributes::is_attribute(env, &attr_name) {
+                to_erase.push(attr_name);
+            } else {
+                let s = |t: &str| {
+                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t))
+                };
+                let msg = lean_types::lean::message::MessageData::compose(
+                    lean_types::lean::message::MessageData::compose(
+                        s("unknown attribute ["),
+                        lean_calls::lean::message::of_name(attr_name),
+                    ),
+                    s("]"),
+                );
+                lean_calls::lean::elab::guard_msgs::log_error_at_elab_guard_msgs(
+                    m,
+                    attr_kind_stx,
+                    msg,
+                )?;
+            }
+        } else {
+            attr_insts.push(attr_kind_stx.clone());
+        }
+    }
+    let attrs = lean_calls::lean::elab::declaration::elab_attrs_at_elab_declaration(
+        m,
+        &LArray::from_vec(attr_insts),
+    )?;
+    let to_erase = LArray::from_vec(to_erase);
+    for ident in lean_calls::init::prelude::get_args(&arg(&stx, 4)).iter() {
+        let r = ident.clone();
+        let (ident, attrs, to_erase) = (ident.clone(), attrs.clone(), to_erase.clone());
+        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+            elab_attr_ident(t, &ident, &attrs, &to_erase)
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+        crate::builtin_command::with_ref_cmd(m, &r, |m| {
+            lean_calls::lean::elab::command::lift_term_elab_m::<lean_obj::Obj>(m, k.into_obj())
+        })?;
+    }
+    Ok(())
+}
+
+/// `elabAttr`'s per-declaration part (under `liftTermElabM`, at the identifier): the declaration
+/// resolved (a built-in simproc's name also accepted), the attributes applied and erased, and a
+/// non-local attribute on an imported declaration recorded for Shake.
+fn elab_attr_ident(
+    t: &mut lean_types::monad::TermM<'_>,
+    ident: &Syntax,
+    attrs: &LArray<lean_types::lean::elab::attributes::Attribute>,
+    to_erase: &LArray<Name>,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::attributes::AttributeKind;
+    use lean_types::lean::elab::attributes::AttributeApi as _;
+    use lean_types::monad::TermFamily;
+    // HACK (Lean's): allows `attribute` to disable built-in simprocs.
+    let decl_names = match lean_calls::lean::elab::info_tree::main::realize_global_const_with_infos(
+        t.inner_mut().inner_mut(),
+        ident.clone(),
+        LOption::none(),
+    ) {
+        Ok(ns) => ns,
+        Err(ex)
+            if !lean_calls::lean::exception::is_interrupt(&ex)
+                && !lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+        {
+            let name = lean_calls::init::prelude::erase_macro_scopes(
+                &lean_calls::init::prelude::get_id(ident),
+            );
+            if lean_calls::lean::meta::tactic::simp::simproc::is_builtin_simproc(
+                t.inner_mut().inner_mut(),
+                &name,
+            )? {
+                lean_types::List::from_vec(vec![name])
+            } else {
+                lean_calls::lean::elab::builtin_term::throw_unknown_constant_at_elab_value_of(
+                    t, ident, name,
+                )?;
+                unreachable!("throwUnknownConstantAt returned")
+            }
+        }
+        Err(ex) => return Err(ex),
+    };
+    let decl_name = lean_calls::lean::elab::declaration::ensure_non_ambiguous_at_elab_attr(
+        t,
+        ident.clone(),
+        decl_names,
+    )?;
+    let exporting = !lean_calls::lean::private_name::is_private_name(&decl_name)
+        && attrs.iter().any(|a| a.kind() != AttributeKind::Local);
+    let n = decl_name.clone();
+    let rec = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+        lean_calls::lean::elab::doc_string::builtin::term_record_extra_mod_use_from_decl(
+            t,
+            n.clone(),
+            false,
+        )
+        .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::term::term_elab_m::with_exporting_at_apply_attributes_core(
+        t,
+        rec.into_obj(),
+        exporting,
+    )?;
+    lean_calls::lean::elab::term::term_elab_m::apply_attributes(
+        t,
+        decl_name.clone(),
+        attrs.clone(),
+    )?;
+    for attr_name in to_erase.iter() {
+        lean_calls::lean::attributes::erase(
+            t.inner_mut().inner_mut(),
+            decl_name.clone(),
+            attr_name.clone(),
+        )?;
+    }
+    let env = {
+        use lean_types::lean::core_m::StateApi as _;
+        t.inner().inner().with_state(|s| s.env().clone())
+    };
+    if lean_calls::lean::environment::is_imported_const(&env, &decl_name) {
+        // A non-local attribute on an imported declaration: an indirect reference for Shake.
+        if let Some(attr) = attrs.iter().find(|a| a.kind() != AttributeKind::Local) {
+            let kind =
+                lean_calls::init::data::to_string::name::to_string(attr.name().clone(), true);
+            lean_calls::lean::elab::declaration::record_indirect_mod_use_at_elab_attr(
+                t, kind, decl_name,
+            )?;
+        }
+    }
+    Ok(())
+}

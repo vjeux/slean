@@ -423,7 +423,11 @@ fn modify_scope_r(m: &mut CommandM<'_>, f: impl FnOnce(Scope) -> Scope) {
 }
 
 /// `withRef ref x` in `CommandElabM`.
-fn with_ref_cmd<R>(m: &mut CommandM<'_>, r: &Syntax, f: impl FnOnce(&mut CommandM<'_>) -> R) -> R {
+pub(crate) fn with_ref_cmd<R>(
+    m: &mut CommandM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut CommandM<'_>) -> R,
+) -> R {
     use lean_types::lean::elab::command::ContextApi as _;
     let ctx = m.ctx().clone();
     let new_ref = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
