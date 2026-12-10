@@ -5279,3 +5279,45 @@ pub fn resolve_dotted_ident_fn(
         resolve_dotted_ident_fn_with_forall_body(m, expected_type, k.into_obj())
     })
 }
+
+/// `mergeFailures failures` (private in Lean): every failed overload's info tree (in its saved
+/// context) under one choice node, then the "overloaded" error with each failure nested (the loop
+/// that restores each failure's state stays compiled).
+pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        ChoiceInfo, ElabInfo, ElabInfoApi as _, Info, InfoApi as _, InfoTree, InfoTreeApi as _,
+    };
+    let r#ref = m.inner().inner().ctx().r#ref().clone();
+    let info = Info::of_choice_info(ChoiceInfo::from_obj(
+        ElabInfo::mk(
+            <Name as lean_types::init::prelude::NameApi>::anonymous(),
+            r#ref,
+        )
+        .into_obj(),
+    ));
+    let n = failures.len();
+    let fs = failures.clone();
+    let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        lean_calls::lean::elab::app::merge_failures_loop(m, &fs, n, 0, Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+    });
+    let mk_tree = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |_, a| {
+        let children =
+            lean_types::lean::data::persistent_array::PersistentArray::<InfoTree>::from_obj(
+                a[0].clone(),
+            );
+        Ok(InfoTree::node(info.clone(), children).into_obj())
+    });
+    lean_calls::lean::elab::app::with_info_tree_context_at_merge_failures(
+        m,
+        x.into_obj(),
+        mk_tree.into_obj(),
+    )?;
+    let exs = lean_calls::lean::elab::app::merge_failures_exceptions(n, 0, failures);
+    let msg = lean_calls::lean::message::of_format(
+        lean_types::init::data::format::basic::Format::text(LString::new("overloaded")),
+    );
+    lean_calls::lean::elab::app::throw_error_with_nested_errors_at_merge_failures(m, msg, exs)
+}
