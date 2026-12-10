@@ -55,6 +55,7 @@ Init.Data.Nat.Log2
 Init.Data.Fin.Basic
 Lean.Meta.StringLitProof
 Init.Grind.Ring.FieldSolver
+Init.Grind.Ring.CommSemiringAdapter
 Lean.Cadical.Internal
 Lean.Meta.Tactic.BVDecide.External
 Std.Internal.Parsec.ByteArray
