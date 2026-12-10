@@ -351,3 +351,91 @@ pub fn extension_add_fun_cc_attr(
     use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
     ext_add(m, &ext, Entry::fun_cc(decl_name), attr_kind)
 }
+
+/// `modifyEnv fun env => ext.modifyState env f` for a `grind` attribute's extension, `f`
+/// replacing one field of the top state with `v` (`{ s with field := v }`).
+fn modify_ext_state(
+    m: &mut CoreM<'_>,
+    ext: &lean_obj::Obj,
+    v: lean_obj::Obj,
+    with: fn(
+        lean_types::lean::meta::tactic::grind::extension::ExtensionState,
+        lean_obj::Obj,
+    ) -> lean_types::lean::meta::tactic::grind::extension::ExtensionState,
+) {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::grind::extension::{Entry, ExtensionState};
+    // The extension may apply `f` on another thread: the captured value is shared.
+    let v = lean_obj::Shared::new(v);
+    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+        let s = ExtensionState::from_obj(args.pop().expect("one argument"));
+        with(s, v.get().clone()).into_obj()
+    });
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        Entry,
+        Entry,
+        ExtensionState,
+    >::from_obj(ext.clone());
+    slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
+        lean_calls::lean::scoped_env_extension::modify_state(ext, env, f.into_obj())
+    });
+}
+
+/// `ext.eraseExtAttr declName` (tactic-meta track).
+pub fn extension_erase_ext_attr(m: &mut CoreM<'_>, ext: lean_obj::Obj, decl_name: Name) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    let s = state(m, &ext);
+    let ext_thms = lean_calls::lean::meta::tactic::grind::ext_attr::erase_decl(
+        m,
+        s.ext_thms().clone(),
+        decl_name,
+    )?;
+    modify_ext_state(m, &ext, ext_thms, |s, v| s.with_ext_thms(v));
+    Ok(())
+}
+
+/// `ext.eraseCasesAttr declName` (tactic-meta track).
+pub fn extension_erase_cases_attr(
+    m: &mut CoreM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::{CasesTypes, ExtensionStateApi as _};
+    lean_calls::lean::meta::tactic::grind::cases::ensure_not_builtin_cases(m, decl_name.clone())?;
+    let s = state(m, &ext);
+    let cases_types = lean_calls::lean::meta::tactic::grind::cases::erase_decl(
+        m,
+        s.cases_types().clone(),
+        decl_name,
+    )?;
+    modify_ext_state(m, &ext, cases_types.into_obj(), |s, v| {
+        s.with_cases_types(CasesTypes::from_obj(v))
+    });
+    Ok(())
+}
+
+/// `ext.eraseFunCCAttr declName` (tactic-meta track).
+pub fn extension_erase_fun_cc_attr(
+    m: &mut CoreM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+) -> Res<()> {
+    use lean_containers::TreeSetExt as _;
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    let s = state(m, &ext);
+    if !s
+        .fun_cc()
+        .contains(lean_containers::name::quick_cmp, &decl_name)
+    {
+        crate::extension::throw_not_marked_with_grind_attribute(m, decl_name.clone())?;
+    }
+    let fun_cc = s
+        .fun_cc()
+        .clone()
+        .erase(lean_containers::name::quick_cmp, &decl_name);
+    modify_ext_state(m, &ext, fun_cc.into_obj(), |s, v| {
+        s.with_fun_cc(TreeSet::from_obj(v))
+    });
+    Ok(())
+}
