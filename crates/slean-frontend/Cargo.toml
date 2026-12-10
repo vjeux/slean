@@ -18,6 +18,7 @@ slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-grind = { path = "../slean-grind" }
 slean-grind-elab = { path = "../slean-grind-elab" }
 slean-sym = { path = "../slean-sym" }
+slean-doc = { path = "../slean-doc" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-parser = { path = "../slean-parser" }
 slean-grammar = { path = "../slean-grammar" }

@@ -1057,6 +1057,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-doc"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "slean-core",
+ "slean-elab",
+ "slean-leanobj",
+ "slean-parser",
+ "slean-rt",
+ "slean-rt-std",
+]
+
+[[package]]
 name = "slean-elab"
 version = "0.0.0"
 dependencies = [
@@ -1099,6 +1115,7 @@ dependencies = [
  "slean-compiler",
  "slean-compiler-ir",
  "slean-core",
+ "slean-doc",
  "slean-elab",
  "slean-grammar",
  "slean-grind",
