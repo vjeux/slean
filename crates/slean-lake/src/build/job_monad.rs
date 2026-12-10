@@ -1253,3 +1253,180 @@ pub fn mk_lean_link_args(
     });
     m.finish(r)
 }
+
+// ----- Job.Basic's mapping and constant jobs (`Lake/Build/Job/Basic.lean`).
+
+fn job_with_task(this: &Obj, task: Obj, kind: Obj) -> Obj {
+    let c = this.ctor().expect("a Job");
+    Obj::new_ctor(0, [task, kind, c.field(2).clone()], 1)
+        .u8(0, c.u8(0))
+        .finish()
+}
+
+/// `Lake.Job.mapResult f self prio sync`: the job with its task mapped by `f` and the kind.
+pub fn job_map_result(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Obj {
+    let task = this.ctor().expect("a Job").field(0).clone();
+    let t = task_map_core(f, task, prio_u32(&prio), u8::from(sync), 0);
+    job_with_task(&this, t, kind)
+}
+
+/// `Lake.Job.mapOk f self prio sync`: `f` on a successful result's value and state; errors
+/// kept.
+pub fn job_map_ok(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Obj {
+    let fs = lean_obj::Shared::new(f);
+    let g = Closure::from_fn(1, move |args| {
+        let c = args[0].ctor().expect("a JobResult");
+        if c.tag() == 0 {
+            Closure::cast_ref(fs.get()).apply2(c.field(0).clone(), c.field(1).clone())
+        } else {
+            args[0].clone()
+        }
+    })
+    .into_obj();
+    job_map_result(kind, g, this, prio, sync)
+}
+
+/// `Lake.Job.map f self prio sync`: `f` on a successful result's value.
+pub fn job_map(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Obj {
+    let fs = lean_obj::Shared::new(f);
+    let g = Closure::from_fn(1, move |args| {
+        let c = args[0].ctor().expect("a JobResult");
+        if c.tag() == 0 {
+            let v = Closure::cast_ref(fs.get()).apply1(c.field(0).clone());
+            Obj::new_ctor(0, [v, c.field(1).clone()], 0).finish()
+        } else {
+            args[0].clone()
+        }
+    })
+    .into_obj();
+    job_map_result(kind, g, this, prio, sync)
+}
+
+/// `Lake.Job.pure a log caption`: a finished job of `a` with the log.
+pub fn job_pure(kind: Obj, a: Obj, log: Obj, caption: LString) -> Obj {
+    let st = crate::build::job_basic::job_state(
+        log,
+        crate::build::trace::build_trace_nil(LString::new("<nil>")),
+        Nat::from_u64(0).into_obj(),
+        0,
+        false,
+        false,
+    );
+    let r = Obj::new_ctor(0, [a, st], 0).finish();
+    crate::build::job_basic::of_task(kind, lean_obj::LTask::pure(r).into_obj(), caption)
+}
+
+/// `Lake.Job.traceRoot a caption`: a finished job of `a` whose trace is `caption`'s nil trace
+/// (anonymous, uncaptioned).
+pub fn job_trace_root(a: Obj, caption: LString) -> Obj {
+    let st = crate::build::job_basic::job_state(
+        LArray::<Obj>::new().into_obj(),
+        crate::build::trace::build_trace_nil(caption),
+        Nat::from_u64(0).into_obj(),
+        0,
+        false,
+        false,
+    );
+    let r = Obj::new_ctor(0, [a, st], 0).finish();
+    crate::build::job_basic::of_task(
+        Obj::boxed(0),
+        lean_obj::LTask::pure(r).into_obj(),
+        LString::new(""),
+    )
+}
+
+/// `Lake.Job.wait? self`: the job's value once finished, if it succeeded.
+pub fn job_wait_q(this: Obj) -> Obj {
+    let r = wait(this);
+    let c = r.ctor().expect("a JobResult");
+    if c.tag() == 0 {
+        Obj::new_ctor(1, [c.field(0).clone()], 0).finish()
+    } else {
+        Obj::boxed(0)
+    }
+}
+
+/// `Lake.SpawnM.ofFn f`: `f` over the readers and the trace.
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_m_of_fn(
+    f: Obj,
+    fetch: Obj,
+    pkg: &impl Value,
+    stack: &impl Value,
+    store: &impl Value,
+    ctx: &impl Value,
+    trace: &impl Value,
+) -> Obj {
+    Closure::cast_ref(&f).apply(vec![
+        fetch,
+        pkg.as_obj().clone(),
+        stack.as_obj().clone(),
+        store.as_obj().clone(),
+        ctx.as_obj().clone(),
+        trace.as_obj().clone(),
+        Obj::boxed(0),
+    ])
+}
+
+/// `Lake.SpawnM.toFn self`: the action over the readers and the trace.
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_m_to_fn(
+    x: Obj,
+    fetch: Obj,
+    pkg: impl Value,
+    stack: impl Value,
+    store: impl Value,
+    ctx: impl Value,
+    trace: impl Value,
+) -> Obj {
+    Closure::cast_ref(&x).apply(vec![
+        fetch,
+        pkg.into_obj(),
+        stack.into_obj(),
+        store.into_obj(),
+        ctx.into_obj(),
+        trace.into_obj(),
+        Obj::boxed(0),
+    ])
+}
+
+/// `Lake.Job.bindTask f self` in a monad (`[toApplicative, toBind]`): `f` on the job's task,
+/// then the job with the new task and the kind, through `bind` and `pure`.
+pub fn job_bind_task(monad: impl Value, kind: impl Value, f: Obj, this: Obj) -> Obj {
+    let m = monad.as_obj().ctor().expect("a Monad");
+    let bind = m.field(1).clone();
+    let pure = m.field(0).ctor().expect("an Applicative").field(1).clone();
+    let task = this.ctor().expect("a Job").field(0).clone();
+    let x = Closure::cast_ref(&f).apply1(task);
+    let (ts, ks, ps) = (
+        lean_obj::Shared::new(this),
+        lean_obj::Shared::new(kind.into_obj()),
+        lean_obj::Shared::new(pure),
+    );
+    let k = Closure::from_fn(1, move |args| {
+        let j = job_with_task(ts.get(), args[0].clone(), ks.get().clone());
+        Closure::cast_ref(ps.get()).apply2(Obj::boxed(0), j)
+    })
+    .into_obj();
+    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), x, k])
+}
+
+/// `Lake.Job.collectVector jobs traceCaption`: a job of the jobs' values, folded from a root
+/// job of placeholders, each value set in place by a synchronous `zipWith`.
+pub fn job_collect_vector(n: Nat, jobs: impl Value, caption: LString) -> Obj {
+    let n = n.to_u64().unwrap_or(0) as usize;
+    let placeholders = LArray::from_vec(vec![Obj::boxed(0); n]).into_obj();
+    let mut job = job_trace_root(placeholders, caption);
+    let js = LArray::<Obj>::cast_ref(jobs.as_obj()).clone();
+    for i in 0..n {
+        let set = Closure::from_fn(2, move |args| {
+            let mut v: Vec<Obj> = LArray::<Obj>::cast_ref(&args[0]).iter().cloned().collect();
+            v[i] = args[1].clone();
+            LArray::from_vec(v).into_obj()
+        })
+        .into_obj();
+        let other = js.get(i).cloned().expect("a job");
+        job = zip_with(Obj::boxed(0), set, job, other, Nat::from_u64(0), true);
+    }
+    job
+}

@@ -337,3 +337,8 @@ mod tests {
         assert_eq!(crlf_to_lf("a\r\nb\rc\r\n"), "a\nb\rc\n");
     }
 }
+
+/// `MTime`'s `compare`, for ports in other files.
+pub(crate) fn mtime_cmp_pub(a: &Obj, b: &Obj) -> std::cmp::Ordering {
+    mtime_cmp(a, b)
+}

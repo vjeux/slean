@@ -2871,3 +2871,59 @@ pub(crate) fn st_ref_take_pub(r: &Obj) -> Obj {
 pub(crate) fn st_ref_put_pub(r: &Obj, a: Obj) -> Obj {
     st_ref_put_c(r, a)
 }
+
+// ----- Generic helpers (`[ToJson α]`, `[Functor m] [MonadBuild m]`) and deprecated aliases.
+
+/// `Lake.BuildMetadata.ofBuild depTrace outputs log` (with the `ToJson` instance's function).
+pub fn of_build(to_json: impl Value, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
+    let j = Json::from_obj(lean_obj::closure::Closure::cast_ref(to_json.as_obj()).apply1(outputs));
+    of_build_core(dep_trace, j, log)
+}
+
+/// `Lake.writeBuildTrace path depTrace outputs log`: the metadata of the build written to the
+/// trace file.
+pub fn write_build_trace(
+    to_json: impl Value,
+    path: FilePath,
+    dep_trace: &Obj,
+    outputs: Obj,
+    log: Obj,
+) -> Result<(), IoError> {
+    write_metadata(path, of_build(to_json, dep_trace, outputs, log))
+}
+
+/// `Lake.Internal.getOutputsRef? pkg`: the build context's outputs map when the package is the
+/// tracked one, mapped over `readThe BuildContext` with the `Functor` instance.
+pub fn get_outputs_ref_q(functor: impl Value, inst: Obj, pkg: Obj) -> Obj {
+    let ps = lean_obj::Shared::new(pkg);
+    let f = lean_obj::closure::Closure::from_fn(1, move |args| {
+        let ctx = args[0].ctor().expect("a BuildContext");
+        let idx = ctx.field(0).ctor().expect("a BuildConfig").field(2).clone();
+        let ws_idx = ps.get().ctor().expect("a Package").field(0).clone();
+        if Nat::cast_ref(&ws_idx) == Nat::cast_ref(&idx) {
+            ctx.field(5).clone()
+        } else {
+            Obj::boxed(0)
+        }
+    })
+    .into_obj();
+    let map = functor.as_obj().ctor().expect("a Functor").field(0).clone();
+    lean_obj::closure::Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), f, inst])
+}
+
+/// `Lake.SavedTrace.replayOrFetchIfUpToDate inputHash self` (deprecated): `replayCachedIfUpToDate`.
+#[allow(clippy::too_many_arguments)]
+pub fn replay_or_fetch_if_up_to_date(
+    input_hash: u64,
+    saved: &Obj,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let b = replay_cached_in(&mut m, input_hash, saved);
+    m.finish(Ok(Obj::boxed(usize::from(b))))
+}

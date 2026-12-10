@@ -51,3 +51,32 @@ pub fn descrs(arts: Obj) -> Obj {
     });
     Obj::new_ctor(0, fields, 1).u8(0, c.u8(0)).finish()
 }
+
+/// `Lake.ModuleOutputDescrs.toJson self`: `{"m": isModule, "o": oleanParts, "i": ilean}` with
+/// `rs`, `r`, `c`, `b` and `l` for the IR signature, IR, C, bitcode and archive when present.
+pub fn module_output_descrs_to_json(d: Obj) -> lean_types::lean::data::json::basic::Json {
+    use crate::util::json_object as jo;
+    use lean_types::lean::data::json::basic::Json;
+    let c = d.ctor().expect("a ModuleOutputDescrs");
+    let descr = |o: &Obj| crate::config::artifact::artifact_descr_to_json(o.clone());
+    let mut obj = jo::empty();
+    let no: [Obj; 0] = [];
+    let m = Json::from_obj(Obj::new_ctor(1, no, 1).u8(0, c.u8(0)).finish());
+    obj = jo::insert_json(obj, lean_obj::LString::new("m"), m);
+    let parts: Vec<Obj> = olean_parts(d.clone())
+        .iter()
+        .map(|p| descr(p).into_obj())
+        .collect();
+    obj = jo::insert_json(
+        obj,
+        lean_obj::LString::new("o"),
+        Json::from_obj(Obj::new_ctor(4, [LArray::from_vec(parts).into_obj()], 0).finish()),
+    );
+    obj = jo::insert_json(obj, lean_obj::LString::new("i"), descr(c.field(3)));
+    for (key, i) in [("rs", 4), ("r", 5), ("c", 6), ("b", 7), ("l", 8)] {
+        if let Some(x) = LOption::<Obj>::cast_ref(c.field(i)).get() {
+            obj = jo::insert_json(obj, lean_obj::LString::new(key), descr(x));
+        }
+    }
+    jo::to_json(obj)
+}

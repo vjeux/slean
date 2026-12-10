@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6e1d8549b439bc35
+//! ports.txt fingerprint: bee64af94726ba92
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -8789,6 +8789,954 @@ lean_obj::export! {
     }
     port "_private.Lake.Util.Version.0.Lake.VerRange.parseM.appendRange" = crate::util::version::append_range_port {
         fn l___private_Lake_Util_Version_0__Lake_VerRange_parseM_appendRange(x0: lean_obj::LArray<lean_obj::Obj>, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::LString) -> lean_obj::LArray<lean_obj::Obj>;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_common_pending;
+    port "Lake.SavedTrace.replayIfUpToDate._redArg" = crate::build::red_args::replay_if_up_to_date {
+        fn l_Lake_SavedTrace_replayIfUpToDate___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: lean_obj::Obj, x12: void) -> lean_obj::Obj;
+        boxed l_Lake_SavedTrace_replayIfUpToDate___redArg___boxed;
+    }
+    port "Lake.addLeanTrace._redArg" = crate::build::red_args::add_lean_trace {
+        fn l_Lake_addLeanTrace___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_addLeanTrace___redArg___boxed;
+    }
+    port "Lake.addPlatformTrace._redArg" = crate::build::red_args::add_platform_trace {
+        fn l_Lake_addPlatformTrace___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lake_addPlatformTrace___redArg___boxed;
+    }
+    port "Lake.addPureTrace._redArg" = crate::build::red_args::add_pure_trace {
+        fn l_Lake_addPureTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lake_addPureTrace___redArg___boxed;
+    }
+    port "Lake.buildFileAfterDep._redArg" = crate::build::red_args::build_file_after_dep {
+        fn l_Lake_buildFileAfterDep___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lake_buildFileAfterDep___redArg___boxed;
+    }
+    port "Lake.buildUnlessUpToDate._redArg" = crate::build::red_args::build_unless_up_to_date {
+        fn l_Lake_buildUnlessUpToDate___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: u8, x7: &lean_obj::Obj, x8: lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: &lean_obj::Obj, x13: lean_obj::Obj, x14: void) -> lean_obj::Obj;
+        boxed l_Lake_buildUnlessUpToDate___redArg___boxed;
+    }
+    port "Lake.buildUnlessUpToDate?._redArg" = crate::build::red_args::build_unless_up_to_date_q {
+        fn l_Lake_buildUnlessUpToDate_x3f___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: u8, x7: &lean_obj::Obj, x8: lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: &lean_obj::Obj, x13: lean_obj::Obj, x14: void) -> lean_obj::Obj;
+        boxed l_Lake_buildUnlessUpToDate_x3f___redArg___boxed;
+    }
+    port "Lake.checkHashUpToDate._redArg" = crate::build::red_args::check_hash_up_to_date {
+        fn l_Lake_checkHashUpToDate___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_checkHashUpToDate___redArg___boxed;
+    }
+    port "Lake.getArtifacts?._redArg" = crate::build::red_args::get_artifacts_q {
+        fn l_Lake_getArtifacts_x3f___redArg(x0: lean_obj::Obj, x1: u64, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lake_getArtifacts_x3f___redArg___boxed;
+    }
+    port "Lake.inputFile._redArg" = crate::build::red_args::input_file {
+        fn l_Lake_inputFile___redArg(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_inputFile___redArg___boxed;
+    }
+    port "Lake.mkLinkArgs._redArg" = crate::build::red_args::mk_link_args {
+        fn l_Lake_mkLinkArgs___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_mkLinkArgs___redArg___boxed;
+    }
+    port "Lake.OutputStatus.ctorElim" = crate::build::enum_helpers::enum_ctor_elim {
+        fn l_Lake_OutputStatus_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OutputStatus_ctorElim___boxed;
+    }
+    port "Lake.OutputStatus.ctorElim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_OutputStatus_ctorElim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OutputStatus_ctorElim___redArg___boxed;
+    }
+    port "Lake.OutputStatus.hashUpToDate.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_OutputStatus_hashUpToDate_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OutputStatus_hashUpToDate_elim___boxed;
+    }
+    port "Lake.OutputStatus.hashUpToDate.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_OutputStatus_hashUpToDate_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OutputStatus_hashUpToDate_elim___redArg___boxed;
+    }
+    port "Lake.OutputStatus.mtimeUpToDate.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_OutputStatus_mtimeUpToDate_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OutputStatus_mtimeUpToDate_elim___boxed;
+    }
+    port "Lake.OutputStatus.mtimeUpToDate.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_OutputStatus_mtimeUpToDate_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OutputStatus_mtimeUpToDate_elim___redArg___boxed;
+    }
+    port "Lake.OutputStatus.outOfDate.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_OutputStatus_outOfDate_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OutputStatus_outOfDate_elim___boxed;
+    }
+    port "Lake.OutputStatus.outOfDate.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_OutputStatus_outOfDate_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OutputStatus_outOfDate_elim___redArg___boxed;
+    }
+    port "Lake.OutputStatus.ofNat" = crate::build::enum_helpers::output_status_of_nat {
+        fn l_Lake_OutputStatus_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_Lake_OutputStatus_ofNat___boxed;
+    }
+    port "Lake.instDecidableEqOutputStatus" = crate::build::enum_helpers::enum_dec_eq {
+        fn l_Lake_instDecidableEqOutputStatus(x0: u8, x1: u8) -> bool;
+        boxed l_Lake_instDecidableEqOutputStatus___boxed;
+    }
+    port "Lake.SavedTrace.ctorElim" = crate::build::enum_helpers::saved_trace_ctor_elim {
+        fn l_Lake_SavedTrace_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_SavedTrace_ctorElim___boxed;
+        red_arg l_Lake_SavedTrace_ctorElim___redArg(x2, x4);
+    }
+    port "Lake.SavedTrace.ctorElim._redArg" = crate::build::enum_helpers::saved_trace_elim {
+        fn l_Lake_SavedTrace_ctorElim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.SavedTrace.invalid.elim" = crate::build::enum_helpers::saved_trace_case_elim {
+        fn l_Lake_SavedTrace_invalid_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.SavedTrace.invalid.elim._redArg" = crate::build::enum_helpers::saved_trace_elim {
+        fn l_Lake_SavedTrace_invalid_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.SavedTrace.missing.elim" = crate::build::enum_helpers::saved_trace_case_elim {
+        fn l_Lake_SavedTrace_missing_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.SavedTrace.missing.elim._redArg" = crate::build::enum_helpers::saved_trace_elim {
+        fn l_Lake_SavedTrace_missing_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.SavedTrace.ok.elim" = crate::build::enum_helpers::saved_trace_case_elim {
+        fn l_Lake_SavedTrace_ok_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.SavedTrace.ok.elim._redArg" = crate::build::enum_helpers::saved_trace_elim {
+        fn l_Lake_SavedTrace_ok_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildMetadata.ofBuild" = crate::build::common::of_build {
+        fn l_Lake_BuildMetadata_ofBuild(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_BuildMetadata_ofBuild___boxed;
+    }
+    port "Lake.BuildMetadata.ofBuild._redArg" = crate::build::red_args::of_build {
+        fn l_Lake_BuildMetadata_ofBuild___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_BuildMetadata_ofBuild___redArg___boxed;
+    }
+    port "Lake.writeBuildTrace" = crate::build::common::write_build_trace {
+        fn l_Lake_writeBuildTrace(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::file_path::FilePath, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: void) -> eio ();
+        boxed l_Lake_writeBuildTrace___boxed;
+    }
+    port "Lake.writeBuildTrace._redArg" = crate::build::red_args::write_build_trace {
+        fn l_Lake_writeBuildTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lake_writeBuildTrace___redArg___boxed;
+    }
+    port "Lake.Internal.getOutputsRef?" = crate::build::common::get_outputs_ref_q {
+        fn l_Lake_Internal_getOutputsRef_x3f(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Internal.getOutputsRef?._redArg" = crate::build::red_args::get_outputs_ref_q {
+        fn l_Lake_Internal_getOutputsRef_x3f___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.SavedTrace.replayOrFetchIfUpToDate" = crate::build::common::replay_or_fetch_if_up_to_date {
+        fn l_Lake_SavedTrace_replayOrFetchIfUpToDate(x0: u64, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_SavedTrace_replayOrFetchIfUpToDate___boxed;
+    }
+    port "Lake.SavedTrace.replayOrFetchIfUpToDate._redArg" = crate::build::red_args::replay_or_fetch_if_up_to_date {
+        fn l_Lake_SavedTrace_replayOrFetchIfUpToDate___redArg(x0: u64, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_SavedTrace_replayOrFetchIfUpToDate___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_context_pending;
+    port "Lake.getBuildContext" = crate::build::context_getters::get_build_context {
+        fn l_Lake_getBuildContext(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_getBuildContext___boxed;
+    }
+    port "Lake.getBuildContext._redArg" = crate::build::context_getters::get_build_context {
+        fn l_Lake_getBuildContext___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_getBuildContext___redArg___boxed;
+    }
+    port "Lake.getLeanTrace" = crate::build::context_getters::get_lean_trace {
+        fn l_Lake_getLeanTrace(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getLeanTrace._redArg" = crate::build::context_getters::get_lean_trace {
+        fn l_Lake_getLeanTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getBuildConfig" = crate::build::context_getters::get_build_config {
+        fn l_Lake_getBuildConfig(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getBuildConfig._redArg" = crate::build::context_getters::get_build_config {
+        fn l_Lake_getBuildConfig___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getIsOldMode" = crate::build::context_getters::get_is_old_mode {
+        fn l_Lake_getIsOldMode(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getIsOldMode._redArg" = crate::build::context_getters::get_is_old_mode {
+        fn l_Lake_getIsOldMode___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getTrustHash" = crate::build::context_getters::get_trust_hash {
+        fn l_Lake_getTrustHash(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getTrustHash._redArg" = crate::build::context_getters::get_trust_hash {
+        fn l_Lake_getTrustHash___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getNoBuild" = crate::build::context_getters::get_no_build {
+        fn l_Lake_getNoBuild(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getNoBuild._redArg" = crate::build::context_getters::get_no_build {
+        fn l_Lake_getNoBuild___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getVerbosity" = crate::build::context_getters::get_verbosity {
+        fn l_Lake_getVerbosity(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getVerbosity._redArg" = crate::build::context_getters::get_verbosity {
+        fn l_Lake_getVerbosity___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getIsVerbose" = crate::build::context_getters::get_is_verbose {
+        fn l_Lake_getIsVerbose(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getIsVerbose._redArg" = crate::build::context_getters::get_is_verbose {
+        fn l_Lake_getIsVerbose___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getIsQuiet" = crate::build::context_getters::get_is_quiet {
+        fn l_Lake_getIsQuiet(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getIsQuiet._redArg" = crate::build::context_getters::get_is_quiet {
+        fn l_Lake_getIsQuiet___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getLeanOptOverrides" = crate::build::context_getters::get_lean_opt_overrides {
+        fn l_Lake_getLeanOptOverrides(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getLeanOptOverrides._redArg" = crate::build::context_getters::get_lean_opt_overrides {
+        fn l_Lake_getLeanOptOverrides___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getMacOSXDeploymentTarget?" = crate::build::context_getters::get_macosx_deployment_target_q {
+        fn l_Lake_getMacOSXDeploymentTarget_x3f(x0: _ O, x1: lean_types::init::prelude::Functor<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.getMacOSXDeploymentTarget?._redArg" = crate::build::context_getters::get_macosx_deployment_target_q {
+        fn l_Lake_getMacOSXDeploymentTarget_x3f___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadLiftLakeMBuildTOfPure" = crate::build::context_getters::inst_monad_lift_lake_m {
+        fn l_Lake_instMonadLiftLakeMBuildTOfPure(x0: _ O, x1: lean_types::init::prelude::Pure<lean_obj::Obj>) -> lean_types::init::prelude::MonadLift<lean_obj::Obj>;
+    }
+    port "Lake.instMonadLiftLakeMBuildTOfPure._redArg" = crate::build::context_getters::inst_monad_lift_lake_m {
+        fn l_Lake_instMonadLiftLakeMBuildTOfPure___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadLiftLakeMBuildTOfPure._redArg._lam_0" = crate::build::context_getters::inst_monad_lift_lake_m_lam {
+        fn l_Lake_instMonadLiftLakeMBuildTOfPure___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_data_pending;
+    port "Lake.OptDataKind.anonymous._redArg" = crate::build::red_args::anonymous {
+        fn l_Lake_OptDataKind_anonymous___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_OptDataKind_anonymous___redArg___boxed;
+    }
+    port "Lake.OptDataKind.isAnonymous._redArg" = crate::build::red_args::is_anonymous {
+        fn l_Lake_OptDataKind_isAnonymous___redArg(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_OptDataKind_isAnonymous___redArg___boxed;
+    }
+    port "Lake.OptDataKind.instOfDataKind" = crate::build::data::inst_of_data_kind {
+        fn l_Lake_OptDataKind_instOfDataKind(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OptDataKind_instOfDataKind___boxed;
+    }
+    port "Lake.OptDataKind.instOfDataKind._redArg" = crate::build::data::inst_of_data_kind {
+        fn l_Lake_OptDataKind_instOfDataKind___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_OptDataKind_instOfDataKind___redArg___boxed;
+    }
+    port "Lake.OptDataKind.instInhabited" = crate::build::data::inst_inhabited {
+        fn l_Lake_OptDataKind_instInhabited(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
+    port "Lake.OptDataKind.instInhabited._redArg" = crate::build::data::inst_inhabited {
+        fn l_Lake_OptDataKind_instInhabited___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_OptDataKind_instInhabited___redArg___boxed;
+    }
+    port "Lake.OptDataKind.instCoeOutName" = crate::build::data::inst_coe_out_name {
+        fn l_Lake_OptDataKind_instCoeOutName(x0: _ O) -> lean_types::init::coe::CoeOut<lean_obj::Obj>;
+    }
+    port "Lake.OptDataKind.instCoeOutName._redArg" = crate::build::data::inst_coe_out_name {
+        fn l_Lake_OptDataKind_instCoeOutName___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_OptDataKind_instCoeOutName___redArg___boxed;
+    }
+    port "Lake.OptDataKind.instToString" = crate::build::data::inst_to_string {
+        fn l_Lake_OptDataKind_instToString(x0: _ O) -> lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>;
+    }
+    port "Lake.OptDataKind.instToString._redArg" = crate::build::data::inst_to_string {
+        fn l_Lake_OptDataKind_instToString___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_OptDataKind_instToString___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_fetch_pending;
+    port "Lake.BuildInfo.fetch._redArg" = crate::build::red_args::build_info_fetch {
+        fn l_Lake_BuildInfo_fetch___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_BuildInfo_fetch___redArg___boxed;
+    }
+    port "Lake.FetchM.ofFn._redArg" = crate::build::red_args::fetch_m_of_fn {
+        fn l_Lake_FetchM_ofFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_FetchM_ofFn___redArg___boxed;
+    }
+    port "Lake.FetchM.toFn._redArg" = crate::build::red_args::fetch_m_to_fn {
+        fn l_Lake_FetchM_toFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_FetchM_toFn___redArg___boxed;
+    }
+    port "Lake.getCurrPackage?" = crate::build::context_getters::get_curr_package_q {
+        fn l_Lake_getCurrPackage_x3f(x0: _ O, x1: &lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Lake_getCurrPackage_x3f___boxed;
+    }
+    port "Lake.getCurrPackage?._redArg" = crate::build::context_getters::get_curr_package_q_r {
+        fn l_Lake_getCurrPackage_x3f___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_getCurrPackage_x3f___redArg___boxed;
+    }
+    port "Lake.withCurrPackage?" = crate::build::context_getters::with_curr_package_q {
+        fn l_Lake_withCurrPackage_x3f(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadWithReader<lean_obj::Obj>, x3: lean_types::Option<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.withCurrPackage?._redArg" = crate::build::context_getters::with_curr_package_q {
+        fn l_Lake_withCurrPackage_x3f___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.withCurrPackage" = crate::build::context_getters::with_curr_package {
+        fn l_Lake_withCurrPackage(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadWithReader<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.withCurrPackage._redArg" = crate::build::context_getters::with_curr_package {
+        fn l_Lake_withCurrPackage___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_index_pending;
+    port "Lake.FetchT.run" = crate::build::fetch::fetch_t_run {
+        fn l_Lake_FetchT_run(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_FetchT_run___boxed;
+    }
+    port "Lake.FetchT.run._redArg" = crate::build::fetch::fetch_t_run {
+        fn l_Lake_FetchT_run___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_FetchT_run___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_info_pending;
+    port "Lake.BuildInfo.ctorElim" = crate::build::enum_helpers::build_info_ctor_elim {
+        fn l_Lake_BuildInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_BuildInfo_ctorElim___boxed;
+        red_arg l_Lake_BuildInfo_ctorElim___redArg(x2, x4);
+    }
+    port "Lake.BuildInfo.ctorElim._redArg" = crate::build::enum_helpers::build_info_elim {
+        fn l_Lake_BuildInfo_ctorElim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildInfo.facet.elim" = crate::build::enum_helpers::build_info_case_elim {
+        fn l_Lake_BuildInfo_facet_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildInfo.facet.elim._redArg" = crate::build::enum_helpers::build_info_elim {
+        fn l_Lake_BuildInfo_facet_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildInfo.target.elim" = crate::build::enum_helpers::build_info_case_elim {
+        fn l_Lake_BuildInfo_target_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildInfo.target.elim._redArg" = crate::build::enum_helpers::build_info_elim {
+        fn l_Lake_BuildInfo_target_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Package.key" = crate::build::enum_helpers::package_key {
+        fn l_Lake_Package_key(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Package_key___boxed;
+    }
+    port "Lake.Package.targetKey" = crate::build::enum_helpers::package_target_key {
+        fn l_Lake_Package_targetKey(x0: lean_types::init::prelude::Name, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Package_targetKey___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_infos_pending;
+    port "Lake.ConfigTarget.key._redArg" = crate::build::red_args::config_target_key {
+        fn l_Lake_ConfigTarget_key___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_ConfigTarget_key___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_job_basic_pending;
+    port "Lake.JobResult.isCanceled._redArg" = crate::build::red_args::job_result_is_canceled {
+        fn l_Lake_JobResult_isCanceled___redArg(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_JobResult_isCanceled___redArg___boxed;
+    }
+    port "Lake.Job.cast._redArg" = crate::build::red_args::job_cast {
+        fn l_Lake_Job_cast___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Job_cast___redArg___boxed;
+    }
+    port "Lake.Job.error._redArg" = crate::build::red_args::job_error {
+        fn l_Lake_Job_error___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Job.getTrace._redArg" = crate::build::red_args::job_get_trace {
+        fn l_Lake_Job_getTrace___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Job.ofTask._redArg" = crate::build::red_args::job_of_task {
+        fn l_Lake_Job_ofTask___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Job.setCaption._redArg" = crate::build::red_args::job_set_caption {
+        fn l_Lake_Job_setCaption___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Job.setCaption?._redArg" = crate::build::red_args::job_set_caption_q {
+        fn l_Lake_Job_setCaption_x3f___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.JobAction.ctorElim" = crate::build::enum_helpers::enum_ctor_elim {
+        fn l_Lake_JobAction_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_ctorElim___boxed;
+    }
+    port "Lake.JobAction.ctorElim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_JobAction_ctorElim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_ctorElim___redArg___boxed;
+    }
+    port "Lake.JobAction.build.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_JobAction_build_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_build_elim___boxed;
+    }
+    port "Lake.JobAction.build.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_JobAction_build_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_build_elim___redArg___boxed;
+    }
+    port "Lake.JobAction.fetch.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_JobAction_fetch_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_fetch_elim___boxed;
+    }
+    port "Lake.JobAction.fetch.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_JobAction_fetch_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_fetch_elim___redArg___boxed;
+    }
+    port "Lake.JobAction.replay.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_JobAction_replay_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_replay_elim___boxed;
+    }
+    port "Lake.JobAction.replay.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_JobAction_replay_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_replay_elim___redArg___boxed;
+    }
+    port "Lake.JobAction.reuse.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_JobAction_reuse_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_reuse_elim___boxed;
+    }
+    port "Lake.JobAction.reuse.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_JobAction_reuse_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_reuse_elim___redArg___boxed;
+    }
+    port "Lake.JobAction.unknown.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_JobAction_unknown_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_unknown_elim___boxed;
+    }
+    port "Lake.JobAction.unknown.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_JobAction_unknown_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_unknown_elim___redArg___boxed;
+    }
+    port "Lake.JobAction.unpack.elim" = crate::build::enum_helpers::enum_ctor_case_elim {
+        fn l_Lake_JobAction_unpack_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_unpack_elim___boxed;
+    }
+    port "Lake.JobAction.unpack.elim._redArg" = crate::build::enum_helpers::enum_elim {
+        fn l_Lake_JobAction_unpack_elim___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_JobAction_unpack_elim___redArg___boxed;
+    }
+    port "Lake.JobAction.ofNat" = crate::build::enum_helpers::job_action_of_nat {
+        fn l_Lake_JobAction_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_Lake_JobAction_ofNat___boxed;
+    }
+    port "Lake.instDecidableEqJobAction" = crate::build::enum_helpers::enum_dec_eq {
+        fn l_Lake_instDecidableEqJobAction(x0: u8, x1: u8) -> bool;
+        boxed l_Lake_instDecidableEqJobAction___boxed;
+    }
+    port "Lake.instOrdJobAction.ord" = crate::build::enum_helpers::job_action_ord {
+        fn l_Lake_instOrdJobAction_ord(x0: u8, x1: u8) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lake_instOrdJobAction_ord___boxed;
+    }
+    port "Lake.Job.mapResult" = crate::build::job_monad::job_map_result {
+        fn l_Lake_Job_mapResult(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Nat, x6: bool) -> lean_obj::Obj;
+        boxed l_Lake_Job_mapResult___boxed;
+    }
+    port "Lake.Job.mapResult._redArg" = crate::build::red_args::job_map_result {
+        fn l_Lake_Job_mapResult___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8) -> lean_obj::Obj;
+        boxed l_Lake_Job_mapResult___redArg___boxed;
+    }
+    port "Lake.Job.mapOk" = crate::build::job_monad::job_map_ok {
+        fn l_Lake_Job_mapOk(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Nat, x6: bool) -> lean_obj::Obj;
+        boxed l_Lake_Job_mapOk___boxed;
+    }
+    port "Lake.Job.mapOk._redArg" = crate::build::red_args::job_map_ok {
+        fn l_Lake_Job_mapOk___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8) -> lean_obj::Obj;
+        boxed l_Lake_Job_mapOk___redArg___boxed;
+    }
+    port "Lake.Job.map" = crate::build::job_monad::job_map {
+        fn l_Lake_Job_map(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Nat, x6: bool) -> lean_obj::Obj;
+        boxed l_Lake_Job_map___boxed;
+    }
+    port "Lake.Job.map._redArg" = crate::build::red_args::job_map {
+        fn l_Lake_Job_map___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8) -> lean_obj::Obj;
+        boxed l_Lake_Job_map___redArg___boxed;
+    }
+    port "Lake.Job.pure" = crate::build::job_monad::job_pure {
+        fn l_Lake_Job_pure(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::LString) -> lean_obj::Obj;
+    }
+    port "Lake.Job.pure._redArg" = crate::build::red_args::job_pure {
+        fn l_Lake_Job_pure___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Job.traceRoot" = crate::build::job_monad::job_trace_root {
+        fn l_Lake_Job_traceRoot(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::LString) -> lean_obj::Obj;
+    }
+    port "Lake.Job.traceRoot._redArg" = crate::build::red_args::job_trace_root {
+        fn l_Lake_Job_traceRoot___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_job_monad_pending;
+    port "Lake.FetchM.runJobM._redArg" = crate::build::red_args::run_job_m {
+        fn l_Lake_FetchM_runJobM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_FetchM_runJobM___redArg___boxed;
+    }
+    port "Lake.JobM.ofFn._redArg" = crate::build::red_args::job_m_of_fn {
+        fn l_Lake_JobM_ofFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_JobM_ofFn___redArg___boxed;
+    }
+    port "Lake.JobM.runFetchM._redArg" = crate::build::red_args::run_fetch_m {
+        fn l_Lake_JobM_runFetchM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_JobM_runFetchM___redArg___boxed;
+    }
+    port "Lake.JobM.runSpawnM._redArg" = crate::build::red_args::run_spawn_m {
+        fn l_Lake_JobM_runSpawnM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_JobM_runSpawnM___redArg___boxed;
+    }
+    port "Lake.JobM.toFn._redArg" = crate::build::red_args::job_m_to_fn {
+        fn l_Lake_JobM_toFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_JobM_toFn___redArg___boxed;
+    }
+    port "Lake.Job.wait._redArg" = crate::build::red_args::job_wait {
+        fn l_Lake_Job_wait___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lake_Job_wait___redArg___boxed;
+    }
+    port "Lake.Job.zipResultWith._redArg" = crate::build::red_args::zip_result_with {
+        fn l_Lake_Job_zipResultWith___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: u8) -> lean_obj::Obj;
+        boxed l_Lake_Job_zipResultWith___redArg___boxed;
+    }
+    port "Lake.Job.zipWith._redArg" = crate::build::red_args::zip_with {
+        fn l_Lake_Job_zipWith___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: u8) -> lean_obj::Obj;
+        boxed l_Lake_Job_zipWith___redArg___boxed;
+    }
+    port "Lake.addSubTrace._redArg" = crate::build::red_args::add_sub_trace {
+        fn l_Lake_addSubTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_addSubTrace___redArg___boxed;
+    }
+    port "Lake.addTrace._redArg" = crate::build::red_args::add_trace {
+        fn l_Lake_addTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_addTrace___redArg___boxed;
+    }
+    port "Lake.getTrace._redArg" = crate::build::red_args::get_trace {
+        fn l_Lake_getTrace___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lake_getTrace___redArg___boxed;
+    }
+    port "Lake.modifyTrace._redArg" = crate::build::red_args::modify_trace {
+        fn l_Lake_modifyTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_modifyTrace___redArg___boxed;
+    }
+    port "Lake.newTrace._redArg" = crate::build::red_args::new_trace {
+        fn l_Lake_newTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_newTrace___redArg___boxed;
+    }
+    port "Lake.setTraceCaption._redArg" = crate::build::red_args::set_trace_caption {
+        fn l_Lake_setTraceCaption___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_setTraceCaption___redArg___boxed;
+    }
+    port "Lake.setTrace._redArg" = crate::build::red_args::set_trace {
+        fn l_Lake_setTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_setTrace___redArg___boxed;
+    }
+    port "Lake.swapTrace._redArg" = crate::build::red_args::swap_trace {
+        fn l_Lake_swapTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_swapTrace___redArg___boxed;
+    }
+    port "Lake.takeTrace._redArg" = crate::build::red_args::take_trace {
+        fn l_Lake_takeTrace___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lake_takeTrace___redArg___boxed;
+    }
+    port "Lake.updateAction._redArg" = crate::build::red_args::update_action {
+        fn l_Lake_updateAction___redArg(x0: u8, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_updateAction___redArg___boxed;
+    }
+    port "Lake.Job.wait?" = crate::build::job_monad::job_wait_q {
+        fn l_Lake_Job_wait_x3f(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lake_Job_wait_x3f___boxed;
+    }
+    port "Lake.Job.wait?._redArg" = crate::build::job_monad::job_wait_q {
+        fn l_Lake_Job_wait_x3f___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lake_Job_wait_x3f___redArg___boxed;
+    }
+    port "Lake.SpawnM.ofFn" = crate::build::job_monad::spawn_m_of_fn {
+        fn l_Lake_SpawnM_ofFn(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_SpawnM_ofFn___boxed;
+    }
+    port "Lake.SpawnM.ofFn._redArg" = crate::build::job_monad::spawn_m_of_fn {
+        fn l_Lake_SpawnM_ofFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_SpawnM_ofFn___redArg___boxed;
+    }
+    port "Lake.SpawnM.toFn" = crate::build::job_monad::spawn_m_to_fn {
+        fn l_Lake_SpawnM_toFn(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::Option<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_SpawnM_toFn___boxed;
+    }
+    port "Lake.SpawnM.toFn._redArg" = crate::build::job_monad::spawn_m_to_fn {
+        fn l_Lake_SpawnM_toFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_SpawnM_toFn___redArg___boxed;
+    }
+    port "Lake.Job.bindTask" = crate::build::job_monad::job_bind_task {
+        fn l_Lake_Job_bindTask(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Job.bindTask._redArg" = crate::build::job_monad::job_bind_task {
+        fn l_Lake_Job_bindTask___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.Job.collectVector" = crate::build::job_monad::job_collect_vector {
+        fn l_Lake_Job_collectVector(x0: lean_obj::Nat, x1: _ O, x2: _ O, x3: lean_types::init::data::vector::basic::Vector<lean_obj::Obj>, x4: lean_obj::LString) -> lean_obj::Obj;
+        red_arg l_Lake_Job_collectVector___redArg(x0, x3, x4);
+    }
+    port "Lake.Job.collectVector._redArg" = crate::build::red_args::job_collect_vector {
+        fn l_Lake_Job_collectVector___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_job_register_pending;
+    port "Lake.maybeRegisterJob._redArg" = crate::build::red_args::maybe_register_job {
+        fn l_Lake_maybeRegisterJob___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_maybeRegisterJob___redArg___boxed;
+    }
+    port "Lake.withRegisterJob._redArg" = crate::build::red_args::with_register_job {
+        fn l_Lake_withRegisterJob___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lake_withRegisterJob___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_key_pending;
+    port "Lake.BuildKey.ctorElim" = crate::build::enum_helpers::build_key_ctor_elim {
+        fn l_Lake_BuildKey_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_BuildKey_ctorElim___boxed;
+        red_arg l_Lake_BuildKey_ctorElim___redArg(x2, x4);
+    }
+    port "Lake.BuildKey.ctorElim._redArg" = crate::build::enum_helpers::build_key_elim {
+        fn l_Lake_BuildKey_ctorElim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.facet.elim" = crate::build::enum_helpers::build_key_case_elim {
+        fn l_Lake_BuildKey_facet_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.facet.elim._redArg" = crate::build::enum_helpers::build_key_elim {
+        fn l_Lake_BuildKey_facet_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.module.elim" = crate::build::enum_helpers::build_key_case_elim {
+        fn l_Lake_BuildKey_module_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.module.elim._redArg" = crate::build::enum_helpers::build_key_elim {
+        fn l_Lake_BuildKey_module_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.package.elim" = crate::build::enum_helpers::build_key_case_elim {
+        fn l_Lake_BuildKey_package_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.package.elim._redArg" = crate::build::enum_helpers::build_key_elim {
+        fn l_Lake_BuildKey_package_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.packageModule.elim" = crate::build::enum_helpers::build_key_case_elim {
+        fn l_Lake_BuildKey_packageModule_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.packageModule.elim._redArg" = crate::build::enum_helpers::build_key_elim {
+        fn l_Lake_BuildKey_packageModule_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.packageTarget.elim" = crate::build::enum_helpers::build_key_case_elim {
+        fn l_Lake_BuildKey_packageTarget_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildKey.packageTarget.elim._redArg" = crate::build::enum_helpers::build_key_elim {
+        fn l_Lake_BuildKey_packageTarget_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instDecidableEqBuildKey" = crate::build::enum_helpers::build_key_dec_eq {
+        fn l_Lake_instDecidableEqBuildKey(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqBuildKey___boxed;
+    }
+    port "Lake.instDecidableEqBuildKey.decEq" = crate::build::enum_helpers::build_key_dec_eq {
+        fn l_Lake_instDecidableEqBuildKey_decEq(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqBuildKey_decEq___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_moduleartifacts_pending;
+    port "Lake.ModuleOutputDescrs.toJson" = crate::build::module_artifacts::module_output_descrs_to_json {
+        fn l_Lake_ModuleOutputDescrs_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_package_pending;
+    port "Lake.Package.afterBuildCacheAsync" = crate::build::package::package_after_build_cache_async {
+        fn l_Lake_Package_afterBuildCacheAsync(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_types::Option<lean_obj::Obj>, x5: &lean_obj::Obj, x6: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x7: &lean_obj::Obj, x8: lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lake_Package_afterBuildCacheAsync___boxed;
+        red_arg l_Lake_Package_afterBuildCacheAsync___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8, void) boxed l_Lake_Package_afterBuildCacheAsync___redArg___boxed;
+    }
+    port "Lake.Package.afterBuildCacheAsync._redArg" = crate::build::red_args::package_after_build_cache_async {
+        fn l_Lake_Package_afterBuildCacheAsync___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_Package_afterBuildCacheAsync___redArg___boxed;
+    }
+    port "Lake.Package.afterBuildCacheSync" = crate::build::package::package_after_build_cache_sync {
+        fn l_Lake_Package_afterBuildCacheSync(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_types::Option<lean_obj::Obj>, x5: &lean_obj::Obj, x6: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x7: &lean_obj::Obj, x8: lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lake_Package_afterBuildCacheSync___boxed;
+        red_arg l_Lake_Package_afterBuildCacheSync___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8, void) boxed l_Lake_Package_afterBuildCacheSync___redArg___boxed;
+    }
+    port "Lake.Package.afterBuildCacheSync._redArg" = crate::build::red_args::package_after_build_cache_sync {
+        fn l_Lake_Package_afterBuildCacheSync___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_Package_afterBuildCacheSync___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_run_pending;
+    port "Lake.Workspace.runFetchM" = crate::build::run::workspace_run_fetch_m {
+        fn l_Lake_Workspace_runFetchM(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::LString, x5: void) -> eio lean_obj::Obj;
+        boxed l_Lake_Workspace_runFetchM___boxed;
+        red_arg l_Lake_Workspace_runFetchM___redArg(x1, x2, x3, x4, void) boxed l_Lake_Workspace_runFetchM___redArg___boxed;
+    }
+    port "Lake.Workspace.runBuild" = crate::build::run::workspace_run_build {
+        fn l_Lake_Workspace_runBuild(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lake_Workspace_runBuild___boxed;
+        red_arg l_Lake_Workspace_runBuild___redArg(x1, x2, x3, void) boxed l_Lake_Workspace_runBuild___redArg___boxed;
+    }
+    port "Lake.Workspace.checkNoBuild" = crate::build::run::workspace_check_no_build {
+        fn l_Lake_Workspace_checkNoBuild(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> bool;
+        boxed l_Lake_Workspace_checkNoBuild___boxed;
+        red_arg l_Lake_Workspace_checkNoBuild___redArg(x1, x2, void) boxed l_Lake_Workspace_checkNoBuild___redArg___boxed;
+    }
+    port "Lake.runBuild" = crate::build::run::lake_run_build {
+        fn l_Lake_runBuild(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lake_runBuild___boxed;
+    }
+    port "Lake.Workspace.runFetchM._redArg" = crate::build::red_args::workspace_run_fetch_m {
+        fn l_Lake_Workspace_runFetchM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lake_Workspace_runFetchM___redArg___boxed;
+    }
+    port "Lake.Workspace.runBuild._redArg" = crate::build::red_args::workspace_run_build {
+        fn l_Lake_Workspace_runBuild___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_Workspace_runBuild___redArg___boxed;
+    }
+    port "Lake.Workspace.checkNoBuild._redArg" = crate::build::red_args::workspace_check_no_build {
+        fn l_Lake_Workspace_checkNoBuild___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> u8;
+        boxed l_Lake_Workspace_checkNoBuild___redArg___boxed;
+    }
+    port "Lake.runBuild._redArg" = crate::build::red_args::lake_run_build {
+        fn l_Lake_runBuild___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_runBuild___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_store_pending;
+    port "Lake.BuildStore.collectSharedExternLibs" = crate::build::store::collect_shared_extern_libs {
+        fn l_Lake_BuildStore_collectSharedExternLibs(x0: _ O, x1: lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>, x2: _ O) -> lean_obj::LArray<lean_obj::Obj>;
+        red_arg l_Lake_BuildStore_collectSharedExternLibs___redArg(x1);
+    }
+    port "Lake.BuildStore.collectSharedExternLibs._redArg" = crate::build::red_args::collect_shared_extern_libs {
+        fn l_Lake_BuildStore_collectSharedExternLibs___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_target_fetch_pending;
+    port "Lake.BuildKey.fetch._redArg" = crate::build::red_args::build_key_fetch {
+        fn l_Lake_BuildKey_fetch___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_BuildKey_fetch___redArg___boxed;
+    }
+    port "_private.Lake.Build.Target.Fetch.0.Lake.PartialBuildKey.fetchInCoreAux" = crate::build::target_fetch::partial_build_key_fetch_in_core_aux {
+        fn l___private_Lake_Build_Target_Fetch_0__Lake_PartialBuildKey_fetchInCoreAux(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: bool, x4: lean_obj::Obj, x5: &lean_types::Option<lean_obj::Obj>, x6: &lean_obj::Obj, x7: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x8: &lean_obj::Obj, x9: lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l___private_Lake_Build_Target_Fetch_0__Lake_PartialBuildKey_fetchInCoreAux___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_targets_pending;
+    port "Lake.LibraryFacetDecl.fetch._redArg" = crate::build::red_args::library_facet_decl_fetch {
+        fn l_Lake_LibraryFacetDecl_fetch___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_LibraryFacetDecl_fetch___redArg___boxed;
+    }
+    port "Lake.ModuleFacetDecl.fetch._redArg" = crate::build::red_args::module_facet_decl_fetch {
+        fn l_Lake_ModuleFacetDecl_fetch___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_ModuleFacetDecl_fetch___redArg___boxed;
+    }
+    port "Lake.PackageFacetDecl.fetch._redArg" = crate::build::red_args::package_facet_decl_fetch {
+        fn l_Lake_PackageFacetDecl_fetch___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageFacetDecl_fetch___redArg___boxed;
+    }
+    port "Lake.KConfigDecl.get" = crate::build::targets_fetch::kconfig_decl_get_kind {
+        fn l_Lake_KConfigDecl_get(x0: _ O, x1: &lean_types::init::prelude::Name, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_KConfigDecl_get___boxed;
+    }
+    port "Lake.KConfigDecl.get._redArg" = crate::build::targets_fetch::kconfig_decl_get {
+        fn l_Lake_KConfigDecl_get___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLibDecl.get" = crate::build::targets_fetch::decl_get {
+        fn l_Lake_LeanLibDecl_get(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanLibDecl.get._redArg" = crate::build::targets_fetch::decl_get {
+        fn l_Lake_LeanLibDecl_get___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeDecl.get" = crate::build::targets_fetch::decl_get {
+        fn l_Lake_LeanExeDecl_get(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeDecl.get._redArg" = crate::build::targets_fetch::decl_get {
+        fn l_Lake_LeanExeDecl_get___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputFileDecl.get" = crate::build::targets_fetch::decl_get {
+        fn l_Lake_InputFileDecl_get(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputFileDecl.get._redArg" = crate::build::targets_fetch::decl_get {
+        fn l_Lake_InputFileDecl_get___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputDirDecl.get" = crate::build::targets_fetch::decl_get {
+        fn l_Lake_InputDirDecl_get(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputDirDecl.get._redArg" = crate::build::targets_fetch::decl_get {
+        fn l_Lake_InputDirDecl_get___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_trace_pending;
+    port "Lake.Hash.ofHashable" = crate::build::trace_generics::hash_of_hashable {
+        fn l_Lake_Hash_ofHashable(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj) -> u64;
+        boxed l_Lake_Hash_ofHashable___boxed;
+    }
+    port "Lake.Hash.ofHashable._redArg" = crate::build::trace_generics::hash_of_hashable {
+        fn l_Lake_Hash_ofHashable___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u64;
+        boxed l_Lake_Hash_ofHashable___redArg___boxed;
+    }
+    port "Lake.pureHash" = crate::build::trace_generics::pure_hash {
+        fn l_Lake_pureHash(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u64;
+        boxed l_Lake_pureHash___boxed;
+    }
+    port "Lake.pureHash._redArg" = crate::build::trace_generics::pure_hash {
+        fn l_Lake_pureHash___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u64;
+        boxed l_Lake_pureHash___redArg___boxed;
+    }
+    port "Lake.instComputeHashIdOfHashable" = crate::build::trace_generics::inst_compute_hash_id_of_hashable {
+        fn l_Lake_instComputeHashIdOfHashable(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.instComputeHashIdOfHashable._redArg" = crate::build::trace_generics::inst_compute_hash_id_of_hashable {
+        fn l_Lake_instComputeHashIdOfHashable___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instComputeTraceHashOfComputeHash" = crate::build::trace_generics::inst_compute_trace_hash_of_compute_hash {
+        fn l_Lake_instComputeTraceHashOfComputeHash(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instComputeTraceHashOfComputeHash___boxed;
+    }
+    port "Lake.instComputeTraceHashOfComputeHash._redArg" = crate::build::trace_generics::inst_compute_trace_hash_of_compute_hash {
+        fn l_Lake_instComputeTraceHashOfComputeHash___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instComputeTraceHashOfComputeHash___redArg___boxed;
+    }
+    port "Lake.inhabitedOfNilTrace" = crate::build::trace_generics::inhabited_of_nil_trace {
+        fn l_Lake_inhabitedOfNilTrace(x0: _ O, x1: &lean_obj::Obj) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        boxed l_Lake_inhabitedOfNilTrace___boxed;
+    }
+    port "Lake.inhabitedOfNilTrace._redArg" = crate::build::trace_generics::inhabited_of_nil_trace {
+        fn l_Lake_inhabitedOfNilTrace___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_inhabitedOfNilTrace___redArg___boxed;
+    }
+    port "Lake.mixTraceList" = crate::build::trace_generics::mix_trace_list {
+        fn l_Lake_mixTraceList(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.mixTraceList._redArg" = crate::build::trace_generics::mix_trace_list {
+        fn l_Lake_mixTraceList___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.mixTraceArray" = crate::build::trace_generics::mix_trace_array {
+        fn l_Lake_mixTraceArray(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lake_mixTraceArray___redArg(x1, x2, x3);
+    }
+    port "Lake.mixTraceArray._redArg" = crate::build::trace_generics::mix_trace_array {
+        fn l_Lake_mixTraceArray___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.MTime.checkUpToDate" = crate::build::trace_generics::mtime_check_up_to_date {
+        fn l_Lake_MTime_checkUpToDate(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_types::init::system::io::SystemTime, x4: void) -> bool;
+        boxed l_Lake_MTime_checkUpToDate___boxed;
+        red_arg l_Lake_MTime_checkUpToDate___redArg(x1, x2, x3 borrowed, void) boxed l_Lake_MTime_checkUpToDate___redArg___boxed;
+    }
+    port "Lake.MTime.checkUpToDate._redArg" = crate::build::trace_generics::mtime_check_up_to_date {
+        fn l_Lake_MTime_checkUpToDate___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> u8;
+        boxed l_Lake_MTime_checkUpToDate___redArg___boxed;
+    }
+    port "Lake.BuildTrace.checkAgainstHash" = crate::build::trace_generics::check_against_hash {
+        fn l_Lake_BuildTrace_checkAgainstHash(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u64, x4: &lean_obj::Obj, x5: void) -> bool;
+        boxed l_Lake_BuildTrace_checkAgainstHash___boxed;
+        red_arg l_Lake_BuildTrace_checkAgainstHash___redArg(x1, x2, x3, x4 borrowed, void) boxed l_Lake_BuildTrace_checkAgainstHash___redArg___boxed;
+    }
+    port "Lake.BuildTrace.checkAgainstHash._redArg" = crate::build::trace_generics::check_against_hash {
+        fn l_Lake_BuildTrace_checkAgainstHash___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u64, x3: &lean_obj::Obj, x4: void) -> u8;
+        boxed l_Lake_BuildTrace_checkAgainstHash___redArg___boxed;
+    }
+    port "Lake.BuildTrace.checkAgainstTime" = crate::build::trace_generics::check_against_time {
+        fn l_Lake_BuildTrace_checkAgainstTime(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> bool;
+        boxed l_Lake_BuildTrace_checkAgainstTime___boxed;
+    }
+    port "Lake.BuildTrace.checkAgainstTime._redArg" = crate::build::trace_generics::check_against_time {
+        fn l_Lake_BuildTrace_checkAgainstTime___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> u8;
+        boxed l_Lake_BuildTrace_checkAgainstTime___redArg___boxed;
+    }
+    port "Lake.instDecidableEqHash.decEq" = crate::build::trace_generics::hash_dec_eq {
+        fn l_Lake_instDecidableEqHash_decEq(x0: u64, x1: u64) -> bool;
+        boxed l_Lake_instDecidableEqHash_decEq___boxed;
+    }
+    port "Lake.computeHash" = crate::build::trace_generics::compute_hash {
+        fn l_Lake_computeHash(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.computeHash._redArg" = crate::build::trace_generics::compute_hash {
+        fn l_Lake_computeHash___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.computeTrace" = crate::build::trace_generics::compute_trace {
+        fn l_Lake_computeTrace(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.computeTrace._redArg" = crate::build::trace_generics::compute_trace {
+        fn l_Lake_computeTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.computeListTrace" = crate::build::trace_generics::compute_list_trace {
+        fn l_Lake_computeListTrace(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: _ O, x7: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x8: lean_types::init::prelude::Monad<lean_obj::Obj>, x9: lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.computeListTrace._redArg" = crate::build::trace_generics::compute_list_trace {
+        fn l_Lake_computeListTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.computeArrayTrace" = crate::build::trace_generics::compute_array_trace {
+        fn l_Lake_computeArrayTrace(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: _ O, x7: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x8: lean_types::init::prelude::Monad<lean_obj::Obj>, x9: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.computeArrayTrace._redArg" = crate::build::trace_generics::compute_array_trace {
+        fn l_Lake_computeArrayTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.computeArrayHash" = crate::build::trace_generics::compute_array_hash {
+        fn l_Lake_computeArrayHash(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.computeArrayHash._redArg" = crate::build::trace_generics::compute_array_hash {
+        fn l_Lake_computeArrayHash___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instComputeHashArrayOfMonad" = crate::build::trace_generics::inst_compute_hash_array_of_monad {
+        fn l_Lake_instComputeHashArrayOfMonad(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lake.instComputeHashArrayOfMonad._redArg" = crate::build::trace_generics::inst_compute_hash_array_of_monad {
+        fn l_Lake_instComputeHashArrayOfMonad___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instComputeTraceArrayOfMonad" = crate::build::trace_generics::inst_compute_trace_array_of_monad {
+        fn l_Lake_instComputeTraceArrayOfMonad(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lake_instComputeTraceArrayOfMonad___redArg(x3, x4, x5, x6);
+    }
+    port "Lake.instComputeTraceArrayOfMonad._redArg" = crate::build::trace_generics::inst_compute_trace_array_of_monad {
+        fn l_Lake_instComputeTraceArrayOfMonad___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instComputeTraceListOfMonad" = crate::build::trace_generics::inst_compute_trace_list_of_monad {
+        fn l_Lake_instComputeTraceListOfMonad(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lake_instComputeTraceListOfMonad___redArg(x3, x4, x5, x6);
+    }
+    port "Lake.instComputeTraceListOfMonad._redArg" = crate::build::trace_generics::inst_compute_trace_list_of_monad {
+        fn l_Lake_instComputeTraceListOfMonad___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildTrace.compute" = crate::build::trace_generics::build_trace_compute {
+        fn l_Lake_BuildTrace_compute(x0: _ O, x1: _ O, x2: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> eio lean_obj::Obj;
+        boxed l_Lake_BuildTrace_compute___boxed;
+        red_arg l_Lake_BuildTrace_compute___redArg(x2, x3, x4, x5, x6, void) boxed l_Lake_BuildTrace_compute___redArg___boxed;
+    }
+    port "Lake.BuildTrace.compute._redArg" = crate::build::red_args::build_trace_compute {
+        fn l_Lake_BuildTrace_compute___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lake_BuildTrace_compute___redArg___boxed;
+    }
+    port "Lake.BuildTrace.instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime" = crate::build::trace_generics::inst_compute_trace_io {
+        fn l_Lake_BuildTrace_instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime(x0: _ O, x1: _ O, x2: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.BuildTrace.instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime._redArg" = crate::build::trace_generics::inst_compute_trace_io {
+        fn l_Lake_BuildTrace_instComputeTraceIOOfToStringOfComputeHashOfMonadLiftTOfGetMTime___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

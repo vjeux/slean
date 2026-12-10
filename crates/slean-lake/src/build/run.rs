@@ -1003,3 +1003,98 @@ pub fn finalize_build(
         LString::cast_ref(rc.field(0)).clone(),
     ))
 }
+
+// ----- The build entry points (`runFetchM`, `runBuild`, `checkNoBuild`).
+
+/// `IO.CancelToken.new` when the configuration fails fast (`BuildConfig.failFast`, byte 3).
+fn cancel_token_for(cfg: &Obj) -> LOption<CancelToken> {
+    if cfg.ctor().expect("a BuildConfig").u8(3) != 0 {
+        LOption::some(CancelToken::from_obj(st_mk_ref_c(Obj::boxed(0))))
+    } else {
+        LOption::none()
+    }
+}
+
+/// `Lake.Workspace.runFetchM ws build cfg caption`: the build run in a fresh build context and
+/// monitored, its result reported and returned.
+pub fn workspace_run_fetch_m(
+    ws: Obj,
+    build: Obj,
+    cfg: Obj,
+    caption: LString,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    let jobs = crate::build::context::mk_job_queue();
+    let tk = cancel_token_for(&cfg);
+    let mctx = mk_monitor_context(&cfg, jobs.clone(), tk.clone());
+    let bctx = mk_build_context(ws, cfg.clone(), jobs, tk);
+    let job = start_build(&bctx, build, caption);
+    let result = monitor_job(&mctx, job);
+    finalize_build(cfg, bctx, mctx, result)
+}
+
+/// `Lake.Workspace.runBuild ws build cfg`: like `runFetchM` over a build returning a job, whose
+/// value is awaited (`monitorBuild`).
+pub fn workspace_run_build(
+    ws: Obj,
+    build: Obj,
+    cfg: Obj,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    let jobs = crate::build::context::mk_job_queue();
+    let tk = cancel_token_for(&cfg);
+    let mctx = mk_monitor_context(&cfg, jobs.clone(), tk.clone());
+    let bctx = mk_build_context(ws, cfg.clone(), jobs, tk);
+    let job = start_build(&bctx, build, LString::new("job computation"));
+    let result = monitor_build(&mctx, job);
+    finalize_build(cfg, bctx, mctx, result)
+}
+
+/// The default `BuildConfig` with `noBuild` set: log to stderr at `info` (failing on errors,
+/// automatic ANSI), trusting hashes, normal verbosity.
+fn no_build_config() -> Obj {
+    let log_cfg = Obj::new_ctor(0, [Obj::boxed(1)], 3)
+        .u8(0, 3)
+        .u8(1, 1)
+        .u8(2, 0)
+        .finish();
+    Obj::new_ctor(
+        0,
+        [
+            log_cfg,
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(1),
+            Obj::boxed(0),
+        ],
+        6,
+    )
+    .u8(0, 0)
+    .u8(1, 1)
+    .u8(2, 1)
+    .u8(3, 0)
+    .u8(4, 1)
+    .u8(5, 0)
+    .finish()
+}
+
+/// `Lake.Workspace.checkNoBuild ws build`: whether the build succeeds with `--no-build` (no
+/// failures).
+pub fn workspace_check_no_build(ws: Obj, build: Obj) -> bool {
+    let jobs = crate::build::context::mk_job_queue();
+    let cfg = no_build_config();
+    let mctx = mk_monitor_context(&cfg, jobs.clone(), LOption::none());
+    let bctx = mk_build_context(ws, cfg, jobs, LOption::none());
+    let job = start_build(&bctx, build, LString::new("job computation"));
+    let result = monitor_build(&mctx, job);
+    let r = ctor_field(&result, 1);
+    r.ctor().expect("an Except").tag() == 1
+}
+
+/// `Lake.runBuild build cfg` in `LakeT IO`: the workspace's `runBuild` (the `Lake.Context`'s
+/// workspace, field 1).
+pub fn lake_run_build(
+    build: Obj,
+    cfg: Obj,
+    ctx: &Obj,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    workspace_run_build(ctx.clone(), build, cfg)
+}

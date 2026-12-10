@@ -674,3 +674,129 @@ pub fn package_fetch_build_archive(
     let r = fetch_build_archive_in(&mut jm, &p, &url, &archive, headers).map(|()| Obj::boxed(0));
     jm.finish(r)
 }
+
+// ----- Builds after the package's build cache (`afterBuildCacheAsync`, `afterBuildCacheSync`).
+
+/// The `JobM` continuation of both: `setTrace nilTrace`, then the build.
+fn after_cache_continuation(build: Obj) -> Obj {
+    let bs = lean_obj::Shared::new(build);
+    lean_obj::closure::Closure::from_fn(8, move |args| {
+        let mut st = args[6].clone();
+        st.make_mut().expect("a JobState").set(
+            1,
+            crate::build::trace::build_trace_nil(LString::new("<nil>")),
+        );
+        lean_obj::closure::Closure::cast_ref(bs.get()).apply(vec![
+            args[1].clone(),
+            args[2].clone(),
+            args[3].clone(),
+            args[4].clone(),
+            args[5].clone(),
+            st,
+            args[7].clone(),
+        ])
+    })
+    .into_obj()
+}
+
+/// `Lake.Package.afterBuildCacheAsync self build`: the build directly for the root package,
+/// else bound after the package's build cache is fetched (`maybeFetchBuildCache`).
+#[allow(clippy::too_many_arguments)]
+pub fn package_after_build_cache_async(
+    p: Obj,
+    build: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    if Nat::cast_ref(p.ctor().expect("a Package").field(0)).to_u64() == Some(0) {
+        return crate::build::job_monad::run_job_m(build, fetch, pkg, stack, store, ctx, log);
+    }
+    let (job, log) = match parts(package_maybe_fetch_build_cache(
+        p,
+        fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
+    )) {
+        Ok(x) => x,
+        Err(r) => return r,
+    };
+    let nil = crate::build::trace::build_trace_nil(LString::new("<nil>"));
+    let j = crate::build::job_monad::bind_m(
+        Obj::boxed(0),
+        job,
+        after_cache_continuation(build),
+        Nat::from_u64(0),
+        false,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        &nil,
+    );
+    eresult(0, j, log)
+}
+
+/// `Lake.Package.afterBuildCacheSync self build`: the build as a `Job.async` for the root
+/// package, else mapped after the package's build cache is fetched.
+#[allow(clippy::too_many_arguments)]
+pub fn package_after_build_cache_sync(
+    p: Obj,
+    build: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let nil = crate::build::trace::build_trace_nil(LString::new("<nil>"));
+    if Nat::cast_ref(p.ctor().expect("a Package").field(0)).to_u64() == Some(0) {
+        let j = crate::build::job_monad::job_async(
+            Obj::boxed(0),
+            build,
+            Nat::from_u64(0),
+            LString::new(""),
+            fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            &nil,
+        );
+        return eresult(0, j, log);
+    }
+    let (job, log) = match parts(package_maybe_fetch_build_cache(
+        p,
+        fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
+    )) {
+        Ok(x) => x,
+        Err(r) => return r,
+    };
+    let j = crate::build::job_monad::map_m(
+        Obj::boxed(0),
+        job,
+        after_cache_continuation(build),
+        Nat::from_u64(0),
+        false,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        &nil,
+    );
+    eresult(0, j, log)
+}

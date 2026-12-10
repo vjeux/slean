@@ -108,3 +108,14 @@ pub fn collect_module_facet_map(store: DTreeMap<Obj, Obj>, facet: Name) -> Obj {
     }
     map.into_obj()
 }
+
+/// `Lake.BuildStore.collectSharedExternLibs self`: the jobs of the extern libraries' `shared`
+/// facet (`externLib.shared`).
+pub fn collect_shared_extern_libs(store: DTreeMap<Obj, Obj>) -> LArray<Obj> {
+    use lean_types::init::prelude::NameApi;
+    let facet = Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("externLib")),
+        lean_obj::LString::new("shared"),
+    );
+    collect_target_facet_array(store, facet)
+}

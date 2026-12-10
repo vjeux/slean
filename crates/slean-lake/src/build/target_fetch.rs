@@ -616,3 +616,32 @@ pub fn target_array_fetch_in(
         log,
     )
 }
+
+/// `PartialBuildKey.fetchInCoreAux defaultPkg root self facetless`: the key and job of the
+/// partial key (`root` names it in errors).
+#[allow(clippy::too_many_arguments)]
+pub fn partial_build_key_fetch_in_core_aux(
+    default_pkg: Obj,
+    root: Obj,
+    this: Obj,
+    facetless: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let c = Cx {
+        fetch: &fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+    };
+    let root = partial_str(&root);
+    match fetch_in_core_aux(&c, &default_pkg, &root, &this, facetless, log) {
+        Ok(((key, job), log)) => eresult(0, key2(0, key, job), log),
+        Err(r) => r,
+    }
+}

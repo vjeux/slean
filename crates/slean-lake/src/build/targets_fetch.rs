@@ -219,3 +219,76 @@ decl_fetch_fns! {
     /// `Lake.InputDirDecl.fetch self`: the declared input directory.
     input_dir_decl_fetch => infos::input_dir_default;
 }
+
+// ----- `KConfigDecl.get` and its kind-specific forms (monad-generic).
+
+/// `Lake.KConfigDecl.get self` in a monad with errors and a workspace (`MonadLake`): the
+/// declaration's package looked up by key in the workspace (`map` over the workspace read),
+/// then the configuration target, or the error "package of target '<pkg>/<name>' not found in
+/// workspace".
+pub fn kconfig_decl_get(monad: impl Value, err: impl Value, lake: impl Value, this: Obj) -> Obj {
+    use lean_obj::closure::Closure;
+    let m = monad.as_obj().ctor().expect("a Monad");
+    let app = m.field(0).ctor().expect("an Applicative");
+    let map = app.field(0).ctor().expect("a Functor").field(0).clone();
+    let (bind, pure) = (m.field(1).clone(), app.field(1).clone());
+    let d = this.ctor().expect("a KConfigDecl");
+    let (pkg, name, config) = (d.field(0).clone(), d.field(1).clone(), d.field(3).clone());
+    let id = Closure::from_fn(1, |args| args[0].clone()).into_obj();
+    let ws = Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), id, lake.into_obj()]);
+    let ps = lean_obj::Shared::new(pkg.clone());
+    let find = Closure::from_fn(1, move |args| {
+        crate::config::config_target::find_package_by_key_q(
+            Name::cast_ref(ps.get()).clone(),
+            args[0].clone(),
+        )
+        .into_obj()
+    })
+    .into_obj();
+    let found = Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), find, ws]);
+    let s = lean_obj::Shared::new;
+    let (n, c, p, e, pk) = (s(name), s(config), s(pure), s(err.into_obj()), s(pkg));
+    let k = Closure::from_fn(1, move |args| {
+        match LOption::<Obj>::cast_ref(&args[0]).get() {
+            Some(v) => {
+                let t = Obj::new_ctor(0, [v.clone(), n.get().clone(), c.get().clone()], 0).finish();
+                Closure::cast_ref(p.get()).apply2(Obj::boxed(0), t)
+            }
+            None => {
+                let msg = format!(
+                    "package of target '{}/{}' not found in workspace",
+                    lean_calls::init::data::to_string::name::to_string(
+                        Name::cast_ref(pk.get()).clone(),
+                        true
+                    )
+                    .as_str(),
+                    lean_calls::init::data::to_string::name::to_string(
+                        Name::cast_ref(n.get()).clone(),
+                        true
+                    )
+                    .as_str()
+                );
+                Closure::cast_ref(e.get())
+                    .apply2(Obj::boxed(0), lean_obj::LString::new(&msg).into_obj())
+            }
+        }
+    })
+    .into_obj();
+    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), found, k])
+}
+
+/// `Lake.KConfigDecl.get` (with the kind's name).
+pub fn kconfig_decl_get_kind(
+    _kind: &impl Value,
+    monad: impl Value,
+    err: impl Value,
+    lake: impl Value,
+    this: Obj,
+) -> Obj {
+    kconfig_decl_get(monad, err, lake, this)
+}
+
+/// `Lake.LeanLibDecl.get` / `LeanExeDecl.get` / `InputFileDecl.get` / `InputDirDecl.get`.
+pub fn decl_get(this: Obj, monad: impl Value, err: impl Value, lake: impl Value) -> Obj {
+    kconfig_decl_get(monad, err, lake, this)
+}

@@ -356,3 +356,37 @@ fn job_pure(kind: Obj, a: Obj) -> Obj {
         .u8(0, 0)
         .finish()
 }
+
+/// The index's fetch function (`recFetchWithIndex`) as a closure.
+pub(crate) fn rec_fetch_closure() -> Obj {
+    Closure::from_fn(7, |args| {
+        let pkg = LOption::<Obj>::cast_ref(&args[1]);
+        let store = Store::cast_ref(&args[3]);
+        rec_fetch_with_index(
+            args[0].clone(),
+            pkg,
+            &args[2],
+            store,
+            &args[4],
+            args[5].clone(),
+        )
+    })
+    .into_obj()
+}
+
+/// `Lake.FetchT.run x`: `x` with the index's fetch function, over the readers.
+pub fn fetch_t_run(
+    x: Obj,
+    pkg: &impl Value,
+    stack: &impl Value,
+    store: &impl Value,
+    ctx: &impl Value,
+) -> Obj {
+    Closure::cast_ref(&x).apply(vec![
+        rec_fetch_closure(),
+        pkg.as_obj().clone(),
+        stack.as_obj().clone(),
+        store.as_obj().clone(),
+        ctx.as_obj().clone(),
+    ])
+}
