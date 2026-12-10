@@ -1355,3 +1355,9 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instMonadBacktrackSave
 Lean.Elab.ConfigEval.runConfigElab = config_eval::basic::run_config_elab
 Lean.Elab.ConfigEval.EvalExpr.instOption = config_eval::instances::inst_option
 Lean.Elab.ConfigEval.EvalExpr.instList = config_eval::instances::inst_list
+# pending (batch off until the landing gate): Lean.Elab.Command.elabElabRulesAux = elab_rules::entries::elab_elab_rules_aux
+# pending (batch off until the landing gate): Lean.Elab.Command.elabElabRules._lam_2 = elab_rules::entries::lam_2 (via Lean.Elab.Command.CommandElabM)
+# pending (batch off until the landing gate): Lean.Elab.Command.elabElabRules._lam_0 = elab_rules::entries::lam_0
+# pending (batch off until the landing gate): Lean.Elab.Command.elabElabRules = elab_rules::entries::elab_elab_rules
+# pending (batch off until the landing gate): Lean.Elab.Command.elabElab = elab_rules::elab_entries::elab_elab
+# pending (batch off until the landing gate): Lean.Elab.ErrorExplanation.expandNamedErrorMacro = error_explanation::entries::expand_named_error_macro
