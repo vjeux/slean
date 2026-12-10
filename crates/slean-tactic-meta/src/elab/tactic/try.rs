@@ -1563,15 +1563,21 @@ fn eval_suggest_attempt_all_go(
 
 /// The jobs of `attempt_all_par`/`first_par`: each sequence under `withOriginalHeartbeats`, as
 /// `TacticM` closures.
+/// The jobs run on other threads (`TacticM.par`), so what they capture is marked multi-threaded
+/// (`Shared`), as Lean marks a task closure's fields.
 fn par_jobs(ctx: &TryCtx, tacs: &[Syntax]) -> List<lean_obj::Obj> {
     List::from_vec(
         tacs.iter()
             .map(|seq| {
-                let (ctx, seq) = (ctx.clone(), seq.clone());
+                let (ctx, seq) = (
+                    lean_obj::Shared::new(ctx.clone()),
+                    lean_obj::Shared::new(seq.clone()),
+                );
                 lean_obj::Value::into_obj(lean_obj::closure::Closure::from_monadic_fn::<
                     lean_types::monad::TacticFamily,
                 >(0, move |t, _| {
-                    with_original_heartbeats(t, &ctx, |t| eval_suggest_tactic_seq(t, &ctx, &seq))
+                    let (ctx, seq) = (ctx.get(), seq.get());
+                    with_original_heartbeats(t, ctx, |t| eval_suggest_tactic_seq(t, ctx, seq))
                         .map(lean_obj::Value::into_obj)
                         .map_err(lean_obj::Value::into_obj)
                 }))
