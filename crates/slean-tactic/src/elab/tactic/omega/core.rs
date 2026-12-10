@@ -833,7 +833,9 @@ pub fn prove_false_spec_auto_param() -> lean_types::init::prelude::Syntax {
     );
     let null = Syntax::node(
         SourceInfo::none(),
-        crate::syntax::null_kind().clone(),
+        // Read at initialization: a closed name, not a crate static (whose initializer may not
+        // have run yet).
+        dotted_name(&["null"]),
         LArray::from_vec(vec![rfl]),
     );
     node(

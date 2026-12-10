@@ -6,6 +6,7 @@ pub mod beq;
 pub mod dec_eq;
 pub mod from_to_json;
 pub mod hashable;
+pub mod inhabited;
 pub mod lawful_beq;
 pub mod nonempty;
 pub mod ord;

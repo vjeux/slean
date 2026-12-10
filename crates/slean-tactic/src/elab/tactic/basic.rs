@@ -1752,6 +1752,66 @@ pub mod exports {
         )
     }
 
+    pub fn get_main_goal_loop(t: &mut TacticM<'_>, mvar_ids: List<MVarId>) -> TacticResult<MVarId> {
+        crate::init_ports();
+        let mut gs = mvar_ids;
+        loop {
+            let (g, rest) = match gs.view() {
+                ListView::Nil => return super::throw_no_goals_to_be_solved(t),
+                ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+            };
+            if super::meta(t).get_expr_mvar_assignment(&g).is_some() {
+                gs = rest;
+                continue;
+            }
+            t.set_goals(gs);
+            return Ok(g);
+        }
+    }
+
+    fn call_meta(m: &mut MetaM<'_>, f: &Closure, g: MVarId) -> MetaResult<Obj> {
+        f.call(m, vec![g.into_obj()]).map_err(Exception::from_obj)
+    }
+
+    pub fn lift_meta_m_at_main(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        super::lift_meta_m_at_main(t, |m, g| call_meta(m, &x, g))
+    }
+
+    pub fn lift_meta_tactic_aux(t: &mut TacticM<'_>, tac: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let tac = Closure::from_obj(tac);
+        super::lift_meta_tactic_aux(t, |m, g| {
+            let r = lean_types::Prod::<Obj, List<MVarId>>::from_obj(call_meta(m, &tac, g)?);
+            Ok((r.fst().clone(), r.snd().clone()))
+        })
+    }
+
+    pub fn lift_meta_tactic(t: &mut TacticM<'_>, tactic: Obj) -> TacticResult<()> {
+        crate::init_ports();
+        let tactic = Closure::from_obj(tactic);
+        super::lift_meta_tactic(t, |m, g| {
+            Ok(List::<MVarId>::from_obj(call_meta(m, &tactic, g)?))
+        })
+    }
+
+    pub fn lift_meta_tactic1(t: &mut TacticM<'_>, tactic: Obj) -> TacticResult<()> {
+        crate::init_ports();
+        let tactic = Closure::from_obj(tactic);
+        super::lift_meta_tactic1(t, |m, g| {
+            Ok(LOption::<MVarId>::from_obj(call_meta(m, &tactic, g)?)
+                .get()
+                .cloned())
+        })
+    }
+
+    pub fn lift_meta_finishing_tactic(t: &mut TacticM<'_>, tac: Obj) -> TacticResult<()> {
+        crate::init_ports();
+        let tac = Closure::from_obj(tac);
+        super::lift_meta_finishing_tactic(t, |m, g| call_meta(m, &tac, g).map(drop))
+    }
+
     pub fn admit_goal(m: &mut MetaM<'_>, mvar_id: MVarId, synthetic: bool) -> MetaResult<()> {
         crate::init_ports();
         super::admit_goal(m, &mvar_id, synthetic)

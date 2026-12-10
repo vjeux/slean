@@ -55,6 +55,7 @@ pub fn init() {
     NAME_LEFT.set(names::simple("left"));
     NAME_RIGHT.set(names::simple("right"));
     init_intro();
+    KIND_BINDER_IDENT.set(dotted(&["Lean", "binderIdent"]));
     N_GO_EVEN_DECL.set(
         ["Lean", "Elab", "Tactic", "evalSepTactics", "goEven"]
             .iter()
@@ -610,8 +611,7 @@ fn case_goal(
     hs: &Syntax,
 ) -> TacticResult<(MVarId, List<MVarId>)> {
     use lean_obj::Value;
-    let r = lean_calls::lean::elab::tactic::builtin_tactic::get_case_goals(t, tag.clone())?;
-    let (g, gs) = (r.fst().clone(), r.snd().clone());
+    let (g, gs) = get_case_goals(t, &Syntax::from_obj(tag.clone().into_obj()))?;
     let hs_arr: lean_obj::LArray<Syntax> = syntax::args(hs);
     let g = lean_calls::lean::elab::tactic::rename_inaccessibles::rename_inaccessibles(
         t.inner_mut(),
@@ -1111,6 +1111,22 @@ fn intro_match_expand(
     lift_macro_m_intro_match(t, lean_obj::Obj::boxed(0), x.into_obj())
 }
 
+/// `evalSleep`: `sleep ms`.
+pub fn eval_sleep(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    match lean_calls::init::meta::defs::is_nat_lit_q(&syntax::arg(stx, 1)).get() {
+        None => throw_ill_formed_syntax(t),
+        Some(ms) => {
+            // `UInt32.ofNat`: the value modulo 2³².
+            let m = ms
+                .modulo(&lean_obj::Nat::from_u64(1u64 << 32))
+                .to_u64()
+                .unwrap_or(0) as u32;
+            let _ = lean_calls::init::system::io::sleep(m);
+            Ok(())
+        }
+    }
+}
+
 /// `evalIntroMatch`: `intro | alts` as `intro h; match h with alts`.
 pub fn eval_intro_match(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let match_alts = syntax::arg(stx, 1);
@@ -1549,6 +1565,173 @@ fn promise_result_d_finished(
 
 static N_GO_EVEN_DECL: LeanStatic<Name> = LeanStatic::new();
 
+// ----- getCaseGoals -----
+
+lean_obj::import! {
+    // `MessageData.hint msg suggestions ref? codeActionPrefix? forceList` (Lean/Meta/Hint.lean).
+    #[slot]
+    fn message_data_hint(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData, suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>, r: lean_types::Option<Syntax>, prefix: lean_types::Option<lean_obj::LString>, force_list: bool) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_MessageData_hint"(msg, suggestions, r, prefix, force_list, m..2);
+}
+
+static KIND_BINDER_IDENT: LeanStatic<Name> = LeanStatic::new();
+
+/// `getCaseGoals.getUserName mv`.
+pub fn case_get_user_name(t: &mut TacticM<'_>, mv: &MVarId) -> TacticResult<Name> {
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    Ok(meta(t).get_mvar_decl(mv)?.user_name().clone())
+}
+
+/// `findTag? mvarIds tag`: the goal whose tag is exactly `tag`, else one whose tag has `tag` as a
+/// suffix, else as a prefix (macro scopes erased).
+pub fn find_tag_q(
+    t: &mut TacticM<'_>,
+    mvar_ids: &List<MVarId>,
+    tag: &Name,
+) -> TacticResult<Option<MVarId>> {
+    let gs: Vec<MVarId> = mvar_ids.iter().cloned().collect();
+    for pass in 0..3 {
+        for g in &gs {
+            let un = lean_calls::init::prelude::erase_macro_scopes(&case_get_user_name(t, g)?);
+            let hit = match pass {
+                0 => calls::name_beq(tag, &un),
+                1 => lean_calls::lean::data::name::is_suffix_of(tag, &un),
+                _ => lean_calls::lean::data::name::is_prefix_of(tag, &un),
+            };
+            if hit {
+                return Ok(Some(g.clone()));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// `getCaseGoals.showTagName tagName`: ``m!"`{tagName}`"``.
+pub fn show_tag_name(tag: &Name) -> lean_types::lean::message::MessageData {
+    m!("`", slean_core::rt::message::of_name(tag), "`")
+}
+
+/// `getCaseGoals.commaList items`.
+pub fn comma_list(
+    items: Vec<lean_types::lean::message::MessageData>,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let line = || lean_calls::lean::message::of_format(Format::line());
+    let sep = MessageData::compose(
+        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(","))),
+        line(),
+    );
+    let body = MessageData::compose(
+        line(),
+        lean_calls::lean::message::join_sep(List::from_vec(items), sep),
+    );
+    MessageData::group(MessageData::nest(lean_obj::Nat::small(2), body))
+}
+
+/// `getCaseGoals.notFound available tag tagStx`: the error, with the available tags as a hint (as
+/// suggestions when the tag was written by the user).
+pub fn case_not_found<T>(
+    t: &mut TacticM<'_>,
+    available: &List<MVarId>,
+    tag: &Name,
+    tag_stx: &Syntax,
+) -> TacticResult<T> {
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::message::MessageData;
+    let first_line = m!("Case tag ", show_tag_name(tag), " not found.");
+    let is_original = matches!(
+        lean_calls::init::prelude::get_head_info(tag_stx).view(),
+        SourceInfoView::Original { .. }
+    );
+    let mut names = Vec::new();
+    for g in available.iter() {
+        names.push(case_get_user_name(t, g)?);
+    }
+    let names: Vec<Name> = names
+        .into_iter()
+        .filter(|n| !calls::name_beq(n, &names::anonymous()))
+        .collect();
+    let hint: MessageData = match names.len() {
+        0 => lean_calls::lean::message::note(m!("There are no cases to select.")),
+        1 => {
+            let msg = m!(
+                "The only available case tag is ",
+                show_tag_name(&names[0]),
+                "."
+            );
+            if is_original {
+                let sugg = lean_calls::lean::elab::tactic::builtin_tactic::mk_suggestions(
+                    LArray::from_vec(names.clone()),
+                );
+                message_data_hint(
+                    meta(t).inner_mut(),
+                    msg,
+                    &sugg,
+                    lean_types::Option::some(tag_stx.clone()),
+                    lean_types::Option::none(),
+                    false,
+                )?
+            } else {
+                lean_calls::lean::message::hint_prime(msg)
+            }
+        }
+        _ => {
+            let msg = "Available tags:";
+            if is_original {
+                let sugg = lean_calls::lean::elab::tactic::builtin_tactic::mk_suggestions(
+                    LArray::from_vec(names.clone()),
+                );
+                message_data_hint(
+                    meta(t).inner_mut(),
+                    calls::string_to_message_data(msg),
+                    &sugg,
+                    lean_types::Option::some(tag_stx.clone()),
+                    lean_types::Option::none(),
+                    false,
+                )?
+            } else {
+                let items: Vec<MessageData> = names.iter().map(show_tag_name).collect();
+                lean_calls::lean::message::hint_prime(m!(msg, comma_list(items)))
+            }
+        }
+    };
+    throw_error(meta(t), m!(first_line, hint))
+}
+
+/// `getCaseGoals tag`: the goal named `tag` (the main goal for `_`) and the other unsolved goals.
+pub fn get_case_goals(t: &mut TacticM<'_>, tag: &Syntax) -> TacticResult<(MVarId, List<MVarId>)> {
+    use lean_types::init::prelude::SyntaxView;
+    let gs = get_unsolved_goals(t);
+    let tag_id = if syntax::is_node_of(tag, KIND_BINDER_IDENT.get(), 1) {
+        match syntax::arg(tag, 0).view() {
+            SyntaxView::Ident { val, .. } => {
+                Some(lean_calls::init::prelude::erase_macro_scopes(val))
+            }
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let g = match tag_id {
+        Some(tag_id) => match find_tag_q(t, &gs, &tag_id)? {
+            Some(g) => g,
+            None => return case_not_found(t, &gs, &tag_id, tag),
+        },
+        None => get_main_goal(t)?,
+    };
+    // `gs.erase g`: the first occurrence removed.
+    let mut rest = Vec::new();
+    let mut erased = false;
+    for x in gs.iter() {
+        if !erased && calls::name_beq(x.name(), g.name()) {
+            erased = true;
+            continue;
+        }
+        rest.push(x.clone());
+    }
+    Ok((g, List::from_vec(rest)))
+}
+
 pub mod exports {
     use super::*;
 
@@ -1646,7 +1829,8 @@ pub mod exports {
         eval_all_goals,
         eval_trace_state,
         eval_trace_message,
-        eval_dbg_trace;
+        eval_dbg_trace,
+        eval_sleep;
         owned: eval_choice,
         eval_intros,
         eval_revert,
@@ -1657,6 +1841,51 @@ pub mod exports {
         eval_unknown,
         eval_intro_match,
     );
+
+    pub fn find_tag_q(
+        t: &mut TacticM<'_>,
+        mvar_ids: List<MVarId>,
+        tag: &Name,
+    ) -> TacticResult<lean_types::Option<MVarId>> {
+        crate::init_ports();
+        super::find_tag_q(t, &mvar_ids, tag).map(lean_types::Option::from_option)
+    }
+
+    pub fn get_case_goals(
+        t: &mut TacticM<'_>,
+        tag: lean_types::init::prelude::TSyntax,
+    ) -> TacticResult<lean_types::Prod<MVarId, List<MVarId>>> {
+        crate::init_ports();
+        let (g, gs) = super::get_case_goals(t, &Syntax::from_obj(tag.into_obj()))?;
+        Ok(lean_types::Prod::new(g, gs))
+    }
+
+    pub fn case_not_found(
+        t: &mut TacticM<'_>,
+        available: List<MVarId>,
+        tag: Name,
+        tag_stx: lean_types::init::prelude::TSyntax,
+    ) -> TacticResult<MVarId> {
+        crate::init_ports();
+        super::case_not_found(t, &available, &tag, &Syntax::from_obj(tag_stx.into_obj()))
+    }
+
+    pub fn case_get_user_name(t: &mut TacticM<'_>, mv: MVarId) -> TacticResult<Name> {
+        crate::init_ports();
+        super::case_get_user_name(t, &mv)
+    }
+
+    pub fn show_tag_name(tag: Name) -> lean_types::lean::message::MessageData {
+        crate::init_ports();
+        super::show_tag_name(&tag)
+    }
+
+    pub fn comma_list(
+        items: List<lean_types::lean::message::MessageData>,
+    ) -> lean_types::lean::message::MessageData {
+        crate::init_ports();
+        super::comma_list(items.iter().cloned().collect())
+    }
 
     pub fn eval_sep_tactics(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();

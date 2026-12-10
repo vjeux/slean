@@ -102,6 +102,7 @@ pub fn init_ports() {
         elab::deriving::dec_eq::init();
         elab::deriving::from_to_json::init();
         elab::deriving::to_expr::init();
+        elab::deriving::inhabited::init();
         elab::deriving::ord::init();
         elab::deriving::repr::init();
         elab::deriving::beq::init();
