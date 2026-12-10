@@ -8,6 +8,7 @@
 
 pub mod lcnf {
     pub mod alpha_eqv;
+    pub mod base_types;
     pub mod basic;
     pub mod bind;
     pub mod check;
