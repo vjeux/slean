@@ -1868,3 +1868,309 @@ pub fn build_file_after_dep(
         trace,
     )
 }
+
+// ----- Pure traces and object file builds.
+
+/// `Lake.addPureTrace a caption`: the value's pure hash (its `ComputeHash α Id` instance) and
+/// `<caption>: <toString a>` mixed into the job's trace.
+#[allow(clippy::too_many_arguments)]
+pub fn add_pure_trace(
+    to_string: lean_types::init::data::to_string::basic::ToString<Obj>,
+    compute_hash: Obj,
+    a: Obj,
+    caption: LString,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let h = Closure::cast_ref(&compute_hash).apply1(a.clone());
+    let hash = Boxed::<u64>::cast_ref(&h).get();
+    let s = Closure::cast_ref(to_string.as_obj()).apply1(a);
+    let s = LString::cast_ref(&s);
+    let caption = LString::new(&format!("{}: {}", caption.as_str(), s.as_str()));
+    m.add_trace(trace::of_hash(hash, caption));
+    m.finish(Ok(Obj::boxed(0)))
+}
+
+/// `addPureTrace args caption` of an array of strings within a running port: `Hash.ofHashable`
+/// of the array (`mixHash` from 7 over the strings' hashes, then mixed into `Hash.nil`) and its
+/// `#[a, b]` form.
+fn add_pure_strings_trace(m: &mut JobM<'_>, args: &[String], caption: &str) {
+    let arr = args.iter().fold(7u64, |r, s| {
+        trace::hash_mix(r, lean_calls::init::prelude::hash(&LString::new(s)))
+    });
+    let hash = trace::hash_mix(1723, arr);
+    let caption = format!("{caption}: #[{}]", args.join(", "));
+    m.add_trace(trace::of_hash(hash, LString::new(&caption)));
+}
+
+/// `compileO oFile srcFile args compiler` lifted into the port (its log only).
+fn compile_o_in(
+    m: &mut JobM<'_>,
+    o_file: &FilePath,
+    src: &FilePath,
+    args: &[String],
+    compiler: &FilePath,
+) -> Result<Obj, Failed> {
+    let args = LArray::from_vec(args.iter().map(|a| LString::new(a)).collect());
+    let r = crate::build::actions::compile_o(
+        o_file.clone(),
+        src.clone(),
+        &args,
+        compiler.clone(),
+        m.log.take(),
+    );
+    adopt_log(m, r)
+}
+
+/// The Lean installation of the build (`getLeanInstall`: the workspace's `lakeEnv.lean`).
+/// A `LeanInstall` holds `sysroot`, `githash`, `srcDir`, `leanLibDir`, `includeDir` (4), ...,
+/// `ar` (13), `cc` (14), `cFlags`, `linkStaticFlags`, `linkSharedFlags`, `ccFlags` (18), ...
+fn lean_install(m: &JobM<'_>) -> Obj {
+    let ws = m.ctx.ctor().expect("a BuildContext").field(1);
+    let env = ws.ctor().expect("a Workspace").field(0);
+    env.ctor().expect("an Env").field(1).clone()
+}
+
+fn strings(a: &LArray<LString>) -> Vec<String> {
+    a.iter().map(|s| s.as_str().to_string()).collect()
+}
+
+/// A `JobM` action (closure of the context, state and world) from a Rust body.
+fn job_action(body: impl Fn(&mut JobM<'_>) -> Result<Obj, Failed> + 'static) -> Obj {
+    Closure::from_fn(7, move |args| {
+        let pkg = LOption::<Obj>::cast_ref(&args[1]);
+        let store = Store::cast_ref(&args[3]);
+        let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
+        let r = body(&mut m);
+        m.finish(r)
+    })
+    .into_obj()
+}
+
+/// `srcJob.mapM f` with a Rust body for `f` (kind `FilePath`, default priority, not sync).
+#[allow(clippy::too_many_arguments)]
+fn map_file_job(
+    job: Obj,
+    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + 'static,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let f = Closure::from_fn(8, move |args| {
+        let pkg_q = LOption::<Obj>::cast_ref(&args[2]).clone();
+        let store = Store::cast_ref(&args[4]);
+        let mut m = JobM::of(&args[1], &pkg_q, &args[3], store, &args[5], args[6].clone());
+        let r = body(&mut m, args[0].clone(), &pkg_q);
+        m.finish(r)
+    })
+    .into_obj();
+    crate::build::job_monad::map_m(
+        DATA_KIND_FILE_PATH_C.get().clone(),
+        job,
+        f,
+        Nat::from_u64(0),
+        false,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
+/// `Lake.buildO oFile srcJob weakArgs traceArgs compiler extraDepTrace`: after the source job,
+/// the platform, `traceArgs` and extra traces added, the object file built by `compiler -c -o
+/// oFile srcFile weakArgs traceArgs` (an `o` artifact), giving its path.
+#[allow(clippy::too_many_arguments)]
+pub fn build_o(
+    o_file: FilePath,
+    src_job: Obj,
+    weak_args: LArray<LString>,
+    trace_args: LArray<LString>,
+    compiler: FilePath,
+    extra_dep_trace: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let o = lean_obj::Shared::new(o_file);
+    let compiler = lean_obj::Shared::new(compiler);
+    let extra = lean_obj::Shared::new(extra_dep_trace);
+    let (weak, tr) = (strings(&weak_args), strings(&trace_args));
+    let body = move |m: &mut JobM<'_>, src: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
+        m.add_trace(platform_trace());
+        add_pure_strings_trace(m, &tr, "traceArgs");
+        let t = m.run(extra.get())?;
+        m.add_trace(t);
+        let src = FilePath::from_obj(src);
+        let (o2, c2) = (o.get().clone(), compiler.get().clone());
+        let mut args = weak.clone();
+        args.extend(tr.iter().cloned());
+        let build = job_action(move |m| compile_o_in(m, &o2, &src, &args, &c2));
+        let art = build_artifact_in(
+            m,
+            o.get(),
+            &build,
+            false,
+            &LString::new("o"),
+            false,
+            false,
+            false,
+            pkg_q,
+        )?;
+        Ok(field(&art, 1).clone())
+    };
+    map_file_job(src_job, body, fetch, pkg, stack, store, ctx, trace)
+}
+
+/// `Lake.Internal.buildLeanO oFile srcJob weakArgs traceArgs leanIncludeDir?`: after the source
+/// job, Lean's trace (and the include directory override's), `traceArgs` and the platform added,
+/// the object file compiled with the toolchain's C compiler (`-I <include>`, its flags, the
+/// arguments).
+#[allow(clippy::too_many_arguments)]
+pub fn internal_build_lean_o(
+    o_file: FilePath,
+    src_job: Obj,
+    weak_args: LArray<LString>,
+    trace_args: LArray<LString>,
+    lean_include_dir_q: LOption<lean_types::Prod<FilePath, Obj>>,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let o = lean_obj::Shared::new(o_file);
+    let include = lean_obj::Shared::new(lean_include_dir_q.into_obj());
+    let (weak, tr) = (strings(&weak_args), strings(&trace_args));
+    let body = move |m: &mut JobM<'_>, src: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
+        let lt = m.lean_trace();
+        m.add_trace(lt);
+        let inc = include.get().ctor().map(|c| c.field(0).clone());
+        if let Some(pair) = &inc {
+            m.add_trace(field(pair, 1).clone());
+        }
+        add_pure_strings_trace(m, &tr, "traceArgs");
+        m.add_trace(platform_trace());
+        let src = FilePath::from_obj(src);
+        let o2 = o.get().clone();
+        let (weak, tr) = (weak.clone(), tr.clone());
+        let build = job_action(move |m| {
+            let lean = lean_install(m);
+            let l = lean.ctor().expect("a LeanInstall");
+            let include_dir = match &inc {
+                Some(pair) => FilePath::cast_ref(field(pair, 0)).clone(),
+                None => FilePath::cast_ref(l.field(4)).clone(),
+            };
+            let mut args = vec!["-I".to_string(), path_string(&include_dir)];
+            args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
+            args.extend(weak.iter().cloned());
+            args.extend(tr.iter().cloned());
+            let cc = FilePath::cast_ref(l.field(14)).clone();
+            compile_o_in(m, &o2, &src, &args, &cc)
+        });
+        let art = build_artifact_in(
+            m,
+            o.get(),
+            &build,
+            false,
+            &LString::new("o"),
+            false,
+            false,
+            false,
+            pkg_q,
+        )?;
+        Ok(field(&art, 1).clone())
+    };
+    map_file_job(src_job, body, fetch, pkg, stack, store, ctx, trace)
+}
+
+/// `Lake.buildLeanO oFile srcJob weakArgs traceArgs`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_lean_o(
+    o_file: FilePath,
+    src_job: Obj,
+    weak_args: LArray<LString>,
+    trace_args: LArray<LString>,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    internal_build_lean_o(
+        o_file,
+        src_job,
+        weak_args,
+        trace_args,
+        LOption::none(),
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
+/// `Lake.buildStaticLib libFile oFileJobs thin`: once the object files (`collectArray` "objs")
+/// are built, the static library archived by the toolchain's `ar` (an `a` artifact, restored).
+#[allow(clippy::too_many_arguments)]
+pub fn build_static_lib(
+    lib_file: FilePath,
+    o_file_jobs: &LArray<Obj>,
+    thin: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let objs = crate::build::job_monad::collect_array(o_file_jobs, LString::new("objs"));
+    let lib = lean_obj::Shared::new(lib_file);
+    let body = move |m: &mut JobM<'_>, o_files: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
+        let lib2 = lib.get().clone();
+        let o_files = lean_obj::Shared::new(o_files);
+        let build = job_action(move |m| {
+            let lean = lean_install(m);
+            let ar = FilePath::cast_ref(lean.ctor().expect("a LeanInstall").field(13)).clone();
+            let files = LArray::<FilePath>::cast_ref(o_files.get());
+            let r = crate::build::actions::compile_static_lib(
+                lib2.clone(),
+                files.clone(),
+                ar,
+                thin,
+                m.log.take(),
+            );
+            adopt_log(m, r)
+        });
+        let art = build_artifact_in(
+            m,
+            lib.get(),
+            &build,
+            false,
+            &LString::new("a"),
+            true,
+            false,
+            false,
+            pkg_q,
+        )?;
+        Ok(field(&art, 1).clone())
+    };
+    map_file_job(objs, body, fetch, pkg, stack, store, ctx, trace)
+}
