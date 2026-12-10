@@ -1407,3 +1407,30 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     });
     Ok(())
 }
+
+/// The `MonadLift IO CommandElabM` conversion of an I/O error: an error at the current
+/// reference with the error's text.
+fn io_error_exception(
+    m: &mut CommandM<'_>,
+    e: lean_types::init::system::io_error::Error,
+) -> lean_types::lean::exception::Exception {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::elab::command::ContextApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    let r = m.ctx().r#ref().clone();
+    let msg =
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            lean_calls::init::system::io_error::to_string(e),
+        ));
+    lean_types::lean::exception::Exception::error(r, msg)
+}
+
+/// `elabDumpAsyncEnvState`: the environment's asynchronous state printed to stderr.
+pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    let env = m.with_state(|s| s.env().clone());
+    let s = lean_calls::lean::environment::dbg_format_async_state(env);
+    match lean_calls::lean::elab::builtin_command::io_eprintln_at_elab_dump_async_env_state(s) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(io_error_exception(m, e)),
+    }
+}

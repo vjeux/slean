@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: de2c3c4058995812
+//! ports.txt fingerprint: a5dcd28ec18fb6a1
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5119,6 +5119,11 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabDeprecatedSyntax" = crate::builtin_command::elab_deprecated_syntax {
         fn l_Lean_Elab_Command_elabDeprecatedSyntax(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabDeprecatedSyntax___boxed;
+    }
+    port "Lean.Elab.Command.elabDumpAsyncEnvState" = crate::builtin_command::elab_dump_async_env_state {
+        fn l_Lean_Elab_Command_elabDumpAsyncEnvState(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabDumpAsyncEnvState___boxed;
+        red_arg l_Lean_Elab_Command_elabDumpAsyncEnvState___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Elab_Command_elabDumpAsyncEnvState___redArg___boxed;
     }
 }
 

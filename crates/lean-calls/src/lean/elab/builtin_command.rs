@@ -397,4 +397,6 @@ lean_obj::import! {
     pub fn check_syntax_node_kind_at_namespaces_at_elab_deprecated_syntax(m: &mut lean_types::monad::CoreM<'_>, k: lean_types::init::prelude::Name, ns: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___at___00Lean_Elab_Command_elabDeprecatedSyntax_spec__0"(k, ns, m..2);
     /// `Lean.logWarning._at_.Lean.Elab.checkDeprecatedOption._at_.Lean.Elab.Command.elabSetOption.spec_1.spec_3` (calls-aux.txt)
     pub fn log_warning_at_builtin_command(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00Lean_Elab_checkDeprecatedOption___at___00Lean_Elab_Command_elabSetOption_spec__1_spec__3"(msg, m..2);
+    /// `IO.eprintln._at_.Lean.Elab.Command.elabDumpAsyncEnvState.spec_0` (calls-aux.txt)
+    pub fn io_eprintln_at_elab_dump_async_env_state(s: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_IO_eprintln___at___00Lean_Elab_Command_elabDumpAsyncEnvState_spec__0"(s);
 }
