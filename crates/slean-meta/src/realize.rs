@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use crate::basic::{MetaM, MetaOps as _};
+use crate::imports::MetaResult;
 use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
@@ -104,8 +106,342 @@ pub fn set_all_diag_ranges(
     SnapshotTree::mk(element, children)
 }
 
+lean_obj::import! {
+    /// `realizeValue.realizeAndReport realize coreCtx` (private, compiled), applied to its two
+    /// leading arguments: the closure `Environment.realizeValue` runs as `env opts`.
+    pap fn realize_value_realize_and_report(
+        realize: Obj,
+        core_ctx: lean_types::lean::core_m::Context,
+    ) -> Closure = "l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport___boxed" / 5;
+    /// `realizeConst.realizeAndReport constName realize coreCtx` (private, compiled), applied to
+    /// its three leading arguments: the closure `Environment.realizeConst` runs as `env opts`.
+    pap fn realize_const_realize_and_report(
+        const_name: lean_types::init::prelude::Name,
+        realize: Obj,
+        core_ctx: lean_types::lean::core_m::Context,
+    ) -> Closure = "l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport___boxed" / 6;
+    /// `logError msg` in `CoreM` (realizeConst's specialization).
+    fn log_error_core(
+        m: &mut lean_types::monad::CoreM<'_>,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_Meta_realizeConst_spec__0"(msg, m..2);
+}
+
+slean_core::static_name! {
+    C_REALIZE_CONST = "Meta.realizeConst";
+}
+
+/// An I/O error lifted into `MetaM` (`liftIOCore`): an error at the current reference with the
+/// error's text.
+fn io_error_exception(
+    m: &MetaM<'_>,
+    err: lean_types::init::system::io_error::Error,
+) -> lean_types::lean::exception::Exception {
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    let r#ref = m.inner().ctx().r#ref().clone();
+    let msg = slean_data::vocab::message_format::string_to_message_data_port(
+        lean_calls::init::system::io_error::to_string(err),
+    );
+    lean_types::lean::exception::Exception::error(r#ref, msg)
+}
+
+/// Runs the Lean action `k : MetaM α`.
+fn run_action(m: &mut MetaM<'_>, k: &Obj) -> MetaResult<Obj> {
+    Closure::cast_ref(k)
+        .call(m, Vec::new())
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// The panic of an `unreachable!` in `realizeValue` at `line:col`, then MetaM's default
+/// exception.
+fn realize_value_unreachable<T>(line: u32, col: u32) -> MetaResult<T> {
+    use lean_types::init::prelude::InhabitedApi as _;
+    let _: Nat = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+        lean_obj::LString::new(&format!(
+            "PANIC at Lean.Meta.realizeValue Lean.Meta.Basic:{line}:{col}: unreachable code has been reached"
+        )),
+    );
+    Err(lc::exception::INST_INHABITED_EXCEPTION
+        .get()
+        .default()
+        .clone())
+}
+
+/// The Core context `realizeValue` and `realizeConst` hand to their realization:
+/// `{ fileName, fileMap, initHeartbeats }`, every other field at `Core.Context`'s default.
+fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context {
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let cold = m.inner().ctx().to_cold();
+    let file_name = cold.file_name().clone();
+    let file_map = cold.file_map().clone();
+    // `initHeartbeats := (← IO.getNumHeartbeats)`.
+    let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let opts = lc::data::options::INST_INHABITED.get().default().clone();
+    let cold = lean_types::lean::core_m::Cold::mk(
+        file_name,
+        file_map,
+        opts.clone(),
+        Nat::small(1000),
+        lean_types::init::prelude::Name::anonymous(),
+        lean_types::List::nil(),
+        init_heartbeats,
+        lc::core_m::get_max_heartbeats(&opts),
+        lean_types::init::prelude::Name::anonymous(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        lean_types::Option::none(),
+        {
+            use lean_containers::HashSetExt as _;
+            lean_types::lean_std::data::hash_set::basic::HashSet::empty()
+        },
+    );
+    lean_types::lean::core_m::Context::mk(
+        cold,
+        Nat::small(0),
+        lean_types::init::prelude::Syntax::missing(),
+        lc::core_m::of_options(&opts),
+        false,
+        false,
+    )
+}
+
+/// `Core.logSnapshotTask (.finished none snap)` with the snapshot's diagnostics moved to the
+/// current reference's range, when it has one.
+fn log_realization_snapshot(m: &mut MetaM<'_>, snap: SnapshotTree) -> MetaResult<()> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::syntax::RangeApi as _;
+    let mut snap = snap;
+    let r#ref = m.inner().ctx().r#ref().clone();
+    if let Some(range) = lc::syntax::syntax_get_range_q(&r#ref, false).get() {
+        let file_map = m.inner().ctx().to_cold().file_map().clone();
+        let pos = lc::data::position::to_position(file_map.clone(), range.start());
+        let end_pos = lc::data::position::to_position(file_map, range.stop());
+        snap = set_all_diag_ranges(&snap, &pos, &end_pos);
+    }
+    let task = lc::language::basic::finished(lean_types::Option::none(), snap);
+    lc::core_m::log_snapshot_task(m.inner_mut(), task)?;
+    Ok(())
+}
+
+/// `realizeValue forConst key realize` (with its `BEq`, `Hashable` and `TypeName` instances):
+/// without realizations enabled for `forConst`, `realize` itself; otherwise the value the
+/// environment realizes once per key (`Environment.realizeValue`, running the compiled
+/// `realizeAndReport` on `.mk <$> realize` in a fresh Core context), its diagnostics reported here
+/// at the current range, its exception rethrown.
+#[allow(clippy::too_many_arguments)]
+pub fn realize_value(
+    m: &mut MetaM<'_>,
+    inst_beq: lean_types::init::prelude::BEq<Obj>,
+    inst_hashable: lean_types::init::prelude::Hashable<Obj>,
+    inst_type_name_key: lean_types::init::dynamic::TypeName<Obj>,
+    inst_type_name_val: lean_types::init::dynamic::TypeName<Obj>,
+    for_const: lean_types::init::prelude::Name,
+    key: Obj,
+    realize: Obj,
+) -> MetaResult<Obj> {
+    use lean_types::lean::meta::basic::RealizeValueResultApi as _;
+    let env = m.env();
+    if !lc::environment::are_realizations_enabled_for_const(&env, &for_const) {
+        return run_action(m, &realize);
+    }
+    let core_ctx = realization_core_context(m);
+    // `.mk <$> realize`: the realization's value as a `Dynamic` (run on the realizing thread, so
+    // its Lean values are captures, spec 003 FR13).
+    let realize_dyn = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![realize, inst_type_name_val.clone().into_obj()],
+        0,
+        |m, caps, _| {
+            let b = Closure::cast_ref(&caps[0]).call(m, Vec::new())?;
+            let inst = lean_types::init::dynamic::TypeName::<Obj>::cast_ref(&caps[1]).clone();
+            Ok(lean_calls::init::dynamic::mk_impl(inst, b))
+        },
+    );
+    let report = realize_value_realize_and_report(realize_dyn.into_obj(), core_ctx);
+    let res = match lc::environment::realize_value(
+        inst_beq,
+        inst_hashable,
+        inst_type_name_key,
+        env,
+        for_const,
+        key,
+        report.into_obj(),
+    ) {
+        Ok(res) => res,
+        Err(err) => return Err(io_error_exception(m, err)),
+    };
+    let Some(res) = lean_calls::init::dynamic::get_q_impl(
+        &res,
+        lc::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT.get(),
+    )
+    .get()
+    .cloned() else {
+        return realize_value_unreachable(2840, 48);
+    };
+    if let Some(snap) = res.snap_q().get().cloned() {
+        log_realization_snapshot(m, snap)?;
+    }
+    match res.res_q().view() {
+        lean_types::init::prelude::ExceptView::Ok { a0 } => {
+            match lean_calls::init::dynamic::get_q_impl(a0, &inst_type_name_val)
+                .get()
+                .cloned()
+            {
+                Some(v) => Ok(v),
+                None => realize_value_unreachable(2849, 36),
+            }
+        }
+        lean_types::init::prelude::ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!("Except: not an Except"),
+    }
+}
+
+/// `realizeConst forConst constName realize`: nothing when `constName` is already on this
+/// environment branch; otherwise, under a `Meta.realizeConst` trace node, the environment realizes
+/// the constant once (`Environment.realizeConst`, running the compiled `realizeAndReport` in a
+/// fresh Core context). Its kernel exception, when the task yields one, is logged by a snapshot
+/// task (`Core.wrapAsyncAsSnapshot`), its diagnostics reported here at the current range, its
+/// exception rethrown, and the realized environment set.
+pub fn realize_const(
+    m: &mut MetaM<'_>,
+    for_const: lean_types::init::prelude::Name,
+    const_name: lean_types::init::prelude::Name,
+    realize: Obj,
+) -> MetaResult<()> {
+    let env = m.env();
+    if lc::environment::contains_on_branch(&env, &const_name) {
+        return Ok(());
+    }
+    let cn = const_name.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        C_REALIZE_CONST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| Ok(slean_core::rt::message::of_name(&cn)),
+        |m| {
+            use lean_types::lean::meta::basic::RealizeConstantResultApi as _;
+            let core_ctx = realization_core_context(m);
+            let report = realize_const_realize_and_report(const_name.clone(), realize, core_ctx);
+            let r =
+                match lc::environment::realize_const(env, for_const, const_name, report.into_obj())
+                {
+                    Ok(r) => r,
+                    Err(err) => return Err(io_error_exception(m, err)),
+                };
+            let env = r.fst().clone();
+            let ex_task = r.snd().fst().clone();
+            let dyn_ = r.snd().snd().clone();
+            // `Core.wrapAsyncAsSnapshot (cancelTk? := none) fun | none => return | some ex =>
+            // logError <| ex.toMessageData (← getOptionsUnrestricted)`; the action runs on the
+            // task's thread and holds no Lean value.
+            let act = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+                Vec::new(),
+                1,
+                |m, _caps, args| {
+                    use slean_core::rt::core_m::CoreOps as _;
+                    let ex: lean_types::Option<lean_types::lean::environment::Exception> =
+                        lean_types::Option::from_obj(
+                            args.into_iter().next().expect("one argument"),
+                        );
+                    let Some(ex) = ex.get().cloned() else {
+                        return Ok(Obj::boxed(0));
+                    };
+                    let opts = m.options().clone();
+                    let msg = lc::message::exception_to_message_data(ex, opts);
+                    log_error_core(m, msg).map_err(|e| e.into_obj())
+                },
+            );
+            let ex_act = lc::core_m::wrap_async_as_snapshot(
+                m.inner_mut(),
+                act.into_obj(),
+                lean_types::Option::none(),
+                lean_calls::init::data::to_string::name::to_string(
+                    lean_calls::init::prelude::mk_str3(
+                        lean_obj::LString::new("Lean"),
+                        lean_obj::LString::new("Meta"),
+                        lean_obj::LString::new("realizeConst"),
+                    ),
+                    true,
+                ),
+            )?;
+            let t: lean_types::Task<SnapshotTree> = lean_calls::init::system::io::base_io_map_task(
+                ex_act,
+                ex_task,
+                Nat::small(0),
+                false,
+            );
+            // `{ stx? := none, task, cancelTk? := none }`: the default reporting range of no syntax.
+            let task = {
+                use lean_types::lean::language::basic::ReportingRangeApi as _;
+                SnapshotTask::mk(
+                    lean_types::Option::none(),
+                    lean_types::lean::language::basic::ReportingRange::inherit(),
+                    lean_types::Option::none(),
+                    t,
+                )
+            };
+            lc::core_m::log_snapshot_task(m.inner_mut(), task)?;
+            if let Some(res) = lean_calls::init::dynamic::get_q_impl(
+                &dyn_,
+                lc::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT.get(),
+            )
+            .get()
+            .cloned()
+            {
+                if let Some(snap) = res.snap_q().get().cloned() {
+                    log_realization_snapshot(m, snap)?;
+                }
+                if let Some(e) = res.error_q().get().cloned() {
+                    return Err(e);
+                }
+            }
+            crate::imports::meta_modify_env(m, |_| env);
+            Ok(())
+        },
+        true,
+        "",
+    )
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    /// `realizeConst forConst constName realize`.
+    pub fn realize_const(
+        m: &mut MetaM<'_>,
+        for_const: lean_types::init::prelude::Name,
+        const_name: lean_types::init::prelude::Name,
+        realize: Obj,
+    ) -> MetaResult<()> {
+        super::realize_const(m, for_const, const_name, realize)
+    }
+
+    /// `realizeValue forConst key realize` with its four instances.
+    #[allow(clippy::too_many_arguments)]
+    pub fn realize_value(
+        m: &mut MetaM<'_>,
+        inst_beq: lean_types::init::prelude::BEq<Obj>,
+        inst_hashable: lean_types::init::prelude::Hashable<Obj>,
+        inst_type_name_key: lean_types::init::dynamic::TypeName<Obj>,
+        inst_type_name_val: lean_types::init::dynamic::TypeName<Obj>,
+        for_const: lean_types::init::prelude::Name,
+        key: Obj,
+        realize: Obj,
+    ) -> MetaResult<Obj> {
+        super::realize_value(
+            m,
+            inst_beq,
+            inst_hashable,
+            inst_type_name_key,
+            inst_type_name_val,
+            for_const,
+            key,
+            realize,
+        )
+    }
     use super::*;
 
     /// `setAllDiagRanges snap pos endPos` (private).

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ea312e88017e7d80
+//! ports.txt fingerprint: 73bddefcc795145e
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6224,6 +6224,15 @@ lean_obj::export! {
     port "_private.Lean.Meta.Basic.0.Lean.Meta.setAllDiagRanges" = crate::realize::exports::set_all_diag_ranges {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_setAllDiagRanges(x0: lean_types::lean::language::basic::SnapshotTree, x1: lean_types::lean::data::position::Position, x2: lean_types::lean::data::position::Position, x3: void) -> lean_types::lean::language::basic::SnapshotTree;
         boxed l___private_Lean_Meta_Basic_0__Lean_Meta_setAllDiagRanges___boxed;
+    }
+    port "Lean.Meta.realizeValue" = crate::realize::exports::realize_value {
+        fn l_Lean_Meta_realizeValue(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x5: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x6: lean_types::init::prelude::Name, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_realizeValue___boxed;
+        red_arg l_Lean_Meta_realizeValue___redArg(x2, x3, x4, x5, x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Meta_realizeValue___redArg___boxed;
+    }
+    port "Lean.Meta.realizeConst" = crate::realize::exports::realize_const {
+        fn l_Lean_Meta_realizeConst(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_realizeConst___boxed;
     }
 }
 
