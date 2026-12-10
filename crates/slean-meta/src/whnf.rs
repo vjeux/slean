@@ -1803,6 +1803,132 @@ fn nat_str(n: &Nat) -> String {
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    // The helpers' own entries (the module's sweep).
+
+    pub fn get_const_info_q_e(
+        m: &mut MetaM<'_>,
+        n: Name,
+        ignore: bool,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        Ok(lean_types::Option::from_option(super::get_const_info_q(
+            m, &n, ignore,
+        )?))
+    }
+    pub fn get_const_info_no_ex_q_e(
+        m: &mut MetaM<'_>,
+        n: Name,
+        ignore: bool,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        Ok(lean_types::Option::from_option(
+            super::get_const_info_no_ex_q(m, &n, ignore)?,
+        ))
+    }
+    pub fn get_first_ctor_e(m: &mut MetaM<'_>, d: Name) -> MetaResult<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(super::get_first_ctor(
+            m, &d,
+        )))
+    }
+    pub fn mk_nullary_ctor_e(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        nparams: &Nat,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::mk_nullary_ctor(
+            m,
+            &ty,
+            super::nat_usize(nparams),
+        )))
+    }
+    pub fn get_rec_rule_for_e(
+        rec_val: &RecursorVal,
+        major: &Expr,
+    ) -> lean_types::Option<RecursorRule> {
+        lean_types::Option::from_option(super::get_rec_rule_for(rec_val, major))
+    }
+    pub fn to_ctor_when_k_e(
+        m: &mut MetaM<'_>,
+        rec_val: RecursorVal,
+        major: Expr,
+    ) -> MetaResult<Expr> {
+        super::to_ctor_when_k(m, &rec_val, major)
+    }
+    pub fn to_ctor_when_structure_e(
+        m: &mut MetaM<'_>,
+        induct_name: Name,
+        major: Expr,
+    ) -> MetaResult<Expr> {
+        super::to_ctor_when_structure(m, &induct_name, major)
+    }
+    pub fn is_wf_rec_e(n: &Name) -> bool {
+        super::is_wf_rec(n)
+    }
+    pub fn whnf_matcher_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::whnf_matcher(m, e)
+    }
+    pub fn whnf_delayed_assigned_q_e(
+        m: &mut MetaM<'_>,
+        f2: &Expr,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(
+            super::whnf_delayed_assigned_q(m, f2, &e)?,
+        ))
+    }
+    pub fn whnf_core_go_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::whnf_core_go(m, e)
+    }
+    pub fn smart_unfolding_reduce_go_e(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::su_go(m, &e)?))
+    }
+    pub fn smart_unfolding_reduce_go_match_e(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::su_go_match(m, e)?))
+    }
+    pub fn is_proj_inst_e(m: &mut MetaM<'_>, n: Name) -> MetaResult<bool> {
+        Ok(super::is_proj_inst(m, &n))
+    }
+    pub fn unfold_default_e(
+        m: &mut MetaM<'_>,
+        f_info: &ConstantInfo,
+        us: List<Level>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::unfold_default(
+            m, f_info, &us, &e,
+        )?))
+    }
+    pub fn use_whnf_cache_e(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+        Ok(super::use_whnf_cache(m, e))
+    }
+    pub fn cache_e(m: &mut MetaM<'_>, use_cache: bool, e: Expr, r: Expr) -> MetaResult<Expr> {
+        super::cache(m, use_cache, &e, r)
+    }
+    pub fn is_rec_stuck_q_e(
+        m: &mut MetaM<'_>,
+        rec_val: &RecursorVal,
+        rec_args: &LArray<Expr>,
+    ) -> MetaResult<lean_types::Option<MVarId>> {
+        let args: Vec<Expr> = rec_args.iter().cloned().collect();
+        Ok(lean_types::Option::from_option(super::is_rec_stuck_q(
+            m, rec_val, &args,
+        )?))
+    }
+    pub fn is_quot_rec_stuck_q_e(
+        m: &mut MetaM<'_>,
+        rec_val: &lean_types::lean::declaration::QuotVal,
+        rec_args: &LArray<Expr>,
+    ) -> MetaResult<lean_types::Option<MVarId>> {
+        let args: Vec<Expr> = rec_args.iter().cloned().collect();
+        Ok(lean_types::Option::from_option(super::is_quot_rec_stuck_q(
+            m, rec_val, &args,
+        )?))
+    }
+
     use lean_obj::closure::Closure;
 
     pub fn mk_proj_fn(
