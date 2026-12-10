@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f41c8b434f82571b
+//! ports.txt fingerprint: 2d316f2749edae61
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -2299,16 +2299,14 @@ lean_obj::export! {
         l_Lean_Meta_DiscrTree_Trie_ctorElim___redArg(O, O) -> O; // Lean.Meta.DiscrTree.Trie.ctorElim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_DiscrTree_Trie_node_elim(O, O, O, O, O) -> O; // Lean.Meta.DiscrTree.Trie.node.elim def (Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_DiscrTree_Trie_node_elim___redArg(O, O) -> O; // Lean.Meta.DiscrTree.Trie.node.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Meta_DiscrTree_instBEqKey_beq(O, O) -> u8; // Lean.Meta.DiscrTree.instBEqKey.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_Meta_DiscrTree_instBEqKey_beq___boxed(O, O) -> O; // Lean.Meta.DiscrTree.instBEqKey.beq (boxed)
         l_Lean_Meta_DiscrTree_instReprKey_repr(O, O) -> O; // Lean.Meta.DiscrTree.instReprKey.repr def (TObject, @& TObject) : TObject
         l_Lean_Meta_DiscrTree_instReprKey_repr___boxed(O, O) -> O; // Lean.Meta.DiscrTree.instReprKey.repr (boxed)
     ];
     aliases [l_Lean_Meta_DiscrTree_instBEqKey, l_Lean_Meta_DiscrTree_instHashableKey, l_Lean_Meta_DiscrTree_instReprKey];
     globals [l_Lean_Meta_DiscrTree_instInhabitedKey, l_Lean_Meta_DiscrTree_instInhabitedKey_default];
     scalar_globals [];
-    port "Lean.Meta.DiscrTree.instBEqKey.beq" = crate::discr_tree::types::exports::beq {
-        fn l_Lean_Meta_DiscrTree_instBEqKey_beq(x0: &lean_types::lean::meta::discr_tree::types::Key, x1: &lean_types::lean::meta::discr_tree::types::Key) -> bool;
-        boxed l_Lean_Meta_DiscrTree_instBEqKey_beq___boxed;
-    }
     port "Lean.Meta.DiscrTree.Key.hash" = crate::discr_tree::types::exports::hash {
         fn l_Lean_Meta_DiscrTree_Key_hash(x0: &lean_types::lean::meta::discr_tree::types::Key) -> u64;
         boxed l_Lean_Meta_DiscrTree_Key_hash___boxed;

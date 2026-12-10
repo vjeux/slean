@@ -1,38 +1,13 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/DiscrTree/Types.lean` (Copyright Microsoft Corporation,
-//! Apache 2.0) on SAFETY.md's safe API: `Key.hash` and the derived `BEq Key`, which every lookup
-//! in a tree runs. The module's other declarations (the eliminators, `Repr`, `Inhabited`) are
-//! Lean's, forwarded by the generated exports.
+//! Apache 2.0) on SAFETY.md's safe API: `Key.hash`, which every lookup in a tree runs. The
+//! derived instances (`BEq`, `Repr`, `Inhabited`) are never ported by hand (PORTING.md): they
+//! stay Lean's until lean-derive generates them, like the module's eliminators.
 
 #![forbid(unsafe_code)]
 
 use lean_obj::{HashEq, Lean, Nat, Value};
 use lean_types::init::prelude::NameApi;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
-
-/// The derived `BEq Key`: the same constructor and equal fields.
-pub fn key_beq(a: &Key, b: &Key) -> bool {
-    match (a.view(), b.view()) {
-        (KeyView::Star, KeyView::Star)
-        | (KeyView::Other, KeyView::Other)
-        | (KeyView::Arrow, KeyView::Arrow) => true,
-        (KeyView::Lit { a0: x }, KeyView::Lit { a0: y }) => x == y,
-        (KeyView::Fvar { a0: x, a1: i }, KeyView::Fvar { a0: y, a1: j }) => x == y && i == j,
-        (KeyView::Const { a0: x, a1: i }, KeyView::Const { a0: y, a1: j }) => x == y && i == j,
-        (
-            KeyView::Proj {
-                a0: s,
-                a1: i,
-                a2: n,
-            },
-            KeyView::Proj {
-                a0: s2,
-                a1: i2,
-                a2: n2,
-            },
-        ) => s == s2 && i == i2 && n == n2,
-        _ => false,
-    }
-}
 
 /// `mixHash` (`lean_uint64_mix_hash`, lean.h).
 fn mix_hash(mut h: u64, mut k: u64) -> u64 {
@@ -79,10 +54,5 @@ pub mod exports {
     /// `Key.hash k`.
     pub fn hash(k: &Key) -> u64 {
         key_hash(k)
-    }
-
-    /// `instBEqKey.beq a b`.
-    pub fn beq(a: &Key, b: &Key) -> bool {
-        key_beq(a, b)
     }
 }
