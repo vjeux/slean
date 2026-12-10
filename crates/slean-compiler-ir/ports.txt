@@ -254,10 +254,12 @@ Lean.IR.toIR = compiler::ir::to_ir::to_ir
 Lean.IR.inferMeta = compiler::ir::meta::infer_meta
 _private.Lean.Compiler.IR.Meta.0.Lean.IR.setClosureMeta = compiler::ir::meta::set_closure_meta_entry
 _private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta = compiler::ir::meta::eval_check_meta
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.Meta.0.Lean.IR.initFn._@.Lean.Compiler.IR.Meta.3167601923._hygCtx._hyg.2 = compiler::ir::meta::init_fn
 Lean.IR.isTailCallTo = compiler::ir::emit_util::is_tail_call_to
 Lean.IR.usesModuleFrom = compiler::ir::emit_util::uses_module_from
 Lean.IR.collectUsedDecls = compiler::ir::emit_util::collect_used_decls
 Lean.IR.compile = compiler::ir_root::compile
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.0.Lean.IR.initFn._@.Lean.Compiler.IR.640659120._hygCtx._hyg.2 = compiler::ir_root::init_fn
 # Lean.Compiler.NameDemangling:
 Lean.Name.Demangle.demangleSymbol = compiler::name_demangling::demangle_symbol
 Lean.Name.Demangle.demangleBtLine = compiler::name_demangling::demangle_bt_line
@@ -292,6 +294,7 @@ _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = c
 Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compiler::lcnf::to_impure::decl_to_impure
 # Lean.Compiler.LCNF.ExplicitBoxing:
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2 = compiler::lcnf::explicit_boxing::init_fn
 _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = compiler::lcnf::explicit_boxing::requires_boxed_version_entry
 _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion = compiler::lcnf::explicit_boxing::mk_boxed_version_entry
 Lean.Compiler.LCNF.addBoxedVersions = compiler::lcnf::explicit_boxing::add_boxed_versions

@@ -129,3 +129,19 @@ pub fn eval_check_meta(env: LeanEnvironment, decl_name: Name) -> Except<LString,
     }
     Except::ok(Obj::boxed(0))
 }
+
+/// `builtin_initialize registerTraceClass `compiler.ir.inferMeta`: its `initFn` (`ref :=
+/// decl_name%`, the `initFn`'s own name).
+pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = crate::hygienic_private_name(
+        &["Lean", "Compiler", "IR", "Meta"],
+        &["Lean", "IR", "initFn"],
+        3167601923,
+        2,
+    );
+    lean_calls::lean::util::trace::register_trace_class(
+        COMPILER_IR_INFER_META.get().clone(),
+        false,
+        r,
+    )
+}

@@ -67,7 +67,7 @@ pub(crate) mod lcnf_m;
 pub mod exports;
 
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Syntax};
+use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
@@ -236,4 +236,26 @@ pub(crate) fn array_get_bang_out_of_bounds<T>(default: T) -> T {
 /// unchanged).
 pub(crate) fn array_set_bang_out_of_bounds() {
     array_get_bang_out_of_bounds(());
+}
+
+/// The name of a hygienic declaration of `module`, as `builtin_initialize` declares its `initFn`
+/// (`decl_name%` inside its body): `_private.<module>.0.<name>._@.<module>.<ctx>._hygCtx._hyg.<hyg>`.
+pub(crate) fn hygienic_private_name(module: &[&str], name: &[&str], ctx: u64, hyg: u64) -> Name {
+    use lean_obj::{LString, Nat};
+    let mut n = Name::str(Name::anonymous(), LString::new("_private"));
+    for p in module {
+        n = Name::str(n, LString::new(p));
+    }
+    n = Name::num(n, Nat::from_u64(0));
+    for p in name {
+        n = Name::str(n, LString::new(p));
+    }
+    n = Name::str(n, LString::new("_@"));
+    for p in module {
+        n = Name::str(n, LString::new(p));
+    }
+    n = Name::num(n, Nat::from_u64(ctx));
+    n = Name::str(n, LString::new("_hygCtx"));
+    n = Name::str(n, LString::new("_hyg"));
+    Name::num(n, Nat::from_u64(hyg))
 }

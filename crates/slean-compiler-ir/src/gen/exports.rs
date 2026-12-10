@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 93da509d053aca5e
+//! ports.txt fingerprint: b77843b06f8494ab
 
 lean_obj::export! {
     module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
@@ -2116,6 +2116,20 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_compiler_ir_pending;
+    port "_private.Lean.Compiler.IR.0.Lean.IR.initFn._@.Lean.Compiler.IR.640659120._hygCtx._hyg.2" = crate::compiler::ir_root::init_fn {
+        fn l___private_Lean_Compiler_IR_0__Lean_IR_initFn_00___x40_Lean_Compiler_IR_640659120____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_ir_meta_pending;
+    port "_private.Lean.Compiler.IR.Meta.0.Lean.IR.initFn._@.Lean.Compiler.IR.Meta.3167601923._hygCtx._hyg.2" = crate::compiler::ir::meta::init_fn {
+        fn l___private_Lean_Compiler_IR_Meta_0__Lean_IR_initFn_00___x40_Lean_Compiler_IR_Meta_3167601923____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
+
+lean_obj::export! {
     pending lean_compiler_ir_unboxresult_pending;
     port "_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2" = crate::compiler::ir::unbox_result::init_fn {
         fn l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_initFn_00___x40_Lean_Compiler_IR_UnboxResult_1925234477____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
@@ -2138,6 +2152,13 @@ lean_obj::export! {
     }
     port "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2" = crate::compiler::implemented_by_attr::init_fn_lam_3 {
         fn l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__3_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_lcnf_explicitboxing_pending;
+    port "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2" = crate::compiler::lcnf::explicit_boxing::init_fn {
+        fn l___private_Lean_Compiler_LCNF_ExplicitBoxing_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ExplicitBoxing_654907530____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
