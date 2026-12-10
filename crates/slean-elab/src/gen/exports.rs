@@ -3412,6 +3412,17 @@ lean_obj::export! {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_loop(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_loop___boxed;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.main" = crate::struct_inst::main {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_main(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_main___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getParentStructType" = crate::struct_inst::get_parent_struct_type {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getParentStructType(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Option<lean_types::init::prelude::Name>> via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getParentStructType___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkProjStx" = crate::struct_inst::mk_proj_stx {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkProjStx(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Syntax;
+    }
 }
 
 lean_obj::export! {

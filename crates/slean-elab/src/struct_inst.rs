@@ -443,3 +443,74 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
         field_type,
     )
 }
+
+static TERM_EXPLICIT: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "explicit"]));
+static TERM_PROJ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
+
+/// `main`: the state initialized, parent instance fields added (when enabled), then the field
+/// loop.
+pub fn main(m: &mut StructInstM<'_>) -> Result<Expr> {
+    initialize_state(m)?;
+    if m.ctx().use_parent_instance_fields() {
+        lean_calls::lean::elab::struct_inst::add_parent_instance_fields(m)?;
+    }
+    r#loop(m)
+}
+
+/// `getParentStructType parentStructName`: the parent's type computed from the structure's (with
+/// the last projection to it), else the parent applied to fresh metavariables.
+pub fn get_parent_struct_type(
+    m: &mut StructInstM<'_>,
+    parent_struct_name: Name,
+) -> Result<lean_types::Prod<Expr, LOption<Name>>> {
+    if let Some(res) = lean_calls::lean::elab::struct_inst::get_parent_struct_type_q(
+        m,
+        parent_struct_name.clone(),
+    )?
+    .get()
+    .cloned()
+    {
+        return Ok(res);
+    }
+    use lean_types::ProdApi;
+    let meta = m.inner_mut().inner_mut();
+    let c =
+        lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(meta, parent_struct_name)?;
+    let ty = lean_calls::lean::meta::basic::infer_type(meta, c.clone())?;
+    let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+        meta,
+        ty,
+        LOption::none(),
+        0,
+    )?;
+    let args = r.fst().clone();
+    Ok(lean_types::Prod::new(
+        lean_calls::lean::expr::mk_app_n(c, &args),
+        LOption::none(),
+    ))
+}
+
+/// `mkProjStx s fieldName`: `@s.fieldName` with `s`'s source information.
+pub fn mk_proj_stx(s: Syntax, field_name: Name) -> Syntax {
+    use lean_calls::init::prelude::{mk_atom_from, mk_node};
+    let proj = mk_node(
+        TERM_PROJ.get().clone(),
+        lean_obj::LArray::from_vec(vec![
+            s.clone(),
+            mk_atom_from(&s, lean_obj::LString::new("."), false),
+            lean_calls::init::meta::defs::mk_ident_from(&s, field_name, false)
+                .raw()
+                .clone(),
+        ]),
+    );
+    mk_node(
+        TERM_EXPLICIT.get().clone(),
+        lean_obj::LArray::from_vec(vec![
+            mk_atom_from(&s, lean_obj::LString::new("@"), false),
+            proj.raw().clone(),
+        ]),
+    )
+    .raw()
+    .clone()
+}
