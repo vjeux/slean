@@ -368,17 +368,13 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             let info = CompletionInfo::end_section(stx.clone(), LOption::none(), false, headers());
             lean_calls::lean::elab::builtin_command::add_completion_info_at_elab_end(m, info)?;
             if let Some(name) = innermost_scope_name_q(scopes.clone()).get().cloned() {
-                lean_calls::lean::elab::builtin_command::throw_missing_name(m, name)?;
+                throw_missing_name(m, name)?;
                 return Ok(());
             }
         }
         Some(header) => {
             if end_size >= Nat::from_u64(num_scopes as u64) {
-                lean_calls::lean::elab::builtin_command::throw_too_many_scope_components(
-                    m,
-                    header,
-                    scopes.clone(),
-                )?;
+                throw_too_many_scope_components(m, header, scopes.clone())?;
                 return Ok(());
             }
             let info = CompletionInfo::end_section(
@@ -391,16 +387,9 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             let scopes_name = name_of_scopes(scopes.clone(), &end_size);
             if !lean_calls::init::prelude::name_beq(&scopes_name, &header) {
                 if lean_calls::init::prelude::name_beq(&scopes_name, &Name::anonymous()) {
-                    lean_calls::lean::elab::builtin_command::throw_unnecessary_scope_name(
-                        m, header,
-                    )?;
+                    throw_unnecessary_scope_name(m, header)?;
                 } else {
-                    lean_calls::lean::elab::builtin_command::throw_scope_name_mismatch(
-                        m,
-                        header,
-                        scopes.clone(),
-                        &end_size,
-                    )?;
+                    throw_scope_name_mismatch(m, header, scopes.clone(), &end_size)?;
                 }
                 return Ok(());
             }
@@ -950,4 +939,1199 @@ pub fn elab_check_core(
         lean_obj::Value::into_obj(run),
     )?;
     Ok(())
+}
+
+static COMMENT_BODY: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "commentBody"]));
+static VERSO_COMMENT_BODY: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "versoCommentBody"]));
+
+/// `runTermElabM fun _ => x` with a Rust body.
+fn run_term_elab_m_r(
+    m: &mut CommandM<'_>,
+    f: impl Fn(&mut lean_types::monad::TermM<'_>) -> CommandResult<Obj> + 'static,
+) -> CommandResult<Obj> {
+    use lean_obj::Value as _;
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, _| f(m).map_err(|e| e.into_obj()),
+    );
+    lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, k.into_obj())
+}
+
+/// `throwErrorAt ref msg` in `CommandElabM`.
+fn throw_error_at<T>(
+    m: &mut CommandM<'_>,
+    r: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> CommandResult<T> {
+    with_ref_cmd(m, r, |m| {
+        lean_calls::lean::elab::command::command_throw_error(m, msg)
+            .map(|_| unreachable!("throwError returns no value"))
+    })
+}
+
+/// `elabModuleDoc stx`: a Markdown module doc added to the main module's docs (unless Verso
+/// content is present), a Verso one elaborated (or its parse failure reported).
+pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::init::prelude::SyntaxView;
+    use lean_types::lean::doc_string::add::{VersoDocstringMarkupView, VersoDocstringViewApi as _};
+    use lean_types::lean::doc_string::extension::{ModuleDoc, ModuleDocApi as _};
+    let Some(range) =
+        lean_calls::lean::elab::builtin_command::get_declaration_range_q_at_elab_module_doc(
+            m, &stx,
+        )?
+        .get()
+        .cloned()
+    else {
+        return Ok(());
+    };
+    let body = arg(&stx, 1);
+    match body.view() {
+        SyntaxView::Node { kind, args, .. }
+            if *kind == *COMMENT_BODY.get()
+                && args.len() == 2
+                && matches!(
+                    args.iter().next().map(|a| a.view()),
+                    Some(SyntaxView::Atom { .. })
+                ) =>
+        {
+            let Some(SyntaxView::Atom { val: doc, .. }) = args.iter().next().map(|a| a.view())
+            else {
+                unreachable!()
+            };
+            let doc = doc.clone();
+            let env = m.with_state(|s| s.env().clone());
+            if lean_calls::lean::doc_string::extension::is_empty(
+                &lean_calls::lean::doc_string::extension::get_main_verso_module_docs(env),
+            ) {
+                m.state().update(move |s| {
+                    let env = lean_calls::lean::doc_string::extension::add_main_module_doc(
+                        s.env().clone(),
+                        ModuleDoc::mk(doc, range),
+                    );
+                    s.with_env(env)
+                });
+                Ok(())
+            } else {
+                let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+                    "Can't add Markdown-format module docs because there is already Verso-format content present.",
+                ));
+                lean_calls::lean::elab::command::command_throw_error(m, msg)
+                    .map(|_| unreachable!("throwError returns no value"))
+            }
+        }
+        SyntaxView::Node { kind, .. } if *kind == *VERSO_COMMENT_BODY.get() => {
+            let view =
+                lean_calls::lean::doc_string::add::of(&TSyntax::from_obj(stx.clone().into_obj()));
+            match view.markup().view() {
+                VersoDocstringMarkupView::ParseFailure { .. } => {
+                    run_term_elab_m_r(m, move |m| {
+                        lean_calls::lean::doc_string::add::report_verso_parse_failure(
+                            m.inner_mut().inner_mut(),
+                            &view,
+                        )
+                    })?;
+                }
+                VersoDocstringMarkupView::Document { doc } => {
+                    let doc = doc.clone();
+                    run_term_elab_m_r(m, move |m| {
+                        lean_calls::lean::doc_string::add::add_verso_mod_doc_string(
+                            m,
+                            range.clone(),
+                            &doc,
+                        )
+                    })?;
+                }
+                VersoDocstringMarkupView::_Phantom(..) => unreachable!(),
+            }
+            Ok(())
+        }
+        _ => {
+            use lean_types::lean::message::MessageDataApi as _;
+            let msg = lean_types::lean::message::MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(LString::new(
+                    "unexpected module doc string",
+                )),
+                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+                    stx.clone(),
+                )),
+            );
+            throw_error_at(m, &stx, msg)
+        }
+    }
+}
+
+static SECTION: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "section"]));
+static SECTION_HEADER: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "sectionHeader"]));
+static ATTR_INSTANCE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "attrInstance"]));
+static ATTR_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "attrKind"]));
+static ATTR_SIMPLE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Attr", "simple"]));
+static NULL: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
+static EXPOSE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["expose"]));
+
+/// `getMainModule` in `CommandElabM` (its `MonadQuotation` instance): the quotation context's
+/// module, else the environment's main module.
+fn quot_main_module(m: &mut CommandM<'_>) -> Name {
+    use lean_types::lean::elab::command::ContextApi as _;
+    match m.ctx().quot_context_q().get() {
+        Some(n) => n.clone(),
+        None => m.with_state(|s| lean_calls::lean::environment::main_module(s.env())),
+    }
+}
+
+/// The `$[x]?` part of a quotation pattern at `stx[i]`: none when absent, `stx[i][j]` when it is
+/// a null node of `n` arguments, else unsupported syntax.
+fn opt_part(stx: &Syntax, i: u64, n: u64, j: u64) -> core::result::Result<Option<Syntax>, ()> {
+    let a = arg(stx, i);
+    if lean_calls::init::meta::defs::is_none(&a) {
+        return Ok(None);
+    }
+    if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(n)) {
+        return Ok(Some(arg(&a, j)));
+    }
+    Err(())
+}
+
+/// `throwUnsupportedSyntax` in `CommandElabM`.
+fn throw_unsupported<T>() -> CommandResult<T> {
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+/// `elabSection stx`: `section` (optionally named, `@[expose]`, `public`, `noncomputable`,
+/// `meta`) opens its scopes.
+pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::init::prelude::SyntaxApi as _;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), SECTION.get()) {
+        return throw_unsupported();
+    }
+    let hdr = arg(&stx, 0);
+    if !lean_calls::init::prelude::is_of_kind(hdr.clone(), SECTION_HEADER.get()) {
+        return throw_unsupported();
+    }
+    let Ok(exp_tk) = opt_part(&hdr, 0, 3, 1) else {
+        return throw_unsupported();
+    };
+    let Ok(public_tk) = opt_part(&hdr, 1, 1, 0) else {
+        return throw_unsupported();
+    };
+    let Ok(nc_tk) = opt_part(&hdr, 2, 1, 0) else {
+        return throw_unsupported();
+    };
+    let Ok(meta_tk) = opt_part(&hdr, 3, 1, 0) else {
+        return throw_unsupported();
+    };
+    let header_q = lean_calls::init::prelude::get_optional_q(&arg(&stx, 2));
+    let attrs: List<TSyntax> = if exp_tk.is_some() {
+        // `(Parser.Term.attrInstance| expose)`
+        let r = crate::command::get_ref(m)?;
+        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let scope = crate::command::get_curr_macro_scope(m)?;
+        let main_module = quot_main_module(m);
+        let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
+        let kind =
+            lean_calls::init::prelude::node1(info.clone(), ATTR_KIND.get().clone(), empty.clone());
+        let raw = lean_calls::init::prelude::to_raw_substring(LString::new("expose"));
+        let id = Syntax::ident(
+            info.clone(),
+            raw,
+            lean_calls::init::prelude::lean_add_macro_scope(
+                main_module,
+                EXPOSE.get().clone(),
+                scope,
+            ),
+            List::nil(),
+        );
+        let simple =
+            lean_calls::init::prelude::node2(info.clone(), ATTR_SIMPLE.get().clone(), id, empty);
+        let inst =
+            lean_calls::init::prelude::node2(info, ATTR_INSTANCE.get().clone(), kind, simple);
+        List::cons(TSyntax::from_obj(inst.into_obj()), List::nil())
+    } else {
+        List::nil()
+    };
+    match header_q.get() {
+        Some(header) => add_scopes(
+            m,
+            lean_calls::init::prelude::get_id(header),
+            false,
+            nc_tk.is_some(),
+            public_tk.is_some(),
+            meta_tk.is_some(),
+            attrs,
+        ),
+        None => {
+            let ns = get_scope(m)?.curr_namespace().clone();
+            add_scope(
+                m,
+                false,
+                LString::new(""),
+                ns,
+                nc_tk.is_some(),
+                public_tk.is_some(),
+                meta_tk.is_some(),
+                attrs,
+            )
+        }
+    }
+}
+
+static END: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "end"]));
+static COMMAND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["command"]));
+
+fn sm(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+fn compose(
+    a: lean_types::lean::message::MessageData,
+    b: lean_types::lean::message::MessageData,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::MessageDataApi as _;
+    lean_types::lean::message::MessageData::compose(a, b)
+}
+
+/// `(end $(mkIdent name))`, or `(end)` without a name, at the current reference.
+fn end_quote(m: &mut CommandM<'_>, name: Option<&Name>) -> CommandResult<Syntax> {
+    use lean_types::init::prelude::SyntaxApi as _;
+    let r = crate::command::get_ref(m)?;
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
+    let atom = Syntax::atom(info.clone(), LString::new("end"));
+    let opt = match name {
+        Some(n) => lean_calls::init::prelude::node2(
+            info.clone(),
+            NULL.get().clone(),
+            Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj()),
+            empty,
+        ),
+        None => empty,
+    };
+    Ok(lean_calls::init::prelude::node2(
+        info,
+        END.get().clone(),
+        atom,
+        opt,
+    ))
+}
+
+/// The hint suggestion a command syntax coerces to (`Hint.Suggestion` of a `TSyntax `command`).
+fn command_suggestion(stx: Syntax) -> lean_types::lean::meta::hint::Suggestion {
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};
+    use lean_types::lean::meta::try_this::{
+        Suggestion as TrySuggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    let text = SuggestionText::tsyntax(COMMAND.get().clone(), TSyntax::from_obj(stx.into_obj()));
+    let s = TrySuggestion::mk(
+        text,
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
+    Suggestion::mk(s, LOption::none(), LOption::none(), DiffGranularity::Auto)
+}
+
+/// `liftCoreM <| MessageData.hint msg suggestions (codeActionPrefix? := some prefix)`.
+fn lift_hint(
+    m: &mut CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+    suggestions: Vec<lean_types::lean::meta::hint::Suggestion>,
+    prefix: &str,
+) -> CommandResult<lean_types::lean::message::MessageData> {
+    use lean_obj::Value as _;
+    let suggestions = lean_obj::LArray::from_vec(suggestions);
+    let prefix = LString::new(prefix);
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+        0,
+        move |m, _| {
+            lean_calls::lean::meta::hint::hint(
+                m,
+                msg.clone(),
+                &suggestions,
+                LOption::none(),
+                LOption::some(prefix.clone()),
+                false,
+            )
+            .map(|d| d.into_obj())
+            .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::command::lift_core_m::<lean_types::lean::message::MessageData>(
+        m,
+        k.into_obj(),
+    )
+}
+
+/// `throwError msg` in `CommandElabM`.
+fn throw_msg<T>(
+    m: &mut CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> CommandResult<T> {
+    lean_calls::lean::elab::command::command_throw_error(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
+}
+
+/// `throwMissingName name`: `end` without the current scope's name, with the hint adding it.
+pub fn throw_missing_name(m: &mut CommandM<'_>, name: Name) -> CommandResult<()> {
+    let stx = end_quote(m, Some(&name))?;
+    let hint_msg = compose(
+        compose(
+            sm("To end the current scope `"),
+            lean_calls::lean::message::of_name(name.clone()),
+        ),
+        sm("`, specify its name:"),
+    );
+    let hint = lift_hint(
+        m,
+        hint_msg,
+        vec![command_suggestion(stx)],
+        "Add scope name: ",
+    )?;
+    let msg = compose(
+        compose(
+            compose(
+                sm("Missing name after `end`: Expected the current scope name `"),
+                lean_calls::lean::message::of_name(name),
+            ),
+            sm("`"),
+        ),
+        hint,
+    );
+    throw_msg(m, msg)
+}
+
+/// `(end $(mkIdent name))` / `(end)` at reference `r`.
+fn end_quote_at(r: &Syntax, name: Option<&Name>) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi as _;
+    let info = lean_calls::init::prelude::from_ref(r, false);
+    let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
+    let atom = Syntax::atom(info.clone(), LString::new("end"));
+    let opt = match name {
+        Some(n) => lean_calls::init::prelude::node2(
+            info.clone(),
+            NULL.get().clone(),
+            Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj()),
+            empty,
+        ),
+        None => empty,
+    };
+    lean_calls::init::prelude::node2(info, END.get().clone(), atom, opt)
+}
+
+/// `MessageData.hint msg suggestions (codeActionPrefix? := some prefix)` in `CoreM`.
+fn core_hint(
+    m: &mut lean_types::monad::CoreM<'_>,
+    msg: lean_types::lean::message::MessageData,
+    suggestions: Vec<lean_types::lean::meta::hint::Suggestion>,
+    prefix: &str,
+) -> CommandResult<lean_types::lean::message::MessageData> {
+    lean_calls::lean::meta::hint::hint(
+        m,
+        msg,
+        &lean_obj::LArray::from_vec(suggestions),
+        LOption::none(),
+        LOption::some(LString::new(prefix)),
+        false,
+    )
+}
+
+/// `liftCoreM x` with a Rust body.
+fn lift_core_r<T: lean_obj::Value + 'static>(
+    m: &mut CommandM<'_>,
+    f: impl Fn(&mut lean_types::monad::CoreM<'_>) -> CommandResult<T> + 'static,
+) -> CommandResult<T> {
+    use lean_obj::Value as _;
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+        0,
+        move |m, _| f(m).map(|d| d.into_obj()).map_err(|e| e.into_obj()),
+    );
+    lean_calls::lean::elab::command::lift_core_m::<T>(m, k.into_obj())
+}
+
+/// `mkSingleScopeReplacementHint? scopes`: with one active scope, the hint replacing the name
+/// after `end` by that scope's name.
+pub fn mk_single_scope_replacement_hint_q(
+    m: &mut lean_types::monad::CoreM<'_>,
+    scopes: List<Scope>,
+) -> CommandResult<LOption<lean_types::lean::message::MessageData>> {
+    use lean_types::lean::core_m::ContextApi as _;
+    if scopes.iter().count() != 2 {
+        return Ok(LOption::none());
+    }
+    let len = Nat::from_u64(scopes.iter().count() as u64);
+    let name = name_of_scopes(scopes, &len);
+    let r = m.ctx().r#ref().clone();
+    let stx = end_quote_at(&r, Some(&name));
+    let msg = compose(
+        compose(
+            sm("Use current scope name `"),
+            lean_calls::lean::message::of_name(name),
+        ),
+        sm("`:"),
+    );
+    Ok(LOption::some(core_hint(
+        m,
+        msg,
+        vec![command_suggestion(stx)],
+        "Replace scope name: ",
+    )?))
+}
+
+/// `throwTooManyScopeComponents header scopes`.
+pub fn throw_too_many_scope_components(
+    m: &mut CommandM<'_>,
+    header: Name,
+    scopes: List<Scope>,
+) -> CommandResult<()> {
+    let sc = scopes.clone();
+    let hint = lift_core_r(m, move |m| {
+        if let Some(hint) = mk_single_scope_replacement_hint_q(m, sc.clone())?.get() {
+            return Ok(hint.clone());
+        }
+        let len = Nat::from_u64(sc.iter().count() as u64);
+        let scopes_name = name_of_scopes(sc.clone(), &len);
+        Ok(lean_calls::lean::message::hint_prime(compose(
+            compose(
+                sm("The name after `end` must be `"),
+                lean_calls::lean::message::of_name(scopes_name),
+            ),
+            sm("` or some suffix thereof"),
+        )))
+    })?;
+    let msg = compose(
+        compose(
+            compose(
+                sm("Invalid name after `end`: `"),
+                lean_calls::lean::message::of_name(header),
+            ),
+            sm("` contains too many components"),
+        ),
+        hint,
+    );
+    throw_msg(m, msg)
+}
+
+/// `throwScopeNameMismatch header scopes endSize`.
+pub fn throw_scope_name_mismatch(
+    m: &mut CommandM<'_>,
+    header: Name,
+    scopes: List<Scope>,
+    end_size: &Nat,
+) -> CommandResult<()> {
+    let corresponding = name_of_scopes(scopes.clone(), end_size);
+    let len = Nat::from_u64(scopes.iter().count() as u64);
+    let all_scopes = name_of_scopes(scopes.clone(), &len);
+    let (sc, h, c, a) = (
+        scopes.clone(),
+        header.clone(),
+        corresponding.clone(),
+        all_scopes.clone(),
+    );
+    let help = lift_core_r(m, move |m| {
+        use lean_types::lean::core_m::ContextApi as _;
+        if let Some(hint) = mk_single_scope_replacement_hint_q(m, sc.clone())?.get() {
+            return Ok(hint.clone());
+        }
+        if let Some(suffix) = find_suffix_with_prefix(a.clone(), h.clone()).get().cloned() {
+            let hint_msg = compose(
+                compose(
+                    compose(
+                        compose(
+                            sm("If you meant to end the outer scope(s) `"),
+                            lean_calls::lean::message::of_name(h.clone()),
+                        ),
+                        sm("`, you must end all the intervening scopes `"),
+                    ),
+                    lean_calls::lean::message::of_name(suffix.clone()),
+                ),
+                sm("`:"),
+            );
+            let r = m.ctx().r#ref().clone();
+            let stx = end_quote_at(&r, Some(&suffix));
+            return core_hint(
+                m,
+                hint_msg,
+                vec![command_suggestion(stx)],
+                "Add intervening scopes: ",
+            );
+        }
+        if c != a {
+            return Ok(lean_calls::lean::message::note(compose(
+                compose(
+                    sm("The current scopes are `"),
+                    lean_calls::lean::message::of_name(a.clone()),
+                ),
+                sm("`"),
+            )));
+        }
+        Ok(lean_calls::lean::message::NIL.get().clone())
+    })?;
+    let msg = compose(
+        compose(
+            compose(
+                compose(
+                    compose(
+                        sm("Invalid name after `end`: Expected `"),
+                        lean_calls::lean::message::of_name(corresponding),
+                    ),
+                    sm("`, but found `"),
+                ),
+                lean_calls::lean::message::of_name(header),
+            ),
+            sm("`"),
+        ),
+        help,
+    );
+    throw_msg(m, msg)
+}
+
+/// `throwUnnecessaryScopeName header`.
+pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> CommandResult<()> {
+    let hint_msg = compose(
+        compose(
+            sm("Delete the name `"),
+            lean_calls::lean::message::of_name(header.clone()),
+        ),
+        sm(
+            "` to end the current unnamed scope; outer named scopes can then be closed using additional `end` command(s):",
+        ),
+    );
+    let stx = end_quote(m, None)?;
+    let hint = lift_hint(m, hint_msg, vec![command_suggestion(stx)], "Delete name: ")?;
+    let msg = compose(
+        compose(
+            compose(
+                sm("Unexpected name `"),
+                lean_calls::lean::message::of_name(header),
+            ),
+            sm("` after `end`: The current section is unnamed"),
+        ),
+        hint,
+    );
+    throw_msg(m, msg)
+}
+
+/// `elabDocsToVerso stx`: each named declaration's docstring converted to Verso, then the
+/// constant's info added (so the hover shows the new docstring).
+pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    let xs = lean_calls::init::prelude::get_args(&arg(stx, 1));
+    for x in xs.iter() {
+        if lean_calls::init::prelude::get_kind(x.clone()) != *IDENT_KIND.get() {
+            continue;
+        }
+        let xi = x.clone();
+        let decl_name: Name = lift_core_r(m, move |m| {
+            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(m, xi.clone())
+        })?;
+        let (xr, dn) = (x.clone(), decl_name.clone());
+        run_term_elab_m_r(m, move |m| {
+            crate::term::term_elab_m::with_ref(m, &xr, |m| {
+                lean_calls::lean::doc_string::add::make_doc_string_verso(m, dn.clone())
+            })
+        })?;
+        lean_calls::lean::elab::builtin_command::add_const_info_at_elab_docs_to_verso(
+            m,
+            x.clone(),
+            decl_name,
+            LOption::none(),
+        )?;
+    }
+    Ok(())
+}
+
+static IDENT_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
+
+/// `failIfSucceeds x`: `x` must fail (its errors become infos, an exception is logged), else
+/// "unexpected success".
+pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
+    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
+    // `resetMessages`
+    let prev_messages = m.with_state(|s| s.messages().clone());
+    m.state()
+        .update(|s| s.with_messages(lean_calls::lean::message::EMPTY.get().clone()));
+    let restore = |m: &mut CommandM<'_>, prev: lean_types::lean::message::MessageLog| {
+        m.state().update(move |s| {
+            let msgs = lean_calls::lean::message::append(
+                prev,
+                lean_calls::lean::message::errors_to_infos(s.messages().clone()),
+            );
+            s.with_messages(msgs)
+        });
+    };
+    let body = (|| -> CommandResult<bool> {
+        run(m, &x)?;
+        has_no_error_messages(m)
+    })();
+    let r: CommandResult<bool> = match body {
+        Ok(b) => Ok(b),
+        Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => Err(ex),
+        Err(ex) => match ex.view() {
+            ExceptionView::Error { .. } => {
+                lean_calls::lean::elab::builtin_command::log_exception_at_fail_if_succeeds(
+                    m,
+                    ex.clone(),
+                )
+                .map(|_| false)
+            }
+            ExceptionView::Internal { id, .. } => {
+                let id = id.clone();
+                match lean_calls::lean::internal_exception_id::get_name(&id) {
+                    Ok(name) => {
+                        lean_calls::lean::elab::builtin_command::log_error_at_fail_if_succeeds(
+                            m,
+                            lean_calls::lean::message::of_name(name),
+                        )
+                        .map(|_| false)
+                    }
+                    Err(e) => {
+                        use lean_types::init::data::format::basic::FormatApi as _;
+                        use lean_types::lean::elab::command::ContextApi as _;
+                        let r = m.ctx().r#ref().clone();
+                        let msg = lean_calls::lean::message::of_format(
+                            lean_types::init::data::format::basic::Format::text(
+                                lean_calls::init::system::io_error::to_string(e),
+                            ),
+                        );
+                        Err(lean_types::lean::exception::Exception::error(r, msg))
+                    }
+                }
+            }
+            _ => unreachable!("Exception has two constructors"),
+        },
+    };
+    // `finally restoreMessages prevMessages`
+    restore(m, prev_messages);
+    if r? {
+        return throw(m, "unexpected success");
+    }
+    Ok(())
+}
+
+/// `elabVersion`: `#version` logs Lean's version, the target and the platform.
+pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    use lean_calls::init::system::platform as p;
+    let mut target = p::TARGET.get().clone();
+    if target.as_str().is_empty() {
+        target = LString::new("unknown");
+    }
+    let unit = || Obj::boxed(0);
+    let mut platforms: Vec<&str> = Vec::new();
+    if p::get_is_windows(unit()) {
+        platforms.push(" Windows");
+    }
+    if p::get_is_osx(unit()) {
+        platforms.push(" macOS");
+    }
+    if p::get_is_linux(unit()) {
+        platforms.push(" Linux");
+    }
+    if p::get_is_emscripten(unit()) {
+        platforms.push(" Emscripten");
+    }
+    let head = compose(
+        compose(
+            sm("Lean "),
+            lean_calls::lean::message::string_to_message_data(
+                lean_calls::init::meta::defs::VERSION_STRING.get().clone(),
+            ),
+        ),
+        sm("\nTarget: "),
+    );
+    let msg = compose(
+        compose(
+            head,
+            lean_calls::lean::message::string_to_message_data(target),
+        ),
+        sm(&platforms.concat()),
+    );
+    lean_calls::lean::elab::builtin_command::log_info_at_elab_version(m, msg)?;
+    Ok(())
+}
+
+/// `elabImport`: `import` after the header.
+pub fn elab_import(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    throw(
+        m,
+        "invalid 'import' command, it must be used in the beginning of the file",
+    )
+}
+
+static ADD_DOC_STRING: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "addDocString"]));
+static DOC_COMMENT: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "docComment"]));
+
+/// `elabAddDeclDoc stx`: `/-- doc -/ add_decl_doc id` adds a docstring to a declaration of this
+/// module that has none.
+pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), ADD_DOC_STRING.get()) {
+        return throw_unsupported();
+    }
+    let doc = arg(&stx, 0);
+    if !lean_calls::init::prelude::is_of_kind(doc.clone(), DOC_COMMENT.get()) {
+        return throw_unsupported();
+    }
+    let id = arg(&stx, 2);
+    let idc = id.clone();
+    let decl_name: Name = lift_core_r(m, move |m| {
+        crate::info_tree::main::realize_global_const_no_overload_with_info(m, &idc, None)
+    })?;
+    let env = m.with_state(|s| s.env().clone());
+    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+        .get()
+        .is_some()
+    {
+        return throw(
+            m,
+            "invalid 'add_decl_doc', declaration is in an imported module",
+        );
+    }
+    lean_calls::lean::elab::builtin_command::throw_if_has_doc_string_at_elab_add_decl_doc(
+        m,
+        decl_name.clone(),
+    )?;
+    if lean_calls::lean::elab::builtin_command::find_declaration_ranges_core_q_at_elab_add_decl_doc(
+        m,
+        decl_name.clone(),
+    )?
+    .get()
+    .is_none()
+    {
+        lean_calls::lean::elab::builtin_command::add_declaration_ranges_from_syntax_at_elab_add_decl_doc(
+            m,
+            decl_name.clone(),
+            &stx,
+            &id,
+        )?;
+    }
+    let doc = TSyntax::from_obj(doc.into_obj());
+    run_term_elab_m_r(m, move |m| {
+        lean_calls::lean::doc_string::add::add_doc_string(
+            m,
+            decl_name.clone(),
+            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new()),
+            doc.clone(),
+        )
+    })?;
+    Ok(())
+}
+
+/// `elabDeprecatedSyntax stx`: `deprecated_syntax kind "text"? (since := "...")?` records the
+/// kind's deprecation (warning when `since` is missing).
+pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::lean::elab::deprecated_syntax::{
+        SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
+    };
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let id = arg(&stx, 1);
+    let ns = get_scope(m)?.curr_namespace().clone();
+    let k = lean_calls::init::prelude::get_id(&id);
+    let kind: Name = lift_core_r(m, move |m| {
+        lean_calls::lean::elab::builtin_command::check_syntax_node_kind_at_namespaces_at_elab_deprecated_syntax(
+            m,
+            k.clone(),
+            ns.clone(),
+        )
+    })?;
+    let str_lit = |s: &Syntax| lean_calls::init::meta::defs::is_str_lit_q(s);
+    let a2 = arg(&stx, 2);
+    let text_q = if lean_calls::init::meta::defs::is_none(&a2) {
+        LOption::none()
+    } else {
+        str_lit(&arg(&a2, 0))
+    };
+    let a3 = arg(&stx, 3);
+    let since_q = if lean_calls::init::meta::defs::is_none(&a3) {
+        LOption::none()
+    } else {
+        str_lit(&arg(&a3, 3))
+    };
+    if since_q.get().is_none() {
+        let s = stx.clone();
+        let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
+            lean_calls::lean::linter::deprecated::mk_since_hint(m, s.clone())
+        })?;
+        let msg = compose(
+            sm(
+                "`deprecated_syntax` should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
+            ),
+            hint,
+        );
+        lean_calls::lean::elab::builtin_command::log_warning_at_builtin_command(m, msg)?;
+    }
+    let entry = SyntaxDeprecationEntry::mk(kind, text_q, since_q);
+    m.state().update(move |s| {
+        let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
+            lean_calls::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get(),
+        )
+        .clone();
+        let am = ext.to_env_extension().async_mode().clone();
+        let env = lean_calls::lean::environment::add_entry(
+            ext,
+            s.env().clone(),
+            entry.into_obj(),
+            &am,
+            Name::anonymous(),
+            {
+                use lean_types::lean::environment::WriteLogApi;
+                lean_types::lean::environment::WriteLog::missing()
+            },
+        );
+        s.with_env(env)
+    });
+    Ok(())
+}
+
+/// The `MonadLift IO CommandElabM` conversion of an I/O error: an error at the current
+/// reference with the error's text.
+fn io_error_exception(
+    m: &mut CommandM<'_>,
+    e: lean_types::init::system::io_error::Error,
+) -> lean_types::lean::exception::Exception {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::elab::command::ContextApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    let r = m.ctx().r#ref().clone();
+    let msg =
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            lean_calls::init::system::io_error::to_string(e),
+        ));
+    lean_types::lean::exception::Exception::error(r, msg)
+}
+
+/// `elabDumpAsyncEnvState`: the environment's asynchronous state printed to stderr.
+pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    let env = m.with_state(|s| s.env().clone());
+    let s = lean_calls::lean::environment::dbg_format_async_state(env);
+    match lean_calls::lean::elab::builtin_command::io_eprintln_at_elab_dump_async_env_state(s) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(io_error_exception(m, e)),
+    }
+}
+
+/// `toString` of an array of names (`#[a, b]`, each `Name.toString` with escaping).
+fn names_to_string(names: &[Name]) -> String {
+    let parts: Vec<String> = names
+        .iter()
+        .map(|n| {
+            lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+                .as_str()
+                .to_string()
+        })
+        .collect();
+    format!("#[{}]", parts.join(", "))
+}
+
+/// The line of `#show_deprecated_modules` for one deprecated module.
+fn deprecated_module_line(
+    mod_name: &Name,
+    message_q: &LOption<LString>,
+    imports: &lean_obj::LArray<lean_types::lean::setup::Import>,
+) -> String {
+    use lean_types::lean::setup::ImportApi as _;
+    let msg = match message_q.get() {
+        Some(s) => format!("message '{}'", s.as_str()),
+        None => "no message".to_string(),
+    };
+    let init = name_of(&["Init"]);
+    let replacements: Vec<Name> = imports
+        .iter()
+        .filter(|i| *i.module() != init)
+        .map(|i| i.module().clone())
+        .collect();
+    format!(
+        "'{}' deprecates to\n{}\nwith {}\n",
+        lean_calls::init::data::to_string::name::to_string(mod_name.clone(), true).as_str(),
+        names_to_string(&replacements),
+        msg
+    )
+}
+
+/// `elabShowDeprecatedModules`: `#show_deprecated_modules` lists the deprecated modules (the
+/// imported ones, then the current one) with their replacements and messages.
+pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    use lean_types::lean::deprecated_module::DeprecatedModuleEntryApi as _;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, EnvironmentHeaderApi as _, ModuleDataApi as _,
+        PersistentEnvExtensionApi as _,
+    };
+    let env = m.with_state(|s| s.env().clone());
+    let mut parts: Vec<String> = vec!["Deprecated modules\n".to_string()];
+    let header = lean_calls::lean::environment::header(&env);
+    let names = header.module_names().clone();
+    for (idx, mod_name) in names.iter().enumerate() {
+        let i = Nat::from_u64(idx as u64);
+        if let Some(entry) =
+            lean_calls::lean::deprecated_module::get_deprecated_module_by_idx_q(&env, &i).get()
+        {
+            let data = match header.module_data().iter().nth(idx) {
+                Some(d) => d.clone(),
+                None => lean_calls::init::prelude::panic_core(
+                    lean_calls::lean::environment::INST_INHABITED_MODULE_DATA.get(),
+                    LString::new("Error: index out of bounds"),
+                ),
+            };
+            parts.push(deprecated_module_line(
+                mod_name,
+                entry.message_q(),
+                data.imports(),
+            ));
+        }
+    }
+    let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
+        lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
+    )
+    .clone();
+    let am = ext.to_env_extension().async_mode().clone();
+    let st: LOption<lean_types::lean::deprecated_module::DeprecatedModuleEntry> =
+        LOption::from_obj(lean_calls::lean::environment::get_state(
+            lean_types::init::prelude::Inhabited::from_obj(LOption::<Obj>::none().into_obj()),
+            &ext,
+            env.clone(),
+            &am,
+            Name::anonymous(),
+            false,
+        ));
+    if let Some(entry) = st.get() {
+        let main = lean_calls::lean::environment::main_module(&env);
+        let imports = lean_calls::lean::environment::imports(&env);
+        parts.push(deprecated_module_line(&main, entry.message_q(), &imports));
+    }
+    let text = parts.join("\n");
+    use lean_types::init::data::format::basic::FormatApi as _;
+    let msg = lean_calls::lean::message::of_format(
+        lean_types::init::data::format::basic::Format::text(LString::new(&text)),
+    );
+    lean_calls::lean::elab::builtin_command::log_info_at_elab_version(m, msg)?;
+    Ok(())
+}
+
+static DEPRECATED_MODULE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "deprecated_module"]));
+
+/// A `String` coerced to `MessageData` (`ofFormat (text s)`), as `logWarning "…"` does.
+fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+        LString::new(s),
+    ))
+}
+
+/// `elabDeprecatedModule stx`: `deprecated_module "msg"? (since := "...")?` marks the current
+/// module as deprecated (warning when it already is or when `since` is missing).
+pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::lean::deprecated_module::{
+        DeprecatedModuleEntry, DeprecatedModuleEntryApi as _,
+    };
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), DEPRECATED_MODULE.get()) {
+        return throw_unsupported();
+    }
+    let Ok(msg_q) = opt_part(&stx, 1, 1, 0) else {
+        return throw_unsupported();
+    };
+    let Ok(since_stx_q) = opt_part(&stx, 2, 5, 3) else {
+        return throw_unsupported();
+    };
+    let get_string =
+        |s: Syntax| lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(s.into_obj()));
+    let message_q = LOption::from_option(msg_q.map(get_string));
+    let since_q = LOption::from_option(since_stx_q.map(get_string));
+    let env = m.with_state(|s| s.env().clone());
+    let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
+        lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
+    )
+    .clone();
+    let am = ext.to_env_extension().async_mode().clone();
+    let st: LOption<Obj> = LOption::from_obj(lean_calls::lean::environment::get_state(
+        lean_types::init::prelude::Inhabited::from_obj(LOption::<Obj>::none().into_obj()),
+        &ext,
+        env,
+        &am,
+        Name::anonymous(),
+        false,
+    ));
+    if st.get().is_some() {
+        lean_calls::lean::elab::builtin_command::log_warning_at_builtin_command(
+            m,
+            str_coe("module is already marked as deprecated"),
+        )?;
+    }
+    if since_q.get().is_none() {
+        let s = stx.clone();
+        let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
+            lean_calls::lean::linter::deprecated::mk_since_hint(m, s.clone())
+        })?;
+        let msg = compose(
+            sm(
+                "`deprecated_module` should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
+            ),
+            hint,
+        );
+        lean_calls::lean::elab::builtin_command::log_warning_at_builtin_command(m, msg)?;
+    }
+    let entry = DeprecatedModuleEntry::mk(message_q, since_q);
+    m.state().update(move |s| {
+        let env = lean_calls::lean::deprecated_module::set_deprecated_module(
+            LOption::some(entry),
+            s.env().clone(),
+        );
+        s.with_env(env)
+    });
+    Ok(())
+}
+
+static CHECK_FAILURE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "check_failure"]));
+static CHECK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "check"]));
+
+/// `elabCheckFailure stx`: `#check_failure term` must fail as `#check term`.
+pub fn elab_check_failure(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::SyntaxApi as _;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), CHECK_FAILURE.get()) {
+        return throw_unsupported();
+    }
+    let term = arg(&stx, 1);
+    // `(#check $term)`
+    let r = crate::command::get_ref(m)?;
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let check_stx = lean_calls::init::prelude::node2(
+        info.clone(),
+        CHECK.get().clone(),
+        Syntax::atom(info, LString::new("#check")),
+        term,
+    );
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+        0,
+        move |m, _| {
+            lean_calls::lean::elab::builtin_command::elab_check_core(m, false, check_stx.clone())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    fail_if_succeeds(m, x.into_obj())
+}
+
+static IN_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "in"]));
+
+/// `expandInCmd stx`: `cmd₁ in cmd₂` is `section cmd₁ end_local_scope 1 cmd₂ end`, at the `in`
+/// token.
+pub fn expand_in_cmd(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use lean_types::init::prelude::{
+        ContextApi as _, ExceptionApi as _, ResultApi as _, SyntaxApi as _,
+    };
+    type R = lean_types::init::prelude::Result<
+        lean_types::init::prelude::Exception,
+        lean_types::init::prelude::State,
+        Syntax,
+    >;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), IN_CMD.get()) {
+        return R::error(
+            lean_types::init::prelude::Exception::unsupported_syntax(),
+            st,
+        );
+    }
+    let cmd1 = arg(&stx, 0);
+    let tk = arg(&stx, 1);
+    let cmd2 = arg(&stx, 2);
+    let r = lean_calls::init::prelude::replace_ref(&tk, ctx.r#ref());
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let node = |k: &Name, args: Vec<Syntax>| {
+        Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
+    };
+    let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
+    let empty = node(NULL.get(), vec![]);
+    let header = node(
+        SECTION_HEADER.get(),
+        vec![empty.clone(), empty.clone(), empty.clone(), empty.clone()],
+    );
+    let section = node(SECTION.get(), vec![header, atom("section"), empty.clone()]);
+    let end_local = Syntax::from_obj(
+        lean_calls::lean::parser::command::end_local_scope_syntax(Nat::from_u64(1)).into_obj(),
+    );
+    let end = node(END.get(), vec![atom("end"), empty]);
+    R::ok(
+        node(NULL.get(), vec![section, cmd1, end_local, cmd2, end]),
+        st,
+    )
+}
+
+/// `typelessBinder? stx`: the identifiers and binder annotation of a binder without type
+/// (`(x y)`, `{x}`, `⦃x⦄`, `[x]`).
+pub fn typeless_binder_q(
+    stx: Syntax,
+) -> LOption<
+    lean_types::Prod<
+        lean_obj::LArray<TSyntax>,
+        lean_types::Boxed<lean_types::lean::expr::BinderInfo>,
+    >,
+> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::expr::BinderInfo;
+    let stx = &stx;
+    let k = |parts: &[&str]| name_of(parts);
+    let is = |s: &Syntax, n: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), n);
+    let null0 = |s: &Syntax| lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(0));
+    let some = |ids: lean_obj::LArray<Syntax>, bi: BinderInfo| {
+        use lean_types::BoxedApi as _;
+        let ids: lean_obj::LArray<TSyntax> = lean_obj::LArray::from_vec(
+            ids.iter()
+                .map(|s| TSyntax::from_obj(s.clone().into_obj()))
+                .collect(),
+        );
+        LOption::some(lean_types::Prod::new(ids, lean_types::Boxed::new(bi)))
+    };
+    if is(stx, &k(&["Lean", "Parser", "Term", "explicitBinder"])) {
+        if null0(&arg(stx, 2)) && null0(&arg(stx, 3)) {
+            return some(
+                lean_calls::init::prelude::get_args(&arg(stx, 1)),
+                BinderInfo::Default,
+            );
+        }
+        return LOption::none();
+    }
+    if is(stx, &k(&["Lean", "Parser", "Term", "implicitBinder"])) {
+        if null0(&arg(stx, 2)) {
+            return some(
+                lean_calls::init::prelude::get_args(&arg(stx, 1)),
+                BinderInfo::Implicit,
+            );
+        }
+        return LOption::none();
+    }
+    if is(stx, &k(&["Lean", "Parser", "Term", "strictImplicitBinder"])) {
+        if null0(&arg(stx, 2)) {
+            return some(
+                lean_calls::init::prelude::get_args(&arg(stx, 1)),
+                BinderInfo::StrictImplicit,
+            );
+        }
+        return LOption::none();
+    }
+    if is(stx, &k(&["Lean", "Parser", "Term", "instBinder"])) {
+        let id = arg(stx, 2);
+        if null0(&arg(stx, 1)) && is(&id, IDENT_KIND.get()) {
+            return some(
+                lean_obj::LArray::from_vec(vec![id]),
+                BinderInfo::InstImplicit,
+            );
+        }
+        return LOption::none();
+    }
+    LOption::none()
 }

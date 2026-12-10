@@ -261,3 +261,76 @@ pub fn mk_def_view(
             .map(|_| unreachable!("throwError returns no value"))
     }
 }
+
+static DECL_VAL_SIMPLE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "declValSimple"]));
+static TERMINATION_SUFFIX: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Termination", "suffix"]));
+static DEFAULT_OR_OF_NONEMPTY: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "defaultOrOfNonempty"]));
+static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
+
+/// `mkDefViewOfOpaque modifiers stx`: an `opaque` declaration, its value `default_or_ofNonempty%`
+/// (`unsafe` for an unsafe one) when absent.
+pub fn mk_def_view_of_opaque(
+    m: &mut CommandM<'_>,
+    modifiers: Modifiers,
+    stx: Syntax,
+) -> Result<DefView, Exception> {
+    use lean_types::init::prelude::SyntaxApi as _;
+    let stx = &stx;
+    let sig = expand_decl_sig(&arg(stx, 2));
+    let val = match lean_calls::init::prelude::get_optional_q(&arg(stx, 3))
+        .get()
+        .cloned()
+    {
+        Some(val) => val,
+        None => {
+            let node =
+                |info: &lean_types::init::prelude::SourceInfo, k: &Name, args: Vec<Syntax>| {
+                    Syntax::node(info.clone(), k.clone(), LArray::from_vec(args))
+                };
+            let atom = |info: &lean_types::init::prelude::SourceInfo, s: &str| {
+                Syntax::atom(info.clone(), lean_obj::LString::new(s))
+            };
+            // `(default_or_ofNonempty%)` or `(default_or_ofNonempty% unsafe)`
+            let r = crate::command::get_ref(m)?;
+            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let opt = if modifiers.is_unsafe() {
+                node(&info, NULL_KIND.get(), vec![atom(&info, "unsafe")])
+            } else {
+                node(&info, NULL_KIND.get(), vec![])
+            };
+            let val = node(
+                &info,
+                DEFAULT_OR_OF_NONEMPTY.get(),
+                vec![atom(&info, "default_or_ofNonempty%"), opt],
+            );
+            // `(Parser.Command.declValSimple| := $val)`
+            let r = crate::command::get_ref(m)?;
+            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let empty = node(&info, NULL_KIND.get(), vec![]);
+            let suffix = node(
+                &info,
+                TERMINATION_SUFFIX.get(),
+                vec![empty.clone(), empty.clone()],
+            );
+            node(
+                &info,
+                DECL_VAL_SIMPLE.get(),
+                vec![atom(&info, ":="), val, suffix, empty],
+            )
+        }
+    };
+    Ok(def_view(
+        DefKind::Opaque,
+        stx,
+        3,
+        modifiers,
+        arg(stx, 1),
+        sig.fst().clone(),
+        LOption::some(sig.snd().clone()),
+        val,
+        LOption::none(),
+    ))
+}

@@ -591,3 +591,346 @@ pub fn elab_mutual(
     )?;
     Ok(())
 }
+
+type MacroContext = lean_types::init::prelude::Context;
+type MacroState = lean_types::init::prelude::State;
+type MacroException = lean_types::init::prelude::Exception;
+type MacroResult<T> = lean_types::init::prelude::Result<MacroException, MacroState, T>;
+
+/// `Macro.throwError msg`: an error at the macro context's reference.
+fn macro_error(ctx: &MacroContext, msg: String) -> MacroException {
+    use lean_types::init::prelude::{ContextApi as _, ExceptionApi as _};
+    MacroException::error(ctx.r#ref().clone(), lean_obj::LString::new(&msg))
+}
+
+/// [`ensure_valid_namespace`] as a Rust result.
+fn ensure_valid_namespace_r(
+    name: &Name,
+    ctx: &MacroContext,
+) -> core::result::Result<(), MacroException> {
+    use lean_types::init::prelude::NameView;
+    let show = |n: &Name| {
+        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+            .as_str()
+            .to_string()
+    };
+    match name.view() {
+        NameView::Str { pre, str: s } => {
+            if s.as_str() == "_root_" {
+                return Err(macro_error(
+                    ctx,
+                    format!(
+                        "invalid namespace `{}`, `_root_` is a reserved namespace",
+                        show(name)
+                    ),
+                ));
+            }
+            ensure_valid_namespace_r(pre, ctx)
+        }
+        NameView::Num { .. } => Err(macro_error(
+            ctx,
+            format!(
+                "invalid namespace `{}`, it must not contain numeric parts",
+                show(name)
+            ),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// `ensureValidNamespace name`: no `_root_` component and no numeric part.
+pub fn ensure_valid_namespace(
+    name: Name,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<lean_obj::Obj> {
+    use lean_types::init::prelude::ResultApi as _;
+    match ensure_valid_namespace_r(&name, ctx) {
+        Ok(()) => MacroResult::ok(lean_obj::Obj::boxed(0), st),
+        Err(e) => MacroResult::error(e, st),
+    }
+}
+
+static ROOT: LeanLazy<Name> = LeanLazy::new(|| crate::options::name_of(&["_root_"]));
+
+/// `expandDeclNamespace? stx`: for `def Foo.Bla.f …`, the namespace `Foo.Bla` and the declaration
+/// renamed `f` (none for a name under `_root_` or without a namespace).
+pub fn expand_decl_namespace_q(
+    stx: Syntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<LOption<lean_types::Prod<Name, Syntax>>> {
+    use lean_types::init::prelude::{MacroScopesViewApi as _, NameView, ResultApi as _};
+    let Some(name) = get_decl_name_q(stx.clone()).get().cloned() else {
+        return MacroResult::ok(LOption::none(), st);
+    };
+    if lean_calls::lean::data::name::is_prefix_of(ROOT.get(), &name) {
+        let stripped =
+            lean_calls::init::meta::defs::replace_prefix(name, ROOT.get(), &Name::anonymous());
+        return match ensure_valid_namespace_r(&stripped, ctx) {
+            Ok(()) => MacroResult::ok(LOption::none(), st),
+            Err(e) => MacroResult::error(e, st),
+        };
+    }
+    let scp_view = lean_calls::init::prelude::extract_macro_scopes(name);
+    match scp_view.name().view() {
+        NameView::Str {
+            pre,
+            str: short_name,
+        } if !is_anonymous(pre) => {
+            let pre = pre.clone();
+            let short = lean_calls::init::prelude::mk_simple(short_name.clone());
+            let new_name = lean_calls::init::prelude::review(scp_view.clone().with_name(short));
+            let new_stx = lean_calls::lean::elab::declaration::set_decl_name(stx, new_name);
+            MacroResult::ok(LOption::some(lean_types::Prod::new(pre, new_stx)), st)
+        }
+        _ => MacroResult::ok(LOption::none(), st),
+    }
+}
+
+static NAMESPACE_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "namespace"]));
+static END_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "end"]));
+static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
+
+/// `expandNamespacedDeclaration stx`: `def Foo.Bla.f …` is `namespace Foo.Bla end_local_scope 2
+/// def f … end Foo.Bla`, at the declaration's keyword.
+pub fn expand_namespaced_declaration(
+    stx: Syntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<Syntax> {
+    use lean_types::init::prelude::{
+        ContextApi as _, ExceptionApi as _, ResultApi as _, ResultView, SyntaxApi as _,
+    };
+    let r = expand_decl_namespace_q(stx.clone(), ctx, st);
+    let (res, st) = match r.view() {
+        ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+        ResultView::Error { a0, a1 } => return MacroResult::error(a0.clone(), a1.clone()),
+        _ => unreachable!("EStateM.Result has two constructors"),
+    };
+    let Some(p) = res.get().cloned() else {
+        return MacroResult::error(MacroException::unsupported_syntax(), st);
+    };
+    let (ns, new_stx) = (p.fst().clone(), p.snd().clone());
+    let depth = lean_calls::lean::data::name::get_num_parts(&ns);
+    let decl_tk = arg(&arg(&stx, 1), 0);
+    let ns_id = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_ident_from(&decl_tk, ns, false).into_obj(),
+    );
+    let r = lean_calls::init::prelude::replace_ref(&decl_tk, ctx.r#ref());
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let node =
+        |k: &Name, args: Vec<Syntax>| Syntax::node(info.clone(), k.clone(), LArray::from_vec(args));
+    let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+    let namespace = node(NAMESPACE_KIND.get(), vec![atom("namespace"), ns_id.clone()]);
+    let end_local = Syntax::from_obj(
+        lean_calls::lean::parser::command::end_local_scope_syntax(depth).into_obj(),
+    );
+    let end = node(
+        END_KIND.get(),
+        vec![
+            atom("end"),
+            node(NULL_KIND.get(), vec![ns_id, node(NULL_KIND.get(), vec![])]),
+        ],
+    );
+    MacroResult::ok(
+        node(NULL_KIND.get(), vec![namespace, end_local, new_stx, end]),
+        st,
+    )
+}
+
+static SECTION_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "section"]));
+static SECTION_HEADER_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "sectionHeader"]));
+
+/// `expandMutualPreamble stx`: a `mutual` block starting with preamble commands (`variable`,
+/// `open`, …) is `section preamble mutual rest end end`.
+pub fn expand_mutual_preamble(
+    stx: Syntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<Syntax> {
+    use lean_types::init::prelude::{
+        ContextApi as _, ExceptionApi as _, ResultApi as _, SourceInfoApi as _, SyntaxApi as _,
+    };
+    let Some(p) = split_mutual_preamble(lean_calls::init::prelude::get_args(&arg(&stx, 1)))
+        .get()
+        .cloned()
+    else {
+        return MacroResult::error(MacroException::unsupported_syntax(), st);
+    };
+    let (preamble, rest) = (p.fst().clone(), p.snd().clone());
+    let info = lean_calls::init::prelude::from_ref(ctx.r#ref(), false);
+    let node =
+        |k: &Name, args: Vec<Syntax>| Syntax::node(info.clone(), k.clone(), LArray::from_vec(args));
+    let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+    let e = node(NULL_KIND.get(), vec![]);
+    // `(section)`
+    let header = node(
+        SECTION_HEADER_KIND.get(),
+        vec![e.clone(), e.clone(), e.clone(), e.clone()],
+    );
+    let sec_cmd = node(SECTION_KIND.get(), vec![header, atom("section"), e.clone()]);
+    let none = lean_types::init::prelude::SourceInfo::none();
+    let new_mutual = lean_calls::init::syntax::set_arg(
+        stx.clone(),
+        &Nat::from_u64(1),
+        Syntax::node(none.clone(), NULL_KIND.get().clone(), rest),
+    );
+    // `(end)`
+    let end_cmd = node(END_KIND.get(), vec![atom("end"), e]);
+    let mut all = vec![sec_cmd];
+    all.extend(preamble.iter().cloned());
+    all.push(new_mutual);
+    all.push(end_cmd);
+    MacroResult::ok(
+        Syntax::node(none, NULL_KIND.get().clone(), LArray::from_vec(all)),
+        st,
+    )
+}
+
+static DECLARATION_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "declaration"]));
+
+/// `expandMutualElement stx`: the macro-expanded elements of a `mutual` block (declarations are
+/// left to the mutual elaborator), unsupported when none expands.
+pub fn expand_mutual_element(
+    stx: Syntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<Syntax> {
+    use lean_types::init::prelude::{
+        ExceptionApi as _, ResultApi as _, ResultView, SourceInfoApi as _, SyntaxApi as _,
+    };
+    let mut st = st;
+    let mut elems_new: Vec<Syntax> = Vec::new();
+    let mut modified = false;
+    for elem in lean_calls::init::prelude::get_args(&arg(&stx, 1)).iter() {
+        if !lean_calls::init::prelude::is_of_kind(elem.clone(), DECLARATION_KIND.get()) {
+            let r = lean_calls::init::prelude::expand_macro_q(elem.clone(), ctx, st);
+            let (res, st2) = match r.view() {
+                ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+                ResultView::Error { a0, a1 } => return MacroResult::error(a0.clone(), a1.clone()),
+                _ => unreachable!("EStateM.Result has two constructors"),
+            };
+            st = st2;
+            if let Some(elem_new) = res.get().cloned() {
+                if lean_calls::init::prelude::is_of_kind(elem_new.clone(), NULL_KIND.get()) {
+                    elems_new.extend(
+                        lean_calls::init::prelude::get_args(&elem_new)
+                            .iter()
+                            .cloned(),
+                    );
+                } else {
+                    elems_new.push(elem_new);
+                }
+                modified = true;
+                continue;
+            }
+        }
+        elems_new.push(elem.clone());
+    }
+    if modified {
+        let node = Syntax::node(
+            lean_types::init::prelude::SourceInfo::none(),
+            NULL_KIND.get().clone(),
+            LArray::from_vec(elems_new),
+        );
+        MacroResult::ok(
+            lean_calls::init::syntax::set_arg(stx, &Nat::from_u64(1), node),
+            st,
+        )
+    } else {
+        MacroResult::error(MacroException::unsupported_syntax(), st)
+    }
+}
+
+/// `expandMutualNamespace stx`: a `mutual` block whose declarations share a namespace is
+/// `namespace ns mutual … end end ns` with the names made relative.
+pub fn expand_mutual_namespace(
+    stx: Syntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<Syntax> {
+    use lean_types::init::prelude::{
+        ContextApi as _, ExceptionApi as _, MacroScopesViewApi as _, ResultApi as _, ResultView,
+        SourceInfoApi as _, SyntaxApi as _,
+    };
+    let mut st = st;
+    let elems = lean_calls::init::prelude::get_args(&arg(&stx, 1));
+    let mut nss: Vec<Name> = Vec::new();
+    for elem in elems.iter() {
+        let r = expand_decl_namespace_q(elem.clone(), ctx, st);
+        let (res, st2) = match r.view() {
+            ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+            ResultView::Error { a0, a1 } => return MacroResult::error(a0.clone(), a1.clone()),
+            _ => unreachable!("EStateM.Result has two constructors"),
+        };
+        st = st2;
+        match res.get() {
+            None => return MacroResult::error(MacroException::unsupported_syntax(), st),
+            Some(p) => nss.push(p.fst().clone()),
+        }
+    }
+    let common = find_common_prefix(List::from_vec(nss));
+    if is_anonymous(&common) {
+        return MacroResult::error(MacroException::unsupported_syntax(), st);
+    }
+    let mut elems_new: Vec<Syntax> = Vec::new();
+    for elem in elems.iter() {
+        let Some(name) = get_decl_name_q(elem.clone()).get().cloned() else {
+            // `unreachable!`: the action's default, `pure Syntax.missing`.
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &lean_obj::LString::new("Lean.Elab.Declaration"),
+                &lean_obj::LString::new("Lean.Elab.Command.expandMutualNamespace"),
+                Nat::from_u64(249),
+                Nat::from_u64(41),
+                &lean_obj::LString::new("unreachable code has been reached"),
+            );
+            elems_new.push(lean_calls::init::prelude::panic_core(
+                lean_calls::init::prelude::INST_INHABITED_SYNTAX.get(),
+                msg,
+            ));
+            continue;
+        };
+        let view = lean_calls::init::prelude::extract_macro_scopes(name);
+        let replaced = lean_calls::init::meta::defs::replace_prefix(
+            view.name().clone(),
+            &common,
+            &Name::anonymous(),
+        );
+        let name_new = lean_calls::init::prelude::review(view.with_name(replaced));
+        elems_new.push(lean_calls::lean::elab::declaration::set_decl_name(
+            elem.clone(),
+            name_new,
+        ));
+    }
+    let ns = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_ident_from(&stx, common, false).into_obj(),
+    );
+    let stx_new = lean_calls::init::syntax::set_arg(
+        stx,
+        &Nat::from_u64(1),
+        Syntax::node(
+            lean_types::init::prelude::SourceInfo::none(),
+            NULL_KIND.get().clone(),
+            LArray::from_vec(elems_new),
+        ),
+    );
+    // `(namespace $ns $(⟨stxNew⟩) end $ns)`
+    let info = lean_calls::init::prelude::from_ref(ctx.r#ref(), false);
+    let node =
+        |k: &Name, args: Vec<Syntax>| Syntax::node(info.clone(), k.clone(), LArray::from_vec(args));
+    let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+    let namespace = node(NAMESPACE_KIND.get(), vec![atom("namespace"), ns.clone()]);
+    let end = node(
+        END_KIND.get(),
+        vec![
+            atom("end"),
+            node(NULL_KIND.get(), vec![ns, node(NULL_KIND.get(), vec![])]),
+        ],
+    );
+    MacroResult::ok(node(NULL_KIND.get(), vec![namespace, stx_new, end]), st)
+}

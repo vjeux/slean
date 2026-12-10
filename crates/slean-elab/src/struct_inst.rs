@@ -3589,3 +3589,265 @@ pub fn expand_non_atomic_explicit_sources(
     rest.reverse();
     Ok(LOption::some(go_r(m, &stx, rest, lean_obj::LArray::new())?))
 }
+
+/// The `hygieneInfo` of a quotation in this file: the namespaces open at it (`Lean.Elab.Term.
+/// StructInst`, `Lean.TSyntax.Compat`, `Lean.Meta`) preresolved on an empty identifier.
+fn struct_inst_hygiene_info(q: &crate::quot::Quot) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
+    let ns = |parts: &[&str]| Preresolved::namespace(name_of(parts));
+    let id = q.ident_pre(
+        "",
+        Name::anonymous(),
+        vec![
+            ns(&["Lean", "Elab", "Term", "StructInst"]),
+            ns(&["Lean", "TSyntax", "Compat"]),
+            ns(&["Lean", "Meta"]),
+        ],
+    );
+    q.node(name_of(&["hygieneInfo"]), vec![id])
+}
+
+/// `($e : $ty)` in this file.
+fn struct_inst_type_ascription(q: &crate::quot::Quot, e: Syntax, ty: Syntax) -> Syntax {
+    let lparen = q.node(
+        name_of(&["Lean", "Parser", "Term", "hygienicLParen"]),
+        vec![q.atom("("), struct_inst_hygiene_info(q)],
+    );
+    q.node(
+        name_of(&["Lean", "Parser", "Term", "typeAscription"]),
+        vec![lparen, e, q.atom(":"), q.null(vec![ty]), q.atom(")")],
+    )
+}
+
+/// `expandStructInstExpectedType stx`: `{ x := 0 : Foo }` is `({ x := 0 } : Foo)`.
+pub fn expand_struct_inst_expected_type(
+    stx: Syntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<Syntax> {
+    use lean_types::init::prelude::{
+        ContextApi as _, ExceptionApi as _, ResultApi as _, SourceInfoApi as _, SyntaxApi as _,
+    };
+    let expected_arg = sarg(&stx, 4);
+    if lean_calls::init::meta::defs::is_none(&expected_arg) {
+        return MacroResult::error(MacroException::unsupported_syntax(), st);
+    }
+    let expected = sarg(&expected_arg, 1);
+    let null = Syntax::node(
+        lean_types::init::prelude::SourceInfo::none(),
+        NULL_KIND.get().clone(),
+        lean_obj::LArray::new(),
+    );
+    let stx_new = lean_calls::init::syntax::set_arg(stx, &lean_obj::Nat::small(4), null);
+    let q = crate::quot::Quot::new(
+        ctx.r#ref(),
+        ctx.quot_context().clone(),
+        ctx.curr_macro_scope().clone(),
+    );
+    MacroResult::ok(struct_inst_type_ascription(&q, stx_new, expected), st)
+}
+
+/// `mkStructInstField lval binders type? isPrivate val`: the field `lval := val`, its value
+/// ascribed, marked private, and abstracted over the binders as asked.
+pub fn mk_struct_inst_field(
+    lval: lean_types::init::prelude::TSyntax,
+    binders: &Obj,
+    type_q: LOption<lean_types::init::prelude::TSyntax>,
+    is_private: bool,
+    val: lean_types::init::prelude::TSyntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<lean_types::init::prelude::TSyntax> {
+    use lean_types::init::prelude::{ContextApi as _, ResultApi as _};
+    let lval = Syntax::from_obj(lval.into_obj());
+    let binders: lean_obj::LArray<Syntax> = lean_obj::LArray::<Syntax>::cast_ref(binders).clone();
+    let type_q: LOption<Syntax> = LOption::from_obj(type_q.into_obj());
+    let val = Syntax::from_obj(val.into_obj());
+    let q = crate::quot::Quot::new(
+        ctx.r#ref(),
+        ctx.quot_context().clone(),
+        ctx.curr_macro_scope().clone(),
+    );
+    let mut val = val;
+    if let Some(ty) = type_q.get().cloned() {
+        val = struct_inst_type_ascription(&q, val, ty);
+    }
+    if is_private {
+        val = q.node(
+            name_of(&["Lean", "Parser", "Term", "privateDecl"]),
+            vec![q.atom("private_decl%"), val],
+        );
+    }
+    if !binders.is_empty() {
+        // HACK (as in Lean): `fun` over `structInstFieldBinder`s.
+        let basic = q.node(
+            name_of(&["Lean", "Parser", "Term", "basicFun"]),
+            vec![
+                q.null(binders.iter().cloned().collect()),
+                q.null(vec![]),
+                q.atom("=>"),
+                val,
+            ],
+        );
+        val = q.node(
+            name_of(&["Lean", "Parser", "Term", "fun"]),
+            vec![q.atom("fun"), basic],
+        );
+    }
+    let def = q.node(
+        STRUCT_INST_FIELD_DEF_KIND.get().clone(),
+        vec![q.atom(":="), q.null(vec![]), val],
+    );
+    let rest = q.null(vec![q.null(vec![]), q.null(vec![]), def]);
+    let field = q.node(STRUCT_INST_FIELD_KIND.get().clone(), vec![lval, rest]);
+    MacroResult::ok(
+        lean_types::init::prelude::TSyntax::from_obj(field.into_obj()),
+        st,
+    )
+}
+
+/// `expandStructInstFields stx`: every field expanded to `lval := val` (abbreviations,
+/// equations, binders and types), unsupported when none changes.
+pub fn expand_struct_inst_fields(
+    stx: Syntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<Syntax> {
+    use lean_types::init::prelude::{ExceptionApi as _, ResultApi as _, ResultView};
+    let struct_inst_fields = sarg(&stx, 2);
+    let fields = lean_calls::init::meta::defs::get_sep_args(&sarg(&struct_inst_fields, 0));
+    let mut st = st;
+    let mut fields_q: Vec<Option<Syntax>> = Vec::new();
+    for f in fields.iter() {
+        let r = lean_calls::lean::elab::struct_inst::expand_struct_inst_field(f.clone(), ctx, st);
+        match r.view() {
+            ResultView::Ok { a0, a1 } => {
+                fields_q.push(a0.get().cloned());
+                st = a1.clone();
+            }
+            ResultView::Error { a0, a1 } => return MacroResult::error(a0.clone(), a1.clone()),
+            _ => unreachable!("EStateM.Result has two constructors"),
+        }
+    }
+    if fields_q.iter().all(|f| f.is_none()) {
+        return MacroResult::error(MacroException::unsupported_syntax(), st);
+    }
+    let fields: Vec<Syntax> = fields_q
+        .into_iter()
+        .zip(fields.iter())
+        .map(|(n, o)| n.unwrap_or_else(|| o.clone()))
+        .collect();
+    let sep = lean_calls::init::meta::defs::mk_sep(
+        &lean_obj::LArray::from_vec(fields),
+        lean_calls::init::prelude::mk_atom_from(&stx, lean_obj::LString::new(", "), false),
+    );
+    let struct_inst_fields =
+        lean_calls::init::syntax::set_arg(struct_inst_fields, &lean_obj::Nat::small(0), sep);
+    MacroResult::ok(
+        lean_calls::init::syntax::set_arg(stx, &lean_obj::Nat::small(2), struct_inst_fields),
+        st,
+    )
+}
+
+/// `elabStructInst stx expectedType?`: the structure instance notation, its non-atomic sources
+/// bound first, an array update elaborated by `elabModifyOp`.
+pub fn elab_struct_inst(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    if let Some(stx_new) = expand_non_atomic_explicit_sources(m, stx.clone())?
+        .get()
+        .cloned()
+    {
+        let (s, e) = (stx_new.clone(), expected_type_q.clone());
+        let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            lean_calls::lean::elab::term::term_elab_m::elab_term(
+                m,
+                s.clone(),
+                e.clone(),
+                true,
+                true,
+            )
+            .map(|e| e.into_obj())
+            .map_err(|ex| ex.into_obj())
+        });
+        return lean_calls::lean::elab::struct_inst::with_macro_expansion_at_elab_modify_op(
+            m,
+            stx,
+            stx_new,
+            x.into_obj(),
+        )
+        .map(Expr::from_obj);
+    }
+    let sources_view = get_struct_sources(m, &stx)?;
+    if let Some(modify_op) = is_modify_op_q(m, &stx)?.get().cloned() {
+        let op = modify_op.clone();
+        slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
+            MessageData::compose(text("modifyOp: "), lean_calls::lean::message::of_syntax(op))
+        })?;
+        return lean_calls::lean::elab::struct_inst::elab_modify_op(
+            m,
+            stx,
+            modify_op,
+            &sources_view,
+            expected_type_q,
+        );
+    }
+    let r = get_struct_name(m, expected_type_q, &sources_view)?;
+    let (struct_name, struct_type_q) = (r.fst().clone(), r.snd().clone());
+    let mk = {
+        let (s, sv) = (stx.clone(), sources_view.clone());
+        Closure::from_fn(2, move |args: Vec<Obj>| {
+            let mut args = args.into_iter();
+            let ctx = MacroContext::from_obj(args.next().expect("macro context"));
+            let st = MacroState::from_obj(args.next().expect("macro state"));
+            mk_struct_view(s.clone(), sv.clone(), &ctx, st).into_obj()
+        })
+    };
+    let s = lean_types::lean::elab::struct_inst::StructInstView::from_obj(
+        lean_calls::lean::elab::struct_inst::lift_macro_m_at_elab_struct_inst(m, mk.into_obj())?,
+    );
+    let sn = struct_name.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_STRUCT_INST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, res: &Result<Expr>| {
+            let head = MessageData::compose(
+                text("structure instance elaboration for `"),
+                lean_calls::lean::message::of_const_name(sn, false),
+            );
+            Ok(match res {
+                Ok(e) => MessageData::compose(
+                    MessageData::compose(head, text("`:")),
+                    lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(
+                        e.clone(),
+                    )),
+                ),
+                Err(ex) => MessageData::compose(
+                    MessageData::compose(head, text("` failed: ")),
+                    lean_calls::lean::exception::to_message_data(ex.clone()),
+                ),
+            })
+        },
+        move |m| {
+            let sv = s.clone();
+            slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
+                MessageData::compose(
+                    text("StructInstView:"),
+                    lean_calls::lean::message::indent_d(
+                        lean_calls::lean::elab::struct_inst::format_struct(sv),
+                    ),
+                )
+            })?;
+            crate::synthetic_m_vars::with_synthesize(
+                m,
+                |m| elab_struct_inst_view(m, s, struct_name, struct_type_q),
+                0,
+            )
+        },
+        true,
+        "",
+    )
+}

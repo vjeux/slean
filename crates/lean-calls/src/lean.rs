@@ -23,6 +23,7 @@ pub mod head_index;
 pub mod hygiene;
 pub mod identifier_suggestion;
 pub mod importing_flag;
+pub mod internal_exception_id;
 pub mod keyed_decls_attribute;
 pub mod language;
 pub mod level;
