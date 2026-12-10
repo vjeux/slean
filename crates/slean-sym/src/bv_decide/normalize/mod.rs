@@ -12,4 +12,5 @@ pub mod procs;
 pub mod reduction;
 pub mod short_circuit;
 pub mod simproc;
+pub mod structures;
 pub mod type_analysis;

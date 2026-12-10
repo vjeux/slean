@@ -720,6 +720,12 @@ crate::name! {
 }
 
 /// The declarations of a local context, in order (gaps skipped).
+pub(crate) fn lctx_decls_pub(
+    lctx: &LocalContext,
+) -> Vec<lean_types::lean::local_context::LocalDecl> {
+    lctx_decls(lctx)
+}
+
 fn lctx_decls(lctx: &LocalContext) -> Vec<lean_types::lean::local_context::LocalDecl> {
     use lean_containers::persistent_array::PersistentArrayExt;
     use lean_types::lean::local_context::LocalContextApi;
