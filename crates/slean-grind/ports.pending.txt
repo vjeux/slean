@@ -50,3 +50,5 @@ Lean.Meta.Grind.Arith.Linear.pp? = arith::linear::pp::entry_pp_q
 Lean.Meta.Grind.AC.pp? = ac::pp::entry_pp_q
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignmentToMessageData = e_match::entry_assignment_to_message_data
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.saveSource = e_match::save_source
+Lean.Meta.Grind.Arith.CommRing.getOne = arith::comm_ring::ring_m::get_one
+Lean.Meta.Grind.Arith.CommRing.RingM.modifyCommRing = arith::comm_ring::ring_m::entry_modify_comm_ring

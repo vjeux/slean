@@ -240,3 +240,66 @@ pub fn entry_get_next_q(
 ) -> Res<LOption<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr>> {
     Ok(LOption::from_option(get_next_q(m)?))
 }
+
+/// `RingM.modifyCommRing f`: the ring's record in the arithmetic state updated (`Array.modify`:
+/// unchanged out of range).
+pub fn modify_comm_ring(m: &mut RingM<'_>, f: impl FnOnce(CommRing) -> CommRing) {
+    use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
+    let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
+    slean_sym::arith::types::modify_arith_state(sym(m.inner_mut()), move |s| {
+        let mut rings: Vec<CommRing> = s.rings().iter().cloned().collect();
+        if let Some(r) = rings.get_mut(i) {
+            *r = f(r.clone());
+        }
+        s.with_rings(LArray::from_vec(rings))
+    });
+}
+
+/// `getOne`: the ring's `1` (made and recorded on first use), internalized unless already denoted.
+pub fn get_one(m: &mut RingM<'_>) -> Res<Expr> {
+    use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+        CommRingStateApi, RingStateApi,
+    };
+    let ring = get_comm_ring(m)?.to_ring().clone();
+    let one = match ring.one_q().get() {
+        Some(one) => one.clone(),
+        None => {
+            let one = mk_one(
+                m,
+                ring.u().clone(),
+                ring.r#type().clone(),
+                ring.semiring_inst().clone(),
+            )?;
+            let o = one.clone();
+            // `modifyRing fun s => { s with one? := some one }` through `modifyCommRing`.
+            modify_comm_ring(m, move |cr| {
+                let r = cr.to_ring().clone().with_one_q(LOption::some(o));
+                cr.with_to_ring(r)
+            });
+            one
+        }
+    };
+    let st = get_comm_ring_state(m)?;
+    let denoted =
+        PersistentHashMap::<ExprPtr, lean_obj::Obj>::cast_ref(st.to_ring_state().denote())
+            .find(&ExprPtr::mk(one.clone()))
+            .is_some();
+    if !denoted {
+        lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+            m.inner_mut(),
+            one.clone(),
+            Nat::small(0),
+            LOption::none(),
+        )?;
+    }
+    Ok(one)
+}
+
+/// `RingM.modifyCommRing`'s C entry signature (`f` a Lean function).
+pub fn entry_modify_comm_ring(m: &mut RingM<'_>, f: lean_obj::Obj) -> Res<()> {
+    modify_comm_ring(m, move |cr| {
+        CommRing::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(cr.into_obj()))
+    });
+    Ok(())
+}
