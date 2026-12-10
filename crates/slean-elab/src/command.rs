@@ -891,3 +891,41 @@ pub fn inst_monad_resolve_name_get_curr_namespace(m: &mut CommandM<'_>) -> Comma
 pub fn inst_monad_resolve_name_get_open_decls(m: &mut CommandM<'_>) -> CommandResult<Obj> {
     Ok(get_scope(m)?.open_decls().clone().into_obj())
 }
+
+mod rec_depth_paps {
+    lean_obj::import! {
+        pub pap fn with_rec_depth() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadRecDepthCommandElabM___lam__0___boxed" / 6;
+        pub pap fn get_rec_depth() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadRecDepthCommandElabM___lam__1___boxed" / 3;
+        pub pap fn get_max_rec_depth() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadRecDepthCommandElabM___lam__2___boxed" / 3;
+    }
+}
+
+/// `instMonadRecDepthCommandElabM`: `MonadRecDepth CommandElabM`.
+pub fn inst_monad_rec_depth_command_elab_m() -> lean_types::lean::exception::MonadRecDepth<Obj> {
+    use lean_types::lean::exception::MonadRecDepthApi as _;
+    lean_types::lean::exception::MonadRecDepth::mk(
+        rec_depth_paps::with_rec_depth().into_obj(),
+        rec_depth_paps::get_rec_depth().into_obj(),
+        rec_depth_paps::get_max_rec_depth().into_obj(),
+    )
+}
+
+/// `instMonadRecDepthCommandElabM`'s `withRecDepth d x := withReader ({ · with currRecDepth := d }) x`.
+pub fn inst_monad_rec_depth_with_rec_depth(
+    m: &mut CommandM<'_>,
+    d: Obj,
+    x: Obj,
+) -> CommandResult<Obj> {
+    let ctx = m.ctx().clone().with_curr_rec_depth(Nat::from_obj(d));
+    m.with_ctx(&ctx, |m| run(m, &x))
+}
+
+/// `instMonadRecDepthCommandElabM`'s `getRecDepth := return (← read).currRecDepth`.
+pub fn inst_monad_rec_depth_get_rec_depth(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.ctx().curr_rec_depth().clone().into_obj())
+}
+
+/// `instMonadRecDepthCommandElabM`'s `getMaxRecDepth := return (← get).maxRecDepth`.
+pub fn inst_monad_rec_depth_get_max_rec_depth(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.max_rec_depth().clone()).into_obj())
+}

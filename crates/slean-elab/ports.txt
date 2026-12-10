@@ -1177,3 +1177,7 @@ Lean.Elab.Command.instMonadDeclNameGeneratorCommandElabM._lam_1 = command::inst_
 # pending (init! would interpret): Lean.Elab.Command.instMonadResolveNameCommandElabM = command::inst_monad_resolve_name_command_elab_m
 Lean.Elab.Command.instMonadResolveNameCommandElabM._lam_0 = command::inst_monad_resolve_name_get_curr_namespace (via Lean.Elab.Command.CommandElabM)
 Lean.Elab.Command.instMonadResolveNameCommandElabM._lam_1 = command::inst_monad_resolve_name_get_open_decls (via Lean.Elab.Command.CommandElabM)
+# pending (init! would interpret): Lean.Elab.Command.instMonadRecDepthCommandElabM = command::inst_monad_rec_depth_command_elab_m
+Lean.Elab.Command.instMonadRecDepthCommandElabM._lam_0 = command::inst_monad_rec_depth_with_rec_depth (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.Command.instMonadRecDepthCommandElabM._lam_1 = command::inst_monad_rec_depth_get_rec_depth (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.Command.instMonadRecDepthCommandElabM._lam_2 = command::inst_monad_rec_depth_get_max_rec_depth (via Lean.Elab.Command.CommandElabM)
