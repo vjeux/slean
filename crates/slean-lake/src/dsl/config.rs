@@ -26,7 +26,7 @@ lean_obj::import! {
     /// `elabTerm stx expectedType? catchExPostpone implicitLambda` as a `TermElabM` action
     pap fn elab_term_pap(stx: Syntax, expected: Obj, catch_ex_postpone: Obj, implicit_lambda: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_elabTerm___boxed" / 11;
     /// `Lean.Elab.Term.tryPostponeIfNoneOrMVar`
-    fn try_postpone_if_none_or_mvar(m: &mut TermM<'_>, e: Obj) -> Result<Obj, Exception> = "l_Lean_Elab_Term_tryPostponeIfNoneOrMVar"(e, m..6);
+    pub(crate) fn try_postpone_if_none_or_mvar(m: &mut TermM<'_>, e: Obj) -> Result<Obj, Exception> = "l_Lean_Elab_Term_tryPostponeIfNoneOrMVar"(e, m..6);
 }
 
 type R<T> = Result<T, Exception>;
@@ -39,7 +39,7 @@ fn term_env(m: &mut TermM<'_>) -> lean_types::lean::environment::LeanEnvironment
 
 /// A quotation's context in `TermElabM`: the reference's info, the main module and the current
 /// macro scope of the `CoreM` context.
-fn term_quot(m: &mut TermM<'_>) -> Quot {
+pub(crate) fn term_quot(m: &mut TermM<'_>) -> Quot {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let core = m.inner().inner().ctx().clone();
     let cold = core.to_cold();

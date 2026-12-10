@@ -1,0 +1,375 @@
+//! Port of Lake's `Lake.CLI.Translate.Toml` (`src/lake/Lake/CLI/Translate/Toml.lean`): a
+//! declarative Lake configuration as a TOML table. The `ToToml`, `ToToml?`, `EncodeField`,
+//! `InsertField` and `SmartInsert` instances, the functions generic over them
+//! (`encodeSingleton?`, `Pattern.toToml?`, `PatternDescr.toToml?`) and the `toToml` functions
+//! `gen_toml_encoders%` generates stay the original's. Lake code is not under a heartbeat budget.
+//!
+//! A TOML `Value` is `string` (0), `integer` (1), `float` (2), `boolean` (3), `dateTime` (4),
+//! `array` (5) or `table'` (6), each with its reference syntax (`Syntax.missing` here) first; a
+//! `Table` is a `NameDict Value` ordered by `Name.quickCmp`.
+
+#![forbid(unsafe_code)]
+
+use crate::toml::dict;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Name, Syntax, SyntaxApi};
+
+type LeanOptionValue = lean_types::lean::util::lean_options::LeanOptionValue;
+type LeanOption = lean_types::lean::util::lean_options::LeanOption;
+
+fn missing() -> Obj {
+    Syntax::missing().into_obj()
+}
+
+/// `.string .missing s`.
+fn string(s: LString) -> Obj {
+    Obj::new_ctor(0, [missing(), s.into_obj()], 0).finish()
+}
+
+/// `.boolean .missing b`.
+fn boolean(b: bool) -> Obj {
+    Obj::new_ctor(3, [missing()], 1).u8(0, b as u8).finish()
+}
+
+/// `.array .missing vs`.
+fn array(vs: Vec<Obj>) -> Obj {
+    Obj::new_ctor(5, [missing(), LArray::from_vec(vs).into_obj()], 0).finish()
+}
+
+/// `.table .missing t`.
+fn table(t: Obj) -> Obj {
+    Obj::new_ctor(6, [missing(), t], 0).finish()
+}
+
+/// `toToml n` of a name: its escaped string.
+fn name_value(n: Name) -> Obj {
+    string(lean_calls::init::data::to_string::name::to_string(n, true))
+}
+
+/// `Table.insert k v t`.
+fn insert(t: Obj, k: &str, v: Obj) -> Obj {
+    dict::insert_by(
+        &dict::name_order,
+        crate::dsl::quote::name(k).into_obj(),
+        v,
+        t,
+    )
+}
+
+/// `Table.insert k v t` with a name key.
+fn insert_name(t: Obj, k: Name, v: Obj) -> Obj {
+    dict::insert_by(&dict::name_order, k.into_obj(), v, t)
+}
+
+/// `Table.empty`.
+fn empty() -> Obj {
+    dict::empty_dict()
+}
+
+/// Whether a table has no entries.
+fn table_is_empty(t: &Obj) -> bool {
+    dict::items(t).is_empty()
+}
+
+/// `Lake.Toml.encodeLeanOptionValue v`: the string, boolean or integer.
+pub fn encode_lean_option_value(v: LeanOptionValue) -> Obj {
+    let v = v.into_obj();
+    let c = v.ctor().expect("a LeanOptionValue");
+    match c.tag() {
+        0 => string(LString::cast_ref(c.field(0)).clone()),
+        1 => boolean(c.u8(0) != 0),
+        _ => {
+            let n = lean_obj::Int::of_nat(Nat::cast_ref(c.field(0)));
+            Obj::new_ctor(1, [missing(), n.into_obj()], 0).finish()
+        }
+    }
+}
+
+/// `Lake.Toml.encodeLeanOptions opts`: each option's value under its name.
+pub fn encode_lean_options(opts: &LArray<LeanOption>) -> Obj {
+    opts.iter().fold(empty(), |t, opt| {
+        let c = opt.as_obj().ctor().expect("a LeanOption");
+        insert_name(
+            t,
+            Name::cast_ref(c.field(0)).clone(),
+            encode_lean_option_value(LeanOptionValue::cast_ref(c.field(1)).clone()),
+        )
+    })
+}
+
+/// `Lake.StrPatDescr.toToml p`: the strings, or `{startsWith = …}`/`{endsWith = …}`.
+pub fn str_pat_descr_to_toml(p: Obj) -> Obj {
+    let c = p.ctor().expect("a StrPatDescr");
+    match c.tag() {
+        0 => array(
+            LArray::<LString>::cast_ref(c.field(0))
+                .iter()
+                .map(|s| string(s.clone()))
+                .collect(),
+        ),
+        1 => table(insert(
+            empty(),
+            "startsWith",
+            string(LString::cast_ref(c.field(0)).clone()),
+        )),
+        _ => table(insert(
+            empty(),
+            "endsWith",
+            string(LString::cast_ref(c.field(0)).clone()),
+        )),
+    }
+}
+
+/// `encodeSingleton? name a` with `a` already encoded: `{name = a}`.
+fn singleton(n: &str, a: Option<Obj>) -> Option<Obj> {
+    a.map(|v| table(insert(empty(), n, v)))
+}
+
+/// `Pattern.toToml?` of a string pattern: its description (anonymous), none (`default`), `"*"`
+/// (`star`) or `{preset = name}`.
+fn str_pattern_to_toml(p: &Obj) -> Option<Obj> {
+    use lean_types::containers::OptionApi;
+    let c = p.ctor().expect("a Pattern");
+    let n = Name::cast_ref(c.field(1));
+    if n.as_obj().unbox() == Some(0) {
+        return lean_types::Option::<Obj>::cast_ref(c.field(2))
+            .get()
+            .and_then(str_pattern_descr_to_toml);
+    }
+    if *n == crate::dsl::quote::name("default") {
+        return None;
+    }
+    if *n == crate::dsl::quote::name("star") {
+        return Some(string(LString::new("*")));
+    }
+    Some(table(insert(empty(), "preset", name_value(n.clone()))))
+}
+
+/// `toToml?` of an array of string patterns (`encodeArray?`).
+fn str_pattern_array_to_toml(xs: &Obj) -> Option<Obj> {
+    let vs: Option<Vec<Obj>> = LArray::<Obj>::cast_ref(xs)
+        .iter()
+        .map(str_pattern_to_toml)
+        .collect();
+    vs.map(array)
+}
+
+/// `PatternDescr.toToml?` of a string pattern description.
+fn str_pattern_descr_to_toml(p: &Obj) -> Option<Obj> {
+    let c = p.ctor().expect("a PatternDescr");
+    match c.tag() {
+        0 => singleton("not", str_pattern_to_toml(c.field(0))),
+        1 => singleton("all", str_pattern_array_to_toml(c.field(0))),
+        2 => singleton("any", str_pattern_array_to_toml(c.field(0))),
+        _ => Some(str_pat_descr_to_toml(c.field(0).clone())),
+    }
+}
+
+/// `Lake.PathPatDescr.toToml? p`: `{path = …}`, `{extension = …}` or `{fileName = …}` of the
+/// string pattern, none when it has no encoding.
+pub fn path_pat_descr_to_toml_q(p: Obj) -> lean_types::Option<Obj> {
+    use lean_types::containers::OptionApi;
+    let c = p.ctor().expect("a PathPatDescr");
+    let n = match c.tag() {
+        0 => "path",
+        1 => "extension",
+        _ => "fileName",
+    };
+    lean_types::Option::from_option(singleton(n, str_pattern_to_toml(c.field(0))))
+}
+
+/// `Lake.encodeFacets facets`: the facet names without their head.
+pub fn encode_facets(facets: LArray<Name>) -> Obj {
+    array(
+        facets
+            .iter()
+            .map(|f| name_value(crate::util::name::erase_head(f.clone())))
+            .collect(),
+    )
+}
+
+/// `Lake.Dependency.toToml dep t`: the dependency's `require` entry.
+pub fn dependency_to_toml(dep: Obj, t: Obj) -> Obj {
+    use lean_types::containers::OptionApi;
+    let c = dep.ctor().expect("a Dependency");
+    let opt = |o: &Obj| lean_types::Option::<Obj>::cast_ref(o).get().cloned();
+    let s = |o: &Obj| LString::cast_ref(o).clone();
+    let mut t = insert(t, "name", name_value(Name::cast_ref(c.field(0)).clone()));
+    let scope = s(c.field(1));
+    if !scope.as_str().is_empty() {
+        t = insert(t, "scope", string(scope));
+    }
+    let src = opt(c.field(3));
+    // `version`
+    if let Some(v) = c.field(2).ctor() {
+        if v.tag() == 1 {
+            let rev = s(v.field(0));
+            let git_rev = src.as_ref().and_then(|src| {
+                let sc = src.ctor().expect("a DependencySrc");
+                if sc.tag() == 1 {
+                    opt(sc.field(1))
+                } else {
+                    None
+                }
+            });
+            match git_rev {
+                Some(g) if src.is_some() => {
+                    if LString::cast_ref(&g).as_str() != rev.as_str() {
+                        t = insert(
+                            t,
+                            "version",
+                            string(LString::new(&format!("git#{}", rev.as_str()))),
+                        );
+                    }
+                }
+                _ => t = insert(t, "rev", string(rev)),
+            }
+        } else {
+            // `.ver ver`: the range's string.
+            let range = v.field(0);
+            t = insert(
+                t,
+                "version",
+                string(s(range.ctor().expect("a VerRange").field(0))),
+            );
+        }
+    }
+    if let Some(src) = src {
+        let sc = src.ctor().expect("a DependencySrc");
+        if sc.tag() == 0 {
+            let dir = crate::util::file_path::mk_rel_path_string(
+                lean_types::init::system::file_path::FilePath::cast_ref(sc.field(0)).clone(),
+            );
+            t = insert(t, "path", string(dir));
+            if sc.u8(0) != 0 {
+                t = insert(t, "copy", boolean(true));
+            }
+        } else {
+            t = insert(t, "git", string(s(sc.field(0))));
+            if let Some(rev) = opt(sc.field(1)) {
+                t = insert(t, "rev", string(s(&rev)));
+            }
+            if let Some(dir) = opt(sc.field(2)) {
+                let dir = crate::util::file_path::mk_rel_path_string(
+                    lean_types::init::system::file_path::FilePath::cast_ref(&dir).clone(),
+                );
+                t = insert(t, "subDir", string(dir));
+            }
+        }
+    }
+    // `options`: each option's string under its name.
+    let mut opts = empty();
+    for (k, v) in name_map_entries(c.field(4)) {
+        opts = insert_name(opts, Name::cast_ref(&k).clone(), string(s(&v)));
+    }
+    if !table_is_empty(&opts) {
+        t = insert(t, "options", table(opts));
+    }
+    t
+}
+
+/// The entries of a `NameMap` (a `Std.TreeMap`) in order.
+fn name_map_entries(m: &Obj) -> Vec<(Obj, Obj)> {
+    // `Impl.inner size k v l r`; `Impl.leaf` is a scalar.
+    fn go(m: &Obj, out: &mut Vec<(Obj, Obj)>) {
+        if let Some(c) = m.ctor() {
+            go(c.field(3), out);
+            out.push((c.field(1).clone(), c.field(2).clone()));
+            go(c.field(4), out);
+        }
+    }
+    let mut out = Vec::new();
+    go(m, &mut out);
+    out
+}
+
+lean_obj::import! {
+    /// `PackageConfig.toToml` (generated by `gen_toml_encoders%`)
+    fn package_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj = "l___private_Lake_CLI_Translate_Toml_0__Lake_PackageConfig_toToml___redArg";
+    /// `LeanLibConfig.toToml` (generated)
+    fn lean_lib_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj = "l___private_Lake_CLI_Translate_Toml_0__Lake_LeanLibConfig_toToml";
+    /// `LeanExeConfig.toToml` (generated)
+    fn lean_exe_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj = "l___private_Lake_CLI_Translate_Toml_0__Lake_LeanExeConfig_toToml";
+    /// `InputFileConfig.toToml` (generated)
+    fn input_file_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj = "l___private_Lake_CLI_Translate_Toml_0__Lake_InputFileConfig_toToml";
+    /// `InputDirConfig.toToml` (generated)
+    fn input_dir_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj = "l___private_Lake_CLI_Translate_Toml_0__Lake_InputDirConfig_toToml";
+}
+
+/// The tables `to_toml` makes of the package's targets of `kind`.
+fn toml_targets(pkg: &Obj, kind: &str, to_toml: impl Fn(Name, Obj, Obj) -> Obj) -> Vec<Obj> {
+    let decls = LArray::<Obj>::cast_ref(pkg.ctor().expect("a Package").field(15));
+    let kind = crate::dsl::quote::name(kind);
+    decls
+        .iter()
+        .filter_map(|t| {
+            let c = t.ctor().expect("a ConfigDecl");
+            if *Name::cast_ref(c.field(2)) != kind {
+                return None;
+            }
+            Some(to_toml(
+                Name::cast_ref(c.field(1)).clone(),
+                c.field(3).clone(),
+                empty(),
+            ))
+        })
+        .collect()
+}
+
+/// `_private.Lake.CLI.Translate.Toml.0.Lake.Package.mkTomlTargets pkg kind toToml`: `toToml` of
+/// each target of `kind`.
+pub fn package_mk_toml_targets(pkg: Obj, kind: Name, to_toml: Obj) -> LArray<Obj> {
+    let decls = LArray::<Obj>::cast_ref(pkg.ctor().expect("a Package").field(15));
+    let f = lean_obj::closure::Closure::cast_ref(&to_toml);
+    let mut out = Vec::new();
+    for t in decls.iter() {
+        let c = t.ctor().expect("a ConfigDecl");
+        if *Name::cast_ref(c.field(2)) == kind {
+            out.push(f.apply2(c.field(1).clone(), c.field(3).clone()));
+        }
+    }
+    LArray::from_vec(out)
+}
+
+/// `Lake.Package.mkTomlConfig pkg t`: a TOML table that encodes the package's declarative
+/// configuration.
+pub fn package_mk_toml_config(pkg: Obj, t: Obj) -> Obj {
+    let c = pkg.ctor().expect("a Package");
+    // `{pkg.config with testDriver := pkg.testDriver, lintDriver := pkg.lintDriver}`
+    let mut cfg = c.field(6).copy_ctor().expect("a PackageConfig");
+    {
+        let mut m = cfg.make_mut().expect("a PackageConfig");
+        m.set(12, c.field(22).clone());
+        m.set(14, c.field(23).clone());
+    }
+    let mut t = package_config_to_toml(Name::cast_ref(c.field(3)).clone(), cfg, t);
+    let default_targets = LArray::<Name>::cast_ref(c.field(17));
+    if !default_targets.is_empty() {
+        let vs = default_targets
+            .iter()
+            .map(|n| name_value(n.clone()))
+            .collect();
+        t = insert(t, "defaultTargets", array(vs));
+    }
+    let deps = LArray::<Obj>::cast_ref(c.field(12));
+    if !deps.is_empty() {
+        let vs = deps
+            .iter()
+            .map(|d| table(dependency_to_toml(d.clone(), empty())))
+            .collect();
+        t = insert(t, "require", array(vs));
+    }
+    let targets: [(&str, fn(Name, Obj, Obj) -> Obj); 4] = [
+        ("lean_lib", lean_lib_config_to_toml),
+        ("lean_exe", lean_exe_config_to_toml),
+        ("input_file", input_file_config_to_toml),
+        ("input_dir", input_dir_config_to_toml),
+    ];
+    for (kind, to_toml) in targets {
+        let ts = toml_targets(&pkg, kind, to_toml);
+        if !ts.is_empty() {
+            t = insert(t, kind, array(ts.into_iter().map(table).collect()));
+        }
+    }
+    t
+}

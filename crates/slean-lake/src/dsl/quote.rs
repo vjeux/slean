@@ -113,9 +113,15 @@ pub fn mk_sep(xs: &[Syntax], sep: Syntax) -> Syntax {
     Syntax::node(none_info(), name("null"), LArray::from_vec(v))
 }
 
-/// `Syntax.SepArray.ofElems sep elems`: the elements separated by `mkAtom sep` (no info).
+/// `Syntax.SepArray.ofElems sep elems`: the elements separated by `mkAtom sep` (no info), or by
+/// empty null nodes for an empty `sep`.
 pub fn sep_array(sep: &str, xs: &[Syntax]) -> Vec<Syntax> {
-    let atom = Syntax::atom(none_info(), LString::new(sep));
+    // `SepArray.ofElems`: an empty separator is an empty null node (a newline in `sepByIndent`).
+    let atom = if sep.is_empty() {
+        mk_null_node(vec![])
+    } else {
+        Syntax::atom(none_info(), LString::new(sep))
+    };
     let mut v = Vec::with_capacity(xs.len() * 2);
     for (i, x) in xs.iter().enumerate() {
         if i > 0 {

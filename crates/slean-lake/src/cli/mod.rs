@@ -9,3 +9,5 @@ pub mod init;
 pub mod main;
 pub mod serve;
 pub mod translate;
+pub mod translate_lean;
+pub mod translate_toml;
