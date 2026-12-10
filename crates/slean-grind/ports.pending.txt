@@ -82,3 +82,6 @@ Lean.Meta.Grind.abstractNestedProofs = types_misc2::grind_abstract_nested_proofs
 Lean.Meta.Grind.Arith.pickUnusedValue = arith::model_util::entry_pick_unused_value
 Lean.Meta.Grind.Arith.assignEqc = arith::model_util::entry_assign_eqc
 Lean.Meta.Grind.Arith.finalizeModel = arith::model_util::entry_finalize_model
+Lean.Meta.Grind.Arith.Linear.getRingCore? = arith::linear::linear_m::entry_get_ring_core_q
+Lean.Meta.Grind.Arith.Linear.getRing? = arith::linear::linear_m::entry_get_ring_q
+Lean.Meta.Grind.Arith.Linear.LinearM.getRing = arith::linear::linear_m::linear_m_get_ring
