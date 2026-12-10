@@ -124,6 +124,27 @@ pub fn can_unfold(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
     })
 }
 
+/// `canUnfold info` for its export: the custom predicate (a Lean closure `Config → ConstantInfo →
+/// CoreM Bool`) applied in Rust, so that the export never reaches the compiled `canUnfold` it
+/// replaces. Rust callers keep `can_unfold` until the batch's switch-on.
+pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
+    use lean_obj::Value as _;
+    if let Some(f) = m.context().custom_can_unfold_predicate_q().get().cloned() {
+        let cfg = m.config_ref().clone();
+        let f = lean_obj::closure::Closure::from_obj(f);
+        let r = f
+            .call(m.core_mut(), vec![cfg.into_obj(), info.clone().into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+        return Ok(r.unbox() == Some(1));
+    }
+    let cfg = m.config_ref();
+    Ok(if cfg.can_unfold_predicate_config() {
+        can_unfold_at_matcher(m, &cfg, info)
+    } else {
+        can_unfold_default(m, &cfg, info)
+    })
+}
+
 /// `getUnfoldableConst? constName`: the definition, when the current transparency unfolds it.
 pub fn get_unfoldable_const_q(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Option<ConstantInfo>> {
     let Some(ainfo) = lc::environment::find_async_q(m.env(), n.clone(), false)
@@ -169,6 +190,11 @@ pub fn get_unfoldable_const_no_ex_q(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `canUnfold info`.
+    pub fn can_unfold(m: &mut MetaM<'_>, info: ConstantInfo) -> MetaResult<bool> {
+        super::can_unfold_ported(m, &info)
+    }
     use super::*;
 
     /// `getUnfoldableConst? constName`.

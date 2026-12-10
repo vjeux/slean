@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 400372f2f0ece3db
+//! ports.txt fingerprint: f99c0b3e98ca9a1f
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6128,6 +6128,15 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_getunfoldableconst_pending;
+    port "Lean.Meta.canUnfold" = crate::get_unfoldable_const::exports::can_unfold {
+        fn l_Lean_Meta_canUnfold(x0: lean_types::lean::declaration::ConstantInfo, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_canUnfold___boxed;
+        red_arg l_Lean_Meta_canUnfold___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_Meta_canUnfold___redArg___boxed;
+    }
 }
 
 lean_obj::export! {

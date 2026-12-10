@@ -939,3 +939,4 @@ Lean.Meta.Closure.mkForall = closure::exports::mk_forall_e
 # pending (batch off until the landing gate): Lean.Meta.SynthInstanceCache.rollBack = basic_state::exports::synth_instance_cache_roll_back
 # pending (batch off until the landing gate): Lean.Meta.collectAboveThreshold = diagnostics::exports::collect_above_threshold_e
 # pending (batch off until the landing gate): Lean.Meta.subCounters = diagnostics::exports::sub_counters
+# pending (batch off until the landing gate): Lean.Meta.canUnfold = get_unfoldable_const::exports::can_unfold
