@@ -94,3 +94,7 @@ Lean.Meta.Grind.AC.EqCnstr.compare = ac::eq::entry_eq_cnstr_compare
 Lean.Meta.Grind.mkHomoPredInstances = homomorphism::entry_mk_homo_pred_instances
 Lean.Meta.Grind.validateHomoTheorem = homomorphism::entry_validate_homo_theorem
 _private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.checkEqInjection? = homomorphism::entry_check_eq_injection_q
+Lean.Meta.Grind.Action.skip = action::entry_skip
+Lean.Meta.Grind.Action.done = action::entry_done
+Lean.Meta.Grind.Action.notApplicable = action::entry_not_applicable
+Lean.Meta.Grind.Action.skipIfNA = action::entry_skip_if_na
