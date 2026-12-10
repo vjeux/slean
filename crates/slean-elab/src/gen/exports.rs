@@ -383,6 +383,13 @@ lean_obj::export! {
         fn l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppFnId(x0: lean_types::init::prelude::Syntax, x1: lean_types::List<lean_types::lean::level::Level>, x2: lean_types::List<lean_types::lean::elab::term::term_elab_m::LVal>, x3: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x4: lean_obj::LArray<lean_types::lean::elab::arg::Arg>, x5: lean_types::Option<lean_types::lean::expr::Expr>, x6: bool, x7: bool, x8: bool, x9: lean_obj::LArray<lean_obj::Obj>, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppFnId___boxed;
     }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.typeMatchesBaseName" = crate::app::type_matches_base_name {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_typeMatchesBaseName(x0: lean_types::lean::expr::Expr, x1: &lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_typeMatchesBaseName___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.addChoiceResolutionInfo" = crate::app::add_choice_resolution_info {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_addChoiceResolutionInfo(x0: lean_types::init::prelude::Syntax, x1: lean_obj::Nat, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -4896,8 +4903,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_instBEqPostponeBehavior_beq___boxed(O, O) -> O; // Lean.Elab.Term.instBEqPostponeBehavior.beq (boxed)
         l_Lean_Elab_Term_instReprPostponeBehavior_repr(u8, O) -> O; // Lean.Elab.Term.instReprPostponeBehavior.repr def (UInt8, @& TObject) : TObject
         l_Lean_Elab_Term_instReprPostponeBehavior_repr___boxed(O, O) -> O; // Lean.Elab.Term.instReprPostponeBehavior.repr (boxed)
-        l_Lean_Elab_Term_reportStuckSyntheticMVar(O, O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Term.reportStuckSyntheticMVar def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_reportStuckSyntheticMVar___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.reportStuckSyntheticMVar (boxed)
         l_Lean_Elab_Term_runTactic(O, O, O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Term.runTactic def (TObject, TObject, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_runTactic___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.runTactic (boxed)
         l_Lean_Elab_Term_withSynthesize(O, O, O, O, u8) -> O; // Lean.Elab.Term.withSynthesize def (Erased, Erased, TObject, TObject, UInt8) : TObject
@@ -5025,6 +5030,18 @@ lean_obj::export! {
     port "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVarsStep" = crate::synthetic_m_vars::synthesize_synthetic_mvars_step {
         fn l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVarsStep(x0: bool, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVarsStep___boxed;
+    }
+    port "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVar" = crate::synthetic_m_vars::synthesize_synthetic_mvar {
+        fn l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVar(x0: lean_types::lean::expr::MVarId, x1: bool, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVar___boxed;
+    }
+    port "Lean.Elab.Term.reportStuckSyntheticMVar" = crate::synthetic_m_vars::report_stuck_synthetic_mvar {
+        fn l_Lean_Elab_Term_reportStuckSyntheticMVar(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_reportStuckSyntheticMVar___boxed;
+    }
+    port "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.throwStuckAtUniverseCnstr" = crate::synthetic_m_vars::throw_stuck_at_universe_cnstr {
+        fn l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_throwStuckAtUniverseCnstr(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_throwStuckAtUniverseCnstr___boxed;
     }
 }
 

@@ -3150,3 +3150,91 @@ pub fn elab_app_fn_id(
         false,
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// Base-name matching, choice resolution info and overload failures.
+
+/// `withTransparency mode x` in `MetaM` (a new context unless the mode is already `mode`).
+pub(crate) fn with_transparency_m<R>(
+    m: &mut MetaM<'_>,
+    mode: lean_types::init::meta_types::TransparencyMode,
+    f: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
+    use lean_types::lean::meta::basic::{ConfigApi as _, ConfigWithKeyApi as _, ContextApi as _};
+    let ctx = m.ctx().clone();
+    if ctx.keyed_config().config().transparency() == mode {
+        return f(m);
+    }
+    let kc = lean_calls::lean::meta::basic::config_with_key_set_transparency(
+        mode as u8,
+        ctx.keyed_config().clone(),
+    );
+    let ctx = ctx.with_keyed_config(kc);
+    m.with_ctx(&ctx, f)
+}
+
+static FUNCTION: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Function"]));
+
+/// `typeMatchesBaseName type baseName`: whether `type` (unfolded with instance transparency) is
+/// an application of `baseName` (`Function`: a pi type).
+pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> Result<bool> {
+    with_transparency_m(
+        m,
+        lean_types::init::meta_types::TransparencyMode::Instances,
+        |m| {
+            if lean_calls::init::prelude::name_beq(base_name, FUNCTION.get()) {
+                let w = lean_calls::lean::meta::basic::whnf(m, ty)?;
+                return Ok(lean_calls::lean::expr::is_forall(&w));
+            }
+            if lean_calls::lean::expr::is_app_of(
+                &lean_calls::lean::expr::cleanup_annotations(ty.clone()),
+                base_name,
+            ) {
+                return Ok(true);
+            }
+            let ty = lean_calls::lean::meta::whnf::whnf_core(m, ty)?;
+            if lean_calls::lean::expr::is_app_of(&ty, base_name) {
+                return Ok(true);
+            }
+            match lean_calls::lean::meta::whnf::unfold_definition_q(m, ty, false)?
+                .get()
+                .cloned()
+            {
+                Some(t) => type_matches_base_name(m, t, base_name),
+                None => Ok(false),
+            }
+        },
+    )
+}
+
+/// `addChoiceResolutionInfo choiceStx chosenAltIdx r`: a successful candidate records which
+/// alternative of the choice node it stems from (when info trees are enabled).
+pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Obj) -> Obj {
+    use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi, InfoStateApi, InfoTree,
+        InfoTreeApi,
+    };
+    use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
+    use lean_types::lean::meta::basic::SavedStateApi as _;
+    let Some((e, s)) = term_result_ok(&r) else {
+        return r;
+    };
+    let meta = s.meta().clone();
+    let core = meta.core().clone();
+    let st = core.to_state().clone();
+    let info_state = st.info_state().clone();
+    if !info_state.enabled() {
+        return r;
+    }
+    let tree = InfoTree::node(
+        Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(choice_stx, chosen_alt_idx)),
+        lean_calls::lean::data::persistent_array::empty::<InfoTree>(),
+    );
+    let trees = lean_calls::lean::data::persistent_array::push(info_state.trees().clone(), tree);
+    let st = st.with_info_state(info_state.with_trees(trees));
+    let s = s.with_meta(meta.with_core(core.with_to_state(st)));
+    use lean_types::init::prelude::{Result as EResult, ResultApi};
+    EResult::<Exception, lean_types::lean::elab::term::term_elab_m::TermSavedState, Expr>::ok(e, s)
+        .into_obj()
+}
