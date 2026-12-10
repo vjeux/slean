@@ -634,3 +634,12 @@ pub fn entry_get_ring_q(
 ) -> Res<LOption<lean_types::lean::meta::sym::arith::types::Ring>> {
     Ok(LOption::from_option(get_ring_q(m)?))
 }
+
+/// `LinearM.run`'s C entry signature (`x` a Lean `LinearM α`).
+pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    run(g, struct_id, |m| {
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(m, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}

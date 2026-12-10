@@ -488,3 +488,12 @@ pub fn entry_cnstr_pp(
 ) -> Res<lean_types::lean::message::MessageData> {
     cnstr_pp(m, c)
 }
+
+/// `OrderM.run`'s C entry signature (`x` a Lean `OrderM α`).
+pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    run(g, struct_id, |m| {
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(m, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}

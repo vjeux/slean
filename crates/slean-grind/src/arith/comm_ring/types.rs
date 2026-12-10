@@ -287,3 +287,41 @@ pub fn entry_state_modify_nc_ring(s: State, ring_id: &Nat, f: lean_obj::Obj) -> 
 pub fn entry_state_modify_nc_semiring(s: State, semiring_id: &Nat, f: lean_obj::Obj) -> State {
     state_modify_nc_semiring(s, semiring_id, |x| apply_state_fn(&f, x))
 }
+
+fn call_x<M: lean_obj::monad::MonadHandle>(m: &mut M, x: &lean_obj::Obj) -> Res<lean_obj::Obj> {
+    lean_obj::closure::Closure::cast_ref(x)
+        .call(m, vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// `RingM.run`'s C entry signature (`x` a Lean `RingM α`).
+pub fn entry_ring_m_run(g: &mut GoalM<'_>, ring_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    ring_m_run(g, ring_id, |m| call_x(m, &x))
+}
+
+/// `SemiringM.run`'s C entry signature (`x` a Lean `SemiringM α`).
+pub fn entry_semiring_m_run(
+    g: &mut GoalM<'_>,
+    semiring_id: Nat,
+    x: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    semiring_m_run(g, semiring_id, |m| call_x(m, &x))
+}
+
+/// `NonCommRingM.run`'s C entry signature (`x` a Lean `NonCommRingM α`).
+pub fn entry_non_comm_ring_m_run(
+    g: &mut GoalM<'_>,
+    ring_id: Nat,
+    x: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    non_comm_ring_m_run(g, ring_id, |m| call_x(m, &x))
+}
+
+/// `NonCommSemiringM.run`'s C entry signature (`x` a Lean `NonCommSemiringM α`).
+pub fn entry_non_comm_semiring_m_run(
+    g: &mut GoalM<'_>,
+    semiring_id: Nat,
+    x: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    non_comm_semiring_m_run(g, semiring_id, |m| call_x(m, &x))
+}

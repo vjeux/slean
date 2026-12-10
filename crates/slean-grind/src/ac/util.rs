@@ -519,3 +519,12 @@ pub fn is_idempotent(m: &mut ACM<'_>) -> Res<bool> {
 fn _ctx(g: &mut GoalM<'_>) -> bool {
     grind_ctx(g).config().ring()
 }
+
+/// `ACM.run`'s C entry signature (`x` a Lean `ACM α`).
+pub fn entry_run(g: &mut GoalM<'_>, op_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    run(g, op_id, |m| {
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(m, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
