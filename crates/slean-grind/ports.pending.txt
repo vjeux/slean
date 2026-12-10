@@ -48,3 +48,5 @@ Lean.Meta.Grind.Action.mkGrindSeq = action::entry_mk_grind_seq
 Lean.Meta.Grind.Action.mkGrindNext = action::entry_mk_grind_next
 _private.Lean.Meta.Tactic.Grind.Action.0.Lean.Meta.Grind.Action.mkGrindParen = action::entry_mk_grind_paren
 Lean.Meta.Grind.Action.group = action::entry_group
+Lean.Meta.Grind.Action.TGrindStep.getTactic = action::entry_grind_step_get_tactic
+Lean.Meta.Grind.Action.ungroup = action::entry_ungroup

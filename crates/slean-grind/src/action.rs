@@ -439,3 +439,92 @@ pub fn entry_mk_grind_paren(
 pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: Obj, kp: Obj) -> Res<ActionResult> {
     group(m, goal, &kp)
 }
+
+slean_sym::name! {
+    K_NEXT = "Lean.Parser.Tactic.Grind.next",
+}
+
+fn arg(s: &Syntax, i: usize) -> Syntax {
+    lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::small(i))
+}
+
+fn of_kind(s: &Syntax, k: &lean_types::init::prelude::Name) -> bool {
+    lean_calls::init::prelude::is_of_kind(s.clone(), k)
+}
+
+fn null_n(s: &Syntax, n: usize) -> bool {
+    lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n))
+}
+
+/// `TGrindStep.getTactic step`: the step's tactic (`$tac:grind $[| $_]?`), else an empty null
+/// node (the compiled match's checks).
+pub fn grind_step_get_tactic(step: &Syntax) -> TSyntax {
+    let null = || TSyntax::from_obj(plain(K_NULL.get(), Vec::new()).into_obj());
+    if !of_kind(step, K_GRIND_STEP.get()) {
+        return null();
+    }
+    let tac = TSyntax::from_obj(arg(step, 0).into_obj());
+    let opt = arg(step, 1);
+    if lean_calls::init::meta::defs::is_none(&opt) {
+        return tac;
+    }
+    if !null_n(&opt, 2) || !null_n(&arg(&opt, 1), 1) {
+        return null();
+    }
+    tac
+}
+
+/// The steps of `next => $seq;*` / `· $seq;*` (`seq` the `grindSeq` argument), when it has that
+/// shape: `TSepArray.getElems` keeps the even positions.
+fn grouped_steps(seq_stx: &Syntax) -> Option<Vec<TSyntax>> {
+    if !of_kind(seq_stx, K_GRIND_SEQ.get()) {
+        return None;
+    }
+    let inner = arg(seq_stx, 0);
+    if !of_kind(&inner, K_GRIND_SEQ1.get()) {
+        return None;
+    }
+    let args = lean_calls::init::prelude::get_args(&arg(&inner, 0));
+    Some(args.iter().step_by(2).map(grind_step_get_tactic).collect())
+}
+
+/// `Action.ungroup goal kna kp`: when tracing, a closed script that is a single `next => …` or
+/// `· …` step is replaced by its steps.
+pub fn ungroup(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
+    let r = call_k(m, kp, goal)?;
+    if !tracing(m)? {
+        return Ok(r);
+    }
+    let ActionResultView::Closed { seq } = r.view() else {
+        return Ok(r);
+    };
+    let tacs: Vec<TSyntax> = seq.iter().cloned().collect();
+    if tacs.len() != 1 {
+        return Ok(r);
+    }
+    let head = Syntax::from_obj(tacs[0].obj().clone());
+    let steps = if of_kind(&head, K_NEXT.get()) {
+        if !null_n(&arg(&head, 1), 0) {
+            return Ok(r);
+        }
+        grouped_steps(&arg(&head, 3))
+    } else if of_kind(&head, &k_next()) {
+        grouped_steps(&arg(&head, 1))
+    } else {
+        None
+    };
+    match steps {
+        Some(steps) => Ok(ActionResult::closed(List::from_vec(steps))),
+        None => Ok(r),
+    }
+}
+
+/// `TGrindStep.getTactic`'s C entry signature.
+pub fn entry_grind_step_get_tactic(step: Syntax) -> TSyntax {
+    grind_step_get_tactic(&step)
+}
+
+/// `Action.ungroup`'s C entry signature (`kna` unused).
+pub fn entry_ungroup(m: &mut GrindM<'_>, goal: Goal, _kna: Obj, kp: Obj) -> Res<ActionResult> {
+    ungroup(m, goal, &kp)
+}
