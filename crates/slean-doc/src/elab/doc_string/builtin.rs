@@ -2957,6 +2957,7 @@ pub fn lean_flag_hint(
     Ok(LOption::some(h))
 }
 
+pub mod get_args;
 pub mod keywords;
 pub mod parsing;
 pub mod postponed;
