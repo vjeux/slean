@@ -1555,3 +1555,5 @@ Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.splitDiseqs = arith::cutsat::eq_cnstr::entry_split_diseqs
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitIneqCnstrs = arith::linear::propagate_eq::entry_split_ineq_cnstrs
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitDiseqs = arith::linear::propagate_eq::entry_split_diseqs
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateNatAbs = arith::cutsat::eq_cnstr::entry_propagate_nat_abs
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateToNat = arith::cutsat::eq_cnstr::entry_propagate_to_nat

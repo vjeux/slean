@@ -1327,26 +1327,8 @@ fn internalize_nat_term(
     }
     match k {
         Kind::Sub => propagate_nat_sub(g, e)?,
-        Kind::NatAbs => {
-            let (head, args) = spine(e);
-            if let Some([a]) = app_of(&head, &args, NAT_ABS.get(), 1) {
-                push_new_fact(
-                    g,
-                    Expr::app(konst(OF_NAT_NAT_ABS.get()), a.clone()),
-                    Nat::small(0),
-                )?;
-            }
-        }
-        Kind::ToNat => {
-            let (head, args) = spine(e);
-            if let Some([a]) = app_of(&head, &args, TO_NAT.get(), 1) {
-                push_new_fact(
-                    g,
-                    Expr::app(konst(OF_NAT_TO_NAT.get()), a.clone()),
-                    Nat::small(0),
-                )?;
-            }
-        }
+        Kind::NatAbs => propagate_nat_abs(g, e)?,
+        Kind::ToNat => propagate_to_nat(g, e)?,
         _ => {}
     }
     if is_forbidden_parent(parent, k) {
@@ -1549,4 +1531,40 @@ pub fn entry_split_diseqs(
         |c: &DiseqCnstr| c.p().clone(),
         x,
     ))
+}
+
+/// `propagateNatAbs e` (private): `Int.natAbs a` gives the fact `Lean.Omega.Int.ofNat_natAbs a`.
+pub fn propagate_nat_abs(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+    let (head, args) = spine(e);
+    if let Some([a]) = app_of(&head, &args, NAT_ABS.get(), 1) {
+        push_new_fact(
+            g,
+            Expr::app(konst(OF_NAT_NAT_ABS.get()), a.clone()),
+            Nat::small(0),
+        )?;
+    }
+    Ok(())
+}
+
+/// `propagateToNat e` (private): `Int.toNat a` gives the fact `Nat.ToInt.ofNat_toNat a`.
+pub fn propagate_to_nat(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+    let (head, args) = spine(e);
+    if let Some([a]) = app_of(&head, &args, TO_NAT.get(), 1) {
+        push_new_fact(
+            g,
+            Expr::app(konst(OF_NAT_TO_NAT.get()), a.clone()),
+            Nat::small(0),
+        )?;
+    }
+    Ok(())
+}
+
+/// `propagateNatAbs`'s C entry signature.
+pub fn entry_propagate_nat_abs(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_nat_abs(g, &e)
+}
+
+/// `propagateToNat`'s C entry signature.
+pub fn entry_propagate_to_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_to_nat(g, &e)
 }
