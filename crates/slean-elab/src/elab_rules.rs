@@ -18,6 +18,10 @@ use lean_types::prelude::*;
 type R<T> = Result<T, Exception>;
 
 lean_obj::import! {
+    /// `elabSyntax stx` (CommandElabM): the new node kind.
+    fn elab_syntax(m: &mut CommandM<'_>, stx: Syntax) -> Result<Name, Exception> = "l_Lean_Elab_Command_elabSyntax"(stx, m..2);
+    /// `evalOptPrio prio?`, as a MacroM closure.
+    pap fn eval_opt_prio_pap(prio: Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio" / 3;
     /// `elabElabRules`' expander (`elabElabRules._lam_2`, this module's port below), as a closure
     /// over its `$[…]?` default (`elabElabRules._lam_0`).
     pap fn expander_pap(default: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabElabRules___lam__2___boxed" / 5;
@@ -524,5 +528,159 @@ pub mod entries {
     pub fn elab_elab_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let exp = expander_pap(default_pap().into_obj()).into_obj();
         crate::command::adapt_expander(m, exp, stx)
+    }
+}
+
+/// `elabElab stx`: `syntax …` for the elaborator's arguments (its kind from `elabSyntax`), then
+/// the `elab_rules` elaborating the pattern with the right-hand side.
+pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    if !is_of_kind(stx, &cmd("elab")) {
+        return unsupported();
+    }
+    let Some(doc) = opt_of_kind(&arg(stx, 0), &cmd("docComment")) else {
+        return unsupported();
+    };
+    let Some(attrs) = opt_of_kind(&arg(stx, 1), &term("attributes")) else {
+        return unsupported();
+    };
+    let attrs: Option<Vec<Syntax>> = attrs.map(|a| args(&arg(&a, 1)));
+    let attr_kind = arg(stx, 2);
+    if !is_of_kind(&attr_kind, &term("attrKind")) {
+        return unsupported();
+    }
+    let tk = arg(stx, 3);
+    let Some(prec) = opt_of_kind(&arg(stx, 4), &name(&["Lean", "Parser", "precedence"])) else {
+        return unsupported();
+    };
+    let prec = prec.map(|p| arg(&p, 1));
+    let Some(name_q) = opt_of_kind(&arg(stx, 5), &cmd("namedName")) else {
+        return unsupported();
+    };
+    let name_q = name_q.map(|n| arg(&n, 3));
+    let Some(prio_q) = opt_of_kind(&arg(stx, 6), &cmd("namedPrio")) else {
+        return unsupported();
+    };
+    let prio_q = prio_q.map(|n| arg(&n, 3));
+    let margs = args(&arg(stx, 7));
+    let tail = arg(stx, 8);
+    let cat = arg(&tail, 1);
+    if !is_of_kind(&tail, &cmd("elabTail")) || !is_of_kind(&cat, &name(&["ident"])) {
+        return unsupported();
+    }
+    let Some(expected_type) = opt_ident(&arg(&tail, 2)) else {
+        return unsupported();
+    };
+    let rhs = arg(&tail, 4);
+    let prio_obj = lean_types::Option::from_option(
+        prio_q.map(|p| lean_types::init::prelude::TSyntax::from_obj(p.into_obj())),
+    )
+    .into_obj();
+    let prio = lean_obj::Nat::from_obj(crate::macro_arg_util::imports::lift_macro_m(
+        m,
+        eval_opt_prio_pap(prio_obj).into_obj(),
+    )?);
+    let mut stx_parts = Vec::new();
+    let mut pat_args = Vec::new();
+    for a in &margs {
+        let (s, p) = crate::macro_arg_util::expand_macro_arg(m, a.clone())?;
+        stx_parts.push(s);
+        pat_args.push(p);
+    }
+    let q = command_quot(m);
+    let attrs_part = match &attrs {
+        Some(a) => q.null(vec![q.node(
+            term("attributes"),
+            vec![q.atom("@["), q.null(a.clone()), q.atom("]")],
+        )]),
+        None => q.null(vec![]),
+    };
+    // `syntax%$tk`: the keyword carries `tk`'s (canonical) position.
+    let syntax_kw = Syntax::atom(
+        lean_calls::init::prelude::from_ref(&tk, true),
+        LString::new("syntax"),
+    );
+    let syntax_cmd = q.node(
+        cmd("syntax"),
+        vec![
+            opt(&q, doc.clone()),
+            attrs_part,
+            attr_kind.clone(),
+            syntax_kw,
+            opt(
+                &q,
+                prec.map(|p| {
+                    q.node(
+                        name(&["Lean", "Parser", "precedence"]),
+                        vec![q.atom(":"), p],
+                    )
+                }),
+            ),
+            opt(
+                &q,
+                name_q.map(|n| {
+                    q.node(
+                        cmd("namedName"),
+                        vec![q.atom("("), q.atom("name"), q.atom(":="), n, q.atom(")")],
+                    )
+                }),
+            ),
+            q.null(vec![q.node(
+                cmd("namedPrio"),
+                vec![
+                    q.atom("("),
+                    q.atom("priority"),
+                    q.atom(":="),
+                    crate::quot::quote_nat(&prio),
+                    q.atom(")"),
+                ],
+            )]),
+            q.null(stx_parts),
+            q.atom(":"),
+            cat.clone(),
+        ],
+    );
+    let kind = elab_syntax(m, syntax_cmd)?;
+    let pat = lean_calls::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
+        .raw()
+        .clone();
+    let q = command_quot(m);
+    let quot = q.node(term("quot"), vec![q.atom("`("), pat, q.atom(")")]);
+    let alt = q.node(
+        term("matchAlt"),
+        vec![
+            q.atom("|"),
+            q.null(vec![q.null(vec![quot])]),
+            q.atom("=>"),
+            rhs,
+        ],
+    );
+    let rules = q.node(
+        cmd("elab_rules"),
+        vec![
+            opt(&q, doc),
+            q.null(vec![]),
+            q.node(term("attrKind"), vec![q.null(vec![])]),
+            q.atom("elab_rules"),
+            q.null(vec![]),
+            q.null(vec![q.atom(":"), cat]),
+            q.null(
+                expected_type
+                    .map(|e| vec![q.atom("<="), e])
+                    .unwrap_or_default(),
+            ),
+            q.node(term("matchAlts"), vec![q.null(vec![alt])]),
+        ],
+    );
+    lean_calls::lean::elab::command::elab_command(m, rules)?;
+    Ok(())
+}
+
+/// Port entry of `elabElab`.
+pub mod elab_entries {
+    use super::*;
+
+    /// `elabElab` (a `CommandElab`).
+    pub fn elab_elab(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        super::elab_elab(m, &stx)
     }
 }
