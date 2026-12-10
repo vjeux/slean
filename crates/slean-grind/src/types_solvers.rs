@@ -388,3 +388,13 @@ pub fn entry_solvers_merge_terms(
 pub fn entry_propagate_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     propagate_diseq_of(g, &id, &lhs, &rhs)
 }
+
+/// `forEachDiseq`'s C entry signature (`k` a Lean closure in `GoalM`).
+pub fn entry_for_each_diseq(g: &mut GoalM<'_>, parents: &ParentSet, k: &lean_obj::Obj) -> Res<()> {
+    for_each_diseq(g, parents, |g, b, c| {
+        lean_obj::closure::Closure::cast_ref(k)
+            .call(g, vec![b.clone().into_obj(), c.clone().into_obj()])
+            .map(|_| ())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
