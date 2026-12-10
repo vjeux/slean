@@ -295,8 +295,53 @@ pub fn throw_is_def_eq_stuck<T>() -> MetaResult<T> {
     Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())))
 }
 
+/// `FVarId.throwUnknown fvarId` (CoreM): "unknown free variable `x`", with CoreM's message
+/// context.
+pub fn fvar_id_throw_unknown<T>(
+    c: &mut slean_core::rt::core_m::CoreM<'_>,
+    id: &lean_types::lean::expr::FVarId,
+) -> Result<T, lean_types::lean::exception::Exception> {
+    use lean_types::lean::exception::{Exception, ExceptionApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    use slean_core::rt::trace::TraceM as _;
+    let msg = slean_core::m!(
+        "unknown free variable `",
+        slean_core::rt::message::of_expr(&Expr::fvar(id.clone())),
+        "`"
+    );
+    let r = c.ref_();
+    let msg = c.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `e.replaceFVarsM fvars vs`: `(← e.abstractM fvars).instantiateRev vs`.
+pub fn replace_fvars_m(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    fvars: &lean_obj::LArray<Expr>,
+    vs: &lean_obj::LArray<Expr>,
+) -> MetaResult<Expr> {
+    let a = crate::binding::exports::abstract_m(m, e, fvars)?;
+    Ok(lean_calls::lean::expr::instantiate_rev(&a, vs))
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn fvar_id_throw_unknown(
+        c: &mut slean_core::rt::core_m::CoreM<'_>,
+        id: lean_types::lean::expr::FVarId,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        super::fvar_id_throw_unknown(c, &id)
+    }
+    pub fn replace_fvars_m(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        fvars: &lean_obj::LArray<Expr>,
+        vs: &lean_obj::LArray<Expr>,
+    ) -> MetaResult<Expr> {
+        super::replace_fvars_m(m, e, fvars, vs)
+    }
 
     pub fn throw_is_def_eq_stuck_obj(_m: &mut MetaM<'_>) -> MetaResult<lean_obj::Obj> {
         super::throw_is_def_eq_stuck()

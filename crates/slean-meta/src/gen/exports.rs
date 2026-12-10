@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3cc4007b69ecaa62
+//! ports.txt fingerprint: c72ac691d5d3e426
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5724,6 +5724,15 @@ lean_obj::export! {
     global l_Lean_Meta_instMonadBacktrackSavedStateMetaM = crate::inst_globals::inst_monad_backtrack_saved_state_meta_m;
     global l_Lean_Meta_instMonadMetaM = crate::inst_globals::inst_monad_meta_m;
     global l_Lean_Meta_instAlternativeMetaM = crate::inst_globals::inst_alternative_meta_m;
+    port "Lean.FVarId.throwUnknown" = crate::basic_misc::exports::fvar_id_throw_unknown {
+        fn l_Lean_FVarId_throwUnknown(x0: _ O, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_FVarId_throwUnknown___boxed;
+        red_arg l_Lean_FVarId_throwUnknown___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_FVarId_throwUnknown___redArg___boxed;
+    }
+    port "Lean.Expr.replaceFVarsM" = crate::basic_misc::exports::replace_fvars_m {
+        fn l_Lean_Expr_replaceFVarsM(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Expr_replaceFVarsM___boxed;
+    }
 }
 
 lean_obj::export! {
