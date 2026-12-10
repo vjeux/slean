@@ -571,11 +571,15 @@ pub fn elab_synthetic_hole(
                 ),
                 indent_expr(val),
             );
-            let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+            let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                vec![msg.into_obj()],
                 0,
-                move |m, _| {
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg.clone())
-                        .map_err(|e| e.into_obj())
+                |m, caps, _| {
+                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                        m,
+                        Value::from_obj(caps[0].clone()),
+                    )
+                    .map_err(|e| e.into_obj())
                 },
             );
             let r = lean_calls::lean::elab::builtin_term::with_lctx_at_elab_synthetic_hole(
@@ -769,12 +773,19 @@ pub fn elab_with_annotate_term(
     }
     let (s, e) = (arg(&stx, 1), arg(&stx, 2));
     let et = expected_type_q.clone();
-    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![e.clone().into_obj(), et.clone().into_obj()],
         0,
-        move |m, _| {
-            tem::elab_term(m, e.clone(), et.clone(), true, true)
-                .map(lean_obj::Value::into_obj)
-                .map_err(|e| e.into_obj())
+        move |m, caps, _| {
+            tem::elab_term(
+                m,
+                Syntax::from_obj(caps[0].clone()),
+                LOption::<Expr>::from_obj(caps[1].clone()),
+                true,
+                true,
+            )
+            .map(lean_obj::Value::into_obj)
+            .map_err(|e| e.into_obj())
         },
     );
     tem::with_term_info_context_prime(
@@ -820,19 +831,30 @@ pub fn elab_with_decl_name(
         lean_calls::init::prelude::name_append(ns, id)
     };
     let e = arg(&stx, 3);
-    let (e2, et) = (e.clone(), expected_type_q);
     // `withDeclName id <| elabTerm e expectedType?`: `withDeclName` also saves the parent
     // declaration's info context and sets the declaration used for auxiliary names.
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![
+            e.clone().into_obj(),
+            expected_type_q.into_obj(),
+            id.clone().into_obj(),
+        ],
         0,
-        move |m, _| {
-            let (e3, et3) = (e2.clone(), et.clone());
-            let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        |m, caps, _| {
+            let id = Name::from_obj(caps[2].clone());
+            let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                vec![caps[0].clone(), caps[1].clone()],
                 0,
-                move |m, _| {
-                    tem::elab_term(m, e3.clone(), et3.clone(), true, true)
-                        .map(lean_obj::Value::into_obj)
-                        .map_err(|e| e.into_obj())
+                move |m, caps, _| {
+                    tem::elab_term(
+                        m,
+                        Syntax::from_obj(caps[0].clone()),
+                        LOption::<Expr>::from_obj(caps[1].clone()),
+                        true,
+                        true,
+                    )
+                    .map(lean_obj::Value::into_obj)
+                    .map_err(|e| e.into_obj())
                 },
             );
             lean_calls::lean::elab::term::term_elab_m::with_decl_name::<lean_obj::Obj>(
@@ -1108,12 +1130,19 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
     if !can_clear {
         return tem::elab_term(m, body, expected_type_q, true, true);
     }
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![body.clone().into_obj(), expected_type_q.clone().into_obj()],
         0,
-        move |m, _args| {
-            tem::elab_term(m, body.clone(), expected_type_q.clone(), true, true)
-                .map(Value::into_obj)
-                .map_err(|e| e.into_obj())
+        move |m, caps, _args| {
+            tem::elab_term(
+                m,
+                Syntax::from_obj(caps[0].clone()),
+                LOption::<Expr>::from_obj(caps[1].clone()),
+                true,
+                true,
+            )
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
         },
     );
     let r = lean_calls::lean::elab::builtin_term::with_erased_fvars_at_elab_clear(
@@ -1132,9 +1161,11 @@ pub fn elab_double_quoted_name(
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
     let id = lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(2));
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![id.into_obj()],
         0,
-        move |m, _args| {
+        |m, caps, _args| {
+            let id = Syntax::from_obj(caps[0].clone());
             (|| -> Result<Expr> {
             let n = crate::info_tree::main::realize_global_const_no_overload_with_info(m.inner_mut().inner_mut(), &id, None)?;
             lean_calls::lean::elab::builtin_term::record_extra_mod_use_from_decl_at_elab_double_quoted_name(m, n.clone(), false)?;
@@ -1169,12 +1200,19 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
         let core_ctx = m.inner().inner().ctx().clone();
         let cold = core_ctx.to_cold().clone().with_open_decls(open_decls);
         let core_ctx = core_ctx.with_to_cold(cold);
-        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            vec![e.clone().into_obj(), expected_type_q.clone().into_obj()],
             0,
-            move |m, _args| {
-                tem::elab_term(m, e.clone(), expected_type_q.clone(), true, true)
-                    .map(Value::into_obj)
-                    .map_err(|e| e.into_obj())
+            move |m, caps, _args| {
+                tem::elab_term(
+                    m,
+                    Syntax::from_obj(caps[0].clone()),
+                    LOption::<Expr>::from_obj(caps[1].clone()),
+                    true,
+                    true,
+                )
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
             },
         );
         let r = m.with_inner(
@@ -1268,9 +1306,18 @@ pub fn elab_private_decl(
         m,
         name_of(&["_private"]),
     )?;
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let caps = vec![
+        e.clone().into_obj(),
+        expected_type_q.clone().into_obj(),
+        name.clone().into_obj(),
+    ];
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        caps,
         0,
-        move |m, _args| {
+        |m, caps, _args| {
+            let e = Syntax::from_obj(caps[0].clone());
+            let expected_type_q = LOption::<Expr>::from_obj(caps[1].clone());
+            let name = Name::from_obj(caps[2].clone());
             (|| -> core::result::Result<Expr, Exception> {
                 let v = lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(
                     m,
@@ -1397,16 +1444,19 @@ pub fn elab_infer_instance_as(
         lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
         unreachable!("throwError returns no value")
     };
-    let (ts, et) = (type_stx.clone(), expected_type.clone());
-    let k1 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let k1 = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![
+            type_stx.clone().into_obj(),
+            expected_type.clone().into_obj(),
+        ],
         0,
-        move |m, _args| {
+        |m, caps, _args| {
             (|| -> core::result::Result<Expr, Exception> {
-                let ty = tem::elab_type(m, ts.clone())?;
+                let ty = tem::elab_type(m, Syntax::from_obj(caps[0].clone()))?;
                 lean_calls::lean::meta::basic::is_expr_def_eq(
                     m.inner_mut(),
                     ty.clone(),
-                    et.clone(),
+                    Expr::from_obj(caps[1].clone()),
                 )?;
                 Ok(ty)
             })()
@@ -1419,10 +1469,11 @@ pub fn elab_infer_instance_as(
         k1.into_obj(),
         PostponeBehavior::No,
     )?);
-    let k2 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    let k2 = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![ty.into_obj()],
         0,
-        move |m, _args| {
-            resynth_inst_implicit_args(m, ty.clone())
+        |m, caps, _args| {
+            resynth_inst_implicit_args(m, Expr::from_obj(caps[0].clone()))
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
         },
@@ -1497,11 +1548,21 @@ pub fn elab_set_option(
         m,
         move |_| options,
         move |m| {
-            let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                tem::elab_term(m, body.clone(), expected_type_q.clone(), true, true)
+            let x = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                vec![body.clone().into_obj(), expected_type_q.clone().into_obj()],
+                0,
+                |m, caps, _| {
+                    tem::elab_term(
+                        m,
+                        Syntax::from_obj(caps[0].clone()),
+                        LOption::<Expr>::from_obj(caps[1].clone()),
+                        true,
+                        true,
+                    )
                     .map(Value::into_obj)
                     .map_err(|e| e.into_obj())
-            });
+                },
+            );
             let r = lean_calls::lean::elab::builtin_term::with_save_info_context_at_elab_open(
                 m,
                 x.into_obj(),
