@@ -259,8 +259,8 @@ pub enum ListKind {
 /// `MarkerChoice`.
 #[derive(Clone, Copy)]
 pub struct MarkerChoice {
-    kind: ListKind,
-    alternate: bool,
+    pub(crate) kind: ListKind,
+    pub(crate) alternate: bool,
 }
 
 /// `listKind? stx`.
@@ -805,5 +805,127 @@ pub mod entries {
     /// `leadingSpace`.
     pub fn leading_space(inls: &Obj) -> bool {
         super::leading_space(&arr(inls))
+    }
+}
+
+/// Port entries of the rest of the printer (docstring track): the constant, the list markers and
+/// the `VersoStringM` functions (`ReaderT Nat (StateM String)`: the indentation and the output so
+/// far, the output returned with the unit result).
+pub mod entries3 {
+    use super::*;
+    use lean_types::lean::doc_string::formatter::{
+        ListKind as LListKind, MarkerChoice as LMarkerChoice,
+    };
+
+    /// A `VersoStringM` result: the unit and the output.
+    fn done(p: Printer) -> Obj {
+        lean_types::Prod::<Obj, LString>::new(Obj::boxed(0), LString::new(&p.out)).into_obj()
+    }
+
+    fn indent(i: &Nat) -> usize {
+        i.to_small().unwrap_or(usize::MAX)
+    }
+
+    /// `zwsp`.
+    pub fn zwsp() -> LString {
+        LString::new(ZWSP)
+    }
+
+    fn to_lean(k: ListKind) -> LListKind {
+        match k {
+            ListKind::Ordered => LListKind::Ordered,
+            ListKind::Unordered => LListKind::Unordered,
+        }
+    }
+
+    fn of_lean(k: LListKind) -> ListKind {
+        match k {
+            LListKind::Ordered => ListKind::Ordered,
+            LListKind::Unordered => ListKind::Unordered,
+        }
+    }
+
+    /// `listKind? stx`.
+    pub fn list_kind_q(stx: Syntax) -> lean_types::Option<lean_types::Boxed<LListKind>> {
+        use lean_types::BoxedApi as _;
+        match list_kind(&stx) {
+            Some(k) => lean_types::Option::some(lean_types::Boxed::new(to_lean(k))),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `markerFor prev? stx`.
+    pub fn marker_for(
+        prev_q: &lean_types::Option<LMarkerChoice>,
+        stx: Syntax,
+    ) -> lean_types::Option<LMarkerChoice> {
+        let prev = prev_q.get().map(|c| MarkerChoice {
+            kind: of_lean(c.kind()),
+            alternate: c.alternate(),
+        });
+        match super::marker_for(prev, &stx) {
+            Some(c) => lean_types::Option::some(LMarkerChoice::mk(to_lean(c.kind), c.alternate)),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `selfDelimiting? inls`.
+    pub fn self_delimiting_q(inls: &Obj) -> lean_types::Option<TSyntax> {
+        match self_delimiting(&arr(inls)) {
+            Some(s) => lean_types::Option::some(TSyntax::from_obj(s.into_obj())),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `out s`.
+    pub fn out(s: &LString, _i: &Nat, st: LString) -> Obj {
+        let mut p = Printer {
+            out: st.as_str().to_owned(),
+        };
+        p.out(s.as_str());
+        done(p)
+    }
+
+    /// `startBlock`.
+    pub fn start_block(i: &Nat, st: LString) -> Obj {
+        let mut p = Printer {
+            out: st.as_str().to_owned(),
+        };
+        p.start_block(indent(i));
+        done(p)
+    }
+
+    /// `endBlock`.
+    pub fn end_block(_i: &Nat, st: LString) -> Obj {
+        let mut p = Printer {
+            out: st.as_str().to_owned(),
+        };
+        p.end_block();
+        done(p)
+    }
+
+    /// `linkTargetToString t`.
+    pub fn link_target_to_string(t: &LinkTargetView, _i: &Nat, st: LString) -> Obj {
+        let mut p = Printer {
+            out: st.as_str().to_owned(),
+        };
+        p.link_target(t);
+        done(p)
+    }
+
+    /// `versoSyntaxToString' stx next? atLineStart alternate`.
+    pub fn verso_syntax_to_string_prime(
+        stx: Syntax,
+        next_q: lean_types::Option<Syntax>,
+        at_line_start: bool,
+        alternate: bool,
+        i: &Nat,
+        st: LString,
+    ) -> Obj {
+        let mut p = Printer {
+            out: st.as_str().to_owned(),
+        };
+        p.go(&stx, next_q.get(), at_line_start, alternate, indent(i));
+        done(p)
     }
 }

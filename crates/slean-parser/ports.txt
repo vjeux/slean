@@ -866,3 +866,13 @@ Lean.Parser.evalParserConstUnsafe = safe::extension::eval_parser_const_unsafe_rs
 # pending (docstring batch 7): Lean.Doc.Inline.deferred = safe::doc_extension::rest::inline_deferred
 # pending (docstring batch 7): Lean.Doc.Block.custom = safe::doc_extension::rest::block_custom
 # pending (docstring batch 7): Lean.Doc.Block.deferred = safe::doc_extension::rest::block_deferred
+# Lean.DocString.Formatter, the rest (docstring track, pending until its gate):
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp = safe::doc_printer::entries3::zwsp
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.listKind? = safe::doc_printer::entries3::list_kind_q
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.markerFor = safe::doc_printer::entries3::marker_for
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.selfDelimiting? = safe::doc_printer::entries3::self_delimiting_q
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.out = safe::doc_printer::entries3::out
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.startBlock = safe::doc_printer::entries3::start_block
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endBlock = safe::doc_printer::entries3::end_block
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.linkTargetToString = safe::doc_printer::entries3::link_target_to_string
+# pending (docstring batch 7): _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString' = safe::doc_printer::entries3::verso_syntax_to_string_prime
