@@ -1,0 +1,276 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Instances.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0) on SAFETY.md's safe API: `computeSynthOrder` and `mkInstanceKey` (every instance
+//! declaration runs them), `checkNonClassInstance` and `Instances.eraseCore`. The extension and
+//! the attribute (`addInstanceEntry`, `addInstance`, `checkImpossibleInstance`, default
+//! instances) stay compiled.
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use lean_calls::lean as lc;
+use lean_obj::{LArray, Nat};
+use lean_types::init::meta_types::TransparencyMode;
+use lean_types::lean::expr::BinderInfo;
+use slean_core::m;
+use slean_core::rt::message::MessageData;
+use slean_core::rt::views::*;
+
+slean_core::static_name! {
+    N_SEMI_OUT_PARAM = "semiOutParam";
+    C_SYNTH_ORDER = "Meta.synthOrder";
+}
+
+fn nat_usize(n: &Nat) -> usize {
+    n.to_u64().unwrap_or(u64::MAX) as usize
+}
+
+/// `mkInstanceKey e`.
+pub fn mk_instance_key(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> MetaResult<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
+    let ty = m.infer_type(e.clone())?;
+    m.with_new_mctx_depth(false, |m| {
+        let r =
+            lc::meta::basic::forall_meta_telescope_reducing(m, ty, lean_types::Option::none(), 0)?;
+        let body = r.snd().snd().clone();
+        crate::discr_tree::main::mk_path(m, body, false)
+    })
+}
+
+/// `computeSynthOrder.getSemiOutParamPositionsOf classTy`.
+fn semi_out_param_positions(m: &mut MetaM<'_>, class_ty: &Expr) -> MetaResult<Vec<usize>> {
+    let ExprView::Const {
+        decl_name: class_name,
+        ..
+    } = class_ty.get_app_fn().view()
+    else {
+        return Ok(Vec::new());
+    };
+    let class_name = class_name.clone();
+    let fty = m.infer_type(class_ty.get_app_fn().clone())?;
+    m.forall_telescope_reducing(fty, false, false, |m, args, _| {
+        let mut pos: Vec<usize> =
+            match lc::class::get_out_param_positions_q(m.env(), &class_name).get() {
+                Some(a) => a.iter().map(nat_usize).collect(),
+                None => Vec::new(),
+            };
+        for (i, arg) in args.iter().enumerate() {
+            let t = m.infer_type(arg.clone())?;
+            if lc::expr::is_app_of(&t, N_SEMI_OUT_PARAM.get()) {
+                pos.push(i);
+            }
+        }
+        Ok(pos)
+    })
+}
+
+/// `computeSynthOrder.assignMVarsIn e`.
+fn assign_mvars_in(
+    m: &mut MetaM<'_>,
+    arg_mvars: &[Expr],
+    arg_vars: &[Expr],
+    e: &Expr,
+) -> MetaResult<()> {
+    let ids = lc::meta::collect_m_vars::get_m_vars(m, e.clone())?;
+    for id in ids.iter() {
+        if let Some(i) = arg_mvars.iter().position(|x| x.mvar_id() == id) {
+            crate::imports::mvar_id_assign(m, id.clone(), arg_vars[i].clone())?;
+        }
+        let t = m.infer_type(Expr::mvar(id.clone()))?;
+        assign_mvars_in(m, arg_mvars, arg_vars, &t)?;
+    }
+    Ok(())
+}
+
+/// `("" : MessageData).joinSep msgs`.
+fn join_empty(msgs: Vec<MessageData>) -> MessageData {
+    msgs.into_iter()
+        .fold(None, |acc: Option<MessageData>, x| match acc {
+            None => Some(x),
+            Some(a) => Some(m!(a, "", x)),
+        })
+        .unwrap_or_else(|| m!(""))
+}
+
+/// `computeSynthOrder inst projInfo?`.
+pub fn compute_synth_order(
+    m: &mut MetaM<'_>,
+    inst: &Expr,
+    proj_info: Option<&lean_types::lean::proj_fns::ProjectionFunctionInfo>,
+) -> MetaResult<Vec<usize>> {
+    use lean_types::lean::data::options::OptionApi as _;
+    m.with_transparency(TransparencyMode::Reducible, |m| {
+        let inst_ty = m.infer_type(inst.clone())?;
+        let r = lc::meta::basic::forall_meta_telescope_reducing(
+            m,
+            inst_ty.clone(),
+            lean_types::Option::none(),
+            0,
+        )?;
+        let arg_mvars: Vec<Expr> = r.fst().iter().cloned().collect();
+        let arg_bis: Vec<BinderInfo> = r.snd().fst().iter().map(|b| b.get()).collect();
+        let ty = r.snd().snd().clone();
+        let ty = m.whnf(ty)?;
+        let inst_ty2 = inst_ty.clone();
+        m.forall_telescope_reducing(inst_ty2, false, false, |m, arg_vars, _| {
+            let arg_vars: Vec<Expr> = arg_vars.to_vec();
+            let ty_out_params = semi_out_param_positions(m, &ty)?;
+            let ty_args = ty.get_app_args();
+            for (i, a) in ty_args.iter().enumerate() {
+                if !ty_out_params.contains(&i) {
+                    assign_mvars_in(m, &arg_mvars, &arg_vars, a)?;
+                }
+            }
+            let check = {
+                let opt = lc::meta::instances::CHECK_SYNTH_ORDER.get();
+                let opts = m.options().clone();
+                slean_core::rt::imports::options_get_bool(&opts, opt.name(), opt.def_value().get())
+            };
+            let mut synthed: Vec<usize> = Vec::new();
+            let mut to_synth: Vec<usize> = (0..arg_mvars.len())
+                .filter(|&i| arg_bis[i] == BinderInfo::InstImplicit)
+                .collect();
+            while !to_synth.is_empty() {
+                let mut next = None;
+                for &i in &to_synth {
+                    let t = m.infer_type(arg_mvars[i].clone())?;
+                    let arg_ty = m.instantiate_mvars(t);
+                    if let Some(p) = proj_info {
+                        use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+                        if nat_usize(p.num_params()) == i {
+                            assign_mvars_in(m, &arg_mvars, &arg_vars, &arg_ty)?;
+                            next = Some(i);
+                            break;
+                        }
+                    }
+                    let ok =
+                        m.forall_telescope_reducing(arg_ty, false, false, |m, _, arg_ty| {
+                            let arg_ty = m.whnf(arg_ty)?;
+                            let out = semi_out_param_positions(m, &arg_ty)?;
+                            for (j, a) in arg_ty.get_app_args().iter().enumerate() {
+                                use lean_types::expr_data::ExprDataApi as _;
+                                if !out.contains(&j) && a.has_expr_mvar() {
+                                    return Ok(false);
+                                }
+                            }
+                            Ok(true)
+                        })?;
+                    if ok {
+                        next = Some(i);
+                        break;
+                    }
+                }
+                let next = match next {
+                    Some(n) => n,
+                    None => {
+                        if check {
+                            let mut lines = Vec::new();
+                            for &i in &to_synth {
+                                let t = m.infer_type(arg_mvars[i].clone())?;
+                                let t = m.instantiate_mvars(t);
+                                lines.push(slean_core::rt::message::indent_expr(
+                                    &lc::expr::set_pp_explicit(t, true),
+                                ));
+                            }
+                            let msg = m!(
+                                "cannot find synthesization order for instance ",
+                                inst.clone(),
+                                " with type",
+                                slean_core::rt::message::indent_expr(&inst_ty),
+                                "\nall remaining arguments have metavariables:",
+                                join_empty(lines)
+                            );
+                            return crate::imports::throw_error_meta(m, msg);
+                        }
+                        to_synth[0]
+                    }
+                };
+                synthed.push(next);
+                to_synth.retain(|&x| x != next);
+                let t = m.infer_type(arg_mvars[next].clone())?;
+                assign_mvars_in(m, &arg_mvars, &arg_vars, &t)?;
+                let mv = arg_mvars[next].clone();
+                assign_mvars_in(m, &arg_mvars, &arg_vars, &mv)?;
+            }
+            if check {
+                let ty2 = m.instantiate_mvars(ty.clone());
+                use lean_types::expr_data::ExprDataApi as _;
+                if ty2.has_expr_mvar() {
+                    let msg = m!(
+                        "instance does not provide concrete values for (semi-)out-params",
+                        slean_core::rt::message::indent_expr(&lc::expr::set_pp_explicit(ty2, true))
+                    );
+                    return crate::imports::throw_error_meta(m, msg);
+                }
+            }
+            if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_SYNTH_ORDER.get()) {
+                let mut lines = Vec::new();
+                for &i in &synthed {
+                    let t = m.infer_type(arg_vars[i].clone())?;
+                    lines.push(slean_core::rt::message::indent_expr(&t));
+                }
+                let order = slean_core::rt::message::of_list(List::from_vec(
+                    synthed.iter().map(|i| m!(i.to_string())).collect(),
+                ));
+                let msg = m!(
+                    "synthesizing the arguments of ",
+                    inst.clone(),
+                    " in the order ",
+                    order,
+                    ":",
+                    join_empty(lines)
+                );
+                slean_core::rt::trace::add_trace(m, C_SYNTH_ORDER.get(), msg)?;
+            }
+            Ok(synthed)
+        })
+    })
+}
+
+/// `checkNonClassInstance c`.
+pub fn check_non_class_instance(m: &mut MetaM<'_>, c: &Expr) -> MetaResult<()> {
+    let ty = m.infer_type(c.clone())?;
+    m.forall_telescope_reducing(ty, false, false, |m, _, target| {
+        if m.is_class(target.clone())?.is_none() {
+            let msg = m!(
+                "The declaration `",
+                c.clone(),
+                "` should not be an instance as its return type `",
+                target.clone(),
+                "` is not a type class."
+            );
+            return crate::imports::throw_error_meta(m, msg);
+        }
+        Ok(())
+    })
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    /// `Lean.Meta.computeSynthOrder` (private).
+    pub fn compute_synth_order(
+        m: &mut MetaM<'_>,
+        inst: Expr,
+        proj_info: lean_types::Option<lean_types::lean::proj_fns::ProjectionFunctionInfo>,
+    ) -> MetaResult<LArray<Nat>> {
+        let r = super::compute_synth_order(m, &inst, proj_info.get())?;
+        Ok(LArray::from_vec(r.into_iter().map(Nat::small).collect()))
+    }
+
+    /// `Lean.Meta.mkInstanceKey` (private).
+    pub fn mk_instance_key(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<LArray<lean_types::lean::meta::discr_tree::types::Key>> {
+        super::mk_instance_key(m, &e)
+    }
+
+    /// `Lean.Meta.checkNonClassInstance`.
+    pub fn check_non_class_instance(m: &mut MetaM<'_>, c: Expr) -> MetaResult<()> {
+        super::check_non_class_instance(m, &c)
+    }
+}

@@ -30,6 +30,7 @@ Lean.Environment
 Lean.Data.PersistentArray
 # The kernel track's grind and Sym ports (slean-grind, slean-sym):
 Init.Data.Int.Linear
+Init.Data.Nat.Internal.Linear
 Init.Grind.Ring.CommSolver
 Init.Grind.AC
 Init.Data.Rat.Basic
@@ -512,3 +513,11 @@ Lean.Elab.Extra
 Lean.Elab.BuiltinNotation
 Lean.Elab.Match
 Lean.Elab.StructInst
+# Elaborator core: Simp.Arith (Nat/Int linear normalization):
+Lean.Meta.KExprMap
+Lean.Data.RArray
+Lean.Util.SortExprs
+Lean.Meta.Diagnostics
+Lean.Linter.Basic
+Lean.ExtraModUses
+Lean.Meta.Coe

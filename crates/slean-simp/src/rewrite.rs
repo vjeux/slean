@@ -813,53 +813,50 @@ pub fn simp_using_decide(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     )
 }
 
-fn visit_pair(p: &lean_types::Prod<Expr, Expr>) -> Step {
-    Step::visit(mk_result(p.fst().clone(), Some(p.snd().clone()), true))
-}
-
 /// `simpArith e`.
 pub fn simp_arith(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
+    use crate::arith::{int, nat, util};
     use lc::meta::tactic::simp::arith as ar;
     if !m.simp_ctx().config().arith() {
         return Ok(step_continue());
     }
-    if ar::util::is_linear_cnstr(e.clone()) {
-        if let Some(p) = ar::nat::simp::simp_cnstr_q(m.meta_m(), e.clone())?.get() {
-            return Ok(visit_pair(p));
+    let pair = |(r, h): (Expr, Expr)| Step::visit(mk_result(r, Some(h), true));
+    if util::is_linear_cnstr(e) {
+        if let Some(p) = nat::simp_cnstr_q(m.meta_m(), e)? {
+            return Ok(pair(p));
         }
-        if let Some(p) = ar::int::simp::simp_rel_q(m.meta_m(), e.clone())?.get() {
-            return Ok(visit_pair(p));
+        if let Some(p) = int::simp_rel_q(m.meta_m(), e)? {
+            return Ok(pair(p));
         }
-        if let Some(p) = ar::int::simp::simp_eq_q(m.meta_m(), e.clone())?.get() {
-            return Ok(visit_pair(p));
+        if let Some(p) = int::simp_eq_q(m.meta_m(), e)? {
+            return Ok(pair(p));
         }
         return Ok(step_continue());
     }
-    if let Some(alpha) = ar::util::is_linear_term_q(e.clone()).get() {
+    if let Some(alpha) = util::is_linear_term_q(e) {
         if ar::parent_is_target(m.simp_ctx().parent_q().clone()) {
             return Ok(Step::r#continue(lean_types::Option::from_option(Some(
                 mk_result(e.clone(), None, false),
             ))));
         }
-        // `match_expr α with | Nat => … | Int => … | _ => .continue` (a `do` element:
-        // `instantiateMVarsIfMVarApp α` first).
-        let alpha = slean_meta::offset::instantiate_mvars_if_mvar_app(m.meta_m(), alpha);
-        let alpha = lc::expr::cleanup_annotations(alpha);
-        if alpha.const_name() == Some(N_NAT.get()) && alpha.is_const() {
-            if let Some(p) = ar::nat::simp::simp_expr_q(m.meta_m(), e.clone())?.get() {
-                return Ok(visit_pair(p));
+        // `match_expr α with | Nat => … | Int => … | _ => .continue` (a `do` element).
+        if slean_meta::expr_match::safe::app_args_m(m.meta_m(), &alpha, N_NAT.get(), 0).is_some() {
+            if let Some(p) = nat::simp_expr_q(m.meta_m(), e)? {
+                return Ok(pair(p));
             }
-        } else if alpha.const_name() == Some(N_INT.get()) && alpha.is_const() {
-            if let Some(p) = ar::int::simp::simp_expr_q(m.meta_m(), e.clone())?.get() {
-                return Ok(visit_pair(p));
+        } else if slean_meta::expr_match::safe::app_args_m(m.meta_m(), &alpha, N_INT.get(), 0)
+            .is_some()
+        {
+            if let Some(p) = int::simp_expr_q(m.meta_m(), e)? {
+                return Ok(pair(p));
             }
         } else {
             return Ok(step_continue());
         }
     }
-    if ar::util::is_dvd_cnstr(e.clone()) {
-        if let Some(p) = ar::int::simp::simp_dvd_q(m.meta_m(), e.clone())?.get() {
-            return Ok(visit_pair(p));
+    if util::is_dvd_cnstr(e) {
+        if let Some(p) = int::simp_dvd_q(m.meta_m(), e)? {
+            return Ok(pair(p));
         }
     }
     Ok(step_continue())
