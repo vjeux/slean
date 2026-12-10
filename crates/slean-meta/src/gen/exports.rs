@@ -6083,6 +6083,7 @@ lean_obj::export! {
     }
     port "Lean.Meta.DiscrTree.empty" = crate::discr_tree::basic::exports::empty {
         fn l_Lean_Meta_DiscrTree_empty(x0: _ O) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>;
+        red_arg l_Lean_Meta_DiscrTree_empty___redArg(void) boxed l_Lean_Meta_DiscrTree_empty___redArg___boxed;
     }
     port "Lean.Meta.DiscrTree.insertKeyValue" = crate::discr_tree::basic::exports::insert_key_value {
         fn l_Lean_Meta_DiscrTree_insertKeyValue(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x4: lean_obj::Obj) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>;
