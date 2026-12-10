@@ -3829,7 +3829,7 @@ fn exposed_level_mvars_cache() -> std::rc::Rc<std::cell::RefCell<ExposedLevelMVa
 }
 
 /// The `Term.Context` built by `{}`: every field at its default.
-fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
+pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi};
     let never = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
     // `{}` for a `NameMap`: the empty tree (`Std.DTreeMap.Internal.Impl.leaf`, a boxed scalar).

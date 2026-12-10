@@ -1234,3 +1234,39 @@ pub fn wrap_async(
         .with_ngen(child);
     Ok(wrap_async_paps::act(st.into_obj(), act, ctx.into_obj()).into_obj())
 }
+
+/// `mkTermContext ctx s` (private in Lean): the term elaborator's context for a command: the macro
+/// stack, the scope's `variable`s as section variables (their binder names to their unique
+/// names) and the scope's `noncomputable`/`meta` flags, every other field at its default.
+pub fn mk_term_context(
+    m: &mut CommandM<'_>,
+    ctx: &lean_types::lean::elab::command::Context,
+    s: &lean_types::lean::elab::command::State,
+) -> CommandResult<lean_types::lean::elab::term::term_elab_m::Context> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let scope = s
+        .scopes()
+        .iter()
+        .next()
+        .cloned()
+        .expect("the scope stack is never empty");
+    let mut ids: Vec<Name> = Vec::new();
+    for d in scope.var_decls().iter() {
+        ids.extend(
+            get_bracketed_binder_ids(m, Syntax::from_obj(d.clone().into_obj()))?
+                .iter()
+                .cloned(),
+        );
+    }
+    let mut section_vars =
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::empty();
+    for (id, uid) in ids.into_iter().zip(scope.var_u_ids().iter()) {
+        section_vars = section_vars.insert(lean_containers::name::quick_cmp, id, uid.clone());
+    }
+    Ok(crate::term::term_elab_m::default_term_context()
+        .with_macro_stack(ctx.macro_stack().clone())
+        .with_section_vars(section_vars.into_obj())
+        .with_is_noncomputable_section(scope.is_noncomputable())
+        .with_is_meta_section(scope.is_meta()))
+}
