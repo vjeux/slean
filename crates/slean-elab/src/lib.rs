@@ -79,6 +79,7 @@ pub mod macro_rules;
 pub mod mixfix;
 pub mod notation;
 pub mod quot;
+pub mod struct_inst_hint;
 pub mod quotation {
     pub mod util;
 }

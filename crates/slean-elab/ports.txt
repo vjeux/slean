@@ -1367,3 +1367,5 @@ Lean.Elab.Command.elabElabRules._lam_0 = elab_rules::entries::lam_0
 Lean.Elab.Command.elabElabRules = elab_rules::entries::elab_elab_rules
 Lean.Elab.Command.elabElab = elab_rules::elab_entries::elab_elab
 Lean.Elab.ErrorExplanation.expandNamedErrorMacro = error_explanation::entries::expand_named_error_macro
+# pending (batch off until the landing gate): _private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.findLineEnd = struct_inst_hint::entries::find_line_end
+# pending (batch off until the landing gate): _private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.mkFieldsHintView? = struct_inst_hint::entries::mk_fields_hint_view_q
