@@ -284,3 +284,133 @@ pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
 /// `Core.State.messages`' and `MessageLog.loggedKinds`' field indices.
 const MESSAGES: usize = 7;
 const LOGGED_KINDS: usize = 2;
+
+// ----- Heartbeats, recorded dependencies, compilation and `ImportM` -----
+
+/// `Core.State.recordedDeps`'s field index.
+const RECORDED_DEPS: usize = 6;
+
+/// `Core.modifyRecordedDeps f`.
+fn modify_recorded_deps(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
+) {
+    m.state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let d = lean_types::lean::core_m::RecordedDeps::from_obj(sm.take(RECORDED_DEPS));
+            sm.set(RECORDED_DEPS, f(d).into_obj());
+        }
+        State::from_obj(o)
+    });
+}
+
+/// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
+pub fn check_max_heartbeats_core(
+    m: &mut CoreM<'_>,
+    module_name: lean_obj::LString,
+    option_name: Name,
+    max: &Nat,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::ColdApi;
+    if max.is_zero() {
+        return Ok(unit());
+    }
+    let num = lean_calls::init::system::io::get_num_heartbeats();
+    let init = m.ctx().to_cold().init_heartbeats().clone();
+    if Nat::sub(&num, &init) > *max {
+        let mn = Name::str(Name::anonymous(), module_name);
+        return lean_calls::lean::core_m::throw_max_heartbeat(m, mn, option_name, max);
+    }
+    Ok(unit())
+}
+
+/// `recordOptionAccess name value` (private): inside a recording computation, the first lookup of
+/// `name` that agrees with the recording's base options.
+pub fn record_option_access(
+    m: &mut CoreM<'_>,
+    name: Name,
+    value: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::RecordedDepsApi;
+    if !m.ctx().is_recording_deps() {
+        return Ok(unit());
+    }
+    let (seen, same) = m.with_state(|s| {
+        let d = s.recorded_deps();
+        let seen = d
+            .options()
+            .iter()
+            .any(|n| lean_calls::init::prelude::name_beq(n, &name));
+        let base = slean_data::data::options::find_q(d.base(), &name);
+        let same = match (base.get(), value.get()) {
+            (None, None) => true,
+            (Some(a), Some(b)) => lean_calls::lean::data::kv_map::beq(a, b),
+            _ => false,
+        };
+        (seen, same)
+    });
+    if !seen && same {
+        modify_recorded_deps(m, |d| {
+            let opts = d.options().clone().push(name);
+            d.with_options(opts)
+        });
+    }
+    Ok(unit())
+}
+
+/// `recordExtGenAccess ext`: inside a recording computation, the generation of the
+/// generation-tracked extension `ext` the first time it is read (an untracked one panics through
+/// the original).
+pub fn record_ext_gen_access(
+    m: &mut CoreM<'_>,
+    ext: lean_types::lean::environment::EnvExtension<Obj>,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::RecordedDepsApi;
+    use lean_types::lean::environment::EnvExtensionApi;
+    if !m.ctx().is_recording_deps() {
+        return Ok(unit());
+    }
+    let Some(i) = ext.gen_idx_q().get().cloned() else {
+        return crate::exports::lean_corem::originals::record_ext_gen_access(m, ext);
+    };
+    let known = m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
+    if !known {
+        let env = m.with_state(|s| s.env().clone());
+        let generation = crate::environment::env_ext_get_gen_at(&env, &i);
+        modify_recorded_deps(m, |d| {
+            let gens = d.ext_gens().clone().push(Prod::new(i, generation));
+            d.with_ext_gens(gens)
+        });
+    }
+    Ok(unit())
+}
+
+/// `Compiler.getDeclNamesForCodeGen decl` (Lean/Compiler/Old.lean): the names a definition,
+/// opaque, axiom or mutual block compiles.
+fn decl_names_for_code_gen(decl: &lean_types::lean::declaration::Declaration) -> Vec<Name> {
+    use lean_types::lean::declaration::{
+        AxiomValApi, DeclarationView, DefinitionValApi, OpaqueValApi,
+    };
+    match decl.view() {
+        DeclarationView::DefnDecl { val } => vec![val.to_constant_val().name().clone()],
+        DeclarationView::OpaqueDecl { val } => vec![val.to_constant_val().name().clone()],
+        DeclarationView::AxiomDecl { val } => vec![val.to_constant_val().name().clone()],
+        DeclarationView::MutualDefnDecl { defns } => defns
+            .iter()
+            .map(|d| d.to_constant_val().name().clone())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `compileDecl decl logErrors`: `compileDecls` of the declaration's names for code generation.
+pub fn compile_decl(
+    m: &mut CoreM<'_>,
+    decl: lean_types::lean::declaration::Declaration,
+    log_errors: bool,
+) -> CoreResult<Obj> {
+    let names = decl_names_for_code_gen(&decl);
+    lean_calls::lean::core_m::compile_decls(m, LArray::from_vec(names), log_errors)
+}

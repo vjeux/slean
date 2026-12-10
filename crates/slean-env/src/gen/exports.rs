@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2ced1859131be004
+//! ports.txt fingerprint: 6cb3a6b00efdef28
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -322,10 +322,6 @@ lean_obj::export! {
         l_Lean_Core_checkInterrupted(O, O) -> O; // Lean.Core.checkInterrupted def (@& Object, @& TObject, Void) : Object
         l_Lean_Core_checkInterrupted___boxed(O, O, O) -> O; // Lean.Core.checkInterrupted (boxed)
         l_Lean_Core_checkMaxHeartbeats(O, O, O) -> O; // Lean.Core.checkMaxHeartbeats def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_checkMaxHeartbeatsCore(O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore def (Object, TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_checkMaxHeartbeatsCore___boxed(O, O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore (boxed)
-        l_Lean_Core_checkMaxHeartbeatsCore___redArg(O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore._redArg def (Object, TObject, @& TObject, @& Object, Void) : Object
-        l_Lean_Core_checkMaxHeartbeatsCore___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore._redArg (boxed)
         l_Lean_Core_checkMaxHeartbeats___boxed(O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeats (boxed)
         l_Lean_Core_checkMaxHeartbeats___redArg(O, O) -> O; // Lean.Core.checkMaxHeartbeats._redArg def (Object, @& Object, Void) : Object
         l_Lean_Core_checkMaxHeartbeats___redArg___boxed(O, O, O) -> O; // Lean.Core.checkMaxHeartbeats._redArg (boxed)
@@ -468,8 +464,6 @@ lean_obj::export! {
         l_Lean_catchInternalIds(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds def (Erased, Erased, @& Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_catchInternalIds___boxed(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds (boxed)
         l_Lean_catchInternalIds___redArg(O, O, O, O) -> O; // Lean.catchInternalIds._redArg def (Object, TObject, TObject, TObject) : TObject
-        l_Lean_compileDecl(O, u8, O, O) -> O; // Lean.compileDecl def (TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_compileDecl___boxed(O, O, O, O, O) -> O; // Lean.compileDecl (boxed)
         l_Lean_compileDecls(O, u8, O, O) -> O; // Lean.compileDecls def (Object, UInt8, @& Object, @& TObject, Void) : Object
         l_Lean_compileDecls___boxed(O, O, O, O, O) -> O; // Lean.compileDecls (boxed)
         l_Lean_enableRealizationsForConst(O, O, O) -> O; // Lean.enableRealizationsForConst def (TObject, @& Object, @& TObject, Void) : Object
@@ -502,10 +496,6 @@ lean_obj::export! {
         l_Lean_mapCoreM___redArg(O, O, O, O) -> O; // Lean.mapCoreM._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_mkAuxDeclName(O, O, O, O, O) -> O; // Lean.mkAuxDeclName def (Erased, Object, Object, Object, TObject) : TObject
         l_Lean_mkAuxDeclName___redArg(O, O, O, O) -> O; // Lean.mkAuxDeclName._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_recordExtGenAccess(O, O, O, O) -> O; // Lean.recordExtGenAccess def (Erased, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_recordExtGenAccess___boxed(O, O, O, O, O) -> O; // Lean.recordExtGenAccess (boxed)
-        l_Lean_recordExtGenAccess___redArg(O, O, O) -> O; // Lean.recordExtGenAccess._redArg def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_recordExtGenAccess___redArg___boxed(O, O, O, O) -> O; // Lean.recordExtGenAccess._redArg (boxed)
         l_Lean_traceBlock(O, O, O, O, O) -> O; // Lean.traceBlock def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_traceBlock___boxed(O, O, O, O, O, O) -> O; // Lean.traceBlock (boxed)
         l_Lean_traceBlock___redArg(O, O, O, O) -> O; // Lean.traceBlock._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
@@ -522,8 +512,6 @@ lean_obj::export! {
         l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___boxed(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp (boxed)
         l___private_Lean_CoreM_0__Lean_mapErrorImp(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
         l___private_Lean_CoreM_0__Lean_mapErrorImp___boxed(O, O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp (boxed)
-        l___private_Lean_CoreM_0__Lean_recordOptionAccess(O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.recordOptionAccess def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l___private_Lean_CoreM_0__Lean_recordOptionAccess___boxed(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.recordOptionAccess (boxed)
     ];
     aliases [l_Lean_Core_instMonadDeclNameGeneratorCoreM, l_Lean_Core_instMonadEnvCoreM, l_Lean_Core_instMonadInfoTreeCoreM, l_Lean_Core_instMonadLiftIOCoreM, l_Lean_Core_instMonadLogCoreM, l_Lean_Core_instMonadNameGeneratorCoreM, l_Lean_Core_instMonadOptionsCoreM, l_Lean_Core_instMonadQuotationCoreM, l_Lean_Core_instMonadRecDepthCoreM, l_Lean_Core_instMonadRefCoreM, l_Lean_Core_instMonadResolveNameCoreM, l_Lean_Core_instMonadTraceCoreM, l_Lean_Core_instMonadWithOptionsCoreM, l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags, l_Lean_instInhabitedDeclNameGenerator, l_Lean_instInhabitedDeclNameGenerator_default, l_Lean_instMonadExceptOfExceptionCoreM, l_Lean_instMonadRuntimeExceptionCoreM];
     globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_instAddMessageContextCoreM, l_Lean_Core_instInhabitedCache, l_Lean_Core_instInhabitedCache_default, l_Lean_Core_instMonadCoreM, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_instInhabitedRecordedDeps, l_Lean_instInhabitedRecordedDeps_default, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats, l_Lean_useDiagnosticMsg, l_Lean_Core_Context_optionFlags__eq___autoParam, l_Lean_Core_mkSnapshot_x3f___auto__1, l_Lean_Core_wrapAsyncAsSnapshot___auto__1];
@@ -568,6 +556,24 @@ lean_obj::export! {
     port "Lean.mkArrowN" = crate::core_m_ops::mk_arrow_n {
         fn l_Lean_mkArrowN(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
         boxed l_Lean_mkArrowN___boxed;
+    }
+    port "Lean.Core.checkMaxHeartbeatsCore" = crate::core_m_ops::check_max_heartbeats_core {
+        fn l_Lean_Core_checkMaxHeartbeatsCore(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: &lean_obj::Nat, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_checkMaxHeartbeatsCore___boxed;
+        red_arg l_Lean_Core_checkMaxHeartbeatsCore___redArg(x0, x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_checkMaxHeartbeatsCore___redArg___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.recordOptionAccess" = crate::core_m_ops::record_option_access {
+        fn l___private_Lean_CoreM_0__Lean_recordOptionAccess(x0: lean_types::init::prelude::Name, x1: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_CoreM_0__Lean_recordOptionAccess___boxed;
+    }
+    port "Lean.recordExtGenAccess" = crate::core_m_ops::record_ext_gen_access {
+        fn l_Lean_recordExtGenAccess(x0: _ O, x1: lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_recordExtGenAccess___boxed;
+        red_arg l_Lean_recordExtGenAccess___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_recordExtGenAccess___redArg___boxed;
+    }
+    port "Lean.compileDecl" = crate::core_m_ops::compile_decl {
+        fn l_Lean_compileDecl(x0: lean_types::lean::declaration::Declaration, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_compileDecl___boxed;
     }
 }
 
