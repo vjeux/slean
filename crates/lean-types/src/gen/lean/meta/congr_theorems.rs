@@ -3,19 +3,29 @@
 
 /// `Lean.Meta.CongrArgKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.Meta.CongrArgKind", rust = crate::lean::meta::congr_theorems::CongrArgKind, enumeration)]
 pub enum CongrArgKind {
     /// `Lean.Meta.CongrArgKind.fixed`
+    #[lean(ctor = "fixed", full = "Lean.Meta.CongrArgKind.fixed")]
     Fixed = 0,
     /// `Lean.Meta.CongrArgKind.fixedNoParam`
+    #[lean(ctor = "fixedNoParam", full = "Lean.Meta.CongrArgKind.fixedNoParam")]
     FixedNoParam = 1,
     /// `Lean.Meta.CongrArgKind.eq`
+    #[lean(ctor = "eq", full = "Lean.Meta.CongrArgKind.eq")]
     Eq = 2,
     /// `Lean.Meta.CongrArgKind.cast`
+    #[lean(ctor = "cast", full = "Lean.Meta.CongrArgKind.cast")]
     Cast = 3,
     /// `Lean.Meta.CongrArgKind.heq`
+    #[lean(ctor = "heq", full = "Lean.Meta.CongrArgKind.heq")]
     Heq = 4,
     /// `Lean.Meta.CongrArgKind.subsingletonInst`
+    #[lean(
+        ctor = "subsingletonInst",
+        full = "Lean.Meta.CongrArgKind.subsingletonInst"
+    )]
     SubsingletonInst = 5,
 }
 

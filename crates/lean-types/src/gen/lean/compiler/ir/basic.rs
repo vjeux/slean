@@ -2158,13 +2158,59 @@ pub mod kinds {
     pub struct AlphaEqv<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Alt;
     pub struct Arg;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.IR.CtorInfo", rust = crate::lean::compiler::ir::basic::CtorInfo, structure)]
+    #[lean(raw = name)]
+    #[lean(raw = cidx)]
+    #[lean(raw = size)]
+    #[lean(raw = usize)]
+    #[lean(raw = ssize)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "cidx", get = cidx)]
+    #[lean(reprfield = "size", get = size)]
+    #[lean(reprfield = "usize", get = usize)]
+    #[lean(reprfield = "ssize", get = ssize)]
     pub struct CtorInfo;
     pub struct Decl;
     pub struct DeclInfo;
     pub struct Expr;
     pub struct FnBody;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.IR.IRType", rust = crate::lean::compiler::ir::basic::IRType, inductive)]
+    #[lean(ctor = "float", variant = Float, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::float(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.float", variant = Float, args())]
+    #[lean(ctor = "uint8", variant = Uint8, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::uint8(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.uint8", variant = Uint8, args())]
+    #[lean(ctor = "uint16", variant = Uint16, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::uint16(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.uint16", variant = Uint16, args())]
+    #[lean(ctor = "uint32", variant = Uint32, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::uint32(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.uint32", variant = Uint32, args())]
+    #[lean(ctor = "uint64", variant = Uint64, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::uint64(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.uint64", variant = Uint64, args())]
+    #[lean(ctor = "usize", variant = Usize, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::usize(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.usize", variant = Usize, args())]
+    #[lean(ctor = "erased", variant = Erased, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::erased(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.erased", variant = Erased, args())]
+    #[lean(ctor = "object", variant = Object, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::object(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.object", variant = Object, args())]
+    #[lean(ctor = "tobject", variant = Tobject, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::tobject(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.tobject", variant = Tobject, args())]
+    #[lean(ctor = "float32", variant = Float32, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::float32(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.float32", variant = Float32, args())]
+    #[lean(ctor = "struct", variant = Struct, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::r#struct(lean_type_name, types), fields(lean_type_name: crate::Option<crate::init::prelude::Name> = "leanTypeName", types: lean_obj::LArray<crate::lean::compiler::ir::basic::IRType> = "types"))]
+    #[lean(reprctor = "Lean.IR.IRType.struct", variant = Struct, args(lean_type_name, types))]
+    #[lean(ctor = "union", variant = Union, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::union(lean_type_name, types), fields(lean_type_name: crate::init::prelude::Name = "leanTypeName", types: lean_obj::LArray<crate::lean::compiler::ir::basic::IRType> = "types"))]
+    #[lean(reprctor = "Lean.IR.IRType.union", variant = Union, args(lean_type_name, types))]
+    #[lean(ctor = "tagged", variant = Tagged, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::tagged(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.tagged", variant = Tagged, args())]
+    #[lean(ctor = "void", variant = Void, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::void(), fields())]
+    #[lean(reprctor = "Lean.IR.IRType.void", variant = Void, args())]
     pub struct IRType;
     pub struct JoinPointId;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.IR.LitVal", rust = crate::lean::compiler::ir::basic::LitVal, inductive)]
+    #[lean(ctor = "num", variant = Num, mk = <crate::lean::compiler::ir::basic::LitVal as crate::lean::compiler::ir::basic::LitValApi>::num(v), fields(v: lean_obj::Nat = "v"))]
+    #[lean(ctor = "str", variant = Str, mk = <crate::lean::compiler::ir::basic::LitVal as crate::lean::compiler::ir::basic::LitValApi>::str(v), fields(v: lean_obj::LString = "v"))]
     pub struct LitVal;
     pub struct LocalContext;
     pub struct LocalContextEntry;

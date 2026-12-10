@@ -32,13 +32,17 @@ impl<T0: lean_obj::Value> BroadcastApi<T0> for Broadcast<T0> {
 
 /// `Std.Broadcast.Error` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
+#[lean(name = "Std.Broadcast.Error", rust = crate::lean_std::sync::broadcast::Error, enumeration)]
 pub enum Error {
     /// `Std.Broadcast.Error.closed`
+    #[lean(ctor = "closed", full = "Std.Broadcast.Error.closed")]
     Closed = 0,
     /// `Std.Broadcast.Error.alreadyClosed`
+    #[lean(ctor = "alreadyClosed", full = "Std.Broadcast.Error.alreadyClosed")]
     AlreadyClosed = 1,
     /// `Std.Broadcast.Error.notSubscribed`
+    #[lean(ctor = "notSubscribed", full = "Std.Broadcast.Error.notSubscribed")]
     NotSubscribed = 2,
 }
 

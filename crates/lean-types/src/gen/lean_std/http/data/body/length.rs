@@ -66,5 +66,11 @@ impl LengthApi for Length {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Std.Http.Body.Length", rust = crate::lean_std::http::data::body::length::Length, inductive)]
+    #[lean(ctor = "chunked", variant = Chunked, mk = <crate::lean_std::http::data::body::length::Length as crate::lean_std::http::data::body::length::LengthApi>::chunked(), fields())]
+    #[lean(reprctor = "Std.Http.Body.Length.chunked", variant = Chunked, args())]
+    #[lean(ctor = "fixed", variant = Fixed, mk = <crate::lean_std::http::data::body::length::Length as crate::lean_std::http::data::body::length::LengthApi>::fixed(n), fields(n: lean_obj::Nat = "n"))]
+    #[lean(reprctor = "Std.Http.Body.Length.fixed", variant = Fixed, args(n))]
     pub struct Length;
 }

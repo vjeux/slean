@@ -3,11 +3,14 @@
 
 /// `Float.Model.UnpackedFloat.Sign` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Float.Model.UnpackedFloat.Sign", rust = crate::init::data::float::model::unpacked::sign::Sign, enumeration)]
 pub enum Sign {
     /// `Float.Model.UnpackedFloat.Sign.negative`
+    #[lean(ctor = "negative", full = "Float.Model.UnpackedFloat.Sign.negative")]
     Negative = 0,
     /// `Float.Model.UnpackedFloat.Sign.positive`
+    #[lean(ctor = "positive", full = "Float.Model.UnpackedFloat.Sign.positive")]
     Positive = 1,
 }
 

@@ -952,6 +952,10 @@ pub mod kinds {
     pub struct LeanTerm;
     pub struct Local;
     pub struct ModuleName;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.Option", rust = crate::lean::elab::doc_string::builtin::Option, structure)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "declName", get = decl_name)]
     pub struct Option;
     pub struct SetOption;
     pub struct Syntax;

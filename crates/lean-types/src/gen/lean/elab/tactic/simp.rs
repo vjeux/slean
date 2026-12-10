@@ -805,13 +805,17 @@ impl DischargeWrapperApi for DischargeWrapper {
 
 /// `Lean.Elab.Tactic.SimpKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Elab.Tactic.SimpKind", rust = crate::lean::elab::tactic::simp::SimpKind, enumeration)]
 pub enum SimpKind {
     /// `Lean.Elab.Tactic.SimpKind.simp`
+    #[lean(ctor = "simp", full = "Lean.Elab.Tactic.SimpKind.simp")]
     Simp = 0,
     /// `Lean.Elab.Tactic.SimpKind.simpAll`
+    #[lean(ctor = "simpAll", full = "Lean.Elab.Tactic.SimpKind.simpAll")]
     SimpAll = 1,
     /// `Lean.Elab.Tactic.SimpKind.dsimp`
+    #[lean(ctor = "dsimp", full = "Lean.Elab.Tactic.SimpKind.dsimp")]
     Dsimp = 2,
 }
 

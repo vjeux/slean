@@ -405,5 +405,23 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Writer;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Std.Http.Protocol.H1.Writer.State", rust = crate::lean_std::http::protocol::h1::writer::State, inductive)]
+    #[lean(ctor = "pending", variant = Pending, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::pending(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.pending", variant = Pending, args())]
+    #[lean(ctor = "waitingHeaders", variant = WaitingHeaders, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::waiting_headers(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.waitingHeaders", variant = WaitingHeaders, args())]
+    #[lean(ctor = "waitingForFlush", variant = WaitingForFlush, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::waiting_for_flush(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.waitingForFlush", variant = WaitingForFlush, args())]
+    #[lean(ctor = "writingBodyFixed", variant = WritingBodyFixed, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::writing_body_fixed(n), fields(n: lean_obj::Nat = "n"))]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.writingBodyFixed", variant = WritingBodyFixed, args(n))]
+    #[lean(ctor = "writingBodyChunked", variant = WritingBodyChunked, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::writing_body_chunked(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.writingBodyChunked", variant = WritingBodyChunked, args())]
+    #[lean(ctor = "writingBodyClosingFrame", variant = WritingBodyClosingFrame, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::writing_body_closing_frame(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.writingBodyClosingFrame", variant = WritingBodyClosingFrame, args())]
+    #[lean(ctor = "complete", variant = Complete, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::complete(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.complete", variant = Complete, args())]
+    #[lean(ctor = "closed", variant = Closed, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::closed(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.closed", variant = Closed, args())]
     pub struct State;
 }

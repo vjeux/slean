@@ -3,11 +3,14 @@
 
 /// `Std.Http.Protocol.H1.Direction` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Std.Http.Protocol.H1.Direction", rust = crate::lean_std::http::protocol::h1::message::Direction, enumeration)]
 pub enum Direction {
     /// `Std.Http.Protocol.H1.Direction.receiving`
+    #[lean(ctor = "receiving", full = "Std.Http.Protocol.H1.Direction.receiving")]
     Receiving = 0,
     /// `Std.Http.Protocol.H1.Direction.sending`
+    #[lean(ctor = "sending", full = "Std.Http.Protocol.H1.Direction.sending")]
     Sending = 1,
 }
 

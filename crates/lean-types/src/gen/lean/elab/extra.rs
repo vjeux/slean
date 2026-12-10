@@ -124,15 +124,32 @@ impl AnalyzeResultApi for AnalyzeResult {
 
 /// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind", rust = crate::lean::elab::extra::BinOpKind, enumeration)]
 pub enum BinOpKind {
     /// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.regular`
+    #[lean(
+        ctor = "regular",
+        full = "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.regular"
+    )]
     Regular = 0,
     /// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.lazy`
+    #[lean(
+        ctor = "lazy",
+        full = "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.lazy"
+    )]
     Lazy = 1,
     /// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.leftact`
+    #[lean(
+        ctor = "leftact",
+        full = "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.leftact"
+    )]
     Leftact = 2,
     /// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.rightact`
+    #[lean(
+        ctor = "rightact",
+        full = "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.rightact"
+    )]
     Rightact = 3,
 }
 

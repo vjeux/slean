@@ -297,6 +297,16 @@ impl lean_obj::HashEq for kinds::Decision {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct BaseFloatContext;
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Compiler.LCNF.FloatLetIn.Decision", rust = crate::lean::compiler::lcnf::float_let_in::Decision, inductive)]
+    #[lean(ctor = "arm", variant = Arm, mk = <crate::lean::compiler::lcnf::float_let_in::Decision as crate::lean::compiler::lcnf::float_let_in::DecisionApi>::arm(name), fields(name: crate::init::prelude::Name = "name"))]
+    #[lean(reprctor = "Lean.Compiler.LCNF.FloatLetIn.Decision.arm", variant = Arm, args(name))]
+    #[lean(ctor = "default", variant = Default, mk = <crate::lean::compiler::lcnf::float_let_in::Decision as crate::lean::compiler::lcnf::float_let_in::DecisionApi>::default(), fields())]
+    #[lean(reprctor = "Lean.Compiler.LCNF.FloatLetIn.Decision.default", variant = Default, args())]
+    #[lean(ctor = "dont", variant = Dont, mk = <crate::lean::compiler::lcnf::float_let_in::Decision as crate::lean::compiler::lcnf::float_let_in::DecisionApi>::dont(), fields())]
+    #[lean(reprctor = "Lean.Compiler.LCNF.FloatLetIn.Decision.dont", variant = Dont, args())]
+    #[lean(ctor = "unknown", variant = Unknown, mk = <crate::lean::compiler::lcnf::float_let_in::Decision as crate::lean::compiler::lcnf::float_let_in::DecisionApi>::unknown(), fields())]
+    #[lean(reprctor = "Lean.Compiler.LCNF.FloatLetIn.Decision.unknown", variant = Unknown, args())]
     pub struct Decision;
     pub struct FloatState;
 }

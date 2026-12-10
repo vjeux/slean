@@ -211,19 +211,26 @@ impl BodyProcessedSnapshotApi for BodyProcessedSnapshot {
 
 /// `Lean.Elab.DefKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Elab.DefKind", rust = crate::lean::elab::def_view::DefKind, enumeration)]
 pub enum DefKind {
     /// `Lean.Elab.DefKind.def`
+    #[lean(ctor = "def", full = "Lean.Elab.DefKind.def")]
     Def = 0,
     /// `Lean.Elab.DefKind.instance`
+    #[lean(ctor = "instance", full = "Lean.Elab.DefKind.instance")]
     Instance = 1,
     /// `Lean.Elab.DefKind.theorem`
+    #[lean(ctor = "theorem", full = "Lean.Elab.DefKind.theorem")]
     Theorem = 2,
     /// `Lean.Elab.DefKind.example`
+    #[lean(ctor = "example", full = "Lean.Elab.DefKind.example")]
     Example = 3,
     /// `Lean.Elab.DefKind.opaque`
+    #[lean(ctor = "opaque", full = "Lean.Elab.DefKind.opaque")]
     Opaque = 4,
     /// `Lean.Elab.DefKind.abbrev`
+    #[lean(ctor = "abbrev", full = "Lean.Elab.DefKind.abbrev")]
     Abbrev = 5,
 }
 

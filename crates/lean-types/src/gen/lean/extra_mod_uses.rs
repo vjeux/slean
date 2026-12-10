@@ -217,6 +217,18 @@ impl lean_obj::HashEq for kinds::ExtraModUse {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.ExtraModUse", rust = crate::lean::extra_mod_uses::ExtraModUse, structure)]
+    #[lean(raw = module)]
+    #[lean(raw = is_exported)]
+    #[lean(raw = is_meta)]
+    #[lean(reprfield = "module", get = module)]
+    #[lean(reprfield = "isExported", get = is_exported)]
+    #[lean(reprfield = "isMeta", get = is_meta)]
     pub struct ExtraModUse;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.IndirectModUse", rust = crate::lean::extra_mod_uses::IndirectModUse, structure)]
+    #[lean(raw = kind)]
+    #[lean(raw = decl_name)]
     pub struct IndirectModUse;
 }

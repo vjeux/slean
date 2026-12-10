@@ -541,8 +541,46 @@ impl lean_obj::HashEq for kinds::Power {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Grind.CommRing.Expr", rust = crate::init::grind::ring::comm_solver::Expr, inductive)]
+    #[lean(ctor = "num", variant = Num, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::num(k), fields(k: lean_obj::Int = "k"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.num", variant = Num, args(k))]
+    #[lean(ctor = "natCast", variant = NatCast, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::nat_cast(k), fields(k: lean_obj::Nat = "k"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.natCast", variant = NatCast, args(k))]
+    #[lean(ctor = "intCast", variant = IntCast, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::int_cast(k), fields(k: lean_obj::Int = "k"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.intCast", variant = IntCast, args(k))]
+    #[lean(ctor = "var", variant = Var, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::var(i), fields(i: lean_obj::Nat = "i"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.var", variant = Var, args(i))]
+    #[lean(ctor = "neg", variant = Neg, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::neg(a), fields(a: crate::init::grind::ring::comm_solver::Expr = "a"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.neg", variant = Neg, args(a))]
+    #[lean(ctor = "add", variant = Add, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::add(a, b), fields(a: crate::init::grind::ring::comm_solver::Expr = "a", b: crate::init::grind::ring::comm_solver::Expr = "b"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.add", variant = Add, args(a, b))]
+    #[lean(ctor = "sub", variant = Sub, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::sub(a, b), fields(a: crate::init::grind::ring::comm_solver::Expr = "a", b: crate::init::grind::ring::comm_solver::Expr = "b"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.sub", variant = Sub, args(a, b))]
+    #[lean(ctor = "mul", variant = Mul, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::mul(a, b), fields(a: crate::init::grind::ring::comm_solver::Expr = "a", b: crate::init::grind::ring::comm_solver::Expr = "b"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.mul", variant = Mul, args(a, b))]
+    #[lean(ctor = "pow", variant = Pow, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::pow(a, k), fields(a: crate::init::grind::ring::comm_solver::Expr = "a", k: lean_obj::Nat = "k"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Expr.pow", variant = Pow, args(a, k))]
     pub struct Expr;
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Grind.CommRing.Mon", rust = crate::init::grind::ring::comm_solver::Mon, inductive)]
+    #[lean(ctor = "unit", variant = Unit, mk = <crate::init::grind::ring::comm_solver::Mon as crate::init::grind::ring::comm_solver::MonApi>::unit(), fields())]
+    #[lean(reprctor = "Lean.Grind.CommRing.Mon.unit", variant = Unit, args())]
+    #[lean(ctor = "mult", variant = Mult, mk = <crate::init::grind::ring::comm_solver::Mon as crate::init::grind::ring::comm_solver::MonApi>::mult(p, m), fields(p: crate::init::grind::ring::comm_solver::Power = "p", m: crate::init::grind::ring::comm_solver::Mon = "m"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Mon.mult", variant = Mult, args(p, m))]
     pub struct Mon;
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Grind.CommRing.Poly", rust = crate::init::grind::ring::comm_solver::Poly, inductive)]
+    #[lean(ctor = "num", variant = Num, mk = <crate::init::grind::ring::comm_solver::Poly as crate::init::grind::ring::comm_solver::PolyApi>::num(k), fields(k: lean_obj::Int = "k"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Poly.num", variant = Num, args(k))]
+    #[lean(ctor = "add", variant = Add, mk = <crate::init::grind::ring::comm_solver::Poly as crate::init::grind::ring::comm_solver::PolyApi>::add(k, v, p), fields(k: lean_obj::Int = "k", v: crate::init::grind::ring::comm_solver::Mon = "v", p: crate::init::grind::ring::comm_solver::Poly = "p"))]
+    #[lean(reprctor = "Lean.Grind.CommRing.Poly.add", variant = Add, args(k, v, p))]
     pub struct Poly;
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Grind.CommRing.Power", rust = crate::init::grind::ring::comm_solver::Power, structure)]
+    #[lean(raw = x)]
+    #[lean(raw = k)]
+    #[lean(reprfield = "x", get = x)]
+    #[lean(reprfield = "k", get = k)]
     pub struct Power;
 }

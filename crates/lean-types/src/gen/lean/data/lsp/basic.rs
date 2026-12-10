@@ -1399,11 +1399,14 @@ impl MarkupContentApi for MarkupContent {
 
 /// `Lean.Lsp.MarkupKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable)]
+#[lean(name = "Lean.Lsp.MarkupKind", rust = crate::lean::data::lsp::basic::MarkupKind, enumeration)]
 pub enum MarkupKind {
     /// `Lean.Lsp.MarkupKind.plaintext`
+    #[lean(ctor = "plaintext", full = "Lean.Lsp.MarkupKind.plaintext")]
     Plaintext = 0,
     /// `Lean.Lsp.MarkupKind.markdown`
+    #[lean(ctor = "markdown", full = "Lean.Lsp.MarkupKind.markdown")]
     Markdown = 1,
 }
 
@@ -3239,10 +3242,12 @@ pub mod kinds {
     #[lean(field = "pattern?", get = pattern_q, ty = crate::Option<lean_obj::LString>)]
     #[lean(mk = <crate::lean::data::lsp::basic::DocumentFilter as crate::lean::data::lsp::basic::DocumentFilterApi>::mk(language_q, scheme_q, pattern_q))]
     pub struct DocumentFilter;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::BEq)]
     #[lean(name = "Lean.Lsp.Location", rust = crate::lean::data::lsp::basic::Location, structure)]
     #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
     #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(raw = uri)]
+    #[lean(raw = range)]
     #[lean(mk = <crate::lean::data::lsp::basic::Location as crate::lean::data::lsp::basic::LocationApi>::mk(uri, range))]
     pub struct Location;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
@@ -3253,6 +3258,10 @@ pub mod kinds {
     #[lean(field = "targetSelectionRange", get = target_selection_range, ty = crate::lean::data::lsp::basic_aux::Range)]
     #[lean(mk = <crate::lean::data::lsp::basic::LocationLink as crate::lean::data::lsp::basic::LocationLinkApi>::mk(origin_selection_range_q, target_uri, target_range, target_selection_range))]
     pub struct LocationLink;
+    #[derive(lean_derive::Hashable)]
+    #[lean(name = "Lean.Lsp.MarkupContent", rust = crate::lean::data::lsp::basic::MarkupContent, structure)]
+    #[lean(raw = kind)]
+    #[lean(raw = value)]
     pub struct MarkupContent;
     pub struct PartialResultParams;
     pub struct ProgressParams<T0>(core::marker::PhantomData<fn() -> (T0,)>);
@@ -3293,13 +3302,11 @@ pub mod kinds {
     #[lean(field = "cancellable", get = to_work_done_progress_report.cancellable, ty = bool)]
     #[lean(field = "percentage?", get = to_work_done_progress_report.percentage_q, ty = crate::Option<lean_obj::Nat>)]
     #[lean(field = "title", get = title, ty = lean_obj::LString)]
-    #[lean(mk = <crate::lean::data::lsp::basic::WorkDoneProgressBegin as crate::lean::data::lsp::basic::WorkDoneProgressBeginApi>::mk(<crate::lean::data::lsp::basic::WorkDoneProgressReport as crate::lean::data::lsp::basic::WorkDoneProgressReportApi>::mk(kind, message_q, cancellable, percentage_q), title))]
     pub struct WorkDoneProgressBegin;
     #[derive(lean_derive::ToJson)]
     #[lean(name = "Lean.Lsp.WorkDoneProgressEnd", rust = crate::lean::data::lsp::basic::WorkDoneProgressEnd, structure)]
     #[lean(field = "kind", get = kind, ty = lean_obj::LString)]
     #[lean(field = "message?", get = message_q, ty = crate::Option<lean_obj::LString>)]
-    #[lean(mk = <crate::lean::data::lsp::basic::WorkDoneProgressEnd as crate::lean::data::lsp::basic::WorkDoneProgressEndApi>::mk(kind, message_q))]
     pub struct WorkDoneProgressEnd;
     pub struct WorkDoneProgressParams;
     #[derive(lean_derive::ToJson)]
@@ -3308,7 +3315,6 @@ pub mod kinds {
     #[lean(field = "message?", get = message_q, ty = crate::Option<lean_obj::LString>)]
     #[lean(field = "cancellable", get = cancellable, ty = bool)]
     #[lean(field = "percentage?", get = percentage_q, ty = crate::Option<lean_obj::Nat>)]
-    #[lean(mk = <crate::lean::data::lsp::basic::WorkDoneProgressReport as crate::lean::data::lsp::basic::WorkDoneProgressReportApi>::mk(kind, message_q, cancellable, percentage_q))]
     pub struct WorkDoneProgressReport;
     pub struct WorkspaceEdit;
 }

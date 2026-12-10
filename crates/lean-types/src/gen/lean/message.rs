@@ -959,17 +959,27 @@ impl MessageLogApi for MessageLog {
 
 /// `Lean.MessageSeverity` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::ToJson,
+    lean_derive::FromJson,
+    lean_derive::BEq,
+)]
 #[lean(name = "Lean.MessageSeverity", rust = crate::lean::message::MessageSeverity, enumeration)]
 pub enum MessageSeverity {
     /// `Lean.MessageSeverity.information`
-    #[lean(ctor = "information")]
+    #[lean(ctor = "information", full = "Lean.MessageSeverity.information")]
     Information = 0,
     /// `Lean.MessageSeverity.warning`
-    #[lean(ctor = "warning")]
+    #[lean(ctor = "warning", full = "Lean.MessageSeverity.warning")]
     Warning = 1,
     /// `Lean.MessageSeverity.error`
-    #[lean(ctor = "error")]
+    #[lean(ctor = "error", full = "Lean.MessageSeverity.error")]
     Error = 2,
 }
 
@@ -1434,13 +1444,17 @@ impl TraceDataApi for TraceData {
 
 /// `Lean.TraceResult` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.TraceResult", rust = crate::lean::message::TraceResult, enumeration)]
 pub enum TraceResult {
     /// `Lean.TraceResult.success`
+    #[lean(ctor = "success", full = "Lean.TraceResult.success")]
     Success = 0,
     /// `Lean.TraceResult.failure`
+    #[lean(ctor = "failure", full = "Lean.TraceResult.failure")]
     Failure = 1,
     /// `Lean.TraceResult.error`
+    #[lean(ctor = "error", full = "Lean.TraceResult.error")]
     Error = 2,
 }
 

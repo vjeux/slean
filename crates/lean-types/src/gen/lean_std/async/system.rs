@@ -897,6 +897,12 @@ pub mod kinds {
     pub struct Environment;
     pub struct GroupId;
     pub struct GroupInfo;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Async.System.OSInfo", rust = crate::lean_std::r#async::system::OSInfo, structure)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "release", get = release)]
+    #[lean(reprfield = "version", get = version)]
+    #[lean(reprfield = "machine", get = machine)]
     pub struct OSInfo;
     pub struct SystemUser;
     pub struct UserId;

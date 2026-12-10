@@ -122,5 +122,15 @@ impl lean_obj::HashEq for kinds::Html {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Html", rust = crate::lean::data::html::basic::Html, inductive)]
+    #[lean(ctor = "element", variant = Element, mk = <crate::lean::data::html::basic::Html as crate::lean::data::html::basic::HtmlApi>::element(tag, attrs, children), fields(tag: lean_obj::LString = "tag", attrs: lean_obj::LArray<crate::Prod<lean_obj::LString, lean_obj::LString>> = "attrs", children: crate::lean::data::html::basic::Html = "children"))]
+    #[lean(reprctor = "Lean.Html.element", variant = Element, args(tag, attrs, children))]
+    #[lean(ctor = "text", variant = Text, mk = <crate::lean::data::html::basic::Html as crate::lean::data::html::basic::HtmlApi>::text(a0), fields(a0: lean_obj::LString = _))]
+    #[lean(reprctor = "Lean.Html.text", variant = Text, args(a0))]
+    #[lean(ctor = "raw", variant = Raw, mk = <crate::lean::data::html::basic::Html as crate::lean::data::html::basic::HtmlApi>::raw(a0), fields(a0: lean_obj::LString = _))]
+    #[lean(reprctor = "Lean.Html.raw", variant = Raw, args(a0))]
+    #[lean(ctor = "seq", variant = Seq, mk = <crate::lean::data::html::basic::Html as crate::lean::data::html::basic::HtmlApi>::seq(a0), fields(a0: lean_obj::LArray<crate::lean::data::html::basic::Html> = _))]
+    #[lean(reprctor = "Lean.Html.seq", variant = Seq, args(a0))]
     pub struct Html;
 }

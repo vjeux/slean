@@ -363,6 +363,12 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> ParseResultApi<T0, T1> for ParseR
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.Parsec.Error", rust = crate::lean_std::internal::parsec::basic::Error, inductive)]
+    #[lean(ctor = "eof", variant = Eof, mk = <crate::lean_std::internal::parsec::basic::Error as crate::lean_std::internal::parsec::basic::ErrorApi>::eof(), fields())]
+    #[lean(reprctor = "Std.Internal.Parsec.Error.eof", variant = Eof, args())]
+    #[lean(ctor = "other", variant = Other, mk = <crate::lean_std::internal::parsec::basic::Error as crate::lean_std::internal::parsec::basic::ErrorApi>::other(s), fields(s: lean_obj::LString = "s"))]
+    #[lean(reprctor = "Std.Internal.Parsec.Error.other", variant = Other, args(s))]
     pub struct Error;
     pub struct Input<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ParseResult<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);

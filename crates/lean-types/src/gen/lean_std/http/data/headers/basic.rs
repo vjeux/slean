@@ -339,6 +339,10 @@ pub mod kinds {
     pub struct Header<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Connection;
     pub struct ContentLength;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Std.Http.Header.Expect", rust = crate::lean_std::http::data::headers::basic::Expect, inductive)]
+    #[lean(ctor = "mk", variant = Mk, mk = <crate::lean_std::http::data::headers::basic::Expect as crate::lean_std::http::data::headers::basic::ExpectApi>::mk_(), fields())]
+    #[lean(reprctor = "Std.Http.Header.Expect.mk", variant = Mk, args())]
     pub struct Expect;
     pub struct Host;
     pub struct TransferEncoding;

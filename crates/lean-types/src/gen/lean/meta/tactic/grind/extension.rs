@@ -1382,6 +1382,28 @@ pub mod kinds {
     pub struct CnstrRHS;
     pub struct EMatchTheorem;
     pub struct EMatchTheoremConstraint;
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.Grind.EMatchTheoremKind", rust = crate::lean::meta::tactic::grind::extension::EMatchTheoremKind, inductive)]
+    #[lean(ctor = "eqLhs", variant = EqLhs, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::eq_lhs(r#gen), fields(r#gen: bool = "gen"))]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.eqLhs", variant = EqLhs, args(r#gen))]
+    #[lean(ctor = "eqRhs", variant = EqRhs, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::eq_rhs(r#gen), fields(r#gen: bool = "gen"))]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.eqRhs", variant = EqRhs, args(r#gen))]
+    #[lean(ctor = "eqBoth", variant = EqBoth, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::eq_both(r#gen), fields(r#gen: bool = "gen"))]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.eqBoth", variant = EqBoth, args(r#gen))]
+    #[lean(ctor = "eqBwd", variant = EqBwd, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::eq_bwd(), fields())]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.eqBwd", variant = EqBwd, args())]
+    #[lean(ctor = "fwd", variant = Fwd, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::fwd(), fields())]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.fwd", variant = Fwd, args())]
+    #[lean(ctor = "bwd", variant = Bwd, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::bwd(r#gen), fields(r#gen: bool = "gen"))]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.bwd", variant = Bwd, args(r#gen))]
+    #[lean(ctor = "leftRight", variant = LeftRight, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::left_right(), fields())]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.leftRight", variant = LeftRight, args())]
+    #[lean(ctor = "rightLeft", variant = RightLeft, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::right_left(), fields())]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.rightLeft", variant = RightLeft, args())]
+    #[lean(ctor = "default", variant = Default, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::default(r#gen), fields(r#gen: bool = "gen"))]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.default", variant = Default, args(r#gen))]
+    #[lean(ctor = "user", variant = User, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::lean::meta::tactic::grind::extension::EMatchTheoremKindApi>::user(), fields())]
+    #[lean(reprctor = "Lean.Meta.Grind.EMatchTheoremKind.user", variant = User, args())]
     pub struct EMatchTheoremKind;
     pub struct Entry;
     pub struct ExtensionState;

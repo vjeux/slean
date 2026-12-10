@@ -3,13 +3,27 @@
 
 /// `Lean.Diff.Action` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Hashable,
+    lean_derive::Repr,
+)]
+#[lean(name = "Lean.Diff.Action", rust = crate::lean::util::diff::Action, enumeration)]
 pub enum Action {
     /// `Lean.Diff.Action.insert`
+    #[lean(ctor = "insert", full = "Lean.Diff.Action.insert")]
     Insert = 0,
     /// `Lean.Diff.Action.delete`
+    #[lean(ctor = "delete", full = "Lean.Diff.Action.delete")]
     Delete = 1,
     /// `Lean.Diff.Action.skip`
+    #[lean(ctor = "skip", full = "Lean.Diff.Action.skip")]
     Skip = 2,
 }
 

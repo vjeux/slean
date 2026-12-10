@@ -933,10 +933,46 @@ impl TZifV2Api for TZifV2 {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.TZif.Header", rust = crate::lean_std::time::zoned::database::tz_if::Header, structure)]
+    #[lean(reprfield = "version", get = version)]
+    #[lean(reprfield = "isutcnt", get = isutcnt)]
+    #[lean(reprfield = "isstdcnt", get = isstdcnt)]
+    #[lean(reprfield = "leapcnt", get = leapcnt)]
+    #[lean(reprfield = "timecnt", get = timecnt)]
+    #[lean(reprfield = "typecnt", get = typecnt)]
+    #[lean(reprfield = "charcnt", get = charcnt)]
     pub struct Header;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.TZif.LeapSecond", rust = crate::lean_std::time::zoned::database::tz_if::LeapSecond, structure)]
+    #[lean(reprfield = "transitionTime", get = transition_time)]
+    #[lean(reprfield = "correction", get = correction)]
     pub struct LeapSecond;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.TZif.LocalTimeType", rust = crate::lean_std::time::zoned::database::tz_if::LocalTimeType, structure)]
+    #[lean(reprfield = "gmtOffset", get = gmt_offset)]
+    #[lean(reprfield = "isDst", get = is_dst)]
+    #[lean(reprfield = "abbreviationIndex", get = abbreviation_index)]
     pub struct LocalTimeType;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.TZif.TZif", rust = crate::lean_std::time::zoned::database::tz_if::TZif, structure)]
+    #[lean(reprfield = "v1", get = v1)]
+    #[lean(reprfield = "v2", get = v2)]
     pub struct TZif;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.TZif.TZifV1", rust = crate::lean_std::time::zoned::database::tz_if::TZifV1, structure)]
+    #[lean(reprfield = "header", get = header)]
+    #[lean(reprfield = "transitionTimes", get = transition_times)]
+    #[lean(reprfield = "transitionIndices", get = transition_indices)]
+    #[lean(reprfield = "localTimeTypes", get = local_time_types)]
+    #[lean(reprfield = "abbreviations", get = abbreviations)]
+    #[lean(reprfield = "leapSeconds", get = leap_seconds)]
+    #[lean(reprfield = "stdWallIndicators", get = std_wall_indicators)]
+    #[lean(reprfield = "utLocalIndicators", get = ut_local_indicators)]
     pub struct TZifV1;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.TZif.TZifV2", rust = crate::lean_std::time::zoned::database::tz_if::TZifV2, structure)]
+    #[lean(reprfield = "toTZifV1", get = to_t_zif_v1)]
+    #[lean(reprfield = "footer", get = footer)]
     pub struct TZifV2;
 }

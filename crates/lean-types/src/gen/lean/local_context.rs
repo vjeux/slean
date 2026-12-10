@@ -342,13 +342,17 @@ impl LocalDeclApi for LocalDecl {
 
 /// `Lean.LocalDeclKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
+#[lean(name = "Lean.LocalDeclKind", rust = crate::lean::local_context::LocalDeclKind, enumeration)]
 pub enum LocalDeclKind {
     /// `Lean.LocalDeclKind.default`
+    #[lean(ctor = "default", full = "Lean.LocalDeclKind.default")]
     Default = 0,
     /// `Lean.LocalDeclKind.implDetail`
+    #[lean(ctor = "implDetail", full = "Lean.LocalDeclKind.implDetail")]
     ImplDetail = 1,
     /// `Lean.LocalDeclKind.auxDecl`
+    #[lean(ctor = "auxDecl", full = "Lean.LocalDeclKind.auxDecl")]
     AuxDecl = 2,
 }
 

@@ -550,8 +550,19 @@ impl ElimInfoApi for ElimInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.CustomEliminator", rust = crate::lean::meta::tactic::elim_info::CustomEliminator, structure)]
+    #[lean(reprfield = "induction", get = induction)]
+    #[lean(reprfield = "typeNames", get = type_names)]
+    #[lean(reprfield = "elimName", get = elim_name)]
     pub struct CustomEliminator;
     pub struct CustomEliminators;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.ElimAltInfo", rust = crate::lean::meta::tactic::elim_info::ElimAltInfo, structure)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "declName?", get = decl_name_q)]
+    #[lean(reprfield = "numFields", get = num_fields)]
+    #[lean(reprfield = "provesMotive", get = proves_motive)]
     pub struct ElimAltInfo;
     pub struct ElimInfo;
 }

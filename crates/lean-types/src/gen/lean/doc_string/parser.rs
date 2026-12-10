@@ -460,11 +460,17 @@ impl ListStyleApi for ListStyle {
 
 /// `Lean.Doc.Parser.OrderedListType` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.Doc.Parser.OrderedListType", rust = crate::lean::doc_string::parser::OrderedListType, enumeration)]
 pub enum OrderedListType {
     /// `Lean.Doc.Parser.OrderedListType.numDot`
+    #[lean(ctor = "numDot", full = "Lean.Doc.Parser.OrderedListType.numDot")]
     NumDot = 0,
     /// `Lean.Doc.Parser.OrderedListType.parenAfter`
+    #[lean(
+        ctor = "parenAfter",
+        full = "Lean.Doc.Parser.OrderedListType.parenAfter"
+    )]
     ParenAfter = 1,
 }
 
@@ -490,13 +496,17 @@ impl crate::BoxedScalar for OrderedListType {
 
 /// `Lean.Doc.Parser.UnorderedListType` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.Doc.Parser.UnorderedListType", rust = crate::lean::doc_string::parser::UnorderedListType, enumeration)]
 pub enum UnorderedListType {
     /// `Lean.Doc.Parser.UnorderedListType.asterisk`
+    #[lean(ctor = "asterisk", full = "Lean.Doc.Parser.UnorderedListType.asterisk")]
     Asterisk = 0,
     /// `Lean.Doc.Parser.UnorderedListType.dash`
+    #[lean(ctor = "dash", full = "Lean.Doc.Parser.UnorderedListType.dash")]
     Dash = 1,
     /// `Lean.Doc.Parser.UnorderedListType.plus`
+    #[lean(ctor = "plus", full = "Lean.Doc.Parser.UnorderedListType.plus")]
     Plus = 2,
 }
 
@@ -523,6 +533,13 @@ impl crate::BoxedScalar for UnorderedListType {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Parser.BlockCtxt", rust = crate::lean::doc_string::parser::BlockCtxt, structure)]
+    #[lean(reprfield = "topLevel", get = top_level)]
+    #[lean(reprfield = "recordTrailing", get = record_trailing)]
+    #[lean(reprfield = "maxDirective", get = max_directive)]
+    #[lean(reprfield = "docStartPosition", get = doc_start_position)]
+    #[lean(reprfield = "baseColumn", get = base_column)]
     pub struct BlockCtxt;
     pub struct InlineCtxt;
     pub struct ListStyle;

@@ -3,11 +3,20 @@
 
 /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind", rust = crate::lean::doc_string::formatter::ListKind, enumeration)]
 pub enum ListKind {
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.ordered`
+    #[lean(
+        ctor = "ordered",
+        full = "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.ordered"
+    )]
     Ordered = 0,
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.unordered`
+    #[lean(
+        ctor = "unordered",
+        full = "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.unordered"
+    )]
     Unordered = 1,
 }
 

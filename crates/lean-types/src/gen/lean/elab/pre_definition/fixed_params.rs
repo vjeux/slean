@@ -262,6 +262,11 @@ impl InfoApi for Info {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Elab.FixedParamPerms", rust = crate::lean::elab::pre_definition::fixed_params::FixedParamPerms, structure)]
+    #[lean(reprfield = "numFixed", get = num_fixed)]
+    #[lean(reprfield = "perms", get = perms)]
+    #[lean(reprfield = "revDeps", get = rev_deps)]
     pub struct FixedParamPerms;
     pub struct Info;
 }

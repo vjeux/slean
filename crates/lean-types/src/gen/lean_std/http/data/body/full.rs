@@ -130,13 +130,26 @@ impl FullApi for Full {
 
 /// `_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State", rust = crate::lean_std::http::data::body::full::State, enumeration)]
 pub enum State {
     /// `_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State.ready`
+    #[lean(
+        ctor = "ready",
+        full = "_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State.ready"
+    )]
     Ready = 0,
     /// `_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State.sent`
+    #[lean(
+        ctor = "sent",
+        full = "_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State.sent"
+    )]
     Sent = 1,
     /// `_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State.closed`
+    #[lean(
+        ctor = "closed",
+        full = "_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.State.closed"
+    )]
     Closed = 2,
 }
 

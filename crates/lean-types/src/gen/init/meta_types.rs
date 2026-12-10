@@ -685,13 +685,17 @@ impl DSimpConfigApi for DSimpConfig {
 
 /// `Lean.Meta.EtaStructMode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Meta.EtaStructMode", rust = crate::init::meta_types::EtaStructMode, enumeration)]
 pub enum EtaStructMode {
     /// `Lean.Meta.EtaStructMode.all`
+    #[lean(ctor = "all", full = "Lean.Meta.EtaStructMode.all")]
     All = 0,
     /// `Lean.Meta.EtaStructMode.notClasses`
+    #[lean(ctor = "notClasses", full = "Lean.Meta.EtaStructMode.notClasses")]
     NotClasses = 1,
     /// `Lean.Meta.EtaStructMode.none`
+    #[lean(ctor = "none", full = "Lean.Meta.EtaStructMode.none")]
     None = 2,
 }
 
@@ -2149,19 +2153,26 @@ impl NormCastConfigApi for NormCastConfig {
 
 /// `Lean.Meta.TransparencyMode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Meta.TransparencyMode", rust = crate::init::meta_types::TransparencyMode, enumeration)]
 pub enum TransparencyMode {
     /// `Lean.Meta.TransparencyMode.all`
+    #[lean(ctor = "all", full = "Lean.Meta.TransparencyMode.all")]
     All = 0,
     /// `Lean.Meta.TransparencyMode.default`
+    #[lean(ctor = "default", full = "Lean.Meta.TransparencyMode.default")]
     Default = 1,
     /// `Lean.Meta.TransparencyMode.reducible`
+    #[lean(ctor = "reducible", full = "Lean.Meta.TransparencyMode.reducible")]
     Reducible = 2,
     /// `Lean.Meta.TransparencyMode.instances`
+    #[lean(ctor = "instances", full = "Lean.Meta.TransparencyMode.instances")]
     Instances = 3,
     /// `Lean.Meta.TransparencyMode.none`
+    #[lean(ctor = "none", full = "Lean.Meta.TransparencyMode.none")]
     None = 4,
     /// `Lean.Meta.TransparencyMode.implicit`
+    #[lean(ctor = "implicit", full = "Lean.Meta.TransparencyMode.implicit")]
     Implicit = 5,
 }
 
@@ -2386,10 +2397,67 @@ impl NameGeneratorApi for NameGenerator {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ReduceConfig;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Meta.DSimp.Config", rust = crate::init::meta_types::DSimpConfig, structure)]
+    #[lean(raw = zeta)]
+    #[lean(raw = beta)]
+    #[lean(raw = eta)]
+    #[lean(raw = eta_struct)]
+    #[lean(raw = iota)]
+    #[lean(raw = proj)]
+    #[lean(raw = decide)]
+    #[lean(raw = auto_unfold)]
+    #[lean(raw = fail_if_unchanged)]
+    #[lean(raw = unfold_partial_app)]
+    #[lean(raw = zeta_delta)]
+    #[lean(raw = index)]
+    #[lean(raw = zeta_unused)]
+    #[lean(raw = zeta_have)]
+    #[lean(raw = locals)]
+    #[lean(raw = instances)]
     pub struct DSimpConfig;
     pub struct ExtractLetsConfig;
     pub struct LiftLetsConfig;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Meta.Occurrences", rust = crate::init::meta_types::Occurrences, inductive)]
+    #[lean(ctor = "all", variant = All, mk = <crate::init::meta_types::Occurrences as crate::init::meta_types::OccurrencesApi>::all(), fields())]
+    #[lean(ctor = "pos", variant = Pos, mk = <crate::init::meta_types::Occurrences as crate::init::meta_types::OccurrencesApi>::pos(idxs), fields(idxs: crate::List<lean_obj::Nat> = "idxs"))]
+    #[lean(ctor = "neg", variant = Neg, mk = <crate::init::meta_types::Occurrences as crate::init::meta_types::OccurrencesApi>::neg(idxs), fields(idxs: crate::List<lean_obj::Nat> = "idxs"))]
     pub struct Occurrences;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Meta.Simp.Config", rust = crate::init::meta_types::SimpConfig, structure)]
+    #[lean(raw = max_steps)]
+    #[lean(raw = max_discharge_depth)]
+    #[lean(raw = contextual)]
+    #[lean(raw = memoize)]
+    #[lean(raw = single_pass)]
+    #[lean(raw = zeta)]
+    #[lean(raw = beta)]
+    #[lean(raw = eta)]
+    #[lean(raw = eta_struct)]
+    #[lean(raw = iota)]
+    #[lean(raw = proj)]
+    #[lean(raw = decide)]
+    #[lean(raw = arith)]
+    #[lean(raw = auto_unfold)]
+    #[lean(raw = dsimp)]
+    #[lean(raw = fail_if_unchanged)]
+    #[lean(raw = ground)]
+    #[lean(raw = unfold_partial_app)]
+    #[lean(raw = zeta_delta)]
+    #[lean(raw = index)]
+    #[lean(raw = implicit_def_eq_proofs)]
+    #[lean(raw = zeta_unused)]
+    #[lean(raw = catch_runtime)]
+    #[lean(raw = zeta_have)]
+    #[lean(raw = let_to_have)]
+    #[lean(raw = congr_consts)]
+    #[lean(raw = bit_vec_of_nat)]
+    #[lean(raw = warn_exponents)]
+    #[lean(raw = suggestions)]
+    #[lean(raw = max_suggestions)]
+    #[lean(raw = locals)]
+    #[lean(raw = instances)]
     pub struct SimpConfig;
     pub struct ConfigCtx;
     pub struct NormCastConfig;

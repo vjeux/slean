@@ -94,3 +94,9 @@ pub fn except<T: lean_obj::Value>(
         Err(e) => Except::error(e),
     }
 }
+
+impl lean_types::derive::ReprRt for Rt {
+    fn name_repr(n: &Name, prec: u64) -> lean_types::init::data::format::basic::Format {
+        lean_calls::init::meta::defs::repr_prec(n.clone(), &Nat::from_u64(prec))
+    }
+}

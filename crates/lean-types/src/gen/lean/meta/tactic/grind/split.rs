@@ -638,6 +638,14 @@ pub mod kinds {
     pub struct SplitAnchorRefInfo;
     pub struct SplitCandidateAnchors;
     pub struct SplitCandidateWithAnchor;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.Grind.SplitStatus", rust = crate::lean::meta::tactic::grind::split::SplitStatus, inductive)]
+    #[lean(ctor = "resolved", variant = Resolved, mk = <crate::lean::meta::tactic::grind::split::SplitStatus as crate::lean::meta::tactic::grind::split::SplitStatusApi>::resolved(), fields())]
+    #[lean(reprctor = "Lean.Meta.Grind.SplitStatus.resolved", variant = Resolved, args())]
+    #[lean(ctor = "notReady", variant = NotReady, mk = <crate::lean::meta::tactic::grind::split::SplitStatus as crate::lean::meta::tactic::grind::split::SplitStatusApi>::not_ready(), fields())]
+    #[lean(reprctor = "Lean.Meta.Grind.SplitStatus.notReady", variant = NotReady, args())]
+    #[lean(ctor = "ready", variant = Ready, mk = <crate::lean::meta::tactic::grind::split::SplitStatus as crate::lean::meta::tactic::grind::split::SplitStatusApi>::ready(num_cases, is_rec, try_postpone), fields(num_cases: lean_obj::Nat = "numCases", is_rec: bool = "isRec", try_postpone: bool = "tryPostpone"))]
+    #[lean(reprctor = "Lean.Meta.Grind.SplitStatus.ready", variant = Ready, args(num_cases, is_rec, try_postpone))]
     pub struct SplitStatus;
     pub struct SplitCandidate;
 }

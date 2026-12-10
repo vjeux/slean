@@ -256,5 +256,13 @@ impl StartsWithResultApi for StartsWithResult {
 pub mod kinds {
     pub struct SubseqResult;
     pub struct SubsetResult;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult", rust = crate::lean::meta::tactic::grind::ac::seq::StartsWithResult, inductive)]
+    #[lean(ctor = "false", variant = False, mk = <crate::lean::meta::tactic::grind::ac::seq::StartsWithResult as crate::lean::meta::tactic::grind::ac::seq::StartsWithResultApi>::r#false(), fields())]
+    #[lean(reprctor = "_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.false", variant = False, args())]
+    #[lean(ctor = "exact", variant = Exact, mk = <crate::lean::meta::tactic::grind::ac::seq::StartsWithResult as crate::lean::meta::tactic::grind::ac::seq::StartsWithResultApi>::exact(), fields())]
+    #[lean(reprctor = "_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.exact", variant = Exact, args())]
+    #[lean(ctor = "prefix", variant = Prefix, mk = <crate::lean::meta::tactic::grind::ac::seq::StartsWithResult as crate::lean::meta::tactic::grind::ac::seq::StartsWithResultApi>::prefix(s), fields(s: crate::init::grind::ac::Seq = "s"))]
+    #[lean(reprctor = "_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.prefix", variant = Prefix, args(s))]
     pub struct StartsWithResult;
 }

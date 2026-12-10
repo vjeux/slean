@@ -301,5 +301,9 @@ impl JsonNumberApi for JsonNumber {
 pub mod kinds {
     pub struct Json;
     pub struct Structured;
+    #[derive(lean_derive::Hashable)]
+    #[lean(name = "Lean.JsonNumber", rust = crate::lean::data::json::basic::JsonNumber, structure)]
+    #[lean(raw = mantissa)]
+    #[lean(raw = exponent)]
     pub struct JsonNumber;
 }

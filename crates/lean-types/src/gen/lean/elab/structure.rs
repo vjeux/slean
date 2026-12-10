@@ -1753,6 +1753,18 @@ impl StateApi for State {
 pub mod kinds {
     pub struct StructFieldDefault;
     pub struct StructFieldInfo;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Elab.Command.Structure.StructFieldKind", rust = crate::lean::elab::structure::StructFieldKind, inductive)]
+    #[lean(ctor = "newField", variant = NewField, mk = <crate::lean::elab::structure::StructFieldKind as crate::lean::elab::structure::StructFieldKindApi>::new_field(), fields())]
+    #[lean(reprctor = "Lean.Elab.Command.Structure.StructFieldKind.newField", variant = NewField, args())]
+    #[lean(ctor = "copiedField", variant = CopiedField, mk = <crate::lean::elab::structure::StructFieldKind as crate::lean::elab::structure::StructFieldKindApi>::copied_field(), fields())]
+    #[lean(reprctor = "Lean.Elab.Command.Structure.StructFieldKind.copiedField", variant = CopiedField, args())]
+    #[lean(ctor = "fromSubobject", variant = FromSubobject, mk = <crate::lean::elab::structure::StructFieldKind as crate::lean::elab::structure::StructFieldKindApi>::from_subobject(), fields())]
+    #[lean(reprctor = "Lean.Elab.Command.Structure.StructFieldKind.fromSubobject", variant = FromSubobject, args())]
+    #[lean(ctor = "subobject", variant = Subobject, mk = <crate::lean::elab::structure::StructFieldKind as crate::lean::elab::structure::StructFieldKindApi>::subobject(struct_name), fields(struct_name: crate::init::prelude::Name = "structName"))]
+    #[lean(reprctor = "Lean.Elab.Command.Structure.StructFieldKind.subobject", variant = Subobject, args(struct_name))]
+    #[lean(ctor = "otherParent", variant = OtherParent, mk = <crate::lean::elab::structure::StructFieldKind as crate::lean::elab::structure::StructFieldKindApi>::other_parent(struct_name), fields(struct_name: crate::init::prelude::Name = "structName"))]
+    #[lean(reprctor = "Lean.Elab.Command.Structure.StructFieldKind.otherParent", variant = OtherParent, args(struct_name))]
     pub struct StructFieldKind;
     pub struct StructFieldView;
     pub struct StructFieldViewDefault;

@@ -319,6 +319,16 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Std.CancellationReason", rust = crate::lean_std::sync::cancellation_token::CancellationReason, inductive)]
+    #[lean(ctor = "deadline", variant = Deadline, mk = <crate::lean_std::sync::cancellation_token::CancellationReason as crate::lean_std::sync::cancellation_token::CancellationReasonApi>::deadline(), fields())]
+    #[lean(reprctor = "Std.CancellationReason.deadline", variant = Deadline, args())]
+    #[lean(ctor = "shutdown", variant = Shutdown, mk = <crate::lean_std::sync::cancellation_token::CancellationReason as crate::lean_std::sync::cancellation_token::CancellationReasonApi>::shutdown(), fields())]
+    #[lean(reprctor = "Std.CancellationReason.shutdown", variant = Shutdown, args())]
+    #[lean(ctor = "cancel", variant = Cancel, mk = <crate::lean_std::sync::cancellation_token::CancellationReason as crate::lean_std::sync::cancellation_token::CancellationReasonApi>::cancel(), fields())]
+    #[lean(reprctor = "Std.CancellationReason.cancel", variant = Cancel, args())]
+    #[lean(ctor = "custom", variant = Custom, mk = <crate::lean_std::sync::cancellation_token::CancellationReason as crate::lean_std::sync::cancellation_token::CancellationReasonApi>::custom(msg), fields(msg: lean_obj::LString = "msg"))]
+    #[lean(reprctor = "Std.CancellationReason.custom", variant = Custom, args(msg))]
     pub struct CancellationReason;
     pub struct CancellationToken;
     pub struct Consumer;

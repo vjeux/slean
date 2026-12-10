@@ -1302,15 +1302,20 @@ impl DocElabInfoApi for DocElabInfo {
 
 /// `Lean.Elab.DocElabKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.Elab.DocElabKind", rust = crate::lean::elab::info_tree::types::DocElabKind, enumeration)]
 pub enum DocElabKind {
     /// `Lean.Elab.DocElabKind.role`
+    #[lean(ctor = "role", full = "Lean.Elab.DocElabKind.role")]
     Role = 0,
     /// `Lean.Elab.DocElabKind.codeBlock`
+    #[lean(ctor = "codeBlock", full = "Lean.Elab.DocElabKind.codeBlock")]
     CodeBlock = 1,
     /// `Lean.Elab.DocElabKind.directive`
+    #[lean(ctor = "directive", full = "Lean.Elab.DocElabKind.directive")]
     Directive = 2,
     /// `Lean.Elab.DocElabKind.command`
+    #[lean(ctor = "command", full = "Lean.Elab.DocElabKind.command")]
     Command = 3,
 }
 

@@ -224,6 +224,12 @@ impl SimpCongrTheoremsApi for SimpCongrTheorems {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.SimpCongrTheorem", rust = crate::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem, structure)]
+    #[lean(reprfield = "theoremName", get = theorem_name)]
+    #[lean(reprfield = "funName", get = fun_name)]
+    #[lean(reprfield = "hypothesesPos", get = hypotheses_pos)]
+    #[lean(reprfield = "priority", get = priority)]
     pub struct SimpCongrTheorem;
     pub struct SimpCongrTheorems;
 }

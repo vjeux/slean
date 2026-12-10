@@ -300,3 +300,409 @@ impl FromJson for crate::init::system::file_path::FilePath {
         ))
     }
 }
+
+// ----- Hashable and BEq (Lean/Elab/Deriving/Hashable.lean, BEq.lean) -----
+
+/// `Hashable α`.
+pub trait Hashable {
+    fn hash(&self) -> u64;
+}
+/// `BEq α`.
+pub trait BEq {
+    fn beq(&self, other: &Self) -> bool;
+}
+/// `hash a`, for a field as its getter returns it (a reference or a scalar).
+pub fn hash<T: Hashable + ?Sized>(a: &T) -> u64 {
+    a.hash()
+}
+/// `a == b`, for fields as their getters return them.
+pub fn beq<T: BEq + ?Sized>(a: &T, b: &T) -> bool {
+    a.beq(b)
+}
+pub use crate::hash_eq::mix_hash;
+
+impl<T: Hashable + ?Sized> Hashable for &T {
+    fn hash(&self) -> u64 {
+        (**self).hash()
+    }
+}
+impl<T: BEq + ?Sized> BEq for &T {
+    fn beq(&self, other: &Self) -> bool {
+        (**self).beq(*other)
+    }
+}
+
+/// `String.hash` (`lean_string_hash`: MurmurHash64A over the bytes, seed 11; slean-rt-core's
+/// hash.rs has the same function).
+pub fn string_hash(data: &[u8]) -> u64 {
+    const M: u64 = 0xc6a4a7935bd1e995;
+    const R: u32 = 47;
+    let mut h = 11u64 ^ (data.len() as u64).wrapping_mul(M);
+    let mut chunks = data.chunks_exact(8);
+    for c in &mut chunks {
+        let mut k = u64::from_le_bytes(c.try_into().expect("eight bytes"));
+        k = k.wrapping_mul(M);
+        k ^= k >> R;
+        k = k.wrapping_mul(M);
+        h ^= k;
+        h = h.wrapping_mul(M);
+    }
+    let rest = chunks.remainder();
+    if !rest.is_empty() {
+        for (i, &b) in rest.iter().enumerate().rev() {
+            h ^= (b as u64) << (8 * i);
+        }
+        h = h.wrapping_mul(M);
+    }
+    h ^= h >> R;
+    h = h.wrapping_mul(M);
+    h ^= h >> R;
+    h
+}
+
+impl Hashable for Nat {
+    /// `UInt64.ofNat n`: the low 64 bits.
+    fn hash(&self) -> u64 {
+        match self.to_u64() {
+            Some(n) => n,
+            None => self.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
+        }
+    }
+}
+impl BEq for Nat {
+    fn beq(&self, other: &Self) -> bool {
+        self == other
+    }
+}
+impl Hashable for Int {
+    fn hash(&self) -> u64 {
+        crate::hash_eq::int_hash(self)
+    }
+}
+impl BEq for Int {
+    fn beq(&self, other: &Self) -> bool {
+        self == other
+    }
+}
+impl Hashable for LString {
+    fn hash(&self) -> u64 {
+        string_hash(self.as_str().as_bytes())
+    }
+}
+impl BEq for LString {
+    fn beq(&self, other: &Self) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+impl Hashable for bool {
+    fn hash(&self) -> u64 {
+        if *self { 11 } else { 13 }
+    }
+}
+impl BEq for bool {
+    fn beq(&self, other: &Self) -> bool {
+        self == other
+    }
+}
+macro_rules! scalar_hash_beq {
+    ($($t:ty),*) => {$(
+        impl Hashable for $t {
+            fn hash(&self) -> u64 {
+                *self as u64
+            }
+        }
+        impl BEq for $t {
+            fn beq(&self, other: &Self) -> bool {
+                self == other
+            }
+        }
+    )*};
+}
+scalar_hash_beq!(u8, u16, u32, u64, usize);
+impl Hashable for Name {
+    fn hash(&self) -> u64 {
+        <crate::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(self.obj())
+    }
+}
+impl BEq for Name {
+    fn beq(&self, other: &Self) -> bool {
+        <crate::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(self.obj(), other.obj())
+    }
+}
+impl<T: Hashable + Value> Hashable for crate::Option<T> {
+    fn hash(&self) -> u64 {
+        match self.get() {
+            None => 11,
+            Some(a) => mix_hash(a.hash(), 13),
+        }
+    }
+}
+impl<T: BEq + Value> BEq for crate::Option<T> {
+    fn beq(&self, other: &Self) -> bool {
+        match (self.get(), other.get()) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.beq(b),
+            _ => false,
+        }
+    }
+}
+impl<T: Hashable + Value> Hashable for LArray<T> {
+    fn hash(&self) -> u64 {
+        self.iter().fold(7, |r, a| mix_hash(r, a.hash()))
+    }
+}
+impl<T: BEq + Value> BEq for LArray<T> {
+    fn beq(&self, other: &Self) -> bool {
+        self.len() == other.len() && self.iter().zip(other.iter()).all(|(a, b)| a.beq(b))
+    }
+}
+impl<T: Hashable + Value> Hashable for crate::List<T> {
+    fn hash(&self) -> u64 {
+        self.iter().fold(7, |r, a| mix_hash(r, a.hash()))
+    }
+}
+impl<T: BEq + Value> BEq for crate::List<T> {
+    fn beq(&self, other: &Self) -> bool {
+        let (mut a, mut b) = (self.iter(), other.iter());
+        loop {
+            match (a.next(), b.next()) {
+                (None, None) => return true,
+                (Some(x), Some(y)) if x.beq(y) => {}
+                _ => return false,
+            }
+        }
+    }
+}
+impl<A: Hashable + Value, B: Hashable + Value> Hashable for crate::Prod<A, B> {
+    fn hash(&self) -> u64 {
+        mix_hash(self.fst().hash(), self.snd().hash())
+    }
+}
+impl<A: BEq + Value, B: BEq + Value> BEq for crate::Prod<A, B> {
+    fn beq(&self, other: &Self) -> bool {
+        self.fst().beq(other.fst()) && self.snd().beq(other.snd())
+    }
+}
+impl<T: crate::BoxedScalar + Hashable + Copy> Hashable for crate::Boxed<T> {
+    fn hash(&self) -> u64 {
+        self.get().hash()
+    }
+}
+impl<T: crate::BoxedScalar + BEq + Copy> BEq for crate::Boxed<T> {
+    fn beq(&self, other: &Self) -> bool {
+        self.get().beq(&other.get())
+    }
+}
+
+// ----- Repr (Lean/Elab/Deriving/Repr.lean; the base instances of Init/Data/Repr.lean) -----
+
+use crate::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
+
+/// The operations of Lean's implementation that `Repr` instances call (`Name.reprPrec`).
+pub trait ReprRt {
+    /// `reprPrec n prec` for a `Name`.
+    fn name_repr(n: &Name, prec: u64) -> Format;
+}
+
+/// `max_prec`.
+pub const MAX_PREC: u64 = 1024;
+
+/// `Repr α`.
+pub trait Repr {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format;
+    /// `ReprAtom α`: a list of atoms fills its lines (`List.repr'`).
+    const ATOM: bool = false;
+    /// `reprTuple a xs` (`ReprTuple`): a pair flattens its second component.
+    fn repr_tuple<R: ReprRt>(&self, xs: &mut Vec<Format>) {
+        xs.push(self.repr_prec::<R>(0));
+    }
+}
+/// `reprPrec a prec`, for a field as its getter returns it.
+pub fn repr_prec<R: ReprRt, T: Repr + ?Sized>(a: &T, prec: u64) -> Format {
+    a.repr_prec::<R>(prec)
+}
+impl<T: Repr + ?Sized> Repr for &T {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        (**self).repr_prec::<R>(prec)
+    }
+    const ATOM: bool = T::ATOM;
+    fn repr_tuple<R: ReprRt>(&self, xs: &mut Vec<Format>) {
+        (**self).repr_tuple::<R>(xs)
+    }
+}
+/// A `Nat` precedence as the instances compare it.
+pub fn prec_of(n: &Nat) -> u64 {
+    n.to_u64().unwrap_or(u64::MAX)
+}
+/// `Format.text s` (a string literal coerced to `Format`).
+pub fn text(s: &str) -> Format {
+    Format::text(LString::new(s))
+}
+/// `a ++ b`.
+pub fn app(a: Format, b: Format) -> Format {
+    Format::append(a, b)
+}
+/// `Format.group f` (all or none).
+pub fn group(f: Format) -> Format {
+    Format::group(f, FlattenBehavior::AllOrNone)
+}
+/// `Format.nest n f`.
+pub fn nest(n: i64, f: Format) -> Format {
+    Format::nest(Int::from_i64(n), f)
+}
+/// `Format.bracket l f r`.
+pub fn bracket(l: &str, f: Format, r: &str) -> Format {
+    group(nest(
+        l.chars().count() as i64,
+        app(app(text(l), f), text(r)),
+    ))
+}
+/// `Format.bracketFill l f r`.
+pub fn bracket_fill(l: &str, f: Format, r: &str) -> Format {
+    Format::group(
+        nest(l.chars().count() as i64, app(app(text(l), f), text(r))),
+        FlattenBehavior::Fill,
+    )
+}
+/// `Repr.addAppParen f prec`.
+pub fn add_app_paren(f: Format, prec: u64) -> Format {
+    if prec >= MAX_PREC {
+        bracket("(", f, ")")
+    } else {
+        f
+    }
+}
+/// `Format.joinSep fs sep`, with `sep` the one value `"," ++ Format.line`.
+pub fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
+    let mut it = fs.into_iter();
+    let Some(first) = it.next() else {
+        return Format::nil();
+    };
+    it.fold(first, |acc, f| app(app(acc, sep.clone()), f))
+}
+fn comma_line() -> Format {
+    app(text(","), Format::line())
+}
+/// `Char.quoteCore c inString`.
+fn quote_char(c: char, in_string: bool, out: &mut String) {
+    match c {
+        '\n' => out.push_str("\\n"),
+        '\t' => out.push_str("\\t"),
+        '\\' => out.push_str("\\\\"),
+        '"' => out.push_str("\\\""),
+        '\'' if !in_string => out.push_str("\\'"),
+        c if (c as u32) <= 31 || c == '\x7f' => {
+            let n = c as u32;
+            out.push_str(&format!("\\x{:x}{:x}", n / 16, n % 16));
+        }
+        c => out.push(c),
+    }
+}
+/// `String.quote s`.
+pub fn string_quote(s: &str) -> String {
+    if s.is_empty() {
+        return "\"\"".to_owned();
+    }
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        quote_char(c, true, &mut out);
+    }
+    out.push('"');
+    out
+}
+
+impl Repr for Nat {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        text(&self.to_string())
+    }
+    const ATOM: bool = true;
+}
+impl Repr for Int {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        let t = text(&self.to_string());
+        if *self < Int::from_i64(0) {
+            add_app_paren(t, prec)
+        } else {
+            t
+        }
+    }
+    const ATOM: bool = true;
+}
+impl Repr for LString {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        text(&string_quote(self.as_str()))
+    }
+    const ATOM: bool = true;
+}
+impl Repr for bool {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        text(if *self { "true" } else { "false" })
+    }
+    const ATOM: bool = true;
+}
+macro_rules! scalar_repr {
+    ($($t:ty),*) => {$(
+        /// `repr n.toNat`.
+        impl Repr for $t {
+            fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+                text(&self.to_string())
+            }
+            const ATOM: bool = true;
+        }
+    )*};
+}
+scalar_repr!(u8, u16, u32, u64, usize);
+impl Repr for Name {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        R::name_repr(self, prec)
+    }
+}
+impl<T: Repr + Value> Repr for crate::Option<T> {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        match self.get() {
+            None => text("none"),
+            Some(a) => add_app_paren(app(text("some "), a.repr_prec::<R>(MAX_PREC)), prec),
+        }
+    }
+}
+impl<T: Repr + Value> Repr for crate::List<T> {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        let fs: Vec<Format> = self.iter().map(|a| a.repr_prec::<R>(0)).collect();
+        if fs.is_empty() {
+            return text("[]");
+        }
+        let body = join_sep(fs, &comma_line());
+        if T::ATOM {
+            bracket_fill("[", body, "]")
+        } else {
+            bracket("[", body, "]")
+        }
+    }
+}
+impl<T: Repr + Value> Repr for LArray<T> {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        if self.is_empty() {
+            return text("#[]");
+        }
+        let fs: Vec<Format> = self.iter().map(|a| a.repr_prec::<R>(0)).collect();
+        bracket_fill("#[", join_sep(fs, &comma_line()), "]")
+    }
+}
+impl<A: Repr + Value, B: Repr + Value> Repr for crate::Prod<A, B> {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        let mut xs = vec![self.fst().repr_prec::<R>(0)];
+        self.snd().repr_tuple::<R>(&mut xs);
+        bracket("(", join_sep(xs, &comma_line()), ")")
+    }
+    /// `Prod.reprTuple (a, b) xs = reprTuple b (repr a :: xs)`.
+    fn repr_tuple<R: ReprRt>(&self, xs: &mut Vec<Format>) {
+        xs.push(self.fst().repr_prec::<R>(0));
+        self.snd().repr_tuple::<R>(xs);
+    }
+}
+impl<T: crate::BoxedScalar + Repr + Copy> Repr for crate::Boxed<T> {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        self.get().repr_prec::<R>(prec)
+    }
+    const ATOM: bool = T::ATOM;
+}

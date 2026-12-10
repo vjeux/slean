@@ -3,21 +3,29 @@
 
 /// `Std.Tactic.BVDecide.BVBinOp` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable)]
+#[lean(name = "Std.Tactic.BVDecide.BVBinOp", rust = crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinOp, enumeration)]
 pub enum BVBinOp {
     /// `Std.Tactic.BVDecide.BVBinOp.and`
+    #[lean(ctor = "and", full = "Std.Tactic.BVDecide.BVBinOp.and")]
     And = 0,
     /// `Std.Tactic.BVDecide.BVBinOp.or`
+    #[lean(ctor = "or", full = "Std.Tactic.BVDecide.BVBinOp.or")]
     Or = 1,
     /// `Std.Tactic.BVDecide.BVBinOp.xor`
+    #[lean(ctor = "xor", full = "Std.Tactic.BVDecide.BVBinOp.xor")]
     Xor = 2,
     /// `Std.Tactic.BVDecide.BVBinOp.add`
+    #[lean(ctor = "add", full = "Std.Tactic.BVDecide.BVBinOp.add")]
     Add = 3,
     /// `Std.Tactic.BVDecide.BVBinOp.mul`
+    #[lean(ctor = "mul", full = "Std.Tactic.BVDecide.BVBinOp.mul")]
     Mul = 4,
     /// `Std.Tactic.BVDecide.BVBinOp.udiv`
+    #[lean(ctor = "udiv", full = "Std.Tactic.BVDecide.BVBinOp.udiv")]
     Udiv = 5,
     /// `Std.Tactic.BVDecide.BVBinOp.umod`
+    #[lean(ctor = "umod", full = "Std.Tactic.BVDecide.BVBinOp.umod")]
     Umod = 6,
 }
 
@@ -48,11 +56,14 @@ impl crate::BoxedScalar for BVBinOp {
 
 /// `Std.Tactic.BVDecide.BVBinPred` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable)]
+#[lean(name = "Std.Tactic.BVDecide.BVBinPred", rust = crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinPred, enumeration)]
 pub enum BVBinPred {
     /// `Std.Tactic.BVDecide.BVBinPred.eq`
+    #[lean(ctor = "eq", full = "Std.Tactic.BVDecide.BVBinPred.eq")]
     Eq = 0,
     /// `Std.Tactic.BVDecide.BVBinPred.ult`
+    #[lean(ctor = "ult", full = "Std.Tactic.BVDecide.BVBinPred.ult")]
     Ult = 1,
 }
 
@@ -974,5 +985,14 @@ pub mod kinds {
     pub struct PackedBitVec;
     pub struct BVPred;
     pub struct ExprPair;
+    #[derive(lean_derive::Hashable)]
+    #[lean(name = "Std.Tactic.BVDecide.BVUnOp", rust = crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp, inductive)]
+    #[lean(ctor = "not", variant = Not, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOpApi>::not(), fields())]
+    #[lean(ctor = "rotateLeft", variant = RotateLeft, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOpApi>::rotate_left(n), fields(n: lean_obj::Nat = "n"))]
+    #[lean(ctor = "rotateRight", variant = RotateRight, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOpApi>::rotate_right(n), fields(n: lean_obj::Nat = "n"))]
+    #[lean(ctor = "arithShiftRightConst", variant = ArithShiftRightConst, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOpApi>::arith_shift_right_const(n), fields(n: lean_obj::Nat = "n"))]
+    #[lean(ctor = "reverse", variant = Reverse, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOpApi>::reverse(), fields())]
+    #[lean(ctor = "clz", variant = Clz, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOpApi>::clz(), fields())]
+    #[lean(ctor = "cpop", variant = Cpop, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOpApi>::cpop(), fields())]
     pub struct BVUnOp;
 }

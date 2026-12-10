@@ -3,13 +3,17 @@
 
 /// `Lean.Meta.NormCast.Label` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.Meta.NormCast.Label", rust = crate::lean::meta::tactic::norm_cast::Label, enumeration)]
 pub enum Label {
     /// `Lean.Meta.NormCast.Label.elim`
+    #[lean(ctor = "elim", full = "Lean.Meta.NormCast.Label.elim")]
     Elim = 0,
     /// `Lean.Meta.NormCast.Label.move`
+    #[lean(ctor = "move", full = "Lean.Meta.NormCast.Label.move")]
     Move = 1,
     /// `Lean.Meta.NormCast.Label.squash`
+    #[lean(ctor = "squash", full = "Lean.Meta.NormCast.Label.squash")]
     Squash = 2,
 }
 

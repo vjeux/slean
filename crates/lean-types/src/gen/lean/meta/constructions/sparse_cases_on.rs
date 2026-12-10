@@ -311,5 +311,10 @@ impl SparseCasesOnKeyApi for SparseCasesOnKey {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct SparseCasesOnInfo;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.SparseCasesOnKey", rust = crate::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey, structure)]
+    #[lean(raw = ind_name)]
+    #[lean(raw = ctors)]
+    #[lean(raw = is_private)]
     pub struct SparseCasesOnKey;
 }

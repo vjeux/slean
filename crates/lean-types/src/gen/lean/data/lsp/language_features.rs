@@ -1286,57 +1286,86 @@ impl CompletionItemApi for CompletionItem {
 
 /// `Lean.Lsp.CompletionItemKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
+#[lean(name = "Lean.Lsp.CompletionItemKind", rust = crate::lean::data::lsp::language_features::CompletionItemKind, enumeration)]
 pub enum CompletionItemKind {
     /// `Lean.Lsp.CompletionItemKind.text`
+    #[lean(ctor = "text", full = "Lean.Lsp.CompletionItemKind.text")]
     Text = 0,
     /// `Lean.Lsp.CompletionItemKind.method`
+    #[lean(ctor = "method", full = "Lean.Lsp.CompletionItemKind.method")]
     Method = 1,
     /// `Lean.Lsp.CompletionItemKind.function`
+    #[lean(ctor = "function", full = "Lean.Lsp.CompletionItemKind.function")]
     Function = 2,
     /// `Lean.Lsp.CompletionItemKind.constructor`
+    #[lean(ctor = "constructor", full = "Lean.Lsp.CompletionItemKind.constructor")]
     Constructor = 3,
     /// `Lean.Lsp.CompletionItemKind.field`
+    #[lean(ctor = "field", full = "Lean.Lsp.CompletionItemKind.field")]
     Field = 4,
     /// `Lean.Lsp.CompletionItemKind.variable`
+    #[lean(ctor = "variable", full = "Lean.Lsp.CompletionItemKind.variable")]
     Variable = 5,
     /// `Lean.Lsp.CompletionItemKind.class`
+    #[lean(ctor = "class", full = "Lean.Lsp.CompletionItemKind.class")]
     Class = 6,
     /// `Lean.Lsp.CompletionItemKind.interface`
+    #[lean(ctor = "interface", full = "Lean.Lsp.CompletionItemKind.interface")]
     Interface = 7,
     /// `Lean.Lsp.CompletionItemKind.module`
+    #[lean(ctor = "module", full = "Lean.Lsp.CompletionItemKind.module")]
     Module = 8,
     /// `Lean.Lsp.CompletionItemKind.property`
+    #[lean(ctor = "property", full = "Lean.Lsp.CompletionItemKind.property")]
     Property = 9,
     /// `Lean.Lsp.CompletionItemKind.unit`
+    #[lean(ctor = "unit", full = "Lean.Lsp.CompletionItemKind.unit")]
     Unit = 10,
     /// `Lean.Lsp.CompletionItemKind.value`
+    #[lean(ctor = "value", full = "Lean.Lsp.CompletionItemKind.value")]
     Value = 11,
     /// `Lean.Lsp.CompletionItemKind.enum`
+    #[lean(ctor = "enum", full = "Lean.Lsp.CompletionItemKind.enum")]
     Enum = 12,
     /// `Lean.Lsp.CompletionItemKind.keyword`
+    #[lean(ctor = "keyword", full = "Lean.Lsp.CompletionItemKind.keyword")]
     Keyword = 13,
     /// `Lean.Lsp.CompletionItemKind.snippet`
+    #[lean(ctor = "snippet", full = "Lean.Lsp.CompletionItemKind.snippet")]
     Snippet = 14,
     /// `Lean.Lsp.CompletionItemKind.color`
+    #[lean(ctor = "color", full = "Lean.Lsp.CompletionItemKind.color")]
     Color = 15,
     /// `Lean.Lsp.CompletionItemKind.file`
+    #[lean(ctor = "file", full = "Lean.Lsp.CompletionItemKind.file")]
     File = 16,
     /// `Lean.Lsp.CompletionItemKind.reference`
+    #[lean(ctor = "reference", full = "Lean.Lsp.CompletionItemKind.reference")]
     Reference = 17,
     /// `Lean.Lsp.CompletionItemKind.folder`
+    #[lean(ctor = "folder", full = "Lean.Lsp.CompletionItemKind.folder")]
     Folder = 18,
     /// `Lean.Lsp.CompletionItemKind.enumMember`
+    #[lean(ctor = "enumMember", full = "Lean.Lsp.CompletionItemKind.enumMember")]
     EnumMember = 19,
     /// `Lean.Lsp.CompletionItemKind.constant`
+    #[lean(ctor = "constant", full = "Lean.Lsp.CompletionItemKind.constant")]
     Constant = 20,
     /// `Lean.Lsp.CompletionItemKind.struct`
+    #[lean(ctor = "struct", full = "Lean.Lsp.CompletionItemKind.struct")]
     Struct = 21,
     /// `Lean.Lsp.CompletionItemKind.event`
+    #[lean(ctor = "event", full = "Lean.Lsp.CompletionItemKind.event")]
     Event = 22,
     /// `Lean.Lsp.CompletionItemKind.operator`
+    #[lean(ctor = "operator", full = "Lean.Lsp.CompletionItemKind.operator")]
     Operator = 23,
     /// `Lean.Lsp.CompletionItemKind.typeParameter`
+    #[lean(
+        ctor = "typeParameter",
+        full = "Lean.Lsp.CompletionItemKind.typeParameter"
+    )]
     TypeParameter = 24,
 }
 
@@ -5215,34 +5244,52 @@ impl ResolvableCompletionListApi for ResolvableCompletionList {
 #[lean(name = "Lean.Lsp.SemanticTokenModifier", rust = crate::lean::data::lsp::language_features::SemanticTokenModifier, enumeration)]
 pub enum SemanticTokenModifier {
     /// `Lean.Lsp.SemanticTokenModifier.declaration`
-    #[lean(ctor = "declaration")]
+    #[lean(
+        ctor = "declaration",
+        full = "Lean.Lsp.SemanticTokenModifier.declaration"
+    )]
     Declaration = 0,
     /// `Lean.Lsp.SemanticTokenModifier.definition`
-    #[lean(ctor = "definition")]
+    #[lean(
+        ctor = "definition",
+        full = "Lean.Lsp.SemanticTokenModifier.definition"
+    )]
     Definition = 1,
     /// `Lean.Lsp.SemanticTokenModifier.readonly`
-    #[lean(ctor = "readonly")]
+    #[lean(ctor = "readonly", full = "Lean.Lsp.SemanticTokenModifier.readonly")]
     Readonly = 2,
     /// `Lean.Lsp.SemanticTokenModifier.static`
-    #[lean(ctor = "static")]
+    #[lean(ctor = "static", full = "Lean.Lsp.SemanticTokenModifier.static")]
     Static = 3,
     /// `Lean.Lsp.SemanticTokenModifier.deprecated`
-    #[lean(ctor = "deprecated")]
+    #[lean(
+        ctor = "deprecated",
+        full = "Lean.Lsp.SemanticTokenModifier.deprecated"
+    )]
     Deprecated = 4,
     /// `Lean.Lsp.SemanticTokenModifier.abstract`
-    #[lean(ctor = "abstract")]
+    #[lean(ctor = "abstract", full = "Lean.Lsp.SemanticTokenModifier.abstract")]
     Abstract = 5,
     /// `Lean.Lsp.SemanticTokenModifier.async`
-    #[lean(ctor = "async")]
+    #[lean(ctor = "async", full = "Lean.Lsp.SemanticTokenModifier.async")]
     Async = 6,
     /// `Lean.Lsp.SemanticTokenModifier.modification`
-    #[lean(ctor = "modification")]
+    #[lean(
+        ctor = "modification",
+        full = "Lean.Lsp.SemanticTokenModifier.modification"
+    )]
     Modification = 7,
     /// `Lean.Lsp.SemanticTokenModifier.documentation`
-    #[lean(ctor = "documentation")]
+    #[lean(
+        ctor = "documentation",
+        full = "Lean.Lsp.SemanticTokenModifier.documentation"
+    )]
     Documentation = 8,
     /// `Lean.Lsp.SemanticTokenModifier.defaultLibrary`
-    #[lean(ctor = "defaultLibrary")]
+    #[lean(
+        ctor = "defaultLibrary",
+        full = "Lean.Lsp.SemanticTokenModifier.defaultLibrary"
+    )]
     DefaultLibrary = 9,
 }
 
@@ -5276,80 +5323,97 @@ impl crate::BoxedScalar for SemanticTokenModifier {
 
 /// `Lean.Lsp.SemanticTokenType` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::ToJson,
+    lean_derive::FromJson,
+    lean_derive::BEq,
+    lean_derive::Hashable,
+)]
 #[lean(name = "Lean.Lsp.SemanticTokenType", rust = crate::lean::data::lsp::language_features::SemanticTokenType, enumeration)]
 pub enum SemanticTokenType {
     /// `Lean.Lsp.SemanticTokenType.keyword`
-    #[lean(ctor = "keyword")]
+    #[lean(ctor = "keyword", full = "Lean.Lsp.SemanticTokenType.keyword")]
     Keyword = 0,
     /// `Lean.Lsp.SemanticTokenType.variable`
-    #[lean(ctor = "variable")]
+    #[lean(ctor = "variable", full = "Lean.Lsp.SemanticTokenType.variable")]
     Variable = 1,
     /// `Lean.Lsp.SemanticTokenType.property`
-    #[lean(ctor = "property")]
+    #[lean(ctor = "property", full = "Lean.Lsp.SemanticTokenType.property")]
     Property = 2,
     /// `Lean.Lsp.SemanticTokenType.function`
-    #[lean(ctor = "function")]
+    #[lean(ctor = "function", full = "Lean.Lsp.SemanticTokenType.function")]
     Function = 3,
     /// `Lean.Lsp.SemanticTokenType.namespace`
-    #[lean(ctor = "namespace")]
+    #[lean(ctor = "namespace", full = "Lean.Lsp.SemanticTokenType.namespace")]
     Namespace = 4,
     /// `Lean.Lsp.SemanticTokenType.type`
-    #[lean(ctor = "type")]
+    #[lean(ctor = "type", full = "Lean.Lsp.SemanticTokenType.type")]
     Type = 5,
     /// `Lean.Lsp.SemanticTokenType.class`
-    #[lean(ctor = "class")]
+    #[lean(ctor = "class", full = "Lean.Lsp.SemanticTokenType.class")]
     Class = 6,
     /// `Lean.Lsp.SemanticTokenType.enum`
-    #[lean(ctor = "enum")]
+    #[lean(ctor = "enum", full = "Lean.Lsp.SemanticTokenType.enum")]
     Enum = 7,
     /// `Lean.Lsp.SemanticTokenType.interface`
-    #[lean(ctor = "interface")]
+    #[lean(ctor = "interface", full = "Lean.Lsp.SemanticTokenType.interface")]
     Interface = 8,
     /// `Lean.Lsp.SemanticTokenType.struct`
-    #[lean(ctor = "struct")]
+    #[lean(ctor = "struct", full = "Lean.Lsp.SemanticTokenType.struct")]
     Struct = 9,
     /// `Lean.Lsp.SemanticTokenType.typeParameter`
-    #[lean(ctor = "typeParameter")]
+    #[lean(
+        ctor = "typeParameter",
+        full = "Lean.Lsp.SemanticTokenType.typeParameter"
+    )]
     TypeParameter = 10,
     /// `Lean.Lsp.SemanticTokenType.parameter`
-    #[lean(ctor = "parameter")]
+    #[lean(ctor = "parameter", full = "Lean.Lsp.SemanticTokenType.parameter")]
     Parameter = 11,
     /// `Lean.Lsp.SemanticTokenType.enumMember`
-    #[lean(ctor = "enumMember")]
+    #[lean(ctor = "enumMember", full = "Lean.Lsp.SemanticTokenType.enumMember")]
     EnumMember = 12,
     /// `Lean.Lsp.SemanticTokenType.event`
-    #[lean(ctor = "event")]
+    #[lean(ctor = "event", full = "Lean.Lsp.SemanticTokenType.event")]
     Event = 13,
     /// `Lean.Lsp.SemanticTokenType.method`
-    #[lean(ctor = "method")]
+    #[lean(ctor = "method", full = "Lean.Lsp.SemanticTokenType.method")]
     Method = 14,
     /// `Lean.Lsp.SemanticTokenType.macro`
-    #[lean(ctor = "macro")]
+    #[lean(ctor = "macro", full = "Lean.Lsp.SemanticTokenType.macro")]
     Macro = 15,
     /// `Lean.Lsp.SemanticTokenType.modifier`
-    #[lean(ctor = "modifier")]
+    #[lean(ctor = "modifier", full = "Lean.Lsp.SemanticTokenType.modifier")]
     Modifier = 16,
     /// `Lean.Lsp.SemanticTokenType.comment`
-    #[lean(ctor = "comment")]
+    #[lean(ctor = "comment", full = "Lean.Lsp.SemanticTokenType.comment")]
     Comment = 17,
     /// `Lean.Lsp.SemanticTokenType.string`
-    #[lean(ctor = "string")]
+    #[lean(ctor = "string", full = "Lean.Lsp.SemanticTokenType.string")]
     String = 18,
     /// `Lean.Lsp.SemanticTokenType.number`
-    #[lean(ctor = "number")]
+    #[lean(ctor = "number", full = "Lean.Lsp.SemanticTokenType.number")]
     Number = 19,
     /// `Lean.Lsp.SemanticTokenType.regexp`
-    #[lean(ctor = "regexp")]
+    #[lean(ctor = "regexp", full = "Lean.Lsp.SemanticTokenType.regexp")]
     Regexp = 20,
     /// `Lean.Lsp.SemanticTokenType.operator`
-    #[lean(ctor = "operator")]
+    #[lean(ctor = "operator", full = "Lean.Lsp.SemanticTokenType.operator")]
     Operator = 21,
     /// `Lean.Lsp.SemanticTokenType.decorator`
-    #[lean(ctor = "decorator")]
+    #[lean(ctor = "decorator", full = "Lean.Lsp.SemanticTokenType.decorator")]
     Decorator = 22,
     /// `Lean.Lsp.SemanticTokenType.leanSorryLike`
-    #[lean(ctor = "leanSorryLike")]
+    #[lean(
+        ctor = "leanSorryLike",
+        full = "Lean.Lsp.SemanticTokenType.leanSorryLike"
+    )]
     LeanSorryLike = 23,
 }
 
@@ -7004,59 +7068,86 @@ impl SymbolInformationApi for SymbolInformation {
 
 /// `Lean.Lsp.SymbolKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Hashable)]
+#[lean(name = "Lean.Lsp.SymbolKind", rust = crate::lean::data::lsp::language_features::SymbolKind, enumeration)]
 pub enum SymbolKind {
     /// `Lean.Lsp.SymbolKind.file`
+    #[lean(ctor = "file", full = "Lean.Lsp.SymbolKind.file")]
     File = 0,
     /// `Lean.Lsp.SymbolKind.module`
+    #[lean(ctor = "module", full = "Lean.Lsp.SymbolKind.module")]
     Module = 1,
     /// `Lean.Lsp.SymbolKind.namespace`
+    #[lean(ctor = "namespace", full = "Lean.Lsp.SymbolKind.namespace")]
     Namespace = 2,
     /// `Lean.Lsp.SymbolKind.package`
+    #[lean(ctor = "package", full = "Lean.Lsp.SymbolKind.package")]
     Package = 3,
     /// `Lean.Lsp.SymbolKind.class`
+    #[lean(ctor = "class", full = "Lean.Lsp.SymbolKind.class")]
     Class = 4,
     /// `Lean.Lsp.SymbolKind.method`
+    #[lean(ctor = "method", full = "Lean.Lsp.SymbolKind.method")]
     Method = 5,
     /// `Lean.Lsp.SymbolKind.property`
+    #[lean(ctor = "property", full = "Lean.Lsp.SymbolKind.property")]
     Property = 6,
     /// `Lean.Lsp.SymbolKind.field`
+    #[lean(ctor = "field", full = "Lean.Lsp.SymbolKind.field")]
     Field = 7,
     /// `Lean.Lsp.SymbolKind.constructor`
+    #[lean(ctor = "constructor", full = "Lean.Lsp.SymbolKind.constructor")]
     Constructor = 8,
     /// `Lean.Lsp.SymbolKind.enum`
+    #[lean(ctor = "enum", full = "Lean.Lsp.SymbolKind.enum")]
     Enum = 9,
     /// `Lean.Lsp.SymbolKind.interface`
+    #[lean(ctor = "interface", full = "Lean.Lsp.SymbolKind.interface")]
     Interface = 10,
     /// `Lean.Lsp.SymbolKind.function`
+    #[lean(ctor = "function", full = "Lean.Lsp.SymbolKind.function")]
     Function = 11,
     /// `Lean.Lsp.SymbolKind.variable`
+    #[lean(ctor = "variable", full = "Lean.Lsp.SymbolKind.variable")]
     Variable = 12,
     /// `Lean.Lsp.SymbolKind.constant`
+    #[lean(ctor = "constant", full = "Lean.Lsp.SymbolKind.constant")]
     Constant = 13,
     /// `Lean.Lsp.SymbolKind.string`
+    #[lean(ctor = "string", full = "Lean.Lsp.SymbolKind.string")]
     String = 14,
     /// `Lean.Lsp.SymbolKind.number`
+    #[lean(ctor = "number", full = "Lean.Lsp.SymbolKind.number")]
     Number = 15,
     /// `Lean.Lsp.SymbolKind.boolean`
+    #[lean(ctor = "boolean", full = "Lean.Lsp.SymbolKind.boolean")]
     Boolean = 16,
     /// `Lean.Lsp.SymbolKind.array`
+    #[lean(ctor = "array", full = "Lean.Lsp.SymbolKind.array")]
     Array = 17,
     /// `Lean.Lsp.SymbolKind.object`
+    #[lean(ctor = "object", full = "Lean.Lsp.SymbolKind.object")]
     Object = 18,
     /// `Lean.Lsp.SymbolKind.key`
+    #[lean(ctor = "key", full = "Lean.Lsp.SymbolKind.key")]
     Key = 19,
     /// `Lean.Lsp.SymbolKind.null`
+    #[lean(ctor = "null", full = "Lean.Lsp.SymbolKind.null")]
     Null = 20,
     /// `Lean.Lsp.SymbolKind.enumMember`
+    #[lean(ctor = "enumMember", full = "Lean.Lsp.SymbolKind.enumMember")]
     EnumMember = 21,
     /// `Lean.Lsp.SymbolKind.struct`
+    #[lean(ctor = "struct", full = "Lean.Lsp.SymbolKind.struct")]
     Struct = 22,
     /// `Lean.Lsp.SymbolKind.event`
+    #[lean(ctor = "event", full = "Lean.Lsp.SymbolKind.event")]
     Event = 23,
     /// `Lean.Lsp.SymbolKind.operator`
+    #[lean(ctor = "operator", full = "Lean.Lsp.SymbolKind.operator")]
     Operator = 24,
     /// `Lean.Lsp.SymbolKind.typeParameter`
+    #[lean(ctor = "typeParameter", full = "Lean.Lsp.SymbolKind.typeParameter")]
     TypeParameter = 25,
 }
 
@@ -7302,6 +7393,10 @@ pub mod kinds {
     pub struct ColorInformation;
     pub struct CompletionIdentifier;
     pub struct CompletionItem;
+    #[derive(lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Lsp.CompletionItemTag", rust = crate::lean::data::lsp::language_features::CompletionItemTag, inductive)]
+    #[lean(ctor = "deprecated", variant = Deprecated, mk = <crate::lean::data::lsp::language_features::CompletionItemTag as crate::lean::data::lsp::language_features::CompletionItemTagApi>::deprecated(), fields())]
+    #[lean(reprctor = "Lean.Lsp.CompletionItemTag.deprecated", variant = Deprecated, args())]
     pub struct CompletionItemTag;
     pub struct CompletionList;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
@@ -7337,11 +7432,16 @@ pub mod kinds {
     pub struct InlayHintOptions;
     pub struct InlayHintParams;
     pub struct InlayHintTooltip;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(
+        lean_derive::ToJson, lean_derive::FromJson, lean_derive::BEq, lean_derive::Hashable,
+    )]
     #[lean(name = "Lean.Lsp.InsertReplaceEdit", rust = crate::lean::data::lsp::language_features::InsertReplaceEdit, structure)]
     #[lean(field = "newText", get = new_text, ty = lean_obj::LString)]
     #[lean(field = "insert", get = insert, ty = crate::lean::data::lsp::basic_aux::Range)]
     #[lean(field = "replace", get = replace, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(raw = new_text)]
+    #[lean(raw = insert)]
+    #[lean(raw = replace)]
     #[lean(mk = <crate::lean::data::lsp::language_features::InsertReplaceEdit as crate::lean::data::lsp::language_features::InsertReplaceEditApi>::mk(new_text, insert, replace))]
     pub struct InsertReplaceEdit;
     pub struct ParameterInformation;
@@ -7385,6 +7485,9 @@ pub mod kinds {
     pub struct SignatureHelpParams;
     pub struct SignatureInformation;
     pub struct SymbolInformation;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Lsp.SymbolTag", rust = crate::lean::data::lsp::language_features::SymbolTag, inductive)]
+    #[lean(ctor = "deprecated", variant = Deprecated, mk = <crate::lean::data::lsp::language_features::SymbolTag as crate::lean::data::lsp::language_features::SymbolTagApi>::deprecated(), fields())]
     pub struct SymbolTag;
     pub struct TypeDefinitionParams;
     pub struct WorkspaceSymbolParams;

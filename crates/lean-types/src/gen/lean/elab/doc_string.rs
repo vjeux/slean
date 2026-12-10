@@ -792,11 +792,14 @@ impl StateApi for State {
 
 /// `Lean.Doc.SuggestionMode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.Doc.SuggestionMode", rust = crate::lean::elab::doc_string::SuggestionMode, enumeration)]
 pub enum SuggestionMode {
     /// `Lean.Doc.SuggestionMode.interactive`
+    #[lean(ctor = "interactive", full = "Lean.Doc.SuggestionMode.interactive")]
     Interactive = 0,
     /// `Lean.Doc.SuggestionMode.batch`
+    #[lean(ctor = "batch", full = "Lean.Doc.SuggestionMode.batch")]
     Batch = 1,
 }
 

@@ -229,6 +229,12 @@ impl IndGroupInstApi for IndGroupInst {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Elab.Structural.IndGroupInfo", rust = crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo, structure)]
+    #[lean(raw = all)]
+    #[lean(raw = num_nested)]
+    #[lean(reprfield = "all", get = all)]
+    #[lean(reprfield = "numNested", get = num_nested)]
     pub struct IndGroupInfo;
     pub struct IndGroupInst;
 }

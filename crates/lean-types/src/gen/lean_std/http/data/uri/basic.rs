@@ -1522,6 +1522,14 @@ pub mod kinds {
     pub struct Host;
     pub struct Origin;
     pub struct Path;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Http.URI.Port", rust = crate::lean_std::http::data::uri::basic::Port, inductive)]
+    #[lean(ctor = "omitted", variant = Omitted, mk = <crate::lean_std::http::data::uri::basic::Port as crate::lean_std::http::data::uri::basic::PortApi>::omitted(), fields())]
+    #[lean(reprctor = "Std.Http.URI.Port.omitted", variant = Omitted, args())]
+    #[lean(ctor = "empty", variant = Empty, mk = <crate::lean_std::http::data::uri::basic::Port as crate::lean_std::http::data::uri::basic::PortApi>::empty(), fields())]
+    #[lean(reprctor = "Std.Http.URI.Port.empty", variant = Empty, args())]
+    #[lean(ctor = "value", variant = Value, mk = <crate::lean_std::http::data::uri::basic::Port as crate::lean_std::http::data::uri::basic::PortApi>::value(port), fields(port: u16 = "port"))]
+    #[lean(reprctor = "Std.Http.URI.Port.value", variant = Value, args(port))]
     pub struct Port;
     pub struct RelativeRef;
     pub struct UserInfo;

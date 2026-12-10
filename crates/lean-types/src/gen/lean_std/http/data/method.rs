@@ -3,87 +3,128 @@
 
 /// `Std.Http.Method` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Std.Http.Method", rust = crate::lean_std::http::data::method::Method, enumeration)]
 pub enum Method {
     /// `Std.Http.Method.acl`
+    #[lean(ctor = "acl", full = "Std.Http.Method.acl")]
     Acl = 0,
     /// `Std.Http.Method.baselineControl`
+    #[lean(ctor = "baselineControl", full = "Std.Http.Method.baselineControl")]
     BaselineControl = 1,
     /// `Std.Http.Method.bind`
+    #[lean(ctor = "bind", full = "Std.Http.Method.bind")]
     Bind = 2,
     /// `Std.Http.Method.checkin`
+    #[lean(ctor = "checkin", full = "Std.Http.Method.checkin")]
     Checkin = 3,
     /// `Std.Http.Method.checkout`
+    #[lean(ctor = "checkout", full = "Std.Http.Method.checkout")]
     Checkout = 4,
     /// `Std.Http.Method.connect`
+    #[lean(ctor = "connect", full = "Std.Http.Method.connect")]
     Connect = 5,
     /// `Std.Http.Method.copy`
+    #[lean(ctor = "copy", full = "Std.Http.Method.copy")]
     Copy = 6,
     /// `Std.Http.Method.delete`
+    #[lean(ctor = "delete", full = "Std.Http.Method.delete")]
     Delete = 7,
     /// `Std.Http.Method.get`
+    #[lean(ctor = "get", full = "Std.Http.Method.get")]
     Get = 8,
     /// `Std.Http.Method.head`
+    #[lean(ctor = "head", full = "Std.Http.Method.head")]
     Head = 9,
     /// `Std.Http.Method.label`
+    #[lean(ctor = "label", full = "Std.Http.Method.label")]
     Label = 10,
     /// `Std.Http.Method.link`
+    #[lean(ctor = "link", full = "Std.Http.Method.link")]
     Link = 11,
     /// `Std.Http.Method.lock`
+    #[lean(ctor = "lock", full = "Std.Http.Method.lock")]
     Lock = 12,
     /// `Std.Http.Method.merge`
+    #[lean(ctor = "merge", full = "Std.Http.Method.merge")]
     Merge = 13,
     /// `Std.Http.Method.mkactivity`
+    #[lean(ctor = "mkactivity", full = "Std.Http.Method.mkactivity")]
     Mkactivity = 14,
     /// `Std.Http.Method.mkcalendar`
+    #[lean(ctor = "mkcalendar", full = "Std.Http.Method.mkcalendar")]
     Mkcalendar = 15,
     /// `Std.Http.Method.mkcol`
+    #[lean(ctor = "mkcol", full = "Std.Http.Method.mkcol")]
     Mkcol = 16,
     /// `Std.Http.Method.mkredirectref`
+    #[lean(ctor = "mkredirectref", full = "Std.Http.Method.mkredirectref")]
     Mkredirectref = 17,
     /// `Std.Http.Method.mkworkspace`
+    #[lean(ctor = "mkworkspace", full = "Std.Http.Method.mkworkspace")]
     Mkworkspace = 18,
     /// `Std.Http.Method.move`
+    #[lean(ctor = "move", full = "Std.Http.Method.move")]
     Move = 19,
     /// `Std.Http.Method.options`
+    #[lean(ctor = "options", full = "Std.Http.Method.options")]
     Options = 20,
     /// `Std.Http.Method.orderpatch`
+    #[lean(ctor = "orderpatch", full = "Std.Http.Method.orderpatch")]
     Orderpatch = 21,
     /// `Std.Http.Method.patch`
+    #[lean(ctor = "patch", full = "Std.Http.Method.patch")]
     Patch = 22,
     /// `Std.Http.Method.post`
+    #[lean(ctor = "post", full = "Std.Http.Method.post")]
     Post = 23,
     /// `Std.Http.Method.pri`
+    #[lean(ctor = "pri", full = "Std.Http.Method.pri")]
     Pri = 24,
     /// `Std.Http.Method.propfind`
+    #[lean(ctor = "propfind", full = "Std.Http.Method.propfind")]
     Propfind = 25,
     /// `Std.Http.Method.proppatch`
+    #[lean(ctor = "proppatch", full = "Std.Http.Method.proppatch")]
     Proppatch = 26,
     /// `Std.Http.Method.put`
+    #[lean(ctor = "put", full = "Std.Http.Method.put")]
     Put = 27,
     /// `Std.Http.Method.query`
+    #[lean(ctor = "query", full = "Std.Http.Method.query")]
     Query = 28,
     /// `Std.Http.Method.rebind`
+    #[lean(ctor = "rebind", full = "Std.Http.Method.rebind")]
     Rebind = 29,
     /// `Std.Http.Method.report`
+    #[lean(ctor = "report", full = "Std.Http.Method.report")]
     Report = 30,
     /// `Std.Http.Method.search`
+    #[lean(ctor = "search", full = "Std.Http.Method.search")]
     Search = 31,
     /// `Std.Http.Method.trace`
+    #[lean(ctor = "trace", full = "Std.Http.Method.trace")]
     Trace = 32,
     /// `Std.Http.Method.unbind`
+    #[lean(ctor = "unbind", full = "Std.Http.Method.unbind")]
     Unbind = 33,
     /// `Std.Http.Method.uncheckout`
+    #[lean(ctor = "uncheckout", full = "Std.Http.Method.uncheckout")]
     Uncheckout = 34,
     /// `Std.Http.Method.unlink`
+    #[lean(ctor = "unlink", full = "Std.Http.Method.unlink")]
     Unlink = 35,
     /// `Std.Http.Method.unlock`
+    #[lean(ctor = "unlock", full = "Std.Http.Method.unlock")]
     Unlock = 36,
     /// `Std.Http.Method.update`
+    #[lean(ctor = "update", full = "Std.Http.Method.update")]
     Update = 37,
     /// `Std.Http.Method.updateredirectref`
+    #[lean(ctor = "updateredirectref", full = "Std.Http.Method.updateredirectref")]
     Updateredirectref = 38,
     /// `Std.Http.Method.versionControl`
+    #[lean(ctor = "versionControl", full = "Std.Http.Method.versionControl")]
     VersionControl = 39,
 }
 

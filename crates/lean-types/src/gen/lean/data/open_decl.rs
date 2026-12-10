@@ -103,5 +103,9 @@ impl OpenDeclApi for OpenDecl {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.OpenDecl", rust = crate::lean::data::open_decl::OpenDecl, inductive)]
+    #[lean(ctor = "simple", variant = Simple, mk = <crate::lean::data::open_decl::OpenDecl as crate::lean::data::open_decl::OpenDeclApi>::simple(ns, except), fields(ns: crate::init::prelude::Name = "ns", except: crate::List<crate::init::prelude::Name> = "except"))]
+    #[lean(ctor = "explicit", variant = Explicit, mk = <crate::lean::data::open_decl::OpenDecl as crate::lean::data::open_decl::OpenDeclApi>::explicit(id, decl_name), fields(id: crate::init::prelude::Name = "id", decl_name: crate::init::prelude::Name = "declName"))]
     pub struct OpenDecl;
 }

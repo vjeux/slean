@@ -3,17 +3,32 @@
 
 /// `Lean.Compiler.InlineAttributeKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Hashable)]
+#[lean(name = "Lean.Compiler.InlineAttributeKind", rust = crate::lean::compiler::inline_attrs::InlineAttributeKind, enumeration)]
 pub enum InlineAttributeKind {
     /// `Lean.Compiler.InlineAttributeKind.inline`
+    #[lean(ctor = "inline", full = "Lean.Compiler.InlineAttributeKind.inline")]
     Inline = 0,
     /// `Lean.Compiler.InlineAttributeKind.noinline`
+    #[lean(ctor = "noinline", full = "Lean.Compiler.InlineAttributeKind.noinline")]
     Noinline = 1,
     /// `Lean.Compiler.InlineAttributeKind.macroInline`
+    #[lean(
+        ctor = "macroInline",
+        full = "Lean.Compiler.InlineAttributeKind.macroInline"
+    )]
     MacroInline = 2,
     /// `Lean.Compiler.InlineAttributeKind.inlineIfReduce`
+    #[lean(
+        ctor = "inlineIfReduce",
+        full = "Lean.Compiler.InlineAttributeKind.inlineIfReduce"
+    )]
     InlineIfReduce = 3,
     /// `Lean.Compiler.InlineAttributeKind.alwaysInline`
+    #[lean(
+        ctor = "alwaysInline",
+        full = "Lean.Compiler.InlineAttributeKind.alwaysInline"
+    )]
     AlwaysInline = 4,
 }
 

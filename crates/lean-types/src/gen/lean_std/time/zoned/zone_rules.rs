@@ -209,11 +209,14 @@ impl LocalTimeTypeApi for LocalTimeType {
 
 /// `Std.Time.TimeZone.StdWall` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.TimeZone.StdWall", rust = crate::lean_std::time::zoned::zone_rules::StdWall, enumeration)]
 pub enum StdWall {
     /// `Std.Time.TimeZone.StdWall.wall`
+    #[lean(ctor = "wall", full = "Std.Time.TimeZone.StdWall.wall")]
     Wall = 0,
     /// `Std.Time.TimeZone.StdWall.standard`
+    #[lean(ctor = "standard", full = "Std.Time.TimeZone.StdWall.standard")]
     Standard = 1,
 }
 
@@ -344,11 +347,14 @@ impl TransitionApi for Transition {
 
 /// `Std.Time.TimeZone.UTLocal` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.TimeZone.UTLocal", rust = crate::lean_std::time::zoned::zone_rules::UTLocal, enumeration)]
 pub enum UTLocal {
     /// `Std.Time.TimeZone.UTLocal.ut`
+    #[lean(ctor = "ut", full = "Std.Time.TimeZone.UTLocal.ut")]
     Ut = 0,
     /// `Std.Time.TimeZone.UTLocal.local`
+    #[lean(ctor = "local", full = "Std.Time.TimeZone.UTLocal.local")]
     Local = 1,
 }
 

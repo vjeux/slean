@@ -326,10 +326,10 @@ pub struct TypeDb {
     pub emitted: Option<rustc_hash::FxHashSet<String>>,
     /// Type name -> the classes whose instance Lean's deriving handler generated (set by
     /// [`TypeDb::find_derived`]; lean-derive implements them, spec 002 FR17).
-    pub derived: FxHashMap<String, Vec<(&'static str, bool)>>,
+    pub derived: FxHashMap<String, Vec<(&'static str, Vec<bool>)>>,
     /// The derives emitted: (Lean type, its view path, class, whether the instance function
-    /// borrows its argument), set by [`TypeDb::emit_safe_views`].
-    pub derive_emitted: Vec<(String, String, &'static str, bool)>,
+    /// borrows each parameter), set by [`TypeDb::emit_safe_views`].
+    pub derive_emitted: Vec<(String, String, &'static str, Vec<bool>)>,
     /// Rust names of types whose last component collides within their module.
     rust_names: FxHashMap<String, String>,
     names: FxHashMap<NameId, String>,

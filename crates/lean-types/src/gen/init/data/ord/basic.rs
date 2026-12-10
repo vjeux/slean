@@ -32,13 +32,17 @@ impl<T0: lean_obj::Value> OrdApi<T0> for Ord<T0> {
 
 /// `Ordering` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Ordering", rust = crate::init::data::ord::basic::Ordering, enumeration)]
 pub enum Ordering {
     /// `Ordering.lt`
+    #[lean(ctor = "lt", full = "Ordering.lt")]
     Lt = 0,
     /// `Ordering.eq`
+    #[lean(ctor = "eq", full = "Ordering.eq")]
     Eq = 1,
     /// `Ordering.gt`
+    #[lean(ctor = "gt", full = "Ordering.gt")]
     Gt = 2,
 }
 

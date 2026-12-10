@@ -219,16 +219,36 @@ impl lean_obj::HashEq for kinds::Range {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(
+        lean_derive::ToJson,
+        lean_derive::FromJson,
+        lean_derive::BEq,
+        lean_derive::Hashable,
+        lean_derive::Repr,
+    )]
     #[lean(name = "Lean.Lsp.Position", rust = crate::lean::data::lsp::basic_aux::Position, structure)]
     #[lean(field = "line", get = line, ty = lean_obj::Nat)]
     #[lean(field = "character", get = character, ty = lean_obj::Nat)]
+    #[lean(raw = line)]
+    #[lean(raw = character)]
+    #[lean(reprfield = "line", get = line)]
+    #[lean(reprfield = "character", get = character)]
     #[lean(mk = <crate::lean::data::lsp::basic_aux::Position as crate::lean::data::lsp::basic_aux::PositionApi>::mk(line, character))]
     pub struct Position;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(
+        lean_derive::ToJson,
+        lean_derive::FromJson,
+        lean_derive::BEq,
+        lean_derive::Hashable,
+        lean_derive::Repr,
+    )]
     #[lean(name = "Lean.Lsp.Range", rust = crate::lean::data::lsp::basic_aux::Range, structure)]
     #[lean(field = "start", get = start, ty = crate::lean::data::lsp::basic_aux::Position)]
     #[lean(field = "end", get = end, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(raw = start)]
+    #[lean(raw = end)]
+    #[lean(reprfield = "start", get = start)]
+    #[lean(reprfield = "end", get = end)]
     #[lean(mk = <crate::lean::data::lsp::basic_aux::Range as crate::lean::data::lsp::basic_aux::RangeApi>::mk(start, end))]
     pub struct Range;
 }

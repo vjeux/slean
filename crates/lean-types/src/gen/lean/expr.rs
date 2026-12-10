@@ -3,15 +3,20 @@
 
 /// `Lean.BinderInfo` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.BinderInfo", rust = crate::lean::expr::BinderInfo, enumeration)]
 pub enum BinderInfo {
     /// `Lean.BinderInfo.default`
+    #[lean(ctor = "default", full = "Lean.BinderInfo.default")]
     Default = 0,
     /// `Lean.BinderInfo.implicit`
+    #[lean(ctor = "implicit", full = "Lean.BinderInfo.implicit")]
     Implicit = 1,
     /// `Lean.BinderInfo.strictImplicit`
+    #[lean(ctor = "strictImplicit", full = "Lean.BinderInfo.strictImplicit")]
     StrictImplicit = 2,
     /// `Lean.BinderInfo.instImplicit`
+    #[lean(ctor = "instImplicit", full = "Lean.BinderInfo.instImplicit")]
     InstImplicit = 3,
 }
 
@@ -541,6 +546,12 @@ pub mod kinds {
     pub struct Expr;
     pub struct ExprStructEq;
     pub struct FVarId;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Literal", rust = crate::lean::expr::Literal, inductive)]
+    #[lean(ctor = "natVal", variant = NatVal, mk = <crate::lean::expr::Literal as crate::lean::expr::LiteralApi>::nat_val(val), fields(val: lean_obj::Nat = "val"))]
+    #[lean(reprctor = "Lean.Literal.natVal", variant = NatVal, args(val))]
+    #[lean(ctor = "strVal", variant = StrVal, mk = <crate::lean::expr::Literal as crate::lean::expr::LiteralApi>::str_val(val), fields(val: lean_obj::LString = "val"))]
+    #[lean(reprctor = "Lean.Literal.strVal", variant = StrVal, args(val))]
     pub struct Literal;
     pub struct MVarId;
 }

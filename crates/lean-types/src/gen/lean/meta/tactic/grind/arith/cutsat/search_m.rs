@@ -233,11 +233,14 @@ impl CaseKindApi for CaseKind {
 
 /// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Meta.Grind.Arith.Cutsat.Search.Kind", rust = crate::lean::meta::tactic::grind::arith::cutsat::search_m::Kind, enumeration)]
 pub enum Kind {
     /// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.rat`
+    #[lean(ctor = "rat", full = "Lean.Meta.Grind.Arith.Cutsat.Search.Kind.rat")]
     Rat = 0,
     /// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.int`
+    #[lean(ctor = "int", full = "Lean.Meta.Grind.Arith.Cutsat.Search.Kind.int")]
     Int = 1,
 }
 

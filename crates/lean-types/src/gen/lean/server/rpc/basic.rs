@@ -10,10 +10,10 @@ pub type RpcRef = usize;
 #[lean(name = "Lean.Lsp.RpcWireFormat", rust = crate::lean::server::rpc::basic::RpcWireFormat, enumeration)]
 pub enum RpcWireFormat {
     /// `Lean.Lsp.RpcWireFormat.v0`
-    #[lean(ctor = "v0")]
+    #[lean(ctor = "v0", full = "Lean.Lsp.RpcWireFormat.v0")]
     V0 = 0,
     /// `Lean.Lsp.RpcWireFormat.v1`
-    #[lean(ctor = "v1")]
+    #[lean(ctor = "v1", full = "Lean.Lsp.RpcWireFormat.v1")]
     V1 = 1,
 }
 

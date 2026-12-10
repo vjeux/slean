@@ -3,11 +3,17 @@
 
 /// `Std.Http.Protocol.H1.RedirectBodyAction` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Http.Protocol.H1.RedirectBodyAction", rust = crate::lean_std::http::protocol::h1::redirect::RedirectBodyAction, enumeration)]
 pub enum RedirectBodyAction {
     /// `Std.Http.Protocol.H1.RedirectBodyAction.empty`
+    #[lean(ctor = "empty", full = "Std.Http.Protocol.H1.RedirectBodyAction.empty")]
     Empty = 0,
     /// `Std.Http.Protocol.H1.RedirectBodyAction.replay`
+    #[lean(
+        ctor = "replay",
+        full = "Std.Http.Protocol.H1.RedirectBodyAction.replay"
+    )]
     Replay = 1,
 }
 

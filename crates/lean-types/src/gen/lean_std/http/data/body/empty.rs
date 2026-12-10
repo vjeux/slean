@@ -53,5 +53,8 @@ impl EmptyApi for Empty {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Std.Http.Body.Empty", rust = crate::lean_std::http::data::body::empty::Empty, inductive)]
+    #[lean(ctor = "mk", variant = Mk, mk = <crate::lean_std::http::data::body::empty::Empty as crate::lean_std::http::data::body::empty::EmptyApi>::mk_(), fields())]
     pub struct Empty;
 }

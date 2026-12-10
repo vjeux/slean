@@ -7,22 +7,22 @@
 #[lean(name = "Lean.Widget.DiffTag", rust = crate::lean::widget::interactive_code::DiffTag, enumeration)]
 pub enum DiffTag {
     /// `Lean.Widget.DiffTag.wasChanged`
-    #[lean(ctor = "wasChanged")]
+    #[lean(ctor = "wasChanged", full = "Lean.Widget.DiffTag.wasChanged")]
     WasChanged = 0,
     /// `Lean.Widget.DiffTag.willChange`
-    #[lean(ctor = "willChange")]
+    #[lean(ctor = "willChange", full = "Lean.Widget.DiffTag.willChange")]
     WillChange = 1,
     /// `Lean.Widget.DiffTag.wasDeleted`
-    #[lean(ctor = "wasDeleted")]
+    #[lean(ctor = "wasDeleted", full = "Lean.Widget.DiffTag.wasDeleted")]
     WasDeleted = 2,
     /// `Lean.Widget.DiffTag.willDelete`
-    #[lean(ctor = "willDelete")]
+    #[lean(ctor = "willDelete", full = "Lean.Widget.DiffTag.willDelete")]
     WillDelete = 3,
     /// `Lean.Widget.DiffTag.wasInserted`
-    #[lean(ctor = "wasInserted")]
+    #[lean(ctor = "wasInserted", full = "Lean.Widget.DiffTag.wasInserted")]
     WasInserted = 4,
     /// `Lean.Widget.DiffTag.willInsert`
-    #[lean(ctor = "willInsert")]
+    #[lean(ctor = "willInsert", full = "Lean.Widget.DiffTag.willInsert")]
     WillInsert = 5,
 }
 

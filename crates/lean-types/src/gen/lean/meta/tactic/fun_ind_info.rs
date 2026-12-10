@@ -175,13 +175,17 @@ impl FunIndInfoApi for FunIndInfo {
 
 /// `Lean.Meta.FunIndParamKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.Meta.FunIndParamKind", rust = crate::lean::meta::tactic::fun_ind_info::FunIndParamKind, enumeration)]
 pub enum FunIndParamKind {
     /// `Lean.Meta.FunIndParamKind.dropped`
+    #[lean(ctor = "dropped", full = "Lean.Meta.FunIndParamKind.dropped")]
     Dropped = 0,
     /// `Lean.Meta.FunIndParamKind.param`
+    #[lean(ctor = "param", full = "Lean.Meta.FunIndParamKind.param")]
     Param = 1,
     /// `Lean.Meta.FunIndParamKind.target`
+    #[lean(ctor = "target", full = "Lean.Meta.FunIndParamKind.target")]
     Target = 2,
 }
 
@@ -208,5 +212,11 @@ impl crate::BoxedScalar for FunIndParamKind {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.FunIndInfo", rust = crate::lean::meta::tactic::fun_ind_info::FunIndInfo, structure)]
+    #[lean(reprfield = "funName", get = fun_name)]
+    #[lean(reprfield = "funIndName", get = fun_ind_name)]
+    #[lean(reprfield = "levelMask", get = level_mask)]
+    #[lean(reprfield = "params", get = params)]
     pub struct FunIndInfo;
 }

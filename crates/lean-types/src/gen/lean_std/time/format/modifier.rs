@@ -3,15 +3,20 @@
 
 /// `Std.Time.DayPeriod` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.DayPeriod", rust = crate::lean_std::time::format::modifier::DayPeriod, enumeration)]
 pub enum DayPeriod {
     /// `Std.Time.DayPeriod.am`
+    #[lean(ctor = "am", full = "Std.Time.DayPeriod.am")]
     Am = 0,
     /// `Std.Time.DayPeriod.pm`
+    #[lean(ctor = "pm", full = "Std.Time.DayPeriod.pm")]
     Pm = 1,
     /// `Std.Time.DayPeriod.noon`
+    #[lean(ctor = "noon", full = "Std.Time.DayPeriod.noon")]
     Noon = 2,
     /// `Std.Time.DayPeriod.midnight`
+    #[lean(ctor = "midnight", full = "Std.Time.DayPeriod.midnight")]
     Midnight = 3,
 }
 
@@ -39,19 +44,26 @@ impl crate::BoxedScalar for DayPeriod {
 
 /// `Std.Time.ExtendedDayPeriod` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.ExtendedDayPeriod", rust = crate::lean_std::time::format::modifier::ExtendedDayPeriod, enumeration)]
 pub enum ExtendedDayPeriod {
     /// `Std.Time.ExtendedDayPeriod.midnight`
+    #[lean(ctor = "midnight", full = "Std.Time.ExtendedDayPeriod.midnight")]
     Midnight = 0,
     /// `Std.Time.ExtendedDayPeriod.night`
+    #[lean(ctor = "night", full = "Std.Time.ExtendedDayPeriod.night")]
     Night = 1,
     /// `Std.Time.ExtendedDayPeriod.morning`
+    #[lean(ctor = "morning", full = "Std.Time.ExtendedDayPeriod.morning")]
     Morning = 2,
     /// `Std.Time.ExtendedDayPeriod.noon`
+    #[lean(ctor = "noon", full = "Std.Time.ExtendedDayPeriod.noon")]
     Noon = 3,
     /// `Std.Time.ExtendedDayPeriod.afternoon`
+    #[lean(ctor = "afternoon", full = "Std.Time.ExtendedDayPeriod.afternoon")]
     Afternoon = 4,
     /// `Std.Time.ExtendedDayPeriod.evening`
+    #[lean(ctor = "evening", full = "Std.Time.ExtendedDayPeriod.evening")]
     Evening = 5,
 }
 
@@ -929,11 +941,14 @@ impl NumberApi for Number {
 
 /// `Std.Time.OffsetO` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.OffsetO", rust = crate::lean_std::time::format::modifier::OffsetO, enumeration)]
 pub enum OffsetO {
     /// `Std.Time.OffsetO.short`
+    #[lean(ctor = "short", full = "Std.Time.OffsetO.short")]
     Short = 0,
     /// `Std.Time.OffsetO.full`
+    #[lean(ctor = "full", full = "Std.Time.OffsetO.full")]
     Full = 1,
 }
 
@@ -959,17 +974,26 @@ impl crate::BoxedScalar for OffsetO {
 
 /// `Std.Time.OffsetX` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.OffsetX", rust = crate::lean_std::time::format::modifier::OffsetX, enumeration)]
 pub enum OffsetX {
     /// `Std.Time.OffsetX.hour`
+    #[lean(ctor = "hour", full = "Std.Time.OffsetX.hour")]
     Hour = 0,
     /// `Std.Time.OffsetX.hourMinute`
+    #[lean(ctor = "hourMinute", full = "Std.Time.OffsetX.hourMinute")]
     HourMinute = 1,
     /// `Std.Time.OffsetX.hourMinuteColon`
+    #[lean(ctor = "hourMinuteColon", full = "Std.Time.OffsetX.hourMinuteColon")]
     HourMinuteColon = 2,
     /// `Std.Time.OffsetX.hourMinuteSecond`
+    #[lean(ctor = "hourMinuteSecond", full = "Std.Time.OffsetX.hourMinuteSecond")]
     HourMinuteSecond = 3,
     /// `Std.Time.OffsetX.hourMinuteSecondColon`
+    #[lean(
+        ctor = "hourMinuteSecondColon",
+        full = "Std.Time.OffsetX.hourMinuteSecondColon"
+    )]
     HourMinuteSecondColon = 4,
 }
 
@@ -998,13 +1022,20 @@ impl crate::BoxedScalar for OffsetX {
 
 /// `Std.Time.OffsetZ` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.OffsetZ", rust = crate::lean_std::time::format::modifier::OffsetZ, enumeration)]
 pub enum OffsetZ {
     /// `Std.Time.OffsetZ.hourMinute`
+    #[lean(ctor = "hourMinute", full = "Std.Time.OffsetZ.hourMinute")]
     HourMinute = 0,
     /// `Std.Time.OffsetZ.full`
+    #[lean(ctor = "full", full = "Std.Time.OffsetZ.full")]
     Full = 1,
     /// `Std.Time.OffsetZ.hourMinuteSecondColon`
+    #[lean(
+        ctor = "hourMinuteSecondColon",
+        full = "Std.Time.OffsetZ.hourMinuteSecondColon"
+    )]
     HourMinuteSecondColon = 2,
 }
 
@@ -1031,15 +1062,20 @@ impl crate::BoxedScalar for OffsetZ {
 
 /// `Std.Time.Text` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.Text", rust = crate::lean_std::time::format::modifier::Text, enumeration)]
 pub enum Text {
     /// `Std.Time.Text.short`
+    #[lean(ctor = "short", full = "Std.Time.Text.short")]
     Short = 0,
     /// `Std.Time.Text.full`
+    #[lean(ctor = "full", full = "Std.Time.Text.full")]
     Full = 1,
     /// `Std.Time.Text.narrow`
+    #[lean(ctor = "narrow", full = "Std.Time.Text.narrow")]
     Narrow = 2,
     /// `Std.Time.Text.twoLetterShort`
+    #[lean(ctor = "twoLetterShort", full = "Std.Time.Text.twoLetterShort")]
     TwoLetterShort = 3,
 }
 
@@ -1146,13 +1182,17 @@ impl YearApi for Year {
 
 /// `Std.Time.ZoneId` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.ZoneId", rust = crate::lean_std::time::format::modifier::ZoneId, enumeration)]
 pub enum ZoneId {
     /// `Std.Time.ZoneId.unknown`
+    #[lean(ctor = "unknown", full = "Std.Time.ZoneId.unknown")]
     Unknown = 0,
     /// `Std.Time.ZoneId.short`
+    #[lean(ctor = "short", full = "Std.Time.ZoneId.short")]
     Short = 1,
     /// `Std.Time.ZoneId.full`
+    #[lean(ctor = "full", full = "Std.Time.ZoneId.full")]
     Full = 2,
 }
 
@@ -1179,11 +1219,14 @@ impl crate::BoxedScalar for ZoneId {
 
 /// `Std.Time.ZoneName` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.ZoneName", rust = crate::lean_std::time::format::modifier::ZoneName, enumeration)]
 pub enum ZoneName {
     /// `Std.Time.ZoneName.short`
+    #[lean(ctor = "short", full = "Std.Time.ZoneName.short")]
     Short = 0,
     /// `Std.Time.ZoneName.full`
+    #[lean(ctor = "full", full = "Std.Time.ZoneName.full")]
     Full = 1,
 }
 
@@ -1209,8 +1252,24 @@ impl crate::BoxedScalar for ZoneName {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.Fraction", rust = crate::lean_std::time::format::modifier::Fraction, inductive)]
+    #[lean(ctor = "nano", variant = Nano, mk = <crate::lean_std::time::format::modifier::Fraction as crate::lean_std::time::format::modifier::FractionApi>::nano(), fields())]
+    #[lean(reprctor = "Std.Time.Fraction.nano", variant = Nano, args())]
+    #[lean(ctor = "truncated", variant = Truncated, mk = <crate::lean_std::time::format::modifier::Fraction as crate::lean_std::time::format::modifier::FractionApi>::truncated(digits), fields(digits: lean_obj::Nat = "digits"))]
+    #[lean(reprctor = "Std.Time.Fraction.truncated", variant = Truncated, args(digits))]
     pub struct Fraction;
     pub struct Modifier;
     pub struct Number;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.Year", rust = crate::lean_std::time::format::modifier::Year, inductive)]
+    #[lean(ctor = "any", variant = Any, mk = <crate::lean_std::time::format::modifier::Year as crate::lean_std::time::format::modifier::YearApi>::any(), fields())]
+    #[lean(reprctor = "Std.Time.Year.any", variant = Any, args())]
+    #[lean(ctor = "twoDigit", variant = TwoDigit, mk = <crate::lean_std::time::format::modifier::Year as crate::lean_std::time::format::modifier::YearApi>::two_digit(), fields())]
+    #[lean(reprctor = "Std.Time.Year.twoDigit", variant = TwoDigit, args())]
+    #[lean(ctor = "fourDigit", variant = FourDigit, mk = <crate::lean_std::time::format::modifier::Year as crate::lean_std::time::format::modifier::YearApi>::four_digit(), fields())]
+    #[lean(reprctor = "Std.Time.Year.fourDigit", variant = FourDigit, args())]
+    #[lean(ctor = "extended", variant = Extended, mk = <crate::lean_std::time::format::modifier::Year as crate::lean_std::time::format::modifier::YearApi>::extended(num), fields(num: lean_obj::Nat = "num"))]
+    #[lean(reprctor = "Std.Time.Year.extended", variant = Extended, args(num))]
     pub struct Year;
 }

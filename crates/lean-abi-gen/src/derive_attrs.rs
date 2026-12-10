@@ -10,7 +10,19 @@ use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
 /// The classes lean-derive implements, with the method of the handler's instance function.
-pub const CLASSES: &[(&str, &str)] = &[("ToJson", "toJson"), ("FromJson", "fromJson")];
+pub const CLASSES: &[(&str, &str)] = &[
+    ("ToJson", "toJson"),
+    ("FromJson", "fromJson"),
+    ("BEq", "beq"),
+    ("Hashable", "hash"),
+    ("Repr", "repr"),
+];
+
+/// Whether `class` is computed over the constructor's own fields (parents whole) rather than
+/// the flattened structure fields.
+fn raw_class(class: &str) -> bool {
+    matches!(class, "BEq" | "Hashable" | "Repr")
+}
 
 /// A type's shape for the derives.
 enum Shape {
@@ -52,14 +64,14 @@ impl TypeDb {
             let Ok(ir) = crate::calls::module_ir(search, &module) else {
                 continue;
             };
-            // Declaration name -> whether it borrows its first parameter.
-            let decls: FxHashMap<String, bool> = ir
+            // Declaration name -> whether it borrows each parameter.
+            let decls: FxHashMap<String, Vec<bool>> = ir
                 .decls
                 .iter()
                 .map(|d| {
                     (
                         d.name().to_string(),
-                        d.params().first().is_some_and(|p| p.borrow),
+                        d.params().iter().map(|p| p.borrow).collect::<Vec<bool>>(),
                     )
                 })
                 .collect();
@@ -68,11 +80,11 @@ impl TypeDb {
                     Some((ns, last)) => (format!("{ns}."), last.to_string()),
                     None => (String::new(), t.clone()),
                 };
-                let classes: Vec<(&'static str, bool)> = CLASSES
+                let classes: Vec<(&'static str, Vec<bool>)> = CLASSES
                     .iter()
                     .filter_map(|(c, m)| {
                         let b = decls.get(&format!("{ns}inst{c}{last}.{m}"))?;
-                        Some((*c, *b))
+                        Some((*c, b.clone()))
                     })
                     .collect();
                 if !classes.is_empty() {
@@ -217,6 +229,25 @@ impl TypeDb {
 
     /// Whether lean-derive can derive `class` for values of `ty`: lean-types' base instances, or
     /// a type in `ok` (deriving it).
+    /// Whether each constructor field (after the parameters) is an explicit binder.
+    fn ctor_explicit(&self, ind: &Inductive, ctor: &str) -> Vec<bool> {
+        let Some(rec) = self.record(ctor) else {
+            return Vec::new();
+        };
+        let t = self.db.terms();
+        let mut e = ExprId(self.db.consts()[rec as usize].ty);
+        let mut k = 0u32;
+        let mut out = Vec::new();
+        while let ExprView::Pi(_, _, body, bi) = t.expr_view(e) {
+            if k >= ind.num_params {
+                out.push(bi == slean_term::BinderInfo::Default);
+            }
+            k += 1;
+            e = body;
+        }
+        out
+    }
+
     /// A type expression's head constant and arguments.
     fn head_args(&self, e: ExprId) -> (Option<String>, Vec<ExprId>) {
         let t = self.db.terms();
@@ -237,7 +268,19 @@ impl TypeDb {
     /// Whether lean-derive can derive the class for values of `ty` (Lean type `e`): lean-types'
     /// base instances, or a type in `ok`. A single-field structure over a scalar has the scalar's
     /// Rust type but instances of its own, so a scalar type must come from the scalar itself.
-    fn derive_ty_ok(&self, ty: &RustTy, e: Option<ExprId>, ok: &FxHashSet<String>) -> bool {
+    fn derive_ty_ok(
+        &self,
+        class: &str,
+        ty: &RustTy,
+        e: Option<ExprId>,
+        ok: &FxHashSet<String>,
+    ) -> bool {
+        let raw = raw_class(class);
+        let repr = class == "Repr";
+        // `Repr` shows a type or a proof as `_`.
+        if repr && matches!(ty, RustTy::Erased) {
+            return true;
+        }
         let (head, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
         if matches!(
             ty,
@@ -251,6 +294,11 @@ impl TypeDb {
         match ty {
             RustTy::Bool | RustTy::Nat | RustTy::Int | RustTy::Str => true,
             RustTy::Scalar(crate::types::Scalar::U64 | crate::types::Scalar::USize) => true,
+            RustTy::Scalar(
+                crate::types::Scalar::U8 | crate::types::Scalar::U16 | crate::types::Scalar::U32,
+            ) => raw,
+            // A `Char` is a `u32`, whose `Repr` is `UInt32`'s.
+            RustTy::Char => raw && !repr,
             RustTy::Enum { path, .. } => ok.contains(path),
             // Single-field structures with a hand-written base instance in lean-types.
             RustTy::View {
@@ -258,7 +306,7 @@ impl TypeDb {
                 args,
                 trivial: true,
             } => {
-                args.is_empty()
+                !raw && args.is_empty()
                     && [
                         "lean::expr::FVarId",
                         "lean::expr::MVarId",
@@ -274,14 +322,15 @@ impl TypeDb {
                 args.is_empty()
                     && (ok.contains(path)
                         || path == "init::prelude::Name"
-                        || path == "lean::data::json::basic::Json"
-                        || path == "lean::data::json::basic::JsonNumber")
+                        || (!raw
+                            && (path == "lean::data::json::basic::Json"
+                                || path == "lean::data::json::basic::JsonNumber")))
             }
             RustTy::Array(t) | RustTy::List(t) | RustTy::Option(t) => {
-                self.derive_ty_ok(t, last, ok)
+                self.derive_ty_ok(class, t, last, ok)
             }
             RustTy::Prod(a, b) => {
-                self.derive_ty_ok(a, arg(0), ok) && self.derive_ty_ok(b, arg(1), ok)
+                self.derive_ty_ok(class, a, arg(0), ok) && self.derive_ty_ok(class, b, arg(1), ok)
             }
             _ => false,
         }
@@ -304,6 +353,14 @@ impl TypeDb {
             };
             let tys = match self.derive_shape(ind) {
                 Some(Shape::Enumeration(_)) => Vec::new(),
+                Some(Shape::Structure(cv)) if raw_class(class) => {
+                    let exprs = self.ctor_field_types(&cv.lean_name, ind.num_params);
+                    cv.fields
+                        .iter()
+                        .enumerate()
+                        .map(|(i, f)| (f.ty.clone(), exprs.get(i).map(|(_, e)| *e)))
+                        .collect()
+                }
                 Some(Shape::Structure(cv)) => match self.flattened(ind, &cv, &[], 0) {
                     Some(fs) => fs.into_iter().map(|f| (f.ty, f.expr)).collect(),
                     None => continue,
@@ -312,9 +369,14 @@ impl TypeDb {
                     .iter()
                     .flat_map(|c| {
                         let exprs = self.ctor_field_types(&c.lean_name, ind.num_params);
+                        // `Repr` shows the explicit arguments only.
+                        let explicit = self.ctor_explicit(ind, &c.lean_name);
                         c.fields
                             .iter()
                             .enumerate()
+                            .filter(|(i, _)| {
+                                class != "Repr" || explicit.get(*i).copied().unwrap_or(true)
+                            })
                             .map(|(i, f)| (f.ty.clone(), exprs.get(i).map(|(_, e)| *e)))
                             .collect::<Vec<_>>()
                     })
@@ -327,7 +389,11 @@ impl TypeDb {
         loop {
             let bad: Vec<String> = ok
                 .iter()
-                .filter(|p| !cands[*p].iter().all(|(t, e)| self.derive_ty_ok(t, *e, &ok)))
+                .filter(|p| {
+                    !cands[*p]
+                        .iter()
+                        .all(|(t, e)| self.derive_ty_ok(class, t, *e, &ok))
+                })
                 .cloned()
                 .collect();
             if bad.is_empty() {
@@ -336,7 +402,7 @@ impl TypeDb {
                         if !ok.contains(p) {
                             let t = tys
                                 .iter()
-                                .find(|(t, e)| !self.derive_ty_ok(t, *e, &ok))
+                                .find(|(t, e)| !self.derive_ty_ok(class, t, *e, &ok))
                                 .map(|(t, _)| t);
                             eprintln!("derive {class} {p}: field type {t:?}");
                         }
@@ -372,7 +438,8 @@ impl TypeDb {
                 ));
                 let vs = ctors
                     .iter()
-                    .map(|c| format!("#[lean(ctor = \"{c}\")]"))
+                    .zip(&ind.ctors)
+                    .map(|(c, full)| format!("#[lean(ctor = \"{c}\", full = \"{full}\")]"))
                     .collect();
                 Some((s, vs))
             }
@@ -381,18 +448,39 @@ impl TypeDb {
                     "#[lean(name = \"{}\", rust = {rust}, structure)]\n",
                     ind.name
                 ));
-                for f in self.flattened(ind, &cv, &[], 0)? {
+                if classes.iter().any(|c| !raw_class(c)) {
+                    for f in self.flattened(ind, &cv, &[], 0)? {
+                        s.push_str(&format!(
+                            "#[lean(field = \"{}\", get = {}, ty = {})]\n",
+                            f.name,
+                            f.get.join("."),
+                            fty(&f.ty, &[])
+                        ));
+                    }
+                }
+                if classes.iter().any(|c| matches!(*c, "BEq" | "Hashable")) {
+                    for f in &cv.fields {
+                        s.push_str(&format!("#[lean(raw = {})]\n", f.ident));
+                    }
+                }
+                if classes.contains(&"Repr") {
+                    for f in &cv.fields {
+                        if matches!(f.ty, RustTy::Erased) {
+                            s.push_str(&format!("#[lean(reprfield = \"{}\")]\n", f.lean_name));
+                        } else {
+                            s.push_str(&format!(
+                                "#[lean(reprfield = \"{}\", get = {})]\n",
+                                f.lean_name, f.ident
+                            ));
+                        }
+                    }
+                }
+                if classes.contains(&"FromJson") {
                     s.push_str(&format!(
-                        "#[lean(field = \"{}\", get = {}, ty = {})]\n",
-                        f.name,
-                        f.get.join("."),
-                        fty(&f.ty, &[])
+                        "#[lean(mk = {})]\n",
+                        self.structure_mk(ind, &rust, &cv)?
                     ));
                 }
-                s.push_str(&format!(
-                    "#[lean(mk = {})]\n",
-                    self.structure_mk(ind, &rust, &cv)?
-                ));
                 Some((s, Vec::new()))
             }
             Shape::Inductive(ctors) => {
@@ -422,6 +510,28 @@ impl TypeDb {
                         args.join(", "),
                         fields.join(", ")
                     ));
+                    if classes.contains(&"Repr") {
+                        let explicit = self.ctor_explicit(ind, &c.lean_name);
+                        let args: Vec<String> = c
+                            .fields
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, _)| explicit.get(*i).copied().unwrap_or(true))
+                            .map(|(_, f)| {
+                                if matches!(f.ty, RustTy::Erased) {
+                                    "_".to_string()
+                                } else {
+                                    f.ident.clone()
+                                }
+                            })
+                            .collect();
+                        s.push_str(&format!(
+                            "#[lean(reprctor = \"{}\", variant = {}, args({}))]\n",
+                            c.lean_name,
+                            c.variant,
+                            args.join(", ")
+                        ));
+                    }
                 }
                 Some((s, Vec::new()))
             }

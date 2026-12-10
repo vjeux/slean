@@ -7,13 +7,13 @@
 #[lean(name = "Lean.Lsp.DependencyBuildMode", rust = crate::lean::data::lsp::extra::DependencyBuildMode, enumeration)]
 pub enum DependencyBuildMode {
     /// `Lean.Lsp.DependencyBuildMode.always`
-    #[lean(ctor = "always")]
+    #[lean(ctor = "always", full = "Lean.Lsp.DependencyBuildMode.always")]
     Always = 0,
     /// `Lean.Lsp.DependencyBuildMode.once`
-    #[lean(ctor = "once")]
+    #[lean(ctor = "once", full = "Lean.Lsp.DependencyBuildMode.once")]
     Once = 1,
     /// `Lean.Lsp.DependencyBuildMode.never`
-    #[lean(ctor = "never")]
+    #[lean(ctor = "never", full = "Lean.Lsp.DependencyBuildMode.never")]
     Never = 2,
 }
 
@@ -228,11 +228,14 @@ impl LeanDidOpenTextDocumentParamsApi for LeanDidOpenTextDocumentParams {
 
 /// `Lean.Lsp.LeanFileProgressKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Lsp.LeanFileProgressKind", rust = crate::lean::data::lsp::extra::LeanFileProgressKind, enumeration)]
 pub enum LeanFileProgressKind {
     /// `Lean.Lsp.LeanFileProgressKind.processing`
+    #[lean(ctor = "processing", full = "Lean.Lsp.LeanFileProgressKind.processing")]
     Processing = 0,
     /// `Lean.Lsp.LeanFileProgressKind.fatalError`
+    #[lean(ctor = "fatalError", full = "Lean.Lsp.LeanFileProgressKind.fatalError")]
     FatalError = 1,
 }
 
@@ -718,13 +721,13 @@ impl LeanImportKindApi for LeanImportKind {
 #[lean(name = "Lean.Lsp.LeanImportMetaKind", rust = crate::lean::data::lsp::extra::LeanImportMetaKind, enumeration)]
 pub enum LeanImportMetaKind {
     /// `Lean.Lsp.LeanImportMetaKind.nonMeta`
-    #[lean(ctor = "nonMeta")]
+    #[lean(ctor = "nonMeta", full = "Lean.Lsp.LeanImportMetaKind.nonMeta")]
     NonMeta = 0,
     /// `Lean.Lsp.LeanImportMetaKind.meta`
-    #[lean(ctor = "meta")]
+    #[lean(ctor = "meta", full = "Lean.Lsp.LeanImportMetaKind.meta")]
     Meta = 1,
     /// `Lean.Lsp.LeanImportMetaKind.full`
-    #[lean(ctor = "full")]
+    #[lean(ctor = "full", full = "Lean.Lsp.LeanImportMetaKind.full")]
     Full = 2,
 }
 
@@ -2273,10 +2276,12 @@ pub mod kinds {
     pub struct LeanModuleHierarchyImportedByParams;
     pub struct LeanModuleHierarchyImportsParams;
     pub struct LeanPrepareModuleHierarchyParams;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Repr)]
     #[lean(name = "Lean.Lsp.LineRange", rust = crate::lean::data::lsp::extra::LineRange, structure)]
     #[lean(field = "start", get = start, ty = lean_obj::Nat)]
     #[lean(field = "end", get = end, ty = lean_obj::Nat)]
+    #[lean(reprfield = "start", get = start)]
+    #[lean(reprfield = "end", get = end)]
     #[lean(mk = <crate::lean::data::lsp::extra::LineRange as crate::lean::data::lsp::extra::LineRangeApi>::mk(start, end))]
     pub struct LineRange;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]

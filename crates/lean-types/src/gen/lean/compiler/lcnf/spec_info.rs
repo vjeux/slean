@@ -249,6 +249,18 @@ impl SpecStateApi for SpecState {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct SpecEntry;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Compiler.LCNF.SpecParamInfo", rust = crate::lean::compiler::lcnf::spec_info::SpecParamInfo, inductive)]
+    #[lean(ctor = "fixedInst", variant = FixedInst, mk = <crate::lean::compiler::lcnf::spec_info::SpecParamInfo as crate::lean::compiler::lcnf::spec_info::SpecParamInfoApi>::fixed_inst(weak), fields(weak: bool = "weak"))]
+    #[lean(reprctor = "Lean.Compiler.LCNF.SpecParamInfo.fixedInst", variant = FixedInst, args(weak))]
+    #[lean(ctor = "fixedHO", variant = FixedHO, mk = <crate::lean::compiler::lcnf::spec_info::SpecParamInfo as crate::lean::compiler::lcnf::spec_info::SpecParamInfoApi>::fixed_ho(), fields())]
+    #[lean(reprctor = "Lean.Compiler.LCNF.SpecParamInfo.fixedHO", variant = FixedHO, args())]
+    #[lean(ctor = "fixedNeutral", variant = FixedNeutral, mk = <crate::lean::compiler::lcnf::spec_info::SpecParamInfo as crate::lean::compiler::lcnf::spec_info::SpecParamInfoApi>::fixed_neutral(), fields())]
+    #[lean(reprctor = "Lean.Compiler.LCNF.SpecParamInfo.fixedNeutral", variant = FixedNeutral, args())]
+    #[lean(ctor = "user", variant = User, mk = <crate::lean::compiler::lcnf::spec_info::SpecParamInfo as crate::lean::compiler::lcnf::spec_info::SpecParamInfoApi>::user(), fields())]
+    #[lean(reprctor = "Lean.Compiler.LCNF.SpecParamInfo.user", variant = User, args())]
+    #[lean(ctor = "other", variant = Other, mk = <crate::lean::compiler::lcnf::spec_info::SpecParamInfo as crate::lean::compiler::lcnf::spec_info::SpecParamInfoApi>::other(), fields())]
+    #[lean(reprctor = "Lean.Compiler.LCNF.SpecParamInfo.other", variant = Other, args())]
     pub struct SpecParamInfo;
     pub struct SpecState;
 }

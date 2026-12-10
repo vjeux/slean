@@ -213,7 +213,19 @@ impl LeanOptionsApi for LeanOptions {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.LeanOption", rust = crate::lean::util::lean_options::LeanOption, structure)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "value", get = value)]
     pub struct LeanOption;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.LeanOptionValue", rust = crate::lean::util::lean_options::LeanOptionValue, inductive)]
+    #[lean(ctor = "ofString", variant = OfString, mk = <crate::lean::util::lean_options::LeanOptionValue as crate::lean::util::lean_options::LeanOptionValueApi>::of_string(s), fields(s: lean_obj::LString = "s"))]
+    #[lean(reprctor = "Lean.LeanOptionValue.ofString", variant = OfString, args(s))]
+    #[lean(ctor = "ofBool", variant = OfBool, mk = <crate::lean::util::lean_options::LeanOptionValue as crate::lean::util::lean_options::LeanOptionValueApi>::of_bool(b), fields(b: bool = "b"))]
+    #[lean(reprctor = "Lean.LeanOptionValue.ofBool", variant = OfBool, args(b))]
+    #[lean(ctor = "ofNat", variant = OfNat, mk = <crate::lean::util::lean_options::LeanOptionValue as crate::lean::util::lean_options::LeanOptionValueApi>::of_nat(n), fields(n: lean_obj::Nat = "n"))]
+    #[lean(reprctor = "Lean.LeanOptionValue.ofNat", variant = OfNat, args(n))]
     pub struct LeanOptionValue;
     pub struct LeanOptions;
 }

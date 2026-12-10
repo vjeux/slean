@@ -3,13 +3,17 @@
 
 /// `Lean.Meta.LibrarySearch.DeclMod` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable)]
+#[lean(name = "Lean.Meta.LibrarySearch.DeclMod", rust = crate::lean::meta::tactic::library_search::DeclMod, enumeration)]
 pub enum DeclMod {
     /// `Lean.Meta.LibrarySearch.DeclMod.none`
+    #[lean(ctor = "none", full = "Lean.Meta.LibrarySearch.DeclMod.none")]
     None = 0,
     /// `Lean.Meta.LibrarySearch.DeclMod.mp`
+    #[lean(ctor = "mp", full = "Lean.Meta.LibrarySearch.DeclMod.mp")]
     Mp = 1,
     /// `Lean.Meta.LibrarySearch.DeclMod.mpr`
+    #[lean(ctor = "mpr", full = "Lean.Meta.LibrarySearch.DeclMod.mpr")]
     Mpr = 2,
 }
 

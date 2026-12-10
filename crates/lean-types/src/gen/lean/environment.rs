@@ -3,11 +3,14 @@
 
 /// `Lean.AsyncBranch` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.AsyncBranch", rust = crate::lean::environment::AsyncBranch, enumeration)]
 pub enum AsyncBranch {
     /// `Lean.AsyncBranch.mainEnv`
+    #[lean(ctor = "mainEnv", full = "Lean.AsyncBranch.mainEnv")]
     MainEnv = 0,
     /// `Lean.AsyncBranch.asyncEnv`
+    #[lean(ctor = "asyncEnv", full = "Lean.AsyncBranch.asyncEnv")]
     AsyncEnv = 1,
 }
 
@@ -213,23 +216,32 @@ impl AsyncConstantInfoApi for AsyncConstantInfo {
 
 /// `Lean.ConstantKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.ConstantKind", rust = crate::lean::environment::ConstantKind, enumeration)]
 pub enum ConstantKind {
     /// `Lean.ConstantKind.defn`
+    #[lean(ctor = "defn", full = "Lean.ConstantKind.defn")]
     Defn = 0,
     /// `Lean.ConstantKind.thm`
+    #[lean(ctor = "thm", full = "Lean.ConstantKind.thm")]
     Thm = 1,
     /// `Lean.ConstantKind.axiom`
+    #[lean(ctor = "axiom", full = "Lean.ConstantKind.axiom")]
     Axiom = 2,
     /// `Lean.ConstantKind.opaque`
+    #[lean(ctor = "opaque", full = "Lean.ConstantKind.opaque")]
     Opaque = 3,
     /// `Lean.ConstantKind.quot`
+    #[lean(ctor = "quot", full = "Lean.ConstantKind.quot")]
     Quot = 4,
     /// `Lean.ConstantKind.induct`
+    #[lean(ctor = "induct", full = "Lean.ConstantKind.induct")]
     Induct = 5,
     /// `Lean.ConstantKind.ctor`
+    #[lean(ctor = "ctor", full = "Lean.ConstantKind.ctor")]
     Ctor = 6,
     /// `Lean.ConstantKind.recursor`
+    #[lean(ctor = "recursor", full = "Lean.ConstantKind.recursor")]
     Recursor = 7,
 }
 
@@ -1859,11 +1871,14 @@ impl PromiseCheckedResultApi for PromiseCheckedResult {
 
 /// `Lean.Environment.Visibility` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Environment.Visibility", rust = crate::lean::environment::Visibility, enumeration)]
 pub enum Visibility {
     /// `Lean.Environment.Visibility.private`
+    #[lean(ctor = "private", full = "Lean.Environment.Visibility.private")]
     Private = 0,
     /// `Lean.Environment.Visibility.public`
+    #[lean(ctor = "public", full = "Lean.Environment.Visibility.public")]
     Public = 1,
 }
 
@@ -4003,13 +4018,17 @@ impl<T0: lean_obj::Value> OLeanEntriesApi<T0> for OLeanEntries<T0> {
 
 /// `Lean.OLeanLevel` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.OLeanLevel", rust = crate::lean::environment::OLeanLevel, enumeration)]
 pub enum OLeanLevel {
     /// `Lean.OLeanLevel.exported`
+    #[lean(ctor = "exported", full = "Lean.OLeanLevel.exported")]
     Exported = 0,
     /// `Lean.OLeanLevel.server`
+    #[lean(ctor = "server", full = "Lean.OLeanLevel.server")]
     Server = 1,
     /// `Lean.OLeanLevel.private`
+    #[lean(ctor = "private", full = "Lean.OLeanLevel.private")]
     Private = 2,
 }
 

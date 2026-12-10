@@ -1486,13 +1486,26 @@ impl DateBuilderApi for DateBuilder {
 
 /// `_private.Std.Time.Format.Basic.0.Std.Time.Reason` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "_private.Std.Time.Format.Basic.0.Std.Time.Reason", rust = crate::lean_std::time::format::basic::Reason, enumeration)]
 pub enum Reason {
     /// `_private.Std.Time.Format.Basic.0.Std.Time.Reason.yes`
+    #[lean(
+        ctor = "yes",
+        full = "_private.Std.Time.Format.Basic.0.Std.Time.Reason.yes"
+    )]
     Yes = 0,
     /// `_private.Std.Time.Format.Basic.0.Std.Time.Reason.no`
+    #[lean(
+        ctor = "no",
+        full = "_private.Std.Time.Format.Basic.0.Std.Time.Reason.no"
+    )]
     No = 1,
     /// `_private.Std.Time.Format.Basic.0.Std.Time.Reason.optional`
+    #[lean(
+        ctor = "optional",
+        full = "_private.Std.Time.Format.Basic.0.Std.Time.Reason.optional"
+    )]
     Optional = 2,
 }
 

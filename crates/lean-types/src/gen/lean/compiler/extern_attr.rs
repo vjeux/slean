@@ -170,5 +170,11 @@ impl lean_obj::HashEq for kinds::ExternEntry {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ExternAttrData;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.ExternEntry", rust = crate::lean::compiler::extern_attr::ExternEntry, inductive)]
+    #[lean(ctor = "adhoc", variant = Adhoc, mk = <crate::lean::compiler::extern_attr::ExternEntry as crate::lean::compiler::extern_attr::ExternEntryApi>::adhoc(backend), fields(backend: crate::init::prelude::Name = "backend"))]
+    #[lean(ctor = "inline", variant = Inline, mk = <crate::lean::compiler::extern_attr::ExternEntry as crate::lean::compiler::extern_attr::ExternEntryApi>::inline(backend, pattern), fields(backend: crate::init::prelude::Name = "backend", pattern: lean_obj::LString = "pattern"))]
+    #[lean(ctor = "standard", variant = Standard, mk = <crate::lean::compiler::extern_attr::ExternEntry as crate::lean::compiler::extern_attr::ExternEntryApi>::standard(backend, r#fn), fields(backend: crate::init::prelude::Name = "backend", r#fn: lean_obj::LString = "fn"))]
+    #[lean(ctor = "opaque", variant = Opaque, mk = <crate::lean::compiler::extern_attr::ExternEntry as crate::lean::compiler::extern_attr::ExternEntryApi>::opaque(), fields())]
     pub struct ExternEntry;
 }

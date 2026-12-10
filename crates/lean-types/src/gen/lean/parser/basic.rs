@@ -3,13 +3,17 @@
 
 /// `Lean.Parser.LeadingIdentBehavior` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.Parser.LeadingIdentBehavior", rust = crate::lean::parser::basic::LeadingIdentBehavior, enumeration)]
 pub enum LeadingIdentBehavior {
     /// `Lean.Parser.LeadingIdentBehavior.default`
+    #[lean(ctor = "default", full = "Lean.Parser.LeadingIdentBehavior.default")]
     Default = 0,
     /// `Lean.Parser.LeadingIdentBehavior.symbol`
+    #[lean(ctor = "symbol", full = "Lean.Parser.LeadingIdentBehavior.symbol")]
     Symbol = 1,
     /// `Lean.Parser.LeadingIdentBehavior.both`
+    #[lean(ctor = "both", full = "Lean.Parser.LeadingIdentBehavior.both")]
     Both = 2,
 }
 
@@ -36,13 +40,23 @@ impl crate::BoxedScalar for LeadingIdentBehavior {
 
 /// `Lean.Parser.OrElseOnAntiquotBehavior` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Parser.OrElseOnAntiquotBehavior", rust = crate::lean::parser::basic::OrElseOnAntiquotBehavior, enumeration)]
 pub enum OrElseOnAntiquotBehavior {
     /// `Lean.Parser.OrElseOnAntiquotBehavior.acceptLhs`
+    #[lean(
+        ctor = "acceptLhs",
+        full = "Lean.Parser.OrElseOnAntiquotBehavior.acceptLhs"
+    )]
     AcceptLhs = 0,
     /// `Lean.Parser.OrElseOnAntiquotBehavior.takeLongest`
+    #[lean(
+        ctor = "takeLongest",
+        full = "Lean.Parser.OrElseOnAntiquotBehavior.takeLongest"
+    )]
     TakeLongest = 1,
     /// `Lean.Parser.OrElseOnAntiquotBehavior.merge`
+    #[lean(ctor = "merge", full = "Lean.Parser.OrElseOnAntiquotBehavior.merge")]
     Merge = 2,
 }
 

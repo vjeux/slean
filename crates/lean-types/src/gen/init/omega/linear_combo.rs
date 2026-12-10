@@ -96,5 +96,9 @@ impl LinearComboApi for LinearCombo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Omega.LinearCombo", rust = crate::init::omega::linear_combo::LinearCombo, structure)]
+    #[lean(reprfield = "const", get = r#const)]
+    #[lean(reprfield = "coeffs", get = coeffs)]
     pub struct LinearCombo;
 }

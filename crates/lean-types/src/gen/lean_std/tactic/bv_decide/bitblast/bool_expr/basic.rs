@@ -146,15 +146,20 @@ impl<T0: lean_obj::Value> BoolExprApi<T0> for BoolExpr<T0> {
 
 /// `Std.Tactic.BVDecide.Gate` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable)]
+#[lean(name = "Std.Tactic.BVDecide.Gate", rust = crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::Gate, enumeration)]
 pub enum Gate {
     /// `Std.Tactic.BVDecide.Gate.and`
+    #[lean(ctor = "and", full = "Std.Tactic.BVDecide.Gate.and")]
     And = 0,
     /// `Std.Tactic.BVDecide.Gate.xor`
+    #[lean(ctor = "xor", full = "Std.Tactic.BVDecide.Gate.xor")]
     Xor = 1,
     /// `Std.Tactic.BVDecide.Gate.beq`
+    #[lean(ctor = "beq", full = "Std.Tactic.BVDecide.Gate.beq")]
     Beq = 2,
     /// `Std.Tactic.BVDecide.Gate.or`
+    #[lean(ctor = "or", full = "Std.Tactic.BVDecide.Gate.or")]
     Or = 3,
 }
 

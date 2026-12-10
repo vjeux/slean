@@ -181,15 +181,20 @@ impl DiagnosticRelatedInformationApi for DiagnosticRelatedInformation {
 
 /// `Lean.Lsp.DiagnosticSeverity` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Lsp.DiagnosticSeverity", rust = crate::lean::data::lsp::diagnostics::DiagnosticSeverity, enumeration)]
 pub enum DiagnosticSeverity {
     /// `Lean.Lsp.DiagnosticSeverity.error`
+    #[lean(ctor = "error", full = "Lean.Lsp.DiagnosticSeverity.error")]
     Error = 0,
     /// `Lean.Lsp.DiagnosticSeverity.warning`
+    #[lean(ctor = "warning", full = "Lean.Lsp.DiagnosticSeverity.warning")]
     Warning = 1,
     /// `Lean.Lsp.DiagnosticSeverity.information`
+    #[lean(ctor = "information", full = "Lean.Lsp.DiagnosticSeverity.information")]
     Information = 2,
     /// `Lean.Lsp.DiagnosticSeverity.hint`
+    #[lean(ctor = "hint", full = "Lean.Lsp.DiagnosticSeverity.hint")]
     Hint = 3,
 }
 
@@ -217,11 +222,14 @@ impl crate::BoxedScalar for DiagnosticSeverity {
 
 /// `Lean.Lsp.DiagnosticTag` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Lsp.DiagnosticTag", rust = crate::lean::data::lsp::diagnostics::DiagnosticTag, enumeration)]
 pub enum DiagnosticTag {
     /// `Lean.Lsp.DiagnosticTag.unnecessary`
+    #[lean(ctor = "unnecessary", full = "Lean.Lsp.DiagnosticTag.unnecessary")]
     Unnecessary = 0,
     /// `Lean.Lsp.DiagnosticTag.deprecated`
+    #[lean(ctor = "deprecated", full = "Lean.Lsp.DiagnosticTag.deprecated")]
     Deprecated = 1,
 }
 
@@ -670,11 +678,20 @@ impl<T0: lean_obj::Value> DiagnosticWithApi<T0> for DiagnosticWith<T0> {
 
 /// `Lean.Lsp.LeanDiagnosticTag` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Lsp.LeanDiagnosticTag", rust = crate::lean::data::lsp::diagnostics::LeanDiagnosticTag, enumeration)]
 pub enum LeanDiagnosticTag {
     /// `Lean.Lsp.LeanDiagnosticTag.unsolvedGoals`
+    #[lean(
+        ctor = "unsolvedGoals",
+        full = "Lean.Lsp.LeanDiagnosticTag.unsolvedGoals"
+    )]
     UnsolvedGoals = 0,
     /// `Lean.Lsp.LeanDiagnosticTag.goalsAccomplished`
+    #[lean(
+        ctor = "goalsAccomplished",
+        full = "Lean.Lsp.LeanDiagnosticTag.goalsAccomplished"
+    )]
     GoalsAccomplished = 1,
 }
 
@@ -894,11 +911,17 @@ impl PublishDiagnosticsParamsApi for PublishDiagnosticsParams {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Lsp.DiagnosticCode", rust = crate::lean::data::lsp::diagnostics::DiagnosticCode, inductive)]
+    #[lean(ctor = "int", variant = Int, mk = <crate::lean::data::lsp::diagnostics::DiagnosticCode as crate::lean::data::lsp::diagnostics::DiagnosticCodeApi>::int(i), fields(i: lean_obj::Int = "i"))]
+    #[lean(ctor = "string", variant = String, mk = <crate::lean::data::lsp::diagnostics::DiagnosticCode as crate::lean::data::lsp::diagnostics::DiagnosticCodeApi>::string(s), fields(s: lean_obj::LString = "s"))]
     pub struct DiagnosticCode;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::BEq)]
     #[lean(name = "Lean.Lsp.DiagnosticRelatedInformation", rust = crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformation, structure)]
     #[lean(field = "location", get = location, ty = crate::lean::data::lsp::basic::Location)]
     #[lean(field = "message", get = message, ty = lean_obj::LString)]
+    #[lean(raw = location)]
+    #[lean(raw = message)]
     #[lean(mk = <crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformation as crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformationApi>::mk(location, message))]
     pub struct DiagnosticRelatedInformation;
     pub struct DiagnosticWith<T0>(core::marker::PhantomData<fn() -> (T0,)>);

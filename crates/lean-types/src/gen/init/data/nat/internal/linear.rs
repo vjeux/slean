@@ -404,7 +404,19 @@ impl PolyCnstrApi for PolyCnstr {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Nat.Internal.Linear.Expr", rust = crate::init::data::nat::internal::linear::Expr, inductive)]
+    #[lean(ctor = "num", variant = Num, mk = <crate::init::data::nat::internal::linear::Expr as crate::init::data::nat::internal::linear::ExprApi>::num(v), fields(v: lean_obj::Nat = "v"))]
+    #[lean(ctor = "var", variant = Var, mk = <crate::init::data::nat::internal::linear::Expr as crate::init::data::nat::internal::linear::ExprApi>::var(i), fields(i: lean_obj::Nat = "i"))]
+    #[lean(ctor = "add", variant = Add, mk = <crate::init::data::nat::internal::linear::Expr as crate::init::data::nat::internal::linear::ExprApi>::add(a, b), fields(a: crate::init::data::nat::internal::linear::Expr = "a", b: crate::init::data::nat::internal::linear::Expr = "b"))]
+    #[lean(ctor = "mulL", variant = MulL, mk = <crate::init::data::nat::internal::linear::Expr as crate::init::data::nat::internal::linear::ExprApi>::mul_l(k, a), fields(k: lean_obj::Nat = "k", a: crate::init::data::nat::internal::linear::Expr = "a"))]
+    #[lean(ctor = "mulR", variant = MulR, mk = <crate::init::data::nat::internal::linear::Expr as crate::init::data::nat::internal::linear::ExprApi>::mul_r(a, k), fields(a: crate::init::data::nat::internal::linear::Expr = "a", k: lean_obj::Nat = "k"))]
     pub struct Expr;
     pub struct ExprCnstr;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Nat.Internal.Linear.PolyCnstr", rust = crate::init::data::nat::internal::linear::PolyCnstr, structure)]
+    #[lean(raw = eq)]
+    #[lean(raw = lhs)]
+    #[lean(raw = rhs)]
     pub struct PolyCnstr;
 }

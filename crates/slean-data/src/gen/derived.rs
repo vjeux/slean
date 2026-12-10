@@ -5,7 +5,169 @@
 #[allow(unused_imports)]
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
-use lean_types::derive::{FromJson, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+/// `Lean.instBEqBinderInfo.beq`.
+pub fn lean_inst_beq_binder_info_beq(
+    a: lean_types::lean::expr::BinderInfo,
+    b: lean_types::lean::expr::BinderInfo,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.instReprBinderInfo.repr`.
+pub fn lean_inst_repr_binder_info_repr(
+    x: lean_types::lean::expr::BinderInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Cadical.Internal.instHashableStatus.hash`.
+pub fn lean_cadical_internal_inst_hashable_status_hash(
+    x: lean_types::lean::cadical::internal::Status,
+) -> u64 {
+    Hashable::hash(&x)
+}
+/// `Lean.Cadical.Internal.instReprStatus.repr`.
+pub fn lean_cadical_internal_inst_repr_status_repr(
+    x: lean_types::lean::cadical::internal::Status,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue.beq`.
+pub fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value_beq(
+    a: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
+    b: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.Compiler.LCNF.FixedParams.instHashableAbsValue.hash`.
+pub fn lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_hash(
+    x: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
+) -> u64 {
+    Hashable::hash(x)
+}
+/// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr`.
+pub fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr(
+    x: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Compiler.LCNF.instReprTrivialStructureInfo.repr`.
+pub fn lean_compiler_lcnf_inst_repr_trivial_structure_info_repr(
+    x: lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.instReprDeclarationLocation.repr`.
+pub fn lean_inst_repr_declaration_location_repr(
+    x: lean_types::lean::data::declaration_range::DeclarationLocation,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.instReprDeclarationRange.repr`.
+pub fn lean_inst_repr_declaration_range_repr(
+    x: lean_types::lean::data::declaration_range::DeclarationRange,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.instReprDeclarationRanges.repr`.
+pub fn lean_inst_repr_declaration_ranges_repr(
+    x: lean_types::lean::data::declaration_range::DeclarationRanges,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.instBEqDefinitionSafety.beq`.
+pub fn lean_inst_beq_definition_safety_beq(
+    a: lean_types::lean::declaration::DefinitionSafety,
+    b: lean_types::lean::declaration::DefinitionSafety,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.instReprDefinitionSafety.repr`.
+pub fn lean_inst_repr_definition_safety_repr(
+    x: lean_types::lean::declaration::DefinitionSafety,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Diff.instBEqAction.beq`.
+pub fn lean_diff_inst_beq_action_beq(
+    a: lean_types::lean::util::diff::Action,
+    b: lean_types::lean::util::diff::Action,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.Diff.instHashableAction.hash`.
+pub fn lean_diff_inst_hashable_action_hash(x: lean_types::lean::util::diff::Action) -> u64 {
+    Hashable::hash(&x)
+}
+/// `Lean.Diff.instReprAction.repr`.
+pub fn lean_diff_inst_repr_action_repr(
+    x: lean_types::lean::util::diff::Action,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Doc.instBEqDeferredCheckSite.beq`.
+pub fn lean_doc_inst_beq_deferred_check_site_beq(
+    a: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+    b: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.Doc.instReprDeferredCheckSite.repr`.
+pub fn lean_doc_inst_repr_deferred_check_site_repr(
+    x: lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Doc.instBEqMathMode.beq`.
+pub fn lean_doc_inst_beq_math_mode_beq(
+    a: lean_types::lean::doc_string::types::MathMode,
+    b: lean_types::lean::doc_string::types::MathMode,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.Doc.instHashableMathMode.hash`.
+pub fn lean_doc_inst_hashable_math_mode_hash(
+    x: lean_types::lean::doc_string::types::MathMode,
+) -> u64 {
+    Hashable::hash(&x)
+}
+/// `Lean.Doc.instReprMathMode.repr`.
+pub fn lean_doc_inst_repr_math_mode_repr(
+    x: lean_types::lean::doc_string::types::MathMode,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Elab.Command.Structure.instReprStructFieldKind.repr`.
+pub fn lean_elab_command_structure_inst_repr_struct_field_kind_repr(
+    x: lean_types::lean::elab::structure::StructFieldKind,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind.beq`.
+pub fn lean_elab_config_eval_inst_beq_eval_config_item_handler_kind_beq(
+    a: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
+    b: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.Elab.instReprDocElabKind.repr`.
+pub fn lean_elab_inst_repr_doc_elab_kind_repr(
+    x: lean_types::lean::elab::info_tree::types::DocElabKind,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
 /// `Lean.Firefox.instFromJsonCategory.fromJson`.
 pub fn lean_firefox_inst_from_json_category_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -107,6 +269,37 @@ pub fn lean_firefox_inst_to_json_stack_table_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+/// `Lean.instBEqHtml.beq`.
+pub fn lean_inst_beq_html_beq(
+    a: &lean_types::lean::data::html::basic::Html,
+    b: &lean_types::lean::data::html::basic::Html,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.instHashableHtml.hash`.
+pub fn lean_inst_hashable_html_hash(x: &lean_types::lean::data::html::basic::Html) -> u64 {
+    Hashable::hash(x)
+}
+/// `Lean.instReprHtml.repr`.
+pub fn lean_inst_repr_html_repr(
+    x: lean_types::lean::data::html::basic::Html,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.instHashableJsonNumber.hash`.
+pub fn lean_inst_hashable_json_number_hash(
+    x: &lean_types::lean::data::json::basic::JsonNumber,
+) -> u64 {
+    Hashable::hash(x)
+}
+/// `Lean.JsonRpc.instBEqErrorCode.beq`.
+pub fn lean_json_rpc_inst_beq_error_code_beq(
+    a: lean_types::lean::data::json_rpc::ErrorCode,
+    b: lean_types::lean::data::json_rpc::ErrorCode,
+) -> bool {
+    BEq::beq(&a, &b)
+}
 /// `Lean.JsonRpc.instFromJsonMessageDirection.fromJson`.
 pub fn lean_json_rpc_inst_from_json_message_direction_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -141,11 +334,65 @@ pub fn lean_json_rpc_inst_to_json_message_kind_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+/// `Lean.JsonRpc.instHashableRequestID.hash`.
+pub fn lean_json_rpc_inst_hashable_request_id_hash(
+    x: &lean_types::lean::data::json_rpc::RequestID,
+) -> u64 {
+    Hashable::hash(x)
+}
+/// `Lean.instBEqLBool.beq`.
+pub fn lean_inst_beq_lbool_beq(
+    a: lean_types::lean::data::l_bool::LBool,
+    b: lean_types::lean::data::l_bool::LBool,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.instReprLeanOption.repr`.
+pub fn lean_inst_repr_lean_option_repr(
+    x: lean_types::lean::util::lean_options::LeanOption,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.instReprLeanOptionValue.repr`.
+pub fn lean_inst_repr_lean_option_value_repr(
+    x: lean_types::lean::util::lean_options::LeanOptionValue,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
 /// `Lean.Linter.CodeQuality.instToJsonSource.toJson`.
 pub fn lean_linter_code_quality_inst_to_json_source_to_json(
     x: lean_types::lean::linter::code_quality::basic::Source,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.instBEqLiteral.beq`.
+pub fn lean_inst_beq_literal_beq(
+    a: &lean_types::lean::expr::Literal,
+    b: &lean_types::lean::expr::Literal,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.instReprLiteral.repr`.
+pub fn lean_inst_repr_literal_repr(
+    x: lean_types::lean::expr::Literal,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.instHashableLocalDeclKind.hash`.
+pub fn lean_inst_hashable_local_decl_kind_hash(
+    x: lean_types::lean::local_context::LocalDeclKind,
+) -> u64 {
+    Hashable::hash(&x)
+}
+/// `Lean.instReprLocalDeclKind.repr`.
+pub fn lean_inst_repr_local_decl_kind_repr(
+    x: lean_types::lean::local_context::LocalDeclKind,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 /// `Lean.Lsp.instFromJsonChangeAnnotation.fromJson`.
 pub fn lean_lsp_inst_from_json_change_annotation_from_json(
@@ -210,6 +457,32 @@ pub fn lean_lsp_inst_to_json_command_to_json(
     x: lean_types::lean::data::lsp::basic::Command,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.Lsp.instHashableCompletionItemKind.hash`.
+pub fn lean_lsp_inst_hashable_completion_item_kind_hash(
+    x: lean_types::lean::data::lsp::language_features::CompletionItemKind,
+) -> u64 {
+    Hashable::hash(&x)
+}
+/// `Lean.Lsp.instReprCompletionItemKind.repr`.
+pub fn lean_lsp_inst_repr_completion_item_kind_repr(
+    x: lean_types::lean::data::lsp::language_features::CompletionItemKind,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Lsp.instHashableCompletionItemTag.hash`.
+pub fn lean_lsp_inst_hashable_completion_item_tag_hash(
+    x: lean_types::lean::data::lsp::language_features::CompletionItemTag,
+) -> u64 {
+    Hashable::hash(&x)
+}
+/// `Lean.Lsp.instReprCompletionItemTag.repr`.
+pub fn lean_lsp_inst_repr_completion_item_tag_repr(
+    x: lean_types::lean::data::lsp::language_features::CompletionItemTag,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 /// `Lean.Lsp.instFromJsonCompletionOptions.fromJson`.
 pub fn lean_lsp_inst_from_json_completion_options_from_json(
@@ -307,6 +580,20 @@ pub fn lean_lsp_inst_to_json_dependency_build_mode_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+/// `Lean.Lsp.instBEqDiagnosticCode.beq`.
+pub fn lean_lsp_inst_beq_diagnostic_code_beq(
+    a: &lean_types::lean::data::lsp::diagnostics::DiagnosticCode,
+    b: &lean_types::lean::data::lsp::diagnostics::DiagnosticCode,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.Lsp.instBEqDiagnosticRelatedInformation.beq`.
+pub fn lean_lsp_inst_beq_diagnostic_related_information_beq(
+    a: &lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation,
+    b: &lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation,
+) -> bool {
+    BEq::beq(a, b)
+}
 /// `Lean.Lsp.instFromJsonDiagnosticRelatedInformation.fromJson`.
 pub fn lean_lsp_inst_from_json_diagnostic_related_information_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -321,6 +608,20 @@ pub fn lean_lsp_inst_to_json_diagnostic_related_information_to_json(
     x: lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.Lsp.instBEqDiagnosticSeverity.beq`.
+pub fn lean_lsp_inst_beq_diagnostic_severity_beq(
+    a: lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity,
+    b: lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.Lsp.instBEqDiagnosticTag.beq`.
+pub fn lean_lsp_inst_beq_diagnostic_tag_beq(
+    a: lean_types::lean::data::lsp::diagnostics::DiagnosticTag,
+    b: lean_types::lean::data::lsp::diagnostics::DiagnosticTag,
+) -> bool {
+    BEq::beq(&a, &b)
 }
 /// `Lean.Lsp.instFromJsonDocumentFilter.fromJson`.
 pub fn lean_lsp_inst_from_json_document_filter_from_json(
@@ -394,6 +695,13 @@ pub fn lean_lsp_inst_to_json_inlay_hint_options_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(x)
 }
+/// `Lean.Lsp.instBEqInsertReplaceEdit.beq`.
+pub fn lean_lsp_inst_beq_insert_replace_edit_beq(
+    a: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit,
+    b: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit,
+) -> bool {
+    BEq::beq(a, b)
+}
 /// `Lean.Lsp.instFromJsonInsertReplaceEdit.fromJson`.
 pub fn lean_lsp_inst_from_json_insert_replace_edit_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -406,6 +714,12 @@ pub fn lean_lsp_inst_from_json_insert_replace_edit_from_json(
             Rt,
         >(&x),
     )
+}
+/// `Lean.Lsp.instHashableInsertReplaceEdit.hash`.
+pub fn lean_lsp_inst_hashable_insert_replace_edit_hash(
+    x: &lean_types::lean::data::lsp::language_features::InsertReplaceEdit,
+) -> u64 {
+    Hashable::hash(x)
 }
 /// `Lean.Lsp.instToJsonInsertReplaceEdit.toJson`.
 pub fn lean_lsp_inst_to_json_insert_replace_edit_to_json(
@@ -461,6 +775,20 @@ pub fn lean_lsp_inst_to_json_lean_decl_ident_to_json(
     x: lean_types::lean::data::lsp::internal::LeanDeclIdent,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.Lsp.instBEqLeanDiagnosticTag.beq`.
+pub fn lean_lsp_inst_beq_lean_diagnostic_tag_beq(
+    a: lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag,
+    b: lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.Lsp.instBEqLeanFileProgressKind.beq`.
+pub fn lean_lsp_inst_beq_lean_file_progress_kind_beq(
+    a: lean_types::lean::data::lsp::extra::LeanFileProgressKind,
+    b: lean_types::lean::data::lsp::extra::LeanFileProgressKind,
+) -> bool {
+    BEq::beq(&a, &b)
 }
 /// `Lean.Lsp.instFromJsonLeanIdentifier.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_identifier_from_json(
@@ -601,11 +929,25 @@ pub fn lean_lsp_inst_from_json_line_range_from_json(
 > {
     except(<lean_types::lean::data::lsp::extra::LineRange as FromJson>::from_json::<Rt>(&x))
 }
+/// `Lean.Lsp.instReprLineRange.repr`.
+pub fn lean_lsp_inst_repr_line_range_repr(
+    x: lean_types::lean::data::lsp::extra::LineRange,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
 /// `Lean.Lsp.instToJsonLineRange.toJson`.
 pub fn lean_lsp_inst_to_json_line_range_to_json(
     x: lean_types::lean::data::lsp::extra::LineRange,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.Lsp.instBEqLocation.beq`.
+pub fn lean_lsp_inst_beq_location_beq(
+    a: &lean_types::lean::data::lsp::basic::Location,
+    b: &lean_types::lean::data::lsp::basic::Location,
+) -> bool {
+    BEq::beq(a, b)
 }
 /// `Lean.Lsp.instFromJsonLocation.fromJson`.
 pub fn lean_lsp_inst_from_json_location_from_json(
@@ -636,6 +978,18 @@ pub fn lean_lsp_inst_to_json_location_link_to_json(
     x: lean_types::lean::data::lsp::basic::LocationLink,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.Lsp.instHashableMarkupContent.hash`.
+pub fn lean_lsp_inst_hashable_markup_content_hash(
+    x: &lean_types::lean::data::lsp::basic::MarkupContent,
+) -> u64 {
+    Hashable::hash(x)
+}
+/// `Lean.Lsp.instHashableMarkupKind.hash`.
+pub fn lean_lsp_inst_hashable_markup_kind_hash(
+    x: lean_types::lean::data::lsp::basic::MarkupKind,
+) -> u64 {
+    Hashable::hash(&x)
 }
 /// `Lean.Lsp.instFromJsonModuleHierarchyOptions.fromJson`.
 pub fn lean_lsp_inst_from_json_module_hierarchy_options_from_json(
@@ -701,6 +1055,13 @@ pub fn lean_lsp_inst_to_json_plain_term_goal_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+/// `Lean.Lsp.instBEqPosition.beq`.
+pub fn lean_lsp_inst_beq_position_beq(
+    a: &lean_types::lean::data::lsp::basic_aux::Position,
+    b: &lean_types::lean::data::lsp::basic_aux::Position,
+) -> bool {
+    BEq::beq(a, b)
+}
 /// `Lean.Lsp.instFromJsonPosition.fromJson`.
 pub fn lean_lsp_inst_from_json_position_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -710,11 +1071,31 @@ pub fn lean_lsp_inst_from_json_position_from_json(
 > {
     except(<lean_types::lean::data::lsp::basic_aux::Position as FromJson>::from_json::<Rt>(&x))
 }
+/// `Lean.Lsp.instHashablePosition.hash`.
+pub fn lean_lsp_inst_hashable_position_hash(
+    x: &lean_types::lean::data::lsp::basic_aux::Position,
+) -> u64 {
+    Hashable::hash(x)
+}
+/// `Lean.Lsp.instReprPosition.repr`.
+pub fn lean_lsp_inst_repr_position_repr(
+    x: lean_types::lean::data::lsp::basic_aux::Position,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
 /// `Lean.Lsp.instToJsonPosition.toJson`.
 pub fn lean_lsp_inst_to_json_position_to_json(
     x: lean_types::lean::data::lsp::basic_aux::Position,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.Lsp.instBEqRange.beq`.
+pub fn lean_lsp_inst_beq_range_beq(
+    a: &lean_types::lean::data::lsp::basic_aux::Range,
+    b: &lean_types::lean::data::lsp::basic_aux::Range,
+) -> bool {
+    BEq::beq(a, b)
 }
 /// `Lean.Lsp.instFromJsonRange.fromJson`.
 pub fn lean_lsp_inst_from_json_range_from_json(
@@ -725,11 +1106,35 @@ pub fn lean_lsp_inst_from_json_range_from_json(
 > {
     except(<lean_types::lean::data::lsp::basic_aux::Range as FromJson>::from_json::<Rt>(&x))
 }
+/// `Lean.Lsp.instHashableRange.hash`.
+pub fn lean_lsp_inst_hashable_range_hash(x: &lean_types::lean::data::lsp::basic_aux::Range) -> u64 {
+    Hashable::hash(x)
+}
+/// `Lean.Lsp.instReprRange.repr`.
+pub fn lean_lsp_inst_repr_range_repr(
+    x: lean_types::lean::data::lsp::basic_aux::Range,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
 /// `Lean.Lsp.instToJsonRange.toJson`.
 pub fn lean_lsp_inst_to_json_range_to_json(
     x: lean_types::lean::data::lsp::basic_aux::Range,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.Lsp.instBEqRefIdent.beq`.
+pub fn lean_lsp_inst_beq_ref_ident_beq(
+    a: &lean_types::lean::data::lsp::internal::RefIdent,
+    b: &lean_types::lean::data::lsp::internal::RefIdent,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.Lsp.instHashableRefIdent.hash`.
+pub fn lean_lsp_inst_hashable_ref_ident_hash(
+    x: &lean_types::lean::data::lsp::internal::RefIdent,
+) -> u64 {
+    Hashable::hash(x)
 }
 /// `Lean.Lsp.RefIdent.instFromJsonRefIdentJsonRepr.fromJson`.
 pub fn lean_lsp_ref_ident_inst_from_json_ref_ident_json_repr_from_json(
@@ -842,6 +1247,13 @@ pub fn lean_lsp_inst_to_json_semantic_token_modifier_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+/// `Lean.Lsp.instBEqSemanticTokenType.beq`.
+pub fn lean_lsp_inst_beq_semantic_token_type_beq(
+    a: lean_types::lean::data::lsp::language_features::SemanticTokenType,
+    b: lean_types::lean::data::lsp::language_features::SemanticTokenType,
+) -> bool {
+    BEq::beq(&a, &b)
+}
 /// `Lean.Lsp.instFromJsonSemanticTokenType.fromJson`.
 pub fn lean_lsp_inst_from_json_semantic_token_type_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -852,6 +1264,12 @@ pub fn lean_lsp_inst_from_json_semantic_token_type_from_json(
     except(<lean_types::Boxed<
         lean_types::lean::data::lsp::language_features::SemanticTokenType,
     > as FromJson>::from_json::<Rt>(&x))
+}
+/// `Lean.Lsp.instHashableSemanticTokenType.hash`.
+pub fn lean_lsp_inst_hashable_semantic_token_type_hash(
+    x: lean_types::lean::data::lsp::language_features::SemanticTokenType,
+) -> u64 {
+    Hashable::hash(&x)
 }
 /// `Lean.Lsp.instToJsonSemanticTokenType.toJson`.
 pub fn lean_lsp_inst_to_json_semantic_token_type_to_json(
@@ -939,6 +1357,32 @@ pub fn lean_lsp_inst_to_json_signature_help_options_to_json(
     x: lean_types::lean::data::lsp::language_features::SignatureHelpOptions,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.Lsp.instBEqSymbolKind.beq`.
+pub fn lean_lsp_inst_beq_symbol_kind_beq(
+    a: lean_types::lean::data::lsp::language_features::SymbolKind,
+    b: lean_types::lean::data::lsp::language_features::SymbolKind,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.Lsp.instHashableSymbolKind.hash`.
+pub fn lean_lsp_inst_hashable_symbol_kind_hash(
+    x: lean_types::lean::data::lsp::language_features::SymbolKind,
+) -> u64 {
+    Hashable::hash(&x)
+}
+/// `Lean.Lsp.instBEqSymbolTag.beq`.
+pub fn lean_lsp_inst_beq_symbol_tag_beq(
+    a: lean_types::lean::data::lsp::language_features::SymbolTag,
+    b: lean_types::lean::data::lsp::language_features::SymbolTag,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.Lsp.instHashableSymbolTag.hash`.
+pub fn lean_lsp_inst_hashable_symbol_tag_hash(
+    x: lean_types::lean::data::lsp::language_features::SymbolTag,
+) -> u64 {
+    Hashable::hash(&x)
 }
 /// `Lean.Lsp.instFromJsonTextDocumentItem.fromJson`.
 pub fn lean_lsp_inst_from_json_text_document_item_from_json(
@@ -1056,6 +1500,13 @@ pub fn lean_lsp_inst_to_json_workspace_folder_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+/// `Lean.instBEqMessageSeverity.beq`.
+pub fn lean_inst_beq_message_severity_beq(
+    a: lean_types::lean::message::MessageSeverity,
+    b: lean_types::lean::message::MessageSeverity,
+) -> bool {
+    BEq::beq(&a, &b)
+}
 /// `Lean.instFromJsonMessageSeverity.fromJson`.
 pub fn lean_inst_from_json_message_severity_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -1073,6 +1524,54 @@ pub fn lean_inst_to_json_message_severity_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+/// `Lean.Meta.Grind.instBEqEMatchTheoremKind.beq`.
+pub fn lean_meta_grind_inst_beq_ematch_theorem_kind_beq(
+    a: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    b: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.Meta.Grind.instHashableEMatchTheoremKind.hash`.
+pub fn lean_meta_grind_inst_hashable_ematch_theorem_kind_hash(
+    x: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+) -> u64 {
+    Hashable::hash(x)
+}
+/// `Lean.Meta.Grind.instReprEMatchTheoremKind.repr`.
+pub fn lean_meta_grind_inst_repr_ematch_theorem_kind_repr(
+    x: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Meta.Grind.instBEqHomoPredTheorem.beq`.
+pub fn lean_meta_grind_inst_beq_homo_pred_theorem_beq(
+    a: &lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem,
+    b: &lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.instReprMetavarKind.repr`.
+pub fn lean_inst_repr_metavar_kind_repr(
+    x: lean_types::lean::metavar_context::MetavarKind,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.instBEqNamePart.beq`.
+pub fn lean_inst_beq_name_part_beq(
+    a: &lean_types::lean::data::name_trie::NamePart,
+    b: &lean_types::lean::data::name_trie::NamePart,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `Lean.instBEqOpenDecl.beq`.
+pub fn lean_inst_beq_open_decl_beq(
+    a: &lean_types::lean::data::open_decl::OpenDecl,
+    b: &lean_types::lean::data::open_decl::OpenDecl,
+) -> bool {
+    BEq::beq(a, b)
+}
 /// `Lean.instFromJsonPosition.fromJson`.
 pub fn lean_inst_from_json_position_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -1080,11 +1579,32 @@ pub fn lean_inst_from_json_position_from_json(
 {
     except(<lean_types::lean::data::position::Position as FromJson>::from_json::<Rt>(&x))
 }
+/// `Lean.instReprPosition.repr`.
+pub fn lean_inst_repr_position_repr(
+    x: lean_types::lean::data::position::Position,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
 /// `Lean.instToJsonPosition.toJson`.
 pub fn lean_inst_to_json_position_to_json(
     x: lean_types::lean::data::position::Position,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `Lean.instBEqQuotKind.beq`.
+pub fn lean_inst_beq_quot_kind_beq(
+    a: lean_types::lean::declaration::QuotKind,
+    b: lean_types::lean::declaration::QuotKind,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.instBEqReducibilityHints.beq`.
+pub fn lean_inst_beq_reducibility_hints_beq(
+    a: &lean_types::lean::declaration::ReducibilityHints,
+    b: &lean_types::lean::declaration::ReducibilityHints,
+) -> bool {
+    BEq::beq(a, b)
 }
 /// `Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance.fromJson`.
 pub fn lean_server_test_runner_client_inst_from_json_widget_instance_from_json(
@@ -1129,6 +1649,27 @@ pub fn lean_sub_expr_inst_to_json_goals_location_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+/// `Lean.instBEqTraceResult.beq`.
+pub fn lean_inst_beq_trace_result_beq(
+    a: lean_types::lean::message::TraceResult,
+    b: lean_types::lean::message::TraceResult,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+/// `Lean.instReprTraceResult.repr`.
+pub fn lean_inst_repr_trace_result_repr(
+    x: lean_types::lean::message::TraceResult,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+/// `Lean.Util.ParamMinimizer.instReprStatus.repr`.
+pub fn lean_util_param_minimizer_inst_repr_status_repr(
+    x: lean_types::lean::util::param_minimizer::Status,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
 /// `Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson`.
 pub fn lean_widget_inst_from_json_get_widget_source_params_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -1166,4 +1707,17 @@ pub fn lean_widget_inst_to_json_user_widget_definition_to_json(
     x: lean_types::lean::widget::user_widget::UserWidgetDefinition,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+/// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq`.
+pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_beq(
+    a: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey,
+    b: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey,
+) -> bool {
+    BEq::beq(a, b)
+}
+/// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash`.
+pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash(
+    x: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey,
+) -> u64 {
+    Hashable::hash(x)
 }

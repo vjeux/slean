@@ -101,5 +101,11 @@ impl TZSpecApi for TZSpec {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct TZdb;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Std.Time.Database.TZdb.TZSpec", rust = crate::lean_std::time::zoned::database::t_zdb::TZSpec, inductive)]
+    #[lean(ctor = "filePath", variant = FilePath, mk = <crate::lean_std::time::zoned::database::t_zdb::TZSpec as crate::lean_std::time::zoned::database::t_zdb::TZSpecApi>::file_path(p), fields(p: lean_obj::LString = "p"))]
+    #[lean(reprctor = "Std.Time.Database.TZdb.TZSpec.filePath", variant = FilePath, args(p))]
+    #[lean(ctor = "zoneId", variant = ZoneId, mk = <crate::lean_std::time::zoned::database::t_zdb::TZSpec as crate::lean_std::time::zoned::database::t_zdb::TZSpecApi>::zone_id(id), fields(id: lean_obj::LString = "id"))]
+    #[lean(reprctor = "Std.Time.Database.TZdb.TZSpec.zoneId", variant = ZoneId, args(id))]
     pub struct TZSpec;
 }

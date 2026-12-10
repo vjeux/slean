@@ -386,7 +386,21 @@ impl DeclarationRangesApi for DeclarationRanges {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.DeclarationLocation", rust = crate::lean::data::declaration_range::DeclarationLocation, structure)]
+    #[lean(reprfield = "module", get = module)]
+    #[lean(reprfield = "range", get = range)]
     pub struct DeclarationLocation;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.DeclarationRange", rust = crate::lean::data::declaration_range::DeclarationRange, structure)]
+    #[lean(reprfield = "pos", get = pos)]
+    #[lean(reprfield = "charUtf16", get = char_utf16)]
+    #[lean(reprfield = "endPos", get = end_pos)]
+    #[lean(reprfield = "endCharUtf16", get = end_char_utf16)]
     pub struct DeclarationRange;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.DeclarationRanges", rust = crate::lean::data::declaration_range::DeclarationRanges, structure)]
+    #[lean(reprfield = "range", get = range)]
+    #[lean(reprfield = "selectionRange", get = selection_range)]
     pub struct DeclarationRanges;
 }

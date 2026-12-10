@@ -3,17 +3,29 @@
 
 /// `Lean.ReducibilityStatus` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.ReducibilityStatus", rust = crate::lean::reducibility_attrs::ReducibilityStatus, enumeration)]
 pub enum ReducibilityStatus {
     /// `Lean.ReducibilityStatus.reducible`
+    #[lean(ctor = "reducible", full = "Lean.ReducibilityStatus.reducible")]
     Reducible = 0,
     /// `Lean.ReducibilityStatus.semireducible`
+    #[lean(ctor = "semireducible", full = "Lean.ReducibilityStatus.semireducible")]
     Semireducible = 1,
     /// `Lean.ReducibilityStatus.irreducible`
+    #[lean(ctor = "irreducible", full = "Lean.ReducibilityStatus.irreducible")]
     Irreducible = 2,
     /// `Lean.ReducibilityStatus.implicitReducible`
+    #[lean(
+        ctor = "implicitReducible",
+        full = "Lean.ReducibilityStatus.implicitReducible"
+    )]
     ImplicitReducible = 3,
     /// `Lean.ReducibilityStatus.instanceReducible`
+    #[lean(
+        ctor = "instanceReducible",
+        full = "Lean.ReducibilityStatus.instanceReducible"
+    )]
     InstanceReducible = 4,
 }
 

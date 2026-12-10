@@ -666,13 +666,27 @@ impl CbvSimprocOLeanEntryApi for CbvSimprocOLeanEntry {
 
 /// `Lean.Meta.Tactic.Cbv.CbvSimprocPhase` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Hashable,
+    lean_derive::Repr,
+)]
+#[lean(name = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase", rust = crate::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, enumeration)]
 pub enum CbvSimprocPhase {
     /// `Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre`
+    #[lean(ctor = "pre", full = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre")]
     Pre = 0,
     /// `Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval`
+    #[lean(ctor = "eval", full = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval")]
     Eval = 1,
     /// `Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post`
+    #[lean(ctor = "post", full = "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post")]
     Post = 2,
 }
 

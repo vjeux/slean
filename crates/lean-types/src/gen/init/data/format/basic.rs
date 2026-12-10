@@ -261,11 +261,14 @@ impl FlattenAllowabilityApi for FlattenAllowability {
 
 /// `Std.Format.FlattenBehavior` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Std.Format.FlattenBehavior", rust = crate::init::data::format::basic::FlattenBehavior, enumeration)]
 pub enum FlattenBehavior {
     /// `Std.Format.FlattenBehavior.allOrNone`
+    #[lean(ctor = "allOrNone", full = "Std.Format.FlattenBehavior.allOrNone")]
     AllOrNone = 0,
     /// `Std.Format.FlattenBehavior.fill`
+    #[lean(ctor = "fill", full = "Std.Format.FlattenBehavior.fill")]
     Fill = 1,
 }
 
@@ -976,6 +979,10 @@ impl WorkItemApi for WorkItem {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Format;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Std.Format.FlattenAllowability", rust = crate::init::data::format::basic::FlattenAllowability, inductive)]
+    #[lean(ctor = "allow", variant = Allow, mk = <crate::init::data::format::basic::FlattenAllowability as crate::init::data::format::basic::FlattenAllowabilityApi>::allow(fits), fields(fits: bool = "fits"))]
+    #[lean(ctor = "disallow", variant = Disallow, mk = <crate::init::data::format::basic::FlattenAllowability as crate::init::data::format::basic::FlattenAllowabilityApi>::disallow(), fields())]
     pub struct FlattenAllowability;
     pub struct MonadPrettyFormat<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ToFormat<T0>(core::marker::PhantomData<fn() -> (T0,)>);

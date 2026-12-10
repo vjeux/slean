@@ -3,15 +3,20 @@
 
 /// `Lean.Compiler.LCNF.Ownedness` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Compiler.LCNF.Ownedness", rust = crate::lean::compiler::lcnf::propagate_borrow::Ownedness, enumeration)]
 pub enum Ownedness {
     /// `Lean.Compiler.LCNF.Ownedness.bot`
+    #[lean(ctor = "bot", full = "Lean.Compiler.LCNF.Ownedness.bot")]
     Bot = 0,
     /// `Lean.Compiler.LCNF.Ownedness.borrow`
+    #[lean(ctor = "borrow", full = "Lean.Compiler.LCNF.Ownedness.borrow")]
     Borrow = 1,
     /// `Lean.Compiler.LCNF.Ownedness.own`
+    #[lean(ctor = "own", full = "Lean.Compiler.LCNF.Ownedness.own")]
     Own = 2,
     /// `Lean.Compiler.LCNF.Ownedness.top`
+    #[lean(ctor = "top", full = "Lean.Compiler.LCNF.Ownedness.top")]
     Top = 3,
 }
 

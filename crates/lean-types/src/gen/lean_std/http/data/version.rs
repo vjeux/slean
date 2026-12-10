@@ -3,15 +3,20 @@
 
 /// `Std.Http.Version` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Std.Http.Version", rust = crate::lean_std::http::data::version::Version, enumeration)]
 pub enum Version {
     /// `Std.Http.Version.v10`
+    #[lean(ctor = "v10", full = "Std.Http.Version.v10")]
     V10 = 0,
     /// `Std.Http.Version.v11`
+    #[lean(ctor = "v11", full = "Std.Http.Version.v11")]
     V11 = 1,
     /// `Std.Http.Version.v20`
+    #[lean(ctor = "v20", full = "Std.Http.Version.v20")]
     V20 = 2,
     /// `Std.Http.Version.v30`
+    #[lean(ctor = "v30", full = "Std.Http.Version.v30")]
     V30 = 3,
 }
 

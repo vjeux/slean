@@ -3,31 +3,65 @@
 
 /// `Lean.JsonRpc.ErrorCode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.JsonRpc.ErrorCode", rust = crate::lean::data::json_rpc::ErrorCode, enumeration)]
 pub enum ErrorCode {
     /// `Lean.JsonRpc.ErrorCode.parseError`
+    #[lean(ctor = "parseError", full = "Lean.JsonRpc.ErrorCode.parseError")]
     ParseError = 0,
     /// `Lean.JsonRpc.ErrorCode.invalidRequest`
+    #[lean(
+        ctor = "invalidRequest",
+        full = "Lean.JsonRpc.ErrorCode.invalidRequest"
+    )]
     InvalidRequest = 1,
     /// `Lean.JsonRpc.ErrorCode.methodNotFound`
+    #[lean(
+        ctor = "methodNotFound",
+        full = "Lean.JsonRpc.ErrorCode.methodNotFound"
+    )]
     MethodNotFound = 2,
     /// `Lean.JsonRpc.ErrorCode.invalidParams`
+    #[lean(ctor = "invalidParams", full = "Lean.JsonRpc.ErrorCode.invalidParams")]
     InvalidParams = 3,
     /// `Lean.JsonRpc.ErrorCode.internalError`
+    #[lean(ctor = "internalError", full = "Lean.JsonRpc.ErrorCode.internalError")]
     InternalError = 4,
     /// `Lean.JsonRpc.ErrorCode.serverNotInitialized`
+    #[lean(
+        ctor = "serverNotInitialized",
+        full = "Lean.JsonRpc.ErrorCode.serverNotInitialized"
+    )]
     ServerNotInitialized = 5,
     /// `Lean.JsonRpc.ErrorCode.unknownErrorCode`
+    #[lean(
+        ctor = "unknownErrorCode",
+        full = "Lean.JsonRpc.ErrorCode.unknownErrorCode"
+    )]
     UnknownErrorCode = 6,
     /// `Lean.JsonRpc.ErrorCode.contentModified`
+    #[lean(
+        ctor = "contentModified",
+        full = "Lean.JsonRpc.ErrorCode.contentModified"
+    )]
     ContentModified = 7,
     /// `Lean.JsonRpc.ErrorCode.requestCancelled`
+    #[lean(
+        ctor = "requestCancelled",
+        full = "Lean.JsonRpc.ErrorCode.requestCancelled"
+    )]
     RequestCancelled = 8,
     /// `Lean.JsonRpc.ErrorCode.rpcNeedsReconnect`
+    #[lean(
+        ctor = "rpcNeedsReconnect",
+        full = "Lean.JsonRpc.ErrorCode.rpcNeedsReconnect"
+    )]
     RpcNeedsReconnect = 9,
     /// `Lean.JsonRpc.ErrorCode.workerExited`
+    #[lean(ctor = "workerExited", full = "Lean.JsonRpc.ErrorCode.workerExited")]
     WorkerExited = 10,
     /// `Lean.JsonRpc.ErrorCode.workerCrashed`
+    #[lean(ctor = "workerCrashed", full = "Lean.JsonRpc.ErrorCode.workerCrashed")]
     WorkerCrashed = 11,
 }
 
@@ -233,10 +267,16 @@ impl MessageApi for Message {
 #[lean(name = "Lean.JsonRpc.MessageDirection", rust = crate::lean::data::json_rpc::MessageDirection, enumeration)]
 pub enum MessageDirection {
     /// `Lean.JsonRpc.MessageDirection.clientToServer`
-    #[lean(ctor = "clientToServer")]
+    #[lean(
+        ctor = "clientToServer",
+        full = "Lean.JsonRpc.MessageDirection.clientToServer"
+    )]
     ClientToServer = 0,
     /// `Lean.JsonRpc.MessageDirection.serverToClient`
-    #[lean(ctor = "serverToClient")]
+    #[lean(
+        ctor = "serverToClient",
+        full = "Lean.JsonRpc.MessageDirection.serverToClient"
+    )]
     ServerToClient = 1,
 }
 
@@ -266,16 +306,19 @@ impl crate::BoxedScalar for MessageDirection {
 #[lean(name = "Lean.JsonRpc.MessageKind", rust = crate::lean::data::json_rpc::MessageKind, enumeration)]
 pub enum MessageKind {
     /// `Lean.JsonRpc.MessageKind.request`
-    #[lean(ctor = "request")]
+    #[lean(ctor = "request", full = "Lean.JsonRpc.MessageKind.request")]
     Request = 0,
     /// `Lean.JsonRpc.MessageKind.notification`
-    #[lean(ctor = "notification")]
+    #[lean(ctor = "notification", full = "Lean.JsonRpc.MessageKind.notification")]
     Notification = 1,
     /// `Lean.JsonRpc.MessageKind.response`
-    #[lean(ctor = "response")]
+    #[lean(ctor = "response", full = "Lean.JsonRpc.MessageKind.response")]
     Response = 2,
     /// `Lean.JsonRpc.MessageKind.responseError`
-    #[lean(ctor = "responseError")]
+    #[lean(
+        ctor = "responseError",
+        full = "Lean.JsonRpc.MessageKind.responseError"
+    )]
     ResponseError = 3,
 }
 
@@ -980,6 +1023,11 @@ pub mod kinds {
     pub struct MessageMetaData;
     pub struct Notification<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Request<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Hashable)]
+    #[lean(name = "Lean.JsonRpc.RequestID", rust = crate::lean::data::json_rpc::RequestID, inductive)]
+    #[lean(ctor = "str", variant = Str, mk = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::str(s), fields(s: lean_obj::LString = "s"))]
+    #[lean(ctor = "num", variant = Num, mk = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::num(n), fields(n: crate::lean::data::json::basic::JsonNumber = "n"))]
+    #[lean(ctor = "null", variant = Null, mk = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::null(), fields())]
     pub struct RequestID;
     pub struct Response<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ResponseError<T0>(core::marker::PhantomData<fn() -> (T0,)>);

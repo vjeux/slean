@@ -535,6 +535,12 @@ impl InfoWithCtxApi for InfoWithCtx {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct GoalsAtResult;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Elab.HoverableInfoPrio", rust = crate::lean::elab::info_tree::util::HoverableInfoPrio, structure)]
+    #[lean(raw = is_hover_pos_on_stop)]
+    #[lean(raw = size)]
+    #[lean(raw = is_variable_info)]
+    #[lean(raw = is_partial_term_info)]
     pub struct HoverableInfoPrio;
     pub struct InfoWithCtx;
 }

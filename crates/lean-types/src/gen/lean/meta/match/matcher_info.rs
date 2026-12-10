@@ -589,6 +589,14 @@ impl OverlapsApi for Overlaps {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.Match.AltParamInfo", rust = crate::lean::meta::r#match::matcher_info::AltParamInfo, structure)]
+    #[lean(raw = num_fields)]
+    #[lean(raw = num_overlaps)]
+    #[lean(raw = has_unit_thunk)]
+    #[lean(reprfield = "numFields", get = num_fields)]
+    #[lean(reprfield = "numOverlaps", get = num_overlaps)]
+    #[lean(reprfield = "hasUnitThunk", get = has_unit_thunk)]
     pub struct AltParamInfo;
     pub struct DiscrInfo;
     pub struct Entry;

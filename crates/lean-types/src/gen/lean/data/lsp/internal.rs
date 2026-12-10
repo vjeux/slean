@@ -2044,6 +2044,10 @@ pub mod kinds {
     #[lean(ctor = "allExcept", variant = AllExcept, mk = <crate::lean::data::lsp::internal::OpenNamespace as crate::lean::data::lsp::internal::OpenNamespaceApi>::all_except(namespace, exceptions), fields(namespace: crate::init::prelude::Name = "namespace", exceptions: lean_obj::LArray<crate::init::prelude::Name> = "exceptions"))]
     #[lean(ctor = "renamed", variant = Renamed, mk = <crate::lean::data::lsp::internal::OpenNamespace as crate::lean::data::lsp::internal::OpenNamespaceApi>::renamed(from, to), fields(from: crate::init::prelude::Name = "from", to: crate::init::prelude::Name = "to"))]
     pub struct OpenNamespace;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Lsp.RefIdent", rust = crate::lean::data::lsp::internal::RefIdent, inductive)]
+    #[lean(ctor = "const", variant = Const, mk = <crate::lean::data::lsp::internal::RefIdent as crate::lean::data::lsp::internal::RefIdentApi>::r#const(module_name, ident_name), fields(module_name: lean_obj::LString = "moduleName", ident_name: lean_obj::LString = "identName"))]
+    #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::data::lsp::internal::RefIdent as crate::lean::data::lsp::internal::RefIdentApi>::fvar(module_name, id), fields(module_name: lean_obj::LString = "moduleName", id: lean_obj::LString = "id"))]
     pub struct RefIdent;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.RefIdent.RefIdentJsonRepr", rust = crate::lean::data::lsp::internal::RefIdentJsonRepr, inductive)]

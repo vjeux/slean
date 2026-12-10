@@ -238,11 +238,20 @@ impl EvalConfigItemHandlerApi for EvalConfigItemHandler {
 
 /// `Lean.Elab.ConfigEval.EvalConfigItemHandlerKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Elab.ConfigEval.EvalConfigItemHandlerKind", rust = crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind, enumeration)]
 pub enum EvalConfigItemHandlerKind {
     /// `Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.exact`
+    #[lean(
+        ctor = "exact",
+        full = "Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.exact"
+    )]
     Exact = 0,
     /// `Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard`
+    #[lean(
+        ctor = "wildcard",
+        full = "Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard"
+    )]
     Wildcard = 1,
 }
 

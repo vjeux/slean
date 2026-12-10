@@ -210,15 +210,20 @@ impl DirEntryApi for DirEntry {
 
 /// `IO.FS.FileType` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "IO.FS.FileType", rust = crate::init::system::io::FileType, enumeration)]
 pub enum FileType {
     /// `IO.FS.FileType.dir`
+    #[lean(ctor = "dir", full = "IO.FS.FileType.dir")]
     Dir = 0,
     /// `IO.FS.FileType.file`
+    #[lean(ctor = "file", full = "IO.FS.FileType.file")]
     File = 1,
     /// `IO.FS.FileType.symlink`
+    #[lean(ctor = "symlink", full = "IO.FS.FileType.symlink")]
     Symlink = 2,
     /// `IO.FS.FileType.other`
+    #[lean(ctor = "other", full = "IO.FS.FileType.other")]
     Other = 3,
 }
 
@@ -1593,13 +1598,17 @@ impl StdioConfigApi for StdioConfig {
 
 /// `IO.TaskState` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "IO.TaskState", rust = crate::init::system::io::TaskState, enumeration)]
 pub enum TaskState {
     /// `IO.TaskState.waiting`
+    #[lean(ctor = "waiting", full = "IO.TaskState.waiting")]
     Waiting = 0,
     /// `IO.TaskState.running`
+    #[lean(ctor = "running", full = "IO.TaskState.running")]
     Running = 1,
     /// `IO.TaskState.finished`
+    #[lean(ctor = "finished", full = "IO.TaskState.finished")]
     Finished = 2,
 }
 
@@ -1628,9 +1637,22 @@ impl crate::BoxedScalar for TaskState {
 pub mod kinds {
     pub struct AccessRight;
     pub struct DirEntry;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "IO.FS.Metadata", rust = crate::init::system::io::Metadata, structure)]
+    #[lean(reprfield = "accessed", get = accessed)]
+    #[lean(reprfield = "modified", get = modified)]
+    #[lean(reprfield = "byteSize", get = byte_size)]
+    #[lean(reprfield = "type", get = r#type)]
+    #[lean(reprfield = "numLinks", get = num_links)]
     pub struct Metadata;
     pub struct Stream;
     pub struct Buffer;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "IO.FS.SystemTime", rust = crate::init::system::io::SystemTime, structure)]
+    #[lean(raw = sec)]
+    #[lean(raw = nsec)]
+    #[lean(reprfield = "sec", get = sec)]
+    #[lean(reprfield = "nsec", get = nsec)]
     pub struct SystemTime;
     pub struct FileRight;
     pub struct Child;

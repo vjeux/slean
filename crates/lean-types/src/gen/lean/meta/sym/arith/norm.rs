@@ -408,13 +408,17 @@ impl StateApi for State {
 
 /// `Lean.Meta.Sym.Arith.RelKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Meta.Sym.Arith.RelKind", rust = crate::lean::meta::sym::arith::norm::RelKind, enumeration)]
 pub enum RelKind {
     /// `Lean.Meta.Sym.Arith.RelKind.eq`
+    #[lean(ctor = "eq", full = "Lean.Meta.Sym.Arith.RelKind.eq")]
     Eq = 0,
     /// `Lean.Meta.Sym.Arith.RelKind.le`
+    #[lean(ctor = "le", full = "Lean.Meta.Sym.Arith.RelKind.le")]
     Le = 1,
     /// `Lean.Meta.Sym.Arith.RelKind.lt`
+    #[lean(ctor = "lt", full = "Lean.Meta.Sym.Arith.RelKind.lt")]
     Lt = 2,
 }
 

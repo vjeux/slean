@@ -150,5 +150,31 @@ impl ErrorApi for Error {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Std.Http.Protocol.H1.Error", rust = crate::lean_std::http::protocol::h1::error::Error, inductive)]
+    #[lean(ctor = "invalidStatusLine", variant = InvalidStatusLine, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::invalid_status_line(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.invalidStatusLine", variant = InvalidStatusLine, args())]
+    #[lean(ctor = "invalidHeader", variant = InvalidHeader, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::invalid_header(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.invalidHeader", variant = InvalidHeader, args())]
+    #[lean(ctor = "timeout", variant = Timeout, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::timeout(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.timeout", variant = Timeout, args())]
+    #[lean(ctor = "entityTooLarge", variant = EntityTooLarge, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::entity_too_large(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.entityTooLarge", variant = EntityTooLarge, args())]
+    #[lean(ctor = "uriTooLong", variant = UriTooLong, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::uri_too_long(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.uriTooLong", variant = UriTooLong, args())]
+    #[lean(ctor = "unsupportedVersion", variant = UnsupportedVersion, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::unsupported_version(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.unsupportedVersion", variant = UnsupportedVersion, args())]
+    #[lean(ctor = "invalidChunk", variant = InvalidChunk, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::invalid_chunk(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.invalidChunk", variant = InvalidChunk, args())]
+    #[lean(ctor = "connectionClosed", variant = ConnectionClosed, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::connection_closed(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.connectionClosed", variant = ConnectionClosed, args())]
+    #[lean(ctor = "badMessage", variant = BadMessage, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::bad_message(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.badMessage", variant = BadMessage, args())]
+    #[lean(ctor = "tooManyHeaders", variant = TooManyHeaders, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::too_many_headers(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.tooManyHeaders", variant = TooManyHeaders, args())]
+    #[lean(ctor = "headersTooLarge", variant = HeadersTooLarge, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::headers_too_large(), fields())]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.headersTooLarge", variant = HeadersTooLarge, args())]
+    #[lean(ctor = "other", variant = Other, mk = <crate::lean_std::http::protocol::h1::error::Error as crate::lean_std::http::protocol::h1::error::ErrorApi>::other(message), fields(message: lean_obj::LString = "message"))]
+    #[lean(reprctor = "Std.Http.Protocol.H1.Error.other", variant = Other, args(message))]
     pub struct Error;
 }

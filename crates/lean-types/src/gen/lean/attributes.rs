@@ -3,13 +3,26 @@
 
 /// `Lean.AttributeApplicationTime` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.AttributeApplicationTime", rust = crate::lean::attributes::AttributeApplicationTime, enumeration)]
 pub enum AttributeApplicationTime {
     /// `Lean.AttributeApplicationTime.afterTypeChecking`
+    #[lean(
+        ctor = "afterTypeChecking",
+        full = "Lean.AttributeApplicationTime.afterTypeChecking"
+    )]
     AfterTypeChecking = 0,
     /// `Lean.AttributeApplicationTime.afterCompilation`
+    #[lean(
+        ctor = "afterCompilation",
+        full = "Lean.AttributeApplicationTime.afterCompilation"
+    )]
     AfterCompilation = 1,
     /// `Lean.AttributeApplicationTime.beforeElaboration`
+    #[lean(
+        ctor = "beforeElaboration",
+        full = "Lean.AttributeApplicationTime.beforeElaboration"
+    )]
     BeforeElaboration = 2,
 }
 
@@ -626,13 +639,17 @@ impl AttributeImplCoreApi for AttributeImplCore {
 
 /// `Lean.AttributeKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.AttributeKind", rust = crate::lean::attributes::AttributeKind, enumeration)]
 pub enum AttributeKind {
     /// `Lean.AttributeKind.global`
+    #[lean(ctor = "global", full = "Lean.AttributeKind.global")]
     Global = 0,
     /// `Lean.AttributeKind.local`
+    #[lean(ctor = "local", full = "Lean.AttributeKind.local")]
     Local = 1,
     /// `Lean.AttributeKind.scoped`
+    #[lean(ctor = "scoped", full = "Lean.AttributeKind.scoped")]
     Scoped = 2,
 }
 

@@ -3,15 +3,20 @@
 
 /// `Lean.Meta.Grind.CheckResult` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.Meta.Grind.CheckResult", rust = crate::lean::meta::tactic::grind::check_result::CheckResult, enumeration)]
 pub enum CheckResult {
     /// `Lean.Meta.Grind.CheckResult.none`
+    #[lean(ctor = "none", full = "Lean.Meta.Grind.CheckResult.none")]
     None = 0,
     /// `Lean.Meta.Grind.CheckResult.progress`
+    #[lean(ctor = "progress", full = "Lean.Meta.Grind.CheckResult.progress")]
     Progress = 1,
     /// `Lean.Meta.Grind.CheckResult.propagated`
+    #[lean(ctor = "propagated", full = "Lean.Meta.Grind.CheckResult.propagated")]
     Propagated = 2,
     /// `Lean.Meta.Grind.CheckResult.closed`
+    #[lean(ctor = "closed", full = "Lean.Meta.Grind.CheckResult.closed")]
     Closed = 3,
 }
 

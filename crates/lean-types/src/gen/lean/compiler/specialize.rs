@@ -3,11 +3,20 @@
 
 /// `Lean.Compiler.SpecializeAttributeKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Compiler.SpecializeAttributeKind", rust = crate::lean::compiler::specialize::SpecializeAttributeKind, enumeration)]
 pub enum SpecializeAttributeKind {
     /// `Lean.Compiler.SpecializeAttributeKind.specialize`
+    #[lean(
+        ctor = "specialize",
+        full = "Lean.Compiler.SpecializeAttributeKind.specialize"
+    )]
     Specialize = 0,
     /// `Lean.Compiler.SpecializeAttributeKind.nospecialize`
+    #[lean(
+        ctor = "nospecialize",
+        full = "Lean.Compiler.SpecializeAttributeKind.nospecialize"
+    )]
     Nospecialize = 1,
 }
 

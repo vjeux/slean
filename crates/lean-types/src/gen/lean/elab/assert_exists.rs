@@ -138,5 +138,10 @@ impl lean_obj::HashEq for kinds::AssertExists {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Elab.Command.AssertExists", rust = crate::lean::elab::assert_exists::AssertExists, structure)]
+    #[lean(raw = is_decl)]
+    #[lean(raw = given_name)]
+    #[lean(raw = mod_name)]
     pub struct AssertExists;
 }

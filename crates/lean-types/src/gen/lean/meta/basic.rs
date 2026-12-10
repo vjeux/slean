@@ -2869,15 +2869,26 @@ impl PostponedEntryApi for PostponedEntry {
 
 /// `Lean.Meta.ProjReductionKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.Meta.ProjReductionKind", rust = crate::lean::meta::basic::ProjReductionKind, enumeration)]
 pub enum ProjReductionKind {
     /// `Lean.Meta.ProjReductionKind.no`
+    #[lean(ctor = "no", full = "Lean.Meta.ProjReductionKind.no")]
     No = 0,
     /// `Lean.Meta.ProjReductionKind.yes`
+    #[lean(ctor = "yes", full = "Lean.Meta.ProjReductionKind.yes")]
     Yes = 1,
     /// `Lean.Meta.ProjReductionKind.yesWithDelta`
+    #[lean(
+        ctor = "yesWithDelta",
+        full = "Lean.Meta.ProjReductionKind.yesWithDelta"
+    )]
     YesWithDelta = 2,
     /// `Lean.Meta.ProjReductionKind.yesWithDeltaI`
+    #[lean(
+        ctor = "yesWithDeltaI",
+        full = "Lean.Meta.ProjReductionKind.yesWithDeltaI"
+    )]
     YesWithDeltaI = 3,
 }
 

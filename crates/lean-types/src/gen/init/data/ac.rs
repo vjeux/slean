@@ -602,6 +602,12 @@ pub mod kinds {
     pub struct Context<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ContextInformation<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct EvalInformation<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Data.AC.Expr", rust = crate::init::data::ac::Expr, inductive)]
+    #[lean(ctor = "var", variant = Var, mk = <crate::init::data::ac::Expr as crate::init::data::ac::ExprApi>::var(x), fields(x: lean_obj::Nat = "x"))]
+    #[lean(reprctor = "Lean.Data.AC.Expr.var", variant = Var, args(x))]
+    #[lean(ctor = "op", variant = Op, mk = <crate::init::data::ac::Expr as crate::init::data::ac::ExprApi>::op(lhs, rhs), fields(lhs: crate::init::data::ac::Expr = "lhs", rhs: crate::init::data::ac::Expr = "rhs"))]
+    #[lean(reprctor = "Lean.Data.AC.Expr.op", variant = Op, args(lhs, rhs))]
     pub struct Expr;
     pub struct Variable<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

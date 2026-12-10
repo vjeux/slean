@@ -3,13 +3,17 @@
 
 /// `Lean.Elab.ComputeKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.Elab.ComputeKind", rust = crate::lean::elab::decl_modifiers::ComputeKind, enumeration)]
 pub enum ComputeKind {
     /// `Lean.Elab.ComputeKind.regular`
+    #[lean(ctor = "regular", full = "Lean.Elab.ComputeKind.regular")]
     Regular = 0,
     /// `Lean.Elab.ComputeKind.meta`
+    #[lean(ctor = "meta", full = "Lean.Elab.ComputeKind.meta")]
     Meta = 1,
     /// `Lean.Elab.ComputeKind.noncomputable`
+    #[lean(ctor = "noncomputable", full = "Lean.Elab.ComputeKind.noncomputable")]
     Noncomputable = 2,
 }
 

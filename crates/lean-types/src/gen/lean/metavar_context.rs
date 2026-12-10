@@ -2448,13 +2448,17 @@ impl MetavarDeclApi for MetavarDecl {
 
 /// `Lean.MetavarKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.MetavarKind", rust = crate::lean::metavar_context::MetavarKind, enumeration)]
 pub enum MetavarKind {
     /// `Lean.MetavarKind.natural`
+    #[lean(ctor = "natural", full = "Lean.MetavarKind.natural")]
     Natural = 0,
     /// `Lean.MetavarKind.synthetic`
+    #[lean(ctor = "synthetic", full = "Lean.MetavarKind.synthetic")]
     Synthetic = 1,
     /// `Lean.MetavarKind.syntheticOpaque`
+    #[lean(ctor = "syntheticOpaque", full = "Lean.MetavarKind.syntheticOpaque")]
     SyntheticOpaque = 2,
 }
 

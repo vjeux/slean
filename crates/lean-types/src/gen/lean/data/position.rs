@@ -229,10 +229,12 @@ impl PositionApi for Position {
 pub mod kinds {
     pub struct FileMap;
     pub struct MonadFileMap<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Repr)]
     #[lean(name = "Lean.Position", rust = crate::lean::data::position::Position, structure)]
     #[lean(field = "line", get = line, ty = lean_obj::Nat)]
     #[lean(field = "column", get = column, ty = lean_obj::Nat)]
+    #[lean(reprfield = "line", get = line)]
+    #[lean(reprfield = "column", get = column)]
     #[lean(mk = <crate::lean::data::position::Position as crate::lean::data::position::PositionApi>::mk(line, column))]
     pub struct Position;
 }

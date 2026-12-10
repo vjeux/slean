@@ -2544,11 +2544,14 @@ impl ParamApi for Param {
 
 /// `Lean.Compiler.LCNF.Purity` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable)]
+#[lean(name = "Lean.Compiler.LCNF.Purity", rust = crate::lean::compiler::lcnf::basic::Purity, enumeration)]
 pub enum Purity {
     /// `Lean.Compiler.LCNF.Purity.pure`
+    #[lean(ctor = "pure", full = "Lean.Compiler.LCNF.Purity.pure")]
     Pure = 0,
     /// `Lean.Compiler.LCNF.Purity.impure`
+    #[lean(ctor = "impure", full = "Lean.Compiler.LCNF.Purity.impure")]
     Impure = 1,
 }
 
@@ -2771,12 +2774,33 @@ pub mod kinds {
     pub struct Cases;
     pub struct Code;
     pub struct CodeDecl;
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Lean.Compiler.LCNF.CtorInfo", rust = crate::lean::compiler::lcnf::basic::CtorInfo, structure)]
+    #[lean(raw = name)]
+    #[lean(raw = cidx)]
+    #[lean(raw = size)]
+    #[lean(raw = usize)]
+    #[lean(raw = ssize)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "cidx", get = cidx)]
+    #[lean(reprfield = "size", get = size)]
+    #[lean(reprfield = "usize", get = usize)]
+    #[lean(reprfield = "ssize", get = ssize)]
     pub struct CtorInfo;
     pub struct Decl;
     pub struct DeclValue;
     pub struct FunDecl;
     pub struct LetDecl;
     pub struct LetValue;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Compiler.LCNF.LitValue", rust = crate::lean::compiler::lcnf::basic::LitValue, inductive)]
+    #[lean(ctor = "nat", variant = Nat, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::nat(val), fields(val: lean_obj::Nat = "val"))]
+    #[lean(ctor = "str", variant = Str, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::str(val), fields(val: lean_obj::LString = "val"))]
+    #[lean(ctor = "uint8", variant = Uint8, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::uint8(val), fields(val: u8 = "val"))]
+    #[lean(ctor = "uint16", variant = Uint16, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::uint16(val), fields(val: u16 = "val"))]
+    #[lean(ctor = "uint32", variant = Uint32, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::uint32(val), fields(val: u32 = "val"))]
+    #[lean(ctor = "uint64", variant = Uint64, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::uint64(val), fields(val: u64 = "val"))]
+    #[lean(ctor = "usize", variant = Usize, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::usize(val), fields(val: u64 = "val"))]
     pub struct LitValue;
     pub struct Param;
     pub struct Signature;

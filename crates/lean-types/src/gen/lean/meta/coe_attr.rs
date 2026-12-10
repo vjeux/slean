@@ -128,13 +128,17 @@ impl CoeFnInfoApi for CoeFnInfo {
 
 /// `Lean.Meta.CoeFnType` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.Meta.CoeFnType", rust = crate::lean::meta::coe_attr::CoeFnType, enumeration)]
 pub enum CoeFnType {
     /// `Lean.Meta.CoeFnType.coe`
+    #[lean(ctor = "coe", full = "Lean.Meta.CoeFnType.coe")]
     Coe = 0,
     /// `Lean.Meta.CoeFnType.coeFun`
+    #[lean(ctor = "coeFun", full = "Lean.Meta.CoeFnType.coeFun")]
     CoeFun = 1,
     /// `Lean.Meta.CoeFnType.coeSort`
+    #[lean(ctor = "coeSort", full = "Lean.Meta.CoeFnType.coeSort")]
     CoeSort = 2,
 }
 
@@ -161,5 +165,10 @@ impl crate::BoxedScalar for CoeFnType {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.CoeFnInfo", rust = crate::lean::meta::coe_attr::CoeFnInfo, structure)]
+    #[lean(reprfield = "numArgs", get = num_args)]
+    #[lean(reprfield = "coercee", get = coercee)]
+    #[lean(reprfield = "type", get = r#type)]
     pub struct CoeFnInfo;
 }

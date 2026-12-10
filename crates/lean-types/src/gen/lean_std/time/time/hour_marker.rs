@@ -3,11 +3,14 @@
 
 /// `Std.Time.HourMarker` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.HourMarker", rust = crate::lean_std::time::time::hour_marker::HourMarker, enumeration)]
 pub enum HourMarker {
     /// `Std.Time.HourMarker.am`
+    #[lean(ctor = "am", full = "Std.Time.HourMarker.am")]
     Am = 0,
     /// `Std.Time.HourMarker.pm`
+    #[lean(ctor = "pm", full = "Std.Time.HourMarker.pm")]
     Pm = 1,
 }
 

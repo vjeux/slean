@@ -3,13 +3,17 @@
 
 /// `Lean.LBool` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.LBool", rust = crate::lean::data::l_bool::LBool, enumeration)]
 pub enum LBool {
     /// `Lean.LBool.false`
+    #[lean(ctor = "false", full = "Lean.LBool.false")]
     False = 0,
     /// `Lean.LBool.true`
+    #[lean(ctor = "true", full = "Lean.LBool.true")]
     True = 1,
     /// `Lean.LBool.undef`
+    #[lean(ctor = "undef", full = "Lean.LBool.undef")]
     Undef = 2,
 }
 

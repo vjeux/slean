@@ -134,5 +134,9 @@ impl EqnTypesKeyApi for EqnTypesKey {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct EqnTypes;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey", rust = crate::lean::elab::pre_definition::eqns::EqnTypesKey, structure)]
+    #[lean(raw = decl_name)]
+    #[lean(raw = decl_names)]
     pub struct EqnTypesKey;
 }

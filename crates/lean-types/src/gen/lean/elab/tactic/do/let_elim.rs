@@ -80,13 +80,17 @@ impl BVarUsesApi for BVarUses {
 
 /// `Lean.Elab.Tactic.Do.Uses` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.Elab.Tactic.Do.Uses", rust = crate::lean::elab::tactic::r#do::let_elim::Uses, enumeration)]
 pub enum Uses {
     /// `Lean.Elab.Tactic.Do.Uses.zero`
+    #[lean(ctor = "zero", full = "Lean.Elab.Tactic.Do.Uses.zero")]
     Zero = 0,
     /// `Lean.Elab.Tactic.Do.Uses.one`
+    #[lean(ctor = "one", full = "Lean.Elab.Tactic.Do.Uses.one")]
     One = 1,
     /// `Lean.Elab.Tactic.Do.Uses.many`
+    #[lean(ctor = "many", full = "Lean.Elab.Tactic.Do.Uses.many")]
     Many = 2,
 }
 

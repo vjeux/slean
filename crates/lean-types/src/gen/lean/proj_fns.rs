@@ -275,6 +275,16 @@ impl ProjectionFunctionInfoApi for ProjectionFunctionInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.AuxParentProjectionInfo", rust = crate::lean::proj_fns::AuxParentProjectionInfo, structure)]
+    #[lean(reprfield = "numParams", get = num_params)]
+    #[lean(reprfield = "fromClass", get = from_class)]
     pub struct AuxParentProjectionInfo;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.ProjectionFunctionInfo", rust = crate::lean::proj_fns::ProjectionFunctionInfo, structure)]
+    #[lean(reprfield = "ctorName", get = ctor_name)]
+    #[lean(reprfield = "numParams", get = num_params)]
+    #[lean(reprfield = "i", get = i)]
+    #[lean(reprfield = "fromClass", get = from_class)]
     pub struct ProjectionFunctionInfo;
 }

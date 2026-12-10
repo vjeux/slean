@@ -109,15 +109,20 @@ impl BasicMeasureApi for BasicMeasure {
 
 /// `Lean.Elab.WF.GuessLex.GuessLexRel` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.Elab.WF.GuessLex.GuessLexRel", rust = crate::lean::elab::pre_definition::wf::guess_lex::GuessLexRel, enumeration)]
 pub enum GuessLexRel {
     /// `Lean.Elab.WF.GuessLex.GuessLexRel.lt`
+    #[lean(ctor = "lt", full = "Lean.Elab.WF.GuessLex.GuessLexRel.lt")]
     Lt = 0,
     /// `Lean.Elab.WF.GuessLex.GuessLexRel.eq`
+    #[lean(ctor = "eq", full = "Lean.Elab.WF.GuessLex.GuessLexRel.eq")]
     Eq = 1,
     /// `Lean.Elab.WF.GuessLex.GuessLexRel.le`
+    #[lean(ctor = "le", full = "Lean.Elab.WF.GuessLex.GuessLexRel.le")]
     Le = 2,
     /// `Lean.Elab.WF.GuessLex.GuessLexRel.no_idea`
+    #[lean(ctor = "no_idea", full = "Lean.Elab.WF.GuessLex.GuessLexRel.no_idea")]
     NoIdea = 3,
 }
 

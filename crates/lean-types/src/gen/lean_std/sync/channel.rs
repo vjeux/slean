@@ -32,11 +32,17 @@ impl<T0: lean_obj::Value> ChannelApi<T0> for Channel<T0> {
 
 /// `Std.CloseableChannel.Error` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
+#[lean(name = "Std.CloseableChannel.Error", rust = crate::lean_std::sync::channel::Error, enumeration)]
 pub enum Error {
     /// `Std.CloseableChannel.Error.closed`
+    #[lean(ctor = "closed", full = "Std.CloseableChannel.Error.closed")]
     Closed = 0,
     /// `Std.CloseableChannel.Error.alreadyClosed`
+    #[lean(
+        ctor = "alreadyClosed",
+        full = "Std.CloseableChannel.Error.alreadyClosed"
+    )]
     AlreadyClosed = 1,
 }
 

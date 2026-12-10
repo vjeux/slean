@@ -840,13 +840,17 @@ impl DeclarationApi for Declaration {
 
 /// `Lean.DefinitionSafety` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Lean.DefinitionSafety", rust = crate::lean::declaration::DefinitionSafety, enumeration)]
 pub enum DefinitionSafety {
     /// `Lean.DefinitionSafety.unsafe`
+    #[lean(ctor = "unsafe", full = "Lean.DefinitionSafety.unsafe")]
     Unsafe = 0,
     /// `Lean.DefinitionSafety.safe`
+    #[lean(ctor = "safe", full = "Lean.DefinitionSafety.safe")]
     Safe = 1,
     /// `Lean.DefinitionSafety.partial`
+    #[lean(ctor = "partial", full = "Lean.DefinitionSafety.partial")]
     Partial = 2,
 }
 
@@ -1622,15 +1626,20 @@ impl OpaqueValApi for OpaqueVal {
 
 /// `Lean.QuotKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[lean(name = "Lean.QuotKind", rust = crate::lean::declaration::QuotKind, enumeration)]
 pub enum QuotKind {
     /// `Lean.QuotKind.type`
+    #[lean(ctor = "type", full = "Lean.QuotKind.type")]
     Type = 0,
     /// `Lean.QuotKind.ctor`
+    #[lean(ctor = "ctor", full = "Lean.QuotKind.ctor")]
     Ctor = 1,
     /// `Lean.QuotKind.lift`
+    #[lean(ctor = "lift", full = "Lean.QuotKind.lift")]
     Lift = 2,
     /// `Lean.QuotKind.ind`
+    #[lean(ctor = "ind", full = "Lean.QuotKind.ind")]
     Ind = 3,
 }
 
@@ -2376,6 +2385,11 @@ pub mod kinds {
     pub struct QuotVal;
     pub struct RecursorRule;
     pub struct RecursorVal;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.ReducibilityHints", rust = crate::lean::declaration::ReducibilityHints, inductive)]
+    #[lean(ctor = "opaque", variant = Opaque, mk = <crate::lean::declaration::ReducibilityHints as crate::lean::declaration::ReducibilityHintsApi>::opaque(), fields())]
+    #[lean(ctor = "abbrev", variant = Abbrev, mk = <crate::lean::declaration::ReducibilityHints as crate::lean::declaration::ReducibilityHintsApi>::abbrev(), fields())]
+    #[lean(ctor = "regular", variant = Regular, mk = <crate::lean::declaration::ReducibilityHints as crate::lean::declaration::ReducibilityHintsApi>::regular(a0), fields(a0: u32 = _))]
     pub struct ReducibilityHints;
     pub struct TheoremVal;
 }

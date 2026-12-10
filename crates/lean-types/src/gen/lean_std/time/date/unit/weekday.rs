@@ -3,21 +3,29 @@
 
 /// `Std.Time.Weekday` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Std.Time.Weekday", rust = crate::lean_std::time::date::unit::weekday::Weekday, enumeration)]
 pub enum Weekday {
     /// `Std.Time.Weekday.monday`
+    #[lean(ctor = "monday", full = "Std.Time.Weekday.monday")]
     Monday = 0,
     /// `Std.Time.Weekday.tuesday`
+    #[lean(ctor = "tuesday", full = "Std.Time.Weekday.tuesday")]
     Tuesday = 1,
     /// `Std.Time.Weekday.wednesday`
+    #[lean(ctor = "wednesday", full = "Std.Time.Weekday.wednesday")]
     Wednesday = 2,
     /// `Std.Time.Weekday.thursday`
+    #[lean(ctor = "thursday", full = "Std.Time.Weekday.thursday")]
     Thursday = 3,
     /// `Std.Time.Weekday.friday`
+    #[lean(ctor = "friday", full = "Std.Time.Weekday.friday")]
     Friday = 4,
     /// `Std.Time.Weekday.saturday`
+    #[lean(ctor = "saturday", full = "Std.Time.Weekday.saturday")]
     Saturday = 5,
     /// `Std.Time.Weekday.sunday`
+    #[lean(ctor = "sunday", full = "Std.Time.Weekday.sunday")]
     Sunday = 6,
 }
 

@@ -80,7 +80,7 @@ impl HashEq for crate::lean::meta::sym::expr_ptr::kinds::ExprPtr {
 fn _uses(_: &LString, _: &Nat) {}
 
 /// `lean_uint64_mix_hash` (Lean's `mixHash`; slean-rt-core's hash.rs has the same function).
-fn mix_hash(mut h: u64, mut k: u64) -> u64 {
+pub fn mix_hash(mut h: u64, mut k: u64) -> u64 {
     const M: u64 = 0xc6a4a7935bd1e995;
     k = k.wrapping_mul(M);
     k ^= k >> 47;
@@ -91,7 +91,7 @@ fn mix_hash(mut h: u64, mut k: u64) -> u64 {
 
 /// `instance : Hashable Int` (Init/Data/Hashable.lean): `ofNat n ↦ UInt64.ofNat (2 * n)`,
 /// `negSucc n ↦ UInt64.ofNat (2 * n + 1)`.
-fn int_hash(i: &lean_obj::Int) -> u64 {
+pub fn int_hash(i: &lean_obj::Int) -> u64 {
     let n = i.nat_abs();
     let low = match n.to_u64() {
         Some(n) => n,

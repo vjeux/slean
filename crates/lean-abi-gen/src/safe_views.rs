@@ -255,7 +255,7 @@ impl TypeDb {
             .iter()
             .map(|(c, _)| (*c, self.derivable(&chosen, c)))
             .collect();
-        let mut derive_emitted: Vec<(String, String, &'static str, bool)> = Vec::new();
+        let mut derive_emitted: Vec<(String, String, &'static str, Vec<bool>)> = Vec::new();
         for ind in &chosen {
             let path = self.view_path(&ind.name).unwrap_or_default();
             let rust_name = path.rsplit("::").next().unwrap_or_default().to_string();
@@ -276,7 +276,7 @@ impl TypeDb {
                     let borrow = self.derived[&ind.name]
                         .iter()
                         .find(|(k, _)| k == c)
-                        .is_some_and(|(_, b)| *b);
+                        .map_or(Vec::new(), |(_, b)| b.clone());
                     derive_emitted.push((ind.name.clone(), path.clone(), *c, borrow));
                 }
             }

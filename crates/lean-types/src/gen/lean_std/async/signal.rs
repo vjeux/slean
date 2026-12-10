@@ -3,51 +3,74 @@
 
 /// `Std.Async.Signal` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[lean(name = "Std.Async.Signal", rust = crate::lean_std::r#async::signal::Signal, enumeration)]
 pub enum Signal {
     /// `Std.Async.Signal.sighup`
+    #[lean(ctor = "sighup", full = "Std.Async.Signal.sighup")]
     Sighup = 0,
     /// `Std.Async.Signal.sigint`
+    #[lean(ctor = "sigint", full = "Std.Async.Signal.sigint")]
     Sigint = 1,
     /// `Std.Async.Signal.sigquit`
+    #[lean(ctor = "sigquit", full = "Std.Async.Signal.sigquit")]
     Sigquit = 2,
     /// `Std.Async.Signal.sigtrap`
+    #[lean(ctor = "sigtrap", full = "Std.Async.Signal.sigtrap")]
     Sigtrap = 3,
     /// `Std.Async.Signal.sigabrt`
+    #[lean(ctor = "sigabrt", full = "Std.Async.Signal.sigabrt")]
     Sigabrt = 4,
     /// `Std.Async.Signal.sigusr1`
+    #[lean(ctor = "sigusr1", full = "Std.Async.Signal.sigusr1")]
     Sigusr1 = 5,
     /// `Std.Async.Signal.sigusr2`
+    #[lean(ctor = "sigusr2", full = "Std.Async.Signal.sigusr2")]
     Sigusr2 = 6,
     /// `Std.Async.Signal.sigalrm`
+    #[lean(ctor = "sigalrm", full = "Std.Async.Signal.sigalrm")]
     Sigalrm = 7,
     /// `Std.Async.Signal.sigterm`
+    #[lean(ctor = "sigterm", full = "Std.Async.Signal.sigterm")]
     Sigterm = 8,
     /// `Std.Async.Signal.sigchld`
+    #[lean(ctor = "sigchld", full = "Std.Async.Signal.sigchld")]
     Sigchld = 9,
     /// `Std.Async.Signal.sigcont`
+    #[lean(ctor = "sigcont", full = "Std.Async.Signal.sigcont")]
     Sigcont = 10,
     /// `Std.Async.Signal.sigtstp`
+    #[lean(ctor = "sigtstp", full = "Std.Async.Signal.sigtstp")]
     Sigtstp = 11,
     /// `Std.Async.Signal.sigttin`
+    #[lean(ctor = "sigttin", full = "Std.Async.Signal.sigttin")]
     Sigttin = 12,
     /// `Std.Async.Signal.sigttou`
+    #[lean(ctor = "sigttou", full = "Std.Async.Signal.sigttou")]
     Sigttou = 13,
     /// `Std.Async.Signal.sigurg`
+    #[lean(ctor = "sigurg", full = "Std.Async.Signal.sigurg")]
     Sigurg = 14,
     /// `Std.Async.Signal.sigxcpu`
+    #[lean(ctor = "sigxcpu", full = "Std.Async.Signal.sigxcpu")]
     Sigxcpu = 15,
     /// `Std.Async.Signal.sigxfsz`
+    #[lean(ctor = "sigxfsz", full = "Std.Async.Signal.sigxfsz")]
     Sigxfsz = 16,
     /// `Std.Async.Signal.sigvtalrm`
+    #[lean(ctor = "sigvtalrm", full = "Std.Async.Signal.sigvtalrm")]
     Sigvtalrm = 17,
     /// `Std.Async.Signal.sigprof`
+    #[lean(ctor = "sigprof", full = "Std.Async.Signal.sigprof")]
     Sigprof = 18,
     /// `Std.Async.Signal.sigwinch`
+    #[lean(ctor = "sigwinch", full = "Std.Async.Signal.sigwinch")]
     Sigwinch = 19,
     /// `Std.Async.Signal.sigio`
+    #[lean(ctor = "sigio", full = "Std.Async.Signal.sigio")]
     Sigio = 20,
     /// `Std.Async.Signal.sigsys`
+    #[lean(ctor = "sigsys", full = "Std.Async.Signal.sigsys")]
     Sigsys = 21,
 }
 

@@ -326,5 +326,11 @@ impl DeferredCheckSiteApi for DeferredCheckSite {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DeferredCheck;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.DeferredCheckSite", rust = crate::lean::doc_string::deferred_check::DeferredCheckSite, inductive)]
+    #[lean(ctor = "decl", variant = Decl, mk = <crate::lean::doc_string::deferred_check::DeferredCheckSite as crate::lean::doc_string::deferred_check::DeferredCheckSiteApi>::decl(name), fields(name: crate::init::prelude::Name = "name"))]
+    #[lean(reprctor = "Lean.Doc.DeferredCheckSite.decl", variant = Decl, args(name))]
+    #[lean(ctor = "moduleDoc", variant = ModuleDoc, mk = <crate::lean::doc_string::deferred_check::DeferredCheckSite as crate::lean::doc_string::deferred_check::DeferredCheckSiteApi>::module_doc(n), fields(n: lean_obj::Nat = "n"))]
+    #[lean(reprctor = "Lean.Doc.DeferredCheckSite.moduleDoc", variant = ModuleDoc, args(n))]
     pub struct DeferredCheckSite;
 }

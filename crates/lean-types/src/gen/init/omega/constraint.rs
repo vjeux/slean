@@ -102,5 +102,11 @@ impl ConstraintApi for Constraint {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Omega.Constraint", rust = crate::init::omega::constraint::Constraint, structure)]
+    #[lean(raw = lower_bound)]
+    #[lean(raw = upper_bound)]
+    #[lean(reprfield = "lowerBound", get = lower_bound)]
+    #[lean(reprfield = "upperBound", get = upper_bound)]
     pub struct Constraint;
 }

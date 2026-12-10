@@ -283,6 +283,28 @@ impl PolyApi for Poly {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Grind.Linarith.Expr", rust = crate::init::grind::ordered::linarith::Expr, inductive)]
+    #[lean(ctor = "zero", variant = Zero, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::zero(), fields())]
+    #[lean(reprctor = "Lean.Grind.Linarith.Expr.zero", variant = Zero, args())]
+    #[lean(ctor = "var", variant = Var, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::var(i), fields(i: lean_obj::Nat = "i"))]
+    #[lean(reprctor = "Lean.Grind.Linarith.Expr.var", variant = Var, args(i))]
+    #[lean(ctor = "add", variant = Add, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::add(a, b), fields(a: crate::init::grind::ordered::linarith::Expr = "a", b: crate::init::grind::ordered::linarith::Expr = "b"))]
+    #[lean(reprctor = "Lean.Grind.Linarith.Expr.add", variant = Add, args(a, b))]
+    #[lean(ctor = "sub", variant = Sub, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::sub(a, b), fields(a: crate::init::grind::ordered::linarith::Expr = "a", b: crate::init::grind::ordered::linarith::Expr = "b"))]
+    #[lean(reprctor = "Lean.Grind.Linarith.Expr.sub", variant = Sub, args(a, b))]
+    #[lean(ctor = "neg", variant = Neg, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::neg(a), fields(a: crate::init::grind::ordered::linarith::Expr = "a"))]
+    #[lean(reprctor = "Lean.Grind.Linarith.Expr.neg", variant = Neg, args(a))]
+    #[lean(ctor = "natMul", variant = NatMul, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::nat_mul(k, a), fields(k: lean_obj::Nat = "k", a: crate::init::grind::ordered::linarith::Expr = "a"))]
+    #[lean(reprctor = "Lean.Grind.Linarith.Expr.natMul", variant = NatMul, args(k, a))]
+    #[lean(ctor = "intMul", variant = IntMul, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::int_mul(k, a), fields(k: lean_obj::Int = "k", a: crate::init::grind::ordered::linarith::Expr = "a"))]
+    #[lean(reprctor = "Lean.Grind.Linarith.Expr.intMul", variant = IntMul, args(k, a))]
     pub struct Expr;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Grind.Linarith.Poly", rust = crate::init::grind::ordered::linarith::Poly, inductive)]
+    #[lean(ctor = "nil", variant = Nil, mk = <crate::init::grind::ordered::linarith::Poly as crate::init::grind::ordered::linarith::PolyApi>::nil(), fields())]
+    #[lean(reprctor = "Lean.Grind.Linarith.Poly.nil", variant = Nil, args())]
+    #[lean(ctor = "add", variant = Add, mk = <crate::init::grind::ordered::linarith::Poly as crate::init::grind::ordered::linarith::PolyApi>::add(k, v, p), fields(k: lean_obj::Int = "k", v: lean_obj::Nat = "v", p: crate::init::grind::ordered::linarith::Poly = "p"))]
+    #[lean(reprctor = "Lean.Grind.Linarith.Poly.add", variant = Add, args(k, v, p))]
     pub struct Poly;
 }

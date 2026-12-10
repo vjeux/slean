@@ -576,11 +576,24 @@ impl<T0: lean_obj::Value> ListItemApi<T0> for ListItem<T0> {
 
 /// `Lean.Doc.MathMode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Hashable,
+    lean_derive::Repr,
+)]
+#[lean(name = "Lean.Doc.MathMode", rust = crate::lean::doc_string::types::MathMode, enumeration)]
 pub enum MathMode {
     /// `Lean.Doc.MathMode.inline`
+    #[lean(ctor = "inline", full = "Lean.Doc.MathMode.inline")]
     Inline = 0,
     /// `Lean.Doc.MathMode.display`
+    #[lean(ctor = "display", full = "Lean.Doc.MathMode.display")]
     Display = 1,
 }
 

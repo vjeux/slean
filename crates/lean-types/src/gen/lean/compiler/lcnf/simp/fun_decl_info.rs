@@ -3,13 +3,20 @@
 
 /// `Lean.Compiler.LCNF.Simp.FunDeclInfo` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.Compiler.LCNF.Simp.FunDeclInfo", rust = crate::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo, enumeration)]
 pub enum FunDeclInfo {
     /// `Lean.Compiler.LCNF.Simp.FunDeclInfo.once`
+    #[lean(ctor = "once", full = "Lean.Compiler.LCNF.Simp.FunDeclInfo.once")]
     Once = 0,
     /// `Lean.Compiler.LCNF.Simp.FunDeclInfo.many`
+    #[lean(ctor = "many", full = "Lean.Compiler.LCNF.Simp.FunDeclInfo.many")]
     Many = 1,
     /// `Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline`
+    #[lean(
+        ctor = "mustInline",
+        full = "Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline"
+    )]
     MustInline = 2,
 }
 

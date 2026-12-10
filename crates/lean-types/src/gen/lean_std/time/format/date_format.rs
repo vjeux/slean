@@ -1245,5 +1245,11 @@ impl DayPeriodSymbolsApi for DayPeriodSymbols {
 pub mod kinds {
     pub struct DateFormat;
     pub struct DateFormatSymbols;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.DayPeriodSymbols", rust = crate::lean_std::time::format::date_format::DayPeriodSymbols, structure)]
+    #[lean(reprfield = "am", get = am)]
+    #[lean(reprfield = "pm", get = pm)]
+    #[lean(reprfield = "noon", get = noon)]
+    #[lean(reprfield = "midnight", get = midnight)]
     pub struct DayPeriodSymbols;
 }

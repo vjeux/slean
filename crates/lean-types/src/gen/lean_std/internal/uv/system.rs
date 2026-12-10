@@ -1202,10 +1202,58 @@ impl UnameInfoApi for UnameInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.UV.System.CPUInfo", rust = crate::lean_std::internal::uv::system::CPUInfo, structure)]
+    #[lean(reprfield = "model", get = model)]
+    #[lean(reprfield = "speed", get = speed)]
+    #[lean(reprfield = "times", get = times)]
     pub struct CPUInfo;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.UV.System.CPUTimes", rust = crate::lean_std::internal::uv::system::CPUTimes, structure)]
+    #[lean(reprfield = "user", get = user)]
+    #[lean(reprfield = "nice", get = nice)]
+    #[lean(reprfield = "sys", get = sys)]
+    #[lean(reprfield = "idle", get = idle)]
+    #[lean(reprfield = "irq", get = irq)]
     pub struct CPUTimes;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.UV.System.GroupInfo", rust = crate::lean_std::internal::uv::system::GroupInfo, structure)]
+    #[lean(reprfield = "groupname", get = groupname)]
+    #[lean(reprfield = "gid", get = gid)]
+    #[lean(reprfield = "members", get = members)]
     pub struct GroupInfo;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.UV.System.PasswdInfo", rust = crate::lean_std::internal::uv::system::PasswdInfo, structure)]
+    #[lean(reprfield = "username", get = username)]
+    #[lean(reprfield = "uid", get = uid)]
+    #[lean(reprfield = "gid", get = gid)]
+    #[lean(reprfield = "shell", get = shell)]
+    #[lean(reprfield = "homedir", get = homedir)]
     pub struct PasswdInfo;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.UV.System.RUsage", rust = crate::lean_std::internal::uv::system::RUsage, structure)]
+    #[lean(reprfield = "userTime", get = user_time)]
+    #[lean(reprfield = "systemTime", get = system_time)]
+    #[lean(reprfield = "maxRSS", get = max_rss)]
+    #[lean(reprfield = "ixRSS", get = ix_rss)]
+    #[lean(reprfield = "idRSS", get = id_rss)]
+    #[lean(reprfield = "isRSS", get = is_rss)]
+    #[lean(reprfield = "minFlt", get = min_flt)]
+    #[lean(reprfield = "majFlt", get = maj_flt)]
+    #[lean(reprfield = "nSwap", get = n_swap)]
+    #[lean(reprfield = "inBlock", get = in_block)]
+    #[lean(reprfield = "outBlock", get = out_block)]
+    #[lean(reprfield = "msgSent", get = msg_sent)]
+    #[lean(reprfield = "msgRecv", get = msg_recv)]
+    #[lean(reprfield = "signals", get = signals)]
+    #[lean(reprfield = "voluntaryCS", get = voluntary_cs)]
+    #[lean(reprfield = "involuntaryCS", get = involuntary_cs)]
     pub struct RUsage;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.UV.System.UnameInfo", rust = crate::lean_std::internal::uv::system::UnameInfo, structure)]
+    #[lean(reprfield = "sysname", get = sysname)]
+    #[lean(reprfield = "release", get = release)]
+    #[lean(reprfield = "version", get = version)]
+    #[lean(reprfield = "machine", get = machine)]
     pub struct UnameInfo;
 }

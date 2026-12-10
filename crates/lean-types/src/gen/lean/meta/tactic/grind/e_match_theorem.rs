@@ -219,17 +219,38 @@ impl crate::BoxedScalar for MinIndexableMode {
 
 /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[lean(name = "Lean.Meta.Grind.NormalizePattern.PatternArgKind", rust = crate::lean::meta::tactic::grind::e_match_theorem::PatternArgKind, enumeration)]
 pub enum PatternArgKind {
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.relevant`
+    #[lean(
+        ctor = "relevant",
+        full = "Lean.Meta.Grind.NormalizePattern.PatternArgKind.relevant"
+    )]
     Relevant = 0,
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.instImplicit`
+    #[lean(
+        ctor = "instImplicit",
+        full = "Lean.Meta.Grind.NormalizePattern.PatternArgKind.instImplicit"
+    )]
     InstImplicit = 1,
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.proof`
+    #[lean(
+        ctor = "proof",
+        full = "Lean.Meta.Grind.NormalizePattern.PatternArgKind.proof"
+    )]
     Proof = 2,
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.typeFormer`
+    #[lean(
+        ctor = "typeFormer",
+        full = "Lean.Meta.Grind.NormalizePattern.PatternArgKind.typeFormer"
+    )]
     TypeFormer = 3,
     /// `Lean.Meta.Grind.NormalizePattern.PatternArgKind.outParam`
+    #[lean(
+        ctor = "outParam",
+        full = "Lean.Meta.Grind.NormalizePattern.PatternArgKind.outParam"
+    )]
     OutParam = 4,
 }
 
@@ -966,6 +987,11 @@ impl SelectMStateApi for SelectMState {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CheckCoverageResult;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Meta.Grind.GenPatternInfo", rust = crate::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo, structure)]
+    #[lean(reprfield = "heq", get = heq)]
+    #[lean(reprfield = "hIdx", get = h_idx)]
+    #[lean(reprfield = "xIdx", get = x_idx)]
     pub struct GenPatternInfo;
     pub struct NormalizePatternState;
     pub struct SymbolPriorityEntry;
