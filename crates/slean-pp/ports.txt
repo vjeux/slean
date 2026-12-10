@@ -444,3 +444,4 @@ Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_1 = delab
 Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_2 = delab_consts::trav_entries::par_modify_get (via Lean.PrettyPrinter.ParenthesizerM)
 # pending (runtime, reached batch 3): Lean.ParserCompiler.registerParserCompiler = parser_compiler::register_parser_compiler
 # pending (runtime, reached batch 3): Lean.ParserCompiler.registerCombinatorAttribute = parser_compiler::register_combinator_attribute
+# pending (runtime, reached batch 3): Lean.PrettyPrinter.registerParserCompilers = parser_compiler::register_parser_compilers

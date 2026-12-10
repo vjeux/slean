@@ -559,3 +559,29 @@ pub fn register_combinator_attribute(
     lean_calls::lean::attributes::register_builtin_attribute(attr.clone())?;
     Ok(CombinatorAttribute::mk(attr, ext))
 }
+
+/// `Lean.PrettyPrinter.registerParserCompilers` (src/Lean/PrettyPrinter.lean): the parenthesizer
+/// and formatter compilers.
+pub fn register_parser_compilers() -> Result<(), IoError> {
+    use lean_calls::lean::pretty_printer::{formatter as f, parenthesizer as p};
+    let ctx =
+        |var: &str,
+         cat: &lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<Obj>,
+         comb: &lean_types::lean::parser_compiler::attribute::CombinatorAttribute| {
+            Ctx::mk(
+                Name::str(Name::anonymous(), LString::new(var)),
+                cat.clone(),
+                comb.clone(),
+            )
+        };
+    register_parser_compiler(ctx(
+        "parenthesizer",
+        p::PARENTHESIZER_ATTRIBUTE.get(),
+        p::COMBINATOR_PARENTHESIZER_ATTRIBUTE.get(),
+    ))?;
+    register_parser_compiler(ctx(
+        "formatter",
+        f::FORMATTER_ATTRIBUTE.get(),
+        f::COMBINATOR_FORMATTER_ATTRIBUTE.get(),
+    ))
+}
