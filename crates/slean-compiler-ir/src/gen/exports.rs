@@ -1375,6 +1375,242 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_emitc = "Lean.Compiler.LCNF.EmitC";
+    initializers runtime_initialize_Lean_Compiler_LCNF_EmitC, meta_initialize_Lean_Compiler_LCNF_EmitC, initialize_Lean_Compiler_LCNF_EmitC;
+    imports [
+        Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
+        Lean_Compiler_LCNF_EmitUtil: runtime_initialize_Lean_Compiler_LCNF_EmitUtil, initialize_Lean_Compiler_LCNF_EmitUtil;
+        Lean_Compiler_NameMangling: runtime_initialize_Lean_Compiler_NameMangling, initialize_Lean_Compiler_NameMangling;
+        Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
+        Lean_Compiler_ExportAttr: runtime_initialize_Lean_Compiler_ExportAttr, initialize_Lean_Compiler_ExportAttr;
+        Lean_Compiler_ModPkgExt: runtime_initialize_Lean_Compiler_ModPkgExt, initialize_Lean_Compiler_ModPkgExt;
+        Lean_Compiler_LCNF_SimpleGroundExpr: runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr, initialize_Lean_Compiler_LCNF_SimpleGroundExpr;
+        Lean_Compiler_ClosedTermCache: runtime_initialize_Lean_Compiler_ClosedTermCache, initialize_Lean_Compiler_ClosedTermCache;
+        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
+        Lean_Compiler_LCNF_Internalize: runtime_initialize_Lean_Compiler_LCNF_Internalize, initialize_Lean_Compiler_LCNF_Internalize;
+        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Lean_Compiler_LCNF_SimpCase: runtime_initialize_Lean_Compiler_LCNF_SimpCase, initialize_Lean_Compiler_LCNF_SimpCase;
+        Lean_Compiler_LCNF_PrettyPrinter: runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, initialize_Lean_Compiler_LCNF_PrettyPrinter;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_EmitUtil, runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_ExportAttr, runtime_initialize_Lean_Compiler_ModPkgExt, runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr, runtime_initialize_Lean_Compiler_ClosedTermCache, runtime_initialize_Lean_Runtime, runtime_initialize_Lean_Compiler_LCNF_Internalize, runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Init_Omega, runtime_initialize_Init_While, runtime_initialize_Lean_Compiler_LCNF_SimpCase, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString" = crate::compiler::lcnf::emit_c::quote_string_entry {
+        fn l___private_Lean_Compiler_LCNF_EmitC_0__Lean_Compiler_LCNF_quoteString(x0: &lean_obj::LString) -> lean_obj::LString;
+        boxed l___private_Lean_Compiler_LCNF_EmitC_0__Lean_Compiler_LCNF_quoteString___boxed;
+    }
+    port "Lean.Compiler.LCNF.emitCForDecls" = crate::compiler::lcnf::emit_c::emit_c_for_decls {
+        fn l_Lean_Compiler_LCNF_emitCForDecls(x0: lean_types::init::prelude::Name, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LString via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_emitCForDecls___boxed;
+    }
+    port "Lean.Compiler.LCNF.emitC" = crate::compiler::lcnf::emit_c::emit_c {
+        fn l_Lean_Compiler_LCNF_emitC(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LString via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_emitC___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_lcnf_emitutil = "Lean.Compiler.LCNF.EmitUtil";
+    initializers runtime_initialize_Lean_Compiler_LCNF_EmitUtil, meta_initialize_Lean_Compiler_LCNF_EmitUtil, initialize_Lean_Compiler_LCNF_EmitUtil;
+    imports [
+        Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
+        Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
+        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_InitAttr] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Compiler.LCNF.collectUsedDecls" = crate::compiler::lcnf::emit_util::collect_used_decls {
+        fn l_Lean_Compiler_LCNF_collectUsedDecls(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Signature>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_collectUsedDecls___boxed;
+    }
+    port "Lean.Compiler.LCNF.usesModuleFrom" = crate::compiler::lcnf::emit_util::uses_module_from {
+        fn l_Lean_Compiler_LCNF_usesModuleFrom(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_LCNF_usesModuleFrom___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_lcnf_simplegroundexpr = "Lean.Compiler.LCNF.SimpleGroundExpr";
+    initializers runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr, meta_initialize_Lean_Compiler_LCNF_SimpleGroundExpr, initialize_Lean_Compiler_LCNF_SimpleGroundExpr;
+    imports [
+        Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
+        Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Init_While] meta [];
+    forward [
+        l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.ctorElim (boxed)
+        l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundArg_rawReference_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundArg_rawReference_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundArg_reference_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.reference.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundArg_reference_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.reference.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundArg_tagged_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.tagged.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundArg_tagged_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.tagged.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_array_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.array.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_array_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.array.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_byteArray_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_byteArray_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim (boxed)
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctor_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctor_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_nameMkStr_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.nameMkStr.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_nameMkStr_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.nameMkStr.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_pap_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.pap.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_pap_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.pap.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_reference_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_reference_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_string_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.string.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_SimpleGroundExpr_string_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.string.elim._redArg def (Object, TObject) : TObject
+    ];
+    aliases [l_Lean_Compiler_LCNF_detectSimpleGround, l_Lean_Compiler_LCNF_instInhabitedSimpleGroundArg, l_Lean_Compiler_LCNF_instInhabitedSimpleGroundArg_default, l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExpr, l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExpr_default, l_Lean_Compiler_LCNF_instInhabitedSimpleGroundValue_default];
+    globals [l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExtState, l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExtState_default, l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_simpleGroundDeclExt];
+    scalar_globals [];
+    port "Lean.Compiler.LCNF.addSimpleGroundDecl" = crate::compiler::lcnf::simple_ground_expr::add_simple_ground_decl {
+        fn l_Lean_Compiler_LCNF_addSimpleGroundDecl(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.Compiler.LCNF.getSimpleGroundExpr" = crate::compiler::lcnf::simple_ground_expr::get_simple_ground_expr {
+        fn l_Lean_Compiler_LCNF_getSimpleGroundExpr(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr>;
+        boxed l_Lean_Compiler_LCNF_getSimpleGroundExpr___boxed;
+    }
+    port "Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs" = crate::compiler::lcnf::simple_ground_expr::get_simple_ground_expr_with_resolved_refs_entry {
+        fn l_Lean_Compiler_LCNF_getSimpleGroundExprWithResolvedRefs(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr>;
+    }
+    port "Lean.Compiler.LCNF.isSimpleGroundDecl" = crate::compiler::lcnf::simple_ground_expr::is_simple_ground_decl {
+        fn l_Lean_Compiler_LCNF_isSimpleGroundDecl(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_LCNF_isSimpleGroundDecl___boxed;
+    }
+    port "Lean.Compiler.LCNF.uint64ToByteArrayLE" = crate::compiler::lcnf::simple_ground_expr::uint64_to_byte_array_le {
+        fn l_Lean_Compiler_LCNF_uint64ToByteArrayLE(x0: u64) -> lean_obj::LArray<lean_types::Boxed<u8>>;
+        boxed l_Lean_Compiler_LCNF_uint64ToByteArrayLE___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround" = crate::compiler::lcnf::simple_ground_expr::decl_detect_simple_ground_entry {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_Decl_detectSimpleGround(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CompilerM<'_>;
+        boxed l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_Decl_detectSimpleGround___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_lcnf_toimpure = "Lean.Compiler.LCNF.ToImpure";
+    initializers runtime_initialize_Lean_Compiler_LCNF_ToImpure, meta_initialize_Lean_Compiler_LCNF_ToImpure, initialize_Lean_Compiler_LCNF_ToImpure;
+    imports [
+        Lean_Compiler_LCNF_ToImpureType: runtime_initialize_Lean_Compiler_LCNF_ToImpureType, initialize_Lean_Compiler_LCNF_ToImpureType;
+        Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
+        Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
+        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_ToImpureType, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Init_Data_Format_Macro] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Compiler_LCNF_toImpure];
+    globals [l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstToImpureMPureTrue, l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_taggedReturnAttr];
+    scalar_globals [];
+    port "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType" = crate::compiler::lcnf::to_impure::lit_value_impure_type {
+        fn l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_litValueImpureType(x0: &lean_types::lean::compiler::lcnf::basic::LitValue) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_litValueImpureType___boxed;
+    }
+    port "Lean.Compiler.LCNF.lowerResultType" = crate::compiler::lcnf::to_impure::lower_result_type_entry {
+        fn l_Lean_Compiler_LCNF_lowerResultType(x0: &lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_lowerResultType___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure" = crate::compiler::lcnf::to_impure::decl_to_impure {
+        fn l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_Decl_toImpure(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
+        boxed l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_Decl_toImpure___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_lcnf_toimpuretype = "Lean.Compiler.LCNF.ToImpureType";
+    initializers runtime_initialize_Lean_Compiler_LCNF_ToImpureType, meta_initialize_Lean_Compiler_LCNF_ToImpureType, initialize_Lean_Compiler_LCNF_ToImpureType;
+    imports [
+        Lean_Compiler_LCNF_Irrelevant: runtime_initialize_Lean_Compiler_LCNF_Irrelevant, initialize_Lean_Compiler_LCNF_Irrelevant;
+        Lean_Compiler_LCNF_MonoTypes: runtime_initialize_Lean_Compiler_LCNF_MonoTypes, initialize_Lean_Compiler_LCNF_MonoTypes;
+        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
+        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Irrelevant, runtime_initialize_Lean_Compiler_LCNF_MonoTypes, runtime_initialize_Lean_Runtime, runtime_initialize_Init_Data_Format_Macro] meta [];
+    forward [
+        l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.ctorElim (boxed)
+        l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_erased_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.erased.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_erased_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.erased.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_object_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.object.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_object_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.object.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_scalar_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_scalar_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_spilled_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_spilled_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_usize_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.usize.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_usize_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.usize.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_void_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.void.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Compiler_LCNF_CtorFieldInfo_void_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.void.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Compiler_LCNF_compileInductives(O, O, O) -> O; // Lean.Compiler.LCNF.compileInductives def (@& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_compileInductives___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.compileInductives (boxed)
+        l_Lean_Compiler_LCNF_hasTrivialImpureStructure_x3f(O, O, O) -> O; // Lean.Compiler.LCNF.hasTrivialImpureStructure? def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_hasTrivialImpureStructure_x3f___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.hasTrivialImpureStructure? (boxed)
+        l_Lean_Compiler_LCNF_setCtorLayout(O, O, O) -> O; // Lean.Compiler.LCNF.setCtorLayout def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_setCtorLayout___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.setCtorLayout (boxed)
+        l_Lean_Compiler_LCNF_setHasTrivialImpureStructure_x3f(O, O, O) -> O; // Lean.Compiler.LCNF.setHasTrivialImpureStructure? def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_setHasTrivialImpureStructure_x3f___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.setHasTrivialImpureStructure? (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Compiler_LCNF_instInhabitedCtorFieldInfo, l_Lean_Compiler_LCNF_instInhabitedCtorFieldInfo_default, l_Lean_Compiler_LCNF_instInhabitedCtorLayout, l_Lean_Compiler_LCNF_instInhabitedCtorLayout_default, l_Lean_Compiler_LCNF_spillLinkIdx, l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_ctorLayoutExt, l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTrivialStructureInfoExt, l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTypeExt];
+    scalar_globals [];
+    port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum" = crate::compiler::lcnf::to_impure_type::impure_type_for_enum {
+        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTypeForEnum(x0: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTypeForEnum___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType?" = crate::compiler::lcnf::to_impure_type::builtin_impure_type_q_entry {
+        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_builtinImpureType_x3f(x0: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_builtinImpureType_x3f___boxed;
+    }
+    port "Lean.Compiler.LCNF.setImpureType" = crate::compiler::lcnf::to_impure_type::set_impure_type {
+        fn l_Lean_Compiler_LCNF_setImpureType(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_setImpureType___boxed;
+    }
+    port "Lean.Compiler.LCNF.nameToImpureType" = crate::compiler::lcnf::to_impure_type::name_to_impure_type_entry {
+        fn l_Lean_Compiler_LCNF_nameToImpureType(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_nameToImpureType___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.isAnyProducingType" = crate::compiler::lcnf::to_impure_type::is_any_producing_type {
+        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_isAnyProducingType(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_isAnyProducingType___boxed;
+    }
+    port "Lean.Compiler.LCNF.toImpureType" = crate::compiler::lcnf::to_impure_type::to_impure_type_entry {
+        fn l_Lean_Compiler_LCNF_toImpureType(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_toImpureType___boxed;
+    }
+    port "Lean.Compiler.LCNF.CtorFieldInfo.spillDepth" = crate::compiler::lcnf::to_impure_type::ctor_field_info_spill_depth {
+        fn l_Lean_Compiler_LCNF_CtorFieldInfo_spillDepth(x0: &lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo) -> lean_obj::Nat;
+        boxed l_Lean_Compiler_LCNF_CtorFieldInfo_spillDepth___boxed;
+    }
+    port "Lean.Compiler.LCNF.numSpillObjs" = crate::compiler::lcnf::to_impure_type::num_spill_objs {
+        fn l_Lean_Compiler_LCNF_numSpillObjs(x0: &lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_Compiler_LCNF_numSpillObjs___boxed;
+    }
+    port "Lean.Compiler.LCNF.spillCtorInfo" = crate::compiler::lcnf::to_impure_type::spill_ctor_info_entry {
+        fn l_Lean_Compiler_LCNF_spillCtorInfo(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat) -> lean_types::lean::compiler::lcnf::basic::CtorInfo;
+    }
+    port "Lean.Compiler.LCNF.getCtorLayout" = crate::compiler::lcnf::to_impure_type::get_ctor_layout_entry {
+        fn l_Lean_Compiler_LCNF_getCtorLayout(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_getCtorLayout___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_metaattr = "Lean.Compiler.MetaAttr";
     initializers runtime_initialize_Lean_Compiler_MetaAttr, meta_initialize_Lean_Compiler_MetaAttr, initialize_Lean_Compiler_MetaAttr;
     imports [
@@ -1441,6 +1677,34 @@ lean_obj::export! {
     }
     port "Lean.getSymbolStem" = crate::compiler::mod_pkg_ext::get_symbol_stem {
         fn lean_get_symbol_stem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_namedemangling = "Lean.Compiler.NameDemangling";
+    initializers runtime_initialize_Lean_Compiler_NameDemangling, meta_initialize_Lean_Compiler_NameDemangling, initialize_Lean_Compiler_NameDemangling;
+    imports [
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_String_Iterate: runtime_initialize_Init_Data_String_Iterate, initialize_Init_Data_String_Iterate;
+        Lean_Data_NameTrie: runtime_initialize_Lean_Data_NameTrie, initialize_Lean_Data_NameTrie;
+        Lean_Compiler_NameMangling: runtime_initialize_Lean_Compiler_NameMangling, initialize_Lean_Compiler_NameMangling;
+    ];
+    phases runtime [runtime_initialize_Init_While, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Iterate, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Compiler_NameMangling] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Name.Demangle.demangleSymbol" = crate::compiler::name_demangling::demangle_symbol {
+        fn l_Lean_Name_Demangle_demangleSymbol(x0: lean_obj::LString) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.Name.Demangle.demangleBtLine" = crate::compiler::name_demangling::demangle_bt_line {
+        fn l_Lean_Name_Demangle_demangleBtLine(x0: lean_obj::LString) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "_private.Lean.Compiler.NameDemangling.0.Lean.Name.Demangle.demangleBtLineCStr" = crate::compiler::name_demangling::demangle_bt_line_c_str {
+        fn lean_demangle_bt_line_cstr(x0: lean_obj::LString) -> lean_obj::LString;
     }
 }
 
@@ -1615,5 +1879,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_toir, lean_compiler_ir_toirtype, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_specialize];
+    entry_points [lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_toir, lean_compiler_ir_toirtype, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_lcnf_emitc, lean_compiler_lcnf_emitutil, lean_compiler_lcnf_simplegroundexpr, lean_compiler_lcnf_toimpure, lean_compiler_lcnf_toimpuretype, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_specialize];
 }
