@@ -1621,3 +1621,6 @@ Lean.Meta.Grind.mkOnlyParams = main_driver::exports::mk_only_params
 # pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseFunCCAttr = attr::extension_erase_fun_cc_attr
 # pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseEMatchAttr = attr::extension_erase_e_match_attr
 # pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseInjectiveAttr = attr::extension_erase_injective_attr
+# pending: Lean.Meta.Grind.getGlobalSymbolPriorities = e_match_theorem::get_global_symbol_priorities
+# pending: Lean.Meta.Grind.Extension.isEMatchTheorem = e_match_theorem::extension_is_e_match_theorem
+# pending: Lean.Meta.Grind.Extension.getEMatchTheorems = e_match_theorem::extension_get_e_match_theorems

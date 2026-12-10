@@ -347,3 +347,63 @@ pub fn norm_config() -> lean_types::init::grind::config::Config {
 pub fn is_ground_pattern(e: &Expr) -> bool {
     ground_pattern_q(e).get().is_some()
 }
+
+/// `symbolPrioExt.getState (← getEnv)`.
+fn symbol_prio_state(
+    m: &lean_types::monad::CoreM<'_>,
+) -> lean_types::lean::meta::tactic::grind::extension::SymbolPriorities {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
+    >::from_obj(
+        lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT
+            .get()
+            .clone(),
+    );
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    lean_calls::lean::scoped_env_extension::get_state(
+        lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES.get(),
+        &ext,
+        slean_core::rt::core_m::CoreOps::env(m),
+        &async_mode,
+        false,
+    )
+}
+
+/// `getGlobalSymbolPriorities` (tactic-meta track): the symbol priorities set with
+/// `[grind symbol prio]`.
+pub fn get_global_symbol_priorities(
+    m: &mut lean_types::monad::CoreM<'_>,
+) -> crate::handles::Res<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities> {
+    Ok(symbol_prio_state(m))
+}
+
+/// `ext.isEMatchTheorem declName` (tactic-meta track).
+pub fn extension_is_e_match_theorem(
+    m: &mut lean_types::monad::CoreM<'_>,
+    ext: &lean_obj::Obj,
+    decl_name: Name,
+) -> crate::handles::Res<bool> {
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginApi as _, Theorems};
+    let s = crate::main_driver::ext_state(ext, slean_core::rt::core_m::CoreOps::env(m));
+    let ematch = Theorems::<lean_obj::Obj>::from_obj(s.ematch().clone().into_obj());
+    Ok(crate::theorems::contains(&ematch, &Origin::decl(decl_name)))
+}
+
+/// `ext.getEMatchTheorems` (tactic-meta track).
+pub fn extension_get_e_match_theorems(
+    m: &mut lean_types::monad::CoreM<'_>,
+    ext: &lean_obj::Obj,
+) -> crate::handles::Res<
+    lean_types::lean::meta::tactic::grind::theorems::Theorems<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
+    >,
+> {
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    let s = crate::main_driver::ext_state(ext, slean_core::rt::core_m::CoreOps::env(m));
+    Ok(s.ematch().clone())
+}
