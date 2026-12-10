@@ -258,3 +258,18 @@ pub fn insert_some(inst: ToJson<Obj>, obj: Raw, prop: LString, val: LOption<Obj>
 pub fn json_object_inst_coe_json_lam_0(o: Obj) -> Obj {
     Obj::new_ctor(5, [o], 0).finish()
 }
+
+/// `Lake.JsonObject.getD obj prop default` (`@[macro_inline]`): the decoded property, or
+/// `default` if it is missing or null.
+pub fn get_d(inst: FromJson<Obj>, obj: &Raw, prop: LString, default: Obj) -> Obj {
+    let r = get_q(inst, obj, prop).into_obj();
+    let c = r.ctor().expect("an Except");
+    if c.tag() == 0 {
+        return r.clone();
+    }
+    let v = match c.field(0).ctor() {
+        Some(s) => s.field(0).clone(),
+        None => default,
+    };
+    Obj::new_ctor(1, [v], 0).finish()
+}

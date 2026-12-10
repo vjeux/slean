@@ -275,3 +275,8 @@ pub fn inst_coe_array_string_str_pat_descr_lam_0(xs: Obj) -> Obj {
 pub fn inst_inhabited_pattern_default_1_lam_0(_a: &Obj) -> u8 {
     0
 }
+
+/// `Lake.PathPatDescr.eq p`: `.path p.toString` (a path is its string).
+pub fn path_pat_descr_eq(p: lean_types::init::system::file_path::FilePath) -> Obj {
+    Obj::new_ctor(0, [p.into_obj()], 0).finish()
+}

@@ -2028,3 +2028,15 @@ pub fn inst_ord_import() -> Obj {
     )
     .into_obj()
 }
+
+/// `Lake.Shake.Needs.empty` (private): `default`.
+pub fn needs_empty() -> Obj {
+    inst_inhabited_needs()
+}
+
+/// `Lake.Shake.Needs.modify` (private): `needs.set k (f (needs.get k))`.
+pub fn needs_modify(needs: Obj, k: &Obj, f: Obj) -> Obj {
+    let old = needs_get_port(&needs, k);
+    let new = lean_obj::closure::Closure::cast_ref(&f).apply1(old);
+    needs_set_port(needs, k, new)
+}
