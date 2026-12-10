@@ -209,3 +209,32 @@ defaults! {
         ot::State::mk(LArray::from_vec(Vec::new()), phashmap(), phashmap(), phashmap(), phashmap())
     };
 }
+
+// ---------------------------------------------------------------------------------------------
+// AC/Types.lean (its instances are hand-written)
+// ---------------------------------------------------------------------------------------------
+
+use lean_types::lean::meta::tactic::grind::ac::types as act;
+
+defaults! {
+    /// `AC.instInhabitedEqCnstrProof.default`: `.core default default default default`.
+    ac_eq_cnstr_proof: act::EqCnstrProof = {
+        use act::EqCnstrProofApi;
+        let ac_expr = || lean_calls::init::grind::ac::INST_INHABITED_EXPR.get().default().clone();
+        act::EqCnstrProof::core(expr_default(), expr_default(), ac_expr(), ac_expr())
+    };
+    /// `AC.instInhabitedEqCnstr.default`: `{ lhs := default, rhs := default, h := default, id := 0 }`.
+    ac_eq_cnstr: act::EqCnstr = {
+        use act::EqCnstrApi;
+        let seq = || lean_calls::init::grind::ac::INST_INHABITED_SEQ.get().default().clone();
+        act::EqCnstr::mk(seq(), seq(), ac_eq_cnstr_proof(), Nat::small(0))
+    };
+}
+
+defaults! {
+    /// `AC.instInhabitedState.default`: `{}` (`steps := 0`).
+    ac_state: act::State = {
+        use act::StateApi;
+        act::State::mk(LArray::from_vec(Vec::new()), phashmap(), phashmap(), Nat::small(0))
+    };
+}

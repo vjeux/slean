@@ -1505,3 +1505,7 @@ Lean.Meta.Grind.EMatch.M.run' = ematch_round::entry_m_run_prime
 # pending: Lean.Meta.Grind.Order.instInhabitedToPropagate = inhabited::order_to_propagate
 # pending: Lean.Meta.Grind.Order.instInhabitedState.default = inhabited::order_state
 # pending: Lean.Meta.Grind.Order.instInhabitedState = inhabited::order_state
+# pending: Lean.Meta.Grind.AC.instInhabitedEqCnstrProof = inhabited::ac_eq_cnstr_proof
+# pending: Lean.Meta.Grind.AC.instInhabitedEqCnstr = inhabited::ac_eq_cnstr
+# pending: Lean.Meta.Grind.AC.instInhabitedState.default = inhabited::ac_state
+# pending: Lean.Meta.Grind.AC.instInhabitedState = inhabited::ac_state
