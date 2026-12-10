@@ -583,3 +583,70 @@ pub fn entry_mark_source_term(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 pub fn entry_fire_preds(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
     fire_preds(g, &e, &generation)
 }
+
+/// `mkHomoPredInstances e` (`Homo.lean`): the `[grind hom_pred]` theorems of `e`'s head, each
+/// applied to `e`'s trailing arguments (those that fail to elaborate skipped), with their types.
+pub fn mk_homo_pred_instances(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: &Expr,
+) -> Res<Vec<(Expr, Expr)>> {
+    use lean_types::lean::meta::tactic::grind::homo::{HomoPredTheorem, HomoPredTheoremApi};
+    let mut f = e;
+    let mut args = Vec::new();
+    while let lean_types::lean::expr::ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        f = r#fn;
+    }
+    args.reverse();
+    let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(Vec::new());
+    };
+    let preds = lean_calls::lean::meta::tactic::grind::homo::get_homo_pred_theorems(m.inner_mut())?;
+    let cmp = |a: &Obj, b: &Obj| quick_cmp(Name::cast_ref(a), Name::cast_ref(b));
+    let Some((_, thms)) = lean_containers::tree_map::raw::get_entry(&cmp, &preds, decl_name.obj())
+    else {
+        return Ok(Vec::new());
+    };
+    let thms: Vec<HomoPredTheorem> = lean_types::List::<HomoPredTheorem>::cast_ref(thms)
+        .iter()
+        .cloned()
+        .collect();
+    let mut result = Vec::new();
+    for thm in thms {
+        let Some(arity) = thm.arity().to_small() else {
+            continue;
+        };
+        if args.len() < arity {
+            continue;
+        }
+        let xs = lean_obj::LArray::from_vec(args[args.len() - arity..].to_vec());
+        let r = lean_calls::lean::meta::app_builder::mk_app_m(m, thm.decl_name().clone(), xs)
+            .and_then(|proof| {
+                let ty = lean_calls::lean::meta::basic::infer_type(m, proof.clone())?;
+                Ok((proof, ty))
+            });
+        match r {
+            Ok(p) => result.push(p),
+            // `try … catch _ => pure ()`: interrupts and runtime exceptions propagate.
+            Err(ex) => {
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex);
+                }
+            }
+        }
+    }
+    Ok(result)
+}
+
+/// `mkHomoPredInstances`'s C entry signature.
+pub fn entry_mk_homo_pred_instances(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Expr>>> {
+    Ok(mk_homo_pred_instances(m, &e)?
+        .into_iter()
+        .map(|(a, b)| lean_types::Prod::new(a, b))
+        .collect())
+}
