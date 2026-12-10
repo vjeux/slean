@@ -1,8 +1,8 @@
 //! Port of Lake's `Lake.CLI.Check` (`src/lake/Lake/CLI/Check.lean`): the sandbox in which
 //! `lake check` and `lake comparator` build, export and resolve the code they judge (`bwrap`
-//! command lines, the sandboxed runs) and its dependency resolution and builds. The exports, the
-//! kernels, the comparisons and the commands themselves are the original's. Lake code is not
-//! under a heartbeat budget.
+//! command lines, the sandboxed runs), its dependency resolution and builds (build agent's
+//! port), and the exports, the kernels, the comparison and the commands (`runComparator`,
+//! `runCheck`). Lake code is not under a heartbeat budget.
 //!
 //! `M` is `ReaderT Context IO`: its functions take the context after their arguments. A `Context`
 //! holds `projectDir` (0), `legalAxioms` (5), `leanPrefix` (6), `whichSandbox` (9: 0 `noSandbox`,
@@ -437,4 +437,1232 @@ pub fn safe_lake_build(
         false,
     );
     run_sandboxed(sa, ctx)
+}
+
+// ----- `lake check` and `lake comparator` themselves (lake-config's port): the module store,
+// the exports, the kernels, the comparison and the commands.
+//
+// A `Context` holds, in order: `projectDir`, `challengeModule`, `solutionModule`,
+// `theoremNames`, `definitionNames`, `legalAxioms`, `leanPrefix`, `leanPath`, `binPath`,
+// `whichSandbox`, `whichLake`, `lakeHome`, `whichLean4Export`, `whichLeanChecker`,
+// `whichEnvBin`, `externalKernels`, `bundledKernels`, `moduleStore` (fields 0–17). A
+// `ModuleKind` is 0 `check`, 1 `solution`, 2 `challenge`; a `Config` holds `challenge_module`,
+// `solution_module`, `theorem_names`, `definition_names`, `permitted_axioms`, `enable_nanoda?`,
+// `external_kernels?`. A `LeanInstall` holds `sysroot` (0) and `binDir` (6); a `LakeInstall`
+// `home` (0) and `lake` (5).
+
+mod ctx_field {
+    pub const CHALLENGE_MODULE: usize = 1;
+    pub const SOLUTION_MODULE: usize = 2;
+    pub const THEOREM_NAMES: usize = 3;
+    pub const DEFINITION_NAMES: usize = 4;
+    pub const LEGAL_AXIOMS: usize = 5;
+    pub const LEAN_PATH: usize = 7;
+    pub const BIN_PATH: usize = 8;
+    pub const WHICH_LAKE: usize = 10;
+    pub const WHICH_LEAN4_EXPORT: usize = 12;
+    pub const WHICH_LEAN_CHECKER: usize = 13;
+    pub const EXTERNAL_KERNELS: usize = 15;
+    pub const BUNDLED_KERNELS: usize = 16;
+    pub const MODULE_STORE: usize = 17;
+}
+
+const MK_CHECK: u8 = 0;
+const MK_SOLUTION: u8 = 1;
+const MK_CHALLENGE: u8 = 2;
+
+/// `IO.FS.Mode.read`.
+const READ: u8 = 0;
+
+lean_obj::import! {
+    /// `LeanExport.parseStream`
+    fn parse_stream(stream: Obj) -> Result<Obj, IoError> = "l_LeanExport_parseStream";
+    /// `Lake.Check.compareAt` (`Except String Unit`)
+    fn compare_at(challenge: Obj, solution: Obj, targets: &LArray<Name>, defs: &LArray<Name>, prims: LArray<Name>) -> Obj = "l_Lake_Check_compareAt";
+    /// `Lake.Check.checkAxioms` (`Except String Unit`)
+    fn check_axioms(solution: Obj, theorems: &LArray<Name>, defs: &LArray<Name>, axioms: &LArray<Name>) -> Obj = "l_Lake_Check_checkAxioms";
+    /// `Lake.Check.usedAxioms`
+    fn used_axioms(exported: Obj) -> LArray<Obj> = "l_Lake_Check_usedAxioms";
+    /// `FromJson Lake.Check.Config` (derived)
+    fn config_from_json(j: lean_types::lean::data::json::basic::Json) -> Obj = "l_Lake_Check_instFromJsonConfig_fromJson";
+    /// `hash` of a `ModuleKind` (derived)
+    fn module_kind_hash(k: u8) -> u64 = "l___private_Lake_CLI_Check_0__Lake_Check_instHashableModuleKind_hash";
+    /// `IO.FS.Stream.ofHandle`
+    fn stream_of_handle(h: Obj) -> Obj = "lean_stream_of_handle";
+    /// `Std.Internal.UV.System.osTmpdir`
+    fn os_tmpdir() -> Result<LString, IoError> = "lean_uv_os_tmpdir";
+}
+
+type Name = lean_types::init::prelude::Name;
+
+/// `TreeMap String (Array String)` (`compare` on strings: their UTF-8 bytes).
+type KernelMap = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, Obj>;
+
+fn str_cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
+    a.as_str().as_bytes().cmp(b.as_str().as_bytes())
+}
+
+fn names(ctx: &Obj, i: usize) -> LArray<Name> {
+    LArray::<Name>::cast_ref(field(ctx, i)).clone()
+}
+
+fn name_str(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+
+/// `toString` of an `Array Name`: `#[a, b]`.
+fn names_str(ns: &LArray<Name>) -> String {
+    let v: Vec<String> = ns.iter().map(name_str).collect();
+    format!("#[{}]", v.join(", "))
+}
+
+/// `"A.b".toName`-style literals: a name from its dotted components.
+fn name_lit(s: &str) -> Name {
+    use lean_types::init::prelude::NameApi;
+    s.split('.')
+        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
+}
+
+fn string_to_name(s: &LString) -> Name {
+    lean_calls::init::meta::defs::string_to_name(s.clone())
+}
+
+fn eprintln(s: &str) -> Result<(), IoError> {
+    lean_calls::init::system::io::eprintln(INST_TO_STRING_STRING.get().clone(), LString::new(s))
+        .map(|_| ())
+}
+
+fn io_error_str(e: IoError) -> String {
+    lean_calls::init::system::io_error::to_string(e)
+        .as_str()
+        .to_string()
+}
+
+/// `IO.ofExcept` of an `Except String Unit`: its error thrown as a user error.
+fn of_except(r: Obj) -> Result<(), IoError> {
+    let c = r.ctor().expect("an Except");
+    if c.tag() == 0 {
+        Err(user_error(str_of(c.field(0))))
+    } else {
+        Ok(())
+    }
+}
+
+/// `Except.error e` (constructor 0) and `Except.ok a` (constructor 1).
+fn except(r: Result<Obj, Obj>) -> Obj {
+    match r {
+        Err(e) => Obj::new_ctor(0, [e], 0).finish(),
+        Ok(a) => Obj::new_ctor(1, [a], 0).finish(),
+    }
+}
+
+/// An exit code (`UInt32`) boxed.
+fn boxed_rc(rc: u32) -> Obj {
+    Obj::boxed(rc as usize)
+}
+
+/// The key operations of `ModuleKind` (a boxed enumeration): its derived hash, the
+/// constructors' equality.
+struct ModuleKindOps;
+
+impl lean_containers::key::KeyOps for ModuleKindOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        module_kind_hash(k.unbox().expect("a ModuleKind") as u8)
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        a.unbox() == b.unbox()
+    }
+}
+
+/// `store[kind]?`.
+fn store_get(store: &Obj, kind: u8) -> Option<FilePath> {
+    let k = Obj::boxed(usize::from(kind));
+    lean_containers::hash_map::raw::find_entry(&ModuleKindOps, store, &k)
+        .map(|(_, v)| FilePath::cast_ref(v).clone())
+}
+
+/// `(← read).moduleStore[kind]?`.
+fn module_store_get(ctx: &Obj, kind: u8) -> Option<FilePath> {
+    store_get(field(ctx, ctx_field::MODULE_STORE), kind)
+}
+
+/// `{ ctx with <field i> := v }`.
+fn ctx_with(mut ctx: Obj, i: usize, v: Obj) -> Obj {
+    ctx.make_mut().expect("a Context").set(i, v);
+    ctx
+}
+
+/// `IO.FS.withTempFile f`: `f` on a new temporary file, the file removed afterwards (the
+/// removal's error first).
+fn with_temp_file<T>(f: impl FnOnce(&Obj, &FilePath) -> Result<T, IoError>) -> Result<T, IoError> {
+    use lean_types::containers::ProdApi;
+    let p = lean_calls::init::system::io::create_temp_file()?;
+    let (h, path) = (p.fst().clone(), p.snd().clone());
+    let r = f(&h, &path);
+    drop(h);
+    match lean_calls::init::system::io::remove_file(&path) {
+        Err(e) => Err(e),
+        Ok(_) => r,
+    }
+}
+
+/// A Lean `FilePath → M α` applied (`M` is `ReaderT Context IO`).
+fn call_m(f: &Obj, path: FilePath, ctx: &Obj) -> Result<Obj, IoError> {
+    let r = lean_obj::closure::Closure::cast_ref(f).apply(vec![
+        path.into_obj(),
+        ctx.clone(),
+        Obj::boxed(0),
+    ]);
+    lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)
+}
+
+/// The export of `path` parsed (`LeanExport.parseStream` of the file).
+fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
+    let h = lean_calls::init::system::io::mk(path, READ)?;
+    parse_stream(stream_of_handle(h))
+}
+
+/// `Lake.Check.getExternalKernels`.
+pub fn get_external_kernels(ctx: &Obj) -> Result<Obj, IoError> {
+    Ok(field(ctx, ctx_field::EXTERNAL_KERNELS).clone())
+}
+
+/// `Lake.Check.getTheoremNames`.
+pub fn get_theorem_names(ctx: &Obj) -> Result<LArray<Name>, IoError> {
+    Ok(names(ctx, ctx_field::THEOREM_NAMES))
+}
+
+/// `Lake.Check.getDefinitionNames`.
+pub fn get_definition_names(ctx: &Obj) -> Result<LArray<Name>, IoError> {
+    Ok(names(ctx, ctx_field::DEFINITION_NAMES))
+}
+
+/// `Lake.Check.getChallengeModule`.
+pub fn get_challenge_module(ctx: &Obj) -> Result<Name, IoError> {
+    Ok(Name::cast_ref(field(ctx, ctx_field::CHALLENGE_MODULE)).clone())
+}
+
+/// `Lake.Check.getSolutionModule`.
+pub fn get_solution_module(ctx: &Obj) -> Result<Name, IoError> {
+    Ok(Name::cast_ref(field(ctx, ctx_field::SOLUTION_MODULE)).clone())
+}
+
+/// `Lake.Check.runSandBoxedWithStdoutTo handle spawnArgs`: the run's standard output copied
+/// to `handle`, its standard error passed through, a non-zero exit an error.
+pub fn run_sandboxed_with_stdout_to(handle: Obj, sa: Obj, ctx: &Obj) -> Result<(), IoError> {
+    let (stderr, rc) = piped_output(&handle, sandbox_spawn(&sa, ctx))?;
+    eprint(stderr)?;
+    if rc != 0 {
+        return Err(user_error(&format!("Child exited with {rc}")));
+    }
+    Ok(())
+}
+
+/// `runSandBoxedWithStdoutTo.pipedOutput.loop`: the child's output copied in 4096-byte reads
+/// until its end, then the handle flushed.
+fn piped_output_loop(out: &Obj, handle: &Obj) -> Result<Obj, IoError> {
+    use lean_calls::init::system::io::{flush, handle_read, write};
+    loop {
+        let buf = handle_read(out, 4096)?;
+        if lean_obj::LByteArray::cast_ref(buf.as_obj()).is_empty() {
+            flush(handle)?;
+            return Ok(Obj::boxed(0));
+        }
+        write(handle, &buf)?;
+    }
+}
+
+/// `Lake.Check.runSandBoxedWithStdoutTo.pipedOutput.loop handle child` as an entry (the second
+/// argument, the spawn arguments, is unused).
+pub fn piped_output_loop_port<A: Value, C: Value>(
+    handle: &Obj,
+    _args: &A,
+    child: &C,
+) -> Result<(), IoError> {
+    piped_output_loop(field(child.as_obj(), 1), handle).map(drop)
+}
+
+/// `runSandBoxedWithStdoutTo.pipedOutput handle args`: the child run with piped output, its
+/// standard output copied to `handle` by a dedicated task while its standard error is read;
+/// the standard error and the exit code.
+fn piped_output(handle: &Obj, args: SpawnArgs) -> Result<(LString, u32), IoError> {
+    use lean_types::init::system::io::{ChildApi, Stdio, StdioConfig, StdioConfigApi};
+    let stdio = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
+    let args = SpawnArgs::mk(
+        stdio.clone(),
+        args.cmd().clone(),
+        args.args().clone(),
+        args.cwd().clone(),
+        args.env().clone(),
+        args.inherit_env(),
+        args.setsid(),
+    );
+    let child = lean_calls::init::system::io::spawn(args)?;
+    let out = lean_obj::Shared::new(child.stdout().clone());
+    let target = lean_obj::Shared::new(handle.clone());
+    let body = lean_obj::closure::Closure::from_fn(1, move |_world| {
+        lean_obj::closure::est_out(
+            piped_output_loop(out.get(), target.get()).map_err(Value::into_obj),
+        )
+    });
+    // `IO.asTask (prio := .dedicated)`
+    let task = lean_calls::init::system::io::io_as_task::<Obj>(
+        body.into_obj(),
+        lean_obj::Nat::from_u64(9),
+    );
+    let stderr = lean_calls::init::system::io::handle_read_to_end(child.stderr())?;
+    let rc = lean_calls::init::system::io::child_wait(&stdio, &child)?;
+    // `discard <| IO.ofExcept stdout.get`
+    let task = lean_obj::LTask::<Obj>::from_obj(task.into_obj());
+    let r = task.get().ctor().expect("an Except");
+    if r.tag() == 0 {
+        return Err(IoError::from_obj(r.field(0).clone()));
+    }
+    Ok((stderr, rc))
+}
+
+/// `Lake.Check.runSandBoxedWithStdoutTo.pipedOutput` as an entry.
+pub fn piped_output_port(handle: Obj, args: SpawnArgs) -> Result<Prod<LString, Obj>, IoError> {
+    let (stderr, rc) = piped_output(&handle, args)?;
+    Ok(Prod::new(stderr, boxed_rc(rc)))
+}
+
+/// `Lake.Check.forbiddenPaths`: masked with a tmpfs in every sandbox.
+pub fn forbidden_paths_array() -> LArray<FilePath> {
+    LArray::from_vec(forbidden_paths())
+}
+
+/// `withSafeCheckExport f`, `f` a Rust function.
+fn safe_check_export<T>(
+    ctx: &Obj,
+    f: impl FnOnce(FilePath) -> Result<T, IoError>,
+) -> Result<T, IoError> {
+    if let Some(check_path) = module_store_get(ctx, MK_CHECK) {
+        return f(check_path);
+    }
+    println("Building and exporting")?;
+    let project_dir = project_dir(ctx);
+    with_temp_file(|h, path| {
+        let sa = sandbox(
+            path_str(field(ctx, ctx_field::WHICH_LAKE)),
+            vec!["check".to_string()],
+            &["PATH", "HOME", "LEAN_ABORT_ON_PANIC"],
+            &[("LEAN_ABORT_ON_PANIC", "1"), ("LAKE_CHECK_EXPORT", "1")],
+            vec![project_dir.clone(), lean_prefix(ctx), lake_home(ctx)],
+            vec![join(&project_dir, ".lake")],
+            forbidden_paths(),
+            false,
+        );
+        run_sandboxed_with_stdout_to(h.clone(), sa, ctx)?;
+        f(path.clone())
+    })
+}
+
+/// `Lake.Check.withSafeCheckExport f`: the export of the check, the module store's or built and
+/// exported by `lake check` in the sandbox (`LAKE_CHECK_EXPORT`).
+pub fn with_safe_check_export(f: Obj, ctx: &Obj) -> Result<Obj, IoError> {
+    safe_check_export(ctx, |p| call_m(&f, p, ctx))
+}
+
+/// `withRunExporter args f`, `f` a Rust function.
+fn run_exporter<T>(
+    args: &LArray<LString>,
+    ctx: &Obj,
+    f: impl FnOnce(FilePath) -> Result<T, IoError>,
+) -> Result<T, IoError> {
+    let project_dir = project_dir(ctx);
+    let exporter = FilePath::cast_ref(field(ctx, ctx_field::WHICH_LEAN4_EXPORT)).clone();
+    with_temp_file(|h, path| {
+        let lean_path = str_of(field(ctx, ctx_field::LEAN_PATH)).to_string();
+        let bin_path = str_of(field(ctx, ctx_field::BIN_PATH)).to_string();
+        let sa = sandbox(
+            exporter.to_string().as_str().to_string(),
+            args.iter().map(|a| a.as_str().to_string()).collect(),
+            &["PATH", "LEAN_PATH", "LEAN_ABORT_ON_PANIC"],
+            &[
+                ("LEAN_ABORT_ON_PANIC", "1"),
+                ("LEAN_PATH", &lean_path),
+                ("PATH", &bin_path),
+            ],
+            vec![
+                project_dir.clone(),
+                join(&project_dir, ".lake"),
+                lean_prefix(ctx),
+                exporter.clone(),
+            ],
+            vec![],
+            forbidden_paths(),
+            false,
+        );
+        run_sandboxed_with_stdout_to(h.clone(), sa, ctx)?;
+        f(path.clone())
+    })
+}
+
+/// `Lake.Check.withRunExporter args f`: the bundled exporter run in the sandbox, `f` on its
+/// export.
+pub fn with_run_exporter(args: LArray<LString>, f: Obj, ctx: &Obj) -> Result<Obj, IoError> {
+    run_exporter(&args, ctx, |p| call_m(&f, p, ctx))
+}
+
+/// `withSafeExport module decls f`, `f` a Rust function.
+fn safe_export<T>(
+    module: &Name,
+    decls: &LArray<Name>,
+    ctx: &Obj,
+    f: impl FnOnce(FilePath) -> Result<T, IoError>,
+) -> Result<T, IoError> {
+    println(&format!(
+        "Exporting {} from {}",
+        names_str(decls),
+        name_str(module)
+    ))?;
+    let mut args = vec![LString::new(&name_str(module)), LString::new("--")];
+    args.extend(decls.iter().map(|d| LString::new(&name_str(d))));
+    run_exporter(&LArray::from_vec(args), ctx, f)
+}
+
+/// `Lake.Check.withSafeExport module decls f`: the declarations of the module exported.
+pub fn with_safe_export(
+    module: Name,
+    decls: LArray<Name>,
+    f: Obj,
+    ctx: &Obj,
+) -> Result<Obj, IoError> {
+    safe_export(&module, &decls, ctx, |p| call_m(&f, p, ctx))
+}
+
+/// `withSafeBuildAndExport kind module decls f`, `f` a Rust function.
+fn safe_build_and_export<T>(
+    kind: u8,
+    module: &Name,
+    decls: &LArray<Name>,
+    ctx: &Obj,
+    f: impl FnOnce(FilePath) -> Result<T, IoError>,
+) -> Result<T, IoError> {
+    if let Some(module_path) = module_store_get(ctx, kind) {
+        return f(module_path);
+    }
+    safe_lake_build(LArray::from_vec(vec![module.clone()]), ctx)?;
+    safe_export(module, decls, ctx, f)
+}
+
+/// `Lake.Check.withSafeBuildAndExport kind module decls f`: the module's export, the module
+/// store's or built and exported in the sandbox.
+pub fn with_safe_build_and_export(
+    kind: u8,
+    module: Name,
+    decls: LArray<Name>,
+    f: Obj,
+    ctx: &Obj,
+) -> Result<Obj, IoError> {
+    safe_build_and_export(kind, &module, &decls, ctx, |p| call_m(&f, p, ctx))
+}
+
+/// `Lake.Check.runExternalKernel.isNanodaKernel kernelName`: a heuristic (`noda` in the name).
+pub fn is_nanoda_kernel(kernel_name: LString) -> bool {
+    kernel_name.as_str().contains("noda")
+}
+
+/// The JSON number of a natural number.
+fn json_nat(n: u64) -> lean_types::lean::data::json::basic::Json {
+    use lean_types::lean::data::json::basic::{Json, JsonApi, JsonNumber, JsonNumberApi};
+    Json::num(JsonNumber::mk(
+        lean_obj::Int::from_i64(n as i64),
+        lean_obj::Nat::from_u64(0),
+    ))
+}
+
+/// `Lake.Check.runExternalKernel kernelName kernelCommand solutionPath`: the kernel run in the
+/// sandbox on the solution (with a nanoda-like configuration file), why it rejected it.
+pub fn run_external_kernel(
+    kernel_name: LString,
+    kernel_command: LArray<LString>,
+    solution_path: FilePath,
+    ctx: &Obj,
+) -> Result<LOption<LString>, IoError> {
+    use lean_types::lean::data::json::basic::{Json, JsonApi};
+    let name = kernel_name.as_str().to_string();
+    println(&format!("Running {name} kernel on solution"))?;
+    with_temp_file(|config_handle, config_path| {
+        let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
+        let axioms: Vec<Json> = legal
+            .iter()
+            .map(|n| Json::str(LString::new(&name_str(n))))
+            .collect();
+        let solution = solution_path.to_string().clone();
+        let fields: Vec<Prod<LString, Json>> = vec![
+            Prod::new(LString::new("use_stdin"), Json::bool(false)),
+            Prod::new(
+                LString::new("export_file_path"),
+                Json::str(solution.clone()),
+            ),
+            Prod::new(
+                LString::new("permitted_axioms"),
+                Json::arr(LArray::from_vec(axioms)),
+            ),
+            Prod::new(
+                LString::new("unpermitted_axiom_hard_error"),
+                Json::bool(false),
+            ),
+            Prod::new(LString::new("num_threads"), json_nat(4)),
+            Prod::new(LString::new("nat_extension"), Json::bool(true)),
+            Prod::new(LString::new("string_extension"), Json::bool(true)),
+        ];
+        let obj = {
+            use lean_types::containers::ListApi;
+            lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(fields))
+        };
+        let text = lean_calls::lean::data::json::printer::compress(obj);
+        lean_calls::init::system::io::put_str(config_handle, &text)?;
+        lean_calls::init::system::io::flush(config_handle)?;
+        let cmd: Vec<String> = kernel_command
+            .iter()
+            .map(|a| a.as_str().to_string())
+            .collect();
+        let mut kernel_args: Vec<String> = cmd.iter().skip(1).cloned().collect();
+        if is_nanoda_kernel(kernel_name.clone()) {
+            kernel_args.push(config_path.to_string().as_str().to_string());
+        } else {
+            kernel_args.push(solution.as_str().to_string());
+        }
+        // `kernelCommand[0]!`
+        let exe0 = cmd.first().expect("a kernel command").clone();
+        let kernel_exe = match which_exe(LString::new(&exe0))?.get() {
+            Some(p) => p.clone(),
+            None => FilePath::mk(LString::new(&exe0)),
+        };
+        let mut sa = sandbox(
+            kernel_exe.to_string().as_str().to_string(),
+            kernel_args,
+            &["LEAN_ABORT_ON_PANIC"],
+            &[("LEAN_ABORT_ON_PANIC", "1")],
+            vec![
+                config_path.clone(),
+                FilePath::mk(solution.clone()),
+                kernel_exe.clone(),
+                lean_prefix(ctx),
+            ],
+            vec![],
+            forbidden_paths(),
+            false,
+        );
+        let tmp = os_tmpdir()?;
+        sa.make_mut()
+            .expect("a SandboxArgs")
+            .set(7, LOption::some(FilePath::mk(tmp)).into_obj());
+        let attempt = || -> Result<Option<String>, IoError> {
+            let ret = run_sandboxed_exit_code(sa, ctx)?;
+            if ret != 0 {
+                println(&format!("{name} kernel rejected the solution"))?;
+                Ok(Some(format!("{name} exited with {ret}")))
+            } else {
+                println(&format!("{name} kernel accepts the solution"))?;
+                Ok(None)
+            }
+        };
+        let r = match attempt() {
+            Ok(r) => r,
+            Err(e) => {
+                println(&format!("Error while interacting with {name} kernel"))?;
+                Some(format!(
+                    "Error while interacting with {name} kernel: {}",
+                    io_error_str(e)
+                ))
+            }
+        };
+        Ok(match r {
+            Some(msg) => LOption::some(LString::new(&msg)),
+            None => LOption::none(),
+        })
+    })
+}
+
+/// `Lake.Check.runBuiltinKernel solutionPath`: `leanchecker` on the export.
+pub fn run_builtin_kernel(solution_path: FilePath, ctx: &Obj) -> Result<LOption<LString>, IoError> {
+    let checker = path_str(field(ctx, ctx_field::WHICH_LEAN_CHECKER));
+    let cmd = LArray::from_vec(vec![
+        LString::new(&checker),
+        LString::new("--silent"),
+        LString::new("--from-export"),
+    ]);
+    run_external_kernel(LString::new("Lean default"), cmd, solution_path, ctx)
+}
+
+/// `Lake.Check.runKernels exportPath`: every checker the context names over the export, Lean's
+/// own kernel last; the first rejection thrown.
+pub fn run_kernels(export_path: FilePath, ctx: &Obj) -> Result<(), IoError> {
+    use lean_containers::TreeMapExt;
+    use lean_types::containers::ProdApi;
+    let mut result: Option<LString> = None;
+    let external = KernelMap::from_obj(field(ctx, ctx_field::EXTERNAL_KERNELS).clone());
+    let entries: Vec<(LString, Obj)> = external.foldl(Vec::new(), |mut v, k, c| {
+        v.push((k.clone(), c.clone()));
+        v
+    });
+    for (name, cmd) in entries {
+        let r = run_external_kernel(name, LArray::from_obj(cmd), export_path.clone(), ctx)?;
+        result = result.or(r.get().cloned());
+    }
+    let bundled =
+        LArray::<Prod<LString, LArray<LString>>>::cast_ref(field(ctx, ctx_field::BUNDLED_KERNELS))
+            .clone();
+    for k in bundled.iter() {
+        let r = run_external_kernel(k.fst().clone(), k.snd().clone(), export_path.clone(), ctx)?;
+        result = result.or(r.get().cloned());
+    }
+    let r = run_builtin_kernel(export_path, ctx)?;
+    result = result.or(r.get().cloned());
+    match result {
+        Some(error) => Err(user_error(error.as_str())),
+        None => Ok(()),
+    }
+}
+
+/// `Lake.Check.primitiveTargets`: the kernel's built-in constants, which the challenge must
+/// have (from `git grep new_persistent_expr_const src/kernel/`).
+pub fn primitive_targets(_ctx: &Obj) -> Result<LArray<Name>, IoError> {
+    Ok(LArray::from_vec(
+        [
+            "Nat.add",
+            "Nat.sub",
+            "Nat.mul",
+            "Nat.pow",
+            "Nat.gcd",
+            "Nat.div",
+            "Nat.mod",
+            "Nat.beq",
+            "Nat.ble",
+            "Nat.land",
+            "Nat.lor",
+            "Nat.xor",
+            "Nat.shiftLeft",
+            "Nat.shiftRight",
+            "String.ofList",
+            "Char.ofNat",
+            "List",
+            "eagerReduce",
+            "Nat",
+            "String",
+            "String.mk",
+            "Char",
+            "optParam",
+            "autoParam",
+            "semiOutParam",
+            "outParam",
+        ]
+        .map(name_lit)
+        .to_vec(),
+    ))
+}
+
+/// `Lake.Check.builtinTargets`: the quotient constants when `Quot.sound` is permitted.
+pub fn builtin_targets(ctx: &Obj) -> Result<LArray<Name>, IoError> {
+    let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
+    let sound = name_lit("Quot.sound");
+    let mut additional = Vec::new();
+    if legal.iter().any(|n| *n == sound) {
+        additional.extend(["Quot", "Quot.mk", "Quot.lift", "Quot.ind"].map(name_lit));
+    }
+    Ok(LArray::from_vec(additional))
+}
+
+/// `Lake.Check.verifyMatch.verifyCompare`: the solution's statements against the challenge's,
+/// and its axioms.
+pub fn verify_compare(
+    challenge_path: &FilePath,
+    solution_path: &FilePath,
+    ctx: &Obj,
+) -> Result<(), IoError> {
+    let challenge = parse_export(challenge_path)?;
+    let solution = parse_export(solution_path)?;
+    let theorem_names = names(ctx, ctx_field::THEOREM_NAMES);
+    let definition_names = names(ctx, ctx_field::DEFINITION_NAMES);
+    let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
+    let targets: Vec<Name> = theorem_names.iter().chain(legal.iter()).cloned().collect();
+    let targets = LArray::from_vec(targets);
+    let prims = primitive_targets(ctx)?;
+    of_except(compare_at(
+        challenge,
+        solution.clone(),
+        &targets,
+        &definition_names,
+        prims,
+    ))?;
+    of_except(check_axioms(
+        solution,
+        &theorem_names,
+        &definition_names,
+        &legal,
+    ))
+}
+
+/// `Lake.Check.verifyMatch challengeExportPath solutionExportPath`: the comparison, then the
+/// kernels on the solution.
+pub fn verify_match(
+    challenge_path: &FilePath,
+    solution_path: FilePath,
+    ctx: &Obj,
+) -> Result<(), IoError> {
+    verify_compare(challenge_path, &solution_path, ctx)?;
+    run_kernels(solution_path, ctx)
+}
+
+/// `Lake.Check.compareIt`: the challenge and the solution exported, then judged.
+pub fn compare_it(ctx: &Obj) -> Result<(), IoError> {
+    let mut export_targets: Vec<Name> = Vec::new();
+    export_targets.extend(builtin_targets(ctx)?.iter().cloned());
+    export_targets.extend(names(ctx, ctx_field::THEOREM_NAMES).iter().cloned());
+    export_targets.extend(names(ctx, ctx_field::LEGAL_AXIOMS).iter().cloned());
+    export_targets.extend(primitive_targets(ctx)?.iter().cloned());
+    export_targets.extend(names(ctx, ctx_field::DEFINITION_NAMES).iter().cloned());
+    let export_targets = LArray::from_vec(export_targets);
+    let challenge_module = get_challenge_module(ctx)?;
+    safe_build_and_export(
+        MK_CHALLENGE,
+        &challenge_module,
+        &export_targets,
+        ctx,
+        |cpath| {
+            let solution_module = get_solution_module(ctx)?;
+            safe_build_and_export(
+                MK_SOLUTION,
+                &solution_module,
+                &export_targets,
+                ctx,
+                |spath| {
+                    verify_match(&cpath, spath, ctx)?;
+                    println("Your solution is okay!")
+                },
+            )
+        },
+    )
+}
+
+/// `Lake.Check.cannotRun msg`: a failure to even start (distinct from a judgment), exit code 2.
+pub fn cannot_run(msg: &LString) -> Result<u32, IoError> {
+    eprintln(&format!("error: {}", msg.as_str()))?;
+    Ok(2)
+}
+
+fn cannot_run_str(msg: &str) -> Result<u32, IoError> {
+    cannot_run(&LString::new(msg))
+}
+
+/// `Lake.Check.checkManifest cmd projectDir`: why sandboxed resolution cannot run without the
+/// project's `lake-manifest.json` (the sandbox cannot write it).
+pub fn check_manifest(cmd: &LString, project_dir: FilePath) -> Result<LOption<Obj>, IoError> {
+    if lean_calls::init::system::io::path_exists(&join(&project_dir, "lake-manifest.json")) {
+        return Ok(LOption::none());
+    }
+    let rc = cannot_run_str(&format!(
+        "'{}' has no `lake-manifest.json`, and `lake {}` resolves dependencies inside a sandbox that cannot write to the project directory. Run `lake build` there first.",
+        project_dir.to_string().as_str(),
+        cmd.as_str()
+    ))?;
+    Ok(LOption::some(boxed_rc(rc)))
+}
+
+/// `Lake.Check.bundledKernels lean`: the checkers release toolchains bundle besides
+/// `leanchecker` (`System.FilePath.exeExtension` is empty here).
+pub fn bundled_kernels(lean: Obj) -> LArray<Prod<LString, LArray<LString>>> {
+    let bin_dir = FilePath::cast_ref(field(&lean, 6)).clone();
+    let exe = |name: &str| LString::new(join(&bin_dir, name).to_string().as_str());
+    let kernel =
+        |name: &str, cmd: Vec<LString>| Prod::new(LString::new(name), LArray::from_vec(cmd));
+    LArray::from_vec(vec![
+        kernel(
+            "Lean paranoid",
+            vec![
+                exe("leanchecker-paranoid"),
+                LString::new("--silent"),
+                LString::new("--from-export"),
+            ],
+        ),
+        kernel(
+            "lean4lean",
+            vec![exe("lean4lean"), LString::new("--import")],
+        ),
+        kernel("nanoda", vec![exe("nanoda_bin")]),
+        kernel("con-leche", vec![exe("con-leche")]),
+        kernel("con-ron", vec![exe("con-ron")]),
+    ])
+}
+
+/// `resolveModuleStore cmd entries` on Rust entries: the store, or the exit code of the error.
+fn module_store(
+    cmd: &str,
+    entries: &[(&str, u8, Option<&Obj>)],
+) -> Result<Result<Obj, u32>, IoError> {
+    let mut store = lean_containers::hash_map::raw::empty(8);
+    for (flag, kind, path) in entries {
+        let Some(path) = path else {
+            continue;
+        };
+        let path = FilePath::cast_ref(path).clone();
+        let shown = path.to_string().as_str().to_string();
+        if !lean_calls::init::system::io::path_exists(&path) {
+            let rc = cannot_run_str(&format!("`lake {cmd} {flag}`: '{shown}' does not exist"))?;
+            return Ok(Err(rc));
+        }
+        if lean_calls::init::system::io::is_dir(&path) {
+            let rc = cannot_run_str(&format!("`lake {cmd} {flag}`: '{shown}' is a directory"))?;
+            return Ok(Err(rc));
+        }
+        let real = lean_calls::init::system::io::real_path(path)?;
+        store = lean_containers::hash_map::raw::insert(
+            &ModuleKindOps,
+            store,
+            Obj::boxed(usize::from(*kind)),
+            real.into_obj(),
+            true,
+        );
+    }
+    Ok(Ok(store))
+}
+
+/// `Lake.Check.resolveModuleStore cmd entries`: the exports given on the command line, each
+/// checked to be a file, by kind (their real paths).
+pub fn resolve_module_store<T: Value>(cmd: &LString, entries: &LArray<T>) -> Result<Obj, IoError> {
+    let es: Vec<(String, u8, Option<Obj>)> = entries
+        .iter()
+        .map(|e| {
+            let e = e.as_obj();
+            let rest = field(e, 1);
+            (
+                str_of(field(e, 0)).to_string(),
+                field(rest, 0).unbox().expect("a ModuleKind") as u8,
+                opt_obj(field(rest, 1)),
+            )
+        })
+        .collect();
+    let refs: Vec<(&str, u8, Option<&Obj>)> = es
+        .iter()
+        .map(|(f, k, p)| (f.as_str(), *k, p.as_ref()))
+        .collect();
+    let r = module_store(cmd.as_str(), &refs)?;
+    Ok(except(r.map_err(boxed_rc)))
+}
+
+fn opt_obj(o: &Obj) -> Option<Obj> {
+    LOption::<Obj>::cast_ref(o).get().cloned()
+}
+
+/// `mkContext cmd paranoid inadvisablyNoSandbox lean lake projectDir moduleStore` in Rust: the
+/// context, or the exit code of the error.
+fn context(
+    cmd: &str,
+    paranoid: bool,
+    no_sandbox: bool,
+    lean: Obj,
+    lake: &Obj,
+    project_dir: FilePath,
+    module_store: Obj,
+) -> Result<Result<Obj, u32>, IoError> {
+    let which_sandbox = if no_sandbox {
+        eprintln("WARNING: Sandbox disabled, this run is not trustworthy.")?;
+        Obj::boxed(0)
+    } else {
+        if !cfg!(target_os = "linux") {
+            let rc = cannot_run_str(&format!(
+                "`lake {cmd}` sandboxes the code it checks with `bwrap`, which needs Linux namespaces."
+            ))?;
+            return Ok(Err(rc));
+        }
+        let which = lean_calls::init::system::io::get_env(&LString::new("COMPARATOR_BWRAP"));
+        let which = which
+            .get()
+            .cloned()
+            .unwrap_or_else(|| LString::new("bwrap"));
+        let Some(sandbox_path) = which_exe(which.clone())?.get().cloned() else {
+            let msg = missing_sandbox_error(&LString::new(cmd), &which);
+            return Ok(Err(cannot_run(&msg)?));
+        };
+        // `SandboxLocation.path p` (constructor 1).
+        Obj::new_ctor(1, [sandbox_path.to_string().clone().into_obj()], 0).finish()
+    };
+    let bin_dir = FilePath::cast_ref(field(&lean, 6)).clone();
+    let which_lean4_export = join(&bin_dir, "leanexport");
+    let which_lean_checker = join(&bin_dir, "leanchecker");
+    if which_exe(LString::new("git"))?.get().is_none() {
+        let rc = cannot_run_str(&format!(
+            "`lake {cmd}` needs `git` on PATH to build inside the sandbox"
+        ))?;
+        return Ok(Err(rc));
+    }
+    let Some(env_bin_path) = which_exe(LString::new("env"))?.get().cloned() else {
+        let rc = cannot_run_str(&format!(
+            "`lake {cmd}` needs `env` on PATH to build inside the sandbox"
+        ))?;
+        return Ok(Err(rc));
+    };
+    let bundled = if paranoid {
+        bundled_kernels(lean.clone())
+    } else {
+        LArray::new()
+    };
+    let project_dir = lean_calls::init::system::io::real_path(project_dir)?;
+    let empty_names = || LArray::<Name>::new().into_obj();
+    let kernels = {
+        use lean_containers::TreeMapExt;
+        KernelMap::empty().into_obj()
+    };
+    use lean_types::init::prelude::NameApi;
+    let fields = [
+        project_dir.into_obj(),
+        Name::anonymous().into_obj(),
+        Name::anonymous().into_obj(),
+        empty_names(),
+        empty_names(),
+        empty_names(),
+        field(&lean, 0).clone(),
+        LString::new("").into_obj(),
+        LString::new("").into_obj(),
+        which_sandbox,
+        field(lake, 5).clone(),
+        field(lake, 0).clone(),
+        which_lean4_export.into_obj(),
+        which_lean_checker.into_obj(),
+        env_bin_path.into_obj(),
+        kernels,
+        bundled.into_obj(),
+        module_store,
+    ];
+    Ok(Ok(Obj::new_ctor(0, fields, 0).finish()))
+}
+
+/// `Lake.Check.mkContext cmd paranoid inadvisablyNoSandbox lean lake projectDir moduleStore`:
+/// the external tools resolved and the shared context, or why that is not possible.
+pub fn mk_context<M: Value>(
+    cmd: &LString,
+    paranoid: bool,
+    no_sandbox: bool,
+    lean: Obj,
+    lake: &Obj,
+    project_dir: FilePath,
+    module_store: M,
+) -> Result<Obj, IoError> {
+    let module_store = module_store.into_obj();
+    let r = context(
+        cmd.as_str(),
+        paranoid,
+        no_sandbox,
+        lean,
+        lake,
+        project_dir,
+        module_store,
+    )?;
+    Ok(except(r.map_err(boxed_rc)))
+}
+
+/// `resolveExternalKernels cfg` in Rust: the kernels, or the exit code of the error.
+fn external_kernels(cfg: &Obj) -> Result<Result<Obj, u32>, IoError> {
+    use lean_containers::TreeMapExt;
+    let mut kernels = match opt_obj(field(cfg, 6)) {
+        Some(m) => KernelMap::from_obj(m),
+        None => KernelMap::empty(),
+    };
+    let nanoda = opt_obj(field(cfg, 5)).is_some_and(|b| b.unbox() == Some(1));
+    let entries = |m: &KernelMap| -> Vec<(LString, LArray<LString>)> {
+        m.foldl(Vec::new(), |mut v, k, c| {
+            v.push((k.clone(), LArray::<LString>::cast_ref(c).clone()));
+            v
+        })
+    };
+    if nanoda && !kernels.is_empty() {
+        let rc = cannot_run_str(
+            "cannot use `enable_nanoda` and `external_kernels` at the same time; register nanoda in the list instead",
+        )?;
+        return Ok(Err(rc));
+    }
+    for (name, cmd) in entries(&kernels) {
+        if cmd.is_empty() {
+            let rc = cannot_run_str(&format!("`{}` has an empty command", name.as_str()))?;
+            return Ok(Err(rc));
+        }
+    }
+    if nanoda {
+        let cmd = LArray::from_vec(vec![LString::new("nanoda_bin")]).into_obj();
+        kernels = kernels.insert(str_cmp, LString::new("nanoda"), cmd);
+    }
+    for (name, cmd) in entries(&kernels) {
+        // `kernelCommand[0]!`
+        let exe = cmd.iter().next().expect("a kernel command").clone();
+        if which_exe(exe.clone())?.get().is_none() {
+            let rc = cannot_run_str(&format!(
+                "`{}` kernel `{}` was not found",
+                name.as_str(),
+                exe.as_str()
+            ))?;
+            return Ok(Err(rc));
+        }
+    }
+    Ok(Ok(kernels.into_obj()))
+}
+
+/// `Lake.Check.resolveExternalKernels cfg`: the external kernels the configuration asks for,
+/// each found on `PATH`.
+pub fn resolve_external_kernels(cfg: Obj) -> Result<Obj, IoError> {
+    let r = external_kernels(&cfg)?;
+    Ok(except(r.map_err(boxed_rc)))
+}
+
+/// `Lake.Check.standardAxioms`.
+pub fn standard_axioms() -> LArray<Name> {
+    LArray::from_vec(
+        ["propext", "Classical.choice", "Quot.sound"]
+            .map(name_lit)
+            .to_vec(),
+    )
+}
+
+/// `Lake.Check.checkUsedAxioms exported`: the axioms the checked modules rest on reported, any
+/// beyond `standardAxioms` rejected.
+pub fn check_used_axioms(exported: Obj, _ctx: &Obj) -> Result<(), IoError> {
+    let used = used_axioms(exported);
+    // `(axiom, user)` pairs.
+    let pairs: Vec<(Name, Name)> = used
+        .iter()
+        .map(|p| {
+            (
+                Name::cast_ref(field(p, 0)).clone(),
+                Name::cast_ref(field(p, 1)).clone(),
+            )
+        })
+        .collect();
+    if pairs.is_empty() {
+        println("Uses no axioms")?;
+    } else {
+        let v: Vec<String> = pairs.iter().map(|(a, _)| name_str(a)).collect();
+        println(&format!("Uses axioms: {}", v.join(", ")))?;
+    }
+    let standard = standard_axioms();
+    let illegal: Vec<String> = pairs
+        .iter()
+        .filter(|(ax, _)| !standard.iter().any(|s| s == ax))
+        .map(|(ax, r)| {
+            format!(
+                "Axiom '{}' is not permitted; it is used by '{}'",
+                name_str(ax),
+                name_str(r)
+            )
+        })
+        .collect();
+    if !illegal.is_empty() {
+        return Err(user_error(&illegal.join("\n")));
+    }
+    Ok(())
+}
+
+/// `Lake.Check.checkProject`: the module roots checked against the kernels with no challenge.
+pub fn check_project(ctx: &Obj) -> Result<(), IoError> {
+    if module_store_get(ctx, MK_CHECK).is_none() {
+        safe_resolve_deps(ctx)?;
+    }
+    safe_check_export(ctx, |export_path| {
+        run_kernels(export_path.clone(), ctx)?;
+        let exported = parse_export(&export_path)?;
+        check_used_axioms(exported, ctx)
+    })
+}
+
+/// `Lake.Check.runComparator configFile? challengeFromExport? solutionFromExport? paranoid
+/// inadvisablyNoSandbox lean lake projectDir`: `lake comparator`.
+#[allow(clippy::too_many_arguments)]
+pub fn run_comparator(
+    config_file: &LOption<FilePath>,
+    challenge_from_export: LOption<FilePath>,
+    solution_from_export: LOption<FilePath>,
+    paranoid: bool,
+    no_sandbox: bool,
+    lean: Obj,
+    lake: &Obj,
+    project_dir: FilePath,
+) -> Result<u32, IoError> {
+    let challenge = challenge_from_export.into_obj();
+    let solution = solution_from_export.into_obj();
+    let store = match module_store(
+        "comparator",
+        &[
+            (
+                "--challenge-from-export",
+                MK_CHALLENGE,
+                opt_obj(&challenge).as_ref(),
+            ),
+            (
+                "--solution-from-export",
+                MK_SOLUTION,
+                opt_obj(&solution).as_ref(),
+            ),
+        ],
+    )? {
+        Err(rc) => return Ok(rc),
+        Ok(store) => store,
+    };
+    let base = match context(
+        "comparator",
+        paranoid,
+        no_sandbox,
+        lean,
+        lake,
+        project_dir,
+        store.clone(),
+    )? {
+        Err(rc) => return Ok(rc),
+        Ok(ctx) => ctx,
+    };
+    let config_file = match config_file.get() {
+        Some(f) => f.clone(),
+        None => FilePath::mk(LString::new("comparator.json")),
+    };
+    let contents = match lean_calls::init::system::io::read_file(&config_file) {
+        Ok(c) => c,
+        Err(e) => {
+            return cannot_run_str(&format!(
+                "could not read the configuration: {}",
+                io_error_str(e)
+            ));
+        }
+    };
+    let cfg = crate::config::cache::json_parse(contents.as_str()).and_then(|j| {
+        let r = config_from_json(j);
+        let c = r.ctor().expect("an Except");
+        if c.tag() == 0 {
+            Err(str_of(c.field(0)).to_string())
+        } else {
+            Ok(c.field(0).clone())
+        }
+    });
+    let cfg = match cfg {
+        Err(e) => {
+            return cannot_run_str(&format!(
+                "malformed configuration in '{}': {e}",
+                config_file.to_string().as_str()
+            ));
+        }
+        Ok(cfg) => cfg,
+    };
+    let to_names = |a: &Obj| -> LArray<Name> {
+        LArray::from_vec(
+            LArray::<LString>::cast_ref(a)
+                .iter()
+                .map(string_to_name)
+                .collect(),
+        )
+    };
+    let theorem_names = to_names(field(&cfg, 2));
+    let definition_names = match opt_obj(field(&cfg, 3)) {
+        Some(a) => to_names(&a),
+        None => LArray::new(),
+    };
+    if theorem_names.is_empty() && definition_names.is_empty() {
+        return cannot_run_str(
+            "nothing to check: the configuration names no theorems or definitions",
+        );
+    }
+    let kernels = match external_kernels(&cfg)? {
+        Err(rc) => return Ok(rc),
+        Ok(ks) => ks,
+    };
+    let needs_project =
+        !(store_get(&store, MK_CHALLENGE).is_some() && store_get(&store, MK_SOLUTION).is_some());
+    if needs_project {
+        let rc = check_manifest(&LString::new("comparator"), project_dir_of(&base))?;
+        if let Some(rc) = rc.get() {
+            return Ok(rc.unbox().expect("an exit code") as u32);
+        }
+    }
+    let attempt = || -> Result<(), IoError> {
+        let ctx = ctx_with(
+            base,
+            ctx_field::CHALLENGE_MODULE,
+            string_to_name(LString::cast_ref(field(&cfg, 0))).into_obj(),
+        );
+        let ctx = ctx_with(
+            ctx,
+            ctx_field::SOLUTION_MODULE,
+            string_to_name(LString::cast_ref(field(&cfg, 1))).into_obj(),
+        );
+        let ctx = ctx_with(ctx, ctx_field::THEOREM_NAMES, theorem_names.into_obj());
+        let ctx = ctx_with(
+            ctx,
+            ctx_field::DEFINITION_NAMES,
+            definition_names.into_obj(),
+        );
+        let ctx = ctx_with(
+            ctx,
+            ctx_field::LEGAL_AXIOMS,
+            to_names(field(&cfg, 4)).into_obj(),
+        );
+        let ctx = ctx_with(ctx, ctx_field::EXTERNAL_KERNELS, kernels);
+        if needs_project {
+            use lean_types::containers::ProdApi;
+            let paths = safe_resolve_workspace(&ctx)?;
+            let ctx = ctx_with(ctx, ctx_field::LEAN_PATH, paths.fst().clone().into_obj());
+            let ctx = ctx_with(ctx, ctx_field::BIN_PATH, paths.snd().clone().into_obj());
+            compare_it(&ctx)
+        } else {
+            compare_it(&ctx)
+        }
+    };
+    match attempt() {
+        Ok(()) => Ok(0),
+        Err(e) => {
+            eprintln(&format!("error: {}", io_error_str(e)))?;
+            Ok(1)
+        }
+    }
+}
+
+fn project_dir_of(ctx: &Obj) -> FilePath {
+    project_dir(ctx)
+}
+
+/// `Lake.Check.runCheck fromExport? paranoid inadvisablyNoSandbox lean lake projectDir`:
+/// `lake check`, the default targets judged by the kernels, with the axioms `standardAxioms`
+/// permits.
+pub fn run_check(
+    from_export: LOption<FilePath>,
+    paranoid: bool,
+    no_sandbox: bool,
+    lean: Obj,
+    lake: &Obj,
+    project_dir: FilePath,
+) -> Result<u32, IoError> {
+    let from_export = from_export.into_obj();
+    let store = match module_store(
+        "check",
+        &[("--from-export", MK_CHECK, opt_obj(&from_export).as_ref())],
+    )? {
+        Err(rc) => return Ok(rc),
+        Ok(store) => store,
+    };
+    let base = match context(
+        "check",
+        paranoid,
+        no_sandbox,
+        lean,
+        lake,
+        project_dir,
+        store.clone(),
+    )? {
+        Err(rc) => return Ok(rc),
+        Ok(ctx) => ctx,
+    };
+    if store_get(&store, MK_CHECK).is_none() {
+        let rc = check_manifest(&LString::new("check"), project_dir_of(&base))?;
+        if let Some(rc) = rc.get() {
+            return Ok(rc.unbox().expect("an exit code") as u32);
+        }
+    }
+    let ctx = ctx_with(base, ctx_field::LEGAL_AXIOMS, standard_axioms().into_obj());
+    match check_project(&ctx) {
+        Ok(()) => Ok(0),
+        Err(e) => {
+            eprintln(&format!("error: {}", io_error_str(e)))?;
+            Ok(1)
+        }
+    }
 }
