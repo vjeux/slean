@@ -1082,3 +1082,130 @@ pub fn expand_fields(
         fields,
     ))
 }
+
+/// `normalizeField structName fieldView`: the head of the field's left-hand side as a field name
+/// (an index resolved, nonterminal parent projections consumed) or a parent field, with field
+/// completion info; an error for a non-field.
+pub fn normalize_field(
+    m: &mut lean_types::monad::MetaM<'_>,
+    struct_name: Name,
+    field_view: lean_types::lean::elab::struct_inst::FieldView,
+) -> Result<lean_types::lean::elab::struct_inst::FieldView> {
+    use lean_types::ListApi;
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
+    use lean_types::lean::elab::struct_inst::{FieldLHS, FieldLHSApi, FieldLHSView, FieldViewApi};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let (mut struct_name, mut field_view) = (struct_name, field_view);
+    loop {
+        let env = m.inner().with_state(|s| s.env().clone());
+        let lhs: Vec<FieldLHS> = field_view.lhs().iter().cloned().collect();
+        let rest = lean_types::List::from_vec(lhs.iter().skip(1).cloned().collect());
+        let throw_at = |m: &mut lean_types::monad::MetaM<'_>,
+                        r: &Syntax,
+                        msg: MessageData|
+         -> Result<lean_types::lean::elab::struct_inst::FieldView> {
+            lean_calls::lean::elab::struct_inst::throw_error_at_normalize_field(m, r, msg)?;
+            unreachable!("throwErrorAt returns no value")
+        };
+        match lhs.first().map(|h| h.view()) {
+            Some(FieldLHSView::FieldIndex { r#ref, idx }) => {
+                let (r, idx) = (r#ref.clone(), idx.clone());
+                if idx == lean_obj::Nat::from_u64(0) {
+                    return throw_at(
+                        m,
+                        &r,
+                        text("invalid field index, index must be greater than 0"),
+                    );
+                }
+                let field_names =
+                    lean_calls::lean::structure::get_structure_fields(env, struct_name.clone());
+                let size = lean_obj::Nat::from_u64(field_names.len() as u64);
+                if idx > size {
+                    let parts = [
+                        text("invalid field index, structure `"),
+                        lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                        text("` has only "),
+                        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(
+                            &size.to_string(),
+                        ))),
+                        text(" fields"),
+                    ];
+                    return throw_at(
+                        m,
+                        &r,
+                        parts
+                            .into_iter()
+                            .reduce(MessageData::compose)
+                            .expect("nonempty"),
+                    );
+                }
+                let i = idx.to_u64().expect("field index fits") as usize - 1;
+                let fname = field_names
+                    .get(i)
+                    .cloned()
+                    .expect("index checked against the field count");
+                let field = FieldLHS::field_name(
+                    lean_calls::init::meta::defs::mk_ident_from(&r, fname, false)
+                        .raw()
+                        .clone(),
+                );
+                let mut lhs2 = vec![field];
+                lhs2.extend(rest.iter().cloned());
+                field_view = field_view.with_lhs(lean_types::List::from_vec(lhs2));
+            }
+            Some(FieldLHSView::FieldName { ident }) => {
+                let ident = ident.clone();
+                let name = lean_calls::init::prelude::get_id(&ident);
+                let lctx = m.ctx().lctx().clone();
+                let info = CompletionInfo::field_id(
+                    ident.clone(),
+                    LOption::some(name.clone()),
+                    lctx,
+                    struct_name.clone(),
+                );
+                lean_calls::lean::elab::struct_inst::add_completion_info_at_normalize_field(
+                    m, info,
+                )?;
+                if let Some(parent_name) = lean_calls::lean::structure::find_parent_proj_struct_q(
+                    env.clone(),
+                    struct_name.clone(),
+                    &name,
+                )
+                .get()
+                .cloned()
+                {
+                    if lhs.len() == 1 {
+                        let lhs2 = vec![FieldLHS::parent_field_name(ident, parent_name, name)];
+                        return Ok(field_view.with_lhs(lean_types::List::from_vec(lhs2)));
+                    }
+                    struct_name = parent_name;
+                    field_view = field_view.with_lhs(rest);
+                } else if lean_calls::lean::structure::find_field_q(env, struct_name.clone(), &name)
+                    .get()
+                    .is_some()
+                {
+                    return Ok(field_view);
+                } else {
+                    let parts = [
+                        text("`"),
+                        lean_calls::lean::message::of_name(name),
+                        text("` is not a field of structure `"),
+                        lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                        text("`"),
+                    ];
+                    return throw_at(
+                        m,
+                        &ident,
+                        parts
+                            .into_iter()
+                            .reduce(MessageData::compose)
+                            .expect("nonempty"),
+                    );
+                }
+            }
+            _ => panic!("normalizeField: a field name or index heads the left-hand side"),
+        }
+    }
+}

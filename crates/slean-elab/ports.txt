@@ -631,3 +631,4 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.isModifyOp? = struct_i
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkCtorHeader = struct_inst::mk_ctor_header
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addSourceFields = struct_inst::add_source_fields
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandFields = struct_inst::expand_fields
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField = struct_inst::normalize_field

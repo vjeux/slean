@@ -3453,6 +3453,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandFields(x0: lean_types::init::prelude::Name, x1: &lean_obj::LArray<lean_types::lean::elab::struct_inst::FieldView>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Obj> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandFields___boxed;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField" = crate::struct_inst::normalize_field {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_normalizeField(x0: lean_types::init::prelude::Name, x1: lean_types::lean::elab::struct_inst::FieldView, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::elab::struct_inst::FieldView via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_normalizeField___boxed;
+    }
 }
 
 lean_obj::export! {

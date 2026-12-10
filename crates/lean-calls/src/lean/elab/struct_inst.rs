@@ -326,4 +326,6 @@ lean_obj::import! {
     pub fn mk_fresh_fvar_id_at_expand_fields(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_types::lean::expr::FVarId, lean_types::lean::exception::Exception> = "l_Lean_mkFreshFVarId___at___00__private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandFields_spec__2"(m..4);
     /// `Lean.Elab.logException._at_._private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandFields.spec_0` (calls-aux.txt)
     pub fn log_exception_at_expand_fields(m: &mut lean_types::monad::MetaM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00__private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandFields_spec__0"(ex, m..4);
+    /// `Lean.Elab.addCompletionInfo._at_._private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField.spec_2` (calls-aux.txt)
+    pub fn add_completion_info_at_normalize_field(m: &mut lean_types::monad::MetaM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addCompletionInfo___at___00__private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_normalizeField_spec__2"(info, m..4);
 }
