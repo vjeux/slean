@@ -131,16 +131,30 @@ pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>)
     lt::let_value_to_arg(m, LetValue::r#const(decl_name, us, args_new), x())
 }
 
-/// `liftMetaM x`: `x` run in MetaM over the state's local context, through Lean's own
-/// `liftMetaM` (its Meta context and state are Lean's defaults).
+/// `liftMetaM x`: `x.run' { lctx := (← get).lctx }` (ToLCNF.lean). `x` runs over the CompilerM's
+/// CoreM with a Meta context holding the ToLCNF state's local context and a fresh Meta state, with
+/// no closure. A structure's derived `Inhabited` is its structure instance with defaults
+/// (`struct_inst_default%`), so these defaults are Lean's `{}`.
 fn lift_meta<T: Value>(
     m: &mut ToLcnfM<'_>,
-    f: impl Fn(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception> + 'static,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception>,
 ) -> Res<T> {
-    let c = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |meta, _| {
-        f(meta).map(Value::into_obj).map_err(Value::into_obj)
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let lctx = m.with_state(|s| s.lctx().clone());
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone()
+        .with_lctx(lctx);
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let core = m.inner_mut().inner_mut();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
     });
-    lt::lift_meta_m::<T>(m, c.into_obj())
+    r
 }
 
 /// `withExpectedType e x`
