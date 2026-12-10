@@ -108,7 +108,7 @@ fn run(p: &Parser, c: ParserContext, s: ParserState) -> ParserState {
 /// `satisfyCharFn p expected` (private): one character satisfying `p`, else an error naming
 /// the unexpected character.
 pub fn satisfy_char_fn(
-    p: Closure,
+    p: Obj,
     expected: lean_types::List<LString>,
     c: &ParserContext,
     s: ParserState,
@@ -119,7 +119,7 @@ pub fn satisfy_char_fn(
     }
     let input = input_string(c).as_str();
     let ch = raw_get(input, i);
-    if apply_pred(&p, ch) {
+    if apply_pred(Closure::cast_ref(&p), ch) {
         let next = raw_next(input, i);
         s.with_pos(pos(next))
     } else {
@@ -134,19 +134,14 @@ pub fn satisfy_char_fn(
 
 /// `parseFirstMany kind expected firstP manyP` (private): one character matching `firstP`, then
 /// any matching `manyP`, then trailing whitespace, as an atom in a `kind` node.
-pub fn parse_first_many(
-    kind: Name,
-    expected: LString,
-    first_p: Closure,
-    many_p: Closure,
-) -> Parser {
+pub fn parse_first_many(kind: Name, expected: LString, first_p: Obj, many_p: Obj) -> Parser {
     let info = pb::node_info(kind.clone(), default_info());
     let f = parser_fn(move |c, s| {
         let start_pos = s.pos().clone();
         let (first_p, many_p) = (first_p.clone(), many_p.clone());
         let expected = lean_types::List::from_vec(vec![expected.clone()]);
         let sat = parser_fn(move |c, s| satisfy_char_fn(first_p.clone(), expected.clone(), &c, s));
-        let take = parser_fn(move |c, s| pb::take_while_fn(many_p.clone().into_obj(), &c, s));
+        let take = parser_fn(move |c, s| pb::take_while_fn(many_p.clone(), &c, s));
         let s = pb::andthen_fn(sat, take, c.clone(), s);
         pb::mk_node_token(kind.clone(), start_pos, true, c, s)
     });
@@ -207,8 +202,9 @@ pub fn decode_character_reference_at(
     m: &mut CoreM<'_>,
     s: &LString,
     i: PosRaw,
-    ref_at: Closure,
+    ref_at: Obj,
 ) -> CoreResult<lean_types::Prod<LString, PosRaw>> {
+    let ref_at = Closure::from_obj(ref_at);
     let st = s.as_str();
     let ref_at_ =
         |a: usize, b: usize| Syntax::from_obj(ref_at.apply2(pos(a).into_obj(), pos(b).into_obj()));
@@ -316,7 +312,7 @@ pub fn decode_character_references_go(
                 let b = PosRaw::from_obj(args.pop().expect("the start"));
                 subsyntax_node_atom(&r0, &pos(idx(&b) + 1), &pos(idx(&e) + 1)).into_obj()
             });
-            let p = decode_character_reference_at(m, s, pos(i), ref_at)?;
+            let p = decode_character_reference_at(m, s, pos(i), ref_at.into_obj())?;
             out.push_str(p.fst().as_str());
             i = idx(p.snd());
         } else {
@@ -477,7 +473,7 @@ pub fn push_go(
                     let b = PosRaw::from_obj(args.pop().expect("the start"));
                     subsyntax_node_atom(&t0, &b, &e).into_obj()
                 });
-                let p = decode_character_reference_at(m, s, pos(i), ref_at)?;
+                let p = decode_character_reference_at(m, s, pos(i), ref_at.into_obj())?;
                 let out = LString::new(&format!("{}{}", acc.out().as_str(), p.fst().as_str()));
                 acc = acc.with_out(out);
                 i = idx(p.snd());
@@ -594,10 +590,10 @@ pub fn element_with(content: Parser) -> Parser {
 
 /// `Lean.Html.Syntax.contentWith itemFn`: a `content` node of `itemFn` items, antiquotable inside
 /// quotations.
-pub fn content_with(item_fn: Closure) -> Parser {
+pub fn content_with(item_fn: Obj) -> Parser {
     let kind = html_kind("content");
     let antiquot_p = pb::mk_antiquot(LString::new("content"), kind.clone(), true, false);
-    let item_fn = item_fn.into_obj();
+    let item_fn = item_fn.clone();
     let many = parser_fn(move |c, s| pb::many_aux(item_fn.clone(), c, s));
     let content_fn = {
         let (kind, many) = (kind.clone(), many.clone());
@@ -649,7 +645,7 @@ pub fn content_item_fn(c: ParserContext, s: ParserState) -> ParserState {
                     let c = ParserContext::from_obj(args.pop().expect("the parser context"));
                     content_item_fn(c, s).into_obj()
                 });
-                run(&element_with(content_with(item)), c, s)
+                run(&element_with(content_with(item.into_obj())), c, s)
             }
         },
         '{' => run(&pb::orelse(interp_many(false), interp(false)), c, s),

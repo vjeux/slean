@@ -2482,7 +2482,8 @@ pub fn quote_html(h: Html) -> lean_types::init::prelude::TSyntax {
 
 /// `Lean.Html.rewritePost fn h`: `fn` applied to every node, children first (`rewritePostM` in
 /// `Id`).
-pub fn rewrite_post(f: lean_obj::closure::Closure, h: Html) -> Html {
+pub fn rewrite_post(f: lean_obj::Obj, h: Html) -> Html {
+    let f = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f);
     fn go(f: &lean_obj::closure::Closure, h: Html) -> Html {
         let h = match h.view() {
             HtmlView::Element {
