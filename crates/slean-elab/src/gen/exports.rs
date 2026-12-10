@@ -3464,6 +3464,14 @@ lean_obj::export! {
     port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldView.toSyntax" = crate::struct_inst::field_view_to_syntax {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_FieldView_toSyntax(x0: lean_types::lean::elab::struct_inst::FieldView) -> lean_types::init::prelude::TSyntax;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addStructField" = crate::struct_inst::add_struct_field {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addStructField(x0: lean_types::lean::elab::struct_inst::ExpandedField, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_addStructField___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getFieldDefaultValue?" = crate::struct_inst::get_field_default_value_q {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValue_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, lean_types::lean::expr::Expr>> via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValue_x3f___boxed;
+    }
 }
 
 lean_obj::export! {

@@ -1284,3 +1284,109 @@ pub fn field_view_to_syntax(field: lean_types::lean::elab::struct_inst::FieldVie
     );
     set_arg(stx, &n(0), lval.raw().clone())
 }
+
+/// `addStructField fieldView e`: `e` as the next field, with field info at each of the field's
+/// references.
+pub fn add_struct_field(
+    m: &mut StructInstM<'_>,
+    field_view: lean_types::lean::elab::struct_inst::ExpandedField,
+    e: Expr,
+) -> Result<()> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::{FieldInfo, FieldInfoApi, Info, InfoApi};
+    use lean_types::lean::elab::struct_inst::{ExpandedFieldApi, ExpandedFieldValView};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use lean_types::lean::structure::StructureFieldInfoApi;
+    let field_name = field_view.name().clone();
+    add_struct_field_aux(m, field_name.clone(), e.clone())?;
+    let env = m.inner().inner().inner().with_state(|s| s.env().clone());
+    let Some(struct_name) = lean_calls::lean::structure::find_field_q(
+        env.clone(),
+        m.ctx().struct_name().clone(),
+        &field_name,
+    )
+    .get()
+    .cloned() else {
+        return Ok(());
+    };
+    let Some(field_info) =
+        lean_calls::lean::structure::get_field_info_q(env, struct_name, field_name.clone())
+            .get()
+            .cloned()
+    else {
+        return Ok(());
+    };
+    // `fieldView.forRefsM`: the field's reference, then a nested field's extra references.
+    let mut refs = vec![field_view.r#ref().clone()];
+    if let ExpandedFieldValView::Nested { extra_refs, .. } = field_view.val().view() {
+        refs.extend(extra_refs.iter().cloned());
+    }
+    for r in refs {
+        let lctx = m.inner().inner().ctx().lctx().clone();
+        let info = Info::of_field_info(FieldInfo::mk(
+            field_info.proj_fn().clone(),
+            field_name.clone(),
+            lctx,
+            e.clone(),
+            r,
+        ));
+        crate::info_tree::main::push_info_leaf(m.inner_mut(), info);
+    }
+    Ok(())
+}
+
+/// `getFieldDefaultValue? fieldName`: the field's effective default value instantiated at the
+/// structure's levels and parameters and the fields elaborated so far (with the fields it uses).
+pub fn get_field_default_value_q(
+    m: &mut StructInstM<'_>,
+    field_name: Name,
+) -> Result<
+    LOption<lean_types::Prod<lean_types::lean_std::data::tree_set::basic::TreeSet<Name>, Expr>>,
+> {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().inner().inner().with_state(|s| s.env().clone());
+    let struct_name = m.ctx().struct_name().clone();
+    let Some(def_fn) = lean_calls::lean::structure::get_effective_default_fn_for_field_q(
+        env,
+        struct_name.clone(),
+        field_name.clone(),
+    )
+    .get()
+    .cloned() else {
+        return Ok(LOption::none());
+    };
+    let field_map = m.with_state(|s| s.field_map().clone());
+    // `pure ∘ fieldMap.find?`.
+    let field_val_q =
+        Closure::from_monadic_fn::<lean_types::monad::StructInstFamily>(1, move |_, args| {
+            let n = Name::cast_ref(&args[0]);
+            Ok(lean_calls::lean::data::name_map::basic::find_q::<Expr>(&field_map, n).into_obj())
+        });
+    let levels = m.ctx().levels().clone();
+    let params = m.ctx().params().clone();
+    let r = lean_calls::lean::elab::struct_inst::instantiate_struct_default_value_fn_q_at_get_field_default_value_q(
+        m,
+        def_fn,
+        LOption::some(levels),
+        &params,
+        field_val_q.into_obj(),
+    )?;
+    if r.get().is_none() {
+        let parts = [
+            text("default value for field `"),
+            lean_calls::lean::message::of_name(field_name),
+            text("` of structure `"),
+            lean_calls::lean::message::of_const_name(struct_name, false),
+            text("` could not be instantiated, ignoring"),
+        ];
+        lean_calls::lean::elab::struct_inst::log_error_at_get_field_default_value_q(
+            m,
+            parts
+                .into_iter()
+                .reduce(MessageData::compose)
+                .expect("nonempty"),
+        )?;
+        return Ok(LOption::none());
+    }
+    Ok(r)
+}
