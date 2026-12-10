@@ -56,6 +56,7 @@ pub mod main_result;
 pub mod mark_accessible;
 pub mod mark_nested_subsingletons;
 pub mod match_cond;
+pub mod match_discr_only;
 pub mod mbtc;
 pub mod methods;
 pub mod norm_sym_procs;

@@ -261,3 +261,70 @@ pub fn get_bin_op(e: &Expr) -> LOption<Expr> {
 
 #[allow(dead_code)]
 fn _uses(_: Nat) {}
+
+/// Whether a subterm of `e` is an `mdata` node (`(e.find? (·.isMData)).isSome`), shared subterms
+/// visited once.
+fn has_mdata(e: &Expr) -> bool {
+    use lean_types::lean::expr::ExprView;
+    let mut visited = std::collections::HashSet::new();
+    let mut stack = vec![e.clone()];
+    while let Some(x) = stack.pop() {
+        if !visited.insert(x.obj().addr()) {
+            continue;
+        }
+        match x.view() {
+            ExprView::Mdata { .. } => return true,
+            ExprView::App { r#fn, arg } => {
+                stack.push(r#fn.clone());
+                stack.push(arg.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                stack.push(binder_type.clone());
+                stack.push(body.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                stack.push(r#type.clone());
+                stack.push(value.clone());
+                stack.push(body.clone());
+            }
+            ExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
+            _ => {}
+        }
+    }
+    false
+}
+
+/// `eraseIrrelevantMData e`: the `mdata` nodes erased outside `let` and `λ` (whose bodies keep
+/// theirs), by `Core.transform`.
+pub fn erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
+    use lean_types::lean::expr::ExprView;
+    use slean_meta::transform::{Step, core_transform};
+    if !has_mdata(&e) {
+        return Ok(e);
+    }
+    let mut pre = |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> Res<Step> {
+        Ok(match e.view() {
+            ExprView::LetE { .. } | ExprView::Lam { .. } => Step::Done(e.clone()),
+            ExprView::Mdata { expr, .. } => Step::Visit(expr.clone()),
+            _ => Step::Continue(Some(e.clone())),
+        })
+    };
+    let mut post =
+        |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> Res<Step> { Ok(Step::Done(e.clone())) };
+    core_transform(m, &e, &mut pre, &mut post)
+}
+
+/// `eraseIrrelevantMData`'s C entry signature.
+pub fn entry_erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
+    erase_irrelevant_mdata(m, e)
+}
