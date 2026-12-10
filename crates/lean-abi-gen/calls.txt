@@ -806,3 +806,17 @@ Lean.Compiler.LCNF.DependsOn
 Lean.Compiler.IR.LLVMBindings
 Lean.Compiler.Options
 Lean.Compiler.LCNF.Main
+Lean.Compiler.LCNF.SimpleGroundExpr
+Lean.Compiler.LCNF.EmitUtil
+Lean.Compiler.LCNF.EmitC
+Lean.Compiler.LCNF.ToImpureType
+Lean.Compiler.LCNF.ToImpure
+Lean.Compiler.LCNF.ExplicitBoxing
+Lean.Compiler.LCNF.ExplicitRC
+Lean.Compiler.LCNF.ResetReuse
+Lean.Compiler.LCNF.ExpandResetReuse
+Lean.Compiler.LCNF.InferBorrow
+Lean.Compiler.LCNF.PropagateBorrow
+Lean.Compiler.LCNF.CoalesceRC
+Lean.Compiler.IR.EmitLLVM
+Lean.Compiler.LCNF.ConfigOptions
