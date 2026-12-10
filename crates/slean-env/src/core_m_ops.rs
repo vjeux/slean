@@ -477,3 +477,130 @@ pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Option
     }
     ctx.to_cold().options().clone()
 }
+
+static EMPTY_CAPTION: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new(""));
+
+/// `Core.mkSnapshot? output ctx st desc`: the state's messages (with `output` as an information
+/// message at the reference's position, when non-empty), traces and snapshot tasks as a snapshot
+/// tree, or none when there is nothing to report.
+pub fn mk_snapshot_q(
+    output: lean_obj::LString,
+    ctx: Context,
+    st: lean_types::lean::core_m::State,
+    desc: lean_obj::LString,
+) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree> {
+    use lean_containers::PersistentArrayExt;
+    use lean_types::OptionApi;
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::core_m::{ColdApi, StateApi};
+    use lean_types::lean::language::basic::{Snapshot, SnapshotApi, SnapshotTree, SnapshotTreeApi};
+    use lean_types::lean::message::{BaseMessage, BaseMessageApi, MessageSeverity};
+    use lean_types::lean::util::trace::TraceStateApi;
+    let mut msgs = st.messages().clone();
+    if !output.as_str().is_empty() {
+        let cold = ctx.to_cold();
+        let p = lean_calls::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
+            .get()
+            .cloned()
+            .unwrap_or_else(|| lean_types::init::prelude::PosRaw::from_obj(Obj::boxed(0)));
+        let pos = lean_calls::lean::data::position::to_position(cold.file_map().clone(), &p);
+        let data = lean_calls::lean::message::of_format(Format::text(output));
+        let msg = BaseMessage::mk(
+            cold.file_name().clone(),
+            pos,
+            lean_types::Option::none(),
+            false,
+            MessageSeverity::Information,
+            false,
+            EMPTY_CAPTION.get().clone(),
+            data,
+        );
+        msgs = lean_calls::lean::message::add(msg, msgs);
+    }
+    let traces = st.trace_state().traces();
+    if !lean_calls::lean::message::has_unreported(&msgs)
+        && PersistentArrayExt::size(traces) == 0
+        && st.snapshot_tasks().is_empty()
+    {
+        return lean_types::Option::none();
+    }
+    let diagnostics = lean_calls::lean::language::basic::of_message_log(msgs);
+    let snap = Snapshot::mk(
+        desc,
+        diagnostics,
+        lean_types::Option::none(),
+        st.trace_state().clone(),
+        false,
+    );
+    lean_types::Option::some(SnapshotTree::mk(snap, st.snapshot_tasks().clone()))
+}
+
+/// `Core.logSnapshotTask task`: the task added to the state's snapshot tasks.
+pub fn log_snapshot_task(
+    m: &mut CoreM<'_>,
+    task: lean_types::lean::language::basic::SnapshotTask<
+        lean_types::lean::language::basic::SnapshotTree,
+    >,
+) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::StateApi;
+    m.state().update(|s| {
+        let t = s.snapshot_tasks().clone().push(task.clone());
+        s.with_snapshot_tasks(t)
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `enableRealizationsForConst n` in `CoreM`: the environment's realization context for `n`.
+pub fn core_enable_realizations_for_const(m: &mut CoreM<'_>, n: Name) -> Result<Obj, Exception> {
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    let env = m.with_state(|s| s.env().clone());
+    let opts = {
+        use lean_types::lean::core_m::{ColdApi, ContextApi};
+        m.ctx().to_cold().options().clone()
+    };
+    let env = crate::environment::enable_realizations_for_const(env, opts, n);
+    m.state().update(|s| {
+        s.with_env(env.clone()).with_cache(Cache::mk(
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        ))
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `Core.withRestoreOrSaveFull reusableResult? act`: the reused result with its state restored
+/// (and its heartbeats added), or `act`'s result with the state after it and the heartbeats it
+/// took. A reuse while recording dependencies fails the original's assertion, through the
+/// original.
+pub fn with_restore_or_save_full(
+    m: &mut CoreM<'_>,
+    reusable: lean_types::Option<lean_types::Prod<Obj, lean_types::lean::core_m::SavedState>>,
+    act: Obj,
+) -> Result<lean_types::Prod<Obj, lean_types::lean::core_m::SavedState>, Exception> {
+    use lean_types::lean::core_m::{ContextApi, SavedState, SavedStateApi};
+    use lean_types::{Prod, ProdApi};
+    if let Some(p) = reusable.get() {
+        if m.ctx().is_recording_deps() {
+            return crate::exports::lean_corem::originals::with_restore_or_save_full(
+                m,
+                reusable.clone(),
+                act,
+            );
+        }
+        let state = p.snd().clone();
+        let s = state.to_state().clone();
+        m.state().update(|_| s.clone());
+        let _ = lean_calls::init::system::io::add_heartbeats(state.passed_heartbeats());
+        return Ok(p.clone());
+    }
+    let start = lean_calls::init::system::io::get_num_heartbeats();
+    let a = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj)?;
+    let s = m.with_state(|s| s.clone());
+    let stop = lean_calls::init::system::io::get_num_heartbeats();
+    let passed = lean_obj::Nat::sub(&stop, &start);
+    Ok(Prod::<Obj, SavedState>::new(a, SavedState::mk(s, passed)))
+}

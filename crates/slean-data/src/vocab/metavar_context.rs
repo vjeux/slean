@@ -510,8 +510,14 @@ impl Dep<'_> {
 fn get_decl(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
     match find_decl(mctx, m) {
         Some(d) => d,
-        None => lean_calls::lean::metavar_context::get_decl(mctx, m.clone()),
+        None => crate::exports::lean_metavarcontext::originals::mctx_get_decl(mctx, m.clone()),
     }
+}
+
+/// `MetavarContext.getDecl mctx mvarId`: the declaration (an unknown metavariable panics through
+/// the original, with its message).
+pub fn mctx_get_decl(mctx: &MetavarContext, m: MVarId) -> MetavarDecl {
+    get_decl(mctx, &m)
 }
 
 /// `DependsOn.dep.visit pf pm e` (private): whether `e` depends on a free variable satisfying

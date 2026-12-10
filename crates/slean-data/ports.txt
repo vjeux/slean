@@ -1576,6 +1576,7 @@ Lean.localDeclDependsOn = vocab::metavar_context::local_decl_depends_on
 Lean.getExprMVarAssignment? = vocab::metavar_context::get_expr_mvar_assignment_q
 Lean.getDelayedMVarAssignment? = vocab::metavar_context::get_delayed_mvar_assignment_q
 Lean.MVarId.isAssigned = vocab::metavar_context::mvar_id_is_assigned
+Lean.MetavarContext.getDecl = vocab::metavar_context::mctx_get_decl
 Lean.NameSet.ofArray = data::name_map::basic::name_set_of_array
 Lean.NameSet.append = data::name_map::basic::name_set_append
 Lean.NameSet.filter = data::name_map::basic::name_set_filter

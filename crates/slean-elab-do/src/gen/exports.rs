@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dbb2bea81acb1038
+//! ports.txt fingerprint: d70c53e8c43b3f8f
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -567,8 +567,6 @@ lean_obj::export! {
         l_Lean_Elab_Do_mapTermElabM___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM (boxed)
         l_Lean_Elab_Do_mapTermElabM___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM._redArg def (Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Do_mapTermElabM___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM._redArg (boxed)
-        l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe(O) -> O; // Lean.Elab.Do.mkDoElemElabAttributeUnsafe def (TObject, Void) : Object
-        l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe___boxed(O, O) -> O; // Lean.Elab.Do.mkDoElemElabAttributeUnsafe (boxed)
         l_Lean_Elab_Do_warnIntrinsicExperimental(O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.warnIntrinsicExperimental def (Erased, Object, Object, TObject, Object, TObject, Object) : TObject
         l_Lean_Elab_Do_warnIntrinsicExperimental___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Do.warnIntrinsicExperimental._redArg def (Object, Object, TObject, Object, TObject, Object) : TObject
     ];
@@ -948,6 +946,10 @@ lean_obj::export! {
         boxed l_Lean_Elab_Do_instMonadBacktrackSavedStateDoElabM___lam__0___boxed;
     }
     global l_Lean_Elab_Do_instMonadBacktrackSavedStateDoElabM = crate::do_::basic::inst_monad_backtrack_saved_state_do_elab_m;
+    port "Lean.Elab.Do.mkDoElemElabAttributeUnsafe" = crate::do_::basic::mk_do_elem_elab_attribute_unsafe {
+        fn l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1077,8 +1079,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Term, runtime_initialize_Lean_Elab_Do_ForwardSyntax, runtime_initialize_Lean_Elab_Do_PatternVar] meta [runtime_initialize_Lean_Parser_Do];
     forward [
-        l_Lean_Elab_Do_mkControlInfoElemAttributeUnsafe(O) -> O; // Lean.Elab.Do.mkControlInfoElemAttributeUnsafe def (TObject, Void) : Object
-        l_Lean_Elab_Do_mkControlInfoElemAttributeUnsafe___boxed(O, O) -> O; // Lean.Elab.Do.mkControlInfoElemAttributeUnsafe (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Do_controlInfoElemAttribute, l_Lean_Elab_Do_instInhabitedControlInfo, l_Lean_Elab_Do_instInhabitedControlInfo_default];
@@ -1126,6 +1126,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Do_instToMessageDataControlInfo___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Elab_Do_instToMessageDataControlInfo = crate::do_::infer_control_info::inst_to_message_data_control_info;
+    port "Lean.Elab.Do.mkControlInfoElemAttributeUnsafe" = crate::do_::infer_control_info::mk_control_info_elem_attribute_unsafe {
+        fn l_Lean_Elab_Do_mkControlInfoElemAttributeUnsafe(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l_Lean_Elab_Do_mkControlInfoElemAttributeUnsafe___boxed;
+    }
 }
 
 lean_obj::export! {

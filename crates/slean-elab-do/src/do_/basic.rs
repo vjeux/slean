@@ -2724,3 +2724,30 @@ static INST_MONAD_BACKTRACK: LeanLazy<Obj> = LeanLazy::new(|| {
 pub fn inst_monad_backtrack_saved_state_do_elab_m() -> Obj {
     INST_MONAD_BACKTRACK.get().clone()
 }
+
+// ----- `mkDoElemElabAttributeUnsafe` -----
+
+static N_BUILTIN_DO_ELEM_ELAB: LeanLazy<Name> = LeanLazy::new(|| name_of(&["builtin_doElem_elab"]));
+static N_DO_ELEM_ELAB: LeanLazy<Name> = LeanLazy::new(|| name_of(&["doElem_elab"]));
+static N_TERM_DO_ELEM: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doElem"]));
+static N_DO_ELAB: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Elab", "Do", "DoElab"]));
+static S_DO_ELEMENT: LeanLazy<lean_obj::LString> =
+    LeanLazy::new(|| lean_obj::LString::new("do element"));
+
+/// `mkDoElemElabAttributeUnsafe ref`: the `doElem_elab` elaboration attribute.
+pub fn mk_do_elem_elab_attribute_unsafe(
+    r#ref: Name,
+) -> Result<
+    lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    lean_calls::lean::elab::util::mk_elab_attribute::<Obj>(
+        N_BUILTIN_DO_ELEM_ELAB.get().clone(),
+        N_DO_ELEM_ELAB.get().clone(),
+        N_TERM_DO_ELEM.get().clone(),
+        N_DO_ELAB.get().clone(),
+        S_DO_ELEMENT.get().clone(),
+        r#ref,
+    )
+}
