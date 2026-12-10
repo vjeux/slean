@@ -280,3 +280,13 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         }
     })
 }
+
+/// The export of `elabBVDecideConfig`.
+pub fn entry_elab_bv_decide_config(
+    m: &mut lean_types::monad::TermM<'_>,
+    cfg: TSyntax,
+    goal: MVarId,
+    elaborator: Name,
+) -> Res<BVDecideConfig> {
+    elab_bv_decide_config(m, Syntax::from_obj(cfg.into_obj()), goal, elaborator)
+}
