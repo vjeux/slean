@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 33cf35cd371d6557
+//! ports.txt fingerprint: 9120e1e33c41fb0f
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3764,6 +3764,10 @@ lean_obj::export! {
     port "Lean.Meta.dsimp" = crate::main::exports::meta_dsimp {
         fn l_Lean_Meta_dsimp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::lean::meta::tactic::simp::types::Stats, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_dsimp___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl" = crate::dsimp::exports::dsimp_impl {
+        fn lean_dsimp(x0: lean_types::lean::expr::Expr, x1: slot owned, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: slot owned, x7: slot owned cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaSimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_dsimpImpl___boxed;
     }
 }
 

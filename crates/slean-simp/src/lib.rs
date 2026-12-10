@@ -10,6 +10,7 @@ pub mod arith;
 pub mod attr;
 pub mod builtin_simprocs;
 pub mod diagnostics;
+pub mod dsimp;
 pub mod have_telescope;
 pub mod inst_globals;
 pub mod loop_protection;

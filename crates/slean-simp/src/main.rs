@@ -213,7 +213,7 @@ fn origin_decl(n: Name) -> lean_types::lean::meta::tactic::simp::simp_theorems::
 }
 
 /// `reduceFVar cfg thms e`.
-fn reduce_fvar(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
+pub(crate) fn reduce_fvar(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
     let cfg = m.simp_ctx().config().clone();
     let thms = m.simp_ctx().simp_theorems().clone();
     let decl = m.meta_m().get_fvar_local_decl(&e)?;
@@ -415,7 +415,7 @@ fn reduce_step(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
 }
 
 /// `reduce e`.
-fn reduce(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
+pub(crate) fn reduce(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
     m.with_inc_rec_depth(|m| {
         let e2 = reduce_step(m, e.clone())?;
         if e2 == e {
@@ -466,7 +466,45 @@ pub(crate) fn with_local_decl<T>(
     );
     let fvar = Expr::fvar(fvar_id);
     let ctx1 = slean_core::rt::core_m::copy_of(m.meta_m().ctx()).with_lctx(lctx);
-    with_meta_ctx(m, &ctx1, |m| match m.meta_m().is_class(ty)? {
+    with_meta_ctx(m, &ctx1, |m| with_new_fvar(m, fvar, ty, k))
+}
+
+/// `withLetDecl n type val k (nondep := nondep)` seen from `SimpM` (`withLetDeclImp`, a default
+/// declaration, then `withNewFVar`).
+pub(crate) fn with_let_decl<T>(
+    m: &mut SimpM<'_>,
+    n: Name,
+    ty: Expr,
+    val: Expr,
+    nondep: bool,
+    k: impl FnOnce(&mut SimpM<'_>, Expr) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let fvar_id = m.meta_m().mk_fresh_fvar_id();
+    let lctx = slean_meta::imports::local_context_mk_let_decl(
+        m.meta_m().lctx().clone(),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        val,
+        nondep,
+        0,
+    );
+    let fvar = Expr::fvar(fvar_id);
+    let ctx1 = slean_core::rt::core_m::copy_of(m.meta_m().ctx()).with_lctx(lctx);
+    with_meta_ctx(m, &ctx1, |m| with_new_fvar(m, fvar, ty, k))
+}
+
+/// `withNewFVar fvar fvarType k` seen from `SimpM`: a class-typed variable that is not an
+/// implementation detail becomes a local instance for `k`.
+fn with_new_fvar<T>(
+    m: &mut SimpM<'_>,
+    fvar: Expr,
+    ty: Expr,
+    k: impl FnOnce(&mut SimpM<'_>, Expr) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    match m.meta_m().is_class(ty)? {
         Some(c) => {
             let decl = m.meta_m().get_fvar_local_decl(&fvar)?;
             if lc::local_context::is_implementation_detail(&decl) {
@@ -481,7 +519,7 @@ pub(crate) fn with_local_decl<T>(
             with_meta_ctx(m, &ctx2, |m| k(m, fvar.clone()))
         }
         None => k(m, fvar),
-    })
+    }
 }
 
 /// `forallTelescopeReducing type k` seen from `SimpM`: the telescope runs in `MetaM`, and `k`

@@ -360,7 +360,8 @@ impl MetaT<'_, '_> {
             for (i, arg) in args.iter().enumerate() {
                 if let Some(pi) = infos.get(i) {
                     use lean_types::lean::meta::basic::ParamInfoApi as _;
-                    if pi.binder_info() == BinderInfo::InstImplicit {
+                    // `info.isInstance`: the parameter's type is a class (whatever its binder).
+                    if pi.is_instance() {
                         continue;
                     }
                 }
