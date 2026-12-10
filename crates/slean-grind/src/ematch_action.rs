@@ -160,10 +160,9 @@ fn mk_instantiate_tactic(
                 found_locals.push(key);
                 let ty = grind_meta(m).infer_type(thm.proof().clone())?;
                 let anchor = crate::anchor::get_anchor(m, ty.clone())?;
-                if entries
-                    .iter()
-                    .any(|entry| entry.anchor() == anchor && !lean_calls::lean::expr::eqv(entry.e(), &ty))
-                {
+                if entries.iter().any(|entry| {
+                    entry.anchor() == anchor && !lean_calls::lean::expr::eqv(entry.e(), &ty)
+                }) {
                     let msg = slean_core::m!(
                         "anchor `#",
                         slean_core::rt::imports::string_to_message_data(
@@ -365,12 +364,7 @@ fn param_minimizer_search(
 /// `Action.instantiate' goal kna kp`: one E-matching round; when it instantiated something, `kp`
 /// on the new goal (its script, when tracing, behind the minimized `instantiate` step), else
 /// `kna` on the goal.
-pub fn instantiate_prime(
-    m: &mut GrindM<'_>,
-    goal: Goal,
-    kna: Obj,
-    kp: Obj,
-) -> Res<ActionResult> {
+pub fn instantiate_prime(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     use lean_types::init::grind::config::ConfigApi;
     let saved = save_state_if_tracing(m)?;
     let (r, goal2) = goal_m_run(m, goal.clone(), |g| {
@@ -388,7 +382,8 @@ pub fn instantiate_prime(
         return Ok(ActionResult::closed(List::nil()));
     }
     let seq = seq.clone();
-    let proof = crate::handles::instantiate_mvars(grind_meta(m), Expr::mvar(goal.mvar_id().clone()));
+    let proof =
+        crate::handles::instantiate_mvars(grind_meta(m), Expr::mvar(goal.mvar_id().clone()));
     let used = collect(&proof, &map);
     let (all_thms, ids) = get_all_theorems(&map);
     let init_mask = mk_mask(m, &ids, &used)?;
