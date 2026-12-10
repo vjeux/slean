@@ -36,7 +36,7 @@ name! {
     BOOL_OR = "Bool.or",
     BOOL_NOT = "Bool.not",
     BEQ_BEQ = "BEq.beq",
-    DECIDE = "decide",
+    DECIDE = "Decidable.decide",
     TRUE = "True",
     FALSE = "False",
     PRE_MATCH_COND = "Lean.Grind.PreMatchCond",
@@ -172,10 +172,6 @@ fn const_levels(e: &Expr) -> List<Level> {
     }
 }
 
-fn is_const_of(e: &Expr, n: &Name) -> bool {
-    const_name(e) == Some(n)
-}
-
 /// `eraseMData e`.
 pub fn erase_m_data(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let ExprView::Mdata { expr, .. } = e.view() else {
@@ -250,13 +246,13 @@ pub fn simp_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         let h = app_n(konst(EQ_SELF.get(), const_levels(&f)), &[alpha, lhs]);
         return Ok(step_done(t, h));
     }
-    if is_const_of(&rhs, TRUE.get()) {
+    if crate::types_misc::expr_is_true(&rhs) {
         return Ok(step_done(
             lhs.clone(),
             Expr::app(konst(EQ_TRUE_EQ.get(), List::nil()), lhs),
         ));
     }
-    if is_const_of(&rhs, FALSE.get()) {
+    if crate::types_misc::expr_is_false(&rhs) {
         let n = mk_not_s(d, lhs.clone())?;
         return Ok(step(
             n,

@@ -8,13 +8,13 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::goal_limits::check_max_instances_exceeded;
-use crate::goal_types::{already_internalized, get_enode, get_next, is_eqv};
-use crate::handles::{Res, panic_m};
-use lean_calls::lean::meta::tactic::grind::e_match_theorem::{
+use crate::e_match_theorem::{
     ground_pattern_q, is_eq_bwd_pattern, is_gen_pattern_q, is_offset_pattern_q,
     is_pattern_dont_care,
 };
+use crate::goal_limits::check_max_instances_exceeded;
+use crate::goal_types::{already_internalized, get_enode, get_next, is_eqv};
+use crate::handles::{Res, panic_m};
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -189,7 +189,7 @@ pub fn match_arg_q(
         }
         return Ok(LOption::some(c));
     }
-    if let Some(pk) = is_offset_pattern_q(p_arg.clone()).get().cloned() {
+    if let Some(pk) = is_offset_pattern_q(p_arg).get().cloned() {
         let (p, k) = (pk.fst().clone(), pk.snd().clone());
         let cn = List::cons(
             Cnstr::offset(LOption::none(), p, k, e_arg.clone()),
@@ -197,7 +197,7 @@ pub fn match_arg_q(
         );
         return Ok(LOption::some(c.with_cnstrs(cn)));
     }
-    if let Some(gp) = is_gen_pattern_q(p_arg.clone()).get().cloned() {
+    if let Some(gp) = is_gen_pattern_q(p_arg).get().cloned() {
         let (gen_info, p) = (gp.fst().clone(), gp.snd().clone());
         if let ExprView::Bvar { de_bruijn_index } = p.view() {
             let i = de_bruijn_index.clone();
@@ -212,7 +212,7 @@ pub fn match_arg_q(
             }
             return gen_pattern_info_assign_q(g, &gen_info, c, e_arg.clone());
         }
-        if let Some(pk) = is_offset_pattern_q(p.clone()).get().cloned() {
+        if let Some(pk) = is_offset_pattern_q(&p).get().cloned() {
             let (p, k) = (pk.fst().clone(), pk.snd().clone());
             let cn = List::cons(
                 Cnstr::offset(LOption::some(gen_info), p, k, e_arg.clone()),
@@ -547,7 +547,7 @@ pub fn process_choices(m: &mut EMatchM<'_>) -> Res<()> {
             };
             match first_rest {
                 None => {
-                    lean_calls::lean::meta::tactic::grind::e_match::instantiate_theorem(m, c)?;
+                    crate::e_match_inst::instantiate_theorem(m, c)?;
                 }
                 Some((first, rest)) => {
                     let c = c.with_cnstrs(rest);
@@ -683,16 +683,12 @@ pub fn match_eq_bwd_pat(m: &mut EMatchM<'_>, p: &Expr) -> Res<()> {
 
 /// `instantiateGroundTheorem thm`.
 pub fn instantiate_ground_theorem(m: &mut EMatchM<'_>, thm: &EMatchTheorem) -> Res<()> {
-    if lean_calls::lean::meta::tactic::grind::types::mark_theorem_instance(
-        goal(m),
-        thm.proof().clone(),
-        LArray::new(),
-    )? {
+    if crate::types_ematch::mark_theorem_instance(goal(m), thm.proof().clone(), LArray::new())? {
         let proof = lean_calls::lean::meta::tactic::grind::e_match_theorem::get_proof_with_fresh_m_var_levels(
             crate::handles::meta(goal(m)),
             thm.clone(),
         )?;
-        lean_calls::lean::meta::tactic::grind::e_match::add_new_instance(
+        crate::e_match_add::add_new_instance(
             m,
             thm.clone(),
             proof,

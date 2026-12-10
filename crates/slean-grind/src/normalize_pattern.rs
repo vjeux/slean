@@ -389,3 +389,13 @@ pub fn main(
 
 #[allow(dead_code)]
 fn _unused(_: LArray<Expr>) {}
+
+/// `NormalizePattern.main`'s C entry signature.
+pub fn entry_main(
+    m: &mut MetaM<'_>,
+    patterns: List<Expr>,
+    sym_prios: SymbolPriorities,
+    min_prio: Nat,
+) -> Res<Prod<List<Expr>, Prod<List<HeadIndex>, HashSet<Nat>>>> {
+    main(m, patterns, &sym_prios, &min_prio)
+}

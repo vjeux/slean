@@ -31,15 +31,9 @@ name! {
     FALSE = "False",
 }
 
-fn is_const_named(e: &Expr, n: &Name) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
-}
-
-use lean_types::init::prelude::Name;
-
 /// `isInterpreted e`: `True`, `False` or a literal value.
 pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    if is_const_named(&e, TRUE.get()) || is_const_named(&e, FALSE.get()) {
+    if expr_is_true(&e) || expr_is_false(&e) {
         return Ok(true);
     }
     lean_calls::lean::meta::lit_values::is_lit_value(m, e)
@@ -114,7 +108,7 @@ pub fn mvar_id_assign_false_proof(
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
         let target = lean_calls::lean::meta::tactic::util::get_type(m, mvar_id.clone())?;
-        if is_const_named(&target, FALSE.get()) {
+        if expr_is_false(&target) {
             let hint = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(
                 false_proof,
                 Expr::r#const(FALSE.get().clone(), List::nil()),
@@ -351,4 +345,47 @@ pub fn goal_admit(
     goal: &lean_types::lean::meta::tactic::grind::types::Goal,
 ) -> Res<()> {
     lean_calls::lean::meta::tactic::util::admit(m, goal.mvar_id().clone(), true).map(|_| ())
+}
+
+/// `SplitSource.toMessageData`'s C entry signature.
+pub fn entry_split_source_to_message_data(
+    s: lean_types::lean::meta::tactic::grind::types::SplitSource,
+) -> lean_types::lean::message::MessageData {
+    split_source_to_message_data(&s)
+}
+
+/// `Goal.mkAuxMVar`'s C entry signature.
+pub fn entry_goal_mk_aux_mvar(
+    m: &mut MetaM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Res<MVarId> {
+    goal_mk_aux_mvar(m, &goal)
+}
+
+/// `Goal.admit`'s C entry signature.
+pub fn entry_goal_admit(
+    m: &mut MetaM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Res<()> {
+    goal_admit(m, &goal)
+}
+
+/// `Expr.isTrue e`: `e.cleanupAnnotations` is the constant `True`.
+pub(crate) fn expr_is_true(e: &Expr) -> bool {
+    match e.view() {
+        ExprView::Const { decl_name, .. } => decl_name == TRUE.get(),
+        ExprView::App { .. } | ExprView::Mdata { .. } => lean_calls::lean::expr::is_true(e.clone()),
+        _ => false,
+    }
+}
+
+/// `Expr.isFalse e`: `e.cleanupAnnotations` is the constant `False`.
+pub(crate) fn expr_is_false(e: &Expr) -> bool {
+    match e.view() {
+        ExprView::Const { decl_name, .. } => decl_name == FALSE.get(),
+        ExprView::App { .. } | ExprView::Mdata { .. } => {
+            lean_calls::lean::expr::is_false(e.clone())
+        }
+        _ => false,
+    }
 }

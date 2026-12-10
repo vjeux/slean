@@ -12,13 +12,15 @@ use crate::goal_types::{
     is_inconsistent, mark_as_inconsistent, reset_parents_of, set_enode,
 };
 use crate::handles::{Res, core, is_tracing_enabled, meta, sym, trace_goal};
+use crate::types_misc::close_goal;
+use crate::types_misc::{propagate_down, propagate_up};
+use crate::types_solvers::{
+    pending_solver_propagations_propagate as propagate_pending, solvers_internalize,
+    solvers_merge_terms, solvers_new_diseq, solvers_new_eq,
+};
 use lean_calls::lean::meta::app_builder::{mk_decide, mk_eq, mk_eq_false, mk_eq_true, mk_h_eq};
 use lean_calls::lean::meta::sym::sym_m::{get_false_expr, get_true_expr, is_false_expr};
-use lean_calls::lean::meta::tactic::grind::types::{
-    close_goal, grind_internalize, merge_terms, mk_eq_proof, new_diseq as solvers_new_diseq,
-    new_eq as solvers_new_eq, propagate as propagate_pending, propagate_down, propagate_up,
-    solvers_internalize,
-};
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_containers::key::KeyOps;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -411,7 +413,7 @@ fn add_eq_go(
     set_enode(g, rhs_node.root().clone(), new_rhs)?;
     lean_calls::lean::meta::tactic::grind::core::propagate_beta(g, lams1.clone(), fns1)?;
     lean_calls::lean::meta::tactic::grind::core::propagate_beta(g, lams2.clone(), fns2)?;
-    let to_propagate_solvers = merge_terms(g, rhs_root.clone(), lhs_root.clone())?;
+    let to_propagate_solvers = solvers_merge_terms(g, &rhs_root, &lhs_root)?;
     reset_parents_of(g, lhs_root.self_())?;
     copy_parents_to(g, &parents, rhs_node.root())?;
     if !is_inconsistent(g)? {

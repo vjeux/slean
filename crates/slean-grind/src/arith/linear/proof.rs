@@ -13,9 +13,9 @@
 
 use crate::arith::linear::linear_m as lm;
 use crate::handles::Res;
-use lean_calls::lean::meta::tactic::grind::arith::linear::proof as lp;
+
 use lean_containers::hash_map::HashMapExt;
-use lean_obj::{Int, Nat};
+use lean_obj::{Int, Nat, Value};
 use lean_types::Boxed;
 use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprApi as LinExprApi};
 use lean_types::init::prelude::Name;
@@ -141,37 +141,197 @@ fn ring_ctx(m: &LinearProofM<'_>) -> Expr {
     m.ctx().ring_ctx().clone()
 }
 
+/// The `ProofM.State` map instances the compiled code uses, by key type.
+struct LinPolyOps;
+impl lean_containers::key::KeyOps for LinPolyOps {
+    fn hash(&self, k: &lean_obj::Obj) -> u64 {
+        lean_calls::lean::meta::tactic::grind::arith::linear::types::inst_hashable_poly_lean_hash(
+            lean_types::init::grind::ordered::linarith::Poly::cast_ref(k),
+        )
+    }
+    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        use lean_types::init::grind::ordered::linarith::Poly;
+        lean_calls::init::grind::ordered::linarith::inst_b_eq_poly_beq(
+            Poly::cast_ref(a),
+            Poly::cast_ref(b),
+        )
+    }
+}
+
+struct LinExprOps;
+impl lean_containers::key::KeyOps for LinExprOps {
+    fn hash(&self, k: &lean_obj::Obj) -> u64 {
+        lean_calls::lean::meta::tactic::grind::arith::linear::types::inst_hashable_expr_lean_hash(
+            LinExpr::cast_ref(k),
+        )
+    }
+    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_calls::init::grind::ordered::linarith::inst_b_eq_expr_beq(
+            LinExpr::cast_ref(a),
+            LinExpr::cast_ref(b),
+        )
+    }
+}
+
+struct RingPolyOps;
+impl lean_containers::key::KeyOps for RingPolyOps {
+    fn hash(&self, k: &lean_obj::Obj) -> u64 {
+        lean_calls::init::grind::ring::comm_solver::inst_hashable_poly_hash(
+            lean_types::init::grind::ring::comm_solver::Poly::cast_ref(k),
+        )
+    }
+    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        use lean_types::init::grind::ring::comm_solver::Poly;
+        lean_calls::init::grind::ring::comm_solver::inst_b_eq_poly_beq(
+            Poly::cast_ref(a),
+            Poly::cast_ref(b),
+        )
+    }
+}
+
+struct RingExprOps;
+impl lean_containers::key::KeyOps for RingExprOps {
+    fn hash(&self, k: &lean_obj::Obj) -> u64 {
+        lean_calls::init::grind::ring::comm_solver::inst_hashable_expr_hash(
+            lean_types::init::grind::ring::comm_solver::Expr::cast_ref(k),
+        )
+    }
+    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        use lean_types::init::grind::ring::comm_solver::Expr as RExpr;
+        lean_calls::init::grind::ring::comm_solver::inst_b_eq_expr_beq(
+            RExpr::cast_ref(a),
+            RExpr::cast_ref(b),
+        )
+    }
+}
+
+fn fresh_fvar(m: &mut LinearProofM<'_>) -> Expr {
+    let id = slean_meta::basic::MetaOps::mk_fresh_fvar_id(crate::handles::meta(goal(m)));
+    Expr::fvar(id)
+}
+
+/// Which `ProofM.State` map a `declare!` goes to.
+#[derive(Clone, Copy)]
+enum Decls {
+    Var,
+    Poly,
+    Expr,
+    RingPoly,
+    RingExpr,
+    RingVar,
+}
+
+fn decls_map(
+    s: &lean_types::lean::meta::tactic::grind::arith::linear::proof::State,
+    d: Decls,
+) -> lean_obj::Obj {
+    match d {
+        Decls::Var => s.var_decls().obj().clone(),
+        Decls::Poly => s.poly_decls().obj().clone(),
+        Decls::Expr => s.expr_decls().obj().clone(),
+        Decls::RingPoly => s.ring_poly_decls().obj().clone(),
+        Decls::RingExpr => s.ring_expr_decls().obj().clone(),
+        Decls::RingVar => s.ring_var_decls().obj().clone(),
+    }
+}
+
+fn find_decl(d: Decls, map: &lean_obj::Obj, k: &lean_obj::Obj) -> Option<Expr> {
+    use lean_containers::hash_map::raw::find_entry;
+    let r = match d {
+        Decls::Var | Decls::RingVar => {
+            let map = HashMap::<Nat, Expr>::cast_ref(map);
+            return map.get(Nat::cast_ref(k)).cloned();
+        }
+        Decls::Poly => find_entry(&LinPolyOps, map, k),
+        Decls::Expr => find_entry(&LinExprOps, map, k),
+        Decls::RingPoly => find_entry(&RingPolyOps, map, k),
+        Decls::RingExpr => find_entry(&RingExprOps, map, k),
+    };
+    r.map(|(_, v)| Expr::cast_ref(v).clone())
+}
+
+fn insert_decl(d: Decls, map: lean_obj::Obj, k: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_containers::hash_map::raw::insert;
+    match d {
+        Decls::Var | Decls::RingVar => {
+            let map = HashMap::<Nat, Expr>::from_obj(map);
+            map.insert(Nat::from_obj(k), Expr::from_obj(v)).into_obj()
+        }
+        Decls::Poly => insert(&LinPolyOps, map, k, v, true),
+        Decls::Expr => insert(&LinExprOps, map, k, v, true),
+        Decls::RingPoly => insert(&RingPolyOps, map, k, v, true),
+        Decls::RingExpr => insert(&RingExprOps, map, k, v, true),
+    }
+}
+
+/// `declare! decls a` (the private `mk*Decl`s): `a`'s free variable, a fresh one the first time.
+fn declare(m: &mut LinearProofM<'_>, d: Decls, a: &lean_obj::Obj) -> Res<Expr> {
+    if let Some(x) = m.inner().with_state(|s| find_decl(d, &decls_map(s, d), a)) {
+        return Ok(x);
+    }
+    let x = fresh_fvar(m);
+    let (k, v) = (a.clone(), x.clone());
+    m.inner_mut().state().update(move |s| {
+        let map = decls_map(&s, d);
+        let empty = lean_containers::hash_map::raw::empty(8);
+        let s = match d {
+            Decls::Var => s.with_var_decls(HashMap::from_obj(empty)),
+            Decls::Poly => s.with_poly_decls(HashMap::from_obj(empty)),
+            Decls::Expr => s.with_expr_decls(HashMap::from_obj(empty)),
+            Decls::RingPoly => s.with_ring_poly_decls(HashMap::from_obj(empty)),
+            Decls::RingExpr => s.with_ring_expr_decls(HashMap::from_obj(empty)),
+            Decls::RingVar => s.with_ring_var_decls(HashMap::from_obj(empty)),
+        };
+        let raw = insert_decl(d, map, k, v.into_obj());
+        match d {
+            Decls::Var => s.with_var_decls(HashMap::from_obj(raw)),
+            Decls::Poly => s.with_poly_decls(HashMap::from_obj(raw)),
+            Decls::Expr => s.with_expr_decls(HashMap::from_obj(raw)),
+            Decls::RingPoly => s.with_ring_poly_decls(HashMap::from_obj(raw)),
+            Decls::RingExpr => s.with_ring_expr_decls(HashMap::from_obj(raw)),
+            Decls::RingVar => s.with_ring_var_decls(HashMap::from_obj(raw)),
+        }
+    });
+    Ok(x)
+}
+
+/// `mkPolyDecl p`.
 fn mk_poly_decl(
     m: &mut LinearProofM<'_>,
     p: &lean_types::init::grind::ordered::linarith::Poly,
 ) -> Res<Expr> {
-    lp::mk_poly_decl(m, p.clone())
+    declare(m, Decls::Poly, p.obj())
 }
 
+/// `mkExprDecl e`.
 fn mk_expr_decl(m: &mut LinearProofM<'_>, e: &LinExpr) -> Res<Expr> {
-    lp::mk_expr_decl(m, e.clone())
+    declare(m, Decls::Expr, e.obj())
 }
 
+/// `mkVarDecl x`.
 fn mk_var_decl(m: &mut LinearProofM<'_>, x: &Nat) -> Res<Expr> {
-    lp::mk_var_decl(m, x.clone())
+    declare(m, Decls::Var, &x.clone().into_obj())
 }
 
+/// `mkRingPolyDecl p`.
 fn mk_ring_poly_decl(
     m: &mut LinearProofM<'_>,
     p: &lean_types::init::grind::ring::comm_solver::Poly,
 ) -> Res<Expr> {
-    lp::mk_ring_poly_decl(m, p.clone())
+    declare(m, Decls::RingPoly, p.obj())
 }
 
+/// `mkRingExprDecl e`.
 fn mk_ring_expr_decl(
     m: &mut LinearProofM<'_>,
     e: &lean_types::init::grind::ring::comm_solver::Expr,
 ) -> Res<Expr> {
-    lp::mk_ring_expr_decl(m, e.clone())
+    declare(m, Decls::RingExpr, e.obj())
 }
 
+/// `mkRingVarDecl x`.
 fn mk_ring_var_decl(m: &mut LinearProofM<'_>, x: &Nat) -> Res<Expr> {
-    lp::mk_ring_var_decl(m, x.clone())
+    declare(m, Decls::RingVar, &x.clone().into_obj())
 }
 
 fn head(s: &lean_types::lean::meta::tactic::grind::arith::linear::types::Struct, n: &Name) -> Expr {

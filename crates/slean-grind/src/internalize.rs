@@ -21,6 +21,7 @@ use crate::handles::{
     trace_goal, with_inc_rec_depth,
 };
 use crate::split_info::{add_lookahead_candidate, add_split_candidate};
+use crate::types_solvers::solvers_internalize;
 use lean_calls::lean::meta::app_builder::mk_eq_refl;
 use lean_calls::lean::meta::basic::{infer_type, is_def_eq_d, is_inductive_predicate, whnf};
 use lean_calls::lean::meta::infer_type::{get_level, is_prop, type_former_type_level};
@@ -30,7 +31,7 @@ use lean_calls::lean::meta::lit_values::{
     get_u_int64_value_q,
 };
 use lean_calls::lean::meta::tactic::grind::internalize as lean_internalize;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, solvers_internalize};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::Key;
 use lean_containers::key::KeyOps;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -462,14 +463,12 @@ pub fn activate_theorems_for_consts_in(g: &mut GoalM<'_>, e: Expr, generation: N
             ExprView::Const { decl_name, .. } => {
                 let n = decl_name.clone();
                 update_indices_found(g, HeadIndex::r#const(n.clone()))?;
-                lean_internalize::activate_theorems(g, n, generation.clone())?;
+                crate::internalize_thms::activate_theorems(g, n, generation.clone())?;
                 false
             }
             ExprView::App { .. } => match app_fn(e).view() {
                 ExprView::Const { decl_name, .. } => {
-                    !lean_calls::lean::meta::tactic::grind::e_match_theorem::is_opaque_for_indexing(
-                        decl_name,
-                    )
+                    !crate::e_match_theorem::is_opaque_for_indexing(decl_name)
                 }
                 _ => true,
             },
@@ -563,7 +562,7 @@ pub fn internalize_of_nat_fin_bit_vec_literal(
     register_parent(g, e.clone(), &alpha)?;
     register_parent(g, e, &inst)?;
     update_indices_found(g, HeadIndex::r#const(OF_NAT_OF_NAT.get().clone()))?;
-    lean_internalize::activate_theorems(g, OF_NAT_OF_NAT.get().clone(), generation.clone())?;
+    crate::internalize_thms::activate_theorems(g, OF_NAT_OF_NAT.get().clone(), generation.clone())?;
     Ok(())
 }
 
@@ -816,7 +815,7 @@ fn internalize_go(
             let n = decl_name.clone();
             update_indices_found(g, HeadIndex::r#const(n.clone()))?;
             mk_enode(g, e.clone(), generation.clone(), false)?;
-            lean_internalize::activate_theorems(g, n, generation.clone())?;
+            crate::internalize_thms::activate_theorems(g, n, generation.clone())?;
             solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
@@ -935,7 +934,7 @@ fn internalize_args(
     }
     if let ExprView::Const { decl_name, .. } = f.view() {
         let n = decl_name.clone();
-        lean_internalize::activate_theorems(g, n, generation.clone())?;
+        crate::internalize_thms::activate_theorems(g, n, generation.clone())?;
         if fun_cc {
             internalize_impl(g, f.clone(), generation.clone(), pe())?;
         }
