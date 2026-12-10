@@ -412,10 +412,7 @@ pub fn lift_goal_m<R>(
     k: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
 ) -> Res<R> {
     let goal = get_main_goal(t)?;
-    let (a, goal) = lift_grind_m(t, |g| {
-        let (r, goal) = StateLayer::run(goal, g.reborrow(), |sl| k(&mut sl.reborrow()));
-        r.map(|a| (a, goal))
-    })?;
+    let (a, goal) = lift_grind_m(t, |g| goal_m_run(g, goal, k))?;
     replace_main_goal(t, List::cons(goal, List::nil()))?;
     Ok(a)
 }
@@ -622,4 +619,22 @@ pub mod exports {
         let tac = Closure::from_obj(tac);
         super::close_using_or_admit(t, |t| run(t, &tac).map(drop))
     }
+}
+
+/// `GoalM.run goal x` (Grind/Types.lean): `x` from the goal, under the goal's local context.
+pub fn goal_m_run<R>(
+    g: &mut GrindM<'_>,
+    goal: Goal,
+    x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
+) -> Res<(R, Goal)> {
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let mvar_id = goal.mvar_id().clone();
+    let meta = g.inner_mut().inner_mut().inner_mut();
+    let d = meta.get_mvar_decl(&mvar_id)?;
+    let ctx = slean_core::rt::core_m::copy_of(meta.ctx())
+        .with_lctx(d.lctx().clone())
+        .with_local_instances(d.local_instances().clone());
+    let mut g2 = g.map_inner(|gctx| gctx.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));
+    let (r, goal) = StateLayer::run(goal, g2.reborrow(), |sl| x(&mut sl.reborrow()));
+    r.map(|a| (a, goal))
 }
