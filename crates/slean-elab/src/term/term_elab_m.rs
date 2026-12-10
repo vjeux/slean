@@ -3875,3 +3875,206 @@ pub fn expose_level_mvars(
     )?;
     Ok(Expr::from_obj(r))
 }
+
+/// `getInfoTreeWithContext?`: the single info tree (holes substituted) wrapped in the current
+/// command context.
+pub fn get_info_tree_with_context_q(
+    m: &mut TermM<'_>,
+) -> TermResult<LOption<lean_types::lean::elab::info_tree::types::InfoTree>> {
+    use crate::info_tree::main::InfoTreeM;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi, InfoStateApi, InfoTree, InfoTreeApi,
+        PartialContextInfo, PartialContextInfoApi,
+    };
+    let st = m.get_info_state();
+    let trees = lean_calls::lean::data::persistent_array::to_array(st.trees());
+    if trees.len() > 1 {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Lean.Elab.Term.TermElabM"),
+            &LString::new("Lean.Elab.Term.getInfoTreeWithContext?"),
+            lean_obj::Nat::from_u64(786),
+            lean_obj::Nat::from_u64(11),
+            &LString::new("getInfoTreeWithContext: overfull tree"),
+        );
+        return Ok(
+            lean_calls::lean::elab::term::term_elab_m::panic_at_get_info_tree_with_context_q(msg),
+        );
+    }
+    let Some(t) = trees.iter().next().cloned() else {
+        return Ok(LOption::none());
+    };
+    let t = lean_calls::lean::elab::info_tree::basic::substitute(t, st.assignment());
+    let cold = m.inner().inner().ctx().to_cold().clone();
+    let (env, ngen) = m
+        .inner()
+        .inner()
+        .with_state(|s| (s.env().clone(), s.ngen().clone()));
+    let mctx = {
+        use lean_types::init::prelude::InhabitedApi as _;
+        lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+            .get()
+            .default()
+            .clone()
+    };
+    let cctx = CommandContextInfo::mk(
+        env,
+        LOption::none(),
+        cold.file_map().clone(),
+        mctx,
+        cold.options().clone(),
+        cold.curr_namespace().clone(),
+        cold.open_decls().clone(),
+        ngen,
+    );
+    Ok(LOption::some(InfoTree::context(
+        PartialContextInfo::command_ctx(cctx),
+        t,
+    )))
+}
+
+/// `mkCoe expectedType e f? errorMsgHeader? mkErrorMsg? mkImmedErrorMsg?`: `e` coerced to
+/// `expectedType` (postponed as a synthetic metavariable while undetermined; a type mismatch
+/// error when impossible).
+pub fn mk_coe(
+    m: &mut TermM<'_>,
+    expected_type: Expr,
+    e: Expr,
+    f_q: LOption<Expr>,
+    error_msg_header_q: LOption<LString>,
+    mk_error_msg_q: LOption<Obj>,
+    mk_immed_error_msg_q: LOption<Obj>,
+) -> TermResult<Expr> {
+    use lean_calls::lean::message::{of_expr, string_to_message_data};
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::exception::ExceptionView;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let (et, e1) = (expected_type.clone(), e.clone());
+    let msg = move |m: &mut TermM<'_>, _r: &TermResult<Expr>| -> TermResult<MessageData> {
+        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e1.clone())?;
+        Ok([
+            string_to_message_data(LString::new("adding coercion for ")),
+            of_expr(e1.clone()),
+            string_to_message_data(LString::new(" : ")),
+            of_expr(ty),
+            string_to_message_data(LString::new(" =?= ")),
+            of_expr(et.clone()),
+        ]
+        .into_iter()
+        .reduce(MessageData::compose)
+        .expect("nonempty"))
+    };
+    let body = move |m: &mut TermM<'_>| -> TermResult<Expr> {
+        let (e2, et2, f2, h2, mk2) = (
+            e.clone(),
+            expected_type.clone(),
+            f_q.clone(),
+            error_msg_header_q.clone(),
+            mk_error_msg_q.clone(),
+        );
+        let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+            0,
+            move |m, _args| {
+                (|| -> TermResult<Expr> {
+                use lean_types::lean::data::l_option::LOptionView;
+                use lean_types::ProdApi;
+                match lean_calls::lean::meta::coe::coerce_collecting_names_q(m.inner_mut(), e2.clone(), et2.clone())?.view() {
+                    LOptionView::Some { a0 } => {
+                        use lean_types::lean::core_m::ContextApi as _;
+                        use lean_types::lean::elab::info_tree::types::{CustomInfo, CustomInfoApi, Info, InfoApi};
+                        let r#ref = m.inner().inner().ctx().r#ref().clone();
+                        // `Dynamic.mk (CoeExpansionTrace.mk names)`: the type name paired with the list.
+                        let dynamic = lean_types::Prod::new(
+                            crate::options::name_of(&["Lean", "Elab", "Term", "CoeExpansionTrace"]),
+                            a0.snd().clone(),
+                        );
+                        crate::info_tree::main::push_info_leaf(m, Info::of_custom_info(CustomInfo::mk(r#ref, dynamic.into_obj())));
+                        Ok(a0.fst().clone())
+                    }
+                    LOptionView::None => {
+                        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, string_to_message_data(LString::new("failed")))?;
+                        unreachable!("throwError returns no value")
+                    }
+                    _ => {
+                        use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
+                        let aux = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                            m.inner_mut(),
+                            LOption::some(et2.clone()),
+                            lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque as u8,
+                            <Name as lean_types::init::prelude::NameApi>::anonymous(),
+                        )?;
+                        let kind = SyntheticMVarKind::coe(h2.clone(), et2.clone(), e2.clone(), f2.clone(), mk2.clone());
+                        lean_calls::lean::elab::term::term_elab_m::register_synthetic_m_var_with_curr_ref(
+                            m,
+                            lean_calls::lean::expr::mvar_id_bang(&aux),
+                            kind,
+                        )?;
+                        Ok(aux)
+                    }
+                }
+            })()
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+            },
+        );
+        let r = without_macro_stack_at_err(m, x.into_obj());
+        let header = |h: &LOption<LString>| match h.get() {
+            Some(s) => LOption::some(lean_calls::lean::message::of_format(Format::text(
+                s.clone(),
+            ))),
+            None => LOption::none(),
+        };
+        match r {
+            Ok(v) => Ok(Expr::from_obj(v)),
+            Err(ex)
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+            {
+                Err(ex)
+            }
+            Err(ex) => {
+                let msg_q = match ex.view() {
+                    ExceptionView::Error { msg, .. } => LOption::some(msg.clone()),
+                    _ => LOption::none(),
+                };
+                if let Some(mk) = mk_immed_error_msg_q.get().cloned() {
+                    let r = lean_obj::closure::Closure::cast_ref(&mk)
+                        .call(
+                            m.inner_mut(),
+                            vec![
+                                msg_q.into_obj(),
+                                expected_type.clone().into_obj(),
+                                e.clone().into_obj(),
+                            ],
+                        )
+                        .map_err(Exception::from_obj)?;
+                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                        m,
+                        MessageData::from_obj(r),
+                    )?;
+                    unreachable!("throwError returns no value");
+                }
+                let ety = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+                lean_calls::lean::elab::term::term_elab_m::throw_type_mismatch_error::<Obj>(
+                    m.inner_mut(),
+                    &header(&error_msg_header_q),
+                    expected_type.clone(),
+                    ety,
+                    e.clone(),
+                    f_q.clone(),
+                    &msg_q,
+                )?;
+                unreachable!("throwTypeMismatchError returns no value")
+            }
+        }
+    };
+    slean_core::rt::trace::with_trace_node(
+        m,
+        &crate::options::name_of(&["Elab", "coe"]),
+        slean_core::rt::trace::default_trace_result,
+        msg,
+        body,
+        true,
+        "",
+    )
+}

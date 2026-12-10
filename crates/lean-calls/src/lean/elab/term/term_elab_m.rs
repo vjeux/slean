@@ -798,4 +798,6 @@ lean_obj::import! {
     pub fn set_option_at_expose_level_mvars(e: lean_types::lean::expr::Expr, name: lean_types::init::prelude::Name, val: bool) -> lean_types::lean::expr::Expr = "l_Lean_Expr_setOption___at___00Lean_Elab_Term_exposeLevelMVars_spec__1"(e, name, val);
     /// `Lean.Core.transform._at_.Lean.Elab.Term.exposeLevelMVars.spec_2` (calls-aux.txt)
     pub fn core_transform_at_expose_level_mvars(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr, pre: lean_obj::Obj, post: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_transform___at___00Lean_Elab_Term_exposeLevelMVars_spec__2"(e, pre, post, m..4);
+    /// `panic._at_.Lean.Elab.Term.getInfoTreeWithContext?.spec_0` (calls-aux.txt)
+    pub fn panic_at_get_info_tree_with_context_q(msg: lean_obj::LString) -> lean_types::Option<lean_types::lean::elab::info_tree::types::InfoTree> = "l_panic___at___00Lean_Elab_Term_getInfoTreeWithContext_x3f_spec__0"(msg);
 }

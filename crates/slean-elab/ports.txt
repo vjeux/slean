@@ -983,3 +983,6 @@ Lean.Elab.Term.exposeLevelMVars = term::term_elab_m::expose_level_mvars
 _private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclIdName = declaration::set_decl_id_name
 _private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclName = declaration::set_decl_name
 Lean.Elab.Command.elabAxiom = declaration::elab_axiom
+Lean.Elab.Command.elabMutual = declaration::elab_mutual
+Lean.Elab.Term.getInfoTreeWithContext? = term::term_elab_m::get_info_tree_with_context_q
+Lean.Elab.Term.mkCoe = term::term_elab_m::mk_coe

@@ -2319,8 +2319,6 @@ lean_obj::export! {
         l_Lean_Elab_Command_elabDeclaration___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabDeclaration (boxed)
         l_Lean_Elab_Command_elabInitialize(O, O, O) -> O; // Lean.Elab.Command.elabInitialize def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabInitialize___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabInitialize (boxed)
-        l_Lean_Elab_Command_elabMutual(O, O, O) -> O; // Lean.Elab.Command.elabMutual def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabMutual___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabMutual (boxed)
         l_Lean_Elab_Command_expandMutualElement(O, O, O) -> O; // Lean.Elab.Command.expandMutualElement def (TObject, @& Object, Object) : Object
         l_Lean_Elab_Command_expandMutualElement___boxed(O, O, O) -> O; // Lean.Elab.Command.expandMutualElement (boxed)
         l_Lean_Elab_Command_expandMutualNamespace(O, O, O) -> O; // Lean.Elab.Command.expandMutualNamespace def (TObject, @& Object, Object) : Object
@@ -2377,6 +2375,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabAxiom" = crate::declaration::elab_axiom {
         fn l_Lean_Elab_Command_elabAxiom(x0: lean_types::lean::elab::decl_modifiers::Modifiers, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabAxiom___boxed;
+    }
+    port "Lean.Elab.Command.elabMutual" = crate::declaration::elab_mutual {
+        fn l_Lean_Elab_Command_elabMutual(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabMutual___boxed;
     }
 }
 
@@ -5281,10 +5283,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_elabToSyntax___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabToSyntax (boxed)
         l_Lean_Elab_Term_elabToSyntax___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabToSyntax._redArg def (Object, Object, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabToSyntax___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabToSyntax._redArg (boxed)
-        l_Lean_Elab_Term_getInfoTreeWithContext_x3f(O, O, O, O, O, O) -> O; // Lean.Elab.Term.getInfoTreeWithContext? def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_getInfoTreeWithContext_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.getInfoTreeWithContext? (boxed)
-        l_Lean_Elab_Term_getInfoTreeWithContext_x3f___redArg(O, O) -> O; // Lean.Elab.Term.getInfoTreeWithContext?._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_getInfoTreeWithContext_x3f___redArg___boxed(O, O, O) -> O; // Lean.Elab.Term.getInfoTreeWithContext?._redArg (boxed)
         l_Lean_Elab_Term_hasDerivingHandler(O) -> O; // Lean.Elab.Term.hasDerivingHandler def (@& TObject, Void) : Object
         l_Lean_Elab_Term_hasDerivingHandler___boxed(O, O) -> O; // Lean.Elab.Term.hasDerivingHandler (boxed)
         l_Lean_Elab_Term_instInhabitedTermElabM(O) -> O; // Lean.Elab.Term.instInhabitedTermElabM def (Erased) : Object
@@ -5293,8 +5291,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_instMonadTermElabM___lam__0___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.instMonadTermElabM._lam_0 (boxed)
         l_Lean_Elab_Term_instMonadTermElabM___lam__1___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.instMonadTermElabM._lam_1 (boxed)
         l_Lean_Elab_Term_instToStringLVal_levelsToString(O) -> O; // Lean.Elab.Term.instToStringLVal.levelsToString def (TObject) : Object
-        l_Lean_Elab_Term_mkCoe(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkCoe def (Object, Object, TObject, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_mkCoe___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.mkCoe (boxed)
         l_Lean_Elab_Term_mkFreshBinderName(O, O, O) -> O; // Lean.Elab.Term.mkFreshBinderName def (Erased, Object, Object) : TObject
         l_Lean_Elab_Term_mkFreshBinderName___redArg(O, O) -> O; // Lean.Elab.Term.mkFreshBinderName._redArg def (Object, Object) : TObject
         l_Lean_Elab_Term_mkFreshIdent(O, O, O, O, u8) -> O; // Lean.Elab.Term.mkFreshIdent def (Erased, Object, Object, TObject, UInt8) : TObject
@@ -5939,6 +5935,15 @@ lean_obj::export! {
     port "Lean.Elab.Term.exposeLevelMVars" = crate::term::term_elab_m::expose_level_mvars {
         fn l_Lean_Elab_Term_exposeLevelMVars(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Term_exposeLevelMVars___boxed;
+    }
+    port "Lean.Elab.Term.getInfoTreeWithContext?" = crate::term::term_elab_m::get_info_tree_with_context_q {
+        fn l_Lean_Elab_Term_getInfoTreeWithContext_x3f(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::elab::info_tree::types::InfoTree> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_getInfoTreeWithContext_x3f___boxed;
+        red_arg l_Lean_Elab_Term_getInfoTreeWithContext_x3f___redArg(x4 borrowed, x5 borrowed, void) boxed l_Lean_Elab_Term_getInfoTreeWithContext_x3f___redArg___boxed;
+    }
+    port "Lean.Elab.Term.mkCoe" = crate::term::term_elab_m::mk_coe {
+        fn l_Lean_Elab_Term_mkCoe(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::Option<lean_obj::LString>, x4: lean_types::Option<lean_obj::Obj>, x5: lean_types::Option<lean_obj::Obj>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_mkCoe___boxed;
     }
 }
 

@@ -540,3 +540,54 @@ fn elab_axiom_main(
     )?;
     Ok(())
 }
+
+/// `elabMutual`: a `mutual` block of definitions or of inductive types (in the scope's exporting
+/// context).
+pub fn elab_mutual(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    let is_public = crate::command::get_scope(m)?.is_public();
+    let def_like = is_mutual_def_like(&stx);
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+        0,
+        move |m, _args| {
+            let elems = lean_calls::init::prelude::get_args(&get_arg(&stx, &Nat::from_u64(1)));
+            if def_like {
+                return lean_calls::lean::elab::mutual_def::command_elab_mutual_def(m, elems)
+                    .map_err(|e| e.into_obj());
+            }
+            let stx2 = stx.clone();
+            let act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+                0,
+                move |m, _args| {
+                    (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+                if lean_calls::lean::elab::declaration::is_mutual_inductive_at_elab_mutual(m, &stx2)? {
+                    let elems = lean_calls::init::prelude::get_args(&get_arg(&stx2, &Nat::from_u64(1)));
+                    lean_calls::lean::elab::mutual_inductive::elab_mutual_inductive(m, elems)
+                } else {
+                    let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                        "invalid mutual block: either all elements of the block must be inductive/structure declarations, or they must all be definitions/theorems/abbrevs",
+                    ));
+                    lean_calls::lean::elab::builtin_command::throw_error_at_elab_module_doc(m, msg)
+                }
+            })()
+            .map_err(|e| e.into_obj())
+                },
+            );
+            lean_calls::lean::elab::command::without_command_incrementality::<lean_obj::Obj>(
+                m,
+                true,
+                act.into_obj(),
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
+        m,
+        k.into_obj(),
+        is_public,
+    )?;
+    Ok(())
+}

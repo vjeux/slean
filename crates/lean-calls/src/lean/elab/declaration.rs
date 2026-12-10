@@ -12,4 +12,6 @@ lean_obj::import! {
     pub fn mk_const_with_level_params_at_elab_axiom(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_mkConstWithLevelParams___at___00Lean_Elab_Command_elabAxiom_spec__1"(n, m..6);
     /// `Lean.Elab.withSaveInfoContext._at_.Lean.Elab.Command.elabAxiom.spec_2._redArg` (calls-aux.txt)
     pub fn with_save_info_context_at_elab_axiom(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_withSaveInfoContext___at___00Lean_Elab_Command_elabAxiom_spec__2___redArg"(x, m..6);
+    /// `Lean.Elab.Command.isMutualInductive._at_.Lean.Elab.Command.elabMutual.spec_0` (calls-aux.txt)
+    pub fn is_mutual_inductive_at_elab_mutual(m: &mut lean_types::monad::CommandM<'_>, stx: &lean_types::init::prelude::Syntax) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_isMutualInductive___at___00Lean_Elab_Command_elabMutual_spec__0"(stx, m..2);
 }
