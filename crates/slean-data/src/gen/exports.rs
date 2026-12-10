@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2ef6f97c39c16fe2
+//! ports.txt fingerprint: 94474efb4ecb3778
 
 lean_obj::export! {
     module lean_data_array = "Lean.Data.Array";
@@ -8796,19 +8796,10 @@ lean_obj::export! {
     forward [
         l_Lean_SearchPath_findAllWithExt(O, O) -> O; // Lean.SearchPath.findAllWithExt def (@& TObject, Object, Void) : Object
         l_Lean_SearchPath_findAllWithExt___boxed(O, O, O) -> O; // Lean.SearchPath.findAllWithExt (boxed)
-        l_Lean_findOLean(O) -> O; // Lean.findOLean def (TObject, Void) : Object
-        l_Lean_findOLean___boxed(O, O) -> O; // Lean.findOLean (boxed)
         l_Lean_findSysroot(O) -> O; // Lean.findSysroot def (Object, Void) : Object
         l_Lean_findSysroot___boxed(O, O) -> O; // Lean.findSysroot (boxed)
         l_Lean_forEachModuleInDir(O, O, O, O, O) -> O; // Lean.forEachModuleInDir def (Erased, Object, TObject, Object, TObject) : TObject
         l_Lean_forEachModuleInDir___redArg(O, O, O, O) -> O; // Lean.forEachModuleInDir._redArg def (Object, TObject, Object, TObject) : TObject
-        l_Lean_getBuiltinSearchPath(O) -> O; // Lean.getBuiltinSearchPath def (Object, Void) : Object
-        l_Lean_getBuiltinSearchPath___boxed(O, O) -> O; // Lean.getBuiltinSearchPath (boxed)
-        l_Lean_getLibDir(O) -> O; // Lean.getLibDir def (Object, Void) : Object
-        l_Lean_getLibDir___boxed(O, O) -> O; // Lean.getLibDir (boxed)
-        l_Lean_initSearchPath(O, O) -> O; // Lean.initSearchPath def (Object, TObject, Void) : Object
-        l_Lean_initSearchPath___boxed(O, O, O) -> O; // Lean.initSearchPath (boxed)
-        lean_init_search_path() -> O; // _private.Lean.Util.Path.0.Lean.initSearchPathInternal def (Void) : Object
     ];
     aliases [];
     globals [l_Lean_searchPathRef, l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef];
@@ -8856,6 +8847,26 @@ lean_obj::export! {
     port "Lean.searchModuleNameOfFileName" = crate::util::path::search_module_name_of_file_name {
         fn l_Lean_searchModuleNameOfFileName(x0: lean_types::init::system::file_path::FilePath, x1: &lean_types::List<lean_types::init::system::file_path::FilePath>, x2: void) -> eio lean_types::Option<lean_types::init::prelude::Name>;
         boxed l_Lean_searchModuleNameOfFileName___boxed;
+    }
+    port "Lean.getLibDir" = crate::util::path::get_lib_dir {
+        fn l_Lean_getLibDir(x0: lean_types::init::system::file_path::FilePath, x1: void) -> eio lean_types::init::system::file_path::FilePath;
+        boxed l_Lean_getLibDir___boxed;
+    }
+    port "Lean.getBuiltinSearchPath" = crate::util::path::get_builtin_search_path {
+        fn l_Lean_getBuiltinSearchPath(x0: lean_types::init::system::file_path::FilePath, x1: void) -> eio lean_types::List<lean_types::init::system::file_path::FilePath>;
+        boxed l_Lean_getBuiltinSearchPath___boxed;
+    }
+    port "Lean.initSearchPath" = crate::util::path::init_search_path {
+        fn l_Lean_initSearchPath(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::List<lean_types::init::system::file_path::FilePath>, x2: void) -> eio ();
+        boxed l_Lean_initSearchPath___boxed;
+    }
+    port "_private.Lean.Util.Path.0.Lean.initSearchPathInternal" = crate::util::path::init_search_path_internal {
+        fn lean_init_search_path(x0: void) -> eio ();
+        boxed lean_init_search_path___boxed;
+    }
+    port "Lean.findOLean" = crate::util::path::find_olean {
+        fn l_Lean_findOLean(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::init::system::file_path::FilePath;
+        boxed l_Lean_findOLean___boxed;
     }
 }
 
