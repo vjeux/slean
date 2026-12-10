@@ -1613,3 +1613,4 @@ Lean.Parser.Term.isIdentOrDotIdentOrProj = ::slean_parser::safe::term_preds::ent
 Lean.Parser.Term.getDoElems = ::slean_parser::safe::term_preds::entries::get_do_elems
 # pending (runtime, pp-gen batch 2): Lean.Parser.sepByElemParser.formatter = pp_hand::sep_by_elem_parser_formatter
 # pending (runtime, pp-gen batch 2): Lean.Parser.sepByElemParser.parenthesizer = pp_hand::sep_by_elem_parser_parenthesizer
+# pending (runtime, pp-gen batch 2): Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax = command_hand::end_local_scope_syntax_entry

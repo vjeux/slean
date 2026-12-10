@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d2114d5beedb945f
+//! ports.txt fingerprint: c2dfb3fc09f250d3
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5228,6 +5228,13 @@ lean_obj::export! {
     port "Lean.Parser.Term.binderType.parenthesizer" = crate::gen_pp::term_basic::term_binder_type_parenthesizer {
         fn l_Lean_Parser_Term_binderType_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderType_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_command_pending;
+    port "Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax" = crate::command_hand::end_local_scope_syntax_entry {
+        fn l_Lean_Parser_Command_InternalSyntax_endLocalScopeSyntax(x0: lean_obj::Nat) -> lean_types::init::prelude::TSyntax;
     }
 }
 

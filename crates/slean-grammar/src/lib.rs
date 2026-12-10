@@ -8,6 +8,7 @@
 
 pub mod attr;
 pub mod command;
+pub mod command_hand;
 pub mod do_;
 pub mod extra;
 pub mod gen_pp;
