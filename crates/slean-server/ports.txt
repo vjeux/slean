@@ -1012,3 +1012,5 @@ Lean.Widget.widgetInfosAt? = widget::user_widget::exports::widget_infos_at_q
 # pending (batch off until the landing gate): Lean.Server.Completion.dotIdCompletion = server::completion::completion_collectors::exports::dot_id_completion
 # pending (batch off until the landing gate): Lean.Server.Completion.optionCompletion = server::completion::completion_collectors::exports::option_completion
 # pending (batch off until the landing gate): Lean.Server.Completion.errorNameCompletion = server::completion::completion_collectors::exports::error_name_completion
+# pending (batch off until the landing gate): Lean.Server.Completion.idCompletion = server::completion::completion_collectors::exports::id_completion
+# pending (batch off until the landing gate): _private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate.go = server::completion::completion_collectors::exports::truncate_go

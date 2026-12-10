@@ -1389,8 +1389,60 @@ fn meta_env(m: &MetaM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     m.inner().env()
 }
 
+/// `idCompletion uri pos completionInfoPos ctx lctx stx id hoverInfo danglingDot` (`CancellableM`).
+#[allow(clippy::too_many_arguments)]
+pub fn id_completion(
+    uri: LString,
+    pos: Position,
+    completion_info_pos: lean_obj::Nat,
+    ctx: ContextInfo,
+    lctx: lean_types::lean::local_context::LocalContext,
+    stx: lean_types::init::prelude::Syntax,
+    id: Name,
+    hover_info: lean_types::lean::server::completion::completion_utils::HoverInfo,
+    dangling_dot: bool,
+    tk: &RequestCancellationToken,
+) -> Result<Except<RequestCancellation, LArray<ResolvableCompletionItem>>, IoError> {
+    let ctx2 = ctx.clone();
+    run_m(uri, pos, completion_info_pos, ctx, lctx, tk, move |m| {
+        id_completion_core(m, &ctx2, &stx, &id, &hover_info, dangling_dot)
+    })
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn id_completion(
+        uri: LString,
+        pos: Position,
+        completion_info_pos: lean_obj::Nat,
+        ctx: ContextInfo,
+        lctx: lean_types::lean::local_context::LocalContext,
+        stx: lean_types::init::prelude::Syntax,
+        id: Name,
+        hover_info: lean_types::lean::server::completion::completion_utils::HoverInfo,
+        dangling_dot: bool,
+        tk: &RequestCancellationToken,
+    ) -> Result<Except<RequestCancellation, LArray<ResolvableCompletionItem>>, IoError> {
+        super::id_completion(
+            uri,
+            pos,
+            completion_info_pos,
+            ctx,
+            lctx,
+            stx,
+            id,
+            hover_info,
+            dangling_dot,
+            tk,
+        )
+    }
+    /// `truncate.go newLen id`.
+    pub fn truncate_go(new_len: lean_obj::Nat, id: Name) -> lean_types::Prod<Name, lean_obj::Nat> {
+        let (n, len) = super::truncate_go(&id, new_len.to_u64().map_or(usize::MAX, |d| d as usize));
+        lean_types::Prod::new(n, lean_obj::Nat::from_u64(len as u64))
+    }
 
     pub fn error_name_completion(
         uri: LString,
