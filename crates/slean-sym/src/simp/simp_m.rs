@@ -445,3 +445,40 @@ pub fn cache_result_red_arg(
     let _ = st_ref_put_sm(st, s.into_obj());
     lean_obj::closure::est_out(Ok(r.into_obj()))
 }
+
+/// `instInhabitedConfig.default`: `maxSteps := 100_000`, `maxDischargeDepth := 2`.
+pub fn inst_inhabited_config_default() -> Config {
+    use lean_types::lean::meta::sym::simp::simp_m::ConfigApi;
+    Config::mk(lean_obj::Nat::small(100_000), lean_obj::Nat::small(2))
+}
+
+/// `instInhabitedConfig`.
+pub fn inst_inhabited_config() -> Config {
+    inst_inhabited_config_default()
+}
+
+/// `instInhabitedResult.default`: `.rfl (done := false) (contextDependent := false)`.
+pub fn inst_inhabited_result_default() -> SResult {
+    use lean_types::lean::meta::sym::simp::simp_m::ResultApi;
+    SResult::rfl(false, false)
+}
+
+/// `instInhabitedResult`.
+pub fn inst_inhabited_result() -> SResult {
+    inst_inhabited_result_default()
+}
+
+/// `instInhabitedMethods.default`: `pre` and `post` both `fun _ => return .rfl` (one closure).
+pub fn inst_inhabited_methods_default() -> Methods {
+    use lean_types::lean::meta::sym::simp::simp_m::MethodsApi;
+    let rfl = Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(1, |_d, _args| {
+        Ok(inst_inhabited_result_default().into_obj())
+    })
+    .into_obj();
+    Methods::mk(rfl.clone(), rfl)
+}
+
+/// `instInhabitedMethods`.
+pub fn inst_inhabited_methods() -> Methods {
+    inst_inhabited_methods_default()
+}

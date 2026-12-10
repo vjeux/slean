@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 18ebfc37fef95f5a
+//! ports.txt fingerprint: 1602055654a9a7c6
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5842,6 +5842,26 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_dsimp_dsimpm_pending;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedConfig_default = crate::d_simp::d_simp_m::inst_inhabited_config_default;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedConfig = crate::d_simp::d_simp_m::inst_inhabited_config;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedResult_default = crate::d_simp::d_simp_m::inst_inhabited_result_default;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedResult = crate::d_simp::d_simp_m::inst_inhabited_result;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default = crate::d_simp::d_simp_m::inst_inhabited_methods_default;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods = crate::d_simp::d_simp_m::inst_inhabited_methods;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_simpm_pending;
+    global l_Lean_Meta_Sym_Simp_instInhabitedConfig_default = crate::simp::simp_m::inst_inhabited_config_default;
+    global l_Lean_Meta_Sym_Simp_instInhabitedConfig = crate::simp::simp_m::inst_inhabited_config;
+    global l_Lean_Meta_Sym_Simp_instInhabitedResult_default = crate::simp::simp_m::inst_inhabited_result_default;
+    global l_Lean_Meta_Sym_Simp_instInhabitedResult = crate::simp::simp_m::inst_inhabited_result;
+    global l_Lean_Meta_Sym_Simp_instInhabitedMethods_default = crate::simp::simp_m::inst_inhabited_methods_default;
+    global l_Lean_Meta_Sym_Simp_instInhabitedMethods = crate::simp::simp_m::inst_inhabited_methods;
 }
 
 lean_obj::export! {
