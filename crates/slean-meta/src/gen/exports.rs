@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 97caa4c948a64718
+//! ports.txt fingerprint: b5ece392638e84f6
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6036,6 +6036,26 @@ lean_obj::export! {
     global l_Lean_Meta_DiscrTree_instToExprKey = crate::inst_globals::inst_to_expr_key;
     port "Lean.Meta.DiscrTree.instToExprKey._lam_0" = crate::inst_globals::lams::to_expr_key {
         fn l_Lean_Meta_DiscrTree_instToExprKey___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.DiscrTree.empty" = crate::discr_tree::basic::exports::empty {
+        fn l_Lean_Meta_DiscrTree_empty(x0: _ O) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>;
+    }
+    port "Lean.Meta.DiscrTree.insertKeyValue" = crate::discr_tree::basic::exports::insert_key_value {
+        fn l_Lean_Meta_DiscrTree_insertKeyValue(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x4: lean_obj::Obj) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>;
+        red_arg l_Lean_Meta_DiscrTree_insertKeyValue___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes" = crate::discr_tree::basic::exports::create_nodes {
+        fn l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_createNodes(x0: _ O, x1: &lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_obj::Obj, x3: &lean_obj::Nat) -> lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>;
+        boxed l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_createNodes___boxed;
+        red_arg l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_createNodes___redArg(x1 borrowed, x2, x3 borrowed) boxed l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_createNodes___redArg___boxed;
+    }
+    port "_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertAux" = crate::discr_tree::basic::exports::insert_aux {
+        fn l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_insertAux(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x3: lean_obj::Obj, x4: lean_obj::Nat, x5: lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>) -> lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>;
+        red_arg l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_insertAux___redArg(x1, x2, x3, x4, x5);
+    }
+    port "_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertVal" = crate::discr_tree::basic::exports::insert_val {
+        fn l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_insertVal(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_obj::LArray<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
+        red_arg l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_insertVal___redArg(x1, x2, x3);
     }
 }
 
