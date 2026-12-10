@@ -73,55 +73,11 @@ pub fn reduce_simp_match_discrs_only(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step
     Ok(done_e(e))
 }
 
-/// Whether a subterm of `e` is a `Grind.simpMatchDiscrsOnly` application (`e.find?`), shared
-/// subterms visited once.
-fn has_simp_match_discrs_only(e: &Expr) -> bool {
-    let mut visited = std::collections::HashSet::new();
-    let mut stack = vec![e.clone()];
-    while let Some(x) = stack.pop() {
-        if !visited.insert(x.obj().addr()) {
-            continue;
-        }
-        if is_simp_match_discrs_only(&x) {
-            return true;
-        }
-        match x.view() {
-            ExprView::App { r#fn, arg } => {
-                stack.push(r#fn.clone());
-                stack.push(arg.clone());
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                stack.push(binder_type.clone());
-                stack.push(body.clone());
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                stack.push(r#type.clone());
-                stack.push(value.clone());
-                stack.push(body.clone());
-            }
-            ExprView::Mdata { expr, .. } => stack.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
-            _ => {}
-        }
-    }
-    false
-}
-
 /// `eraseSimpMatchDiscrsOnly e`: the gadgets erased (by `Core.transform`), with the hint that the
 /// result is equal (the gadget is not reducible).
 pub fn erase_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<SResult> {
     use slean_meta::transform::{Step as TStep, core_transform};
-    if !has_simp_match_discrs_only(&e) {
+    if !crate::util::find_any(&e, is_simp_match_discrs_only) {
         return Ok(SResult::mk(e, LOption::none(), true));
     }
     let mut pre = |_: &mut lean_types::monad::CoreM<'_>, x: &Expr| -> Res<TStep> {

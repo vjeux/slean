@@ -183,3 +183,5 @@ Lean.Meta.Grind.isSimpMatchDiscrsOnly = match_discr_only::entry_is_simp_match_di
 Lean.Meta.Grind.reduceSimpMatchDiscrsOnly = match_discr_only::entry_reduce_simp_match_discrs_only
 Lean.Meta.Grind.eraseSimpMatchDiscrsOnly = match_discr_only::entry_erase_simp_match_discrs_only
 Lean.Meta.Grind.eraseIrrelevantMData = util::entry_erase_irrelevant_mdata
+Lean.Meta.Grind.reducePreMatchCond = util::entry_reduce_pre_match_cond
+Lean.Meta.Grind.replacePreMatchCond = util::entry_replace_pre_match_cond
