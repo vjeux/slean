@@ -822,7 +822,42 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
 }
 
 /// The compiled entries.
+
+/// `checkWithKernel e`: the kernel type checker on `e` with its metavariables instantiated, in the
+/// current environment and local context; a kernel error is thrown with its message.
+/// (`instantiateExprMVars` and `instantiateMVars` run the same `lean_instantiate_expr_mvars`;
+/// the latter only skips it for a term without metavariables, which it returns unchanged.)
+pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
+    let e = m.instantiate_mvars(e);
+    let lctx = m.lctx().clone();
+    let r = lc::environment::check(m.env(), lctx, e.clone());
+    match r.view() {
+        lean_types::init::prelude::ExceptView::Ok { .. } => Ok(()),
+        lean_types::init::prelude::ExceptView::Error { a0 } => {
+            let opts = {
+                use slean_core::rt::core_m::CoreOps as _;
+                m.inner().options().clone()
+            };
+            let msg = lc::message::exception_to_message_data(a0.clone(), opts);
+            crate::imports::throw_error_meta(
+                m,
+                m!(
+                    "kernel type checker failed at",
+                    slean_core::rt::message::indent_expr(&e),
+                    "\nwith error message\n",
+                    msg
+                ),
+            )
+        }
+        _ => unreachable!("Except: not an Except"),
+    }
+}
 pub mod exports {
+
+    /// `checkWithKernel e`.
+    pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
+        super::check_with_kernel(m, e)
+    }
 
     pub fn mk_has_type_lam_0(
         m: &mut MetaM<'_>,

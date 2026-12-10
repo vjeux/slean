@@ -991,3 +991,4 @@ Lean.Meta.withRestoreOrSaveFull = basic_state::exports::with_restore_or_save_ful
 # pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImp = meta_basic::exports::with_new_local_instances_imp
 # pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstanceImp = meta_basic::exports::with_new_local_instance_imp
 # pending (batch off until the landing gate): Lean.Meta.DiscrTree.keysAsPattern = discr_tree::basic::exports::keys_as_pattern
+# pending (batch off until the landing gate): Lean.Meta.checkWithKernel = check::exports::check_with_kernel
