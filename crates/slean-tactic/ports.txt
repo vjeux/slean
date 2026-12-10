@@ -867,3 +867,6 @@ Lean.Elab.Tactic.instMonadExceptExceptionTacticM = elab::tactic::basic::exports:
 # pending (batch off until the landing gate): Lean.Meta.SplitKind.considerMatch = meta::tactic::split_if::exports::split_kind_consider_match
 # pending (batch off until the landing gate): Lean.Meta.Split.mkDiscrGenErrorMsg = meta::tactic::split::exports::mk_discr_gen_error_msg
 # pending (batch off until the landing gate): Lean.Meta.Split.throwDiscrGenError = meta::tactic::split::exports::throw_discr_gen_error
+# pending (batch off until the landing gate): Lean.Elab.Tactic.SolveByElim.parseArgs = elab::tactic::solve_by_elim::exports::parse_args
+# pending (batch off until the landing gate): Lean.Elab.Tactic.SolveByElim.parseUsing = elab::tactic::solve_by_elim::exports::parse_using
+# pending (batch off until the landing gate): Lean.Elab.Tactic.SolveByElim.processSyntax = elab::tactic::solve_by_elim::exports::process_syntax

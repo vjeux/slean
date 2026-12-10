@@ -286,6 +286,76 @@ fn suggestion_terms(t: &mut TacticM<'_>) -> TacticResult<Vec<Syntax>> {
 pub mod exports {
     use super::*;
 
+    fn raw_list(l: &List<lean_types::init::prelude::TSyntax>) -> Vec<Syntax> {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        l.iter().map(|t| t.raw().clone()).collect()
+    }
+
+    fn tsyntax_list(v: Vec<Syntax>) -> List<lean_types::init::prelude::TSyntax> {
+        use lean_types::init::prelude::{TSyntax, TSyntaxApi as _};
+        List::from_vec(v.into_iter().map(TSyntax::mk).collect())
+    }
+
+    /// `parseArgs s`: whether `*` appears, the terms `t`, and the terms `-t`.
+    pub fn parse_args(
+        s: lean_types::Option<lean_types::init::prelude::TSyntax>,
+    ) -> lean_types::Prod<
+        lean_types::Boxed<bool>,
+        lean_types::Prod<
+            List<lean_types::init::prelude::TSyntax>,
+            List<lean_types::init::prelude::TSyntax>,
+        >,
+    > {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        let s = s.get().map(|t| t.raw().clone());
+        let (star, add, remove) = super::parse_args(s.as_ref());
+        lean_types::Prod::new(
+            lean_types::Boxed::new(star),
+            lean_types::Prod::new(tsyntax_list(add), tsyntax_list(remove)),
+        )
+    }
+
+    /// `parseUsing s`: the identifiers of `using ids,*`.
+    pub fn parse_using(
+        s: lean_types::Option<lean_types::init::prelude::TSyntax>,
+    ) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> {
+        use lean_types::init::prelude::{TSyntax, TSyntaxApi as _};
+        let s = s.get().map(|t| t.raw().clone());
+        lean_obj::LArray::from_vec(
+            super::parse_using(s.as_ref())
+                .into_iter()
+                .map(TSyntax::mk)
+                .collect(),
+        )
+    }
+
+    /// `processSyntax cfg only star add remove use goals`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn process_syntax(
+        m: &mut MetaM<'_>,
+        cfg: SolveByElimConfig,
+        only: bool,
+        star: bool,
+        add: List<lean_types::init::prelude::TSyntax>,
+        remove: List<lean_types::init::prelude::TSyntax>,
+        use_: lean_obj::LArray<lean_types::init::prelude::TSyntax>,
+        goals: List<MVarId>,
+    ) -> MetaResult<List<MVarId>> {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        crate::init_ports();
+        let use_ = use_.iter().map(|t| t.raw().clone()).collect();
+        super::process_syntax(
+            m,
+            cfg,
+            only,
+            star,
+            raw_list(&add),
+            raw_list(&remove),
+            use_,
+            goals,
+        )
+    }
+
     pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply_assumption(t, &stx)
