@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e071269428578fba
+//! ports.txt fingerprint: d15eb2d8ff930658
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5222,6 +5222,35 @@ lean_obj::export! {
     port "Lean.Parser.Term.binderType.parenthesizer" = crate::gen_pp::term_basic::term_binder_type_parenthesizer {
         fn l_Lean_Parser_Term_binderType_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderType_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_extra_pending;
+    port "Lean.Parser.sepByIndent" = crate::extra::sep_by_indent {
+        fn l_Lean_Parser_sepByIndent(x0: lean_types::lean::parser::types::Parser, x1: lean_obj::LString, x2: lean_types::lean::parser::types::Parser, x3: bool) -> lean_types::lean::parser::types::Parser;
+        boxed l_Lean_Parser_sepByIndent___boxed;
+    }
+    port "Lean.Parser.sepBy1Indent" = crate::extra::sep_by1_indent {
+        fn l_Lean_Parser_sepBy1Indent(x0: lean_types::lean::parser::types::Parser, x1: lean_obj::LString, x2: lean_types::lean::parser::types::Parser, x3: bool) -> lean_types::lean::parser::types::Parser;
+        boxed l_Lean_Parser_sepBy1Indent___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_term_pending;
+    port "Lean.Parser.Term.dropParens" = crate::command_hand::drop_parens {
+        fn l_Lean_Parser_Term_dropParens(x0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Parser.Command.docCommentOpen" = crate::command_hand::doc_comment_open {
+        fn l_Lean_Parser_Command_docCommentOpen(x0: lean_obj::LString) -> lean_types::lean::parser::types::Parser;
+    }
+    port "Lean.Parser.Command.docCommentOpen._lam_0" = crate::command_hand::doc_comment_open_entries::ws {
+        fn l_Lean_Parser_Command_docCommentOpen___lam__0(x0: u32) -> u8;
+        boxed l_Lean_Parser_Command_docCommentOpen___lam__0___boxed;
+    }
+    port "Lean.Parser.Command.docCommentOpen._lam_1" = crate::command_hand::doc_comment_open_entries::run {
+        fn l_Lean_Parser_Command_docCommentOpen___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

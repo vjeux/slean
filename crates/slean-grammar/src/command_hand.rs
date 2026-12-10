@@ -111,3 +111,101 @@ pub fn do_skip_descr() -> lean_types::init::prelude::ParserDescr {
         ParserDescr::symbol(LString::new("skip")),
     )
 }
+
+/// `Lean.Parser.Term.dropParens` (src/Lean/Parser/Term.lean): `(($stx))` is `stx`, repeatedly (the
+/// quotation pattern: a `Term.paren` node of three arguments).
+pub fn drop_parens(stx: Syntax) -> Syntax {
+    use lean_types::init::prelude::SyntaxView;
+    let paren = dotted("Lean.Parser.Term.paren");
+    let mut s = stx;
+    loop {
+        let inner = match s.view() {
+            SyntaxView::Node { args, .. }
+                if args.len() == 3 && lean_calls::init::prelude::is_of_kind(s.clone(), &paren) =>
+            {
+                args.get(1).expect("three arguments").clone()
+            }
+            _ => return s,
+        };
+        s = inner;
+    }
+}
+
+lean_obj::import! {
+    pap fn doc_comment_open_ws() -> lean_obj::closure::Closure =
+        "l_Lean_Parser_Command_docCommentOpen___lam__0___boxed" / 1;
+    pap fn doc_comment_open_fn(sym: LString, ws: lean_obj::closure::Closure) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_Command_docCommentOpen___lam__1" / 4;
+}
+
+/// `Lean.Parser.Command.docCommentOpen sym` (src/Lean/Parser/Term.lean): the token `sym`, its
+/// trailing whitespace cut back to the delimiter when a comment follows it on the same line.
+pub fn doc_comment_open(sym: LString) -> lean_types::lean::parser::types::Parser {
+    use lean_obj::Value as _;
+    use lean_types::lean::parser::types::{Parser, ParserApi};
+    let f = doc_comment_open_fn(sym.clone(), doc_comment_open_ws());
+    Parser::mk(slean_parser::safe::basic::symbol_info(&sym), f.into_obj())
+}
+
+/// `docCommentOpen`'s lambdas: its `fn` and the whitespace test.
+pub mod doc_comment_open_entries {
+    use super::*;
+    use lean_obj::{Obj, Value};
+    use lean_types::init::prelude::{SourceInfoView, SyntaxView};
+    use lean_types::lean::parser::types::{ParserContext, ParserState};
+    use slean_parser::safe::basic::{CharPred, is_whitespace, symbol_fn, take_while_fn};
+    use slean_parser::safe::types::{
+        has_error, input_substring, mk_empty_substring_at, pop_syntax, pos_usize, push_syntax,
+        set_pos, stack_back, state_pos,
+    };
+
+    /// `(·.isWhitespace)`.
+    pub fn ws(ch: u32) -> u8 {
+        is_whitespace(ch) as u8
+    }
+
+    /// `fn c s`.
+    pub fn run(sym: Obj, _ws: Obj, c: Obj, s: Obj) -> Obj {
+        let sym = LString::from_obj(sym);
+        let c = ParserContext::from_obj(c);
+        let s = ParserState::from_obj(s);
+        let start = state_pos(&s);
+        let s = symbol_fn(&sym, &c, s);
+        if has_error(&s) {
+            return s.into_obj();
+        }
+        let back = stack_back(s.stx_stack());
+        let all_ws = match back.view() {
+            SyntaxView::Atom { info, .. } => match info.view() {
+                SourceInfoView::Original { trailing, .. } => {
+                    let (b, e) = (
+                        pos_usize(trailing.start_pos()),
+                        pos_usize(trailing.stop_pos()),
+                    );
+                    trailing
+                        .str()
+                        .as_str()
+                        .get(b..e)
+                        .unwrap_or("")
+                        .chars()
+                        .all(|ch| is_whitespace(ch as u32))
+                }
+                _ => return s.into_obj(),
+            },
+            _ => return s.into_obj(),
+        };
+        if all_ws {
+            return s.into_obj();
+        }
+        let stop = start + sym.as_str().len();
+        let s = take_while_fn(CharPred::Rust(is_whitespace), &c, set_pos(s, stop));
+        let ic = c.to_parser_context_core().to_input_context();
+        let info = SourceInfo::original(
+            mk_empty_substring_at(ic, start),
+            slean_parser::safe::types::pos(start),
+            input_substring(ic, stop, state_pos(&s)),
+            slean_parser::safe::types::pos(stop),
+        );
+        push_syntax(pop_syntax(s), Syntax::atom(info, sym)).into_obj()
+    }
+}
