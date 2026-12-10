@@ -346,7 +346,7 @@ pub fn dsimp_hyp(
 
 /// `PreProcessM.mapIdxHyps f` (inlined into its callers in compiled code): each hypothesis
 /// rewritten; a `False` one closes the target.
-fn map_hyps(
+pub(crate) fn map_hyps(
     m: &mut PreProcessM<'_>,
     mut f: impl FnMut(&mut PreProcessM<'_>, &Hyp) -> Res<Hyp>,
 ) -> Res<bool> {

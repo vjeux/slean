@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 08978518590f429e
+//! ports.txt fingerprint: ad52ce26cd1e31e1
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5780,6 +5780,14 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_1" = crate::bv_decide::normalize::int_to_bit_vec::entry_int_to_bit_vec_run {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_normalize_reduction_pending;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.reductionPass._lam_1" = crate::bv_decide::normalize::reduction::entry_reduction_run {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_reductionPass___lam__1(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_reductionPass___lam__1___boxed;
     }
 }
 

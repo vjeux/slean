@@ -743,3 +743,4 @@ Lean.Elab.WF.GuessLex.RecCallCache.mk = elab::pre_definition::wf::guess_lex::ent
 # pending: Lean.Meta.Sym.Simp.getMethods._redArg = simp::simp_m::get_methods_red_arg
 # pending: Lean.Meta.Sym.Simp.cacheResult._redArg = simp::simp_m::cache_result_red_arg
 # pending: Lean.Meta.Sym.isDebugEnabled._redArg = sym_m::is_debug_enabled_red_arg
+# pending: Lean.Meta.Tactic.BVDecide.Normalize.reductionPass._lam_1 = bv_decide::normalize::reduction::entry_reduction_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
