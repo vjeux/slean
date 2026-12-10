@@ -7,6 +7,7 @@ pub mod level;
 pub mod level_mvar_to_param;
 pub mod local_context;
 pub mod message;
+pub mod message_format;
 pub mod metavar_context;
 pub mod mk_binding;
 pub mod sub_expr;

@@ -278,3 +278,11 @@ pub fn search_module_name_of_file_name(
     }
     Ok(LOption::none())
 }
+/// `FilePath.addExtension p ext` on a `FilePath`.
+pub fn file_path_add_extension(p: &FilePath, ext: &str) -> FilePath {
+    fp(&add_extension(p.to_string().as_str(), ext))
+}
+/// `FilePath.withExtension p ext` on a `FilePath`.
+pub fn file_path_with_extension(p: &FilePath, ext: &str) -> FilePath {
+    fp(&with_extension(p.to_string().as_str(), ext))
+}

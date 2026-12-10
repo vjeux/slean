@@ -7,6 +7,7 @@ pub mod instantiate_level_params;
 pub mod monad_backtrack;
 pub mod occurs_check;
 pub mod path;
+pub mod pp_ext;
 pub mod profile;
 pub mod rec_depth;
 pub mod recognizers;

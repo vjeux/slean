@@ -22,7 +22,7 @@ fn map(o: &Options) -> &Map {
     Map::cast_ref(o.map())
 }
 
-fn name(s: &str) -> Name {
+pub(crate) fn name(s: &str) -> Name {
     s.split('.')
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
@@ -143,7 +143,7 @@ pub fn full_descr(d: OptionDecl) -> LString {
 }
 
 /// A natural-number option, else `def` (`Options.get` at `Nat`'s `KVMap.Value`).
-fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
+pub(crate) fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
     match map(o).get(quick_cmp, k).map(|v| v.view()) {
         Some(DataValueView::OfNat { v }) => v.clone(),
         _ => lean_obj::Nat::from_u64(def),

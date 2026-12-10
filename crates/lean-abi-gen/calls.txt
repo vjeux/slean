@@ -557,3 +557,4 @@ Lean.ExtraModUses
 Lean.Meta.Coe
 Lean.Meta.Structure
 Lean.Meta.Tactic.Simp.Diagnostics
+Lean.Util.PPExt
