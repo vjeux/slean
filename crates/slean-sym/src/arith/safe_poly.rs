@@ -432,3 +432,16 @@ pub fn entry_to_poly_q(m: &mut PolyM<'_>, e: RingExpr) -> Res<LOption<Poly>> {
     let (cfg, s) = split(m);
     Ok(LOption::from_option(to_poly_q(s, &cfg, &e)?))
 }
+
+/// `PolyM.run x cfg`: the `PolyM` action `x` (a compiled closure) run with the configuration
+/// `cfg`, `none` when it fails.
+pub fn entry_poly_m_run(
+    s: &mut SymM<'_>,
+    x: lean_obj::Obj,
+    cfg: PolyConfig,
+) -> Res<LOption<lean_obj::Obj>> {
+    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
+        .call(s, vec![cfg.into_obj()])
+        .map(LOption::from_obj)
+        .map_err(Exception::from_obj)
+}

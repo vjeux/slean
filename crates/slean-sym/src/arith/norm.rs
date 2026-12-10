@@ -2667,3 +2667,116 @@ pub fn entry_normalize_rel_core(
         lhs_only,
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// The visitor's monomorphic helpers (private in Norm.lean). The visitor itself (`visit`,
+// `certify`, `normalize?`, generic over the caller's monad) is still compiled, specialized at its
+// one caller (`Sym.Simp.simpArith`).
+
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
+
+/// `chainResults e e₁ r₁ r₂` (private): `r₁ : e = e₁` chained with `r₂`, a result for `e₁`; the
+/// chain is `done` when `r₂` is.
+pub fn chain_results(
+    s: &mut SymM<'_>,
+    e: &Expr,
+    e1: Expr,
+    r1: &SResult,
+    r2: &SResult,
+) -> Res<SResult> {
+    match r1.view() {
+        ResultView::Rfl {
+            context_dependent: cd1,
+            ..
+        } => Ok(match r2.view() {
+            ResultView::Rfl {
+                done,
+                context_dependent: cd2,
+            } => SResult::rfl(done, cd1 || cd2),
+            ResultView::Step {
+                e_prime,
+                proof,
+                done,
+                context_dependent: cd2,
+            } => SResult::step(e_prime.clone(), proof.clone(), done, cd1 || cd2),
+            ResultView::_Phantom(..) => unreachable!(),
+        }),
+        ResultView::Step {
+            proof: h1,
+            context_dependent: cd1,
+            ..
+        } => crate::simp::result::mk_eq_trans_result(s, e, e1, h1.clone(), r2, cd1),
+        ResultView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `isMonomial p` (private): `k` or `k * m`, a polynomial with at most one monomial and no
+/// constant.
+pub fn is_monomial(p: &Poly) -> bool {
+    match p.view() {
+        PolyView::Num { .. } => true,
+        PolyView::Add { p: rest, .. } => {
+            matches!(rest.view(), PolyView::Num { k } if *k == Int::from_i64(0))
+        }
+        PolyView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `allInvVars invVars m` (private): every variable of `m` is an inverse variable.
+pub fn all_inv_vars(inv_vars: &PersistentHashMap<Nat, Nat>, m: &Mon) -> bool {
+    use lean_types::init::grind::ring::comm_solver::{MonView, PowerApi};
+    let mut m = m.clone();
+    loop {
+        let next = match m.view() {
+            MonView::Unit => return true,
+            MonView::Mult { p, m: rest } => {
+                if !inv_vars.contains(p.x()) {
+                    return false;
+                }
+                rest.clone()
+            }
+            MonView::_Phantom(..) => unreachable!(),
+        };
+        m = next;
+    }
+}
+
+crate::name! {
+    BIT_VEC_OF_NAT = "BitVec.ofNat",
+    OF_NAT_OF_NAT_N = "OfNat.ofNat",
+}
+
+/// `isInterpreted e` (private): `visit` interprets the head of `e` (an arithmetic operator, a
+/// cast of a numeral, or a numeral).
+pub fn is_interpreted(e: &Expr) -> bool {
+    get_arith_type_q(e).is_some()
+        || lean_calls::lean::expr::is_app_of_arity(e, OF_NAT_OF_NAT_N.get(), Nat::small(3))
+        || lean_calls::lean::expr::is_app_of_arity(e, BIT_VEC_OF_NAT.get(), Nat::small(2))
+}
+
+/// `chainResults e e₁ r₁ r₂` (private).
+pub fn entry_chain_results(
+    s: &mut SymM<'_>,
+    e: Expr,
+    e1: Expr,
+    r1: SResult,
+    r2: SResult,
+) -> Res<SResult> {
+    chain_results(s, &e, e1, &r1, &r2)
+}
+
+/// `isMonomial p` (private).
+pub fn entry_is_monomial(p: &Poly) -> bool {
+    is_monomial(p)
+}
+
+/// `allInvVars invVars m` (private).
+pub fn entry_all_inv_vars(inv_vars: &lean_obj::Obj, m: &Mon) -> bool {
+    all_inv_vars(PersistentHashMap::<Nat, Nat>::cast_ref(inv_vars), m)
+}
+
+/// `isInterpreted e` (private).
+pub fn entry_is_interpreted(e: Expr) -> bool {
+    is_interpreted(&e)
+}
