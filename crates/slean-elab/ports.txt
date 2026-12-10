@@ -791,3 +791,17 @@ Lean.Elab.ConfigEval.EvalTerm.checkExpectedNumberOfArguments = config_eval::deri
 Lean.Elab.ConfigEval.EvalExpr.withSimpleEvalExpr = config_eval::derive_eval_expr::entries::with_simple_eval_expr
 Lean.Elab.ConfigEval.evalBoolItem = config_eval::derive_eval_config_item::entries::eval_bool_item
 Lean.Elab.ConfigEval.addConstInfo' = config_eval::derive_eval_config_item::entries::add_const_info_prime
+
+# Linters (Extra, List, Builtin, EnvLinter, PersistentLintLog), Tactic/Term.Doc, ParserCompiler.getDeclFor?, the rest of PrettyPrinter and ConfigEval helpers (batch switched on after its landing gate):
+Lean.Elab.ConfigEval.makeStringMatcher = config_eval::util::entries::make_string_matcher
+_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.getIndType = config_eval::derive_helpers::entries::get_ind_type
+_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.useCtor = config_eval::derive_helpers::entries::use_ctor
+_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.extraDeps = config_eval::derive_helpers::entries::extra_deps
+_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.getIndType = config_eval::derive_helpers::entries::get_ind_type
+_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.useCtor = config_eval::derive_helpers::entries::use_ctor
+_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.extraDeps = config_eval::derive_helpers::entries::extra_deps
+_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.getBracketedBinderArgs = config_eval::builtins::binder_entries::get_bracketed_binder_args
+Lean.Elab.ConfigEval.elabDeclareCoreConfigElab = config_eval::builtins::declare_entries::elab_declare_core_config_elab
+Lean.Elab.ConfigEval.elabDeclareTermConfigElab = config_eval::builtins::declare_entries::elab_declare_term_config_elab
+Lean.Elab.ConfigEval.elabDeclareTacticConfig = config_eval::builtins::declare_entries::elab_declare_tactic_config
+Lean.Elab.ConfigEval.elabDeclareCommandConfig = config_eval::builtins::declare_entries::elab_declare_command_config

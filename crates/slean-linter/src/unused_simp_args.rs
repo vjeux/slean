@@ -150,7 +150,8 @@ pub mod entries {
     use super::*;
 
     /// `unusedSimpArgs._lam_0` (`run`).
-    pub fn lam_0(m: &mut CommandM<'_>, cmd_stx: Obj) -> Result<Obj, Exception> {
+    pub fn lam_0(m: &mut CommandM<'_>, cmd_stx: &Obj) -> Result<Obj, Exception> {
+        let cmd_stx = cmd_stx.clone();
         run(m, &Syntax::from_obj(cmd_stx))?;
         Ok(Obj::boxed(0))
     }

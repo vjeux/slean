@@ -405,11 +405,20 @@ pub mod entries {
         super::is_decidable_variant(&ty)
     }
     /// `unusedInstancesMsg` (private).
-    pub fn unused_instances_msg(decl_name: Name, params: LArray<Obj>) -> MessageData {
-        super::unused_instances_msg(decl_name, &params.iter().cloned().collect::<Vec<_>>())
+    pub fn unused_instances_msg(
+        decl_name: Name,
+        params: LArray<lean_types::lean::linter::extra::unused_decidable_in_type::Parameter>,
+    ) -> MessageData {
+        super::unused_instances_msg(
+            decl_name,
+            &params
+                .iter()
+                .map(|p| p.clone().into_obj())
+                .collect::<Vec<_>>(),
+        )
     }
     /// `unusedDecidableInTypeLinter._lam_0` (the linter body under `withSetOptionIn`).
-    pub fn lam_0(m: &mut CommandM<'_>, _x: Obj) -> R<Obj> {
+    pub fn lam_0(m: &mut CommandM<'_>, _x: &Obj) -> R<Obj> {
         super::run(m).map(|()| Obj::boxed(0))
     }
 }

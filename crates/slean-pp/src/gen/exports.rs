@@ -51,6 +51,32 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_parsercompiler_attribute = "Lean.ParserCompiler.Attribute";
+    initializers runtime_initialize_Lean_ParserCompiler_Attribute, meta_initialize_Lean_ParserCompiler_Attribute, initialize_Lean_ParserCompiler_Attribute;
+    imports [
+        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
+        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_ExtraModUses] meta [];
+    forward [
+        l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor(O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor def (Erased, Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___boxed(O, O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor (boxed)
+        l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg(O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor._redArg def (Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed(O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor._redArg (boxed)
+        l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor(O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.setDeclFor def (Object, Object, TObject, TObject) : Object
+        l_Lean_ParserCompiler_registerCombinatorAttribute(O, O, O) -> O; // Lean.ParserCompiler.registerCombinatorAttribute def (TObject, Object, TObject, Void) : Object
+        l_Lean_ParserCompiler_registerCombinatorAttribute___boxed(O, O, O, O) -> O; // Lean.ParserCompiler.registerCombinatorAttribute (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_ParserCompiler_instInhabitedCombinatorAttribute, l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default, l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1];
+    scalar_globals [];
+    port "Lean.ParserCompiler.CombinatorAttribute.getDeclFor?" = crate::parser_compiler::attribute_entries::get_decl_for_q {
+        fn l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f(x0: &lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_prettyprinter = "Lean.PrettyPrinter";
     initializers runtime_initialize_Lean_PrettyPrinter, meta_initialize_Lean_PrettyPrinter, initialize_Lean_PrettyPrinter;
     imports [
@@ -63,15 +89,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PrettyPrinter_Delaborator_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator, runtime_initialize_Lean_Parser_Module, runtime_initialize_Lean_ParserCompiler, runtime_initialize_Lean_Util_NumObjs, runtime_initialize_Lean_Util_ShareCommon] meta [];
     forward [
-        l_Lean_MessageData_ofConst(O) -> O; // Lean.MessageData.ofConst def (Object) : Object
-        l_Lean_MessageData_ofFormatWithInfosM(O) -> O; // Lean.MessageData.ofFormatWithInfosM def (Object) : Object
-        l_Lean_MessageData_signature(O) -> O; // Lean.MessageData.signature def (TObject) : Object
         l_Lean_PrettyPrinter_ppExprLegacy(O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExprLegacy def (Object, Object, Object, Object, Object, Void) : Object
         l_Lean_PrettyPrinter_ppExprLegacy___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExprLegacy (boxed)
-        l_Lean_PrettyPrinter_ppLevel(O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppLevel def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_ppLevel___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppLevel (boxed)
-        l_Lean_PrettyPrinter_ppModule(O, O, O) -> O; // Lean.PrettyPrinter.ppModule def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_ppModule___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.ppModule (boxed)
         l_Lean_PrettyPrinter_registerParserCompilers() -> O; // Lean.PrettyPrinter.registerParserCompilers def (Void) : Object
         l_Lean_PrettyPrinter_registerParserCompilers___boxed(O) -> O; // Lean.PrettyPrinter.registerParserCompilers (boxed)
     ];
@@ -116,6 +135,28 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.ppSignature" = crate::pretty_printer::entries3::pp_signature {
         fn l_Lean_PrettyPrinter_ppSignature(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::util::pp_ext::FormatWithInfos via lean_types::monad::MetaM<'_>;
         boxed l_Lean_PrettyPrinter_ppSignature___boxed;
+    }
+    port "Lean.PrettyPrinter.ppLevel" = crate::pretty_printer::entries4::pp_level {
+        fn l_Lean_PrettyPrinter_ppLevel(x0: lean_types::lean::level::Level, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_ppLevel___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.maybePrependExprSizes" = crate::pretty_printer::entries5::maybe_prepend_expr_sizes {
+        fn l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_maybePrependExprSizes(x0: lean_types::lean::expr::Expr, x1: lean_types::init::data::format::basic::Format, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_maybePrependExprSizes___boxed;
+        red_arg l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_maybePrependExprSizes___redArg(x0, x1, x4 borrowed, void) boxed l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_maybePrependExprSizes___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.ppModule" = crate::pretty_printer::entries5::pp_module {
+        fn l_Lean_PrettyPrinter_ppModule(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PrettyPrinter_ppModule___boxed;
+    }
+    port "Lean.MessageData.ofFormatWithInfosM" = crate::pretty_printer::entries5::of_format_with_infos_m {
+        fn l_Lean_MessageData_ofFormatWithInfosM(x0: lean_obj::Obj) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MessageData.ofConst" = crate::pretty_printer::entries5::of_const {
+        fn l_Lean_MessageData_ofConst(x0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MessageData.signature" = crate::pretty_printer::entries5::signature {
+        fn l_Lean_MessageData_signature(x0: lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData;
     }
 }
 
@@ -2004,5 +2045,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_parsercompiler, lean_prettyprinter, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
+    entry_points [lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
 }

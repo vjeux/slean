@@ -167,15 +167,15 @@ pub mod entries {
     use lean_obj::LArray;
 
     /// `ensureEvalExpr.getIndType` / `ensureEvalTerm.getIndType` (private).
-    pub fn get_ind_type(m: &mut TermM<'_>, type_ref: Syntax, ty: Expr) -> R<InductiveVal> {
-        super::get_ind_type(m, &type_ref, &ty)
+    pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: Expr) -> R<InductiveVal> {
+        super::get_ind_type(m, type_ref, &ty)
     }
     /// `ensureEvalExpr.useCtor` / `ensureEvalTerm.useCtor` (private).
     pub fn use_ctor(ival: &InductiveVal, ctor: &Name) -> bool {
         super::use_ctor(ival, ctor)
     }
     /// `ensureEvalExpr.extraDeps` / `ensureEvalTerm.extraDeps` (private).
-    pub fn extra_deps(m: &mut TermM<'_>, type_ref: Syntax, ty: Expr) -> R<LArray<Expr>> {
-        super::extra_deps(m, &type_ref, &ty).map(LArray::from_vec)
+    pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: Expr) -> R<LArray<Expr>> {
+        super::extra_deps(m, type_ref, &ty).map(LArray::from_vec)
     }
 }

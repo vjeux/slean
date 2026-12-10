@@ -275,7 +275,7 @@ pub mod entries {
     }
     /// `addBuiltinMultigoalKinds` (IO).
     pub fn add_builtin_multigoal_kinds(
-        ks: LArray<Name>,
+        ks: &LArray<Name>,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
         super::add_builtin_multigoal_kinds(&ks.iter().cloned().collect::<Vec<_>>());
         Ok(())
