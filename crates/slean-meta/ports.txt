@@ -952,3 +952,4 @@ Lean.MessageData.ofLazyM._lam_1 = basic_misc::exports::of_lazy_m_lam_1
 Lean.MessageData.ofLazyM._lam_2 = basic_misc::exports::of_lazy_m_lam_2
 Lean.PPContext.runCoreM = basic_misc::exports::pp_context_run_core_m
 Lean.PPContext.runMetaM = basic_misc::exports::pp_context_run_meta_m
+# pending (batch off until the landing gate): Lean.Meta.instantiateMVarsProfiling = basic_misc::exports::instantiate_mvars_profiling

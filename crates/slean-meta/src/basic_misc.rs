@@ -421,6 +421,37 @@ pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResu
     Ok(false)
 }
 
+slean_core::static_name! {
+    C_INSTANTIATE_MVARS = "Meta.instantiateMVars";
+}
+
+/// `instantiateMVarsProfiling e`: `instantiateMVars e` in a `Meta.instantiateMVars` trace node
+/// (its message the expression), timed as `instantiate metavars` (options read unrestricted).
+pub fn instantiate_mvars_profiling(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    let opts = slean_core::rt::core_m::CoreOps::options(m.inner()).clone();
+    let r = crate::imports::profileit_meta(
+        m,
+        "instantiate metavars",
+        &opts,
+        Name::anonymous(),
+        move |m| {
+            let e2 = e.clone();
+            let e3 = e.clone();
+            let r = slean_core::rt::trace::with_trace_node(
+                m,
+                C_INSTANTIATE_MVARS.get(),
+                slean_core::rt::trace::default_trace_result,
+                move |_, _| Ok(slean_core::m!(e2.clone())),
+                move |m| Ok(m.instantiate_mvars(e3)),
+                true,
+                "",
+            )?;
+            Ok(Some(r))
+        },
+    )?;
+    Ok(r.expect("profileitM: the action's result"))
+}
+
 lean_obj::import! {
     /// `Lean.Core.CoreM.toIO x ctx s` (Lean.CoreM's, compiled): `x` run with the context's
     /// heartbeats started now and its option-derived fields made consistent; the result and the
@@ -635,6 +666,10 @@ pub fn of_lazy_m_lam_2(_unit: lean_obj::Obj) -> lean_obj::Obj {
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn instantiate_mvars_profiling(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::instantiate_mvars_profiling(m, e)
+    }
 
     pub fn pp_context_run_core_m(
         pp: lean_types::lean::data::pp_context::PPContext,
