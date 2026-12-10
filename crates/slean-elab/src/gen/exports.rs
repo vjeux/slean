@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: de7cb271a3e2ace7
+//! ports.txt fingerprint: aed006172b0fb7ae
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -2309,8 +2309,6 @@ lean_obj::export! {
         l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim___boxed(O, O, O, O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim (boxed)
         l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim___redArg(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim___redArg___boxed(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim._redArg (boxed)
-        l_Lean_Elab_ConfigEval_defEvalConfigItem(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.defEvalConfigItem def (TObject, TObject, TObject, TObject, TObject, TObject, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ConfigEval_defEvalConfigItem___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.defEvalConfigItem (boxed)
         l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind_beq(u8, u8) -> u8; // Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind.beq def (UInt8, UInt8) : UInt8
         l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind_beq___boxed(O, O) -> O; // Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind.beq (boxed)
     ];
@@ -2324,6 +2322,32 @@ lean_obj::export! {
     port "Lean.Elab.ConfigEval.addConstInfo'" = crate::config_eval::derive_eval_config_item::entries::add_const_info_prime {
         fn l_Lean_Elab_ConfigEval_addConstInfo_x27(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_ConfigEval_addConstInfo_x27___boxed;
+    }
+    port "Lean.Elab.ConfigEval.defEvalConfigItem" = crate::config_eval::derive_eval_config_item::def_eval_config_item {
+        fn l_Lean_Elab_ConfigEval_defEvalConfigItem(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::Option<lean_types::init::prelude::TSyntax>, x2: lean_types::init::prelude::TSyntax, x3: lean_types::init::prelude::Syntax, x4: lean_types::init::prelude::TSyntax, x5: lean_types::init::prelude::TSyntax, x6: lean_obj::Obj, x7: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemView, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_ConfigEval_defEvalConfigItem___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.find?" = crate::config_eval::derive_eval_config_item::entries2::handler_trie_find_q {
+        fn l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_HandlerTrie_find_x3f(x0: lean_types::lean::elab::config_eval::derive_eval_config_item::HandlerTrie, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler>>;
+        boxed l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_HandlerTrie_find_x3f___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.insert" = crate::config_eval::derive_eval_config_item::entries2::handler_trie_insert {
+        fn l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_HandlerTrie_insert(x0: lean_types::lean::elab::config_eval::derive_eval_config_item::HandlerTrie, x1: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler, x2: lean_types::init::prelude::Name) -> lean_types::lean::elab::config_eval::derive_eval_config_item::HandlerTrie;
+    }
+    port "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.insertStruct" = crate::config_eval::derive_eval_config_item::entries2::handler_trie_insert_struct {
+        fn l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_HandlerTrie_insertStruct(x0: lean_types::lean::elab::config_eval::derive_eval_config_item::HandlerTrie, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::lean::elab::config_eval::derive_eval_config_item::HandlerTrie;
+    }
+    port "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.checkStruct" = crate::config_eval::derive_eval_config_item::entries2::check_struct {
+        fn l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_defEvalConfigItem_checkStruct(x0: &lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_defEvalConfigItem_checkStruct___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.assemble" = crate::config_eval::derive_eval_config_item::entries2::assemble {
+        fn l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_defEvalConfigItem_assemble(x0: lean_types::init::prelude::TSyntax, x1: lean_types::lean::elab::config_eval::derive_eval_config_item::HandlerTrie, x2: lean_types::init::prelude::TSyntax, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_defEvalConfigItem_assemble___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.mkCmd" = crate::config_eval::derive_eval_config_item::entries2::mk_cmd {
+        fn l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_defEvalConfigItem_mkCmd(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::Option<lean_types::init::prelude::TSyntax>, x2: lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::TSyntax, x4: lean_types::init::prelude::TSyntax, x5: lean_obj::Obj, x6: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemView, x7: lean_types::init::prelude::Name, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_defEvalConfigItem_mkCmd___boxed;
     }
 }
 
@@ -2383,8 +2407,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_ConfigEval_Util, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_DeclNameGen, runtime_initialize_Lean_Elab_ErrorUtils] meta [];
     forward [
-        l_Lean_Elab_ConfigEval_ensureEvalTerm(O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.ensureEvalTerm def (TObject, TObject, TObject, TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ConfigEval_ensureEvalTerm___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.ensureEvalTerm (boxed)
     ];
     aliases [];
     globals [];
@@ -2417,6 +2439,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.extraDeps" = crate::config_eval::derive_helpers::entries::extra_deps {
         fn l___private_Lean_Elab_ConfigEval_DeriveEvalTerm_0__Lean_Elab_ConfigEval_ensureEvalTerm_extraDeps(x0: &lean_types::init::prelude::Syntax, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_ConfigEval_DeriveEvalTerm_0__Lean_Elab_ConfigEval_ensureEvalTerm_extraDeps___boxed;
+    }
+    port "Lean.Elab.ConfigEval.ensureEvalTerm" = crate::config_eval::derive_eval_term::ensure_eval_term {
+        fn l_Lean_Elab_ConfigEval_ensureEvalTerm(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::init::prelude::TSyntax, x2: lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Syntax, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_ConfigEval_ensureEvalTerm___boxed;
     }
 }
 
