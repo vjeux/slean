@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e78ad8c94c87147b
+//! ports.txt fingerprint: d036763d5371cbca
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -964,8 +964,6 @@ lean_obj::export! {
         l_Lean_Kernel_isDefEqGuarded(O, O, O, O) -> u8; // Lean.Kernel.isDefEqGuarded def (Object, Object, Object, Object) : UInt8
         l_Lean_Kernel_isDefEqGuarded___boxed(O, O, O, O) -> O; // Lean.Kernel.isDefEqGuarded (boxed)
         l_Lean_Kernel_isDefEq___boxed(O, O, O, O) -> O; // Lean.Kernel.isDefEq (boxed)
-        l_Lean_Kernel_isDiagnosticsEnabled(O) -> u8; // Lean.Kernel.isDiagnosticsEnabled def (@& Object) : UInt8
-        l_Lean_Kernel_isDiagnosticsEnabled___boxed(O) -> O; // Lean.Kernel.isDiagnosticsEnabled (boxed)
         l_Lean_Kernel_resetDiag(O) -> O; // Lean.Kernel.resetDiag def (Object) : Object
         l_Lean_Kernel_setDiagnostics(O, O) -> O; // Lean.Kernel.setDiagnostics def (Object, Object) : Object
         l_Lean_Kernel_whnf___boxed(O, O, O) -> O; // Lean.Kernel.whnf (boxed)
@@ -1389,6 +1387,10 @@ lean_obj::export! {
     port "Lean.Environment.PromiseCheckedResult.commitChecked" = crate::environment::promise_checked_result_commit_checked {
         fn l_Lean_Environment_PromiseCheckedResult_commitChecked(x0: &lean_types::lean::environment::PromiseCheckedResult, x1: lean_types::lean::environment::LeanEnvironment, x2: void) -> ();
         boxed l_Lean_Environment_PromiseCheckedResult_commitChecked___boxed;
+    }
+    port "Lean.Kernel.isDiagnosticsEnabled" = crate::environment::kernel_is_diagnostics_enabled {
+        fn l_Lean_Kernel_isDiagnosticsEnabled(x0: &lean_types::lean::environment::LeanEnvironment) -> bool;
+        boxed l_Lean_Kernel_isDiagnosticsEnabled___boxed;
     }
 }
 

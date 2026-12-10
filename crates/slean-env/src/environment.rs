@@ -1899,3 +1899,9 @@ pub fn promise_checked_result_commit_checked(
     lean_calls::init::system::promise::resolve(to_kernel_env(env), res.checked_env_promise());
     Obj::boxed(0)
 }
+
+/// `Kernel.isDiagnosticsEnabled env`: `env.base.private`'s diagnostics switch.
+pub fn kernel_is_diagnostics_enabled(env: &LeanEnvironment) -> bool {
+    use lean_types::lean::environment::{DiagnosticsApi, KernelEnvironmentApi};
+    env.base().private().diagnostics().enabled()
+}

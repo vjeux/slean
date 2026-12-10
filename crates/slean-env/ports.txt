@@ -310,6 +310,7 @@ Lean.registerEnvExtension = environment::register_env_extension
 # pending (its closures are Rust closures, which snapshots cannot compact: tests/compile/incr_cli_snapshot.lean; needs its lambdas as exported functions): Lean.registerPersistentEnvExtensionUnsafe = environment::register_persistent_env_extension_unsafe
 Lean.Environment.promiseChecked = environment::promise_checked
 Lean.Environment.PromiseCheckedResult.commitChecked = environment::promise_checked_result_commit_checked
+Lean.Kernel.isDiagnosticsEnabled = environment::kernel_is_diagnostics_enabled
 _private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore = reducibility_attrs::set_reducibility_status_core
 Lean.Attribute.Builtin.ensureNoArgs = attributes::ensure_no_args
 Lean.getAttrParamOptPrio = attributes::get_attr_param_opt_prio
