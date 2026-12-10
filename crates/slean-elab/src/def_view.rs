@@ -369,7 +369,7 @@ static TRACE_MK_INSTANCE_NAME: LeanLazy<Name> =
 
 /// `isTracingEnabledFor cls` at `CommandElabM`: the scope's options name the class (or an
 /// inherited ancestor).
-fn cmd_tracing_enabled(m: &mut CommandM<'_>, opt: &Name) -> CommandResult<bool> {
+pub(crate) fn cmd_tracing_enabled(m: &mut CommandM<'_>, opt: &Name) -> CommandResult<bool> {
     use lean_types::lean::data::options::OptionsApi as _;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let opts = crate::command::get_scope(m)?.opts().clone();
@@ -501,4 +501,13 @@ pub fn mk_def_view_of_instance(
         arg(stx, 5),
         LOption::none(),
     ))
+}
+
+/// `addTrace cls msg` at `CommandElabM`.
+pub(crate) fn cmd_add_trace(
+    m: &mut CommandM<'_>,
+    cls: Name,
+    msg: lean_types::lean::message::MessageData,
+) -> CommandResult<()> {
+    instance_imports::add_trace(m, cls, msg).map(|_| ())
 }
