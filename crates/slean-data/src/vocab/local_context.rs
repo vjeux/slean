@@ -906,3 +906,34 @@ pub fn mk_let_decl_exported(
 pub fn any_decl(l: &LocalContext, mut p: impl FnMut(&LocalDecl) -> bool) -> bool {
     decl_list(l).iter().any(|d| p(d))
 }
+
+/// `LocalContext.mkLocalDeclExported` (`@[export lean_local_ctx_mk_local_decl]`,
+/// src/Lean/LocalContext.lean): `mkLocalDecl lctx fvarId userName type bi` (kind `.default`).
+pub fn mk_local_decl_exported(
+    l: LocalContext,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    bi: BinderInfo,
+) -> LocalContext {
+    mk_local_decl(l, fvar_id, user_name, ty, bi, LocalDeclKind::Default)
+}
+
+/// `LocalContext.modifyLocalDecls lctx f` (src/Lean/LocalContext.lean): every declaration of
+/// `lctx.decls` (in order) replaced by `f` of it, in the map and the array.
+pub fn modify_local_decls(l: LocalContext, f: &Obj) -> LocalContext {
+    let ds = decls(&l).clone();
+    let f = lean_obj::closure::Closure::from_obj(f.clone());
+    let mut acc = l;
+    for i in 0..size(&ds) {
+        if let Some(d) = at(&ds, i).get().cloned() {
+            acc = replace(acc, LocalDecl::from_obj(f.apply1(d.into_obj())));
+        }
+    }
+    acc
+}
+
+/// `LocalContext.modifyLocalDecls`, as exported.
+pub fn modify_local_decls_entry(l: LocalContext, f: Obj) -> LocalContext {
+    modify_local_decls(l, &f)
+}

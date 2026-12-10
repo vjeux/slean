@@ -2182,3 +2182,6 @@ Lean.instBEqTraceResult.beq = derived::lean_inst_beq_trace_result_beq
 Lean.instReprTraceResult.repr = derived::lean_inst_repr_trace_result_repr
 Lean.Util.ParamMinimizer.instReprStatus.repr = derived::lean_util_param_minimizer_inst_repr_status_repr
 # ---- end of derived instances ----
+# pending (runtime, reached batch 7): Lean.Declaration.hasSorry = util::sorry::declaration_has_sorry
+# pending (runtime, reached batch 7): _private.Lean.LocalContext.0.Lean.LocalContext.mkLocalDeclExported = vocab::local_context::mk_local_decl_exported
+# pending (runtime, reached batch 7): Lean.LocalContext.modifyLocalDecls = vocab::local_context::modify_local_decls_entry

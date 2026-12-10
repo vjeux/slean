@@ -79,3 +79,48 @@ pub fn has_synthetic_sorry(e: &Expr) -> bool {
 pub fn has_non_synthetic_sorry(e: &Expr) -> bool {
     any_subterm(e, &is_non_synthetic_sorry)
 }
+
+/// The expressions `Declaration.foldExprM` visits, in its order (src/Lean/Declaration.lean).
+fn declaration_exprs(d: &lean_types::lean::declaration::Declaration) -> Vec<Expr> {
+    use lean_types::lean::declaration::DeclarationView;
+    use lean_types::prelude::*;
+    let mut out = Vec::new();
+    match d.view() {
+        DeclarationView::QuotDecl => {}
+        DeclarationView::AxiomDecl { val } => out.push(val.to_constant_val().r#type().clone()),
+        DeclarationView::DefnDecl { val } => {
+            out.push(val.to_constant_val().r#type().clone());
+            out.push(val.value().clone());
+        }
+        DeclarationView::OpaqueDecl { val } => {
+            out.push(val.to_constant_val().r#type().clone());
+            out.push(val.value().clone());
+        }
+        DeclarationView::ThmDecl { val } => {
+            out.push(val.to_constant_val().r#type().clone());
+            out.push(val.value().clone());
+        }
+        DeclarationView::MutualDefnDecl { defns } => {
+            for v in defns.iter() {
+                out.push(v.to_constant_val().r#type().clone());
+                out.push(v.value().clone());
+            }
+        }
+        DeclarationView::InductDecl { types, .. } => {
+            for t in types.iter() {
+                out.push(t.r#type().clone());
+                for c in t.ctors().iter() {
+                    out.push(c.r#type().clone());
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// `Declaration.hasSorry d` (src/Lean/Util/Sorry.lean): `d.foldExprM (fun r e => r ||
+/// e.hasSorry) false`, stopping at the first expression with a `sorry` (`||` short-circuits).
+pub fn declaration_has_sorry(d: &lean_types::lean::declaration::Declaration) -> bool {
+    declaration_exprs(d).iter().any(has_sorry)
+}
