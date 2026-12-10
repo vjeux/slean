@@ -18,3 +18,12 @@ lean_obj::import! {
     #[slot]
     pub fn success_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::native::NativeEqTrueResult, success3: lean_obj::Obj) -> T0 = "l_Lean_Meta_NativeEqTrueResult_success_elim"(_, t1, _, success3);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.mkAuxDeclName._at_.Lean.Meta.nativeEqTrue.spec_1` (calls-aux.txt)
+    pub fn mk_aux_decl_name_at_native_eq_true(m: &mut lean_types::monad::MetaM<'_>, kind: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_mkAuxDeclName___at___00Lean_Meta_nativeEqTrue_spec__1"(kind, m..4);
+    /// `Lean.evalConst._at_.Lean.Meta.nativeEqTrue.spec_2` (calls-aux.txt)
+    pub fn eval_const_at_native_eq_true(m: &mut lean_types::monad::MetaM<'_>, const_name: lean_types::init::prelude::Name, check_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_evalConst___at___00Lean_Meta_nativeEqTrue_spec__2"(_, const_name, check_meta, m..4);
+    /// `Lean.Elab.addDeclarationRangesFromSyntax._at_.Lean.Meta.nativeEqTrue.spec_8` (calls-aux.txt)
+    pub fn add_declaration_ranges_from_syntax_at_native_eq_true(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name, range_stx: &lean_types::init::prelude::Syntax, selection_range_stx: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addDeclarationRangesFromSyntax___at___00Lean_Meta_nativeEqTrue_spec__8"(decl_name, range_stx, selection_range_stx, m..4);
+}
