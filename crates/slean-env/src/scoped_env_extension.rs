@@ -560,3 +560,166 @@ pub fn add_imported_fn(
         List::nil(),
     ))
 }
+
+// ----- Registration: `ScopedEnvExtension.mkInitial`, `registerScopedEnvExtensionUnsafe` -----
+
+type ScopedIoError = lean_types::init::system::io_error::Error;
+
+static NO_SCOPE_CHANGED_DECLS: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| LArray::<Name>::new().into_obj());
+
+/// `ScopedEnvExtension.mkInitial descr`: one scope holding the descriptor's initial state.
+pub fn mk_initial(descr: Descr) -> Result<Stack, ScopedIoError> {
+    use lean_types::lean::scoped_env_extension::{ScopedEntries, State, StateApi, StateStackApi};
+    let st = lean_obj::closure::decode_est_out(
+        Closure::cast_ref(descr.mk_initial()).apply1(Obj::boxed(0)),
+    )
+    .map_err(ScopedIoError::from_obj)?;
+    let scope = State::<Obj>::mk(
+        st,
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        true,
+        false,
+        LArray::from_obj(NO_SCOPE_CHANGED_DECLS.get().clone()),
+    );
+    Ok(Stack::mk(
+        List::cons(scope, List::nil()),
+        ScopedEntries::from_obj(SMap::<Name, PersistentArray<Obj>>::empty().into_obj()),
+        List::nil(),
+    ))
+}
+
+static RSEU_NO_ENTRIES: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| LArray::<Obj>::new().into_obj());
+
+/// `registerScopedEnvExtensionUnsafe`'s `exportEntriesFn` (`_lam_0`): `fun _ => #[]`.
+pub fn rseu_no_entries_lam(_s: &Obj) -> Obj {
+    RSEU_NO_ENTRIES.get().clone()
+}
+
+static RSEU_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    Format::text(lean_obj::LString::new("number of local entries: ")).into_obj()
+});
+
+/// `registerScopedEnvExtensionUnsafe`'s `statsFn` (`_lam_1`): `format "number of local entries: "
+/// ++ format s.newEntries.length`.
+pub fn rseu_stats_lam(s: &Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::scoped_env_extension::StateStackApi;
+    let n = Nat::from_u64(Stack::cast_ref(s).new_entries().iter().count() as u64);
+    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    Format::append(Format::from_obj(RSEU_STATS_PREFIX.get().clone()), text).into_obj()
+}
+
+lean_obj::import! {
+    pap fn scoped_mk_initial_pap(a: Obj, b: Obj, c: Obj, descr: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_mkInitial___boxed" / 5;
+    pap fn scoped_add_imported_fn_pap(a: Obj, b: Obj, c: Obj, descr: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_addImportedFn___boxed" / 7;
+    pap fn scoped_add_entry_fn_pap(a: Obj, b: Obj, c: Obj, descr: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_addEntryFn" / 6;
+    pap fn scoped_export_entries_fn_pap(a: Obj, b: Obj, c: Obj, descr: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_exportEntriesFn" / 6;
+    pap fn rseu_no_entries_lam_pap() -> Closure =
+        "l_Lean_registerScopedEnvExtensionUnsafe___redArg___lam__0___boxed" / 1;
+    pap fn rseu_stats_lam_pap() -> Closure =
+        "l_Lean_registerScopedEnvExtensionUnsafe___redArg___lam__1___boxed" / 1;
+}
+
+/// `registerScopedEnvExtensionUnsafe descr`: a persistent extension of the scoped state stack,
+/// registered in `scopedEnvExtensionsRef` (a `logWrites` extension without `entryDecl?` is
+/// refused through the original).
+pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedIoError> {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
+    };
+    if descr.log_writes() && descr.entry_decl_q().get().is_none() {
+        return crate::exports::lean_scopedenvextension::originals::register_scoped_env_extension_unsafe(descr)
+            .map_err(|e| ScopedIoError::from_obj(e.into_obj()));
+    }
+    let d = || descr.clone().into_obj();
+    let b = || Obj::boxed(0);
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        descr.name().clone(),
+        scoped_mk_initial_pap(b(), b(), b(), d()).into_obj(),
+        scoped_add_imported_fn_pap(b(), b(), b(), d()).into_obj(),
+        scoped_add_entry_fn_pap(b(), b(), b(), d()).into_obj(),
+        scoped_export_entries_fn_pap(b(), b(), b(), d()).into_obj(),
+        rseu_stats_lam_pap().into_obj(),
+        AsyncMode::from_obj(Obj::boxed(2)),
+        LOption::none(),
+        descr.track_gen(),
+        descr.log_writes(),
+    );
+    let pd = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+        core,
+        rseu_no_entries_lam_pap().into_obj(),
+    );
+    let ext = crate::environment::register_persistent_env_extension_unsafe(
+        &Inhabited::mk(Obj::boxed(0)),
+        pd,
+    )?;
+    let r = Ext::mk(descr, lean_obj::Lean::from_obj(ext.into_obj()));
+    let exts_ref = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("scopedEnvExtensionsRef: an IO.Ref");
+    let exts = LArray::<Obj>::from_obj(exts_ref.get());
+    exts_ref.set(exts.push(r.clone().into_obj()).into_obj());
+    Ok(r)
+}
+
+// ----- `registerSimpleScopedEnvExtension` -----
+
+/// `registerSimpleScopedEnvExtension`'s `toOLeanEntry` (`_lam_0`): `id`.
+pub fn rsse_id_lam(x: &Obj) -> Obj {
+    x.clone()
+}
+
+/// `registerSimpleScopedEnvExtension`'s `ofOLeanEntry` (`_lam_1`, an `ImportM` action returning
+/// its `EST.Out` cell): `fun _ a => return a`.
+pub fn rsse_of_olean_entry_lam(_s: &Obj, a: Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(a))
+}
+
+/// `registerSimpleScopedEnvExtension`'s `mkInitial` (`_lam_2`, given the initial state; an `IO`
+/// action returning its `EST.Out` cell): `return descr.initial`.
+pub fn rsse_mk_initial_lam(initial: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(initial))
+}
+
+lean_obj::import! {
+    pap fn rsse_id_lam_pap() -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__0___boxed" / 1;
+    pap fn rsse_of_olean_entry_lam_pap() -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__1___boxed" / 4;
+    pap fn rsse_mk_initial_lam_pap(initial: Obj) -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__2___boxed" / 2;
+}
+
+/// `registerSimpleScopedEnvExtension descr`: a scoped extension whose entries are their own
+/// `.olean` entries.
+pub fn register_simple_scoped_env_extension(
+    descr: lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<Obj, Obj>,
+) -> Result<Obj, ScopedIoError> {
+    use lean_types::lean::scoped_env_extension::{
+        ScopedEnvExtensionDescrApi, SimpleScopedEnvExtensionDescrApi,
+    };
+    let d = Descr::mk(
+        descr.name().clone(),
+        rsse_mk_initial_lam_pap(descr.initial().clone()).into_obj(),
+        rsse_of_olean_entry_lam_pap().into_obj(),
+        rsse_id_lam_pap().into_obj(),
+        descr.add_entry().clone(),
+        descr.finalize_import().clone(),
+        descr.export_entry_q().clone(),
+        descr.track_gen(),
+        descr.log_writes(),
+        descr.entry_decl_q().clone(),
+    );
+    register_scoped_env_extension_unsafe(d).map(|e| e.into_obj())
+}
