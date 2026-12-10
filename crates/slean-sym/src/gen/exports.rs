@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0955a0727e9b3dda
+//! ports.txt fingerprint: 061f428b73b17244
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5859,6 +5859,18 @@ lean_obj::export! {
     pending lean_meta_sym_alphasharecommon_pending;
     global l_Lean_Meta_Sym_instHashableAlphaKey = crate::alpha_share_common_safe::inst_hashable_alpha_key;
     global l_Lean_Meta_Sym_instBEqAlphaKey = crate::alpha_share_common_safe::inst_beq_alpha_key;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_apply_pending;
+    port "Lean.Meta.Sym.mkBackwardRuleFromDecl" = crate::apply::mk_backward_rule_from_decl {
+        fn l_Lean_Meta_Sym_mkBackwardRuleFromDecl(x0: lean_types::init::prelude::Name, x1: &lean_types::Option<lean_obj::Nat>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::sym::apply::BackwardRule via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_mkBackwardRuleFromDecl___boxed;
+    }
+    port "Lean.Meta.Sym.mkBackwardRuleFromExpr" = crate::apply::mk_backward_rule_from_expr {
+        fn l_Lean_Meta_Sym_mkBackwardRuleFromExpr(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: &lean_types::Option<lean_obj::Nat>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::sym::apply::BackwardRule via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_mkBackwardRuleFromExpr___boxed;
+    }
 }
 
 lean_obj::export! {

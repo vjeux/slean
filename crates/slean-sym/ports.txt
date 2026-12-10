@@ -813,3 +813,6 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: _private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr._lam_0 = lift_let::entry_inst_beq_env_ptr_lam_0
 # pending: _private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr = lift_let::inst_hashable_env_ptr
 # pending: _private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr = lift_let::inst_beq_env_ptr
+# Batch T (kernel-perf): Sym.Apply's rule builders.
+# pending: Lean.Meta.Sym.mkBackwardRuleFromDecl = apply::mk_backward_rule_from_decl
+# pending: Lean.Meta.Sym.mkBackwardRuleFromExpr = apply::mk_backward_rule_from_expr

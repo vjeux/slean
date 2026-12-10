@@ -257,3 +257,46 @@ pub fn entry_backward_rule_apply_prime(
 ) -> Res<lean_types::List<MVarId>> {
     backward_rule_apply_prime(s, &mvar_id, &rule)
 }
+
+/// `num?` as the binder bound `mkPatternFrom*` take (a bound past `usize` binds everything).
+fn num_bound(num: &lean_types::Option<Nat>) -> Option<usize> {
+    num.get()
+        .map(|n| n.to_u64().map_or(usize::MAX, |v| v as usize))
+}
+
+/// `mkBackwardRuleFromDecl declName num?`: the rule of the theorem `declName` (at most `num?`
+/// arguments).
+pub fn mk_backward_rule_from_decl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    num: &lean_types::Option<Nat>,
+) -> Res<BackwardRule> {
+    let pattern = crate::pattern::mk_pattern_from_decl(m, &decl_name, num_bound(num))?;
+    let result_pos = entry_mk_result_pos(pattern.clone());
+    let expr = lean_calls::lean::expr::mk_const(decl_name, lean_types::List::nil());
+    Ok(BackwardRule::mk(expr, pattern, result_pos))
+}
+
+/// `mkBackwardRuleFromExpr e levelParams num?`: the rule of the proof `e`, its universe
+/// parameters renamed to the pattern's.
+pub fn mk_backward_rule_from_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+    level_params: lean_types::List<Name>,
+    num: &lean_types::Option<Nat>,
+) -> Res<BackwardRule> {
+    use lean_types::lean::level::{Level, LevelApi};
+    let pattern = crate::pattern::mk_pattern_from_expr(m, &e, &level_params, num_bound(num))?;
+    let result_pos = entry_mk_result_pos(pattern.clone());
+    let us: Vec<Level> = pattern
+        .level_params()
+        .iter()
+        .map(|n| Level::param(n.clone()))
+        .collect();
+    let us = us
+        .into_iter()
+        .rev()
+        .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
+    let e = slean_meta::imports::expr_instantiate_level_params(&e, &level_params, &us);
+    Ok(BackwardRule::mk(e, pattern, result_pos))
+}
