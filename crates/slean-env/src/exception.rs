@@ -62,3 +62,57 @@ pub fn is_max_rec_depth(ex: Exception) -> bool {
         _ => false,
     }
 }
+
+// ----- `instAddErrorMessageContextOfAddMessageContextOfMonad` -----
+
+/// The instance's `pure (ref, msg)` continuation (`_lam_0`, given `ref` and `pure`).
+pub fn inst_add_error_message_context_lam_0(
+    r: lean_obj::Obj,
+    pure: lean_obj::Obj,
+    msg: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::ProdApi;
+    let pair = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(r, msg).into_obj();
+    lean_obj::closure::Closure::cast_ref(&pure).apply2(lean_obj::Obj::boxed(0), pair)
+}
+
+/// The instance's `add ref msg` (`_lam_1`, given `pure`, `addMessageContext` and `bind`): `do let
+/// msg ← addMessageContext msg; pure (ref, msg)`.
+pub fn inst_add_error_message_context_lam_1(
+    pure: lean_obj::Obj,
+    add_message_context: lean_obj::Obj,
+    bind: lean_obj::Obj,
+    r: lean_obj::Obj,
+    msg: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let k = inst_add_error_message_context_lam_0_pap(r, pure);
+    let x = lean_obj::closure::Closure::cast_ref(&add_message_context).apply1(msg);
+    lean_obj::closure::Closure::cast_ref(&bind).apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x,
+        k.into_obj(),
+    )
+}
+
+lean_obj::import! {
+    pap fn inst_add_error_message_context_lam_0_pap(r: lean_obj::Obj, pure: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg___lam__0" / 3;
+    pap fn inst_add_error_message_context_lam_1_pap(pure: lean_obj::Obj, add: lean_obj::Obj, bind: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg___lam__1" / 5;
+}
+
+/// `instAddErrorMessageContextOfAddMessageContextOfMonad`: `add ref msg` adds the message
+/// context, then pairs it with `ref`.
+pub fn inst_add_error_message_context(
+    add_message_context: lean_obj::Obj,
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::prelude::*;
+    let pure = monad.to_applicative().to_pure().pure().clone();
+    let bind = monad.to_bind().bind().clone();
+    inst_add_error_message_context_lam_1_pap(pure, add_message_context, bind).into_obj()
+}

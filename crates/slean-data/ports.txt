@@ -1405,6 +1405,7 @@ Lean.NameSet.ofList = data::name_map::basic::name_set_of_list
 Lean.Expr.appFnCleanup = vocab::expr::app_fn_cleanup
 _private.Lean.Data.Options.0.Lean.Options.getEmpty = data::options::get_empty
 Lean.Options.mergeBy = data::options::merge_by
+Lean.instMonadOptionsOfMonadLift = data::options::inst_monad_options_of_monad_lift
 Lean.MessageLog.append = vocab::message::message_log_append
 Lean.instToExprInt.mkNat = vocab::to_expr::inst_to_expr_int_mk_nat
 Lean.getLibDir = util::path::get_lib_dir
