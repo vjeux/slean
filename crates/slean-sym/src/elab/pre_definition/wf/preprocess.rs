@@ -1,0 +1,157 @@
+//! Port of `isWfParam?`, `mkWfParam`, `anyLetValueIsWfParam`, `numLetsWithValueNotIsWfParam`
+//! and `processParamLet` from Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Preprocess.lean`
+//! (Copyright (c) 2025 Lean FRO, LLC, Apache 2.0): the `wfParam` markers of well-founded
+//! preprocessing. The simprocs' registrations, `nonPropHaveToLet` and `preprocess` stay
+//! compiled.
+
+use crate::elab::pre_definition::util::Res;
+use lean_obj::{LArray, Nat};
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+
+crate::name! {
+    WF_PARAM = "wfParam",
+}
+
+/// `isWfParam? e`: `x` when `e` is `wfParam x`.
+pub fn is_wf_param_q(e: &Expr) -> Option<Expr> {
+    if lean_calls::lean::expr::is_app_of_arity(e, WF_PARAM.get(), Nat::small(2)) {
+        Some(lean_calls::lean::expr::app_arg_bang(e))
+    } else {
+        None
+    }
+}
+
+/// `mkWfParam e`: `wfParam e`.
+pub fn mk_wf_param(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
+    lean_calls::lean::meta::app_builder::mk_app_m(
+        m,
+        WF_PARAM.get().clone(),
+        LArray::from_vec(vec![e.clone()]),
+    )
+}
+
+/// `anyLetValueIsWfParam e`: whether a value of `e`'s leading `let`s is a `wfParam`.
+pub fn any_let_value_is_wf_param(e: &Expr) -> bool {
+    let mut e = e.clone();
+    loop {
+        let ExprView::LetE { value, body, .. } = e.view() else {
+            return false;
+        };
+        if is_wf_param_q(value).is_some() {
+            return true;
+        }
+        let b = body.clone();
+        e = b;
+    }
+}
+
+/// `numLetsWithValueNotIsWfParam e acc`: the leading `let`s before the first `wfParam` value.
+pub fn num_lets_with_value_not_is_wf_param(e: &Expr, acc: &Nat) -> Nat {
+    let mut acc = acc.to_u64().unwrap_or(u64::MAX);
+    let mut e = e.clone();
+    loop {
+        let ExprView::LetE { value, body, .. } = e.view() else {
+            return Nat::from_u64(acc);
+        };
+        if is_wf_param_q(value).is_some() {
+            return Nat::from_u64(acc);
+        }
+        acc = acc.saturating_add(1);
+        let b = body.clone();
+        e = b;
+    }
+}
+
+/// `processParamLet e`: `let x : T := wfParam v; b[x]` becomes `let x : T := v; b[wfParam x]`
+/// (`b[x]` when `T` is a proposition), along `e`'s let telescope.
+pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
+    let ExprView::LetE {
+        r#type,
+        value,
+        body,
+        ..
+    } = e.view()
+    else {
+        return Ok(e.clone());
+    };
+    let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
+    if let Some(v2) = is_wf_param_q(&v) {
+        if slean_meta::infer_type::is_prop(m, &t)? {
+            let e2 = lean_calls::lean::expr::update_let_e_bang(e.clone(), t, v2, b);
+            return process_param_let(m, &e2);
+        }
+        let u = lean_calls::lean::meta::infer_type::get_level(m, t.clone())?;
+        let wf = Expr::app(
+            Expr::app(
+                Expr::r#const(
+                    WF_PARAM.get().clone(),
+                    lean_types::List::cons(u, lean_types::List::nil()),
+                ),
+                t.clone(),
+            ),
+            Expr::bvar(Nat::small(0)),
+        );
+        let b2 = lean_calls::lean::expr::instantiate1(&b, &wf);
+        let e2 = lean_calls::lean::expr::update_let_e_bang(e.clone(), t, v2, b2);
+        return process_param_let(m, &e2);
+    }
+    let num = num_lets_with_value_not_is_wf_param(e, &Nat::small(0));
+    if num.is_zero() {
+        crate::sym_m::lean_panic(
+            "PANIC at _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet Lean.Elab.PreDefinition.WF.Preprocess:142:6: assertion violation: num > 0\n      ",
+        );
+    }
+    let n = num
+        .to_u64()
+        .map_or(usize::MAX, |v| usize::try_from(v).unwrap_or(usize::MAX));
+    slean_meta::imports::lambda_telescope_imp(
+        m,
+        e.clone(),
+        false,
+        true,
+        true,
+        false,
+        Some(n),
+        false,
+        |m, xs, b| {
+            let b2 = process_param_let(m, &b)?;
+            lean_calls::lean::meta::basic::mk_let_f_vars(
+                m,
+                &LArray::from_vec(xs.to_vec()),
+                b2,
+                false,
+                false,
+                lean_types::lean::expr::BinderInfo::Implicit as u8,
+            )
+        },
+    )
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `isWfParam? e`.
+pub fn entry_is_wf_param_q(e: &Expr) -> lean_types::Option<Expr> {
+    lean_types::Option::from_option(is_wf_param_q(e))
+}
+
+/// `mkWfParam e`.
+pub fn entry_mk_wf_param(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    mk_wf_param(m, &e)
+}
+
+/// `anyLetValueIsWfParam e`.
+pub fn entry_any_let_value_is_wf_param(e: &Expr) -> bool {
+    any_let_value_is_wf_param(e)
+}
+
+/// `numLetsWithValueNotIsWfParam e acc`.
+pub fn entry_num_lets_with_value_not_is_wf_param(e: &Expr, acc: Nat) -> Nat {
+    num_lets_with_value_not_is_wf_param(e, &acc)
+}
+
+/// `processParamLet e`.
+pub fn entry_process_param_let(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    process_param_let(m, &e)
+}

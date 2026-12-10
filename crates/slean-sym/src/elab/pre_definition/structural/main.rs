@@ -719,3 +719,104 @@ pub fn entry_infer_rec_arg_pos(
         lean_types::Prod::new(LArray::from_vec(b), f),
     ))
 }
+
+/// `structuralRecursion docCtx preDefs termMeasure?s`: the recursive block compiled to
+/// `.brecOn`, added with its smart unfolding definitions and equation information.
+pub fn structural_recursion(
+    m: &mut lean_types::monad::TermM<'_>,
+    doc_ctx: &lean_types::Prod<
+        lean_types::lean::local_context::LocalContext,
+        LArray<lean_types::lean::metavar_context::LocalInstance>,
+    >,
+    pre_defs: &[PreDefinition],
+    term_measure_qs: &[lean_types::Option<TerminationMeasure>],
+) -> Res<()> {
+    use lean_calls::lean::elab::pre_definition::basic as pb;
+    let names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
+    let names_list = names.iter().rev().fold(lean_types::List::nil(), |l, n| {
+        lean_types::List::cons(n.clone(), l)
+    });
+    let (rec_arg_poss, pre_defs_non_rec, fpp) =
+        infer_rec_arg_pos(m.inner_mut(), pre_defs, term_measure_qs)?;
+    for (rec_arg_pos, pre_def) in rec_arg_poss.iter().zip(pre_defs.iter()) {
+        lean_calls::lean::elab::pre_definition::structural::main::report_term_measure(
+            m.inner_mut(),
+            pre_def.clone(),
+            rec_arg_pos.clone(),
+        )?;
+    }
+    for p in &pre_defs_non_rec {
+        let p = pb::erase_rec_app_syntax(m.inner_mut().inner_mut(), p.clone())?;
+        let r = pb::add_non_rec(
+            m,
+            doc_ctx.clone(),
+            p,
+            false,
+            names_list.clone(),
+            true,
+            false,
+            true,
+            true,
+        );
+        if let Err(ex) = r {
+            let msg = slean_core::rt::message::of_str(
+                "structural recursion failed, produced type incorrect term",
+            );
+            return Err(crate::elab::pre_definition::util::prepend_error(ex, msg));
+        }
+    }
+    let mut erased = Vec::with_capacity(pre_defs.len());
+    for p in pre_defs {
+        erased.push(pb::erase_rec_app_syntax(
+            m.inner_mut().inner_mut(),
+            p.clone(),
+        )?);
+    }
+    pb::add_and_compile_partial_rec(m, doc_ctx.clone(), LArray::from_vec(erased.clone()))?;
+    let decl_names = LArray::from_vec(erased.iter().map(|p| p.decl_name().clone()).collect());
+    for (pre_def, rec_arg_pos) in erased.iter().zip(rec_arg_poss.iter()) {
+        let mut pre_def = pre_def.clone();
+        if pre_def.kind() as u8 != 2
+            && !slean_meta::infer_type::is_prop(m.inner_mut(), pre_def.r#type())?
+        {
+            pre_def = pb::abstract_nested_proofs(m.inner_mut(), pre_def, true)?;
+            crate::elab::pre_definition::structural::eqns::register_eqns_info(
+                m.inner_mut().inner_mut(),
+                &pre_def,
+                &decl_names,
+                rec_arg_pos,
+                &fpp,
+            )?;
+        }
+        lean_calls::lean::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def(m, doc_ctx.clone(), pre_def, rec_arg_pos.clone())?;
+    }
+    for p in &erased {
+        lean_calls::lean::meta::eqns::save_eqn_affecting_options(
+            m.inner_mut(),
+            p.decl_name().clone(),
+        )?;
+    }
+    for p in &erased {
+        lean_calls::lean::core_m::enable_realizations_for_const(
+            m.inner_mut().inner_mut(),
+            p.decl_name().clone(),
+        )?;
+    }
+    pb::apply_attributes_of(m, &LArray::from_vec(pre_defs_non_rec), 1)?;
+    Ok(())
+}
+
+/// `structuralRecursion docCtx preDefs termMeasure?s`.
+pub fn entry_structural_recursion(
+    m: &mut lean_types::monad::TermM<'_>,
+    doc_ctx: lean_types::Prod<
+        lean_types::lean::local_context::LocalContext,
+        LArray<lean_types::lean::metavar_context::LocalInstance>,
+    >,
+    pre_defs: LArray<PreDefinition>,
+    term_measure_qs: LArray<lean_types::Option<TerminationMeasure>>,
+) -> Res<()> {
+    let p: Vec<PreDefinition> = pre_defs.iter().cloned().collect();
+    let t: Vec<lean_types::Option<TerminationMeasure>> = term_measure_qs.iter().cloned().collect();
+    structural_recursion(m, &doc_ctx, &p, &t)
+}

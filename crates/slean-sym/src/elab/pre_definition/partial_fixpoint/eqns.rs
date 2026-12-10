@@ -136,7 +136,8 @@ pub fn rw_fix_under(m: &mut MetaM<'_>, lhs: &Expr) -> Res<Expr> {
 
 /// `rwFixEq mvarId`: the goal's left side unrolled once with the fixpoint equation.
 pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
-    const DECL: &str = "Lean.Elab.PartialFixpoint.rwFixEq";
+    const DECL: &str =
+        "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq";
     with_context(m, mvar_id, |m| {
         let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
@@ -169,7 +170,7 @@ pub fn rw_fix_eq_with(
     num_fixed: &Nat,
     mvar_id: &MVarId,
 ) -> Res<MVarId> {
-    const DECL: &str = "Lean.Elab.PartialFixpoint.rwFixEqWith";
+    const DECL: &str = "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEqWith";
     with_context(m, mvar_id, |m| {
         let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {

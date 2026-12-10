@@ -27,7 +27,7 @@ crate::name! {
     NAT = "Nat",
     WF_REL = "WellFoundedRelation",
     SIZE_OF = "SizeOf",
-    SIZE_OF_FN = "sizeOf",
+    SIZE_OF_FN = "SizeOf.sizeOf",
     SIZE_OF_WF_REL = "sizeOfWFRel",
     NOT = "Not",
     LT = "LT.lt",
@@ -419,4 +419,116 @@ pub fn entry_to_termination_measures(
     let ms: Vec<LArray<BasicMeasure>> = measuress.iter().cloned().collect();
     let s: Vec<MutualMeasure> = solution.iter().cloned().collect();
     to_termination_measures(m, &p, &fpp, &u, &ms, &s)
+}
+
+/// `SavedLocalContext.create`: the local context, local instances and `MetaM` state.
+pub fn saved_local_context_create(
+    m: &mut MetaM<'_>,
+) -> Res<lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::{
+        SavedLocalContext, SavedLocalContextApi,
+    };
+    let lctx = m.lctx().clone();
+    let insts = m.local_instances().clone();
+    let st = lean_calls::lean::meta::basic::save_state(m)?;
+    Ok(SavedLocalContext::mk(lctx, insts, st))
+}
+
+/// `RecCallWithContext.create ref caller params callee args`.
+pub fn rec_call_with_context_create(
+    m: &mut MetaM<'_>,
+    r: lean_types::init::prelude::Syntax,
+    caller: Nat,
+    params: LArray<Expr>,
+    callee: Nat,
+    args: LArray<Expr>,
+) -> Res<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::{
+        RecCallWithContext, RecCallWithContextApi,
+    };
+    let ctxt = saved_local_context_create(m)?;
+    Ok(RecCallWithContext::mk(
+        r, caller, params, callee, args, ctxt,
+    ))
+}
+
+/// `filterSubsumed rcs`: the recursive calls without the duplicates whose context is no more
+/// specific than another's (`Array.filterPairsM`).
+pub fn filter_subsumed(
+    rcs: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>,
+) -> LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::{
+        RecCallWithContextApi, SavedLocalContextApi,
+    };
+    let a: Vec<_> = rcs.iter().cloned().collect();
+    let n = a.len();
+    let arr_eq = |x: &LArray<Expr>, y: &LArray<Expr>| {
+        x.len() == y.len()
+            && x.iter()
+                .zip(y.iter())
+                .all(|(p, q)| lean_calls::lean::expr::eqv(p, q))
+    };
+    let mut removed = vec![false; n];
+    let empty = LArray::from_vec(Vec::new());
+    for i in 0..n {
+        for j in i + 1..n {
+            if removed[i] || removed[j] {
+                continue;
+            }
+            let (ri, rj) = (&a[i], &a[j]);
+            let (mut keep_i, mut keep_j) = (true, true);
+            if ri.caller() == rj.caller()
+                && ri.callee() == rj.callee()
+                && arr_eq(ri.params(), rj.params())
+                && arr_eq(ri.args(), rj.args())
+            {
+                let lci = ri.ctxt().saved_local_context();
+                let lcj = rj.ctxt().saved_local_context();
+                if lean_calls::lean::local_context::is_sub_prefix_of(lci, lcj, &empty) {
+                    keep_j = false;
+                } else if lean_calls::lean::local_context::is_sub_prefix_of(lcj, lci, &empty) {
+                    keep_i = false;
+                }
+            }
+            if !keep_i {
+                removed[i] = true;
+            }
+            if !keep_j {
+                removed[j] = true;
+            }
+        }
+    }
+    LArray::from_vec(
+        a.into_iter()
+            .zip(removed)
+            .filter(|(_, r)| !r)
+            .map(|(x, _)| x)
+            .collect(),
+    )
+}
+
+/// `SavedLocalContext.create`.
+pub fn entry_saved_local_context_create(
+    m: &mut MetaM<'_>,
+) -> Res<lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext> {
+    saved_local_context_create(m)
+}
+
+/// `RecCallWithContext.create ref caller params callee args`.
+pub fn entry_rec_call_with_context_create(
+    m: &mut MetaM<'_>,
+    r: lean_types::init::prelude::Syntax,
+    caller: Nat,
+    params: LArray<Expr>,
+    callee: Nat,
+    args: LArray<Expr>,
+) -> Res<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
+    rec_call_with_context_create(m, r, caller, params, callee, args)
+}
+
+/// `filterSubsumed rcs`.
+pub fn entry_filter_subsumed(
+    rcs: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>,
+) -> LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
+    filter_subsumed(rcs)
 }

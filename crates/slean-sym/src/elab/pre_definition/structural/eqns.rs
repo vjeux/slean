@@ -245,9 +245,7 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                 let rec_arg = match get_app(&rw_rhs).1.last() {
                     Some(a) => a.clone(),
                     None => {
-                        crate::sym_m::lean_panic(
-                            "PANIC at Array.back! Init.GetElem:0:0: index out of bounds",
-                        );
+                        crate::sym_m::lean_panic("Error: index out of bounds");
                         crate::elab::pre_definition::util::expr_default()
                     }
                 };
@@ -343,4 +341,48 @@ pub fn entry_mk_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr>
 /// `mkProof.goUnfold declName mvarId`.
 pub fn entry_go_unfold(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
     go_unfold(m, &decl_name, &mvar_id)
+}
+
+/// `registerEqnsInfo preDef declNames recArgPos fixedParamPerms`: the equation information of
+/// `preDef` recorded in `eqnInfoExt`.
+pub fn register_eqns_info(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pre_def: &lean_types::lean::elab::pre_definition::basic::PreDefinition,
+    decl_names: &LArray<Name>,
+    rec_arg_pos: &Nat,
+    fixed_param_perms: &lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+) -> Res<()> {
+    use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
+    use lean_types::lean::elab::pre_definition::structural::eqns::{EqnInfo, EqnInfoApi};
+    use slean_core::rt::core_m::CoreOps;
+    lean_calls::lean::meta::eqns::ensure_eqn_reserved_names_available(
+        m,
+        pre_def.decl_name().clone(),
+    )?;
+    let info = EqnInfo::mk(
+        pre_def.decl_name().clone(),
+        pre_def.level_params().clone(),
+        pre_def.r#type().clone(),
+        pre_def.value().clone(),
+        rec_arg_pos.clone(),
+        decl_names.clone(),
+        fixed_param_perms.clone(),
+    );
+    let ext = lean_calls::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT
+        .get()
+        .clone();
+    let n = pre_def.decl_name().clone();
+    m.modify_env(move |env| lean_calls::lean::env_extension::insert(ext, env, n, info, false));
+    Ok(())
+}
+
+/// `registerEqnsInfo preDef declNames recArgPos fixedParamPerms`.
+pub fn entry_register_eqns_info(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
+    decl_names: LArray<Name>,
+    rec_arg_pos: Nat,
+    fixed_param_perms: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+) -> Res<()> {
+    register_eqns_info(m, &pre_def, &decl_names, &rec_arg_pos, &fixed_param_perms)
 }
