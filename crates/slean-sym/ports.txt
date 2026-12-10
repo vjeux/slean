@@ -851,3 +851,6 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: Lean.Meta.Sym.DSimp.DSimpM.run = d_simp::d_simp_m::entry_d_simp_m_run
 # pending: Lean.Meta.Sym.DSimp.DSimpM.run' = d_simp::d_simp_m::entry_d_simp_m_run_prime
 # pending: Lean.Meta.Sym.dsimp = d_simp::d_simp_m::entry_sym_dsimp
+# Batch T (kernel-perf): Sym.Simp.Goal's simpGoal and simpGoalIgnoringNoProgress.
+# pending: Lean.Meta.Sym.simpGoal = simp::goal::entry_simp_goal
+# pending: Lean.Meta.Sym.simpGoalIgnoringNoProgress = simp::goal::entry_simp_goal_ignoring_no_progress

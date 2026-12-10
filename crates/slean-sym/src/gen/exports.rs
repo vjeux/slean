@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 20c2cba59bdf80fc
+//! ports.txt fingerprint: 27149f22c09b9d15
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6019,6 +6019,18 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_sym_simp_discrtree_pending;
     global l___private_Lean_Meta_Sym_Simp_DiscrTree_0__Lean_Meta_Sym_initCapacity = crate::simp::discr_tree::init_capacity;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_goal_pending;
+    port "Lean.Meta.Sym.simpGoal" = crate::simp::goal::entry_simp_goal {
+        fn l_Lean_Meta_Sym_simpGoal(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::sym::simp::simp_m::Methods, x2: lean_types::lean::meta::sym::simp::simp_m::Config, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::simp::goal::SimpGoalResult via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_simpGoal___boxed;
+    }
+    port "Lean.Meta.Sym.simpGoalIgnoringNoProgress" = crate::simp::goal::entry_simp_goal_ignoring_no_progress {
+        fn l_Lean_Meta_Sym_simpGoalIgnoringNoProgress(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::sym::simp::simp_m::Methods, x2: lean_types::lean::meta::sym::simp::simp_m::Config, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::simp::goal::SimpGoalResult via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_simpGoalIgnoringNoProgress___boxed;
+    }
 }
 
 lean_obj::export! {

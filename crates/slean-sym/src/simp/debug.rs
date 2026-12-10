@@ -90,7 +90,7 @@ pub fn simp_goal_using(
         let methods = mk_methods(s.inner_mut(), decl_names)?;
         let mvar_id = crate::util::preprocess_mvar(s, mvar_id)?;
         let config = Config::mk(lean_obj::Nat::from_u64(100_000), lean_obj::Nat::from_u64(2));
-        let r = lean_calls::lean::meta::sym::simp::goal::simp_goal(s, mvar_id, methods, config)?;
+        let r = crate::simp::goal::simp_goal(s, &mvar_id, &methods, config)?;
         let o = crate::simp::goal::simp_goal_result_to_option(s.inner_mut().inner_mut(), &r)?;
         Ok(o.get().cloned())
     })
