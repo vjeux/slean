@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d45bedcc53590466
+//! ports.txt fingerprint: d9db0600f5fc0cfc
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -7281,6 +7281,19 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_predefinition_equnfold_pending;
+    port "Lean.Meta.tryURefl" = crate::pre_definition::eq_unfold::try_u_refl {
+        fn l_Lean_Meta_tryURefl(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_tryURefl___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_fixedparams_pending;
+    global l_Lean_Elab_FixedParams_instToFormatInfo = crate::pre_definition::fixed_params::inst_to_format_info;
+}
+
+lean_obj::export! {
     pending lean_elab_predefinition_main_pending;
     port "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.addAndCompilePartial" = crate::pre_definition::main::add_and_compile_partial {
         fn l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_addAndCompilePartial(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
@@ -7324,11 +7337,35 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_predefinition_structural_indgroupinfo_pending;
+    global l_Lean_Elab_Structural_instToMessageDataIndGroupInst = crate::pre_definition::structural::ind_group_info::inst_to_message_data_ind_group_inst;
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_structural_indpred_pending;
+    port "Lean.Elab.Structural.mkIndPredBRecOnMotive" = crate::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_motive {
+        fn l_Lean_Elab_Structural_mkIndPredBRecOnMotive(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_mkIndPredBRecOnMotive___boxed;
+    }
+    port "Lean.Elab.Structural.withFunTypes" = crate::pre_definition::structural::ind_pred::with_fun_types {
+        fn l_Lean_Elab_Structural_withFunTypes(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_withFunTypes___boxed;
+        red_arg l_Lean_Elab_Structural_withFunTypes___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Elab_Structural_withFunTypes___redArg___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.withFunTypes.go" = crate::pre_definition::structural::ind_pred::with_fun_types_go {
+        fn l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___boxed;
+        red_arg l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_elab_predefinition_terminationhint_pending;
     port "Lean.Elab.TerminationHints.ensureNone" = crate::pre_definition::termination_hint::termination_hints_ensure_none {
         fn l_Lean_Elab_TerminationHints_ensureNone(x0: lean_types::lean::elab::pre_definition::termination_hint::TerminationHints, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_TerminationHints_ensureNone___boxed;
     }
+    global l_Lean_Elab_TerminationHints_none = crate::pre_definition::termination_hint::termination_hints_none;
 }
 
 lean_obj::export! {

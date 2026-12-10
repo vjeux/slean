@@ -1329,3 +1329,10 @@ _private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.buildArg
 Lean.Elab.FixedParamPerms.fixedArePrefix = pre_definition::fixed_params::perms_fixed_are_prefix
 Lean.Elab.FixedParamPerms.erase = pre_definition::fixed_params::perms_erase
 Lean.Elab.wfRecursion = pre_definition::wf::main::wf_recursion
+# pending (batch off until the landing gate): Lean.Elab.TerminationHints.none = pre_definition::termination_hint::termination_hints_none
+# pending (batch off until the landing gate): Lean.Elab.Structural.instToMessageDataIndGroupInst = pre_definition::structural::ind_group_info::inst_to_message_data_ind_group_inst
+# pending (batch off until the landing gate): Lean.Elab.FixedParams.instToFormatInfo = pre_definition::fixed_params::inst_to_format_info
+# pending (batch off until the landing gate): Lean.Meta.tryURefl = pre_definition::eq_unfold::try_u_refl
+# pending (batch off until the landing gate): Lean.Elab.Structural.mkIndPredBRecOnMotive = pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_motive
+# pending (batch off until the landing gate): Lean.Elab.Structural.withFunTypes = pre_definition::structural::ind_pred::with_fun_types
+# pending (batch off until the landing gate): _private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.withFunTypes.go = pre_definition::structural::ind_pred::with_fun_types_go
