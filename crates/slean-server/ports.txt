@@ -393,3 +393,16 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Server.FileWorker.handleRpcConnect = server::file_worker::handle_rpc_connect
 # pending (batch off until the landing gate): Lean.Server.FileWorker.parseParams = server::file_worker::parse_params
 # pending (batch off until the landing gate): Lean.Server.FileWorker.queueRequest = server::file_worker::queue_request
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleRpcRelease = server::file_worker::handle_rpc_release
+# pending (batch off until the landing gate): Lean.Server.FileWorker.updateDocument = server::file_worker::update_document
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleDidChange = server::file_worker::handle_did_change
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleStaleDependency = server::file_worker::handle_stale_dependency
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleNotification = server::file_worker::handle_notification
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleResponse = server::file_worker::handle_response
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleResponseError = server::file_worker::handle_response_error
+# pending (batch off until the landing gate): Lean.Server.FileWorker.mainLoop = server::file_worker::main_loop
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoNotification = server::file_worker::mk_ilean_info_notification
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanHeaderSetupInfoNotification = server::file_worker::mk_ilean_header_setup_info_notification
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoUpdateNotification = server::file_worker::mk_ilean_info_update_notification
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoFinalNotification = server::file_worker::mk_ilean_info_final_notification
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkImportClosureNotification = server::file_worker::mk_import_closure_notification
