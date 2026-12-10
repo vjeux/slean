@@ -81,6 +81,11 @@ pub(crate) fn auth_options() -> Vec<String> {
         "credential.helper=".into(),
         "-c".into(),
         format!("http.extraHeader=Authorization: Basic {basic}"),
+        // A stalled transfer (under 1 KB/s for a minute) fails instead of hanging the caller.
+        "-c".into(),
+        "http.lowSpeedLimit=1000".into(),
+        "-c".into(),
+        "http.lowSpeedTime=60".into(),
     ]
 }
 

@@ -129,8 +129,19 @@ pub fn heartbeat_fresh(msg: &str, now: u64) -> bool {
 
 fn beat(dir: &Path, remote: &str, auth: &[String]) {
     let msg = format!("queue-merger: alive at {}", unix_now());
-    if let Ok(c) = git_out(dir, &["commit-tree", EMPTY_TREE, "-m", &msg]) {
-        let _ = push_refs(dir, remote, auth, &[format!("+{c}:{HEARTBEAT_REF}")]);
+    // A failed beat is logged (22:11-22:20 the beats stopped while the lock's renewals went on).
+    match git_out(dir, &["commit-tree", EMPTY_TREE, "-m", &msg]) {
+        Ok(c) => {
+            if let Err(e) = push_refs(
+                dir,
+                remote,
+                auth,
+                &[format!("+{}:{HEARTBEAT_REF}", c.trim())],
+            ) {
+                eprintln!("merge-queue: renewing the heartbeat failed: {e}");
+            }
+        }
+        Err(e) => eprintln!("merge-queue: making the heartbeat commit failed: {e}"),
     }
 }
 
