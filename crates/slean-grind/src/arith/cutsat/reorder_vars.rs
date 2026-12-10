@@ -425,3 +425,25 @@ pub fn entry_reorder_var_map(inst: Obj, m: &PersistentArray<Obj>, new2old: &LArr
         r.push(v)
     })
 }
+
+/// `reorderDiseqSplits m old2new`: the decision variables of disequality splits keyed by the
+/// reordered polynomials (`for (p, h) in m`, in the map's fold order).
+pub fn entry_reorder_diseq_splits(
+    m: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Poly, lean_types::lean::expr::FVarId>,
+    old2new: &LArray<Nat>,
+) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<Poly, lean_types::lean::expr::FVarId> {
+    type M = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Poly, lean_types::lean::expr::FVarId>;
+    let entries = lean_containers::phash_map::raw::foldl(m.obj(), Vec::new(), |mut acc, k, v| {
+        acc.push((Poly::from_obj(k.clone()), lean_types::lean::expr::FVarId::from_obj(v.clone())));
+        acc
+    });
+    entries.into_iter().fold(M::empty(), |acc, (p, h)| {
+        lean_calls::lean::data::persistent_hash_map::insert(
+            lean_calls::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
+            lean_calls::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get().clone(),
+            acc,
+            poly_reorder(p, old2new),
+            h,
+        )
+    })
+}
