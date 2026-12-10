@@ -1192,3 +1192,4 @@ Lean.Elab.Command.instMonadExceptOfExceptionCommandElabM._lam_0 = command::inst_
 # pending (init! would interpret): Lean.Elab.Command.instMonadLiftTIOCommandElabM = command::inst_monad_lift_t_io_command_elab_m
 Lean.Elab.Command.liftIO = command::lift_io
 Lean.Elab.Command.withLoggingExceptions = command::with_logging_exceptions
+_private.Lean.Elab.Command.0.Lean.Elab.Command.recordUsedSyntaxKinds = command::record_used_syntax_kinds
