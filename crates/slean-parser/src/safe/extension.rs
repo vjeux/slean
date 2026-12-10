@@ -2470,3 +2470,46 @@ pub fn register_builtin_parser_attribute(
     );
     lean_calls::lean::attributes::register_builtin_attribute(attr).map(|_| ())
 }
+
+/// `evalParserConstUnsafe declName evalFallback? ctx s` (src/Lean/Parser/Extension.lean): the
+/// parser of the constant `declName` (its tokens registered first, as it may be in no category
+/// yet), else the fallback, else an unexpected error with the exception's text.
+pub fn eval_parser_const_unsafe_rs(
+    decl_name: Name,
+    eval_fallback: LOption<Obj>,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    use lean_types::lean::environment::{Context as ImportCtx, ContextApi as _};
+    use lean_types::lean::parser::types::ParserContextCoreApi as _;
+    let core = c.to_parser_context_core();
+    let env = core.to_parser_module_context().env().clone();
+    let opts = core.to_parser_module_context().options().clone();
+    let categories = ext_state(&env).categories().clone();
+    let ictx = ImportCtx::mk(env, opts);
+    match mk_parser_of_constant(&categories, decl_name, ictx.as_obj()) {
+        Ok((_, p)) => {
+            let collect = lean_obj::closure::Closure::from_obj(p.info().collect_tokens().clone());
+            let toks = List::<LString>::from_obj(collect.apply1(List::<LString>::nil().into_obj()));
+            let pf = b::pfn(&p);
+            super::types::with_reset_cache_fn(
+                |c, s| {
+                    let core = c.to_parser_context_core().clone();
+                    let tokens = toks.iter().fold(core.tokens().clone(), |t, tk| {
+                        lean_calls::lean::data::trie::insert(t, tk, tk.clone())
+                    });
+                    super::types::run(&pf, &ParserContext::mk(core.with_tokens(tokens)), s)
+                },
+                &c,
+                s,
+            )
+        }
+        Err(e) => match eval_fallback.get() {
+            Some(f) => super::types::run(&lean_obj::closure::Closure::from_obj(f.clone()), &c, s),
+            None => {
+                let msg = lean_calls::init::system::io_error::to_string(e);
+                super::types::mk_unexpected_error(s, msg, List::nil(), true)
+            }
+        },
+    }
+}

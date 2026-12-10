@@ -878,3 +878,4 @@ Lean.Doc.VersoBlock.view = safe::view::getters::verso_block_view
 # pending (runtime, reached batch 4): Lean.Parser.parseHeader = safe::module::parse_header
 # pending (runtime, reached batch 4): Lean.TSyntax.getVersoBlocks = safe::doc_constants::get_verso_blocks
 # pending (runtime, reached batch 4): Lean.TSyntax.getVersoDelimiter = safe::doc_constants::get_verso_delimiter
+# pending (runtime, reached batch 4): Lean.Parser.evalParserConstUnsafe = safe::extension::eval_parser_const_unsafe_rs
