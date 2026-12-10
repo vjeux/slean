@@ -15,7 +15,7 @@ use lean_containers::SMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{
-    Inhabited, InhabitedApi, MacroScopesViewApi, Name, NameApi, NameView,
+    Inhabited, InhabitedApi, MacroScopesView, MacroScopesViewApi, Name, NameApi, NameView,
 };
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
 use lean_types::lean::data::options::Options;
@@ -242,10 +242,24 @@ pub fn resolve_global_name(
     open_decls: List<OpenDecl>,
     id: Name,
 ) -> List<Prod<Name, List<LString>>> {
-    let opts = opts.clone();
     let view = extract_macro_scopes(id);
-    let mut cur = view.name().clone();
-    let mut projs: Vec<LString> = Vec::new();
+    let cur = view.name().clone();
+    resolve_global_name_loop(env, opts, ns, open_decls, &view, cur, Vec::new())
+}
+/// `resolveGlobalName`'s `loop id projs`: `id` qualified by the namespaces, the open
+/// declarations and the aliases, else its last component a projection and its prefix tried.
+fn resolve_global_name_loop(
+    env: LeanEnvironment,
+    opts: &Options,
+    ns: Name,
+    open_decls: List<OpenDecl>,
+    view: &MacroScopesView,
+    cur: Name,
+    projs: Vec<LString>,
+) -> List<Prod<Name, List<LString>>> {
+    let opts = opts.clone();
+    let mut cur = cur;
+    let mut projs = projs;
     loop {
         let (p, s) = match cur.view() {
             NameView::Str { pre, str } => (pre.clone(), str.clone()),
@@ -409,4 +423,96 @@ pub fn add_alias(env: LeanEnvironment, a: Name, e: Name) -> LeanEnvironment {
         Name::anonymous(),
         WriteLog::missing(),
     )
+}
+
+/// The compiled entries of the private helpers above (Lean/ResolveName.lean).
+pub mod exports {
+    use super::*;
+    use lean_types::lean::local_context::LocalDecl;
+
+    /// `containsDeclOrReserved env declName`.
+    pub fn contains_decl_or_reserved_e(env: LeanEnvironment, n: Name) -> bool {
+        contains_decl_or_reserved(&env, &n)
+    }
+    /// `resolvePrivateName env opts declName`.
+    pub fn resolve_private_name_e(
+        env: LeanEnvironment,
+        opts: &Options,
+        n: Name,
+    ) -> lean_types::Option<Name> {
+        lean_types::Option::from_option(resolve_private_name(&env, opts, &n))
+    }
+    /// `resolveQualifiedName env opts ns id`.
+    pub fn resolve_qualified_name_e(
+        env: LeanEnvironment,
+        opts: &Options,
+        ns: Name,
+        id: Name,
+    ) -> List<Name> {
+        List::from_vec(resolve_qualified_name(&env, opts, &ns, &id))
+    }
+    /// `resolveUsingNamespace env opts id ns`.
+    pub fn resolve_using_namespace_e(
+        env: LeanEnvironment,
+        opts: &Options,
+        id: Name,
+        ns: Name,
+    ) -> List<Name> {
+        List::from_vec(resolve_using_namespace(&env, opts, &id, &ns))
+    }
+    /// `resolveExact env opts id`.
+    pub fn resolve_exact_e(
+        env: LeanEnvironment,
+        opts: &Options,
+        id: Name,
+    ) -> lean_types::Option<Name> {
+        lean_types::Option::from_option(resolve_exact(&env, opts, &id))
+    }
+    /// `resolveOpenDecls env opts id openDecls resolvedIds`.
+    pub fn resolve_open_decls_e(
+        env: LeanEnvironment,
+        opts: &Options,
+        id: Name,
+        decls: List<OpenDecl>,
+        resolved: List<Name>,
+    ) -> List<Name> {
+        let resolved: Vec<Name> = resolved.iter().cloned().collect();
+        List::from_vec(resolve_open_decls(&env, opts, &id, &decls, resolved))
+    }
+    /// `resolveGlobalName.loop env opts ns openDecls extractionResult id projs`.
+    pub fn resolve_global_name_loop_e(
+        env: LeanEnvironment,
+        opts: &Options,
+        ns: Name,
+        open_decls: List<OpenDecl>,
+        view: &MacroScopesView,
+        id: Name,
+        projs: List<LString>,
+    ) -> List<Prod<Name, List<LString>>> {
+        let projs: Vec<LString> = projs.iter().cloned().collect();
+        resolve_global_name_loop(env, opts, ns, open_decls, view, id, projs)
+    }
+    /// `resolveLocalName`'s `matchAuxRecDecl?.go ns`: `localDecl` when `ns` or one of its prefixes
+    /// qualifies the given name to the full declaration name.
+    pub fn resolve_local_name_go(
+        local_decl: LocalDecl,
+        given: MacroScopesView,
+        full_decl_name: &Name,
+        ns: Name,
+    ) -> lean_types::Option<LocalDecl> {
+        let mut ns = ns;
+        loop {
+            let name = name_append(ns.clone(), given.name().clone());
+            if review(given.clone().with_name(name)) == *full_decl_name {
+                return lean_types::Option::from_option(Some(local_decl));
+            }
+            match ns.view() {
+                NameView::Str { pre, .. } => {
+                    let pre = pre.clone();
+                    ns = pre;
+                }
+                _ => return lean_types::Option::from_option(None),
+            }
+        }
+    }
 }

@@ -492,3 +492,125 @@ pub fn register_structure(
         lean_types::lean::environment::WriteLog::decl(name),
     )
 }
+
+/// The compiled entries of the private helpers above (Lean/Structure.lean).
+pub mod exports {
+    use super::*;
+
+    /// `getStructureFieldsFlattenedAux env structName fullNames includeSubobjectFields`.
+    pub fn get_structure_fields_flattened_aux(
+        env: LeanEnvironment,
+        s: Name,
+        full_names: LArray<Name>,
+        include: bool,
+    ) -> LArray<Name> {
+        let mut v: Vec<Name> = full_names.iter().cloned().collect();
+        flattened(&env, &s, &mut v, include);
+        LArray::from_vec(v)
+    }
+
+    /// `getFnForFieldUsing? mkName env structName fieldName`, `mkName` a Lean function.
+    pub fn get_fn_for_field_using_q(
+        mk_name: Obj,
+        env: LeanEnvironment,
+        s: Name,
+        f: Name,
+    ) -> LOption<Name> {
+        let mk = lean_obj::closure::Closure::cast_ref(&mk_name);
+        let def_fn = match proj_fn_for_field(&env, &s, &f) {
+            Some(p) => Name::from_obj(mk.apply1(p.into_obj())),
+            None => Name::from_obj(mk.apply1(name_append(s, f).into_obj())),
+        };
+        LOption::from_option(contains(env, def_fn.clone(), true).then_some(def_fn))
+    }
+
+    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
+
+    /// `findParentProjStruct?.go structName` at `StateM NameSet`: the result and the visited set.
+    pub fn find_parent_proj_struct_q_go(
+        env: LeanEnvironment,
+        proj: &Name,
+        s: Name,
+        visited: NameSet,
+    ) -> Obj {
+        use slean_data::data::name_map::basic::{name_set_contains, name_set_insert};
+        fn go(
+            env: &LeanEnvironment,
+            proj: &Name,
+            s: &Name,
+            visited: NameSet,
+        ) -> (Option<Name>, NameSet) {
+            if name_set_contains(&visited, s) {
+                return (None, visited);
+            }
+            let parents = get_structure_parent_info(env.clone(), s.clone());
+            if let Some(p) = parents.iter().find(|p| is_suffix_of(proj, p.proj_fn())) {
+                return (Some(p.struct_name().clone()), visited);
+            }
+            let mut visited = name_set_insert(visited, s.clone());
+            for p in parents.iter() {
+                let (r, v) = go(env, proj, p.struct_name(), visited);
+                visited = v;
+                if r.is_some() {
+                    return (r, visited);
+                }
+            }
+            (None, visited)
+        }
+        let (r, v) = go(&env, proj, &s, visited);
+        Prod::<LOption<Name>, NameSet>::new(LOption::from_option(r), v).into_obj()
+    }
+
+    /// `getPathToBaseStructure?.go structName path` at `OptionT (StateM NameSet)`: the reversed
+    /// path and the visited set (a failed branch keeps its state).
+    pub fn get_path_to_base_structure_q_go(
+        env: LeanEnvironment,
+        base: &Name,
+        s: Name,
+        path: List<Name>,
+        visited: NameSet,
+    ) -> Obj {
+        use lean_types::ListApi;
+        use slean_data::data::name_map::basic::{name_set_contains, name_set_insert};
+        fn go(
+            env: &LeanEnvironment,
+            base: &Name,
+            s: &Name,
+            path: List<Name>,
+            visited: NameSet,
+        ) -> (Option<List<Name>>, NameSet) {
+            if base == s {
+                let v: Vec<Name> = path.iter().cloned().collect();
+                return (Some(List::from_vec(v.into_iter().rev().collect())), visited);
+            }
+            if name_set_contains(&visited, s) {
+                return (None, visited);
+            }
+            let mut visited = name_set_insert(visited, s.clone());
+            let Some(info) = structure_info(env, s) else {
+                return (None, visited);
+            };
+            for field in info.field_info().iter() {
+                if let Some(parent) = field.subobject_q().get() {
+                    let p = List::cons(field.proj_fn().clone(), path.clone());
+                    let (r, v) = go(env, base, parent, p, visited);
+                    visited = v;
+                    if r.is_some() {
+                        return (r, visited);
+                    }
+                }
+            }
+            for parent in info.parent_info().iter() {
+                let p = List::cons(parent.proj_fn().clone(), path.clone());
+                let (r, v) = go(env, base, parent.struct_name(), p, visited);
+                visited = v;
+                if r.is_some() {
+                    return (r, visited);
+                }
+            }
+            (None, visited)
+        }
+        let (r, v) = go(&env, base, &s, path, visited);
+        Prod::<LOption<List<Name>>, NameSet>::new(LOption::from_option(r), v).into_obj()
+    }
+}

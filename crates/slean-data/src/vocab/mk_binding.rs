@@ -969,3 +969,185 @@ pub fn mk_binding_preserve_order(
     use lean_types::lean::metavar_context::MkBindingContextApi;
     EResult::ok(lean_types::Boxed::new(ctx.preserve_order()), s)
 }
+
+/// `MkBinding.revert xs mvarId`.
+pub fn mk_binding_revert(
+    xs: &LArray<Expr>,
+    m: MVarId,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<lean_types::Prod<Expr, LArray<Expr>>> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let xs: Vec<Expr> = xs.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |mk| {
+            let (e, r) = mk.revert(&xs, &m)?;
+            Ok(lean_types::Prod::new(e, LArray::from_vec(r)))
+        },
+    )
+}
+
+/// `MkBinding.abstractRange xs i e`: `e` with its metavariables' dependencies on `xs` eliminated,
+/// then `xs[:i]` abstracted.
+pub fn mk_binding_abstract_range(
+    xs: &LArray<Expr>,
+    i: &Nat,
+    e: Expr,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let xv: Vec<Expr> = xs.iter().cloned().collect();
+    let i = i.to_small().unwrap_or(usize::MAX);
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |m| m.abstract_range(&xv, i, &e),
+    )
+}
+
+/// `MkBinding.mkBinding isLambda lctx xs e usedOnly usedLetOnly etaReduce generalizeNondepLet`.
+#[allow(clippy::too_many_arguments)]
+pub fn mk_binding_mk_binding(
+    is_lambda: bool,
+    lctx: LocalContext,
+    xs: &LArray<Expr>,
+    e: Expr,
+    used_only: bool,
+    used_let_only: bool,
+    eta_reduce: bool,
+    generalize_nondep_let: bool,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let xv: Vec<Expr> = xs.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |m| {
+            m.mk_binding(
+                is_lambda,
+                &lctx,
+                &xv,
+                &e,
+                used_only,
+                used_let_only,
+                eta_reduce,
+                generalize_nondep_let,
+            )
+        },
+    )
+}
+
+/// `MetavarContext.mkLambda xs e usedOnly usedLetOnly etaReduce generalizeNondepLet
+/// binderInfoForMVars`: `mkBinding (isLambda := true) …`.
+#[allow(clippy::too_many_arguments)]
+pub fn mctx_mk_lambda(
+    xs: &LArray<Expr>,
+    e: Expr,
+    used_only: bool,
+    used_let_only: bool,
+    eta_reduce: bool,
+    generalize_nondep_let: bool,
+    binder_info_for_mvars: BinderInfo,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    mctx_mk_binding(
+        true,
+        xs,
+        e,
+        used_only,
+        used_let_only,
+        eta_reduce,
+        generalize_nondep_let,
+        binder_info_for_mvars,
+        ctx,
+        s,
+    )
+}
+
+/// `MetavarContext.mkForall xs e usedOnly usedLetOnly generalizeNondepLet binderInfoForMVars`:
+/// `mkBinding (isLambda := false) … (etaReduce := false) …`.
+#[allow(clippy::too_many_arguments)]
+pub fn mctx_mk_forall(
+    xs: &LArray<Expr>,
+    e: Expr,
+    used_only: bool,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+    binder_info_for_mvars: BinderInfo,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    mctx_mk_binding(
+        false,
+        xs,
+        e,
+        used_only,
+        used_let_only,
+        false,
+        generalize_nondep_let,
+        binder_info_for_mvars,
+        ctx,
+        s,
+    )
+}
+
+/// `MetavarContext.abstractRange e n xs`: `MkBinding.abstractRange xs n e` with
+/// `{ preserveOrder := false, quotContext := ctx.quotContext }`.
+pub fn mctx_abstract_range(
+    e: Expr,
+    n: &Nat,
+    xs: &LArray<Expr>,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    let xv: Vec<Expr> = xs.iter().cloned().collect();
+    let n = n.to_small().unwrap_or(usize::MAX);
+    run(
+        s,
+        ctx.quot_context(),
+        false,
+        BinderInfo::Implicit,
+        None,
+        |m| m.abstract_range(&xv, n, &e),
+    )
+}
+
+/// `MetavarContext.collectForwardDeps toRevert preserveOrder generalizeNondepLet`:
+/// `MkBinding.collectForwardDeps ctx.lctx toRevert generalizeNondepLet` with
+/// `{ preserveOrder, quotContext := ctx.quotContext }`.
+pub fn mctx_collect_forward_deps(
+    to_revert: LArray<Expr>,
+    preserve_order: bool,
+    generalize_nondep_let: bool,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<LArray<Expr>> {
+    let tr: Vec<Expr> = to_revert.iter().cloned().collect();
+    let lctx = ctx.lctx().clone();
+    run(
+        s,
+        ctx.quot_context(),
+        preserve_order,
+        BinderInfo::Implicit,
+        None,
+        |m| {
+            m.collect_forward_deps(&lctx, &tr, generalize_nondep_let)
+                .map(LArray::from_vec)
+        },
+    )
+}

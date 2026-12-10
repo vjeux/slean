@@ -345,3 +345,331 @@ pub mod to_expr_entries {
         super::instances::rat_mk_int(i)
     }
 }
+
+/// Lean/ToExpr.lean's nullary `ToExpr` instances: closed terms (spec 002 FR16), `ToExpr.mk` of the
+/// compiled code's closures (of the functions or of their lambdas, exported below) and the type.
+pub mod insts {
+    use super::super::expr::{mk_app, mk_app_b, mk_app3, mk_raw_nat_lit};
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Int, LeanLazy, Nat, Obj, Value};
+    use lean_types::lean::expr::LiteralView;
+    use lean_types::lean::level::Level;
+    use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+
+    lean_obj::import! {
+        pap fn mk_nat_lit_pap() -> Closure = "l_Lean_mkNatLit" / 1;
+        pap fn mk_str_lit_pap() -> Closure = "l_Lean_mkStrLit" / 1;
+        pap fn name_to_expr_pap() -> Closure = "l___private_Lean_ToExpr_0__Lean_Name_toExprAux" / 1;
+        pap fn bool_lam_pap() -> Closure = "l_Lean_instToExprBool___lam__0___boxed" / 1;
+        pap fn char_lam_pap() -> Closure = "l_Lean_instToExprChar___lam__0___boxed" / 1;
+        pap fn unit_lam_pap() -> Closure = "l_Lean_instToExprUnit___lam__0" / 1;
+        pap fn fvar_id_lam_pap() -> Closure = "l_Lean_instToExprFVarId___lam__0" / 1;
+        pap fn literal_lam_pap() -> Closure = "l_Lean_instToExprLiteral___lam__0" / 1;
+        pap fn file_path_lam_pap() -> Closure = "l_Lean_instToExprFilePath___lam__0" / 1;
+        pap fn uint8_lam_pap() -> Closure = "l_Lean_instToExprUInt8___lam__0___boxed" / 1;
+        pap fn uint16_lam_pap() -> Closure = "l_Lean_instToExprUInt16___lam__0___boxed" / 1;
+        pap fn uint32_lam_pap() -> Closure = "l_Lean_instToExprUInt32___lam__0___boxed" / 1;
+        pap fn uint64_lam_pap() -> Closure = "l_Lean_instToExprUInt64___lam__0___boxed" / 1;
+        pap fn usize_lam_pap() -> Closure = "l_Lean_instToExprUSize___lam__0___boxed" / 1;
+        pap fn int_lam_pap() -> Closure = "l_Lean_instToExprInt___lam__0___boxed" / 1;
+        pap fn int8_lam_pap() -> Closure = "l_Lean_instToExprInt8___lam__0___boxed" / 1;
+        pap fn int16_lam_pap() -> Closure = "l_Lean_instToExprInt16___lam__0___boxed" / 1;
+        pap fn int32_lam_pap() -> Closure = "l_Lean_instToExprInt32___lam__0___boxed" / 1;
+        pap fn int64_lam_pap() -> Closure = "l_Lean_instToExprInt64___lam__0___boxed" / 1;
+        pap fn isize_lam_pap() -> Closure = "l_Lean_instToExprISize___lam__0___boxed" / 1;
+        pap fn preresolved_lam_pap(inst: Obj) -> Closure = "l_Lean_instToExprPreresolved___lam__0" / 2;
+    }
+
+    fn name(s: &str) -> Name {
+        super::super::closed::mk_name(s)
+    }
+    fn konst(s: &str) -> Expr {
+        mk_const(name(s), List::nil())
+    }
+    fn konst0(s: &str) -> Expr {
+        mk_const(name(s), List::cons(Level::zero(), List::nil()))
+    }
+    fn inst(f: Closure, ty: &'static LeanLazy<Expr>) -> Obj {
+        ToExpr::<Obj>::mk(f.into_obj(), ty.get().clone()).into_obj()
+    }
+    /// `mkApp3 (OfNat.ofNat.{0}) ty (lit n) (inst (lit n))`.
+    fn of_nat_lit(ty: &Expr, of_nat_inst: &Expr, n: Nat) -> Expr {
+        let r = mk_raw_nat_lit(n);
+        mk_app3(
+            OF_NAT0.get().clone(),
+            ty.clone(),
+            r.clone(),
+            mk_app(of_nat_inst.clone(), r),
+        )
+    }
+
+    macro_rules! konsts {
+        ($($id:ident = $f:ident($s:literal);)*) => {
+            $(static $id: LeanLazy<Expr> = LeanLazy::new(|| $f($s));)*
+        };
+    }
+    konsts! {
+        T_BOOL = konst("Bool");
+        T_CHAR = konst("Char");
+        T_UNIT = konst("Unit");
+        T_NAT = konst("Nat");
+        T_STRING = konst("String");
+        T_NAME = konst("Lean.Name");
+        T_FVAR_ID = konst("Lean.FVarId");
+        T_LITERAL = konst("Lean.Literal");
+        T_FILE_PATH = konst("System.FilePath");
+        T_UINT8 = konst("UInt8");
+        T_UINT16 = konst("UInt16");
+        T_UINT32 = konst("UInt32");
+        T_UINT64 = konst("UInt64");
+        T_USIZE = konst("USize");
+        T_INT = konst("Int");
+        T_INT8 = konst("Int8");
+        T_INT16 = konst("Int16");
+        T_INT32 = konst("Int32");
+        T_INT64 = konst("Int64");
+        T_ISIZE = konst("ISize");
+        T_PRERESOLVED = konst("Lean.Syntax.Preresolved");
+        BOOL_FALSE = konst("Bool.false");
+        BOOL_TRUE = konst("Bool.true");
+        CHAR_OF_NAT = konst("Char.ofNat");
+        UNIT_UNIT = konst("Unit.unit");
+        FVAR_ID_MK = konst("Lean.FVarId.mk");
+        LIT_NAT_VAL = konst("Lean.Literal.natVal");
+        LIT_STR_VAL = konst("Lean.Literal.strVal");
+        FILE_PATH_MK = konst("System.FilePath.mk");
+        OF_NAT0 = konst0("OfNat.ofNat");
+        NEG0 = konst0("Neg.neg");
+        UINT8_INST_OF_NAT = konst("UInt8.instOfNat");
+        UINT16_INST_OF_NAT = konst("UInt16.instOfNat");
+        UINT32_INST_OF_NAT = konst("UInt32.instOfNat");
+        UINT64_INST_OF_NAT = konst("UInt64.instOfNat");
+        USIZE_INST_OF_NAT = konst("USize.instOfNat");
+        ISIZE_INST_OF_NAT = konst("ISize.instOfNat");
+        INT_INST_NEG_INT = konst("Int.instNegInt");
+        INT8_INST_NEG = konst("Int8.instNeg");
+        INT16_INST_NEG = konst("Int16.instNeg");
+        INT32_INST_NEG = konst("Int32.instNeg");
+        INT64_INST_NEG = konst("Int64.instNeg");
+        ISIZE_INST_NEG = konst("ISize.instNeg");
+        PRERES_NAMESPACE = konst("Lean.Syntax.Preresolved.namespace");
+        PRERES_DECL = konst("Lean.Syntax.Preresolved.decl");
+    }
+    /// `List.nil.{0} String` and `List.cons.{0} String`.
+    static LIST_NIL_STRING: LeanLazy<Expr> =
+        LeanLazy::new(|| mk_app(konst0("List.nil"), T_STRING.get().clone()));
+    static LIST_CONS_STRING: LeanLazy<Expr> =
+        LeanLazy::new(|| mk_app(konst0("List.cons"), T_STRING.get().clone()));
+
+    macro_rules! instances {
+        ($($id:ident, $f:ident = $pap:ident, $ty:ident;)*) => {
+            $(
+                static $id: LeanLazy<Obj> = LeanLazy::new(|| inst($pap(), &$ty));
+                pub fn $f() -> Obj {
+                    $id.get().clone()
+                }
+            )*
+        };
+    }
+    instances! {
+        INST_BOOL, inst_to_expr_bool = bool_lam_pap, T_BOOL;
+        INST_CHAR, inst_to_expr_char = char_lam_pap, T_CHAR;
+        INST_UNIT, inst_to_expr_unit = unit_lam_pap, T_UNIT;
+        INST_NAT, inst_to_expr_nat = mk_nat_lit_pap, T_NAT;
+        INST_STRING, inst_to_expr_string = mk_str_lit_pap, T_STRING;
+        INST_NAME, inst_to_expr_name = name_to_expr_pap, T_NAME;
+        INST_FVAR_ID, inst_to_expr_fvar_id = fvar_id_lam_pap, T_FVAR_ID;
+        INST_LITERAL, inst_to_expr_literal = literal_lam_pap, T_LITERAL;
+        INST_FILE_PATH, inst_to_expr_file_path = file_path_lam_pap, T_FILE_PATH;
+        INST_UINT8, inst_to_expr_uint8 = uint8_lam_pap, T_UINT8;
+        INST_UINT16, inst_to_expr_uint16 = uint16_lam_pap, T_UINT16;
+        INST_UINT32, inst_to_expr_uint32 = uint32_lam_pap, T_UINT32;
+        INST_UINT64, inst_to_expr_uint64 = uint64_lam_pap, T_UINT64;
+        INST_USIZE, inst_to_expr_usize = usize_lam_pap, T_USIZE;
+        INST_INT, inst_to_expr_int = int_lam_pap, T_INT;
+        INST_INT8, inst_to_expr_int8 = int8_lam_pap, T_INT8;
+        INST_INT16, inst_to_expr_int16 = int16_lam_pap, T_INT16;
+        INST_INT32, inst_to_expr_int32 = int32_lam_pap, T_INT32;
+        INST_INT64, inst_to_expr_int64 = int64_lam_pap, T_INT64;
+        INST_ISIZE, inst_to_expr_isize = isize_lam_pap, T_ISIZE;
+    }
+    /// `instToExprPreresolved`: its lambda over `instToExprString`.
+    static INST_PRERESOLVED: LeanLazy<Obj> =
+        LeanLazy::new(|| inst(preresolved_lam_pap(inst_to_expr_string()), &T_PRERESOLVED));
+    pub fn inst_to_expr_preresolved() -> Obj {
+        INST_PRERESOLVED.get().clone()
+    }
+
+    /// `instToExprISize.mkNat n`.
+    pub fn isize_mk_nat(n: Nat) -> Expr {
+        of_nat_lit(T_ISIZE.get(), ISIZE_INST_OF_NAT.get(), n)
+    }
+
+    /// `if 0 ≤ i then mkNat i.toNat else mkApp3 (Neg.neg.{0}) ty neg (mkNat (-i).toNat)`.
+    fn signed(i: Int, ty: &Expr, neg: &Expr, mk_nat: fn(Nat) -> Expr) -> Expr {
+        // `0 ≤ i`: its `toNat` is its absolute value.
+        if i.to_nat() == i.nat_abs() {
+            mk_nat(i.to_nat())
+        } else {
+            mk_app3(
+                NEG0.get().clone(),
+                ty.clone(),
+                neg.clone(),
+                mk_nat(i.neg().to_nat()),
+            )
+        }
+    }
+
+    /// The instances' lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        pub fn bool_lam_0(b: u8) -> Obj {
+            if b != 0 {
+                BOOL_TRUE.get().clone()
+            } else {
+                BOOL_FALSE.get().clone()
+            }
+            .into_obj()
+        }
+        pub fn char_lam_0(c: u32) -> Obj {
+            mk_app(
+                CHAR_OF_NAT.get().clone(),
+                mk_raw_nat_lit(Nat::from_u64(c as u64)),
+            )
+            .into_obj()
+        }
+        pub fn unit_lam_0(_u: Obj) -> Obj {
+            UNIT_UNIT.get().clone().into_obj()
+        }
+        pub fn fvar_id_lam_0(id: Obj) -> Obj {
+            mk_app(
+                FVAR_ID_MK.get().clone(),
+                name_to_expr_aux(Name::from_obj(id)),
+            )
+            .into_obj()
+        }
+        pub fn literal_lam_0(l: Obj) -> Obj {
+            let lit = lean_types::lean::expr::Literal::from_obj(l);
+            let c = match lit.view() {
+                LiteralView::NatVal { .. } => LIT_NAT_VAL.get().clone(),
+                _ => LIT_STR_VAL.get().clone(),
+            };
+            mk_app(c, Expr::lit(lit)).into_obj()
+        }
+        pub fn file_path_lam_0(p: Obj) -> Obj {
+            mk_app(FILE_PATH_MK.get().clone(), mk_str_lit(LString::from_obj(p))).into_obj()
+        }
+        pub fn uint8_lam_0(u: u8) -> Obj {
+            of_nat_lit(
+                T_UINT8.get(),
+                UINT8_INST_OF_NAT.get(),
+                Nat::from_u64(u as u64),
+            )
+            .into_obj()
+        }
+        pub fn uint16_lam_0(u: u16) -> Obj {
+            of_nat_lit(
+                T_UINT16.get(),
+                UINT16_INST_OF_NAT.get(),
+                Nat::from_u64(u as u64),
+            )
+            .into_obj()
+        }
+        pub fn uint32_lam_0(u: u32) -> Obj {
+            of_nat_lit(
+                T_UINT32.get(),
+                UINT32_INST_OF_NAT.get(),
+                Nat::from_u64(u as u64),
+            )
+            .into_obj()
+        }
+        pub fn uint64_lam_0(u: u64) -> Obj {
+            of_nat_lit(T_UINT64.get(), UINT64_INST_OF_NAT.get(), Nat::from_u64(u)).into_obj()
+        }
+        pub fn usize_lam_0(u: usize) -> Obj {
+            of_nat_lit(
+                T_USIZE.get(),
+                USIZE_INST_OF_NAT.get(),
+                Nat::from_u64(u as u64),
+            )
+            .into_obj()
+        }
+        pub fn int_lam_0(i: &Obj) -> Obj {
+            let i = Int::cast_ref(i).clone();
+            signed(
+                i,
+                T_INT.get(),
+                INT_INST_NEG_INT.get(),
+                inst_to_expr_int_mk_nat,
+            )
+            .into_obj()
+        }
+        pub fn int8_lam_0(i: u8) -> Obj {
+            let i = Int::from_i64(i as i8 as i64);
+            signed(
+                i,
+                T_INT8.get(),
+                INT8_INST_NEG.get(),
+                super::super::instances::int8_mk_nat,
+            )
+            .into_obj()
+        }
+        pub fn int16_lam_0(i: u16) -> Obj {
+            let i = Int::from_i64(i as i16 as i64);
+            signed(
+                i,
+                T_INT16.get(),
+                INT16_INST_NEG.get(),
+                super::super::instances::int16_mk_nat,
+            )
+            .into_obj()
+        }
+        pub fn int32_lam_0(i: u32) -> Obj {
+            let i = Int::from_i64(i as i32 as i64);
+            signed(
+                i,
+                T_INT32.get(),
+                INT32_INST_NEG.get(),
+                super::super::instances::int32_mk_nat,
+            )
+            .into_obj()
+        }
+        pub fn int64_lam_0(i: u64) -> Obj {
+            let i = Int::from_i64(i as i64);
+            signed(
+                i,
+                T_INT64.get(),
+                INT64_INST_NEG.get(),
+                super::super::instances::int64_mk_nat,
+            )
+            .into_obj()
+        }
+        pub fn isize_lam_0(i: usize) -> Obj {
+            let i = Int::from_i64(i as isize as i64);
+            signed(i, T_ISIZE.get(), ISIZE_INST_NEG.get(), isize_mk_nat).into_obj()
+        }
+        pub fn preresolved_lam_0(inst_string: Obj, p: Obj) -> Obj {
+            use lean_types::init::prelude::{Preresolved, PreresolvedView};
+            let p = Preresolved::from_obj(p);
+            match p.view() {
+                PreresolvedView::Namespace { ns } => {
+                    mk_app(PRERES_NAMESPACE.get().clone(), name_to_expr_aux(ns.clone())).into_obj()
+                }
+                PreresolvedView::Decl { n, fields } => {
+                    let inst = ToExpr::<Obj>::cast_ref(&inst_string).clone();
+                    let fs = List::<Obj>::from_obj(fields.clone().into_obj());
+                    let l = super::super::instances::list_to_expr_aux(
+                        &inst,
+                        LIST_NIL_STRING.get(),
+                        LIST_CONS_STRING.get(),
+                        &fs,
+                    );
+                    mk_app_b(PRERES_DECL.get().clone(), name_to_expr_aux(n.clone()), l).into_obj()
+                }
+                _ => unreachable!("Syntax.Preresolved has two constructors"),
+            }
+        }
+    }
+}

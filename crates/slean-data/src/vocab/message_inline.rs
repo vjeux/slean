@@ -389,3 +389,210 @@ pub mod misc {
         MessageData::trace(data, msg, lean_obj::LArray::new())
     }
 }
+
+/// Lean/Message.lean's coercion and `ToMessageData` instances: closed terms (spec 002 FR16), the
+/// compiled code's closures of the functions they wrap, shared as the compiled constants are
+/// (`instToMessageDataName` and `MessageData.instCoeName` are one object, and so on).
+pub mod insts {
+    use super::*;
+    lean_obj::import! {
+        pap fn of_name_pap() -> Closure = "l_Lean_MessageData_ofName" / 1;
+        pap fn of_expr_pap() -> Closure = "l_Lean_MessageData_ofExpr" / 1;
+        pap fn of_level_pap() -> Closure = "l_Lean_MessageData_ofLevel" / 1;
+        pap fn of_syntax_pap() -> Closure = "l_Lean_MessageData_ofSyntax" / 1;
+        pap fn of_format_pap() -> Closure = "l_Lean_MessageData_ofFormat" / 1;
+        pap fn of_list_pap() -> Closure = "l_Lean_MessageData_ofList" / 1;
+        pap fn string_to_message_data_pap() -> Closure = "l_Lean_stringToMessageData" / 1;
+        pap fn message_log_append_pap() -> Closure = "l_Lean_MessageLog_append" / 2;
+        pap fn id_pap(alpha: Obj) -> Closure = "l_id___boxed" / 2;
+        pap fn comp_pap(a: Obj, b: Obj, c: Obj, f: Obj, g: Obj) -> Closure = "l_Function_comp" / 6;
+        pap fn coe_string_lam_0_pap() -> Closure = "l_Lean_MessageData_instCoeString___lam__0" / 1;
+        pap fn coe_mvar_id_lam_0_pap() -> Closure = "l_Lean_MessageData_instCoeMVarId___lam__0" / 1;
+        pap fn coe_list_expr_lam_0_pap() -> Closure = "l_Lean_MessageData_instCoeListExpr___lam__0" / 1;
+        pap fn coe_array_expr_lam_0_pap() -> Closure = "l_Lean_MessageData_instCoeArrayExpr___lam__0___boxed" / 1;
+        pap fn coe_option_expr_lam_0_pap() -> Closure = "l_Lean_MessageData_instCoeOptionExpr___lam__0" / 1;
+        pap fn to_md_option_expr_lam_0_pap() -> Closure = "l_Lean_instToMessageDataOptionExpr___lam__0" / 1;
+        pap fn append_lam_0_pap() -> Closure = "l_Lean_MessageData_instAppend___lam__0" / 2;
+        pap fn serial_to_string_lam_0_pap() -> Closure = "l_Lean_SerialMessage_instToString___lam__0" / 1;
+    }
+
+    static COE_NAME: LeanLazy<Obj> = LeanLazy::new(|| of_name_pap().into_obj());
+    static COE_EXPR: LeanLazy<Obj> = LeanLazy::new(|| of_expr_pap().into_obj());
+    static COE_LEVEL: LeanLazy<Obj> = LeanLazy::new(|| of_level_pap().into_obj());
+    static COE_SYNTAX: LeanLazy<Obj> = LeanLazy::new(|| of_syntax_pap().into_obj());
+    static COE_LIST: LeanLazy<Obj> = LeanLazy::new(|| of_list_pap().into_obj());
+    static TO_MD_STRING: LeanLazy<Obj> = LeanLazy::new(|| string_to_message_data_pap().into_obj());
+    /// `instCoeString._closed_0`: `fun s => .text s`.
+    static COE_STRING_0: LeanLazy<Obj> = LeanLazy::new(|| coe_string_lam_0_pap().into_obj());
+    /// `instCoeString._closed_1`: `ofFormat`, also `instToMessageDataFormat`.
+    static COE_STRING_1: LeanLazy<Obj> = LeanLazy::new(|| of_format_pap().into_obj());
+    /// `instCoeString._closed_2`: `ofFormat ∘ Format.text`.
+    static COE_STRING_2: LeanLazy<Obj> = LeanLazy::new(|| {
+        comp_pap(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            COE_STRING_1.get().clone(),
+            COE_STRING_0.get().clone(),
+        )
+        .into_obj()
+    });
+    static COE_MVAR_ID: LeanLazy<Obj> = LeanLazy::new(|| coe_mvar_id_lam_0_pap().into_obj());
+    static COE_LIST_EXPR: LeanLazy<Obj> = LeanLazy::new(|| coe_list_expr_lam_0_pap().into_obj());
+    static COE_ARRAY_EXPR: LeanLazy<Obj> = LeanLazy::new(|| coe_array_expr_lam_0_pap().into_obj());
+    static COE_OPTION_EXPR: LeanLazy<Obj> =
+        LeanLazy::new(|| coe_option_expr_lam_0_pap().into_obj());
+    static TO_MD_OPTION_EXPR: LeanLazy<Obj> =
+        LeanLazy::new(|| to_md_option_expr_lam_0_pap().into_obj());
+    /// `instToMessageDataMessageData._closed_0`: `id` (its type erased).
+    static TO_MD_MD: LeanLazy<Obj> = LeanLazy::new(|| id_pap(Obj::boxed(0)).into_obj());
+    static MD_APPEND: LeanLazy<Obj> = LeanLazy::new(|| append_lam_0_pap().into_obj());
+    static LOG_APPEND: LeanLazy<Obj> = LeanLazy::new(|| message_log_append_pap().into_obj());
+    static SERIAL_TO_STRING: LeanLazy<Obj> =
+        LeanLazy::new(|| serial_to_string_lam_0_pap().into_obj());
+    /// `MessageData.nil._closed_0`: `ofFormat .nil`.
+    static NIL: LeanLazy<MessageData> = LeanLazy::new(|| message_of_format(Format::nil()));
+    /// `instCoeArrayExpr._lam_0._closed_2`: `ofFormat (.text "#[")`.
+    static ARRAY_OPEN: LeanLazy<MessageData> =
+        LeanLazy::new(|| message_of_format(Format::text(LString::new("#["))));
+    /// `instCoeOptionExpr._lam_0._closed_2`: `ofFormat (.text "none")`.
+    static NONE_TEXT: LeanLazy<MessageData> =
+        LeanLazy::new(|| message_of_format(Format::text(LString::new("none"))));
+    /// `instToMessageDataOptionExpr._lam_0._closed_2`: `ofFormat (.text "<not-available>")`.
+    static NOT_AVAILABLE: LeanLazy<MessageData> =
+        LeanLazy::new(|| message_of_format(Format::text(LString::new("<not-available>"))));
+    /// `errorNameSuffix._closed_0`.
+    static ERROR_NAME_SUFFIX: LeanLazy<LString> = LeanLazy::new(|| LString::new("_namedError"));
+
+    pub fn inst_coe_name() -> Obj {
+        COE_NAME.get().clone()
+    }
+    pub fn inst_to_message_data_name() -> Obj {
+        COE_NAME.get().clone()
+    }
+    pub fn inst_coe_expr() -> Obj {
+        COE_EXPR.get().clone()
+    }
+    pub fn inst_to_message_data_expr() -> Obj {
+        COE_EXPR.get().clone()
+    }
+    pub fn inst_coe_level() -> Obj {
+        COE_LEVEL.get().clone()
+    }
+    pub fn inst_to_message_data_level() -> Obj {
+        COE_LEVEL.get().clone()
+    }
+    pub fn inst_coe_syntax() -> Obj {
+        COE_SYNTAX.get().clone()
+    }
+    pub fn inst_to_message_data_syntax() -> Obj {
+        COE_SYNTAX.get().clone()
+    }
+    pub fn inst_coe_list() -> Obj {
+        COE_LIST.get().clone()
+    }
+    pub fn inst_to_message_data_string() -> Obj {
+        TO_MD_STRING.get().clone()
+    }
+    pub fn inst_coe_format() -> Obj {
+        COE_STRING_1.get().clone()
+    }
+    pub fn inst_to_message_data_format() -> Obj {
+        COE_STRING_1.get().clone()
+    }
+    pub fn inst_coe_string() -> Obj {
+        COE_STRING_2.get().clone()
+    }
+    pub fn inst_coe_mvar_id() -> Obj {
+        COE_MVAR_ID.get().clone()
+    }
+    pub fn inst_to_message_data_mvar_id() -> Obj {
+        COE_MVAR_ID.get().clone()
+    }
+    pub fn inst_coe_list_expr() -> Obj {
+        COE_LIST_EXPR.get().clone()
+    }
+    pub fn inst_coe_array_expr() -> Obj {
+        COE_ARRAY_EXPR.get().clone()
+    }
+    pub fn inst_coe_option_expr() -> Obj {
+        COE_OPTION_EXPR.get().clone()
+    }
+    pub fn inst_to_message_data_option_expr() -> Obj {
+        TO_MD_OPTION_EXPR.get().clone()
+    }
+    pub fn inst_to_message_data_message_data() -> Obj {
+        TO_MD_MD.get().clone()
+    }
+    pub fn inst_append() -> Obj {
+        MD_APPEND.get().clone()
+    }
+    pub fn message_log_inst_append() -> Obj {
+        LOG_APPEND.get().clone()
+    }
+    pub fn serial_message_inst_to_string() -> Obj {
+        SERIAL_TO_STRING.get().clone()
+    }
+    /// `MessageData.nil`.
+    pub fn nil() -> MessageData {
+        NIL.get().clone()
+    }
+    /// `errorNameSuffix`.
+    pub fn error_name_suffix() -> LString {
+        ERROR_NAME_SUFFIX.get().clone()
+    }
+
+    /// The instances' lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `instCoeString._lam_0`: `.text s`.
+        pub fn coe_string_lam_0(s: Obj) -> Obj {
+            Format::text(LString::from_obj(s)).into_obj()
+        }
+        /// `instCoeMVarId._lam_0`: `.ofGoal m`.
+        pub fn coe_mvar_id_lam_0(m: Obj) -> Obj {
+            MessageData::of_goal(lean_types::lean::expr::MVarId::from_obj(m)).into_obj()
+        }
+        /// `instCoeListExpr._lam_0`: `.ofList (es.map ofExpr)`.
+        pub fn coe_list_expr_lam_0(es: Obj) -> Obj {
+            use lean_types::ListApi;
+            let es = lean_types::List::<Expr>::from_obj(es);
+            let v: Vec<MessageData> = es.iter().map(|e| of_expr(e.clone())).collect();
+            crate::vocab::message::message_of_list(lean_types::List::from_vec(v)).into_obj()
+        }
+        /// `instCoeArrayExpr._lam_0`: `arrayExpr.toMessageData es 0 "#["`.
+        pub fn coe_array_expr_lam_0(es: &Obj) -> Obj {
+            let es = lean_obj::LArray::<Expr>::cast_ref(es);
+            crate::vocab::message::message_array_expr(es, Nat::small(0), ARRAY_OPEN.get().clone())
+                .into_obj()
+        }
+        /// `instCoeOptionExpr._lam_0`: `none` as text, else the expression.
+        pub fn coe_option_expr_lam_0(o: Obj) -> Obj {
+            match lean_types::Option::<Expr>::cast_ref(&o).get() {
+                None => NONE_TEXT.get().clone().into_obj(),
+                Some(e) => of_expr(e.clone()).into_obj(),
+            }
+        }
+        /// `instToMessageDataOptionExpr._lam_0`: `<not-available>`, else the expression.
+        pub fn to_md_option_expr_lam_0(o: Obj) -> Obj {
+            match lean_types::Option::<Expr>::cast_ref(&o).get() {
+                None => NOT_AVAILABLE.get().clone().into_obj(),
+                Some(e) => of_expr(e.clone()).into_obj(),
+            }
+        }
+        /// `MessageData.instAppend._lam_0`: `.compose a b`.
+        pub fn append_lam_0(a: Obj, b: Obj) -> Obj {
+            MessageData::compose(MessageData::from_obj(a), MessageData::from_obj(b)).into_obj()
+        }
+        /// `SerialMessage.instToString._lam_0`: `msg.toString` (without the end position).
+        pub fn serial_to_string_lam_0(msg: Obj) -> Obj {
+            let msg = lean_types::lean::message::SerialMessage::from_obj(msg);
+            crate::vocab::message_format::serial_message_to_string(msg, false).into_obj()
+        }
+    }
+
+    fn of_expr(e: Expr) -> MessageData {
+        crate::vocab::message_format::of_expr_port(e)
+    }
+}

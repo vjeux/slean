@@ -48,44 +48,79 @@ pub fn to_expr(
     f: lean_obj::Obj,
     a: lean_types::init::data::r_array::RArray<lean_obj::Obj>,
 ) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
-    use crate::vocab::expr::{mk_app2, mk_app4, mk_const, mk_raw_nat_lit};
-    use lean_obj::Value;
-    use lean_obj::{Nat, Obj};
+    use crate::vocab::expr::mk_const;
     use lean_types::ListApi;
-    use lean_types::init::data::r_array::{RArray, RArrayView};
-    use lean_types::lean::expr::Expr;
     let u = lean_calls::lean::meta::dec_level::get_dec_level(m, ty.clone())?;
     let us = || lean_types::List::from_vec(vec![u.clone()]);
     let leaf = mk_const(rarray_name("Lean.RArray.leaf"), us());
     let branch = mk_const(rarray_name("Lean.RArray.branch"), us());
     let f = lean_obj::closure::Closure::cast_ref(&f);
-    // `go a`
-    fn go(
-        a: &RArray<Obj>,
-        ty: &Expr,
-        f: &lean_obj::closure::Closure,
-        leaf: &Expr,
-        branch: &Expr,
-    ) -> Expr {
-        match a.view() {
-            RArrayView::Leaf { a0 } => mk_app2(
-                leaf.clone(),
-                ty.clone(),
-                Expr::from_obj(f.apply1(a0.clone())),
-            ),
-            RArrayView::Branch {
-                a0: p,
-                a1: l,
-                a2: r,
-            } => mk_app4(
-                branch.clone(),
-                ty.clone(),
-                mk_raw_nat_lit(Nat::clone(p)),
-                go(l, ty, f, leaf, branch),
-                go(r, ty, f, leaf, branch),
-            ),
-            _ => unreachable!(),
-        }
+    Ok(to_expr_go_core(&a, &ty, f, &leaf, &branch))
+}
+
+/// `RArray.toExpr.go a` (private): the leaves as `leaf ty (f x)`, the branches as
+/// `branch ty p l r`.
+fn to_expr_go_core(
+    a: &RArray<Obj>,
+    ty: &lean_types::lean::expr::Expr,
+    f: &Closure,
+    leaf: &lean_types::lean::expr::Expr,
+    branch: &lean_types::lean::expr::Expr,
+) -> lean_types::lean::expr::Expr {
+    use crate::vocab::expr::{mk_app2, mk_app4, mk_raw_nat_lit};
+    use lean_types::init::data::r_array::RArrayView;
+    use lean_types::lean::expr::Expr;
+    match a.view() {
+        RArrayView::Leaf { a0 } => mk_app2(
+            leaf.clone(),
+            ty.clone(),
+            Expr::from_obj(f.apply1(a0.clone())),
+        ),
+        RArrayView::Branch {
+            a0: p,
+            a1: l,
+            a2: r,
+        } => mk_app4(
+            branch.clone(),
+            ty.clone(),
+            mk_raw_nat_lit(Nat::clone(p)),
+            to_expr_go_core(l, ty, f, leaf, branch),
+            to_expr_go_core(r, ty, f, leaf, branch),
+        ),
+        _ => unreachable!("RArray has two constructors"),
     }
-    Ok(go(&a, &ty, f, &leaf, &branch))
+}
+
+/// The private helpers' compiled entries.
+pub mod exports {
+    use super::*;
+
+    /// `RArray.ofFn.go f lb ub`: a leaf when `lb + 1 = ub`, else split at the midpoint.
+    pub fn of_fn_go(_n: &Nat, f: Obj, lb: Nat, ub: &Nat) -> RArray<Obj> {
+        let f = Closure::from_obj(f);
+        let small = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
+        go(
+            &|i| f.apply1(Nat::small(i).into_obj()),
+            small(&lb),
+            small(ub),
+        )
+    }
+
+    /// `RArray.toExpr.go ty f leaf branch a` (`MetaM`, pure).
+    pub fn to_expr_go(
+        _m: &mut lean_types::monad::MetaM<'_>,
+        ty: lean_types::lean::expr::Expr,
+        f: Obj,
+        leaf: lean_types::lean::expr::Expr,
+        branch: lean_types::lean::expr::Expr,
+        a: RArray<Obj>,
+    ) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+        Ok(to_expr_go_core(
+            &a,
+            &ty,
+            Closure::cast_ref(&f),
+            &leaf,
+            &branch,
+        ))
+    }
 }
