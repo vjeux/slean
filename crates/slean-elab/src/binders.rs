@@ -1920,3 +1920,74 @@ pub fn expand_let_eqns_decl(
     })();
     m.finish(r)
 }
+
+/// `expandFun`: `fun xs : ty => b` gets typed simple binders; `fun` with pattern binders is
+/// `expandFunBinders`'s `match`; `fun | alts` is `expandMatchAltsIntoMatch`.
+pub fn expand_fun(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::quot::{arg, args, is_of_kind, matches_null};
+    use lean_types::init::prelude::ResultApi as _;
+    if !is_of_kind(&stx, &mt_term_kind("fun")) {
+        use lean_types::init::prelude::{Exception as MacroException, ExceptionApi as _};
+        return lean_types::init::prelude::Result::error(MacroException::unsupported_syntax(), st);
+    }
+    let f = arg(&stx, 1);
+    if !is_of_kind(&f, &mt_term_kind("basicFun")) {
+        if !is_of_kind(&f, &mt_term_kind("matchAlts")) {
+            use lean_types::init::prelude::{Exception as MacroException, ExceptionApi as _};
+            return lean_types::init::prelude::Result::error(
+                MacroException::unsupported_syntax(),
+                st,
+            );
+        }
+        return expand_match_alts_into_match(&stx, f, false, ctx, st);
+    }
+    let mut m = crate::macro_m::MacroM::new(ctx, st);
+    let r: crate::macro_m::MResult<Syntax> = (|| {
+        let binders = args(&arg(&f, 0));
+        let opt_ty = arg(&f, 1);
+        let body = arg(&f, 3);
+        let fun_of = |m: &crate::macro_m::MacroM, binders: Vec<Syntax>, body: Syntax| {
+            let q = m.quot();
+            let basic = q.node(
+                mt_term_kind("basicFun"),
+                vec![q.null(binders), q.null(vec![]), q.atom("=>"), body],
+            );
+            q.node(mt_term_kind("fun"), vec![q.atom("fun"), basic])
+        };
+        if matches_null(&opt_ty, 1) {
+            let spec = arg(&opt_ty, 0);
+            if !is_of_kind(&spec, &mt_term_kind("typeSpec")) {
+                return m.throw_unsupported();
+            }
+            let ty = arg(&spec, 1);
+            let mut bs = Vec::with_capacity(binders.len());
+            for b in binders {
+                bs.push(simple_binder_with_type(&m, ty.clone(), b)?);
+            }
+            return Ok(fun_of(&m, bs, body));
+        }
+        if !matches_null(&opt_ty, 0) {
+            return m.throw_unsupported();
+        }
+        let binders = LArray::from_vec(binders);
+        let r = m.call(|c, s| {
+            lean_calls::lean::elab::binders::expand_fun_binders(&binders, body, c, s)
+        })?;
+        use lean_types::ProdApi as _;
+        let (bs, rest) = (r.fst().clone(), r.snd().clone());
+        let (new_body, expanded) = (rest.fst().clone(), rest.snd().clone());
+        if !lean_types::BoxedApi::get(&expanded) {
+            return m.throw_unsupported();
+        }
+        Ok(fun_of(&m, bs.iter().cloned().collect(), new_body))
+    })();
+    m.finish(r)
+}

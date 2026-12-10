@@ -1155,3 +1155,4 @@ Lean.Elab.Term.expandSimpleBinderWithType = binders::expand_simple_binder_with_t
 Lean.Elab.Term.expandForall = binders::expand_forall
 Lean.Elab.Term.expandExplicitFun = binders::expand_explicit_fun
 Lean.Elab.Term.expandLetEqnsDecl = binders::expand_let_eqns_decl
+Lean.Elab.Term.expandFun = binders::expand_fun
