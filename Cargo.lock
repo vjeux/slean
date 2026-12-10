@@ -1354,6 +1354,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-leanir"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "slean-compiler-ir",
+ "slean-core",
+ "slean-coverage",
+ "slean-data",
+ "slean-env",
+ "slean-frontend",
+ "slean-ir",
+ "slean-leanobj",
+ "slean-panic",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-leanobj"
 version = "0.0.0"
 dependencies = [

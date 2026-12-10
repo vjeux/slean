@@ -90,9 +90,11 @@ pub const USAGE: &str =
       and slean-rt's `asan` feature (quarantined blocks poisoned in ASan's shadow memory) into
       target/asan, and the toolchain target/slean-asan-toolchain.
   slean [stdlib flags] [--toolchain-base DIR]
-      `stdlib`, then `cargo build --release -p slean-cli -p slean-lake -p slean-leanexport`
+      `stdlib`, then `cargo build --release -p slean-cli -p slean-lake -p slean-leanexport -p
+      slean-leanir`
       linked with its output, then a toolchain directory target/slean-toolchain (bin/lean =
-      slean, bin/lake = slean's lake, bin/leanexport = slean's leanexport; the rest from
+      slean, bin/lake = slean's lake, bin/leanexport = slean's leanexport, bin/leanir = slean's
+      leanir; the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
 ";
@@ -304,11 +306,26 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let leanexport = bin_dir.join("leanexport");
     eprintln!("leanexport: {}", leanexport.display());
+    // slean's `leanir`: LeanIR's `main` in Rust, linked like `slean` (crates/slean-leanir).
+    let status = Command::new(&cargo)
+        .current_dir(&root)
+        .args(["build", "--release", "-p", "slean-leanir"])
+        .args(&features)
+        .env("CARGO_TARGET_DIR", &target)
+        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
+        .env("SLEAN_LINK_ARGS", &link_file)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err("cargo build -p slean-leanir failed".into());
+    }
+    let leanir = bin_dir.join("leanir");
+    eprintln!("leanir: {}", leanir.display());
     let base = match args.value("toolchain-base") {
         Some(d) => PathBuf::from(d),
         None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
     };
-    let toolchain = assemble_toolchain(&slean, &lake, &leanexport, &base, &toolchain_dir)?;
+    let toolchain = assemble_toolchain(&slean, &lake, &leanexport, &leanir, &base, &toolchain_dir)?;
     // The toolchain records the lean-patches set it links, for the oracle's check.
     let record = crate::lean_build::PATCH_RECORD;
     std::fs::copy(lean_build.join(record), toolchain.join(record))
@@ -333,7 +350,7 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
 
 /// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
 /// library relative to the real path of its executable), `bin/lake` a copy of slean's `lake` and
-/// `bin/leanexport` of slean's `leanexport`;
+/// `bin/leanexport` of slean's `leanexport` and `bin/leanir` of slean's `leanir`;
 /// the other executables (the bundled C compiler, ...) are hard links to those of `base`, and
 /// `lib` and `include` link to `base`'s. `base` is the official release when elan has it
 /// (self-contained, with its own C toolchain), else the Lean build.
@@ -341,13 +358,19 @@ fn assemble_toolchain(
     slean: &Path,
     lake: &Path,
     leanexport: &Path,
+    leanir: &Path,
     base: &Path,
     dir: &Path,
 ) -> Result<PathBuf, String> {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     // Replace rather than overwrite in place: the old binary may be running.
-    for (from, name) in [(slean, "lean"), (lake, "lake"), (leanexport, "leanexport")] {
+    for (from, name) in [
+        (slean, "lean"),
+        (lake, "lake"),
+        (leanexport, "leanexport"),
+        (leanir, "leanir"),
+    ] {
         let tmp = bin.join(format!("{name}.tmp"));
         std::fs::copy(from, &tmp)
             .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
@@ -357,7 +380,7 @@ fn assemble_toolchain(
         std::fs::read_dir(base.join("bin")).map_err(|e| format!("{}: {e}", base.display()))?;
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if name == "lean" || name == "lake" || name == "leanexport" {
+        if name == "lean" || name == "lake" || name == "leanexport" || name == "leanir" {
             continue;
         }
         let (from, to) = (entry.path(), bin.join(&name));
@@ -448,6 +471,8 @@ fn rust_defined_symbols(cargo: &str, slean_runtime: bool) -> Result<BTreeSet<Str
             "slean-cli",
             "-p",
             "slean-lake",
+            "-p",
+            "slean-leanir",
             "--message-format=json-render-diagnostics",
         ])
         .args(features)

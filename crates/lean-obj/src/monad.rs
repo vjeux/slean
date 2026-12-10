@@ -82,6 +82,13 @@ impl<S: Value> StateCell<S> {
 /// The bottom of every monad stack: `EIO`, whose world token compiled code does not pass.
 pub struct Io<'a>(PhantomData<&'a ()>);
 
+impl Io<'_> {
+    /// The `EIO` handle of code that runs in `IO` itself (a program's `main`): it has no context.
+    pub fn new() -> Self {
+        Io(PhantomData)
+    }
+}
+
 /// One `ReaderT C (StateRefT S Inner)` layer: a borrowed context, a borrowed state cell and the
 /// inner layer.
 pub struct Layer<'a, C: Value, S: Value, I> {
