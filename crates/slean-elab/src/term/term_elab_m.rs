@@ -4467,7 +4467,7 @@ pub fn elab_term_aux(
             let msg = move |_: &mut TermM<'_>, _: &TermResult<Expr>| {
                 let et = match et_msg.get() {
                     Some(e) => of_expr(e.clone()),
-                    None => string_to_message_data(LString::new("none")),
+                    None => string_to_message_data(LString::new("<not-available>")),
                 };
                 let t = |s: &str| string_to_message_data(LString::new(s));
                 Ok(MessageData::compose(
