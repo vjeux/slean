@@ -389,3 +389,39 @@ pub(crate) fn expr_is_false(e: &Expr) -> bool {
         _ => false,
     }
 }
+
+/// `withoutModifyingState x` (`Types.lean`): `x` with an empty `toProcess`, the goal restored
+/// afterwards (`try … finally`).
+pub fn without_modifying_state<R>(
+    g: &mut GoalM<'_>,
+    x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi};
+    let saved = get_goal(g);
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        goal.with_to_goal_state(gs.with_to_process(LArray::from_vec(Vec::new())))
+    });
+    let r = x(g);
+    g.state().update(move |_| saved);
+    r
+}
+
+/// `withoutModifyingState`'s C entry signature (`x` a Lean `GoalM α`).
+pub fn entry_without_modifying_state(g: &mut GoalM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    without_modifying_state(g, move |g| {
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(g, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
+
+/// `withCheapCasesOnly k` (`Types.lean`): `k` with `cheapCases := true` in the grind context.
+pub fn entry_with_cheap_cases_only(m: &mut GrindM<'_>, k: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    use lean_types::lean::meta::tactic::grind::types::ContextApi;
+    let ctx = m.inner().ctx().clone().with_cheap_cases(true);
+    let mut m2 = m.map_inner(|gctx| gctx.rebind(&ctx));
+    lean_obj::closure::Closure::cast_ref(&k)
+        .call(&mut m2, vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5a16e23920c370eb
+//! ports.txt fingerprint: b49d41d271b7a349
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9185,6 +9185,20 @@ lean_obj::export! {
     port "Lean.Meta.Grind.evalTactic" = crate::action::eval_tactic {
         fn l_Lean_Meta_Grind_evalTactic(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_types::init::prelude::TSyntax, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::List<lean_types::lean::meta::tactic::grind::types::Goal> via lean_types::monad::GrindM<'_>;
         boxed l_Lean_Meta_Grind_evalTactic___boxed;
+    }
+    port "Lean.Meta.Grind.withoutModifyingState" = crate::types_misc::entry_without_modifying_state {
+        fn l_Lean_Meta_Grind_withoutModifyingState(x0: _ O, x1: lean_obj::Obj, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_withoutModifyingState___boxed;
+        red_arg l_Lean_Meta_Grind_withoutModifyingState___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Meta_Grind_withoutModifyingState___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.withCheapCasesOnly" = crate::types_misc::entry_with_cheap_cases_only {
+        fn l_Lean_Meta_Grind_withCheapCasesOnly(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_withCheapCasesOnly___boxed;
+        red_arg l_Lean_Meta_Grind_withCheapCasesOnly___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Grind_withCheapCasesOnly___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.foldEqc" = crate::goal_types::entry_fold_eqc {
+        fn l_Lean_Meta_Grind_foldEqc(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_foldEqc___boxed;
     }
 }
 

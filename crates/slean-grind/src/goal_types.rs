@@ -803,3 +803,25 @@ pub fn entry_for_each_eqc_root(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
     let f = &f;
     for_each_eqc_root(g, f)
 }
+
+/// `foldEqc e init f` (`Types.lean`): `f` folded over `e`'s equivalence class, starting at `e`.
+pub fn entry_fold_eqc(
+    g: &mut GoalM<'_>,
+    e: Expr,
+    init: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    let mut curr = e.clone();
+    let mut r = init;
+    loop {
+        let n = get_enode(g, &curr)?;
+        r = lean_obj::closure::Closure::cast_ref(&f)
+            .call(g, vec![n.clone().into_obj(), r])
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+        if n.next().ptr_eq(&e) {
+            return Ok(r);
+        }
+        curr = n.next().clone();
+    }
+}

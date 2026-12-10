@@ -1390,3 +1390,6 @@ Lean.Meta.Grind.Action.loop = action::entry_loop
 # pending: Lean.Meta.Grind.Arith.Linear.mkRingVarDecl = arith::linear::proof::entry_mk_ring_var_decl
 # pending: Lean.Meta.Grind.Arith.CommRing.getRingId = arith::comm_ring::ring_m::get_ring_id
 # pending: Lean.Meta.Grind.Arith.CommRing.getSemiringId = arith::comm_ring::semiring_m::get_semiring_id
+# pending: Lean.Meta.Grind.withoutModifyingState = types_misc::entry_without_modifying_state
+# pending: Lean.Meta.Grind.withCheapCasesOnly = types_misc::entry_with_cheap_cases_only
+# pending: Lean.Meta.Grind.foldEqc = goal_types::entry_fold_eqc
