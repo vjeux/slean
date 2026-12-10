@@ -31,6 +31,7 @@ pub mod ematch_theorem_ptr;
 pub mod emt_collect;
 pub mod emt_core;
 pub mod emt_eq;
+pub mod emt_misc;
 pub mod eq_resolution;
 pub mod ext;
 pub mod extension;
