@@ -1431,3 +1431,4 @@ Lean.Language.instToSnapshotTreeSnapshotLeaf = language::basic::inst_to_snapshot
 Lean.Language.instToSnapshotTreeDynamicSnapshot = language::basic::inst_to_snapshot_tree_dynamic_snapshot
 Lean.Language.instToSnapshotTreeSnapshotTree = language::basic::inst_to_snapshot_tree_snapshot_tree
 Lean.Language.instMonadLiftProcessingMProcessingTIO = language::basic::inst_monad_lift_processing_m_processing_t_io
+Lean.Elab.instToFormatCustomInfo = info_tree::main::inst_to_format_custom_info

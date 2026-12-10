@@ -1094,3 +1094,15 @@ pub fn delab_term_info_format(
         ftext(explicit),
     ))
 }
+
+mod custom_info_paps {
+    lean_obj::import! {
+        pub pap fn format() -> lean_obj::closure::Closure = "l_Lean_Elab_CustomInfo_format" / 1;
+    }
+}
+
+/// `instToFormatCustomInfo : ToFormat CustomInfo` (`CustomInfo.format`).
+pub fn inst_to_format_custom_info() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    custom_info_paps::format().into_obj()
+}
