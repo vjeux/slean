@@ -896,18 +896,6 @@ pub mod const_entries {
     pub fn any_expr() -> Expr {
         super::any_expr()
     }
-    /// `Expr.isVoid`.
-    pub fn expr_is_void(e: &Expr) -> bool {
-        super::is_void(e)
-    }
-    /// `Expr.isErased`.
-    pub fn expr_is_erased(e: &Expr) -> bool {
-        super::is_erased(e)
-    }
-    /// `Expr.isAny`.
-    pub fn expr_is_any(e: &Expr) -> bool {
-        super::is_any(e)
-    }
     /// `ImpureType.float`.
     pub fn impure_float() -> Expr {
         c(&["Float"])
