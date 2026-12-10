@@ -18,5 +18,6 @@ pub mod links;
 pub mod markdown;
 pub mod module;
 pub mod str_interpolation;
+pub mod term_doc;
 pub mod types;
 pub mod view;
