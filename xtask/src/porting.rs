@@ -712,6 +712,10 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Compiler.LCNF.Simp.DefaultAlt", "tactic-do"),
     ("Lean.Compiler.LCNF.Simp.Basic", "tactic-do"),
     ("Lean.Compiler.LCNF.Simp.Config", "tactic-do"),
+    // 11:29 (compiler-ir, the coordinator): LLVMBindings to kernel (ExplicitRC below too; its
+    // builtin_initialize stays compiler-ir's startup work); 12:06: EmitLLVM to server.
+    ("Lean.Compiler.IR.LLVMBindings", "kernel"),
+    ("Lean.Compiler.IR.EmitLLVM", "server"),
     ("Lean.Elab.BuiltinCommand", "docstring"),
     ("Lean.Elab.Declaration", "docstring"),
     ("Lean.Elab.DefView", "docstring"),
@@ -777,7 +781,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.PrettyPrinter", "runtime"),
     // The impure-phase backend passes are compiler-ir's (IR and compiler-ir, Dec 9).
     ("Lean.Compiler.LCNF.EmitC", "compiler-ir"),
-    ("Lean.Compiler.LCNF.ExplicitRC", "compiler-ir"),
+    ("Lean.Compiler.LCNF.ExplicitRC", "kernel"),
     ("Lean.Compiler.LCNF.ExplicitBoxing", "compiler-ir"),
     ("Lean.Compiler.LCNF.ExpandResetReuse", "compiler-ir"),
     ("Lean.Compiler.LCNF.ResetReuse", "compiler-ir"),
