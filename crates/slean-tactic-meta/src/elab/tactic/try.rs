@@ -429,6 +429,140 @@ pub fn eval_and_suggest(
     add_suggestions(t, tk, &s)
 }
 
+/// `withUnlimitedHeartbeats x` at `TacticM`: `x` with `maxHeartbeats := 0`, counted from now
+/// (`withCurrHeartbeats`).
+fn with_unlimited_heartbeats<R>(
+    t: &mut TacticM<'_>,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use slean_tactic::runtime::TacticCtxOps;
+    let ctx = meta(t).inner().ctx().clone();
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_max_heartbeats(lean_obj::Nat::small(0));
+    let ctx = slean_core::rt::core_m::copy_of(&ctx).with_to_cold(cold);
+    t.with_core_ctx_tactic(&ctx, |t| {
+        let hb = slean_core::rt::imports::get_num_heartbeats();
+        let ctx = meta(t).inner().ctx().clone();
+        let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
+        let ctx = slean_core::rt::core_m::copy_of(&ctx).with_to_cold(cold);
+        t.with_core_ctx_tactic(&ctx, x)
+    })
+}
+
+/// `getMaxHeartbeats`.
+fn get_max_heartbeats(t: &mut TacticM<'_>) -> lean_obj::Nat {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    meta(t).inner().ctx().to_cold().max_heartbeats().clone()
+}
+
+/// `evalAndSuggestWithBy tk tac originalMaxHeartbeats config footer`: `evalAndSuggest` with each
+/// tactic suggestion wrapped as `by tac`, for term mode.
+fn eval_and_suggest_with_by(
+    t: &mut TacticM<'_>,
+    tk: &Syntax,
+    tac: &TSyntax,
+    original_max_heartbeats: &lean_obj::Nat,
+    config: &Config,
+    footer: lean_types::lean::message::MessageData,
+) -> TacticResult<()> {
+    let suggestions = orig::eval_and_collect_suggestions(
+        t,
+        tac.clone(),
+        original_max_heartbeats.clone(),
+        config.clone(),
+    )?;
+    let mut term_suggestions = Vec::new();
+    for s in suggestions.iter() {
+        term_suggestions.push(orig::wrap_suggestion_with_by(t, s.clone())?);
+    }
+    let orig_span = lean_types::Option::some(meta(t).inner().ref_());
+    let c = meta(t).inner_mut();
+    if term_suggestions.len() == 1 {
+        crate::meta::tactic::try_this::add_suggestion(
+            c,
+            tk,
+            term_suggestions[0].clone(),
+            orig_span,
+            &lean_obj::LString::new("Try this:"),
+            lean_types::Option::none(),
+            lean_types::lean::meta::hint::DiffGranularity::None,
+            footer,
+        )
+    } else {
+        crate::meta::tactic::try_this::add_suggestions(
+            c,
+            tk,
+            &LArray::from_vec(term_suggestions),
+            orig_span,
+            &lean_obj::LString::new("Try these:"),
+            lean_types::Option::none(),
+            lean_types::lean::meta::hint::DiffGranularity::None,
+            footer,
+        )
+    }
+}
+
+/// `elabTryCore tk config footer`: `try?` itself: collect what the goal mentions, build the
+/// candidate script, run it and suggest what worked.
+pub fn elab_try_core(
+    t: &mut TacticM<'_>,
+    tk: &Syntax,
+    config: &Config,
+    footer: lean_types::lean::message::MessageData,
+) -> TacticResult<()> {
+    slean_tactic::elab::tactic::basic::focus(t, |t| {
+        slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+            let original_max_heartbeats = get_max_heartbeats(t);
+            with_unlimited_heartbeats(t, |t| {
+                let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+                let info = crate::meta::tactic::r#try::collect::collect(meta(t), &goal, config)?;
+                let stx = orig::mk_try_eval_suggest_stx_unsafe(meta(t), goal, info)?;
+                if config.wrap_with_by() {
+                    eval_and_suggest_with_by(t, tk, &stx, &original_max_heartbeats, config, footer)
+                } else {
+                    eval_and_suggest(t, tk, &stx, &original_max_heartbeats, config)
+                }
+            })
+        })
+    })
+}
+
+/// `collectTryCoreSuggestions config`: `elabTryCore`'s suggestions as tactic syntax, not reported.
+pub fn collect_try_core_suggestions(
+    t: &mut TacticM<'_>,
+    config: &Config,
+) -> TacticResult<Vec<TSyntax>> {
+    slean_tactic::elab::tactic::basic::focus(t, |t| {
+        slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+            let original_max_heartbeats = get_max_heartbeats(t);
+            with_unlimited_heartbeats(t, |t| {
+                let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+                let info = crate::meta::tactic::r#try::collect::collect(meta(t), &goal, config)?;
+                let stx = orig::mk_try_eval_suggest_stx_unsafe(meta(t), goal, info)?;
+                let suggs = orig::eval_and_collect_suggestions(
+                    t,
+                    stx,
+                    original_max_heartbeats,
+                    config.clone(),
+                )?;
+                Ok(suggs
+                    .iter()
+                    .filter_map(|s| match s.suggestion().view() {
+                        lean_types::lean::meta::try_this::SuggestionTextView::Tsyntax {
+                            kind,
+                            a1,
+                        } if slean_tactic::calls::name_beq(kind, TACTIC.get()) => Some(a1.clone()),
+                        _ => None,
+                    })
+                    .collect())
+            })
+        })
+    })
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
@@ -566,6 +700,37 @@ pub mod exports {
         crate::init_ports();
         let v: Vec<Suggestion> = s.iter().cloned().collect();
         super::add_suggestions(t, &tk, &v).map(|()| Obj::boxed(0))
+    }
+
+    pub fn elab_try_core(
+        t: &mut TacticM<'_>,
+        tk: Syntax,
+        config: Config,
+        footer: lean_types::lean::message::MessageData,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        super::elab_try_core(t, &tk, &config, footer).map(|()| Obj::boxed(0))
+    }
+
+    pub fn collect_try_core_suggestions(
+        t: &mut TacticM<'_>,
+        config: Config,
+    ) -> TacticResult<LArray<TSyntax>> {
+        crate::init_ports();
+        super::collect_try_core_suggestions(t, &config).map(LArray::from_vec)
+    }
+
+    pub fn eval_and_suggest_with_by(
+        t: &mut TacticM<'_>,
+        tk: Syntax,
+        tac: TSyntax,
+        original_max_heartbeats: lean_obj::Nat,
+        config: Config,
+        footer: lean_types::lean::message::MessageData,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        super::eval_and_suggest_with_by(t, &tk, &tac, &original_max_heartbeats, &config, footer)
+            .map(|()| Obj::boxed(0))
     }
 
     pub fn eval_and_suggest(

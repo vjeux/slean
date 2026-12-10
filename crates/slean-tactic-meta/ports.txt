@@ -159,3 +159,6 @@ Lean.Tactic.FunInd.isFunInductName = meta::tactic::fun_ind::exports::is_fun_indu
 # pending (batch off until the landing gate): Lean.Elab.Tactic.AutoTry.collectGoalsAndCtxFromMessage = elab::tactic::auto_try::exports::collect_goals_and_ctx_from_message
 # pending (batch off until the landing gate): Lean.Elab.Tactic.AutoTry.findTacticSeqBody = elab::tactic::auto_try::exports::find_tactic_seq_body
 # pending (batch off until the landing gate): Lean.Elab.Tactic.AutoTry.singleGoalAtInsertPos = elab::tactic::auto_try::exports::single_goal_at_insert_pos
+# pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalAndSuggestWithBy = elab::tactic::r#try::exports::eval_and_suggest_with_by
+# pending (batch off until the landing gate): Lean.Elab.Tactic.Try.elabTryCore = elab::tactic::r#try::exports::elab_try_core
+# pending (batch off until the landing gate): Lean.Elab.Tactic.Try.collectTryCoreSuggestions = elab::tactic::r#try::exports::collect_try_core_suggestions
