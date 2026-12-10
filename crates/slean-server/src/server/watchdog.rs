@@ -3105,3 +3105,113 @@ pub fn handle_request(
         _ => forward_request_to_worker(id, method, params, ctx),
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Initialization.
+
+lean_obj::import! {
+    /// `Std.Channel.new`
+    pub fn channel_new<T0: lean_obj::Value>(capacity1: lean_types::Option<lean_obj::Nat>) -> lean_types::lean_std::sync::channel::Channel<T0> = "l_Std_Channel_new"(_, capacity1);
+}
+
+/// `Lean.Server.Watchdog.initAndRunWatchdog args i o` (IO): the server state set up, the
+/// `initialize` request answered, then the main loop.
+pub fn init_and_run_watchdog(
+    args: lean_types::List<LString>,
+    i: lean_types::init::system::io::Stream,
+    o: lean_types::init::system::io::Stream,
+) -> Result<Obj, IoError> {
+    use lean_types::lean::server::watchdog::{
+        ImportData, LogData, ReferenceData, RequestData, ServerRequestData,
+    };
+    let worker_path = find_worker_path()?;
+    let reference_data = lean_calls::lean_std::sync::mutex::mutex_new(ReferenceData::mk(
+        ServerTask::from_obj(crate::server::server_task::pure(Obj::boxed(0)).into_obj()),
+        references_empty(),
+        TreeMap::empty(),
+        lean_obj::LArray::new(),
+    ));
+    start_loading_references(reference_data.clone())?;
+    let file_workers_ref = lean_obj::monad::LeanRef::alloc(FileWorkers::empty());
+    let server_request_data =
+        lean_obj::monad::LeanRef::alloc(ServerRequestData::mk(TreeMap::empty(), Nat::small(0)));
+    let import_data =
+        lean_obj::monad::LeanRef::alloc(ImportData::mk(TreeMap::empty(), TreeMap::empty()));
+    let request_data: lean_types::lean_std::sync::mutex::Mutex<RequestData> =
+        request_data_mutex_new();
+    let init_request = lean_calls::lean::data::lsp::communication::read_lsp_request_as::<
+        lean_types::lean::data::lsp::init_shutdown::InitializeParams,
+    >(
+        i.clone(),
+        LString::new("initialize"),
+        FromJson::from_obj(
+            lean_calls::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZE_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+    )?;
+    let result = lean_types::lean::data::lsp::init_shutdown::InitializeResult::mk(
+        lean_calls::lean::server::watchdog::MK_LEAN_SERVER_CAPABILITIES
+            .get()
+            .clone(),
+        LOption::some(lean_types::lean::data::lsp::init_shutdown::ServerInfo::mk(
+            LString::new("Lean 4 Server"),
+            LOption::some(LString::new("0.3.0")),
+        )),
+    );
+    lean_calls::lean::data::lsp::communication::write_lsp_response(
+        lean_calls::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_RESULT
+            .get()
+            .clone(),
+        o.clone(),
+        lean_types::lean::data::json_rpc::Response::mk(init_request.id().clone(), result),
+    )?;
+    let params = init_request.param().clone();
+    let log_cfg_q = params
+        .initialization_options_q()
+        .get()
+        .and_then(|o| o.log_cfg_q().get().cloned());
+    let log_cfg =
+        lean_calls::lean::server::logging::of_lsp_log_config(LOption::from_option(log_cfg_q))?;
+    let log_chan = if log_cfg.is_enabled() {
+        LOption::some(channel_new(LOption::some(Nat::small(1024))))
+    } else {
+        LOption::none()
+    };
+    let log_data = LogData::mk(log_cfg, log_chan);
+    lean_calls::lean::server::watchdog::run_message_logging_task(log_data.clone())?;
+    let ctx = ServerContext::mk(
+        i,
+        o,
+        log_data,
+        args,
+        file_workers_ref.as_obj().clone(),
+        params,
+        worker_path,
+        reference_data,
+        server_request_data.as_obj().clone(),
+        import_data.as_obj().clone(),
+        request_data,
+    );
+    lean_calls::lean::server::watchdog::init_and_run_watchdog_aux(&ctx)
+}
+
+/// `Lean.Server.Watchdog.watchdogMain args` (IO): the watchdog on stdin/stdout, the process
+/// exiting at the end (1 after an error, printed to stderr).
+pub fn watchdog_main(args: lean_types::List<LString>) -> Result<u32, IoError> {
+    let i = io_calls::get_stdin();
+    let o = io_calls::get_stdout();
+    let e = io_calls::get_stderr();
+    let r: Result<u32, IoError> = match init_and_run_watchdog(args, i, o) {
+        Ok(_) => io_calls::force_exit::<lean_types::Boxed<u32>>(0).map(|b| b.get()),
+        Err(err) => {
+            let s = lean_calls::init::system::io_error::to_string(err);
+            io_calls::stream_put_str_ln(e, LString::new(&format!("Watchdog error: {}", s.as_str())))
+                .and_then(|_| io_calls::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get()))
+        }
+    };
+    // `finally`
+    let _ = r;
+    io_calls::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get())
+}
