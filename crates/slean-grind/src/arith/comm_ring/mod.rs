@@ -2,6 +2,7 @@
 
 pub mod action;
 pub mod eq_cnstr;
+pub mod instances;
 pub mod internalize;
 pub mod inv;
 pub mod non_comm;

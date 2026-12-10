@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bc54cd9501b5d518
+//! ports.txt fingerprint: 39566797a55c07d9
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9024,11 +9024,32 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_commring_noncommringm_pending;
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadRingNonCommRingM = crate::arith::comm_ring::instances::inst_monad_ring_non_comm_ring_m;
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateNonCommRingM = crate::arith::comm_ring::instances::inst_monad_ring_state_non_comm_ring_m;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_commring_noncommsemiringm_pending;
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringNonCommSemiringM = crate::arith::comm_ring::instances::inst_monad_semiring_non_comm_semiring_m;
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringStateNonCommSemiringM = crate::arith::comm_ring::instances::inst_monad_semiring_state_non_comm_semiring_m;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_arith_commring_ringm_pending;
     port "Lean.Meta.Grind.Arith.CommRing.withCheckCoeffDvd" = crate::arith::comm_ring::types::entry_with_check_coeff_dvd {
         fn l_Lean_Meta_Grind_Arith_CommRing_withCheckCoeffDvd(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::RingM<'_>;
         boxed l_Lean_Meta_Grind_Arith_CommRing_withCheckCoeffDvd___boxed;
     }
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingRingM = crate::arith::comm_ring::instances::inst_monad_comm_ring_ring_m;
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateRingM = crate::arith::comm_ring::instances::inst_monad_comm_ring_state_ring_m;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_commring_semiringm_pending;
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadCommSemiringSemiringM = crate::arith::comm_ring::instances::inst_monad_comm_semiring_semiring_m;
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingSemiringM = crate::arith::comm_ring::instances::inst_monad_comm_ring_semiring_m;
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringStateSemiringM = crate::arith::comm_ring::instances::inst_monad_semiring_state_semiring_m;
 }
 
 lean_obj::export! {
