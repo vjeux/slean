@@ -4341,3 +4341,28 @@ pub fn precheck_match(
     }
     Ok(())
 }
+
+/// `mkMatcher._redArg input`: `mkMatcher` with its unused term-level slots dropped (`MetaM`).
+pub fn mk_matcher_red_arg(m: &mut lean_types::monad::MetaM<'_>, input: Obj) -> Result<Obj> {
+    use lean_obj::Value;
+    let input = lean_types::lean::meta::r#match::r#match::MkMatcherInput::from_obj(input);
+    lean_calls::lean::meta::r#match::r#match::mk_matcher(m, input).map(Value::into_obj)
+}
+
+/// `withDepElimPatterns._redArg`: `withDepElimPatterns` without its erased result type.
+pub fn with_dep_elim_patterns_red_arg(
+    m: &mut TermM<'_>,
+    pattern_var_decls: Obj,
+    ps: Obj,
+    match_type: Obj,
+    k: Obj,
+) -> Result<Obj> {
+    use lean_obj::Value;
+    with_dep_elim_patterns(
+        m,
+        LArray::from_obj(pattern_var_decls),
+        LArray::from_obj(ps),
+        Expr::from_obj(match_type),
+        k,
+    )
+}

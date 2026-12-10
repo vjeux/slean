@@ -4403,7 +4403,12 @@ fn nat_add(a: &Nat, b: &Nat) -> Nat {
 
 /// `collectUsed indTypes` (`StateRefT CollectFVars.State MetaM`, state `r`): the free variables of
 /// the inductive types and their constructors' types.
-pub fn collect_used(m: &mut MetaM<'_>, ind_types: LList<InductiveType>, r: Obj) -> R<()> {
+pub fn collect_used(
+    m: &mut MetaM<'_>,
+    ind_types: LList<InductiveType>,
+    st: &lean_types::init::system::st::Ref<Obj, lean_types::lean::util::collect_f_vars::State>,
+) -> R<()> {
+    let r = st.as_obj().clone();
     use lean_types::lean::declaration::ConstructorApi;
     let collect = |m: &mut MetaM<'_>, e: Expr| {
         let e = term::instantiate_mvars(m, e);
@@ -4442,7 +4447,11 @@ pub fn remove_unused(
             .clone(),
     );
     let r_obj = r.as_obj().clone();
-    collect_used(m.inner_mut(), ind_types, r_obj.clone())?;
+    collect_used(
+        m.inner_mut(),
+        ind_types,
+        &lean_types::init::system::st::Ref::from_obj(r_obj.clone()),
+    )?;
     for e in elabs.iter() {
         Closure::from_obj(e.collect_used_f_vars().clone())
             .call(m.inner_mut(), vec![r_obj.clone()])

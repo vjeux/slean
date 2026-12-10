@@ -770,7 +770,8 @@ pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
 }
 
 /// `toTree.go s`.
-fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
+/// `toTree.go s` (in `toTree`'s `where`).
+pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     use crate::port_util::{arg, is_of_kind};
     let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
     if is_of_kind(&s, &term("binop")) {
@@ -934,7 +935,8 @@ fn to_tree_process_un_op(m: &mut TermM<'_>, r: &Syntax, f: Syntax, a: Syntax) ->
 }
 
 /// `toTree.processLeaf s`: `s` elaborated without expected type, with the info trees it made.
-fn to_tree_process_leaf(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
+/// `toTree.processLeaf s`.
+pub fn to_tree_process_leaf(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     let e = tem::elab_term(m, s.clone(), LOption::none(), true, true)?;
     let info = crate::info_tree::main::get_reset_info_trees(m);
     Ok(Tree::term(s, info, e))
@@ -1248,4 +1250,26 @@ pub fn elab_for_in_prime(
         return Err(crate::exception::unsupported_syntax_exception());
     }
     elab_for_in_core(m, &stx, expected_type_q, true)
+}
+
+/// `toTree.processBinOp ref kind f lhs rhs` (the export: owned reference syntax).
+pub fn to_tree_process_bin_op_entry(
+    m: &mut TermM<'_>,
+    r: Syntax,
+    kind: BinOpKind,
+    f: Syntax,
+    lhs: Syntax,
+    rhs: Syntax,
+) -> Result<Tree> {
+    to_tree_process_bin_op(m, &r, kind, f, lhs, rhs)
+}
+
+/// `toTree.processUnOp ref f arg` (the export: owned reference syntax).
+pub fn to_tree_process_un_op_entry(
+    m: &mut TermM<'_>,
+    r: Syntax,
+    f: Syntax,
+    a: Syntax,
+) -> Result<Tree> {
+    to_tree_process_un_op(m, &r, f, a)
 }

@@ -121,7 +121,6 @@ pub fn parse_guard_msgs_filter_action(
     _m: &mut lean_types::monad::CommandM<'_>,
     action_q: LOption<lean_types::init::prelude::TSyntax>,
 ) -> GResult<lean_types::lean::elab::guard_msgs::FilterSpec> {
-    use lean_obj::Value;
     let action_q: Option<lean_types::init::prelude::Syntax> = action_q
         .get()
         .map(|a| lean_types::init::prelude::Syntax::from_obj(a.clone().into_obj()));
@@ -161,7 +160,6 @@ pub fn parse_guard_msgs_filter_severity(
     _m: &mut lean_types::monad::CommandM<'_>,
     sev: lean_types::init::prelude::TSyntax,
 ) -> GResult<lean_obj::Obj> {
-    use lean_obj::Value;
     let sev = lean_types::init::prelude::Syntax::from_obj(sev.into_obj());
     use crate::port_util::{arg, is_of_kind};
     if !is_of_kind(&sev, &kind(&["Lean", "guardMsgsFilterSeverity"])) {
@@ -557,4 +555,137 @@ pub fn elab_guard_panic(
         lean_calls::lean::elab::guard_msgs::log_error_at_elab_guard_msgs(m, &r, msg)?;
     }
     Ok(())
+}
+
+/// The type name `deriving TypeName` gives `GuardMsgFailure` (its declaration's full name).
+fn guard_msg_failure_type_name() -> lean_types::init::dynamic::TypeName<LString> {
+    use lean_types::init::dynamic::TypeNameApi;
+    lean_types::init::dynamic::TypeName::<LString>::mk(
+        kind(&["Lean", "Elab", "Tactic", "GuardMsgs", "GuardMsgFailure"]).into_obj(),
+    )
+}
+
+/// `guardMsgsCodeAction` (`@[builtin_command_code_action guardMsgsCmd]`): on a failed
+/// `#guard_msgs`, a quick fix replacing its doc comment with the messages the command produced.
+pub fn guard_msgs_code_action(
+    _params: &lean_types::lean::data::lsp::code_actions::CodeActionParams,
+    _snap: &lean_types::lean::server::snapshots::Snapshot,
+    _ctx: &lean_types::lean::elab::info_tree::types::ContextInfo,
+    node: &lean_types::lean::elab::info_tree::types::InfoTree,
+    rc: &lean_types::lean::server::requests::RequestContext,
+) -> core::result::Result<
+    lean_obj::LArray<lean_types::lean::server::code_actions::basic::LazyCodeAction>,
+    lean_types::lean::server::requests::RequestError,
+> {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_obj::Value;
+    use lean_types::BoxedApi;
+    use lean_types::lean::data::lsp::basic::{
+        PartialResultParams, PartialResultParamsApi, TextEdit, TextEditApi, WorkDoneProgressParams,
+        WorkDoneProgressParamsApi,
+    };
+    use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionApi};
+    use lean_types::lean::elab::info_tree::types::{CustomInfoApi, InfoTreeView, InfoView};
+    use lean_types::lean::server::code_actions::basic::{LazyCodeAction, LazyCodeActionApi};
+    use lean_types::lean::server::file_worker::utils::{
+        EditableDocumentApi, EditableDocumentCoreApi,
+    };
+    use lean_types::lean::server::requests::RequestContextApi;
+    use lean_types::lean::server::utils::DocumentMetaApi;
+    let InfoTreeView::Node { children, .. } = node.view() else {
+        return Ok(lean_obj::LArray::new());
+    };
+    // the first child `.node (.ofCustomInfo { stx, value }) _` holding a `GuardMsgFailure`
+    let tn = guard_msg_failure_type_name();
+    let mut found: Option<(lean_types::init::prelude::Syntax, LString)> = None;
+    for k in 0..children.size() {
+        let t = children.get(k).expect("a child");
+        if let InfoTreeView::Node { i: info, .. } = t.view() {
+            if let InfoView::OfCustomInfo { i } = info.view() {
+                if let Some(res) = lean_calls::init::dynamic::get_q_impl(i.value(), &tn).get() {
+                    found = Some((i.stx().clone(), res.clone()));
+                    break;
+                }
+            }
+        }
+    }
+    let Some((stx, res)) = found else {
+        return Ok(lean_obj::LArray::new());
+    };
+    let doc = rc.doc().clone();
+    let eager = CodeAction::mk(
+        WorkDoneProgressParams::mk(LOption::none()),
+        PartialResultParams::mk(LOption::none()),
+        LString::new("Update #guard_msgs with generated message"),
+        LOption::some(LString::new("quickfix")),
+        LOption::none(),
+        LOption::some(lean_types::Boxed::new(true)),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
+    // an `IO CodeAction`: the edit computed when the client asks for it, possibly on another
+    // thread (what it captures is shared, PORTING.md)
+    let (e_sh, stx_sh, res_sh, doc_sh) = (
+        lean_obj::Shared::new(eager.clone()),
+        lean_obj::Shared::new(stx),
+        lean_obj::Shared::new(res),
+        lean_obj::Shared::new(doc),
+    );
+    let lazy = lean_obj::closure::Closure::from_fn(1, move |_| {
+        let (e2, stx, res, doc) = (
+            e_sh.get().clone(),
+            stx_sh.get().clone(),
+            res_sh.get().clone(),
+            doc_sh.get().clone(),
+        );
+        let ca = (|| {
+            let Some(start) = lean_calls::init::prelude::syntax_get_pos_q(&stx, true)
+                .get()
+                .cloned()
+            else {
+                return e2.clone();
+            };
+            let head_less = lean_calls::init::syntax::set_arg(
+                stx.clone(),
+                &Nat::from_u64(0),
+                lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new()),
+            );
+            let Some(tail) = lean_calls::init::prelude::syntax_get_pos_q(&head_less, true)
+                .get()
+                .cloned()
+            else {
+                return e2.clone();
+            };
+            let res = reveal_trailing_whitespace(res.clone());
+            let s = res.as_str();
+            let new_text = if s.is_empty() {
+                String::new()
+            } else if s.chars().count() <= 100 - 7 && !s.contains('\n') {
+                format!("/-- {s} -/\n")
+            } else {
+                format!("/--\n{s}\n-/\n")
+            };
+            let range = lean_calls::lean::data::lsp::utf16::utf8_range_to_lsp_range(
+                doc.to_editable_document_core().meta().text().clone(),
+                <lean_types::lean::syntax::Range as lean_types::lean::syntax::RangeApi>::mk(
+                    start, tail,
+                ),
+            );
+            let edit = lean_calls::lean::data::lsp::basic::of_text_edit(
+                lean_calls::lean::server::file_worker::utils::versioned_identifier(doc.clone()),
+                TextEdit::mk(
+                    range,
+                    LString::new(&new_text),
+                    LOption::none(),
+                    LOption::none(),
+                ),
+            );
+            e2.clone().with_edit_q(LOption::some(edit))
+        })();
+        lean_obj::closure::est_out(Ok(ca.into_obj()))
+    });
+    let action = LazyCodeAction::mk(eager, LOption::some(lazy.into_obj()));
+    Ok(lean_obj::LArray::from_vec(vec![action]))
 }

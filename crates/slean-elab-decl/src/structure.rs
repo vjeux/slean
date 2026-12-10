@@ -4820,8 +4820,9 @@ pub fn collect_used_f_vars(
     lctx: lean_types::lean::local_context::LocalContext,
     local_insts: LArray<lean_types::lean::metavar_context::LocalInstance>,
     field_infos: LArray<StructFieldInfo>,
-    r: Obj,
+    st: &lean_types::init::system::st::Ref<Obj, lean_types::lean::util::collect_f_vars::State>,
 ) -> R<()> {
+    let r = st.as_obj().clone();
     use lean_types::lean::elab::structure::{StructFieldDefaultView, StructFieldInfoApi};
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     let ctx = MetaContextApi::with_local_instances(
@@ -4847,8 +4848,12 @@ pub fn collect_used_f_vars(
 pub fn collect_extra_header_l_m_vars(
     m: &mut MetaM<'_>,
     field_infos: LArray<StructFieldInfo>,
-    r: Obj,
+    st: &lean_types::init::system::st::Ref<
+        Obj,
+        lean_types::lean::util::collect_level_m_vars::State,
+    >,
 ) -> R<()> {
+    let r = st.as_obj().clone();
     use lean_types::lean::elab::structure::StructFieldInfoApi;
     for info in field_infos.iter() {
         if struct_field_kind_is_parent(info.kind()) {
