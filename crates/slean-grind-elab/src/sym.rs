@@ -432,3 +432,171 @@ pub fn resolve_extra_theorems(
         lean_obj::LArray::from_vec(thms),
     ))
 }
+
+lean_obj::import! {
+    /// `trivialSimproc` as a closure.
+    pap fn trivial_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_trivialSimproc___boxed" / 11;
+    /// `dischargeNone` as a closure.
+    pap fn discharge_none_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
+    /// `post >> thms.rewrite d` (`addExtraTheorems._lam_0`).
+    pap fn add_extra_theorems_lam_0_pap(post: Obj, thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_addExtraTheorems___lam__0___boxed" / 14;
+    /// `simpArrowTelescope` over `simp` (`mkSimpDefaultMethods._lam_0`).
+    pap fn mk_simp_default_methods_lam_0_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__0___boxed" / 12;
+    /// `simpControl >> arrow` (`mkSimpDefaultMethods._lam_1`).
+    pap fn mk_simp_default_methods_lam_1_pap(arrow: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__1___boxed" / 12;
+    /// `evalGround config >> thms.rewrite d` (`mkSimpDefaultMethods._lam_2`).
+    pap fn mk_simp_default_methods_lam_2_pap(config: Obj, thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__2___boxed" / 14;
+}
+
+/// `elabOptSimproc stx?`: `trivialSimproc` without one.
+pub fn elab_opt_simproc(t: &mut GrindTacticM<'_>, stx: Option<Syntax>) -> Res<Obj> {
+    match stx {
+        None => Ok(trivial_simproc_pap().into_obj()),
+        Some(stx) => crate::simproc_dsl::elab_sym_simproc(t, stx),
+    }
+}
+
+/// `elabOptDischarger stx?`: `dischargeNone` without one.
+pub fn elab_opt_discharger(t: &mut GrindTacticM<'_>, stx: Option<Syntax>) -> Res<Obj> {
+    match stx {
+        None => Ok(discharge_none_pap().into_obj()),
+        Some(stx) => crate::simproc_dsl::elab_sym_discharger(t, stx),
+    }
+}
+
+/// `addExtraTheorems post extraThms d`: `post` followed by rewriting with the extra theorems.
+pub fn add_extra_theorems(
+    _t: &mut GrindTacticM<'_>,
+    post: Obj,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    d: Obj,
+) -> Res<Obj> {
+    if extra_thms.is_empty() {
+        return Ok(post);
+    }
+    let mut thms = lean_types::lean::meta::sym::simp::theorems::Theorems::from_obj(
+        lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    for thm in extra_thms.iter() {
+        thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm.clone());
+    }
+    Ok(add_extra_theorems_lam_0_pap(post, thms.into_obj(), d).into_obj())
+}
+
+/// `mkSimpDefaultMethods extraThms d`: the default variant's methods (control flow and arrow
+/// telescopes before, ground evaluation and the `Sym.simp` set after, then the extra theorems).
+pub fn mk_simp_default_methods(
+    t: &mut GrindTacticM<'_>,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    d: Obj,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
+    use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi};
+    let pre = mk_simp_default_methods_lam_1_pap(mk_simp_default_methods_lam_0_pap().into_obj());
+    let thms =
+        lean_calls::lean::meta::sym::simp::attr::get_sym_simp_theorems(crate::runtime::core(t))?;
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    let post0 = mk_simp_default_methods_lam_2_pap(config.into_obj(), thms.into_obj(), d.clone());
+    let post = add_extra_theorems(t, post0.into_obj(), extra_thms, d)?;
+    Ok(Methods::mk(pre.into_obj(), post))
+}
+
+/// `elabSimpVariant variantName extraThms`: the variant's methods and configuration (the
+/// default variant's for the anonymous name).
+pub fn elab_simp_variant(
+    t: &mut GrindTacticM<'_>,
+    variant_name: Name,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+) -> Res<(
+    lean_types::lean::meta::sym::simp::simp_m::Methods,
+    lean_types::lean::meta::sym::simp::simp_m::Config,
+)> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi, Methods, MethodsApi};
+    use lean_types::lean::meta::sym::simp::variant::SymSimpVariantApi;
+    use slean_core::rt::core_m::CoreOps;
+    if matches!(
+        variant_name.view(),
+        lean_types::init::prelude::NameView::Anonymous
+    ) {
+        let goal = get_main_goal(t)?;
+        let d = lift_grind_m(t, move |g| mk_default_discharger(g, goal))?;
+        let methods = mk_simp_default_methods(t, extra_thms, d)?;
+        return Ok((
+            methods,
+            Config::mk(lean_obj::Nat::small(100_000), lean_obj::Nat::small(2)),
+        ));
+    }
+    let env = crate::runtime::core(t).env();
+    let Some(v) =
+        lean_calls::lean::meta::sym::simp::variant::get_sym_simp_variant_q(env, &variant_name)
+            .get()
+            .cloned()
+    else {
+        return throw_error(
+            t,
+            m!(
+                "unknown Sym.simp variant `",
+                slean_core::rt::message::of_name(&variant_name),
+                "`"
+            ),
+        );
+    };
+    let pre = elab_opt_simproc(t, v.pre_q().get().cloned())?;
+    let post0 = elab_opt_simproc(t, v.post_q().get().cloned())?;
+    let d = elab_opt_discharger(t, v.discharger_q().get().cloned())?;
+    let post = add_extra_theorems(t, post0, extra_thms, d)?;
+    Ok((Methods::mk(pre, post), v.config().clone()))
+}
+
+/// The export of `elabOptSimproc`.
+pub fn entry_elab_opt_simproc(
+    t: &mut GrindTacticM<'_>,
+    stx: lean_types::Option<Syntax>,
+) -> Res<Obj> {
+    elab_opt_simproc(t, stx.get().cloned())
+}
+
+/// The export of `elabOptDischarger`.
+pub fn entry_elab_opt_discharger(
+    t: &mut GrindTacticM<'_>,
+    stx: lean_types::Option<Syntax>,
+) -> Res<Obj> {
+    elab_opt_discharger(t, stx.get().cloned())
+}
+
+/// The export of `addExtraTheorems`.
+pub fn entry_add_extra_theorems(
+    t: &mut GrindTacticM<'_>,
+    post: Obj,
+    extra_thms: lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    d: Obj,
+) -> Res<Obj> {
+    add_extra_theorems(t, post, &extra_thms, d)
+}
+
+/// The export of `mkSimpDefaultMethods`.
+pub fn entry_mk_simp_default_methods(
+    t: &mut GrindTacticM<'_>,
+    extra_thms: lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    d: Obj,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    mk_simp_default_methods(t, &extra_thms, d)
+}
+
+/// The export of `elabSimpVariant`.
+pub fn entry_elab_simp_variant(
+    t: &mut GrindTacticM<'_>,
+    variant_name: Name,
+    extra_thms: lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+) -> Res<
+    lean_types::Prod<
+        lean_types::lean::meta::sym::simp::simp_m::Methods,
+        lean_types::lean::meta::sym::simp::simp_m::Config,
+    >,
+> {
+    let (m, c) = elab_simp_variant(t, variant_name, &extra_thms)?;
+    Ok(lean_types::Prod::new(m, c))
+}
