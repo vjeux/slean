@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 813655ccc4a28f04
+//! ports.txt fingerprint: ad12b8c541a3b1d6
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3848,6 +3848,15 @@ lean_obj::export! {
         fn l_Lean_Meta_getSimpExtension_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getSimpExtension_x3f___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_simproc_pending;
+    port "Lean.Meta.Simp.instBEqSimprocEntry._lam_0" = crate::inst_globals::lams::beq_simproc_entry {
+        fn l_Lean_Meta_Simp_instBEqSimprocEntry___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_Simp_instBEqSimprocEntry___lam__0___boxed;
+    }
+    global l_Lean_Meta_Simp_instBEqSimprocEntry = crate::inst_globals::inst_beq_simproc_entry;
 }
 
 lean_obj::export! {

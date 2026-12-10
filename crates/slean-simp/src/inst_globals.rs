@@ -32,6 +32,8 @@ mod paps {
             "l_Lean_Meta_instToFormatSimpTheorem___lam__0" / 1;
         pub pap fn to_format_simproc_entry() -> lean_obj::closure::Closure =
             "l_Lean_Meta_Simp_instToFormatSimprocEntry___lam__0" / 1;
+        pub pap fn beq_simproc_entry() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_Simp_instBEqSimprocEntry___lam__0___boxed" / 2;
         pub pap fn and_then_simproc() -> lean_obj::closure::Closure =
             "l_Lean_Meta_Simp_instAndThenSimproc___lam__0___boxed" / 11;
         pub pap fn and_then_dsimproc() -> lean_obj::closure::Closure =
@@ -90,6 +92,15 @@ pub mod lams {
         name_format(e.to_simproc_o_lean_entry().decl_name()).into_obj()
     }
 
+    /// `Simp.instBEqSimprocEntry._lam_0`: `e₁.declName == e₂.declName`.
+    pub fn beq_simproc_entry(e1: &Obj, e2: &Obj) -> bool {
+        use lean_types::lean::meta::tactic::simp::types::{
+            SimprocEntry, SimprocEntryApi as _, SimprocOLeanEntryApi as _,
+        };
+        let (e1, e2) = (SimprocEntry::cast_ref(e1), SimprocEntry::cast_ref(e2));
+        e1.to_simproc_o_lean_entry().decl_name() == e2.to_simproc_o_lean_entry().decl_name()
+    }
+
     /// `Simp.instAndThenSimproc._lam_0`: `andThen s₁ (s₂ ()) e`.
     pub fn and_then_simproc(m: &mut SimpM<'_>, s1: Obj, s2: Obj, e: Obj) -> R {
         let s2 = Closure::from_obj(s2).apply(vec![Obj::boxed(0)]);
@@ -116,6 +127,11 @@ pub fn inst_lt_origin() -> Obj {
 /// `instance : ToFormat SimprocEntry`.
 pub fn inst_to_format_simproc_entry() -> Closure {
     paps::to_format_simproc_entry()
+}
+
+/// `instance : BEq SimprocEntry`: `beq e₁ e₂ := e₁.declName == e₂.declName`.
+pub fn inst_beq_simproc_entry() -> Closure {
+    paps::beq_simproc_entry()
 }
 
 /// `instance : AndThen Simproc`: `andThen s₁ s₂ := andThen s₁ (s₂ ())`.
