@@ -468,6 +468,7 @@ pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj>
 }
 
 /// The body of `runTermElabM` under the scope's binders `xs`.
+
 fn run_term_elab_m_body(
     m: &mut lean_types::monad::TermM<'_>,
     var_uids: &lean_obj::LArray<Name>,
@@ -475,6 +476,7 @@ fn run_term_elab_m_body(
     xs: lean_obj::LArray<lean_types::lean::expr::Expr>,
 ) -> CommandResult<Obj> {
     use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::OptionApi as _;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::expr::Expr;
     crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;

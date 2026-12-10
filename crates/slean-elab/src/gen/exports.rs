@@ -1418,10 +1418,6 @@ lean_obj::export! {
         l_Lean_Elab_Command_runStatefulLintersAsync(O, O, O) -> O; // Lean.Elab.Command.runStatefulLintersAsync def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_runStatefulLintersAsync___boxed(O, O, O, O) -> O; // Lean.Elab.Command.runStatefulLintersAsync (boxed)
         l_Lean_Elab_Command_runStatefulLinters___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.runStatefulLinters (boxed)
-        l_Lean_Elab_Command_runTermElabM(O, O, O, O) -> O; // Lean.Elab.Command.runTermElabM def (Erased, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_runTermElabM___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.runTermElabM (boxed)
-        l_Lean_Elab_Command_runTermElabM___redArg(O, O, O) -> O; // Lean.Elab.Command.runTermElabM._redArg def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_runTermElabM___redArg___boxed(O, O, O, O) -> O; // Lean.Elab.Command.runTermElabM._redArg (boxed)
         l_Lean_Elab_Command_tryCatch___redArg(O, O, O, O) -> O; // Lean.Elab.Command.tryCatch._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_tryCatch___redArg___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.tryCatch._redArg (boxed)
         l_Lean_Elab_Command_withInitQuotContext(O, O, O, O) -> O; // Lean.Elab.Command.withInitQuotContext def (TObject, Object, @& Object, @& TObject, Void) : Object
@@ -1538,6 +1534,11 @@ lean_obj::export! {
     port "_private.Lean.Elab.Command.0.Lean.Elab.Command.mkInfoTree" = crate::command::mk_info_tree {
         fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_mkInfoTree(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Syntax, x2: lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::elab::info_tree::types::InfoTree>, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::info_tree::types::InfoTree via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_mkInfoTree___boxed;
+    }
+    port "Lean.Elab.Command.runTermElabM" = crate::command::run_term_elab_m {
+        fn l_Lean_Elab_Command_runTermElabM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_runTermElabM___boxed;
+        red_arg l_Lean_Elab_Command_runTermElabM___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Elab_Command_runTermElabM___redArg___boxed;
     }
 }
 

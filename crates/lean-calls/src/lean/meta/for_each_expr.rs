@@ -41,3 +41,8 @@ lean_obj::import! {
     #[slot]
     pub fn for_each_expr_prime_visit<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, T0>, r_fn3: lean_obj::Obj, x4: lean_types::init::system::st::STWorld<T0>, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, e6: lean_types::lean::expr::Expr, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::Expr, lean_obj::Obj>>) -> T0 = "l___private_Lean_Meta_ForEachExpr_0__Lean_Meta_forEachExpr_x27_visit"(_, inst1, inst2, r_fn3, x4, x5, e6, a7);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Meta.mkForallFVars'` (calls-aux.txt)
+    pub fn mk_forall_f_vars_prime(m: &mut lean_types::monad::MetaM<'_>, xs: lean_obj::LArray<lean_types::lean::expr::Expr>, ty: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkForallFVars_x27"(xs, ty, m..4);
+}
