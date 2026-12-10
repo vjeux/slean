@@ -35,6 +35,13 @@ use lean_calls::lean::elab::tactic::r#try as orig;
 
 slean_sym::name! {
     TRY_RESULT = "Lean.Parser.Tactic.tryResult",
+    FAIL = "Lean.Parser.Tactic.fail",
+    STR_LIT = "str",
+    IMPOSSIBLE = "Lean.Parser.Tactic.impossible",
+    DECIDE = "Lean.Parser.Tactic.decide",
+    INTROS = "Lean.Parser.Tactic.intros",
+    EXACT_Q = "Lean.Parser.Tactic.exact?",
+    ONLY_USER_SUGGESTIONS = "debug.tactic.try.onlyUserSuggestions",
     BY_TACTIC = "Lean.Parser.Term.byTactic",
     TERM = "term",
     CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
@@ -2272,6 +2279,242 @@ fn mk_all_ind_stx(m: &mut MetaM<'_>, info: &TryInfo, cont: &TSyntax) -> MetaResu
     Ok(mk_first_stx(m.inner_mut(), &tacs)?)
 }
 
+/// `fail "msg"`.
+fn fail_stx(i: &lean_types::init::prelude::SourceInfo, quoted: &str) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    node(
+        i,
+        FAIL.get(),
+        vec![
+            atom(i, "fail"),
+            null_node(i, vec![node(i, STR_LIT.get(), vec![atom(i, quoted)])]),
+        ],
+    )
+}
+
+/// `optConfig` without items.
+fn empty_config(i: &lean_types::init::prelude::SourceInfo) -> Syntax {
+    use crate::quote::{node, null_node};
+    node(i, OPT_CONFIG.get(), vec![null_node(i, vec![])])
+}
+
+/// `impossible by tac`.
+fn impossible_by(i: &lean_types::init::prelude::SourceInfo, tac: Syntax) -> Syntax {
+    use crate::quote::{atom, node};
+    node(
+        i,
+        IMPOSSIBLE.get(),
+        vec![
+            atom(i, "impossible"),
+            empty_config(i),
+            atom(i, "by"),
+            seq1(i, &tac),
+        ],
+    )
+}
+
+/// `mkTryEvalSuggestStxUnsafe goal info`: the `try?` script: the built-in branches (simple
+/// tactics, `simp`, `grind`, `simp_all`, `impossible`, library suggestions, (function) induction,
+/// `intros` and `exact?`), then the `@[try_suggestion]` generators' tactics.
+fn mk_try_eval_suggest_stx_unsafe(
+    m: &mut MetaM<'_>,
+    goal: &lean_types::lean::expr::MVarId,
+    info: &TryInfo,
+) -> MetaResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::tactic::r#try::TrySuggestionEntryApi as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
+        lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
+        LArray<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry>,
+    >::from_obj(orig::TRY_SUGGESTION_EXTENSION.get().clone());
+    let env = m.inner().env().clone();
+    let inst = lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(LArray::<
+        lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
+    >::new(
+    )));
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    let user_entries =
+        lean_calls::lean::scoped_env_extension::get_state(&inst, &ext, env, &async_mode, false);
+    let mut user_tactics: Vec<TSyntax> = Vec::new();
+    for entry in user_entries.iter() {
+        let r = (|| -> MetaResult<Vec<TSyntax>> {
+            let generator =
+                orig::eval_const_at_mk_try_eval_suggest_stx(m, entry.name().clone(), true)?;
+            let generator = lean_obj::closure::Closure::from_obj(generator);
+            let suggestions = generator
+                .call(
+                    m,
+                    vec![
+                        lean_obj::Value::into_obj(goal.clone()),
+                        lean_obj::Value::into_obj(info.clone()),
+                    ],
+                )
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            let suggestions = LArray::<TSyntax>::from_obj(suggestions);
+            let mut acc = Vec::new();
+            for user_tac in suggestions.iter() {
+                let expanded = orig::expand_user_tactic(m, user_tac.clone(), goal.clone())?;
+                acc.extend(expanded.iter().cloned());
+            }
+            Ok(acc)
+        })();
+        match r {
+            Ok(acc) => user_tactics.extend(acc),
+            Err(e)
+                if lean_obj::except::LeanException::is_interrupt(&e)
+                    || lean_obj::except::LeanException::is_runtime(&e) =>
+            {
+                return Err(e);
+            }
+            Err(e) => {
+                let msg = m!(
+                    "try_suggestion generator ",
+                    slean_core::rt::message::of_name(entry.name()),
+                    " failed: ",
+                    lean_calls::lean::exception::to_message_data(e),
+                    ""
+                );
+                orig::log_warning_at_try_meta(m, msg)?;
+            }
+        }
+    }
+    let opts = m.inner().options().clone();
+    if slean_core::rt::options::get_bool(&opts, ONLY_USER_SUGGESTIONS.get(), false) {
+        let i = ref_info(m.inner());
+        if user_tactics.is_empty() {
+            return Ok(tsyntax(fail_stx(
+                &i,
+                "\"debug.tactic.try.onlyUserSuggestions is set but no user suggestions were produced\"",
+            )));
+        }
+        let tacs: Vec<Syntax> = user_tactics.iter().map(|t| raw(t).clone()).collect();
+        return Ok(tsyntax(alts(
+            &i,
+            ATTEMPT_ALL_PAR.get(),
+            "attempt_all_par",
+            &tacs,
+        )));
+    }
+    let simple = mk_simple_tac_stx(m.inner_mut())?;
+    let simp = mk_simp_stx(m.inner_mut())?;
+    let grind = mk_grind_stx(m, info)?;
+    let i = ref_info(m.inner());
+    let simp_all = node(
+        &i,
+        SIMP_ALL.get(),
+        vec![
+            atom(&i, "simp_all"),
+            empty_config(&i),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+        ],
+    );
+    let atomic = tsyntax(alts(
+        &i,
+        ATTEMPT_ALL_PAR.get(),
+        "attempt_all_par",
+        &[
+            raw(&simple).clone(),
+            raw(&simp).clone(),
+            raw(&grind).clone(),
+            simp_all,
+        ],
+    ));
+    let i = ref_info(m.inner());
+    let decide = node(&i, DECIDE.get(), vec![atom(&i, "decide"), empty_config(&i)]);
+    let simp_plain = node(
+        &i,
+        SIMP.get(),
+        vec![
+            atom(&i, "simp"),
+            empty_config(&i),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+        ],
+    );
+    let grind_plain = node(
+        &i,
+        GRIND.get(),
+        vec![
+            atom(&i, "grind"),
+            empty_config(&i),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+        ],
+    );
+    let impossible = tsyntax(alts(
+        &i,
+        FIRST_PAR.get(),
+        "first_par",
+        &[
+            impossible_by(&i, decide),
+            impossible_by(&i, simp_plain),
+            impossible_by(&i, grind_plain),
+        ],
+    ));
+    let atomic_suggestions = mk_atomic_with_suggestions_stx(m.inner_mut())?;
+    let i = ref_info(m.inner());
+    let atomic_or_suggestions = tsyntax(alts(
+        &i,
+        FIRST.get(),
+        "first",
+        &[raw(&atomic).clone(), raw(&atomic_suggestions).clone()],
+    ));
+    let fun_inds = mk_all_fun_ind_stx(m, info, &atomic_or_suggestions)?;
+    let inds = mk_all_ind_stx(m, info, &atomic_or_suggestions)?;
+    let i = ref_info(m.inner());
+    let intros = node(
+        &i,
+        INTROS.get(),
+        vec![atom(&i, "intros"), null_node(&i, vec![])],
+    );
+    let exact_q = node(
+        &i,
+        EXACT_Q.get(),
+        vec![atom(&i, "exact?"), empty_config(&i), null_node(&i, vec![])],
+    );
+    let first = alts(
+        &i,
+        FIRST.get(),
+        "first",
+        &[raw(&simple).clone(), raw(&simp).clone(), exact_q],
+    );
+    let seq = node(
+        &i,
+        TACTIC_SEQ.get(),
+        vec![node(
+            &i,
+            TACTIC_SEQ1_INDENTED.get(),
+            vec![null_node(&i, vec![intros, atom(&i, ";"), first])],
+        )],
+    );
+    let extra = node(&i, PAREN.get(), vec![atom(&i, "("), seq, atom(&i, ")")]);
+    let mut branches = vec![
+        raw(&atomic).clone(),
+        raw(&impossible).clone(),
+        raw(&atomic_suggestions).clone(),
+        raw(&fun_inds).clone(),
+        raw(&inds).clone(),
+        extra,
+    ];
+    if !user_tactics.is_empty() {
+        let i = ref_info(m.inner());
+        let tacs: Vec<Syntax> = user_tactics.iter().map(|t| raw(t).clone()).collect();
+        branches.push(alts(&i, ATTEMPT_ALL_PAR.get(), "attempt_all_par", &tacs));
+    }
+    let i = ref_info(m.inner());
+    Ok(tsyntax(alts(&i, FIRST.get(), "first", &branches)))
+}
+
 /// `toSuggestion t`: the tactic as a suggestion (the `TSyntax` coercion).
 fn to_suggestion(t: &TSyntax) -> Suggestion {
     Suggestion::mk(
@@ -2500,7 +2743,7 @@ pub fn elab_try_core(
             with_unlimited_heartbeats(t, |t| {
                 let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
                 let info = crate::meta::tactic::r#try::collect::collect(meta(t), &goal, config)?;
-                let stx = orig::mk_try_eval_suggest_stx_unsafe(meta(t), goal, info)?;
+                let stx = mk_try_eval_suggest_stx_unsafe(meta(t), &goal, &info)?;
                 if config.wrap_with_by() {
                     eval_and_suggest_with_by(t, tk, &stx, &original_max_heartbeats, config, footer)
                 } else {
@@ -2522,7 +2765,7 @@ pub fn collect_try_core_suggestions(
             with_unlimited_heartbeats(t, |t| {
                 let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
                 let info = crate::meta::tactic::r#try::collect::collect(meta(t), &goal, config)?;
-                let stx = orig::mk_try_eval_suggest_stx_unsafe(meta(t), goal, info)?;
+                let stx = mk_try_eval_suggest_stx_unsafe(meta(t), &goal, &info)?;
                 let suggs =
                     eval_and_collect_suggestions(t, &stx, &original_max_heartbeats, config)?;
                 Ok(suggs
@@ -2544,6 +2787,15 @@ pub fn collect_try_core_suggestions(
 pub mod exports {
     use super::*;
     use lean_obj::Obj;
+
+    pub fn mk_try_eval_suggest_stx_unsafe(
+        m: &mut MetaM<'_>,
+        goal: lean_types::lean::expr::MVarId,
+        info: TryInfo,
+    ) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_try_eval_suggest_stx_unsafe(m, &goal, &info)
+    }
 
     pub fn eval_and_collect_suggestions(
         t: &mut TacticM<'_>,
