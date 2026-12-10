@@ -331,7 +331,76 @@ pub fn config_with_key_set_transparency(
 }
 
 /// The compiled entries.
+
+/// `Meta.withRestoreOrSaveFull reusableResult? act`: a reusable result restores its Meta state,
+/// then (`Core.withRestoreOrSaveFull`) its Core state and heartbeats (asserting the context is
+/// not recording dependencies) and returns its value; otherwise `act` runs and its value comes
+/// back with the Core state, the heartbeats it took and the Meta state.
+pub fn with_restore_or_save_full(
+    m: &mut MetaM<'_>,
+    reusable: Option<(Obj, lean_types::lean::meta::basic::SavedState)>,
+    act: Obj,
+) -> MetaResult<(Obj, lean_types::lean::meta::basic::SavedState)> {
+    use lean_types::lean::core_m::{ContextApi as _, SavedStateApi as CoreSavedStateApi};
+    use lean_types::lean::meta::basic::SavedStateApi as _;
+    if let Some((_, state)) = &reusable {
+        let meta = state.meta().clone();
+        m.state().update(|_| meta);
+    }
+    let (a, core) = match reusable {
+        Some((val, state)) => {
+            use lean_types::init::prelude::InhabitedApi as _;
+            if m.inner().ctx().is_recording_deps() {
+                let _: Nat = lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+                    lean_obj::LString::new(
+                        "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
+                    ),
+                );
+                return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                    .get()
+                    .default()
+                    .clone());
+            }
+            let core = state.core().clone();
+            let to_state = core.to_state().clone();
+            m.inner_mut().state().update(|_| to_state);
+            let _ = lean_calls::init::system::io::add_heartbeats(core.passed_heartbeats());
+            (val, core)
+        }
+        None => {
+            let start = lean_calls::init::system::io::get_num_heartbeats();
+            let a = Closure::from_obj(act)
+                .call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            let s = m
+                .inner()
+                .with_state(|s: &lean_types::lean::core_m::State| s.clone());
+            let stop = lean_calls::init::system::io::get_num_heartbeats();
+            let core = <lean_types::lean::core_m::SavedState as CoreSavedStateApi>::mk(
+                s,
+                stop.sub(&start),
+            );
+            (a, core)
+        }
+    };
+    let meta = m.with_state(|s: &lean_types::lean::meta::basic::State| s.clone());
+    Ok((a, lean_types::lean::meta::basic::SavedState::mk(core, meta)))
+}
 pub mod exports {
+
+    /// `Meta.withRestoreOrSaveFull reusableResult? act`.
+    pub fn with_restore_or_save_full(
+        m: &mut MetaM<'_>,
+        reusable: lean_types::Option<
+            lean_types::Prod<Obj, lean_types::lean::meta::basic::SavedState>,
+        >,
+        act: Obj,
+    ) -> MetaResult<lean_types::Prod<Obj, lean_types::lean::meta::basic::SavedState>> {
+        let reusable = reusable.get().map(|p| (p.fst().clone(), p.snd().clone()));
+        let (a, s) = super::with_restore_or_save_full(m, reusable, act)?;
+        Ok(lean_types::Prod::new(a, s))
+    }
 
     pub fn synth_instance_cache_roll_back(
         c: PersistentHashMap<

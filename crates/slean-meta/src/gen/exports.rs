@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7eadb807f1336faa
+//! ports.txt fingerprint: d10133153e1913de
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6197,6 +6197,11 @@ lean_obj::export! {
     port "Lean.Meta.mapForallTelescope" = crate::basic_misc::exports::map_forall_telescope {
         fn l_Lean_Meta_mapForallTelescope(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mapForallTelescope___boxed;
+    }
+    port "Lean.Meta.withRestoreOrSaveFull" = crate::basic_state::exports::with_restore_or_save_full {
+        fn l_Lean_Meta_withRestoreOrSaveFull(x0: _ O, x1: lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::SavedState>>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::SavedState> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withRestoreOrSaveFull___boxed;
+        red_arg l_Lean_Meta_withRestoreOrSaveFull___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_withRestoreOrSaveFull___redArg___boxed;
     }
 }
 
