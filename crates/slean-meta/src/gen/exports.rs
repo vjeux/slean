@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 434644187943147a
+//! ports.txt fingerprint: 61c4fbb577db8f24
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5997,6 +5997,11 @@ lean_obj::export! {
     port "Lean.Meta.recordSynthPendingFailure" = crate::basic_state::exports::record_synth_pending_failure {
         fn l_Lean_Meta_recordSynthPendingFailure(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_recordSynthPendingFailure___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAux" = crate::scoped::exports::forall_telescope_reducing_aux {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_obj::Nat>, x3: lean_obj::Obj, x4: bool, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux___redArg___boxed;
     }
 }
 

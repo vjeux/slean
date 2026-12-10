@@ -282,6 +282,21 @@ pub mod exports {
         let c = Closure::from_obj(k);
         m.forall_telescope_reducing(ty, cleanup, whnf_type, telescope_k(&c))
     }
+    /// `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
+    pub fn forall_telescope_reducing_aux(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        max_fvars: lean_types::Option<lean_obj::Nat>,
+        k: Obj,
+        cleanup: bool,
+        whnf_type: bool,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let max = max_fvars
+            .get()
+            .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize));
+        m.forall_telescope_reducing_aux(ty, max, cleanup, whnf_type, telescope_k(&c))
+    }
     pub fn forall_telescope_reducing_aux_aux(
         m: &mut MetaM<'_>,
         reducing: bool,
