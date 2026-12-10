@@ -218,14 +218,10 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })?;
     let mvar_id =
         lean_calls::lean::meta::tactic::bv_decide::normalize::basic::mvar_id(state.target());
-    if lean_calls::lean::elab::tactic::grind::bv_decide::grind_mvar_is_assigned(t, &mvar_id)? {
+    if crate::rewrite::is_assigned(t, &mvar_id) {
         replace_main_goal(t, List::nil())
     } else {
-        lean_calls::lean::elab::tactic::grind::bv_decide::grind_bv_throw_error(
-            t,
-            m!("`bv_normalize` failed to close the goal"),
-        )
-        .map(drop)
+        crate::runtime::throw_error(t, m!("`bv_normalize` failed to close the goal"))
     }
 }
 
@@ -267,17 +263,16 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 gm.state().set(goal);
                 Ok(())
             }
-            _ => lean_calls::lean::elab::tactic::grind::bv_decide::goal_bv_panic(
-                gm,
+            _ => slean_grind::handles::panic_m::<()>(
                 lean_calls::init::util::mk_panic_message_with_decl(
                     &lean_obj::LString::new("Lean.Elab.Tactic.Grind.BVDecide"),
                     &lean_obj::LString::new("_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush"),
                     lean_obj::Nat::small(113),
                     lean_obj::Nat::small(46),
                     &lean_obj::LString::new("unreachable code has been reached"),
-                ),
-            )
-            .map(drop),
+                )
+                .as_str(),
+            ),
         }
     })
 }

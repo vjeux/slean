@@ -129,7 +129,7 @@ fn with_synthesize<R>(
 }
 
 /// `mvarId.isAssigned`: whether the metavariable context assigns `mvarId`.
-fn is_assigned(t: &mut GrindTacticM<'_>, id: &lean_types::lean::expr::MVarId) -> bool {
+pub(crate) fn is_assigned(t: &mut GrindTacticM<'_>, id: &lean_types::lean::expr::MVarId) -> bool {
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::metavar_context::MetavarContextApi;
     let mctx = meta(t).with_state(|s| s.mctx().clone());
@@ -159,11 +159,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
             if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&heq) {
                 return crate::runtime::throw_abort_tactic();
             }
-            if !lean_calls::lean::elab::tactic::grind::rewrite::grind_occurs_check(
-                t,
-                &gid,
-                heq.clone(),
-            )? {
+            if !slean_meta::expr_def_eq::occurs_check(meta(t), &gid, &heq) {
                 return crate::runtime::throw_error_at(
                     t,
                     &term_stx,
