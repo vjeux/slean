@@ -1474,3 +1474,5 @@ Lean.Elab.ConfigEval.EvalExpr.instArray = config_eval::instances::inst_entries::
 Lean.Elab.ConfigEval.EvalTerm.evalNameStx = config_eval::instances::inst_entries::eval_name_stx
 Lean.Elab.expandDeclId = decl_modifiers::expand_decl_id
 _private.Lean.Elab.Util.0.Lean.Elab.evalSyntaxConstantUnsafe = util::eval_syntax_constant_unsafe
+Lean.Elab.mkMacroAttributeUnsafe = util::mk_macro_attribute_unsafe
+Lean.Elab.Term.mkTermElabAttributeUnsafe = term::term_elab_m::mk_term_elab_attribute_unsafe

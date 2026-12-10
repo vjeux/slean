@@ -301,3 +301,22 @@ pub fn eval_syntax_constant_unsafe(
         const_name,
     )
 }
+
+/// `mkMacroAttributeUnsafe ref`: the `macro` attribute (builtin `builtin_macro`) of `Macro`s.
+pub fn mk_macro_attribute_unsafe(
+    r#ref: Name,
+) -> core::result::Result<
+    lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use crate::options::name_of;
+    use lean_types::init::prelude::NameApi as _;
+    lean_calls::lean::elab::util::mk_elab_attribute::<lean_obj::Obj>(
+        name_of(&["builtin_macro"]),
+        name_of(&["macro"]),
+        Name::anonymous(),
+        name_of(&["Lean", "Macro"]),
+        lean_obj::LString::new("macro"),
+        r#ref,
+    )
+}

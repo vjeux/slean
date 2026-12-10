@@ -5306,3 +5306,22 @@ pub fn tactic_parsed_snapshot_apply_transform(
     )
     .into_obj()
 }
+
+/// `mkTermElabAttributeUnsafe ref`: the `term_elab` attribute (builtin `builtin_term_elab`) of
+/// `TermElab`s, keyed by `Lean.Parser.Term` parser names.
+pub fn mk_term_elab_attribute_unsafe(
+    r#ref: Name,
+) -> core::result::Result<
+    lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use crate::options::name_of;
+    lean_calls::lean::elab::util::mk_elab_attribute::<Obj>(
+        name_of(&["builtin_term_elab"]),
+        name_of(&["term_elab"]),
+        name_of(&["Lean", "Parser", "Term"]),
+        name_of(&["Lean", "Elab", "Term", "TermElab"]),
+        LString::new("term"),
+        r#ref,
+    )
+}
