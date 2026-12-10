@@ -5,6 +5,7 @@ pub mod casing;
 pub mod cycle;
 pub mod date;
 pub mod elog;
+pub mod equip_t;
 pub mod error;
 pub mod exit;
 pub mod file_path;
