@@ -266,3 +266,15 @@ Lean.Compiler.LCNF.getCtorLayout = compiler::lcnf::to_impure_type::get_ctor_layo
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = compiler::lcnf::to_impure::lit_value_impure_type
 Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compiler::lcnf::to_impure::decl_to_impure
+# Lean.Compiler.LCNF.ExplicitBoxing:
+# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = compiler::lcnf::explicit_boxing::requires_boxed_version_entry
+# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion = compiler::lcnf::explicit_boxing::mk_boxed_version_entry
+# pending (batch 3, off until its landing gate): Lean.Compiler.LCNF.addBoxedVersions = compiler::lcnf::explicit_boxing::add_boxed_versions
+# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing = compiler::lcnf::explicit_boxing::types_eqv_for_boxing
+# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run = compiler::lcnf::explicit_boxing::run_entry
+# Lean.Compiler.LCNF.CoalesceRC:
+# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC = compiler::lcnf::coalesce_rc::code_coalesce_rc_entry
+# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC = compiler::lcnf::coalesce_rc::decl_coalesce_rc
+# Lean.Compiler.LCNF.PropagateBorrow:
+# pending (batch 3, off until its landing gate): Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows = compiler::lcnf::propagate_borrow::decl_analyze_propagated_borrows_entry
+# pending (batch 3, off until its landing gate): Lean.Compiler.LCNF.Decl.applyOwnedness = compiler::lcnf::propagate_borrow::decl_apply_ownedness

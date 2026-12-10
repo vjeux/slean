@@ -224,3 +224,315 @@ pub(crate) fn throw_error<T>(m: &mut CompilerM<'_>, msg: MessageData) -> Result<
         msg,
     ))
 }
+
+// ----- `ptrEq`-preserving updates (`Lean.Compiler.LCNF.Basic`, `CompilerM`) -----
+
+use lean_types::lean::compiler::lcnf::basic::{Arg, Code, CodeView, LetValue};
+
+fn same<T: lean_obj::Value>(a: &T, b: &T) -> bool {
+    a.as_obj().ptr_eq(b.as_obj())
+}
+
+/// `LetDecl.update`: a new declaration (added to the local context) unless nothing changed.
+pub(crate) fn let_decl_update(
+    m: &mut CompilerM<'_>,
+    decl: &LetDecl,
+    t: Expr,
+    value: LetValue,
+) -> LetDecl {
+    if same(&t, decl.r#type()) && same(&value, decl.value()) {
+        return decl.clone();
+    }
+    let d = decl.clone().with_type(t).with_value(value);
+    let pu = get_purity(m);
+    modify_lctx(m, |l| {
+        lean_calls::lean::compiler::lcnf::l_ctx::add_let_decl(pu as u8, l, d.clone())
+    });
+    d
+}
+
+/// `FunDecl.update`.
+pub(crate) fn fun_decl_update(
+    m: &mut CompilerM<'_>,
+    decl: &FunDecl,
+    t: Expr,
+    params: lean_obj::LArray<Param>,
+    value: Code,
+) -> FunDecl {
+    if same(&t, decl.r#type()) && same(&params, decl.params()) && same(&value, decl.value()) {
+        return decl.clone();
+    }
+    let v = decl.view();
+    let d = FunDecl::mk(v.fvar_id.clone(), v.binder_name.clone(), params, t, value);
+    let pu = get_purity(m);
+    modify_lctx(m, |l| {
+        lean_calls::lean::compiler::lcnf::l_ctx::add_fun_decl(pu as u8, l, d.clone())
+    });
+    d
+}
+
+/// `Code.updateLet!`.
+pub(crate) fn code_update_let(code: &Code, decl: LetDecl, k: Code) -> Code {
+    match code.view() {
+        CodeView::Let { decl: d0, k: k0 } if same(&decl, d0) && same(&k, k0) => code.clone(),
+        _ => Code::r#let(decl, k),
+    }
+}
+
+/// `Code.updateFun!` (of a join point).
+pub(crate) fn code_update_jp(code: &Code, decl: FunDecl, k: Code) -> Code {
+    match code.view() {
+        CodeView::Jp { decl: d0, k: k0 } if same(&decl, d0) && same(&k, k0) => code.clone(),
+        CodeView::Fun { decl: d0, k: k0 } if same(&decl, d0) && same(&k, k0) => code.clone(),
+        CodeView::Fun { .. } => Code::fun(decl, k),
+        _ => Code::jp(decl, k),
+    }
+}
+
+/// `Code.updateReturn!`.
+pub(crate) fn code_update_return(code: &Code, f: FVarId) -> Code {
+    match code.view() {
+        CodeView::Return { fvar_id } if same(&f, fvar_id) => code.clone(),
+        _ => Code::r#return(f),
+    }
+}
+
+/// `Code.updateJmp!`.
+pub(crate) fn code_update_jmp(code: &Code, f: FVarId, args: lean_obj::LArray<Arg>) -> Code {
+    match code.view() {
+        CodeView::Jmp { fvar_id, args: a0 } if same(&f, fvar_id) && same(&args, a0) => code.clone(),
+        _ => Code::jmp(f, args),
+    }
+}
+
+/// `Code.updateUnreach!`.
+pub(crate) fn code_update_unreach(code: &Code, t: Expr) -> Code {
+    match code.view() {
+        CodeView::Unreach { r#type } if same(&t, r#type) => code.clone(),
+        _ => Code::unreach(t),
+    }
+}
+
+/// `LetValue.updateArgs!` (of a constructor, reuse, application or variable application).
+pub(crate) fn let_value_update_args(v: &LetValue, args: lean_obj::LArray<Arg>) -> LetValue {
+    use lean_types::lean::compiler::lcnf::basic::LetValueView as V;
+    match v.view() {
+        V::Ctor { args: a0, .. }
+        | V::Fap { args: a0, .. }
+        | V::Pap { args: a0, .. }
+        | V::Fvar { args: a0, .. }
+        | V::Reuse { args: a0, .. }
+        | V::Const { args: a0, .. }
+            if same(&args, a0) =>
+        {
+            v.clone()
+        }
+        V::Ctor { i, .. } => LetValue::ctor(i.clone(), args),
+        V::Fap { r#fn, .. } => LetValue::fap(r#fn.clone(), args),
+        V::Pap { r#fn, .. } => LetValue::pap(r#fn.clone(), args),
+        V::Fvar { fvar_id, .. } => LetValue::fvar(fvar_id.clone(), args),
+        V::Reuse {
+            var,
+            i,
+            update_header,
+            ..
+        } => LetValue::reuse(var.clone(), i.clone(), update_header, args),
+        V::Const { decl_name, us, .. } => LetValue::r#const(decl_name.clone(), us.clone(), args),
+        _ => v.clone(),
+    }
+}
+
+/// `Code.updateCont!`: the instruction with its continuation replaced (the same object when
+/// unchanged).
+pub(crate) fn code_update_cont(code: &Code, k: Code) -> Code {
+    use CodeView as V;
+    match code.view() {
+        V::Let { decl, k: k0 } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::r#let(decl.clone(), k)
+            }
+        }
+        V::Fun { decl, k: k0 } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::fun(decl.clone(), k)
+            }
+        }
+        V::Jp { decl, k: k0 } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::jp(decl.clone(), k)
+            }
+        }
+        V::Oset {
+            fvar_id,
+            i,
+            y,
+            k: k0,
+        } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::oset(fvar_id.clone(), i.clone(), y.clone(), k)
+            }
+        }
+        V::Uset {
+            fvar_id,
+            i,
+            y,
+            k: k0,
+        } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::uset(fvar_id.clone(), i.clone(), y.clone(), k)
+            }
+        }
+        V::Sset {
+            fvar_id,
+            i,
+            offset,
+            y,
+            ty,
+            k: k0,
+        } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::sset(
+                    fvar_id.clone(),
+                    i.clone(),
+                    offset.clone(),
+                    y.clone(),
+                    ty.clone(),
+                    k,
+                )
+            }
+        }
+        V::SetTag {
+            fvar_id,
+            cidx,
+            k: k0,
+        } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::set_tag(fvar_id.clone(), cidx.clone(), k)
+            }
+        }
+        V::Inc {
+            fvar_id,
+            n,
+            check,
+            persistent,
+            k: k0,
+        } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::inc(fvar_id.clone(), n.clone(), check, persistent, k)
+            }
+        }
+        V::Dec {
+            fvar_id,
+            n,
+            check,
+            persistent,
+            objs_q,
+            k: k0,
+        } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::dec(
+                    fvar_id.clone(),
+                    n.clone(),
+                    check,
+                    persistent,
+                    objs_q.clone(),
+                    k,
+                )
+            }
+        }
+        V::Del { fvar_id, k: k0 } => {
+            if same(&k, k0) {
+                code.clone()
+            } else {
+                Code::del(fvar_id.clone(), k)
+            }
+        }
+        _ => code.clone(),
+    }
+}
+
+/// `Code.updateAlts!`.
+pub(crate) fn code_update_alts(
+    code: &Code,
+    alts: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>,
+) -> Code {
+    match code.view() {
+        CodeView::Cases { cases } => {
+            let cv = cases.view();
+            if same(&alts, cv.alts) {
+                code.clone()
+            } else {
+                Code::cases(lean_types::lean::compiler::lcnf::basic::Cases::mk(
+                    cv.type_name.clone(),
+                    cv.result_type.clone(),
+                    cv.discr.clone(),
+                    alts,
+                ))
+            }
+        }
+        _ => code.clone(),
+    }
+}
+
+/// `alts.mapMonoM (·.mapCodeM f)`: the same array when no alternative's code changed.
+pub(crate) fn map_alts_code(
+    m: &mut CompilerM<'_>,
+    alts: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>,
+    mut f: impl FnMut(&mut CompilerM<'_>, &Code) -> Result<Code, Exception>,
+) -> Result<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>, Exception> {
+    use lean_types::lean::compiler::lcnf::basic::{Alt, AltView};
+    let mut out = Vec::with_capacity(alts.len());
+    let mut changed = false;
+    for alt in alts.iter() {
+        let c0 = crate::compiler::lcnf::emit_util::alt_code(alt);
+        let c1 = f(m, c0)?;
+        if same(&c1, c0) {
+            out.push(alt.clone());
+        } else {
+            changed = true;
+            out.push(match alt.view() {
+                AltView::Alt {
+                    ctor_name, params, ..
+                } => Alt::alt(ctor_name.clone(), params.clone(), c1),
+                AltView::CtorAlt { info, .. } => Alt::ctor_alt(info.clone(), c1),
+                _ => Alt::default(c1),
+            });
+        }
+    }
+    Ok(if changed {
+        lean_obj::LArray::from_vec(out)
+    } else {
+        alts.clone()
+    })
+}
+
+/// `Param.updateBorrow`.
+pub(crate) fn param_update_borrow(m: &mut CompilerM<'_>, p: &Param, borrow: bool) -> Param {
+    if borrow == p.borrow() {
+        return p.clone();
+    }
+    let p = p.clone().with_borrow(borrow);
+    let pu = get_purity(m);
+    modify_lctx(m, |l| {
+        lean_calls::lean::compiler::lcnf::l_ctx::add_param(pu as u8, l, p.clone())
+    });
+    p
+}
