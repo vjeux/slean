@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: df8a9a3e97802080
+//! ports.txt fingerprint: a654d9162038e7ca
 
 lean_obj::export! {
     module lean_elab_tactic_grind_anchor = "Lean.Elab.Tactic.Grind.Anchor";
@@ -1631,6 +1631,12 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvCheck(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::GrindTacticM<'_>;
         boxed l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvCheck___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_grind_main_pending;
+    global l_Lean_Elab_Tactic_grindParamsPos = crate::main_::grind_params_pos;
+    global l_Lean_Elab_Tactic_grindOnlyPos = crate::main_::grind_only_pos;
 }
 
 lean_obj::export! {

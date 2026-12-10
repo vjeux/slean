@@ -241,3 +241,5 @@ _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush = b
 # pending (batch 4, written, not yet gated): _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvCheck = bv_decide::eval_bv_check
 # pending (batch 4, written, not yet gated): _private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.rwTarget = rewrite::rw_target
 # pending (batch 4, written, not yet gated): _private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.evalSymRw = rewrite::eval_sym_rw
+# pending (batch 4, written, not yet gated): Lean.Elab.Tactic.grindParamsPos = main_::grind_params_pos
+# pending (batch 4, written, not yet gated): Lean.Elab.Tactic.grindOnlyPos = main_::grind_only_pos

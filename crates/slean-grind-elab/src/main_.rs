@@ -1885,3 +1885,13 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
     );
     lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, x.into_obj()).map(drop)
 }
+
+/// `grindParamsPos`: the position of the parameter list in the `grind` tactic's syntax.
+pub fn grind_params_pos() -> lean_obj::Nat {
+    lean_obj::Nat::small(3)
+}
+
+/// `grindOnlyPos`: the position of the `only` child in the `grind` tactic's syntax.
+pub fn grind_only_pos() -> lean_obj::Nat {
+    lean_obj::Nat::small(2)
+}

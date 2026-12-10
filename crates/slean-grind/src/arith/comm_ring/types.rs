@@ -343,3 +343,154 @@ pub fn entry_with_checking_num_eq0(m: &mut RingM<'_>, k: lean_obj::Obj) -> Res<(
     crate::arith::comm_ring::eq_cnstr::check_num_eq0_updated(m)?;
     r.map(|_| ())
 }
+
+/// The `Inhabited` instances' values (spec 002 FR16: built once per process, one object per
+/// distinct closed term, as Lean's closed-term cache shares them).
+pub mod defaults {
+    use lean_containers::{
+        PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
+    };
+    use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
+    use lean_types::List;
+    use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly};
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+        CommRingState, CommRingStateApi, EqCnstr, EqCnstrApi, EqCnstrProof, EqCnstrProofApi,
+        RingState, RingStateApi, SemiringState, SemiringStateApi, State, StateApi,
+    };
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    use lean_types::prelude::*;
+
+    slean_sym::name! {
+        INHABITED_EXPR_DUMMY = "_inhabitedExprDummy",
+    }
+
+    /// `default : Expr` (`mkConst `_inhabitedExprDummy`).
+    static EXPR_DEFAULT: LeanLazy<Expr> =
+        LeanLazy::new(|| Expr::r#const(INHABITED_EXPR_DUMMY.get().clone(), List::nil()));
+    /// `.core default default default default`.
+    static EQ_CNSTR_PROOF: LeanLazy<EqCnstrProof> = LeanLazy::new(|| {
+        let e = EXPR_DEFAULT.get().clone();
+        let re: RingExpr = lean_calls::init::grind::ring::comm_solver::INST_INHABITED_EXPR_DEFAULT
+            .get()
+            .clone();
+        EqCnstrProof::core(e.clone(), e, re.clone(), re)
+    });
+    /// `{ p := default, h := default, sugar := 0, id := 0 }`.
+    static EQ_CNSTR: LeanLazy<EqCnstr> = LeanLazy::new(|| {
+        let p: Poly = lean_calls::init::grind::ring::comm_solver::INST_INHABITED_POLY_DEFAULT
+            .get()
+            .clone();
+        EqCnstr::mk(
+            p,
+            EQ_CNSTR_PROOF.get().clone(),
+            Nat::small(0),
+            Nat::small(0),
+        )
+    });
+
+    /// The empty `PHashMap` of `SemiringState`'s fields.
+    static SEMIRING_MAP_EMPTY: LeanLazy<Obj> =
+        LeanLazy::new(|| PersistentHashMap::<ExprPtr, Obj>::empty().into_obj());
+    /// The empty `PHashMap` of `RingState`'s and `State`'s fields.
+    static RING_MAP_EMPTY: LeanLazy<Obj> =
+        LeanLazy::new(|| PersistentHashMap::<ExprPtr, Obj>::empty().into_obj());
+    /// The empty `PArray` of the (semi)ring states' `vars`.
+    static VARS_EMPTY: LeanLazy<Obj> =
+        LeanLazy::new(|| PersistentArray::<Expr>::empty().into_obj());
+    /// The empty `PArray` of `CommRingState`'s `denoteEntries` and `diseqs`.
+    static COMM_RING_ARRAY_EMPTY: LeanLazy<Obj> =
+        LeanLazy::new(|| PersistentArray::<Obj>::empty().into_obj());
+    /// The empty `PHashSet` of `CommRingState.invSet`.
+    static INV_SET_EMPTY: LeanLazy<Obj> =
+        LeanLazy::new(|| PersistentHashSet::<ExprPtr>::empty().into_obj());
+    /// `#[]`, `State`'s arrays.
+    static ARRAY_EMPTY: LeanLazy<Obj> = LeanLazy::new(|| LArray::<Obj>::new().into_obj());
+
+    static SEMIRING_STATE: LeanLazy<SemiringState> = LeanLazy::new(|| {
+        let m = SEMIRING_MAP_EMPTY.get().clone();
+        SemiringState::mk(m.clone(), VARS_EMPTY.get().clone(), m)
+    });
+    static RING_STATE: LeanLazy<RingState> = LeanLazy::new(|| {
+        let m = RING_MAP_EMPTY.get().clone();
+        RingState::mk(VARS_EMPTY.get().clone(), m.clone(), m)
+    });
+    static COMM_RING_STATE: LeanLazy<CommRingState> = LeanLazy::new(|| {
+        let a = COMM_RING_ARRAY_EMPTY.get().clone();
+        CommRingState::mk(
+            RING_STATE.get().clone(),
+            a.clone(),
+            Nat::small(0),
+            Nat::small(0),
+            TreeSet::<EqCnstr>::empty(),
+            List::nil(),
+            a,
+            false,
+            INV_SET_EMPTY.get().clone(),
+            Nat::small(0),
+            lean_types::Option::none(),
+            false,
+        )
+    });
+    static STATE: LeanLazy<State> = LeanLazy::new(|| {
+        let a = ARRAY_EMPTY.get().clone();
+        let m = RING_MAP_EMPTY.get().clone();
+        State::mk(
+            LArray::from_obj(a.clone()),
+            m.clone(),
+            LArray::from_obj(a.clone()),
+            m.clone(),
+            LArray::from_obj(a.clone()),
+            m.clone(),
+            LArray::from_obj(a),
+            m,
+            Nat::small(0),
+            false,
+        )
+    });
+
+    /// `instInhabitedEqCnstrProof` (an `Inhabited` instance is its `default`).
+    pub fn inst_inhabited_eq_cnstr_proof() -> EqCnstrProof {
+        EQ_CNSTR_PROOF.get().clone()
+    }
+    /// `instInhabitedEqCnstr`.
+    pub fn inst_inhabited_eq_cnstr() -> EqCnstr {
+        EQ_CNSTR.get().clone()
+    }
+    /// `instInhabitedSemiringState.default` (`deriving Inhabited`: every field `{}`).
+    pub fn inst_inhabited_semiring_state_default() -> SemiringState {
+        SEMIRING_STATE.get().clone()
+    }
+    /// `instInhabitedSemiringState`.
+    pub fn inst_inhabited_semiring_state() -> SemiringState {
+        SEMIRING_STATE.get().clone()
+    }
+    /// `instInhabitedRingState.default`.
+    pub fn inst_inhabited_ring_state_default() -> RingState {
+        RING_STATE.get().clone()
+    }
+    /// `instInhabitedRingState`.
+    pub fn inst_inhabited_ring_state() -> RingState {
+        RING_STATE.get().clone()
+    }
+    /// `instInhabitedCommRingState.default` (its `RingState` part is `RingState`'s default).
+    pub fn inst_inhabited_comm_ring_state_default() -> CommRingState {
+        COMM_RING_STATE.get().clone()
+    }
+    /// `instInhabitedCommRingState`.
+    pub fn inst_inhabited_comm_ring_state() -> CommRingState {
+        COMM_RING_STATE.get().clone()
+    }
+    /// `instInhabitedState.default`.
+    pub fn inst_inhabited_state_default() -> State {
+        STATE.get().clone()
+    }
+    /// `instInhabitedState`.
+    pub fn inst_inhabited_state() -> State {
+        STATE.get().clone()
+    }
+}
