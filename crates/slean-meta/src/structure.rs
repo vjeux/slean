@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Structure.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `getStructureName`, `etaStruct?` and `etaStructReduce`
-//! (every structure instance's value goes through it). `mkProjections` and
-//! `instantiateStructDefaultValueFn?` stay compiled.
+//! (every structure instance's value goes through it), and `mkProjections`.
+//! `instantiateStructDefaultValueFn?` stays compiled.
 
 #![forbid(unsafe_code)]
 
@@ -176,8 +176,287 @@ pub fn eta_struct_reduce(
     )
 }
 
+slean_core::static_name! {
+    N_SELF = "self";
+}
+
+/// `withRef ref x` in `MetaM`: `x` with Core's reference at `ref` when it has a position.
+fn with_ref<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+    use lean_types::lean::core_m::ContextApi as _;
+    let core_ctx = m.inner().ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
+}
+
+/// `throwErrorAt ref msg`: `withRef ref (throwError msg)`.
+fn throw_error_at<T>(m: &mut MetaM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<T> {
+    with_ref(m, r, |m| crate::imports::throw_error_meta(m, msg))
+}
+
+/// `mkProjections n projDecls instImplicit`: the projection functions of the one-constructor
+/// inductive `n`, in an empty local context. Each is a theorem (an unsafe opaque when its type
+/// or value mentions an unsafe constant) when its field is a proof, and otherwise an `abbrev`
+/// definition, reducible unless the projections are instance-implicit. Each is registered with
+/// addProjectionFnInfo, and the next field's type is instantiated with the projection.
+pub fn mk_projections(
+    m: &mut MetaM<'_>,
+    n: &Name,
+    proj_decls: &lean_obj::LArray<lean_types::lean::meta::structure::StructProjDecl>,
+    inst_implicit: bool,
+) -> MetaResult<()> {
+    use lean_types::lean::declaration::{
+        ConstantInfoView, ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+    };
+    use lean_types::lean::expr::BinderInfo;
+    use lean_types::lean::meta::structure::StructProjDeclApi as _;
+    m.with_local_context(
+        slean_core::rt::imports::local_context_empty(),
+        lean_obj::LArray::new(),
+        |m| {
+            let not_inductive = |m: &mut MetaM<'_>, n: &Name| {
+                crate::imports::throw_error_meta(
+                    m,
+                    m!(
+                        "`",
+                        lc::message::of_const_name(n.clone(), false),
+                        "` is not an inductive type"
+                    ),
+                )
+            };
+            let ind_val = match crate::imports::environment_find_q(&m.env(), n).as_ref().map(|c| c.view()) {
+                Some(ConstantInfoView::InductInfo { val }) => val.clone(),
+                _ => return not_inductive(m, n),
+            };
+            if ind_val.ctors().len() != 1 {
+                return crate::imports::throw_error_meta(
+                    m,
+                    m!(
+                        "cannot generate projections for `",
+                        lc::message::of_const_name(n.clone(), false),
+                        "`, does not have exactly one constructor"
+                    ),
+                );
+            }
+            let ctor_name = ind_val.ctors().iter().next().cloned().unwrap_or_else(Name::anonymous);
+            let ctor_val = match crate::imports::environment_find_q(&m.env(), &ctor_name).as_ref().map(|c| c.view()) {
+                Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
+                _ => {
+                    return crate::imports::throw_error_meta(
+                        m,
+                        m!(
+                            "`",
+                            lc::message::of_const_name(ctor_name.clone(), false),
+                            "` is not a constructor"
+                        ),
+                    );
+                }
+            };
+            let is_predicate = crate::infer_type::is_prop_former_type(m, ind_val.to_constant_val().r#type())?;
+            let level_params = ind_val.to_constant_val().level_params().clone();
+            let lvls: lean_types::List<Level> =
+                lean_types::List::from_vec(level_params.iter().map(|p| Level::param(p.clone())).collect());
+            let num_params = nat_usize(ind_val.num_params());
+            let ctor_type0 = ctor_val.to_constant_val().r#type().clone();
+            m.forall_telescope_reducing_aux(ctor_type0, Some(num_params), false, false, |m, params, ctor_type| {
+                if params.len() != num_params {
+                    return crate::imports::throw_error_meta(
+                        m,
+                        m!(
+                            "projection generation failed, `",
+                            lc::message::of_const_name(n.clone(), false),
+                            "` is an ill-formed inductive datatype"
+                        ),
+                    );
+                }
+                let self_type = params
+                    .iter()
+                    .fold(Expr::r#const(n.clone(), lvls.clone()), |f, a| Expr::app(f, a.clone()));
+                let self_bi = if inst_implicit { BinderInfo::InstImplicit } else { BinderInfo::Default };
+                m.with_local_decl(N_SELF.get().clone(), self_bi, self_type, |m, self_| {
+                    let mut proj_args: Vec<Expr> = params.to_vec();
+                    proj_args.push(self_.clone());
+                    let proj_args = lean_obj::LArray::from_vec(proj_args);
+                    // The parameters' binder infos for every projection: implicit ones are
+                    // re-inferred by inferImplicit, but outParams stay implicit.
+                    let mut lctx = m.lctx().clone();
+                    for param in params {
+                        use crate::basic::LocalDeclExt as _;
+                        let fvar_id = lc::expr::fvar_id_bang(param);
+                        let decl = crate::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+                        let bi = decl.binder_info();
+                        if bi != BinderInfo::InstImplicit && !lc::expr::is_out_param(decl.type_()) {
+                            lctx = lc::local_context::local_context_set_binder_info(lctx, fvar_id, BinderInfo::Default as u8);
+                        } else if bi == BinderInfo::InstImplicit && inst_implicit {
+                            lctx = lc::local_context::local_context_set_binder_info(lctx, fvar_id, BinderInfo::Implicit as u8);
+                        }
+                    }
+                    let mut ctor_type = ctor_type;
+                    for (i, pd) in proj_decls.iter().enumerate() {
+                        let r = pd.r#ref().clone();
+                        let proj_name = pd.proj_name().clone();
+                        let overrides = pd.param_info_overrides().clone();
+                        let is_private = lc::private_name::is_private_name(&proj_name);
+                        let ct = ctor_type.clone();
+                        let lctx = lctx.clone();
+                        let lvls = lvls.clone();
+                        let level_params = level_params.clone();
+                        let proj_args = proj_args.clone();
+                        let ctor_name = ctor_val.to_constant_val().name().clone();
+                        let self_ = self_.clone();
+                        let body = move |m: &mut MetaM<'_>| -> MetaResult<Expr> {
+                            if !ct.is_forall() {
+                                return throw_error_at(
+                                    m,
+                                    &r,
+                                    m!(
+                                        "failed to generate projection `",
+                                        slean_core::rt::message::of_name(&proj_name),
+                                        "` for `",
+                                        lc::message::of_const_name(n.clone(), false),
+                                        "`, not enough constructor fields"
+                                    ),
+                                );
+                            }
+                            if overrides.iter().count() > params.len() {
+                                return throw_error_at(
+                                    m,
+                                    &r,
+                                    m!(
+                                        "failed to generate projection `",
+                                        slean_core::rt::message::of_name(&proj_name),
+                                        "` for `",
+                                        lc::message::of_const_name(n.clone(), false),
+                                        "`, too many structure parameter overrides"
+                                    ),
+                                );
+                            }
+                            let result_type = lc::expr::consume_type_annotations(lc::expr::binding_domain_bang(&ct));
+                            let is_prop = crate::infer_type::is_prop(m, &result_type)?;
+                            if is_predicate && !is_prop {
+                                return throw_error_at(
+                                    m,
+                                    &r,
+                                    m!(
+                                        "failed to generate projection `",
+                                        slean_core::rt::message::of_name(&proj_name),
+                                        "` for the 'Prop'-valued type `",
+                                        lc::message::of_const_name(n.clone(), false),
+                                        "`, field must be a proof, but it has type",
+                                        slean_core::rt::message::indent_expr(&result_type)
+                                    ),
+                                );
+                            }
+                            let proj_type = lc::local_context::mk_forall(lctx.clone(), &proj_args, &result_type, true, false);
+                            let proj_type = lc::expr::infer_implicit(proj_type, &Nat::small(num_params), true);
+                            let proj_type = lc::expr::update_forall_binder_infos(proj_type, &overrides);
+                            let proj_val = lc::local_context::mk_lambda(
+                                lctx.clone(),
+                                &proj_args,
+                                &Expr::proj(n.clone(), Nat::small(i), self_.clone()),
+                                true,
+                                false,
+                            );
+                            let cval = lean_types::lean::declaration::ConstantVal::mk(
+                                proj_name.clone(),
+                                level_params.clone(),
+                                proj_type.clone(),
+                            );
+                            with_ref(m, &r, |m| -> MetaResult<()> {
+                                let all = lean_types::List::cons(proj_name.clone(), lean_types::List::nil());
+                                let env = m.env();
+                                if is_prop {
+                                    let decl = if lc::environment::has_unsafe(env.clone(), &proj_type)
+                                        || lc::environment::has_unsafe(env, &proj_val)
+                                    {
+                                        lean_types::lean::declaration::Declaration::opaque_decl(
+                                            lean_types::lean::declaration::OpaqueVal::mk(cval, proj_val.clone(), true, all),
+                                        )
+                                    } else {
+                                        lean_types::lean::declaration::Declaration::thm_decl(
+                                            lean_types::lean::declaration::TheoremVal::mk(cval, proj_val.clone(), all),
+                                        )
+                                    };
+                                    lc::add_decl::lean_add_decl(m.core_mut(), decl, false)?;
+                                } else {
+                                    let safety = if lc::environment::has_unsafe(env.clone(), &proj_type)
+                                        || lc::environment::has_unsafe(env, &proj_val)
+                                    {
+                                        lean_types::lean::declaration::DefinitionSafety::Unsafe
+                                    } else {
+                                        lean_types::lean::declaration::DefinitionSafety::Safe
+                                    };
+                                    let dval = lean_types::lean::declaration::DefinitionVal::mk(
+                                        cval,
+                                        proj_val.clone(),
+                                        lean_types::lean::declaration::ReducibilityHints::abbrev(),
+                                        safety,
+                                        all,
+                                    );
+                                    // Projections have special compiler support: no compilation.
+                                    lc::add_decl::lean_add_decl(
+                                        m.core_mut(),
+                                        lean_types::lean::declaration::Declaration::defn_decl(dval),
+                                        false,
+                                    )?;
+                                    if !inst_implicit {
+                                        let pn = proj_name.clone();
+                                        crate::imports::meta_modify_env(m, move |env| {
+                                            lc::reducibility_attrs::set_reducibility_status_core(
+                                                env,
+                                                pn,
+                                                lean_types::lean::reducibility_attrs::ReducibilityStatus::Reducible as u8,
+                                                0,
+                                                Name::anonymous(),
+                                            )
+                                        });
+                                    }
+                                }
+                                Ok(())
+                            })?;
+                            let pn = proj_name.clone();
+                            crate::imports::meta_modify_env(m, move |env| {
+                                lc::proj_fns::add_projection_fn_info(
+                                    env,
+                                    pn,
+                                    ctor_name,
+                                    Nat::small(num_params),
+                                    Nat::small(i),
+                                    inst_implicit,
+                                )
+                            });
+                            let proj = Expr::app(
+                                params
+                                    .iter()
+                                    .fold(Expr::r#const(proj_name, lvls), |f, a| Expr::app(f, a.clone())),
+                                self_,
+                            );
+                            Ok(lc::expr::instantiate1(&lc::expr::binding_body_bang(&ct), &proj))
+                        };
+                        ctor_type = if is_private {
+                            crate::imports::without_exporting(m, body)?
+                        } else {
+                            body(m)?
+                        };
+                    }
+                    Ok(())
+                })
+            })
+        },
+    )
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn mk_projections(
+        m: &mut MetaM<'_>,
+        n: Name,
+        proj_decls: lean_obj::LArray<lean_types::lean::meta::structure::StructProjDecl>,
+        inst_implicit: bool,
+    ) -> MetaResult<()> {
+        super::mk_projections(m, &n, &proj_decls, inst_implicit)
+    }
     use super::*;
 
     fn pred(p: lean_obj::Obj) -> impl Fn(&Name) -> bool {

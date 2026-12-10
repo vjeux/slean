@@ -898,3 +898,4 @@ Lean.Expr.replaceFVarsM = basic_misc::exports::replace_fvars_m
 # pending (batch off until the landing gate): Lean.Meta.mkInjectiveEqTheoremNameFor = injective::exports::mk_injective_eq_theorem_name_for
 # pending (batch off until the landing gate): Lean.Meta.throwAppTypeMismatch = check::exports::throw_app_type_mismatch
 # pending (batch off until the landing gate): Lean.Meta.mkNoConfusion = app_builder::exports::mk_no_confusion
+# pending (batch off until the landing gate): Lean.Meta.mkProjections = structure::exports::mk_projections

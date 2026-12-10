@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3cb33c19d6077fee
+//! ports.txt fingerprint: 5c7235193b50426e
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6086,6 +6086,14 @@ lean_obj::export! {
     global l_Lean_Meta_instReduceEvalMVarId = crate::inst_globals::inst_reduce_eval_mvar_id;
     global l_Lean_Meta_instReduceEvalLevelMVarId = crate::inst_globals::inst_reduce_eval_level_mvar_id;
     global l_Lean_Meta_instReduceEvalFVarId = crate::inst_globals::inst_reduce_eval_fvar_id;
+}
+
+lean_obj::export! {
+    pending lean_meta_structure_pending;
+    port "Lean.Meta.mkProjections" = crate::structure::exports::mk_projections {
+        fn l_Lean_Meta_mkProjections(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::structure::StructProjDecl>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkProjections___boxed;
+    }
 }
 
 lean_obj::export! {
