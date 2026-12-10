@@ -681,3 +681,4 @@ _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInstance = se
 Lean.Server.Watchdog.readMessage = server::watchdog::read_message
 Lean.Server.Watchdog.writeMessage = server::watchdog::write_message
 Lean.Server.Watchdog.writeSerializedMessage = server::watchdog::write_serialized_message
+Lean.Server.registerRpcProcedure = server::rpc::request_handling::register_rpc_procedure

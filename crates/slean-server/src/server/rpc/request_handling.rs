@@ -344,3 +344,330 @@ pub fn eval_rpc_procedure_unsafe(
         proc_name,
     ))
 }
+
+/// An empty `PersistentHashMap` (the same object whatever its key and value types).
+fn empty_phm<T: Value>() -> T {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    let m: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Nat, Obj> =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+    T::from_obj(m.into_obj())
+}
+
+/// The contexts and states `MetaM.run'`/`TermElabM.run'` start from by default (`{}`), as the
+/// compiled `registerRpcProcedure` builds them.
+fn default_meta_context() -> lean_types::lean::meta::basic::Context {
+    use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
+    use lean_types::lean::meta::basic::{
+        Config, ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, Context, ContextApi as _,
+        ProjReductionKind,
+    };
+    let config = Config::mk(
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+        TransparencyMode::from_repr(1),
+        EtaStructMode::from_repr(0),
+        true,
+        true,
+        true,
+        ProjReductionKind::from_repr(2),
+        true,
+        true,
+        true,
+        true,
+        false,
+    );
+    let key = lean_calls::lean::meta::basic::to_key(&config);
+    Context::mk(
+        ConfigWithKey::mk(config, key),
+        false,
+        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
+            lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        lean_calls::lean::local_context::EMPTY.get().clone(),
+        lean_obj::LArray::new(),
+        LOption::none(),
+        Nat::small(0),
+        LOption::none(),
+        false,
+        false,
+        true,
+    )
+}
+
+fn default_meta_state() -> lean_types::lean::meta::basic::State {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::meta::basic::{
+        Cache, CacheApi as _, Diagnostics, DiagnosticsApi as _, State, StateApi as _,
+    };
+    let mctx = lean_types::lean::metavar_context::MetavarContext::from_obj(
+        lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    State::mk(
+        mctx,
+        Cache::mk(
+            empty_phm(),
+            empty_phm(),
+            empty_phm(),
+            empty_phm(),
+            empty_phm(),
+            empty_phm(),
+        ),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
+            lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        Diagnostics::mk(
+            empty_phm(),
+            empty_phm(),
+            empty_phm(),
+            empty_phm(),
+            empty_phm(),
+        ),
+    )
+}
+
+/// `{ errToSorry := false }` (the default term context under `withoutErrToSorry`).
+fn default_term_context_without_err_to_sorry() -> lean_types::lean::elab::term::term_elab_m::Context
+{
+    use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi as _};
+    // An empty `Std.TreeMap` (`DTreeMap.Internal.Impl.leaf`, the second constructor).
+    let leaf = || {
+        use lean_containers::tree_map::TreeMapExt as _;
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Nat, Obj>::empty().into_obj()
+    };
+    let forbidden = lean_obj::closure::Closure::from_fn(1, |_| support::of_bool(false));
+    Context::mk(
+        LOption::none(),
+        lean_types::List::nil(),
+        true,
+        false,
+        LOption::none(),
+        forbidden.into_obj(),
+        leaf(),
+        leaf(),
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        LOption::none(),
+        true,
+        false,
+        true,
+        lean_obj::LArray::new(),
+    )
+}
+
+fn default_term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
+    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
+    // An empty `Std.TreeMap` (`DTreeMap.Internal.Impl.leaf`, the second constructor).
+    let leaf = || {
+        use lean_containers::tree_map::TreeMapExt as _;
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Nat, Obj>::empty().into_obj()
+    };
+    TermState::mk(
+        lean_types::List::nil(),
+        leaf(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        leaf(),
+        lean_types::List::nil(),
+    )
+}
+
+/// `quote n` for a name: the name literal when it can be written, else `quoteNameMk n`.
+fn quote_name(n: &Name) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
+    match lean_calls::init::meta::defs::get_escaped_name_parts_q(lean_types::List::nil(), n.clone())
+        .get()
+    {
+        Some(parts) => {
+            let s: Vec<String> = parts.iter().map(|p| p.as_str().to_string()).collect();
+            let lit = lean_calls::init::meta::defs::mk_name_lit(
+                LString::new(&format!("`{}", s.join("."))),
+                SourceInfo::none(),
+            );
+            Syntax::node(
+                SourceInfo::none(),
+                support::name(&["Lean", "Parser", "Term", "quotedName"]),
+                lean_obj::LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
+            )
+        }
+        None => Syntax::from_obj(lean_calls::init::meta::defs::quote_name_mk(n.clone()).into_obj()),
+    }
+}
+
+/// `Lean.Server.registerRpcProcedure method` (CoreM): `method`'s handler wrapped as an
+/// `RpcProcedure` (`method ++ _rpc_wrapped`) and registered for the user.
+pub fn register_rpc_procedure(
+    m: &mut lean_types::monad::CoreM<'_>,
+    method: Name,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
+        DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
+    };
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let env = m.env();
+    let err_msg = MessageData::compose(
+        MessageData::compose(
+            text("Failed to register RPC call handler for '"),
+            lean_calls::lean::message::of_name(method.clone()),
+        ),
+        text("'"),
+    );
+    // `throwError msg` in CoreM: the message under the environment and options.
+    let throw = |m: &mut lean_types::monad::CoreM<'_>,
+                 msg: MessageData|
+     -> Result<Obj, lean_types::lean::exception::Exception> {
+        use lean_types::lean::exception::{Exception, ExceptionApi as _};
+        let r = m.ref_();
+        let msg = slean_core::rt::trace::TraceM::add_message_context(m, msg)?;
+        Err(Exception::error(r, msg))
+    };
+    if find_builtin(&method).is_some() {
+        return throw(
+            m,
+            MessageData::compose(err_msg, text(": already registered (builtin)")),
+        );
+    }
+    let ext = rh_calls::USER_RPC_PROCEDURES.get();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    if lean_calls::lean::env_extension::contains(
+        lean_calls::init::prelude::INST_INHABITED_NAME.get().clone(),
+        ext,
+        env,
+        method.clone(),
+        &mode,
+    ) {
+        return throw(
+            m,
+            MessageData::compose(err_msg, text(": already registered")),
+        );
+    }
+    let wrapped_name =
+        lean_calls::init::prelude::name_append(method.clone(), support::name(&["_rpc_wrapped"]));
+    let proc_t = lean_calls::lean::expr::mk_const(
+        support::name(&["Lean", "Server", "RpcProcedure"]),
+        lean_types::List::nil(),
+    );
+    let (meth, pt) = (method.clone(), proc_t.clone());
+    let action = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _| {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            use slean_elab::quot::Quot;
+            let q = {
+                let ctx = m.inner().inner().ctx();
+                let cold = ctx.to_cold();
+                Quot::new(
+                    ctx.r#ref(),
+                    cold.quot_context().clone(),
+                    cold.curr_macro_scope().clone(),
+                )
+            };
+            // ``(wrapRpcProcedure $(quote method) _ _ $(mkIdent method))
+            let hole = q.node(
+                support::name(&["Lean", "Parser", "Term", "hole"]),
+                vec![q.atom("_")],
+            );
+            let full = support::name(&["Lean", "Server", "wrapRpcProcedure"]);
+            let stx = q.node(
+                support::name(&["Lean", "Parser", "Term", "app"]),
+                vec![
+                    q.ident_pre(
+                        "wrapRpcProcedure",
+                        support::name(&["wrapRpcProcedure"]),
+                        vec![
+                            lean_types::init::prelude::Preresolved::decl(
+                                full.clone(),
+                                lean_types::List::nil(),
+                            ),
+                            lean_types::init::prelude::Preresolved::namespace(full),
+                        ],
+                    ),
+                    q.null(vec![
+                        quote_name(&meth),
+                        hole.clone(),
+                        hole,
+                        lean_types::init::prelude::Syntax::from_obj(
+                            lean_calls::init::meta::defs::lean_mk_ident(meth.clone()).into_obj(),
+                        ),
+                    ]),
+                ],
+            );
+            let r = (|| {
+                let c = lean_calls::lean::elab::term::term_elab_m::elab_term(
+                    m,
+                    stx,
+                    LOption::some(pt.clone()),
+                    true,
+                    true,
+                )?;
+                Ok::<_, lean_types::lean::exception::Exception>(
+                    slean_meta::basic::MetaOps::instantiate_mvars(m.inner_mut(), c),
+                )
+            })();
+            r.map(Value::into_obj).map_err(Value::into_obj)
+        },
+    );
+    let meta_action = {
+        let action = action.clone();
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+            0,
+            move |m, _| {
+                lean_calls::lean::elab::term::term_elab_m::run_prime::<Obj>(
+                    m,
+                    action.clone().into_obj(),
+                    default_term_context_without_err_to_sorry(),
+                    default_term_state(),
+                )
+                .map_err(Value::into_obj)
+            },
+        )
+    };
+    let proc_ =
+        lean_types::lean::expr::Expr::from_obj(lean_calls::lean::meta::basic::run_prime::<Obj>(
+            m,
+            meta_action.into_obj(),
+            default_meta_context(),
+            default_meta_state(),
+        )?);
+    let decl = Declaration::defn_decl(DefinitionVal::mk(
+        ConstantVal::mk(wrapped_name.clone(), lean_types::List::nil(), proc_t),
+        proc_,
+        ReducibilityHints::opaque(),
+        DefinitionSafety::Safe,
+        lean_types::List::from_vec(vec![wrapped_name.clone()]),
+    ));
+    lean_calls::lean::add_decl::add_and_compile(m, decl, true, false)?;
+    let ext = rh_calls::USER_RPC_PROCEDURES.get().clone();
+    m.modify_env(|env| {
+        lean_calls::lean::env_extension::insert(ext, env, method, wrapped_name, false)
+    });
+    Ok(Obj::boxed(0))
+}
