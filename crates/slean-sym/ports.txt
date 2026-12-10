@@ -1042,3 +1042,7 @@ _private.Lean.Meta.Tactic.BVDecide.TacticContext.0.Lean.Meta.Tactic.BVDecide.Tac
 # pending (bv batch 4): _private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat = bv_decide::main::entry_bv_unsat
 # pending (bv batch 4): Lean.Meta.Tactic.BVDecide.bvDecide' = bv_decide::main::entry_bv_decide_prime
 # pending (bv batch 4): Lean.Meta.Tactic.BVDecide.bvDecide = bv_decide::main::entry_bv_decide
+# pending (bv batch 4): Lean.Meta.Tactic.BVDecide.cegarBlaster = bv_decide::prover::cegar::entry_cegar_blaster
+# pending (bv batch 4): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.checkTermination = bv_decide::prover::cegar::entry_check_termination
+# pending (bv batch 4): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.configureSolver = bv_decide::prover::cegar::entry_configure_solver
+# pending (bv batch 4): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.cegarLoop = bv_decide::prover::cegar::entry_cegar_loop
