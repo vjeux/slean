@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e853fe8b80fd6a9d
+//! ports.txt fingerprint: 2bd451a570fdd8aa
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -269,7 +269,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Completion_SyntheticCompletion] meta [];
     forward [
-        l_Lean_Server_Completion_findPrioritizedCompletionPartitionsAt(O, O, O, O) -> O; // Lean.Server.Completion.findPrioritizedCompletionPartitionsAt def (Object, TObject, TObject, Object) : Object
     ];
     aliases [];
     globals [];
@@ -292,6 +291,9 @@ lean_obj::export! {
     port "_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.findCompletionInfosAt.containsHoverPos" = crate::server::completion::completion_info_selection::find_completion_infos_at_contains_hover_pos {
         fn l___private_Lean_Server_Completion_CompletionInfoSelection_0__Lean_Server_Completion_findCompletionInfosAt_containsHoverPos(x0: &lean_types::init::prelude::PosRaw, x1: lean_types::lean::elab::info_tree::types::CompletionInfo) -> bool;
         boxed l___private_Lean_Server_Completion_CompletionInfoSelection_0__Lean_Server_Completion_findCompletionInfosAt_containsHoverPos___boxed;
+    }
+    port "Lean.Server.Completion.findPrioritizedCompletionPartitionsAt" = crate::server::completion::completion_info_selection::find_prioritized_completion_partitions_at {
+        fn l_Lean_Server_Completion_findPrioritizedCompletionPartitionsAt(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Prod<lean_obj::LArray<lean_obj::LArray<lean_types::Prod<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo, lean_obj::Nat>>>, lean_types::Boxed<bool>>;
     }
 }
 

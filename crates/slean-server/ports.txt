@@ -267,6 +267,7 @@ _private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion
 Lean.Server.Completion.findCompletionInfosAt = server::completion::completion_info_selection::find_completion_infos_at
 _private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.findCompletionInfosAt.go = server::completion::completion_info_selection::find_completion_infos_at_go
 _private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.findCompletionInfosAt.containsHoverPos = server::completion::completion_info_selection::find_completion_infos_at_contains_hover_pos
+Lean.Server.Completion.findPrioritizedCompletionPartitionsAt = server::completion::completion_info_selection::find_prioritized_completion_partitions_at
 Lean.Server.Completion.getCompletionKindForDecl = server::completion::eligible_header_decls::get_completion_kind_for_decl
 Lean.Server.Completion.getCompletionTagsForDecl = server::completion::eligible_header_decls::get_completion_tags_for_decl
 Lean.Server.Completion.getEligibleHeaderDecls = server::completion::eligible_header_decls::get_eligible_header_decls
