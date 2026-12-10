@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 45fed6f28a295bf2
+//! ports.txt fingerprint: fc1e2fba075399ab
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9272,6 +9272,10 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Grind_instHashableEMatchTheoremPtr = crate::emt_misc::inst_hashable_ematch_theorem_ptr;
     global l_Lean_Meta_Grind_instBEqEMatchTheoremPtr = crate::emt_misc::inst_beq_ematch_theorem_ptr;
+    port "Lean.Meta.Grind.hashEMatchTheoremPtr.unsafe_1" = crate::emt_misc::hash_ematch_theorem_ptr_unsafe_1 {
+        fn l_Lean_Meta_Grind_hashEMatchTheoremPtr_unsafe__1(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem) -> u64;
+        boxed l_Lean_Meta_Grind_hashEMatchTheoremPtr_unsafe__1___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -9289,6 +9293,22 @@ lean_obj::export! {
     pending lean_meta_tactic_grind_order_util_pending;
     global l_Lean_Meta_Grind_Order_instLEWeight = crate::order::order_m::inst_le_weight;
     global l_Lean_Meta_Grind_Order_instLTWeight = crate::order::order_m::inst_lt_weight;
+    port "Lean.Meta.Grind.Order.instDecidableLEWeight" = crate::order::order_m::inst_decidable_le_weight {
+        fn l_Lean_Meta_Grind_Order_instDecidableLEWeight(x0: &lean_types::lean::meta::tactic::grind::order::types::Weight, x1: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> bool;
+        boxed l_Lean_Meta_Grind_Order_instDecidableLEWeight___boxed;
+    }
+    port "Lean.Meta.Grind.Order.instDecidableLTWeight" = crate::order::order_m::inst_decidable_lt_weight {
+        fn l_Lean_Meta_Grind_Order_instDecidableLTWeight(x0: &lean_types::lean::meta::tactic::grind::order::types::Weight, x1: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> bool;
+        boxed l_Lean_Meta_Grind_Order_instDecidableLTWeight___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_theorems_pending;
+    port "Lean.Meta.Grind.instEmptyCollectionTheorems" = crate::theorems::inst_empty_collection_theorems {
+        fn l_Lean_Meta_Grind_instEmptyCollectionTheorems(x0: _ O) -> lean_types::init::core::EmptyCollection<lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_Grind_instEmptyCollectionTheorems___redArg(void) boxed l_Lean_Meta_Grind_instEmptyCollectionTheorems___redArg___boxed;
+    }
 }
 
 lean_obj::export! {

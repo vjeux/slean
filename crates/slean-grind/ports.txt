@@ -1540,3 +1540,7 @@ Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::
 # pending: Lean.Meta.Grind.Arith.CommRing.instMonadGetVarRingM = arith::comm_ring::instances::inst_monad_get_var_ring_m
 # pending: Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM._lam_0 = arith::comm_ring::instances::entry_get_var_nc_ring_lam (via Lean.Meta.Grind.Arith.CommRing.NonCommRingM)
 # pending: Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM = arith::comm_ring::instances::inst_monad_get_var_non_comm_ring_m
+# pending: Lean.Meta.Grind.Order.instDecidableLEWeight = order::order_m::inst_decidable_le_weight
+# pending: Lean.Meta.Grind.Order.instDecidableLTWeight = order::order_m::inst_decidable_lt_weight
+# pending: Lean.Meta.Grind.hashEMatchTheoremPtr.unsafe_1 = emt_misc::hash_ematch_theorem_ptr_unsafe_1
+# pending: Lean.Meta.Grind.instEmptyCollectionTheorems = theorems::inst_empty_collection_theorems

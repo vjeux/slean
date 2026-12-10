@@ -250,3 +250,9 @@ pub fn get_proof_for_decl(
         lean_types::List::from_vec(us),
     ))
 }
+
+/// `instEmptyCollectionTheorems` (`Theorems.lean`): `⟨Theorems.mkEmpty α⟩`, a one-field class
+/// (the value itself; `α` erased).
+pub fn inst_empty_collection_theorems() -> Theorems<Obj> {
+    mk_empty()
+}

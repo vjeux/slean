@@ -537,3 +537,13 @@ pub fn inst_le_weight() -> lean_obj::Obj {
 pub fn inst_lt_weight() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
+
+/// `Order.instDecidableLEWeight a b` (`Order/Util.lean`): `compare a b ≠ .gt`.
+pub fn inst_decidable_le_weight(a: &Weight, b: &Weight) -> bool {
+    weight_compare(a, b) != std::cmp::Ordering::Greater
+}
+
+/// `Order.instDecidableLTWeight a b` (`Order/Util.lean`): `compare a b = .lt`.
+pub fn inst_decidable_lt_weight(a: &Weight, b: &Weight) -> bool {
+    weight_compare(a, b) == std::cmp::Ordering::Less
+}

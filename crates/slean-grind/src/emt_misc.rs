@@ -419,3 +419,12 @@ pub fn inst_beq_ematch_theorem_ptr() -> lean_obj::Obj {
         lean_obj::LeanLazy::new(|| ptr_paps::beq_lam().into_obj());
     V.get().clone()
 }
+
+/// `hashEMatchTheoremPtr.unsafe_1` (`EMatchTheoremPtr.lean`'s `unsafe` body):
+/// `(ptrAddrUnsafe thm >>> 3).toUInt64`.
+pub fn hash_ematch_theorem_ptr_unsafe_1(
+    thm: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
+) -> u64 {
+    use lean_obj::Value;
+    (thm.as_obj().addr() as u64) >> 3
+}
