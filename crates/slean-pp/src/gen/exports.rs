@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 83359a36a583a86c
+//! ports.txt fingerprint: 813f9408af161236
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2181,6 +2181,13 @@ lean_obj::export! {
     global l_Lean_PrettyPrinter_Delaborator_instMonadReaderOfSubExprDelabM = crate::delab_consts::inst_monad_reader_of_sub_expr;
     global l_Lean_PrettyPrinter_Delaborator_instMonadWithReaderOfSubExprDelabM = crate::delab_consts::inst_monad_with_reader_of_sub_expr;
     global l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM = crate::delab_consts::inst_monad_state_of_hole_iterator;
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_delaborator_subexpr_pending;
+    port "Lean.PrettyPrinter.Delaborator.OptionsPerPos.insertAt" = crate::delab_consts::options_per_pos_insert_at {
+        fn l_Lean_PrettyPrinter_Delaborator_OptionsPerPos_insertAt(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x1: lean_obj::Nat, x2: lean_types::init::prelude::Name, x3: lean_types::lean::data::kv_map::DataValue) -> lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>;
+    }
 }
 
 lean_obj::export! {

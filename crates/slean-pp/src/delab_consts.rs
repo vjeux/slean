@@ -181,3 +181,29 @@ pub mod trav_entries {
         Ok(r.fst().clone())
     }
 }
+
+/// `OptionsPerPos.insertAt optionsPerPos pos name value`
+/// (src/Lean/PrettyPrinter/Delaborator/SubExpr.lean): the options at `pos` (or `{}`) with
+/// `name := value` (`Options.set` at `DataValue` is `Options.insert`).
+pub fn options_per_pos_insert_at(
+    options_per_pos: lean_types::lean_std::data::tree_map::basic::TreeMap<
+        lean_obj::Nat,
+        lean_types::lean::data::options::Options,
+    >,
+    pos: lean_obj::Nat,
+    name: lean_types::init::prelude::Name,
+    value: lean_types::lean::data::kv_map::DataValue,
+) -> lean_types::lean_std::data::tree_map::basic::TreeMap<
+    lean_obj::Nat,
+    lean_types::lean::data::options::Options,
+> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    // `SubExpr.Pos` is a `Nat`, ordered by `compare`
+    let cmp = |a: &lean_obj::Nat, b: &lean_obj::Nat| a.cmp(b);
+    let opts = options_per_pos
+        .get(cmp, &pos)
+        .cloned()
+        .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
+    let opts = lean_calls::lean::data::options::insert(opts, name, value);
+    options_per_pos.insert(cmp, pos, opts)
+}

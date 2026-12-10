@@ -445,3 +445,4 @@ Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_2 = delab
 # pending (runtime, reached batch 3): Lean.ParserCompiler.registerParserCompiler = parser_compiler::register_parser_compiler
 # pending (runtime, reached batch 3): Lean.ParserCompiler.registerCombinatorAttribute = parser_compiler::register_combinator_attribute
 # pending (runtime, reached batch 3): Lean.PrettyPrinter.registerParserCompilers = parser_compiler::register_parser_compilers
+# pending (runtime, reached batch 4): Lean.PrettyPrinter.Delaborator.OptionsPerPos.insertAt = delab_consts::options_per_pos_insert_at
