@@ -17,6 +17,7 @@ pub mod misc;
 pub mod num_objs;
 pub mod path;
 pub mod profiler;
+pub mod ptr_set;
 pub mod recognizers;
 pub mod replace_level;
 pub mod scc;

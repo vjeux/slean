@@ -1504,3 +1504,10 @@ _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCas
 # pending (batch off until the landing gate): Lean.getRemainingHeartbeats = util::heartbeats::get_remaining_heartbeats
 # pending (batch off until the landing gate): Lean.heartbeatsPercent = util::heartbeats::heartbeats_percent
 # pending (batch off until the landing gate): Lean.reportOutOfHeartbeats = util::heartbeats::report_out_of_heartbeats
+# pending (batch off until the landing gate): Lean.mkPtrSet = util::ptr_set::mk_ptr_set
+# pending (batch off until the landing gate): Lean.PtrSet.insert = util::ptr_set::ptr_set_insert
+# pending (batch off until the landing gate): Lean.PtrSet.contains = util::ptr_set::ptr_set_contains
+# pending (batch off until the landing gate): Lean.mkPtrMap = util::ptr_set::mk_ptr_map
+# pending (batch off until the landing gate): Lean.PtrMap.insert = util::ptr_set::ptr_map_insert
+# pending (batch off until the landing gate): Lean.PtrMap.contains = util::ptr_set::ptr_map_contains
+# pending (batch off until the landing gate): Lean.PtrMap.find? = util::ptr_set::ptr_map_find_q
