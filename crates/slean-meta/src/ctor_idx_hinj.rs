@@ -217,7 +217,20 @@ pub fn mk_hinjective_theorem_q(
 }
 
 /// The compiled entries.
+/// `mkCtorIdxHInjTheoremNameFor indName`: `indName.ctorIdx.hinj`.
+pub fn mk_ctor_idx_hinj_theorem_name_for(ind_name: &Name) -> Name {
+    let ctor_idx = Name::str(ind_name.clone(), lean_obj::LString::new("ctorIdx"));
+    Name::str(ctor_idx, lean_obj::LString::new("hinj"))
+}
+
 pub mod exports {
+
+    pub fn mk_ctor_idx_hinj_theorem_name_for(ind_name: Name) -> Name {
+        super::mk_ctor_idx_hinj_theorem_name_for(&ind_name)
+    }
+    pub fn repeat_intro_subst_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<()> {
+        super::repeat_intro_subst_refl(m, mvar_id)
+    }
     use super::*;
 
     pub fn mk_hinjective_theorem_q(
