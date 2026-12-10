@@ -426,7 +426,7 @@ pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalShowLocalThms`: the goal's local theorems with their anchors.
-pub fn eval_show_local_thms(t: &mut GrindTacticM<'_>, _stx: Syntax) -> Res<()> {
+pub fn eval_show_local_thms(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchorApi;
     with_main_context(t, |t| {
         let goal = get_main_goal(t)?;
