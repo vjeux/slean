@@ -20,9 +20,20 @@ slean_core::static_name! {
     LEAN_IR_UNBOX_RESULT_UNBOX_ATTR = "Lean.IR.UnboxResult.unboxAttr";
 }
 
-/// `builtin_initialize unboxAttr : TagAttribute ← registerTagAttribute `unbox "…" fun declName =>
-/// …`: its `initFn`, the defaults spelled out (`ref := decl_name%`,
-/// `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`, `logWrites := false`).
+// `builtin_initialize unboxAttr : TagAttribute ← registerTagAttribute `unbox "…" fun declName =>
+// …`: its `initFn`, the defaults spelled out (`ref := decl_name%`,
+// `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`, `logWrites := false`).
+// Its `@[builtin_doc]`: the doc string below and the declaration's ranges.
+/// Tags types that the compiler should unbox if they occur in result values.
+///
+/// This attribute currently has no effect.
+#[lean_obj::builtin_doc(
+    decl = "Lean.IR.UnboxResult.unboxAttr",
+    lean_src = "Lean/Compiler/IR/UnboxResult.lean:15",
+    doc,
+    range = "15:0-28:131",
+    selection = "21:19-21:28"
+)]
 pub fn init_fn() -> Result<lean_types::lean::attributes::TagAttribute, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::AsyncModeApi as _;

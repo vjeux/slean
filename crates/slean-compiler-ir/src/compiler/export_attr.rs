@@ -62,10 +62,45 @@ slean_core::static_name! {
     LEAN_EXPORT_ATTR = "Lean.exportAttr";
 }
 
-/// `builtin_initialize exportAttr : ParametricAttribute Name ← registerParametricAttribute {…}`:
-/// its `initFn`, the defaults spelled out (`ref := decl_name%`,
-/// `applicationTime := .afterTypeChecking`, `afterSet := fun _ _ _ => pure ()`,
-/// `preserveOrder := false`, `filterExport := fun env n _ => env.contains (skipRealize := false) n`).
+// `builtin_initialize exportAttr : ParametricAttribute Name ← registerParametricAttribute {…}`:
+// its `initFn`, the defaults spelled out (`ref := decl_name%`,
+// `applicationTime := .afterTypeChecking`, `afterSet := fun _ _ _ => pure ()`,
+// `preserveOrder := false`, `filterExport := fun env n _ => env.contains (skipRealize := false) n`).
+// Its `@[builtin_doc]`: the doc string below and the declaration's ranges.
+/// Exports a function under the provided unmangled symbol name. This can be used to refer to Lean
+/// functions from other programming languages like C.
+///
+/// Example:
+/// ```
+/// @[export lean_color_from_map]
+/// def colorValue (properties : @& Std.HashMap String String) : UInt32 :=
+///   match properties["color"]? with
+///   | some "red" => 0xff0000
+///   | some "green" => 0x00ff00
+///   | some "blue" => 0x0000ff
+///   | _ => -1
+/// ```
+/// C code:
+/// ```c
+/// #include <lean/lean.h>
+///
+/// uint32_t lean_color_from_map(b_lean_obj_arg properties);
+///
+/// void fill_rectangle_from_map(b_lean_obj_arg properties) {
+///     uint32_t color = lean_color_from_map(properties);
+///     // ...
+/// }
+/// ```
+///
+/// The opposite of this is `@[extern]`, which allows Lean functions to refer to functions from other
+/// programming languages.
+#[lean_obj::builtin_doc(
+    decl = "Lean.exportAttr",
+    lean_src = "Lean/Compiler/ExportAttr.lean:24",
+    doc,
+    range = "24:0-63:3",
+    selection = "54:19-54:29"
+)]
 pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
     use lean_types::lean::attributes::{
         AttributeImplCoreApi as _, ParametricAttributeImplApi as _,

@@ -40,10 +40,46 @@ slean_core::static_name! {
     LEAN_COMPILER_IMPLEMENTED_BY_ATTR = "Lean.Compiler.implementedByAttr";
 }
 
-/// `builtin_initialize implementedByAttr : ParametricAttribute Name ←
-/// registerParametricAttribute {…}`: its `initFn`, the defaults spelled out (`ref := decl_name%`,
-/// `applicationTime := .afterTypeChecking`, `afterSet := fun _ _ _ => pure ()`,
-/// `preserveOrder := false`, `filterExport := fun env n _ => env.contains (skipRealize := false) n`).
+// `builtin_initialize implementedByAttr : ParametricAttribute Name ←
+// registerParametricAttribute {…}`: its `initFn`, the defaults spelled out (`ref := decl_name%`,
+// `applicationTime := .afterTypeChecking`, `afterSet := fun _ _ _ => pure ()`,
+// `preserveOrder := false`, `filterExport := fun env n _ => env.contains (skipRealize := false) n`).
+// Its `@[builtin_doc]`: the doc string below and the declaration's ranges.
+/// Instructs the compiler to use a different function as the implementation of a function. With the
+/// exception of tactics that call native code such as `native_decide`, the kernel and type checking
+/// are unaffected. When this attribute is used on a function, the function is not compiled and all
+/// compiler-related attributes (e.g. `noncomputable`, `@[inline]`) are ignored. Calls to this
+/// function are replaced by calls to its implementation.
+///
+/// The most common use cases of `@[implemented_by]` are to provide an efficient unsafe implementation
+/// and to make an unsafe function accessible in safe code through an opaque function:
+///
+/// ```
+/// unsafe def testEqImpl (as bs : Array Nat) : Bool :=
+///   ptrEq as bs || as == bs
+///
+/// @[implemented_by testEqImpl]
+/// def testEq (as bs : Array Nat) : Bool :=
+///   as == bs
+///
+/// unsafe def printAddrImpl {α : Type u} (x : α) : IO Unit :=
+///   IO.println s!"Address: {ptrAddrUnsafe x}"
+///
+/// @[implemented_by printAddrImpl]
+/// opaque printAddr {α : Type u} (x : α) : IO Unit
+/// ```
+///
+/// The provided implementation is not checked to be equivalent to the original definition. This makes
+/// it possible to prove `False` with `native_decide` using incorrect implementations. For a safer
+/// variant of this attribute that however doesn't work for unsafe implementations, see `@[csimp]`,
+/// which requires a proof that the two functions are equal.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Compiler.implementedByAttr",
+    lean_src = "Lean/Compiler/ImplementedByAttr.lean:15",
+    doc,
+    range = "15:0-65:1",
+    selection = "46:19-46:36"
+)]
 pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
     use lean_types::lean::attributes::{
         AttributeImplCoreApi as _, ParametricAttributeImplApi as _,
