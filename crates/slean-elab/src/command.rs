@@ -1320,3 +1320,76 @@ pub fn mk_meta_context() -> lean_types::lean::meta::basic::Context {
         true,
     )
 }
+
+/// `mkState env messages opts`: a command elaborator state for `env` with one scope (header `""`,
+/// options `opts`), `maxRecDepth` read from `opts`, private auxiliary declaration names, fresh
+/// name generators and info trees enabled.
+pub fn mk_state(
+    env: lean_types::lean::environment::LeanEnvironment,
+    messages: lean_types::lean::message::MessageLog,
+    opts: lean_types::lean::data::options::Options,
+) -> lean_types::lean::elab::command::State {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
+    use lean_types::lean::elab::command::{State, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
+    use lean_types::{ListApi as _, OptionApi as _};
+    let scope = Scope::mk(
+        lean_obj::LString::new(""),
+        opts.clone(),
+        Name::anonymous(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_obj::LArray::new(),
+        lean_obj::LArray::new(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        false,
+        false,
+        false,
+        lean_types::List::nil(),
+    );
+    let max_rec_depth = lean_calls::lean::elab::command::nat_option_get_at_mk_state(
+        &opts,
+        &lean_calls::lean::util::rec_depth::MAX_REC_DEPTH
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let aux_decl_n_gen = lean_calls::lean::core_m::of_prefix(
+        lean_calls::lean::modifiers::mk_private_name(&env, Name::anonymous()),
+    );
+    let info_state = InfoState::mk(
+        true,
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+    );
+    State::mk(
+        env,
+        messages,
+        lean_types::List::cons(scope, lean_types::List::nil()),
+        lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+            .get()
+            .clone(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&Nat::from_u64(1)),
+        max_rec_depth,
+        lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+            .get()
+            .clone(),
+        aux_decl_n_gen,
+        info_state,
+        TraceState::mk(
+            0,
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        lean_obj::LArray::new(),
+        lean_types::Option::none(),
+        lean_obj::LArray::new(),
+    )
+}

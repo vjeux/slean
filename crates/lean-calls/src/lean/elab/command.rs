@@ -341,4 +341,6 @@ lean_obj::import! {
     pub fn elab_command_go(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommand_go"(stx, m..2);
     /// `Lean.addTraceAsMessages._at_.Lean.Elab.Command.wrapAsyncAsSnapshot.spec_0` (calls-aux.txt)
     pub fn add_trace_as_messages_at_wrap_async_as_snapshot(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addTraceAsMessages___at___00Lean_Elab_Command_wrapAsyncAsSnapshot_spec__0"(m..2);
+    /// `Lean.Option.get._at_.Lean.Elab.Command.mkState.spec_0` (calls-aux.txt)
+    pub fn nat_option_get_at_mk_state(opts: &lean_types::lean::data::options::Options, opt: &lean_obj::Obj) -> lean_obj::Nat = "l_Lean_Option_get___at___00Lean_Elab_Command_mkState_spec__0"(opts, opt);
 }
