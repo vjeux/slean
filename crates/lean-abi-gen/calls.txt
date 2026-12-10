@@ -887,14 +887,11 @@ Lean.Elab.MutualInductive
 Lean.Elab.ComputedFields
 Lean.Elab.Arg
 Lean.Elab.MatchAltView
-Lean.Meta.Hint
 Lean.Elab.Quotation.Precheck
 Lean.Meta.Match.Match
-Lean.Meta.Match.Basic
 Lean.Meta.Match.MatcherApp
 Lean.Meta.Match.Value
 Lean.Meta.Match.NamedPatterns
-Lean.Meta.Match.MatchPatternAttr
 Lean.Elab.BindersUtil
 Lean.Meta.Constructions
 Lean.Elab.DeclUtil
@@ -904,6 +901,4 @@ Lean.Meta.SizeOf
 Lean.Meta.IndPredBelow
 Lean.Elab.DeclarationRange
 Lean.Meta.Constructions.CasesOn
-Lean.Elab.PreDefinition.WF.Eqns
 Lean.Elab.Term
-Lean.Meta.Structure
