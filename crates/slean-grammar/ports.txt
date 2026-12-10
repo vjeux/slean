@@ -1629,3 +1629,4 @@ Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1._lam_0 = comma
 # pending (runtime, reached batch 1): Lean.Parser.Command.docCommentOpen = command_hand::doc_comment_open
 # pending (runtime, reached batch 1): Lean.Parser.Command.docCommentOpen._lam_0 = command_hand::doc_comment_open_entries::ws
 # pending (runtime, reached batch 1): Lean.Parser.Command.docCommentOpen._lam_1 = command_hand::doc_comment_open_entries::run
+# pending (runtime, reached batch 2): Lean.Parser.topLevelCommandParserFn = command_hand::top_level_command_parser_fn

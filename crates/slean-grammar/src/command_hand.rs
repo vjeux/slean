@@ -209,3 +209,21 @@ pub mod doc_comment_open_entries {
         push_syntax(pop_syntax(s), Syntax::atom(info, sym)).into_obj()
     }
 }
+
+/// `withPosition commandParser`, built once (a closed term).
+static TOP_LEVEL_COMMAND_PARSER: lean_obj::LeanLazy<lean_types::lean::parser::types::Parser> =
+    lean_obj::LeanLazy::new(|| {
+        slean_parser::safe::basic::with_position(slean_parser::safe::extension::command_parser(
+            Nat::small(0),
+        ))
+    });
+
+/// `Lean.Parser.topLevelCommandParserFn` (src/Lean/Parser/Module.lean): `(withPosition
+/// commandParser).fn`, the position set to enforce the indentation of applications.
+pub fn top_level_command_parser_fn(
+    c: lean_types::lean::parser::types::ParserContext,
+    s: lean_types::lean::parser::types::ParserState,
+) -> lean_types::lean::parser::types::ParserState {
+    let p = TOP_LEVEL_COMMAND_PARSER.get();
+    slean_parser::safe::types::run(&slean_parser::safe::basic::pfn(p), &c, s)
+}
