@@ -248,20 +248,24 @@ pub fn split_next(
     };
     // `(splitCore … >> intros genNew) >> assertAll`: `splitCore`'s continuation runs `intros genNew`
     // whose continuations both run `assertAll` with `kp`.
-    let kp_c = kp.clone();
-    let after_intros = Closure::from_monadic_fn::<GrindFamily>(1, move |m, args| {
-        let g = Goal::from_obj(args[0].clone());
-        crate::action::assert_all(m, g, &kp_c)
-            .map(|r| r.into_obj())
-            .map_err(|e| e.into_obj())
-    })
-    .into_obj();
-    let after_split = Closure::from_monadic_fn::<GrindFamily>(1, move |m, args| {
-        let g = Goal::from_obj(args[0].clone());
-        crate::action::intros(m, &gen_new, g, &after_intros, &after_intros)
-            .map(|r| r.into_obj())
-            .map_err(|e| e.into_obj())
-    })
+    let after_intros =
+        Closure::from_monadic_fn_with::<GrindFamily>(vec![kp.clone()], 1, |m, caps, args| {
+            let g = Goal::from_obj(args[0].clone());
+            crate::action::assert_all(m, g, &caps[0])
+                .map(|r| r.into_obj())
+                .map_err(|e| e.into_obj())
+        })
+        .into_obj();
+    let after_split = Closure::from_monadic_fn_with::<GrindFamily>(
+        vec![gen_new.into_obj(), after_intros],
+        1,
+        |m, caps, args| {
+            let g = Goal::from_obj(args[0].clone());
+            crate::action::intros(m, Nat::cast_ref(&caps[0]), g, &caps[1], &caps[1])
+                .map(|r| r.into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    )
     .into_obj();
     split_core(
         m,

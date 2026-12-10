@@ -249,14 +249,13 @@ fn all<T: Value>(a: &PersistentArray<T>) -> Vec<T> {
     })
 }
 
-/// `pm.map f` with `ExprPtr` keys (structure kept, as Lean's `PersistentHashMap.map`).
+/// `pm.map (old2new[·]!)` with `ExprPtr` keys (structure kept, as Lean's `PersistentHashMap.map`).
 fn map_expr_ptr_values(
     pm: PersistentHashMap<ExprPtr, Nat>,
-    f: impl Fn(&Nat) -> Nat + 'static,
+    old2new: &LArray<Nat>,
 ) -> PersistentHashMap<ExprPtr, Nat> {
-    let f = Closure::from_fn(1, move |args: Vec<Obj>| {
-        let [x]: [Obj; 1] = args.try_into().expect("map applies f to one value");
-        f(Nat::cast_ref(&x)).into_obj()
+    let f = Closure::from_fn_with(vec![old2new.clone().into_obj()], 1, |caps, args| {
+        renamed(LArray::<Nat>::cast_ref(&caps[0]), Nat::cast_ref(&args[0])).into_obj()
     });
     phashmap_map(
         INST_B_EQ_EXPR_PTR.get(),
@@ -268,7 +267,7 @@ fn map_expr_ptr_values(
 
 /// `a.map fun _ => v` of a persistent array (structure kept).
 fn map_const<T: Value, U: Value>(a: PersistentArray<T>, v: U) -> PersistentArray<U> {
-    let f = Closure::from_fn(1, move |_args: Vec<Obj>| v.clone().into_obj());
+    let f = Closure::from_fn_with(vec![v.into_obj()], 1, |caps, _args| caps[0].clone());
     parray_map(f.into_obj(), a)
 }
 
@@ -338,15 +337,13 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
         let vs = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
         let new_vars = reorder_var_map(&vs, &n2o, || Expr::bvar(Nat::small(0)));
         let var_map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map()).clone();
-        let o = o2n2.clone();
-        let new_var_map = map_expr_ptr_values(var_map.clone(), move |x| renamed(&o, x));
+        let new_var_map = map_expr_ptr_values(var_map.clone(), &o2n2);
         let history = PersistentArray::<Obj>::cast_ref(s.vars_history())
             .clone()
             .push(Prod::new(vs.into_obj(), var_map.into_obj()).into_obj());
-        let o = o2n2.clone();
         let nat_def = map_expr_ptr_values(
             PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.nat_def()).clone(),
-            move |x| renamed(&o, x),
+            &o2n2,
         );
         let dvds = map_const(
             PersistentArray::<LOption<DvdCnstr>>::cast_ref(s.dvds()).clone(),
@@ -366,11 +363,10 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
         );
         let eqs = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs()).clone();
         let eqs = reorder_var_map(&eqs, &n2o, LOption::none);
-        let o = o2n2.clone();
-        let f = Closure::from_fn(1, move |args: Vec<Obj>| {
-            let [c]: [Obj; 1] = args.try_into().expect("map applies f to one value");
-            match LOption::<EqCnstr>::cast_ref(&c).get() {
-                Some(c) => LOption::some(eq_reorder(c.clone(), &o)).into_obj(),
+        let f = Closure::from_fn_with(vec![o2n2.clone().into_obj()], 1, |caps, args| {
+            let o = LArray::<Nat>::cast_ref(&caps[0]);
+            match LOption::<EqCnstr>::cast_ref(&args[0]).get() {
+                Some(c) => LOption::some(eq_reorder(c.clone(), o)).into_obj(),
                 None => LOption::<EqCnstr>::none().into_obj(),
             }
         });

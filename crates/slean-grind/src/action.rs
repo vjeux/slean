@@ -601,12 +601,18 @@ pub fn entry_skip_if_na(
     Ok(ActionResult::from_obj(r))
 }
 
-/// A Lean continuation `fun goal => body goal` in `GrindM`, built from a Rust closure.
-fn cont(body: impl Fn(&mut GrindM<'_>, Goal) -> Res<ActionResult> + 'static) -> Obj {
+/// A Lean continuation `fun goal => body caps goal` in `GrindM` over the captured Lean values
+/// `caps` (the closure's own fixed arguments, spec 003 FR13).
+fn cont(
+    caps: Vec<Obj>,
+    body: impl Fn(&mut GrindM<'_>, &[Obj], Goal) -> Res<ActionResult> + Send + Sync + 'static,
+) -> Obj {
     use lean_types::monad::GrindFamily;
-    Closure::from_monadic_fn::<GrindFamily>(1, move |m, args| {
+    Closure::from_monadic_fn_with::<GrindFamily>(caps, 1, move |m, caps, args| {
         let g = Goal::from_obj(args[0].clone());
-        body(m, g).map(|r| r.into_obj()).map_err(|e| e.into_obj())
+        body(m, caps, g)
+            .map(|r| r.into_obj())
+            .map_err(|e| e.into_obj())
     })
     .into_obj()
 }
@@ -627,7 +633,9 @@ pub fn entry_and_then(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
-    let k = cont(move |m, g| run_action(m, &y, g, kp.clone(), kp.clone()));
+    let k = cont(vec![y, kp], |m, c, g| {
+        run_action(m, &c[0], g, c[1].clone(), c[1].clone())
+    });
     run_action(m, &x, goal, kna, k)
 }
 
@@ -640,8 +648,9 @@ pub fn entry_or_else(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
-    let kp1 = kp.clone();
-    let k = cont(move |m, g| run_action(m, &y, g, kna.clone(), kp1.clone()));
+    let k = cont(vec![y, kna, kp.clone()], |m, c, g| {
+        run_action(m, &c[0], g, c[1].clone(), c[2].clone())
+    });
     run_action(m, &x, goal, k, kp)
 }
 
@@ -655,9 +664,12 @@ pub fn entry_and_also(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
-    let (y1, kp1) = (y.clone(), kp.clone());
-    let k_na = cont(move |m, g| run_action(m, &y1, g, kna.clone(), kp1.clone()));
-    let k_p = cont(move |m, g| run_action(m, &y, g, kp.clone(), kp.clone()));
+    let k_na = cont(vec![y.clone(), kna, kp.clone()], |m, c, g| {
+        run_action(m, &c[0], g, c[1].clone(), c[2].clone())
+    });
+    let k_p = cont(vec![y, kp], |m, c, g| {
+        run_action(m, &c[0], g, c[1].clone(), c[1].clone())
+    });
     run_action(m, &x, goal, k_na, k_p)
 }
 
@@ -669,8 +681,15 @@ pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> R
         call_k(m, &kp, goal.clone())
     } else {
         let n1 = n.sub(&Nat::small(1));
-        let (x2, kp2) = (x.clone(), kp.clone());
-        let k = cont(move |m, g| action_loop(m, n1.clone(), x2.clone(), g, kp2.clone()));
+        let k = cont(vec![n1.into_obj(), x.clone(), kp.clone()], |m, c, g| {
+            action_loop(
+                m,
+                Nat::cast_ref(&c[0]).clone(),
+                c[1].clone(),
+                g,
+                c[2].clone(),
+            )
+        });
         run_action(m, &x, goal.clone(), kp, k)
     };
     match r {
@@ -709,7 +728,7 @@ slean_sym::name! {
 /// `Action.run goal a`: `a` on the goal, both continuations closing an inconsistent goal, else
 /// (tracing with `useSorry`) admitting it as `sorry`, else leaving it stuck.
 pub fn action_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> {
-    let k = cont(|m, goal| {
+    let k = cont(Vec::new(), |m, _, goal| {
         use lean_types::init::grind::config::ConfigApi;
         if inconsistent(&goal) {
             return Ok(ActionResult::closed(List::nil()));
@@ -739,12 +758,16 @@ pub fn entry_run(m: &mut GrindM<'_>, goal: Goal, a: Obj) -> Res<ActionResult> {
 
 use crate::intro::huge_number;
 
-/// A Lean `Action` (`goal kna kp`) built from a Rust function.
-fn action_of(f: impl Fn(&mut GrindM<'_>, Goal, &Obj, &Obj) -> Res<ActionResult> + 'static) -> Obj {
+/// A Lean `Action` (`goal kna kp`) built from a Rust function over the captured Lean values
+/// `caps` (the closure's own fixed arguments, spec 003 FR13).
+fn action_of(
+    caps: Vec<Obj>,
+    f: impl Fn(&mut GrindM<'_>, &[Obj], Goal, &Obj, &Obj) -> Res<ActionResult> + Send + Sync + 'static,
+) -> Obj {
     use lean_types::monad::GrindFamily;
-    Closure::from_monadic_fn::<GrindFamily>(3, move |m, args| {
+    Closure::from_monadic_fn_with::<GrindFamily>(caps, 3, move |m, caps, args| {
         let g = Goal::from_obj(args[0].clone());
-        f(m, g, &args[1], &args[2])
+        f(m, caps, g, &args[1], &args[2])
             .map(|r| r.into_obj())
             .map_err(|e| e.into_obj())
     })
@@ -760,19 +783,22 @@ pub fn intros(
     kna: &Obj,
     kp: &Obj,
 ) -> Res<ActionResult> {
-    let gen1 = generation.clone();
-    let intro = action_of(move |m, g, kna, kp| crate::intro::action_intro(m, &gen1, g, kna, kp));
-    let kp1 = kp.clone();
-    let k_group = cont(move |m, g| group(m, g, &kp1));
-    let after_ungroup =
-        cont(move |m, g| action_loop(m, huge_number(), intro.clone(), g, k_group.clone()));
+    let intro = action_of(vec![generation.clone().into_obj()], |m, c, g, kna, kp| {
+        crate::intro::action_intro(m, Nat::cast_ref(&c[0]), g, kna, kp)
+    });
+    let k_group = cont(vec![kp.clone()], |m, c, g| group(m, g, &c[0]));
+    let after_ungroup = cont(vec![intro, k_group], |m, c, g| {
+        action_loop(m, huge_number(), c[0].clone(), g, c[1].clone())
+    });
     let _ = kna;
     ungroup(m, goal, &after_ungroup)
 }
 
 /// `Action.assertAll goal kna kp` (`Intro.lean`): `assertNext.loop hugeNumber`.
 pub fn assert_all(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
-    let next = action_of(|m, g, kna, kp| crate::intro::assert_next(m, g, kna, kp));
+    let next = action_of(Vec::new(), |m, _, g, kna, kp| {
+        crate::intro::assert_next(m, g, kna, kp)
+    });
     action_loop(m, huge_number(), next, goal, kp.clone())
 }
 
@@ -862,8 +888,15 @@ pub fn action_loop_ref(
         return call_k(m, &kp, goal);
     }
     let n1 = n.sub(&Nat::small(1));
-    let (x2, kp2) = (x.clone(), kp.clone());
-    let k = cont(move |m, g| action_loop_ref(m, n1.clone(), x2.clone(), g, kp2.clone()));
+    let k = cont(vec![n1.into_obj(), x.clone(), kp.clone()], |m, c, g| {
+        action_loop_ref(
+            m,
+            Nat::cast_ref(&c[0]).clone(),
+            c[1].clone(),
+            g,
+            c[2].clone(),
+        )
+    });
     run_action(m, &x, goal, kp, k)
 }
 
