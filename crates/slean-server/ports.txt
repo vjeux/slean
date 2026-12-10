@@ -507,3 +507,4 @@ _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.Signature
 # pending (batch off until the landing gate): _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.mkLspOutputChannel = server::file_worker::initialize_worker_mk_lsp_output_channel
 # pending (batch off until the landing gate): _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.getImportClosure? = server::file_worker::initialize_worker_get_import_closure_q
 # pending (batch off until the landing gate): Lean.Server.FileWorker.initializeWorker = server::file_worker::initialize_worker
+# pending (batch off until the landing gate): _private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.evalRpcProcedureUnsafe = server::rpc::request_handling::eval_rpc_procedure_unsafe
