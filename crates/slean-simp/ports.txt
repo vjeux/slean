@@ -655,3 +655,6 @@ Lean.Meta.Simp.instToFormatSimprocEntry._lam_0 = inst_globals::lams::to_format_s
 # pending (batch off until the landing gate): Lean.Meta.Simp.mkDefaultMethods = rewrite::exports::mk_default_methods
 # pending (batch off until the landing gate): Lean.Meta.Simp.mkSEvalMethods = rewrite::exports::mk_seval_methods
 # pending (batch off until the landing gate): Lean.Meta.Simp.mkSEvalContext = rewrite::exports::mk_seval_context
+# pending (batch off until the landing gate): Lean.Meta.Simp.SimpM.run = types::exports::simp_m_run
+# pending (batch off until the landing gate): Lean.Meta.Simp.Methods.toMethodsRefImpl = types::exports::methods_to_methods_ref_impl
+# pending (batch off until the landing gate): Lean.Meta.Simp.MethodsRef.toMethodsImpl = types::exports::methods_ref_to_methods_impl

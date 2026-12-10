@@ -1169,8 +1169,152 @@ pub fn context_set_config(
         .with_index_config(index_config)
 }
 
+slean_core::static_name! {
+    C_SIMP_NUM_STEPS = "Meta.Tactic.simp.numSteps";
+}
+
+/// `withResetZetaDeltaFVarIds x` (Meta.Basic, private): an empty `zetaDeltaFVarIds` during `x`,
+/// the saved set put back after it (also when it throws).
+fn with_reset_zeta_delta_fvar_ids<T>(
+    m: &mut MetaM<'_>,
+    k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let saved =
+        m.with_state(|s: &lean_types::lean::meta::basic::State| s.zeta_delta_f_var_ids().clone());
+    m.state()
+        .update(|s| s.with_zeta_delta_f_var_ids(lean_containers::TreeSetExt::empty()));
+    let r = k(m);
+    m.state().update(|s| s.with_zeta_delta_f_var_ids(saved));
+    r
+}
+
+/// `withTrackingZetaDeltaSet s x` (Meta.Basic): an empty `s` stops tracking; otherwise a fresh
+/// cache with `zetaDeltaSet := s` and tracking on; `zetaDeltaFVarIds` reset in both cases.
+fn with_tracking_zeta_delta_set<T>(
+    m: &mut MetaM<'_>,
+    set: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+    k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_containers::TreeSetExt as _;
+    use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
+    if set.is_empty() {
+        let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_track_zeta_delta(false);
+        return m.with_ctx(&ctx, |m| with_reset_zeta_delta_fvar_ids(m, k));
+    }
+    let cache_saved = m.with_state(|s: &lean_types::lean::meta::basic::State| s.cache().clone());
+    let empty = lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone();
+    m.state().update(|s| s.with_cache(empty));
+    let ctx = slean_core::rt::core_m::copy_of(m.ctx())
+        .with_zeta_delta_set(set)
+        .with_track_zeta_delta(true);
+    let r = m.with_ctx(&ctx, |m| with_reset_zeta_delta_fvar_ids(m, k));
+    m.state().update(|s| s.with_cache(cache_saved));
+    r
+}
+
+/// `updateUsedSimpsWithZetaDeltaCore s zetaDeltaSet usedZetaDelta` (private): each variable of
+/// `zetaDeltaSet` (in order) that `usedZetaDelta` holds becomes a used `.fvar` origin.
+fn update_used_simps_with_zeta_delta_core(
+    s: UsedSimps,
+    zeta_delta_set: &lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+    used: &lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+) -> UsedSimps {
+    use lean_containers::TreeSetExt as _;
+    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+    zeta_delta_set.foldl(s, |s, fvar_id| {
+        if slean_meta::imports::fvar_id_set_contains(used, fvar_id) {
+            used_simps_insert_ported(s, Origin::fvar(fvar_id.clone()))
+        } else {
+            s
+        }
+    })
+}
+
+/// `SimpM.run ctx s methods k`: `k` run over the methods, the context (its local-context
+/// indices set) and the state, inside `withSimpContext` (the context's `etaStruct`, its
+/// zeta-delta set tracked, reducible transparency); the final state's used theorems also get
+/// the zeta-delta variables used.
+pub fn simp_m_run(
+    m: &mut MetaM<'_>,
+    ctx: Context,
+    s: lean_types::lean::meta::tactic::simp::types::State,
+    methods: lean_types::lean::meta::tactic::simp::types::Methods,
+    k: lean_obj::Obj,
+) -> R<(
+    lean_obj::Obj,
+    lean_types::lean::meta::tactic::simp::types::State,
+)> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    use lean_types::lean::meta::basic::ConfigApi as _;
+    use lean_types::lean::meta::tactic::simp::types::{ContextApi as _, StateApi as _};
+    use slean_meta::basic::MetaOps as _;
+    let ctx = context_set_lctx_init_indices(m, ctx);
+    let cfg = m
+        .config_ref()
+        .clone()
+        .with_eta_struct(ctx.config().eta_struct());
+    let zeta_delta_set = ctx.zeta_delta_set().clone();
+    slean_meta::imports::with_config(m, cfg, |m| {
+        with_tracking_zeta_delta_set(m, zeta_delta_set, |m| {
+            m.with_reducible(|m| {
+                let (r, s) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |layer| {
+                    let mut sm = lean_obj::monad::ReaderLayer::new(&methods, layer.reborrow());
+                    lean_obj::closure::Closure::cast_ref(&k).call(&mut sm, vec![])
+                });
+                let r = r.map_err(lean_types::lean::exception::Exception::from_obj)?;
+                if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_SIMP_NUM_STEPS.get())
+                {
+                    let msg = slean_core::rt::message::of_format(
+                        lean_types::init::data::format::basic::FormatApi::text(
+                            lean_obj::LString::new(&s.num_steps().to_string()),
+                        ),
+                    );
+                    add_trace(m, C_SIMP_NUM_STEPS.get(), msg)?;
+                }
+                let used = s.used_theorems().clone();
+                let used = update_used_simps_with_zeta_delta_core(
+                    used,
+                    ctx.zeta_delta_set(),
+                    ctx.init_used_zeta_delta(),
+                );
+                let used = update_used_simps_with_zeta_delta_core(
+                    used,
+                    ctx.zeta_delta_set(),
+                    &slean_meta::basic_misc::get_zeta_delta_fvar_ids(m),
+                );
+                let diag = s.diag().clone();
+                Ok((r, s.with_diag(diag).with_used_theorems(used)))
+            })
+        })
+    })
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn simp_m_run(
+        m: &mut MetaM<'_>,
+        ctx: Context,
+        s: lean_types::lean::meta::tactic::simp::types::State,
+        methods: lean_types::lean::meta::tactic::simp::types::Methods,
+        k: lean_obj::Obj,
+    ) -> R<lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::tactic::simp::types::State>>
+    {
+        let (r, s) = super::simp_m_run(m, ctx, s, methods, k)?;
+        Ok(lean_types::Prod::new(r, s))
+    }
+    pub fn methods_to_methods_ref_impl(
+        methods: &lean_types::lean::meta::tactic::simp::types::Methods,
+    ) -> lean_obj::Obj {
+        methods.clone().into_obj()
+    }
+    pub fn methods_ref_to_methods_impl(
+        r: &lean_obj::Obj,
+    ) -> lean_types::lean::meta::tactic::simp::types::Methods {
+        lean_types::lean::meta::tactic::simp::types::Methods::from_obj(r.clone())
+    }
 
     pub fn update_arith(
         m: &mut slean_core::rt::core_m::CoreM<'_>,
