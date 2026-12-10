@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c808d3bb2cbf779b
+//! ports.txt fingerprint: a74bbe6065cb8791
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -2908,9 +2908,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__1, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__2, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__3, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__4, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__5, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__6, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__7];
+    globals [l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__1, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__2, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__3, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__4, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__5, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__6, l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__7];
     scalar_globals [];
-    init_steps runtime [constant l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__1 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_1" box u32 33, constant l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__2 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_2" box u32 42, constant l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__3 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_3" box u32 63, constant l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__4 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_4" box u32 124, constant l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__5 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_5" box u32 34, constant l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__6 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_6" box u32 62, constant l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars___closed__0___boxed__const__7 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_7" box u32 60, constant l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars"] meta [];
     port "Lean.Elab.HeaderSyntax.startPos" = crate::import::header_start_pos {
         fn l_Lean_Elab_HeaderSyntax_startPos(x0: &lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::PosRaw;
         boxed l_Lean_Elab_HeaderSyntax_startPos___boxed;
@@ -2934,8 +2933,6 @@ lean_obj::export! {
         fn l_Lean_Elab_checkDeprecatedImports(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::LArray<lean_types::lean::setup::Import>, x2: lean_types::lean::data::options::Options, x3: lean_types::lean::parser::types::InputContext, x4: lean_types::init::prelude::PosRaw, x5: lean_types::lean::message::MessageLog, x6: lean_types::Option<lean_types::init::prelude::TSyntax>, x7: lean_types::Option<lean_types::init::prelude::TSyntax>) -> lean_types::lean::message::MessageLog;
         boxed l_Lean_Elab_checkDeprecatedImports___boxed;
     }
-    global l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars = crate::import::os_forbidden_chars;
-    global l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenNames = crate::import::os_forbidden_names;
     port "_private.Lean.Elab.Import.0.Lean.Elab.checkComponentPortability" = crate::import::check_component_portability {
         fn l___private_Lean_Elab_Import_0__Lean_Elab_checkComponentPortability(x0: lean_obj::LString) -> lean_types::Option<lean_obj::LString>;
     }
@@ -6333,10 +6330,8 @@ lean_obj::export! {
         l_Lean_Language_instToSnapshotTreeTransformedSnap___redArg(O) -> O; // Lean.Language.instToSnapshotTreeTransformedSnap._redArg def (Object) : Object
     ];
     aliases [l_Lean_Language_instImpl_00___x40_Lean_Language_Basic_3093936625____hygCtx___hyg_8_, l_Lean_Language_instInhabitedSnapshotTreeTransform, l_Lean_Language_instInhabitedSnapshotTreeTransform_default, l_Lean_Language_instMonadLiftProcessingMProcessingTIO, l_Lean_Language_instToSnapshotTreeDynamicSnapshot, l_Lean_Language_instToSnapshotTreeSnapshotLeaf, l_Lean_Language_instToSnapshotTreeSnapshotTree, l_Lean_Language_instTypeNameSnapshotLeaf, l_Lean_Language_instTypeNameSnapshotTree];
-    globals [l_Lean_Language_SnapshotTask_instInhabitedReportingRange, l_Lean_Language_SnapshotTask_instInhabitedReportingRange_default, l_Lean_Language_Snapshot_instInhabitedDiagnostics, l_Lean_Language_Snapshot_instInhabitedDiagnostics_default, l_Lean_Language_instInhabitedDynamicSnapshot, l_Lean_Language_instInhabitedSnapshot, l_Lean_Language_instInhabitedSnapshotLeaf, l_Lean_Language_instInhabitedSnapshotTree, l_Lean_Language_instInhabitedSnapshotTree_default, l_Lean_Language_maxErrors, l_Lean_Language_printMessageEndPos, l_Lean_Language_Snapshot_desc___autoParam];
+    globals [l_Lean_Language_SnapshotTask_instInhabitedReportingRange, l_Lean_Language_SnapshotTask_instInhabitedReportingRange_default, l_Lean_Language_Snapshot_Diagnostics_empty, l_Lean_Language_Snapshot_instInhabitedDiagnostics, l_Lean_Language_Snapshot_instInhabitedDiagnostics_default, l_Lean_Language_instInhabitedDynamicSnapshot, l_Lean_Language_instInhabitedSnapshot, l_Lean_Language_instInhabitedSnapshotLeaf, l_Lean_Language_instInhabitedSnapshotTree, l_Lean_Language_instInhabitedSnapshotTree_default, l_Lean_Language_maxErrors, l_Lean_Language_printMessageEndPos, l_Lean_Language_Snapshot_desc___autoParam];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Language_Snapshot_instInhabitedDiagnostics_default "Lean.Language.Snapshot.instInhabitedDiagnostics.default", constant l_Lean_Language_Snapshot_instInhabitedDiagnostics "Lean.Language.Snapshot.instInhabitedDiagnostics", constant l_Lean_Language_Snapshot_Diagnostics_empty "Lean.Language.Snapshot.Diagnostics.empty", constant l_Lean_Language_instInhabitedSnapshot "Lean.Language.instInhabitedSnapshot", constant l_Lean_Language_SnapshotTask_instInhabitedReportingRange_default "Lean.Language.SnapshotTask.instInhabitedReportingRange.default", constant l_Lean_Language_SnapshotTask_instInhabitedReportingRange "Lean.Language.SnapshotTask.instInhabitedReportingRange", constant l_Lean_Language_instInhabitedSnapshotTree_default "Lean.Language.instInhabitedSnapshotTree.default", constant l_Lean_Language_instInhabitedSnapshotTree "Lean.Language.instInhabitedSnapshotTree", constant l_Lean_Language_instInhabitedSnapshotLeaf "Lean.Language.instInhabitedSnapshotLeaf", constant l_Lean_Language_instInhabitedDynamicSnapshot "Lean.Language.instInhabitedDynamicSnapshot", init l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_1801653074____hygCtx___hyg_4_ -> l_Lean_Language_printMessageEndPos, init l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_709047587____hygCtx___hyg_4_ -> l_Lean_Language_maxErrors] meta [constant l_Lean_Language_Snapshot_desc___autoParam "Lean.Language.Snapshot.desc._autoParam"];
-    global l_Lean_Language_Snapshot_Diagnostics_empty = crate::language::basic::diagnostics_empty;
     port "Lean.Language.SnapshotTask.ReportingRange.ofOptionInheriting" = crate::language::basic::of_option_inheriting {
         fn l_Lean_Language_SnapshotTask_ReportingRange_ofOptionInheriting(x0: lean_types::Option<lean_types::lean::syntax::Range>) -> lean_types::lean::language::basic::ReportingRange;
     }
@@ -6449,6 +6444,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_import_pending;
+    global l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenChars = crate::import::os_forbidden_chars;
+    global l___private_Lean_Elab_Import_0__Lean_Elab_osForbiddenNames = crate::import::os_forbidden_names;
+}
+
+lean_obj::export! {
     pending lean_elab_term_termelabm_pending;
     port "Lean.Elab.Term.addAutoBoundImplicitsInlayHint" = crate::term::term_elab_m::add_auto_bound_implicits_inlay_hint {
         fn l_Lean_Elab_Term_addAutoBoundImplicitsInlayHint(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::init::prelude::PosRaw, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
@@ -6459,6 +6460,11 @@ lean_obj::export! {
         boxed l_Lean_Elab_Term_wrapAsyncAsSnapshot___boxed;
         red_arg l_Lean_Elab_Term_wrapAsyncAsSnapshot___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Term_wrapAsyncAsSnapshot___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_language_basic_pending;
+    global l_Lean_Language_Snapshot_Diagnostics_empty = crate::language::basic::diagnostics_empty;
 }
 
 lean_obj::export! {
