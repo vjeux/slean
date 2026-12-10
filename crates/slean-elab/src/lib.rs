@@ -43,6 +43,7 @@ pub mod info_tree {
 pub mod let_rec;
 pub mod level;
 pub mod match_elab;
+pub mod mutual_closure;
 pub mod mutual_def;
 pub(crate) mod options;
 pub mod synthetic_m_vars;
@@ -50,6 +51,7 @@ pub mod language {
     pub mod basic;
 }
 pub mod parse_imports_fast;
+pub(crate) mod port_util;
 pub mod pre_definition {
     pub mod basic;
     pub mod eqns_utils;

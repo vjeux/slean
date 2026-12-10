@@ -1,0 +1,262 @@
+//! Helpers shared by the elab-decl track's ports in this crate (`Lean/Elab/MutualDef.lean`,
+//! `LetRec.lean`, `DeclNameGen.lean`, `GuardMsgs.lean`, `Extra.lean`): errors and messages in a
+//! monad at or above `MetaM`, and the `MetaM` binders whose compiled implementation only extends
+//! the local context (their continuation then runs in Rust under the context they built).
+
+use lean_obj::closure::Closure;
+use lean_obj::{LString, Obj, Value};
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::basic::Context as MetaContext;
+use lean_types::monad::{MetaFamily, MetaM, TermM};
+use lean_types::prelude::*;
+use lean_types::{Prod, ProdApi};
+use slean_core::rt::CoreOps;
+use slean_core::rt::trace::TraceM;
+
+pub(crate) type R<T> = core::result::Result<T, Exception>;
+
+/// A `String` as `MessageData` (`stringToMessageData`, what `m!` and `throwError` literals
+/// become).
+pub(crate) fn text(s: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+/// A `String` literal coerced to `MessageData` (`ofFormat (Format.text s)`).
+pub(crate) fn coerced_text(s: &str) -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+}
+
+/// `m₁ ++ m₂` (`MessageData.compose`).
+pub(crate) fn cat(a: MessageData, b: MessageData) -> MessageData {
+    MessageData::compose(a, b)
+}
+
+/// `throwError msg` in a monad at or above `MetaM` (its `MonadError` instance:
+/// `throw (.error (← getRef) (← addMessageContext msg))`).
+pub(crate) fn throw_error<'a, M: TraceM<'a>, T>(m: &mut M, msg: MessageData) -> R<T> {
+    let r = m.trace_core().ref_();
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `throwErrorAt ref msg` (`withRef ref (throwError msg)`).
+pub(crate) fn throw_error_at<'a, M: TraceM<'a>, T>(
+    m: &mut M,
+    r: &Syntax,
+    msg: MessageData,
+) -> R<T> {
+    let r = lean_calls::init::prelude::replace_ref(r, &m.trace_core().ref_());
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// The Meta context and variable a compiled one-variable binder (`run`, given its continuation)
+/// gives its continuation.
+fn binder_ctx(
+    m: &mut MetaM<'_>,
+    run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
+) -> R<(MetaContext, Expr)> {
+    let k = Closure::from_monadic_fn::<MetaFamily>(1, |mm, args| {
+        let x = args.into_iter().next().expect("the binder's variable");
+        Ok(Prod::new(mm.ctx().clone(), Expr::from_obj(x)).into_obj())
+    });
+    let r = run(m, k.into_obj())?;
+    let p = Prod::<MetaContext, Expr>::from_obj(r);
+    Ok((p.fst().clone(), p.snd().clone()))
+}
+
+/// `withLocalDecl n bi type k kind`'s context and variable (`MetaM`).
+pub(crate) fn local_decl_ctx(
+    m: &mut MetaM<'_>,
+    n: lean_types::init::prelude::Name,
+    bi: u8,
+    ty: Expr,
+    kind: u8,
+) -> R<(MetaContext, Expr)> {
+    binder_ctx(m, |m, k| {
+        lean_calls::lean::meta::basic::with_local_decl_imp::<Obj>(m, n, bi, ty, k, kind)
+    })
+}
+
+/// `whnf e` at transparency `.all` (`withTransparency .all`: the keyed config with its
+/// transparency replaced, unless it already is `.all`).
+pub(crate) fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+    use lean_types::init::meta_types::TransparencyMode;
+    use lean_types::lean::meta::basic::{ConfigApi, ContextApi as MetaContextApi};
+    let ctx = m.ctx().clone();
+    if lean_calls::lean::meta::basic::config(&ctx).transparency() == TransparencyMode::All {
+        return lean_calls::lean::meta::basic::whnf(m, e);
+    }
+    let keyed = lean_calls::lean::meta::basic::config_with_key_set_transparency(
+        TransparencyMode::All as u8,
+        ctx.keyed_config().clone(),
+    );
+    let ctx = MetaContextApi::with_keyed_config(ctx, keyed);
+    m.with_ctx(&ctx, move |m| lean_calls::lean::meta::basic::whnf(m, e))
+}
+
+/// The Meta context, free variables and body a compiled telescope gives its continuation: `run`
+/// calls the telescope with the continuation closure it is given.
+fn telescope_ctx(
+    m: &mut MetaM<'_>,
+    run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
+) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
+    let k = Closure::from_monadic_fn::<MetaFamily>(2, |mm, args| {
+        let mut it = args.into_iter();
+        let xs = it.next().expect("a telescope's free variables");
+        let body = it.next().expect("a telescope's body");
+        let r = Prod::new(
+            mm.ctx().clone(),
+            Prod::new(lean_obj::LArray::<Expr>::from_obj(xs), Expr::from_obj(body)),
+        );
+        Ok(r.into_obj())
+    });
+    let r = run(m, k.into_obj())?;
+    let p = Prod::<MetaContext, Prod<lean_obj::LArray<Expr>, Expr>>::from_obj(r);
+    Ok((
+        p.fst().clone(),
+        p.snd().fst().clone(),
+        p.snd().snd().clone(),
+    ))
+}
+
+/// `forallBoundedTelescope type maxFVars? k cleanupAnnotations whnfType`'s context, variables
+/// and body.
+pub(crate) fn forall_bounded_telescope_ctx(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    max_fvars: Option<usize>,
+    cleanup: bool,
+    whnf_type: bool,
+) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
+    let max = match max_fvars {
+        Some(n) => lean_types::Option::some(lean_obj::Nat::from_u64(n as u64)),
+        None => lean_types::Option::none(),
+    };
+    telescope_ctx(m, |m, k| {
+        lean_calls::lean::meta::basic::forall_bounded_telescope_imp::<Obj>(
+            m, ty, max, k, cleanup, whnf_type,
+        )
+    })
+}
+
+/// `forallTelescopeReducing type k cleanupAnnotations whnfType`'s context, variables and body.
+pub(crate) fn forall_telescope_reducing_ctx(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    cleanup: bool,
+    whnf_type: bool,
+) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
+    telescope_ctx(m, |m, k| {
+        lean_calls::lean::meta::basic::forall_telescope_reducing_imp::<Obj>(
+            m, ty, k, cleanup, whnf_type,
+        )
+    })
+}
+
+/// `Term.withDeclName name x` (the compiled original: it also saves the parent declaration's info
+/// context and sets the auxiliary-name prefix) with a Rust continuation.
+pub(crate) fn with_decl_name<T: Value>(
+    m: &mut lean_types::monad::TermM<'_>,
+    name: lean_types::init::prelude::Name,
+    x: impl Fn(&mut lean_types::monad::TermM<'_>) -> R<T> + 'static,
+) -> R<T> {
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
+    });
+    let r =
+        lean_calls::lean::elab::term::term_elab_m::with_decl_name::<Obj>(m, name, k.into_obj())?;
+    Ok(T::from_obj(r))
+}
+
+/// `stx.getOptional?`: the one argument of a null node with one argument.
+pub(crate) fn get_optional(stx: &Syntax) -> Option<Syntax> {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. }
+            if lean_calls::init::prelude::name_beq(kind, &crate::options::name_of(&["null"]))
+                && args.len() == 1 =>
+        {
+            args.get(0).cloned()
+        }
+        _ => None,
+    }
+}
+
+/// `stx[i]`.
+pub(crate) fn arg(stx: &Syntax, i: u64) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::from_u64(i))
+}
+
+/// `stx.isOfKind k`.
+pub(crate) fn is_of_kind(stx: &Syntax, k: &lean_types::init::prelude::Name) -> bool {
+    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+}
+
+/// `stx.isNone`.
+pub(crate) fn is_none(stx: &Syntax) -> bool {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } => {
+            lean_calls::init::prelude::name_beq(kind, &crate::options::name_of(&["null"]))
+                && args.is_empty()
+        }
+        SyntaxView::Missing => true,
+        _ => false,
+    }
+}
+
+/// `withTheReader Core.Context f x` in `TermElabM`.
+pub(crate) fn with_core_ctx_t<T>(
+    m: &mut TermM<'_>,
+    f: impl FnOnce(lean_types::lean::core_m::Context) -> lean_types::lean::core_m::Context,
+    x: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    let ctx = f(m.inner().inner().ctx().clone());
+    m.with_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)), x)
+}
+
+/// `withReuseContext stx x`: `x` with `stx` as the reference, elaboration errors suppressed only
+/// if they were and `stx` has missing parts.
+pub(crate) fn with_reuse_context<T>(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    x: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    let stx = stx.clone();
+    with_core_ctx_t(
+        m,
+        move |ctx| {
+            let suppress =
+                ctx.suppress_elab_errors() && lean_calls::lean::syntax::has_missing(&stx);
+            ctx.with_ref(stx).with_suppress_elab_errors(suppress)
+        },
+        x,
+    )
+}
+
+/// `withDeprecationContextFromAttrs attrs x`: `x` without deprecation checks when the attributes
+/// include `deprecated`.
+pub(crate) fn with_deprecation_context_from_attrs<T>(
+    m: &mut TermM<'_>,
+    attrs: &lean_obj::LArray<lean_types::lean::elab::attributes::Attribute>,
+    x: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    use lean_types::lean::elab::attributes::AttributeApi;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
+    let deprecated = crate::options::name_of(&["deprecated"]);
+    if attrs
+        .iter()
+        .any(|a| lean_calls::init::prelude::name_beq(a.name(), &deprecated))
+    {
+        let ctx = m.ctx().clone().with_check_deprecated(false);
+        m.with_ctx(&ctx, x)
+    } else {
+        x(m)
+    }
+}

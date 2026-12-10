@@ -24,6 +24,7 @@ pub mod eval;
 pub mod exception;
 pub mod extra;
 pub mod frontend;
+pub mod guard_msgs;
 pub mod import;
 pub mod inductive;
 pub mod info_tree;

@@ -1,5 +1,6 @@
 //! Port of `Lean/Elab/GuardMsgs.lean`: the message rendering and whitespace handling of
-//! `#guard_msgs` (the command itself stays compiled).
+//! `#guard_msgs`, its specification parsing and the `#guard_msgs`/`#guard_panic` commands (the
+//! code action stays compiled).
 
 use lean_obj::{LString, Nat};
 use lean_types::lean::data::position::PositionApi;
@@ -102,4 +103,458 @@ pub fn message_ordering_apply(mode: MessageOrdering, msgs: List<LString>) -> Lis
             List::from_vec(v)
         }
     }
+}
+
+type GResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
+
+fn kind(parts: &[&str]) -> lean_types::init::prelude::Name {
+    crate::options::name_of(parts)
+}
+
+/// `throwUnsupportedSyntax` in `CommandElabM`.
+fn unsupported<T>() -> GResult<T> {
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+/// `parseGuardMsgsFilterAction action?`: `check` (the default), `drop` or `pass`.
+pub fn parse_guard_msgs_filter_action(
+    _m: &mut lean_types::monad::CommandM<'_>,
+    action_q: LOption<lean_types::init::prelude::TSyntax>,
+) -> GResult<lean_types::lean::elab::guard_msgs::FilterSpec> {
+    use lean_obj::Value;
+    let action_q: Option<lean_types::init::prelude::Syntax> = action_q
+        .get()
+        .map(|a| lean_types::init::prelude::Syntax::from_obj(a.clone().into_obj()));
+    use crate::port_util::{arg, is_of_kind};
+    use lean_types::lean::elab::guard_msgs::FilterSpec;
+    let Some(action) = action_q else {
+        return Ok(FilterSpec::Check);
+    };
+    if !is_of_kind(&action, &kind(&["Lean", "guardMsgsFilterAction"])) {
+        return unsupported();
+    }
+    let a = arg(&action, 0);
+    if is_of_kind(&a, &kind(&["token", "check"])) {
+        Ok(FilterSpec::Check)
+    } else if is_of_kind(&a, &kind(&["token", "drop"])) {
+        Ok(FilterSpec::Drop)
+    } else if is_of_kind(&a, &kind(&["token", "pass"])) {
+        Ok(FilterSpec::Pass)
+    } else {
+        unsupported()
+    }
+}
+
+/// A `Message → Bool` closure.
+fn message_pred(f: impl Fn(&BaseMessage<MessageData>) -> bool + 'static) -> lean_obj::Obj {
+    use lean_obj::Value;
+    lean_obj::closure::Closure::from_fn(1, move |args| {
+        let msg = BaseMessage::<MessageData>::from_obj(args.into_iter().next().expect("a message"));
+        lean_obj::Obj::boxed(f(&msg) as usize)
+    })
+    .into_obj()
+}
+
+/// `parseGuardMsgsFilterSeverity sev`: the messages a severity filter selects (`trace`, `info`,
+/// `warning`, `error` or `all`).
+pub fn parse_guard_msgs_filter_severity(
+    _m: &mut lean_types::monad::CommandM<'_>,
+    sev: lean_types::init::prelude::TSyntax,
+) -> GResult<lean_obj::Obj> {
+    use lean_obj::Value;
+    let sev = lean_types::init::prelude::Syntax::from_obj(sev.into_obj());
+    use crate::port_util::{arg, is_of_kind};
+    if !is_of_kind(&sev, &kind(&["Lean", "guardMsgsFilterSeverity"])) {
+        return unsupported();
+    }
+    let a = arg(&sev, 0);
+    let is_trace =
+        |msg: &BaseMessage<MessageData>| lean_calls::lean::message::message_is_trace(msg);
+    if is_of_kind(&a, &kind(&["token", "trace"])) {
+        Ok(message_pred(move |msg| is_trace(msg)))
+    } else if is_of_kind(&a, &kind(&["token", "info"])) {
+        Ok(message_pred(move |msg| {
+            !is_trace(msg) && msg.severity() == MessageSeverity::Information
+        }))
+    } else if is_of_kind(&a, &kind(&["token", "warning"])) {
+        Ok(message_pred(move |msg| {
+            !is_trace(msg) && msg.severity() == MessageSeverity::Warning
+        }))
+    } else if is_of_kind(&a, &kind(&["token", "error"])) {
+        Ok(message_pred(move |msg| {
+            !is_trace(msg) && msg.severity() == MessageSeverity::Error
+        }))
+    } else if is_of_kind(&a, &kind(&["token", "all"])) {
+        Ok(message_pred(|_| true))
+    } else {
+        unsupported()
+    }
+}
+
+/// `parseGuardMsgsSpec spec?`: the filter (the first matching severity filter decides; with
+/// filters, an unmatched message passes through), whitespace mode, ordering, positions and
+/// substring options of a `#guard_msgs` specification.
+pub fn parse_guard_msgs_spec(
+    m: &mut lean_types::monad::CommandM<'_>,
+    spec_q: LOption<lean_types::init::prelude::TSyntax>,
+) -> GResult<lean_types::lean::elab::guard_msgs::GuardMsgsSpec> {
+    use crate::port_util::{arg, is_of_kind};
+    use lean_obj::Value;
+    use lean_types::lean::elab::guard_msgs::{FilterSpec, GuardMsgsSpec, GuardMsgsSpecApi};
+    let default_filter = || {
+        lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(FilterSpec::Check as usize))
+            .into_obj()
+    };
+    let Some(spec) = spec_q
+        .get()
+        .map(|s| lean_types::init::prelude::Syntax::from_obj(s.clone().into_obj()))
+    else {
+        return Ok(GuardMsgsSpec::mk(
+            default_filter(),
+            WhitespaceMode::Normalized,
+            MessageOrdering::Exact,
+            false,
+            false,
+        ));
+    };
+    if !is_of_kind(&spec, &kind(&["Lean", "guardMsgsSpec"])) {
+        return unsupported();
+    }
+    // `$[$elts:guardMsgsSpecElt],*`: every other argument
+    let elts: Vec<lean_types::init::prelude::Syntax> =
+        lean_calls::init::prelude::get_args(&arg(&spec, 1))
+            .iter()
+            .step_by(2)
+            .cloned()
+            .collect();
+    let (mut whitespace, mut ordering, mut report_positions, mut substring) = (
+        WhitespaceMode::Normalized,
+        MessageOrdering::Exact,
+        false,
+        false,
+    );
+    // `p?`, innermost first: `(action, msgP)` in reverse source order
+    let mut filters: Vec<(FilterSpec, lean_obj::Obj)> = Vec::new();
+    for elt in elts.iter().rev() {
+        if !is_of_kind(elt, &kind(&["Lean", "guardMsgsSpecElt"])) {
+            return unsupported();
+        }
+        let e = arg(elt, 0);
+        if is_of_kind(&e, &kind(&["Lean", "guardMsgsFilter"])) {
+            let a = arg(&e, 0);
+            let action_q = if crate::port_util::is_none(&a) {
+                LOption::none()
+            } else if lean_calls::init::prelude::matches_null(
+                a.clone(),
+                &lean_obj::Nat::from_u64(1),
+            ) {
+                LOption::some(lean_types::init::prelude::TSyntax::from_obj(
+                    arg(&a, 0).into_obj(),
+                ))
+            } else {
+                return unsupported();
+            };
+            let sev = arg(&e, 1);
+            let action = parse_guard_msgs_filter_action(m, action_q)?;
+            let pred = parse_guard_msgs_filter_severity(
+                m,
+                lean_types::init::prelude::TSyntax::from_obj(sev.into_obj()),
+            )?;
+            filters.push((action, pred));
+        } else if is_of_kind(&e, &kind(&["Lean", "guardMsgsWhitespace"])) {
+            let w = arg(&e, 2);
+            if !is_of_kind(&w, &kind(&["Lean", "guardMsgsWhitespaceArg"])) {
+                return unsupported();
+            }
+            let a = arg(&w, 0);
+            whitespace = if is_of_kind(&a, &kind(&["token", "exact"])) {
+                WhitespaceMode::Exact
+            } else if is_of_kind(&a, &kind(&["token", "normalized"])) {
+                WhitespaceMode::Normalized
+            } else if is_of_kind(&a, &kind(&["token", "lax"])) {
+                WhitespaceMode::Lax
+            } else {
+                return unsupported();
+            };
+        } else if is_of_kind(&e, &kind(&["Lean", "guardMsgsOrdering"])) {
+            let o = arg(&e, 2);
+            if !is_of_kind(&o, &kind(&["Lean", "guardMsgsOrderingArg"])) {
+                return unsupported();
+            }
+            let a = arg(&o, 0);
+            ordering = if is_of_kind(&a, &kind(&["token", "exact"])) {
+                MessageOrdering::Exact
+            } else if is_of_kind(&a, &kind(&["token", "sorted"])) {
+                MessageOrdering::Sorted
+            } else {
+                return unsupported();
+            };
+        } else if is_of_kind(&e, &kind(&["Lean", "guardMsgsPositions"])) {
+            let p = arg(&e, 2);
+            if !is_of_kind(&p, &kind(&["Lean", "guardMsgsPositionsArg"])) {
+                return unsupported();
+            }
+            let a = arg(&p, 0);
+            report_positions = if is_of_kind(&a, &kind(&["token", "true"])) {
+                true
+            } else if is_of_kind(&a, &kind(&["token", "false"])) {
+                false
+            } else {
+                return unsupported();
+            };
+        } else if is_of_kind(&e, &kind(&["Lean", "guardMsgsSubstring"])) {
+            let a = arg(&e, 2);
+            substring = if is_of_kind(&a, &kind(&["token", "true"])) {
+                true
+            } else if is_of_kind(&a, &kind(&["token", "false"])) {
+                false
+            } else {
+                return unsupported();
+            };
+        } else {
+            return unsupported();
+        }
+    }
+    let filter_fn = if filters.is_empty() {
+        default_filter()
+    } else {
+        // `pushP`: the filter pushed last (the first in the source) is tried first
+        lean_obj::closure::Closure::from_fn(1, move |args| {
+            let msg = args.into_iter().next().expect("a message");
+            for (action, pred) in filters.iter().rev() {
+                let p = lean_obj::closure::Closure::cast_ref(pred).apply1(msg.clone());
+                if p.unbox().unwrap_or(0) != 0 {
+                    return lean_obj::Obj::boxed(*action as usize);
+                }
+            }
+            lean_obj::Obj::boxed(FilterSpec::Pass as usize)
+        })
+        .into_obj()
+    };
+    Ok(GuardMsgsSpec::mk(
+        filter_fn,
+        whitespace,
+        ordering,
+        report_positions,
+        substring,
+    ))
+}
+
+/// `runAndCollectMessages cmd`: the messages of `cmd` (elaborated without a snapshot), including
+/// those of its snapshot tasks, which are cleared.
+pub fn run_and_collect_messages(
+    m: &mut lean_types::monad::CommandM<'_>,
+    cmd: lean_types::init::prelude::Syntax,
+) -> GResult<lean_types::lean::message::MessageLog> {
+    use lean_types::lean::elab::command::{ContextApi, StateApi};
+    use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
+    let ctx = m.ctx().clone().with_snap_q(LOption::none());
+    m.with_ctx(&ctx, move |m| {
+        lean_calls::lean::elab::command::elab_command_top_level(m, cmd).map(|_| ())
+    })?;
+    let (messages, tasks) = m.with_state(|s| (s.messages().clone(), s.snapshot_tasks().clone()));
+    let mut snaps = lean_calls::lean::message::EMPTY.get().clone();
+    for t in tasks.iter() {
+        let tree =
+            lean_types::lean::language::basic::SnapshotTree::from_obj(crate::language::basic::get(
+                lean_types::lean::language::basic::SnapshotTask::<lean_obj::Obj>::from_obj(
+                    lean_obj::Value::into_obj(t.clone()),
+                ),
+            ));
+        let mut log = lean_calls::lean::message::EMPTY.get().clone();
+        for s in crate::language::basic::get_all(tree).iter() {
+            log = lean_calls::lean::message::append(log, s.diagnostics().msg_log().clone());
+        }
+        snaps = lean_calls::lean::message::append(snaps, log);
+    }
+    let msgs = lean_calls::lean::message::append(messages, snaps);
+    m.state()
+        .update(|s| s.with_snapshot_tasks(lean_obj::LArray::new()));
+    Ok(msgs)
+}
+
+/// `String.trimAscii`, copied: `s` without leading and trailing `Char.isWhitespace` characters.
+fn trim_ascii(s: &str) -> String {
+    s.trim_matches(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n')
+        .to_string()
+}
+
+/// `elabGuardMsgs` (`@[builtin_command_elab guardMsgsCmd]`): `/-- expected -/ #guard_msgs (spec)? in
+/// cmd` checks the messages of `cmd` against the docstring.
+pub fn elab_guard_msgs(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> GResult<()> {
+    use crate::port_util::{arg, is_of_kind};
+    use lean_obj::Value;
+    use lean_types::lean::elab::command::{ContextApi, StateApi};
+    use lean_types::lean::elab::guard_msgs::{FilterSpec, GuardMsgsSpecApi};
+    use lean_types::lean::elab::info_tree::types::{CustomInfo, CustomInfoApi, Info, InfoApi};
+    if !is_of_kind(&stx, &kind(&["Lean", "guardMsgsCmd"])) {
+        return unsupported();
+    }
+    let dc = arg(&stx, 0);
+    let dc_q = if crate::port_util::is_none(&dc) {
+        None
+    } else if lean_calls::init::prelude::matches_null(dc.clone(), &lean_obj::Nat::from_u64(1)) {
+        let d = arg(&dc, 0);
+        if !is_of_kind(&d, &kind(&["Lean", "Parser", "Command", "docComment"])) {
+            return unsupported();
+        }
+        Some(d)
+    } else {
+        return unsupported();
+    };
+    let tk = arg(&stx, 1);
+    let spec_q = match lean_calls::init::prelude::get_optional_q(&arg(&stx, 2)).get() {
+        Some(s) => LOption::some(lean_types::init::prelude::TSyntax::from_obj(
+            s.clone().into_obj(),
+        )),
+        None => LOption::none(),
+    };
+    let cmd = arg(&stx, 4);
+    let expected = match dc_q {
+        Some(d) => lean_calls::lean::elab::guard_msgs::get_doc_string_text_at_elab_guard_msgs(
+            m,
+            lean_types::init::prelude::TSyntax::from_obj(d.into_obj()),
+        )?
+        .as_str()
+        .to_string(),
+        None => String::new(),
+    };
+    let expected = remove_trailing_whitespace_marker(LString::new(&trim_ascii(&expected)))
+        .as_str()
+        .to_string();
+    let spec = parse_guard_msgs_spec(m, spec_q)?;
+    let (whitespace, ordering, filter_fn, report_positions, substring) = (
+        spec.whitespace(),
+        spec.ordering(),
+        spec.filter_fn().clone(),
+        spec.report_positions(),
+        spec.substring(),
+    );
+    let msgs = run_and_collect_messages(m, cmd)?;
+    let mut to_check = lean_calls::lean::message::EMPTY.get().clone();
+    let mut to_passthrough = lean_calls::lean::message::EMPTY.get().clone();
+    for msg in lean_calls::lean::message::to_list(&msgs).iter() {
+        if msg.is_silent() {
+            continue;
+        }
+        let r = lean_obj::closure::Closure::cast_ref(&filter_fn).apply1(msg.clone().into_obj());
+        match r.unbox().unwrap_or(0) {
+            x if x == FilterSpec::Check as usize => {
+                to_check = lean_calls::lean::message::add(msg.clone(), to_check);
+            }
+            x if x == FilterSpec::Drop as usize => {}
+            _ => {
+                to_passthrough = lean_calls::lean::message::add(msg.clone(), to_passthrough);
+            }
+        }
+    }
+    let map = m.ctx().file_map().clone();
+    let report_pos_q = if report_positions {
+        match lean_calls::init::prelude::syntax_get_pos_q(&tk, false).get() {
+            Some(pos) => {
+                let p = lean_calls::lean::data::position::to_position(map, pos);
+                LOption::some(p.line().clone())
+            }
+            None => LOption::none(),
+        }
+    } else {
+        LOption::none()
+    };
+    let strings: Vec<LString> = lean_calls::lean::message::to_list(&to_check)
+        .iter()
+        .map(|msg| message_to_string(msg.clone(), &report_pos_q))
+        .collect();
+    let strings = message_ordering_apply(ordering, List::from_vec(strings));
+    let joined = strings
+        .iter()
+        .map(|s| s.as_str().to_string())
+        .collect::<Vec<_>>()
+        .join("---\n");
+    let res = trim_ascii(&joined);
+    let ws = |s: &str| {
+        whitespace_mode_apply(whitespace, LString::new(s))
+            .as_str()
+            .to_string()
+    };
+    let passed = if substring {
+        ws(&res).contains(&ws(&expected))
+    } else {
+        ws(&expected) == ws(&res)
+    };
+    if passed {
+        m.state().update(|s| s.with_messages(to_passthrough));
+        return Ok(());
+    }
+    m.state().update(|s| s.with_messages(msgs));
+    // `getOptions`: the current scope's options
+    let opts = {
+        use lean_types::lean::elab::command::scope::ScopeApi;
+        crate::command::get_scope(m)?.opts().clone()
+    };
+    let feedback = if crate::options::get_bool_option(&opts, &kind(&["guard_msgs", "diff"]), true) {
+        let lines = |s: &str| -> lean_obj::LArray<LString> {
+            lean_obj::LArray::from_vec(s.split('\n').map(LString::new).collect())
+        };
+        let diff = lean_calls::lean::elab::guard_msgs::diff_at_elab_guard_msgs(
+            lines(&expected),
+            lines(&res),
+        );
+        lean_calls::lean::elab::guard_msgs::lines_to_string_at_elab_guard_msgs(&diff)
+            .as_str()
+            .to_string()
+    } else {
+        res.clone()
+    };
+    let msg = slean_core::m!(
+        "❌️ Docstring on `#guard_msgs` does not match generated message:\n\n",
+        lean_calls::lean::message::string_to_message_data(LString::new(&feedback))
+    );
+    lean_calls::lean::elab::guard_msgs::log_error_at_elab_guard_msgs(m, &tk, msg)?;
+    let r = crate::command::get_ref(m)?;
+    use lean_types::init::dynamic::TypeNameApi;
+    let type_name = lean_types::init::dynamic::TypeName::<lean_obj::Obj>::mk(
+        kind(&["Lean", "Elab", "Tactic", "GuardMsgs", "GuardMsgFailure"]).into_obj(),
+    );
+    let value = lean_calls::init::dynamic::mk_impl(type_name, LString::new(&res).into_obj());
+    let info = Info::of_custom_info(CustomInfo::mk(r, value));
+    lean_calls::lean::elab::guard_msgs::push_info_leaf_at_elab_guard_msgs(m, info)?;
+    Ok(())
+}
+
+/// `elabGuardPanic` (`@[builtin_command_elab guardPanicCmd]`): `#guard_panic in cmd` expects a
+/// `PANIC` message from `cmd`.
+pub fn elab_guard_panic(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> GResult<()> {
+    use crate::port_util::{arg, is_of_kind};
+    use lean_types::lean::elab::command::StateApi;
+    if !is_of_kind(&stx, &kind(&["Lean", "guardPanicCmd"])) {
+        return unsupported();
+    }
+    let msgs = run_and_collect_messages(m, arg(&stx, 2))?;
+    let mut found_panic = false;
+    for msg in lean_calls::lean::message::to_list(&msgs).iter() {
+        if msg.is_silent() {
+            continue;
+        }
+        let s = lean_calls::lean::message::message_data_to_string(msg.data().clone());
+        if s.as_str().contains("PANIC") {
+            found_panic = true;
+            break;
+        }
+    }
+    if found_panic {
+        let empty = lean_calls::lean::message::EMPTY.get().clone();
+        m.state().update(|s| s.with_messages(empty));
+    } else {
+        m.state().update(|s| s.with_messages(msgs));
+        let r = crate::command::get_ref(m)?;
+        let msg = crate::port_util::coerced_text("Expected a PANIC but none was found");
+        lean_calls::lean::elab::guard_msgs::log_error_at_elab_guard_msgs(m, &r, msg)?;
+    }
+    Ok(())
 }
