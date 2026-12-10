@@ -45,8 +45,9 @@ pub fn code_action_get_file_source_bang(ca: CodeAction) -> LString {
 
 /// `Lean.Server.addBuiltinCodeActionProvider decl provider` (IO).
 pub fn add_builtin_code_action_provider(decl: Name, provider: Obj) -> Result<Obj, IoError> {
-    let r = LeanRef::<TreeMap<Name, Obj>>::new(ca_calls::BUILTIN_CODE_ACTION_PROVIDERS.get().clone())
-        .expect("builtinCodeActionProviders is an IO.Ref");
+    let r =
+        LeanRef::<TreeMap<Name, Obj>>::new(ca_calls::BUILTIN_CODE_ACTION_PROVIDERS.get().clone())
+            .expect("builtinCodeActionProviders is an IO.Ref");
     r.modify(|m| {
         use lean_containers::tree_map::TreeMapExt;
         m.insert(lean_containers::name::quick_cmp, decl, provider)

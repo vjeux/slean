@@ -12,5 +12,4 @@ pub mod rpc;
 pub mod server_task;
 pub mod snapshots;
 pub mod utils;
-pub mod code_actions;
 pub mod watchdog;

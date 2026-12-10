@@ -63,13 +63,16 @@ pub fn compute_absolute_lsp_semantic_tokens(
     for tok in tokens.iter() {
         let stx = tok.stx();
         let (Some(pos), Some(tail_pos)) = (
-            lean_calls::init::prelude::syntax_get_pos_q(stx, false).get().cloned(),
-            lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false).get().cloned(),
+            lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+                .get()
+                .cloned(),
+            lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false)
+                .get()
+                .cloned(),
         ) else {
             continue;
         };
-        if !(byte(begin_pos) <= byte(&pos)
-            && end_pos_q.get().is_none_or(|e| byte(&pos) < byte(e)))
+        if !(byte(begin_pos) <= byte(&pos) && end_pos_q.get().is_none_or(|e| byte(&pos) < byte(e)))
         {
             continue;
         }
@@ -79,7 +82,12 @@ pub fn compute_absolute_lsp_semantic_tokens(
         }
         let lsp_pos = utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
         let lsp_tail_pos = utf16::utf8_pos_to_lsp_pos(text.clone(), &tail_pos);
-        out.push(Tok::mk(lsp_pos, lsp_tail_pos, tok.r#type(), tok.priority().clone()));
+        out.push(Tok::mk(
+            lsp_pos,
+            lsp_tail_pos,
+            tok.r#type(),
+            tok.priority().clone(),
+        ));
     }
     LArray::from_vec(out)
 }
@@ -134,8 +142,8 @@ impl State {
                 };
                 if end_now {
                     self.non_overlapping.push(curr.clone());
-                    self.current = take_best(&self.surrounding)
-                        .map(|t| t.with_pos(curr.tail_pos().clone()));
+                    self.current =
+                        take_best(&self.surrounding).map(|t| t.with_pos(curr.tail_pos().clone()));
                 } else {
                     break;
                 }
@@ -203,7 +211,10 @@ fn take_best(toks: &[Tok]) -> Option<Tok> {
 }
 
 /// `HandleOverlapState.insertSurrounding st s`.
-pub fn handle_overlap_state_insert_surrounding(st: HandleOverlapState, s: Tok) -> HandleOverlapState {
+pub fn handle_overlap_state_insert_surrounding(
+    st: HandleOverlapState,
+    s: Tok,
+) -> HandleOverlapState {
     let mut state = State::of(&st);
     state.insert_surrounding(s);
     state.into_lean()
@@ -221,7 +232,10 @@ pub fn handle_overlap_state_insert_surrounding_go(s: Tok, toks: List<Tok>) -> Li
 }
 
 /// `HandleOverlapState.untilToken st nextToken?`.
-pub fn handle_overlap_state_until_token(st: HandleOverlapState, next_token_q: &LOption<Tok>) -> HandleOverlapState {
+pub fn handle_overlap_state_until_token(
+    st: HandleOverlapState,
+    next_token_q: &LOption<Tok>,
+) -> HandleOverlapState {
     let mut state = State::of(&st);
     state.until_token(next_token_q.get());
     state.into_lean()
@@ -251,7 +265,9 @@ pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
     let count = tokens.len();
     // A stable sort (`List.mergeSort`): the input order is the final tiebreaker.
     let mut sorted: Vec<Tok> = tokens.iter().cloned().collect();
-    sorted.sort_by(|a, b| cmp_pos(a.pos(), b.pos()).then_with(|| cmp_pos(a.tail_pos(), b.tail_pos())));
+    sorted.sort_by(|a, b| {
+        cmp_pos(a.pos(), b.pos()).then_with(|| cmp_pos(a.tail_pos(), b.tail_pos()))
+    });
     let mut st = State {
         non_overlapping: Vec::with_capacity(count * 11 / 10),
         current: None,
@@ -307,13 +323,20 @@ pub fn compute_semantic_tokens(
         if byte(&snapshot_end_pos(s)) <= byte(begin_pos) {
             continue;
         }
-        let syntax_based = sh_calls::collect_syntax_based_semantic_tokens(text.clone(), s.stx().clone());
-        let info_based = sh_calls::collect_info_based_semantic_tokens(snapshot_info_tree(s.clone()));
+        let syntax_based =
+            sh_calls::collect_syntax_based_semantic_tokens(text.clone(), s.stx().clone());
+        let info_based =
+            sh_calls::collect_info_based_semantic_tokens(snapshot_info_tree(s.clone()));
         lean_tokens.extend(syntax_based.iter().cloned());
         lean_tokens.extend(info_based.iter().cloned());
         request_m_check_cancelled(rc)?;
     }
-    let absolute = compute_absolute_lsp_semantic_tokens(text, begin_pos, end_pos_q, &LArray::from_vec(lean_tokens));
+    let absolute = compute_absolute_lsp_semantic_tokens(
+        text,
+        begin_pos,
+        end_pos_q,
+        &LArray::from_vec(lean_tokens),
+    );
     request_m_check_cancelled(rc)?;
     let absolute = handle_overlapping_semantic_tokens(absolute);
     request_m_check_cancelled(rc)?;
@@ -321,7 +344,12 @@ pub fn compute_semantic_tokens(
 }
 
 fn cmd_snaps(doc: &EditableDocument) -> AsyncList<Obj, Obj> {
-    AsyncList::from_obj(doc.to_editable_document_core().cmd_snaps().clone().into_obj())
+    AsyncList::from_obj(
+        doc.to_editable_document_core()
+            .cmd_snaps()
+            .clone()
+            .into_obj(),
+    )
 }
 
 /// `Lean.Server.FileWorker.handleSemanticTokensFull _ _` (RequestM): the tokens of the finished
@@ -338,13 +366,8 @@ pub fn handle_semantic_tokens_full(
     );
     let (snaps, rest) = r.view();
     let is_complete = rest.view().1.get();
-    let response = compute_semantic_tokens(
-        doc,
-        &PosRaw::mk(Nat::small(0)),
-        &LOption::none(),
-        snaps,
-        rc,
-    )?;
+    let response =
+        compute_semantic_tokens(doc, &PosRaw::mk(Nat::small(0)), &LOption::none(), snaps, rc)?;
     Ok(Prod::new(
         LspResponse::mk(response, is_complete),
         SemanticTokensState::from_obj(Obj::boxed(0)),
@@ -377,7 +400,11 @@ pub fn handle_semantic_tokens_range(
         support::of_bool(byte(&snapshot_end_pos(&s)) >= byte(ep.get()))
     });
     let t = wait_until(pred.into_obj(), cmd_snaps(&doc));
-    let (doc_s, bp, ep) = (Shared::new(doc), Shared::new(begin_pos), Shared::new(end_pos));
+    let (doc_s, bp, ep) = (
+        Shared::new(doc),
+        Shared::new(begin_pos),
+        Shared::new(end_pos),
+    );
     let k = Closure::from_fn(3, move |args| {
         let mut a = args.into_iter();
         let (pr, rc) = (
