@@ -1597,8 +1597,6 @@ mod wrap_imports {
         /// `fun c => { c with prec }`, as compiled.
         pub pap fn parser_of_stack_lam_0_pap(prec: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_parserOfStack___lam__0" / 2;
         pub pap fn parser_of_stack_fn_pap(offset: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_parserOfStackFn___boxed" / 3;
-        /// `Internal.isStage0 ()`.
-        pub fn is_stage0(u: lean_obj::Obj) -> bool = "lean_internal_is_stage0";
     }
 }
 
@@ -1626,8 +1624,7 @@ pub fn entry_to_olean_entry(e: &Entry) -> lean_types::lean::parser::extension::O
 /// `isValidSyntaxNodeKind env k`: a registered kind, or (in stage 0) any constant.
 pub fn is_valid_syntax_node_kind(env: &LeanEnvironment, k: &Name) -> bool {
     ext_state(env).kinds().contains(k)
-        || (wrap_imports::is_stage0(Obj::boxed(0))
-            && lean_calls::lean::environment::contains(env.clone(), k.clone(), true))
+        || (is_stage0() && lean_calls::lean::environment::contains(env.clone(), k.clone(), true))
 }
 
 /// `commandParser rbp`: `categoryParser `command rbp`.
@@ -1817,4 +1814,10 @@ pub mod token_entries {
     ) -> IoResult<LeanEnvironment> {
         super::register_parser_category(env, attr_name, cat_name, behavior, r#ref)
     }
+}
+
+/// `Internal.isStage0 ()`: slean's runtime answers false (slean-rt-core's
+/// `lean_internal_is_stage0`, which has no C symbol to import).
+fn is_stage0() -> bool {
+    false
 }

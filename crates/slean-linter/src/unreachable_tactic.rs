@@ -39,7 +39,7 @@ lean_obj::import! {
         "l_Lean_Elab_getInfoTrees___at___00Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter_spec__5"(m..2);
     /// `logLintIf` at `CommandElabM`.
     fn log_lint_if(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLintIf___at___00Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter_spec__9"(opt, stx, msg, m..2);
+        "l_Lean_Linter_logLintIf___at___00Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter_spec__2"(opt, stx, msg, m..2);
 }
 
 lean_obj::global! {
