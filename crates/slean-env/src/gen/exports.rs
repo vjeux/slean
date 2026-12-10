@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 48cfbf315f08d79f
+//! ports.txt fingerprint: 1e8d342873d929b3
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -142,8 +142,6 @@ lean_obj::export! {
         l_Lean_registerParametricAttribute___boxed(O, O, O) -> O; // Lean.registerParametricAttribute (boxed)
         l_Lean_registerParametricAttribute___redArg(O) -> O; // Lean.registerParametricAttribute._redArg def (Object, Void) : Object
         l_Lean_registerParametricAttribute___redArg___boxed(O, O) -> O; // Lean.registerParametricAttribute._redArg (boxed)
-        l_Lean_registerTagAttribute(O, O, O, O, u8, O, u8) -> O; // Lean.registerTagAttribute def (TObject, Object, Object, TObject, UInt8, TObject, UInt8, Void) : Object
-        l_Lean_registerTagAttribute___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.registerTagAttribute (boxed)
         l_Lean_throwAttrDeclInImportedModule(O, O, O, O, O, O) -> O; // Lean.throwAttrDeclInImportedModule def (Erased, Object, Object, Erased, TObject, TObject) : TObject
         l_Lean_throwAttrDeclInImportedModule___redArg(O, O, O, O) -> O; // Lean.throwAttrDeclInImportedModule._redArg def (Object, Object, TObject, TObject) : TObject
         l_Lean_throwAttrDeclNotOfExpectedType(O, O, O, O, O, O, O, O) -> O; // Lean.throwAttrDeclNotOfExpectedType def (Erased, Object, Object, Erased, TObject, TObject, Object, Object) : TObject
@@ -219,6 +217,40 @@ lean_obj::export! {
     port "Lean.Attribute.Builtin.getPrio" = crate::attributes::get_prio {
         fn l_Lean_Attribute_Builtin_getPrio(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Nat via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Attribute_Builtin_getPrio___boxed;
+    }
+    port "Lean.registerTagAttribute._lam_0" = crate::attributes::rta_no_entries_lam {
+        fn l_Lean_registerTagAttribute___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_registerTagAttribute___lam__0___boxed;
+    }
+    port "Lean.registerTagAttribute._lam_1" = crate::attributes::rta_replay_lam {
+        fn l_Lean_registerTagAttribute___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_registerTagAttribute___lam__1___boxed;
+    }
+    port "Lean.registerTagAttribute._lam_2" = crate::attributes::rta_stats_lam {
+        fn l_Lean_registerTagAttribute___lam__2(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.registerTagAttribute._lam_3" = crate::attributes::rta_export_entries_lam {
+        fn l_Lean_registerTagAttribute___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.registerTagAttribute._lam_4" = crate::attributes::rta_erase_lam {
+        fn l_Lean_registerTagAttribute___lam__4(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_registerTagAttribute___lam__4___boxed;
+    }
+    port "Lean.registerTagAttribute._lam_5" = crate::attributes::rta_add_imported_lam {
+        fn l_Lean_registerTagAttribute___lam__5(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_registerTagAttribute___lam__5___boxed;
+    }
+    port "Lean.registerTagAttribute._lam_6" = crate::attributes::rta_mk_initial_lam {
+        fn l_Lean_registerTagAttribute___lam__6(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_registerTagAttribute___lam__6___boxed;
+    }
+    port "Lean.registerTagAttribute._lam_8" = crate::attributes::rta_add_lam {
+        fn l_Lean_registerTagAttribute___lam__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_registerTagAttribute___lam__8___boxed;
+    }
+    port "Lean.registerTagAttribute" = crate::attributes::register_tag_attribute {
+        fn l_Lean_registerTagAttribute(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_types::init::prelude::Name, x4: u8 as lean_types::lean::attributes::AttributeApplicationTime, x5: lean_types::lean::environment::AsyncMode, x6: bool, x7: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l_Lean_registerTagAttribute___boxed;
     }
     port "Lean.Attribute.Builtin.ensureNoArgs" = crate::attributes::ensure_no_args {
         fn l_Lean_Attribute_Builtin_ensureNoArgs(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
