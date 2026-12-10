@@ -16,6 +16,7 @@ pub mod git;
 pub mod insts;
 pub mod io;
 pub mod json_object;
+pub mod lift;
 pub mod lock;
 pub mod log;
 pub mod main_m;
