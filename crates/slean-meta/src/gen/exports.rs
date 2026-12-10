@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 04fd75a7f2dda535
+//! ports.txt fingerprint: c05cb640c946be22
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6172,6 +6172,15 @@ lean_obj::export! {
     port "Lean.Expr.instantiateLevelParams" = crate::level_params::exports::instantiate_level_params {
         fn l_Lean_Expr_instantiateLevelParams(x0: &lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_instantiateLevelParams___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_canonicalizer_pending;
+    port "Lean.Meta.Canonicalizer.CanonM.run'" = crate::canonicalizer::exports::canon_m_run_prime {
+        fn l_Lean_Meta_Canonicalizer_CanonM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: u8 as lean_types::init::meta_types::TransparencyMode, x3: lean_types::lean::meta::canonicalizer::State, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Canonicalizer_CanonM_run_x27___boxed;
+        red_arg l_Lean_Meta_Canonicalizer_CanonM_run_x27___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Canonicalizer_CanonM_run_x27___redArg___boxed;
     }
 }
 

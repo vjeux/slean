@@ -222,7 +222,32 @@ pub fn canon(m: &mut MetaCanonM<'_>, e: &Expr) -> R<Expr> {
 }
 
 /// The compiled entries.
+
+/// `CanonM.run' x transparency s`: `x transparency` run over a fresh `IO.Ref` holding `s`
+/// (`StateRefT'.run'`), the state dropped.
+pub fn canon_m_run_prime(
+    m: &mut crate::basic::MetaM<'_>,
+    x: Obj,
+    transparency: u8,
+    s: Obj,
+) -> R<Obj> {
+    let r: lean_types::init::system::st::Ref<Obj, Obj> =
+        lean_calls::init::system::st::prim_mk_ref(s);
+    lean_obj::closure::Closure::from_obj(x)
+        .call(m, vec![Obj::boxed(transparency as usize), r.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
 pub mod exports {
+
+    /// `CanonM.run' x transparency s`.
+    pub fn canon_m_run_prime(
+        m: &mut crate::basic::MetaM<'_>,
+        x: Obj,
+        transparency: TransparencyMode,
+        s: State,
+    ) -> R<Obj> {
+        super::canon_m_run_prime(m, x, transparency as u8, s.into_obj())
+    }
     use super::*;
 
     pub fn mk_key(m: &mut MetaCanonM<'_>, e: Expr) -> R<u64> {
