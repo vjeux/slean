@@ -798,3 +798,50 @@ pub fn to_json_document_change(c: lean_obj::Obj) -> lean_obj::Obj {
         _ => unreachable!(),
     }
 }
+
+/// `Lean.Lsp.instFromJsonTextDocumentContentChangeEvent._lam_0 string range j` (the decoders it is
+/// closed over): a range change when `range` and `text` decode, else a full change of `text`.
+pub fn from_json_text_document_content_change_event(
+    i_string: lean_obj::Obj,
+    i_range: lean_obj::Obj,
+    j: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{Except, ExceptView};
+    use lean_types::lean::data::json::basic::Json;
+    use lean_types::lean::data::lsp::text_sync::{
+        TextDocumentContentChangeEvent, TextDocumentContentChangeEventApi as _,
+    };
+    let j = Json::from_obj(j);
+    let get = |inst: &lean_obj::Obj, k: &str| -> Except<LString, lean_obj::Obj> {
+        crate::data::json_from_to::get_obj_val_as_q(
+            j.clone(),
+            Value::from_obj(inst.clone()),
+            &LString::new(k),
+        )
+    };
+    // `a <|> b`: `b` when `a` fails.
+    if let ExceptView::Ok { a0: range } = get(&i_range, "range").view()
+        && let ExceptView::Ok { a0: text } = get(&i_string, "text").view()
+    {
+        return ok(TextDocumentContentChangeEvent::range_change(
+            Value::from_obj(range.clone()),
+            LString::from_obj(text.clone()),
+        )
+        .into_obj());
+    }
+    match get(&i_string, "text").view() {
+        ExceptView::Ok { a0 } => ok(TextDocumentContentChangeEvent::full_change(
+            LString::from_obj(a0.clone()),
+        )
+        .into_obj()),
+        ExceptView::Error { a0 } => Except::<LString, lean_obj::Obj>::error(a0.clone()).into_obj(),
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Lsp.instAppendTextEditBatch._aux_1`: `Array.append` (`inferInstanceAs (Append (Array _))`).
+pub fn text_edit_batch_append(x: LArray<TextEdit>, y: &LArray<TextEdit>) -> LArray<TextEdit> {
+    let mut v: Vec<TextEdit> = x.iter().cloned().collect();
+    v.extend(y.iter().cloned());
+    LArray::from_vec(v)
+}
