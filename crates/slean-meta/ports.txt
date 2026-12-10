@@ -823,3 +823,8 @@ _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubst
 # pending (batch off until the landing gate): _private.Lean.Meta.LevelDefEq.0.Lean.Meta.postponeIsLevelDefEq = level_def_eq::exports::postpone_is_level_def_eq
 # pending (batch off until the landing gate): _private.Lean.Meta.LevelDefEq.0.Lean.Meta.isMVarWithGreaterDepth = level_def_eq::exports::is_mvar_with_greater_depth
 # pending (batch off until the landing gate): _private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve = level_def_eq::exports::solve
+# pending (batch off until the landing gate): _private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps = fun_info::exports::collect_deps
+# pending (batch off until the landing gate): _private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps.visit = fun_info::exports::collect_deps_visit
+# pending (batch off until the landing gate): _private.Lean.Meta.FunInfo.0.Lean.Meta.updateHasFwdDeps = fun_info::exports::update_has_fwd_deps
+# pending (batch off until the landing gate): _private.Lean.Meta.FunInfo.0.Lean.Meta.getFunInfoAux = fun_info::exports::get_fun_info_aux
+# pending (batch off until the landing gate): Lean.Meta.FunInfo.getArity = fun_info::exports::get_arity

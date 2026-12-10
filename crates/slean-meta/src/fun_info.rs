@@ -42,6 +42,15 @@ slean_core::static_name! {
 
 /// `collectDeps fvars e`: the positions in `fvars` of the free variables of `e`, ascending.
 fn collect_deps(fvars: &[Expr], e: &Expr) -> Vec<usize> {
+    let mut deps = Vec::new();
+    collect_deps_visit(fvars, e, &mut deps);
+    deps.sort_unstable();
+    deps
+}
+
+/// `collectDeps.visit fvars e deps`: positions appended in first-occurrence order (`f` before
+/// `a`, the binder type before the body).
+fn collect_deps_visit(fvars: &[Expr], e: &Expr, deps: &mut Vec<usize>) {
     fn visit(fvars: &[Expr], e: &Expr, deps: &mut Vec<usize>) {
         match e.view() {
             ExprView::App { r#fn, arg } => {
@@ -85,10 +94,7 @@ fn collect_deps(fvars: &[Expr], e: &Expr) -> Vec<usize> {
             _ => {}
         }
     }
-    let mut deps = Vec::new();
-    visit(fvars, e, &mut deps);
-    deps.sort_unstable();
-    deps
+    visit(fvars, e, deps)
 }
 
 struct PInfo {
@@ -296,6 +302,59 @@ pub fn get_arity(info: &FunInfo) -> usize {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    fn usizes(a: &LArray<Nat>) -> Vec<usize> {
+        a.iter()
+            .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize))
+            .collect()
+    }
+    fn nats(v: Vec<usize>) -> LArray<Nat> {
+        LArray::from_vec(v.into_iter().map(|i| Nat::from_u64(i as u64)).collect())
+    }
+    pub fn collect_deps(fvars: &LArray<Expr>, e: &Expr) -> LArray<Nat> {
+        let fvars: Vec<Expr> = fvars.iter().cloned().collect();
+        nats(super::collect_deps(&fvars, e))
+    }
+    pub fn collect_deps_visit(fvars: &LArray<Expr>, e: &Expr, deps: LArray<Nat>) -> LArray<Nat> {
+        let fvars: Vec<Expr> = fvars.iter().cloned().collect();
+        let mut d = usizes(&deps);
+        super::collect_deps_visit(&fvars, e, &mut d);
+        nats(d)
+    }
+    /// `updateHasFwdDeps pinfo backDeps`.
+    pub fn update_has_fwd_deps(
+        pinfo: LArray<lean_types::lean::meta::basic::ParamInfo>,
+        back_deps: &LArray<Nat>,
+    ) -> LArray<lean_types::lean::meta::basic::ParamInfo> {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        if back_deps.is_empty() {
+            return pinfo;
+        }
+        let back = usizes(back_deps);
+        LArray::from_vec(
+            pinfo
+                .iter()
+                .enumerate()
+                .map(|(i, info)| {
+                    if !info.has_fwd_deps() && back.contains(&i) {
+                        info.clone().with_has_fwd_deps(true)
+                    } else {
+                        info.clone()
+                    }
+                })
+                .collect(),
+        )
+    }
+    pub fn get_fun_info_aux(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        max_args: lean_types::Option<Nat>,
+    ) -> MetaResult<FunInfo> {
+        super::get_fun_info_aux(m, &f, max_args.get().cloned())
+    }
+    pub fn get_arity(info: &FunInfo) -> Nat {
+        Nat::from_u64(super::get_arity(info) as u64)
+    }
     use super::*;
 
     pub fn get_fun_info(
