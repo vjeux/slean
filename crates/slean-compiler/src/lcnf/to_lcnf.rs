@@ -1549,3 +1549,199 @@ pub fn lit_to_value(lit: Literal) -> lean_types::lean::compiler::lcnf::basic::Li
         _ => unreachable!("litToValue: a literal"),
     }
 }
+
+/// `withPtrEqUnsafe`
+fn with_ptr_eq_unsafe() -> Name {
+    crate::closed!(
+        Name,
+        Name::str(Name::anonymous(), LString::new("withPtrEqUnsafe"))
+    )
+}
+
+/// `toLCNF.visitWithPtrEq`: the type at which `withPtrEq` is used checked, then `withPtrEqUnsafe`
+/// at the same universes over the same arguments visited. Expanding only the implicit type
+/// argument would be undone by `etaReduceImplicit`, hence the full arity 5.
+pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    eta_or(m, &e, 5, |m| {
+        let ExprView::Const { us, .. } = e.get_app_fn().view() else {
+            unreachable!("visitWithPtrEq: not a constant");
+        };
+        let us = us.clone();
+        let args = LArray::from_vec(e.get_app_args());
+        let ty = at(&args, 0);
+        lift_meta(m, move |meta| {
+            lean_calls::lean::compiler::lcnf::with_ptr_eq::check_with_ptr_eq_type(meta, ty.clone())
+        })?;
+        let f = Expr::r#const(with_ptr_eq_unsafe(), us);
+        lt::visit_core(m, lean_calls::lean::expr::mk_app_n(f, &args))
+    })
+}
+
+/// `toLCNF.expandNoConfusionMajor`: `major`'s first `numFields` binders instantiated with
+/// `lcProof`s, `major` eta-expanded to `numFields` arguments when it has fewer lambdas.
+pub fn expand_no_confusion_major(m: &mut ToLcnfM<'_>, major: Expr, num_fields: Nat) -> Res<Expr> {
+    let mut major = major;
+    let mut n = num_fields;
+    let zero = Nat::small(0);
+    while n != zero {
+        if let ExprView::Lam {
+            binder_type, body, ..
+        } = major.view()
+        {
+            let proof = lt::mk_lc_proof(binder_type.clone());
+            let next = lean_calls::lean::expr::instantiate1(body, &proof);
+            major = next;
+            n = n.sub(&Nat::small(1));
+        } else {
+            major = lt::eta_expand_n(m, major, n.clone())?;
+        }
+    }
+    Ok(major)
+}
+
+/// `toLCNF.visitNoConfusion`: a `noConfusion` application, its major premise expanded over the
+/// non-propositional fields when both sides are the same constructor (or per constructor),
+/// `unreachable` when they are different constructors.
+pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    use lean_types::lean::aux_recursor::NoConfusionInfoView;
+    use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        unreachable!("visitNoConfusion: not a constant");
+    };
+    let decl_name = decl_name.clone();
+    let env = m.inner().inner().env();
+    let info = lean_calls::lean::aux_recursor::get_no_confusion_info(env, decl_name.clone());
+    let arity = match info.view() {
+        NoConfusionInfoView::Regular { arity, .. } | NoConfusionInfoView::PerCtor { arity, .. } => {
+            idx(arity)
+        }
+        _ => unreachable!("NoConfusionInfo: regular or perCtor"),
+    };
+    without_expected_type(m, |m| {
+        eta_or(m, &e, arity, |m| {
+            let args = LArray::from_vec(e.get_app_args());
+            let visit_major = |m: &mut ToLcnfM<'_>, num_non_prop_fields: Nat| -> Res<Arg> {
+                eta_or(m, &e, arity + 1, |m| {
+                    let major = at(&args, arity);
+                    let major = lt::expand_no_confusion_major(m, major, num_non_prop_fields)?;
+                    let rest: Vec<Expr> = args.iter().skip(arity + 1).cloned().collect();
+                    let major = lean_calls::lean::expr::mk_app_n(major, &LArray::from_vec(rest));
+                    lt::visit(m, major)
+                })
+            };
+            match info.view() {
+                NoConfusionInfoView::Regular { lhs, rhs, .. } => {
+                    let (lhs, rhs) = (at(&args, idx(lhs)), at(&args, idx(rhs)));
+                    let lhs = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::basic::whnf(meta, lhs.clone())
+                    })?;
+                    let rhs = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::basic::whnf(meta, rhs.clone())
+                    })?;
+                    let lhs = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::whnf::to_ctor_if_lit(meta, lhs.clone())
+                    })?;
+                    let rhs = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::whnf::to_ctor_if_lit(meta, rhs.clone())
+                    })?;
+                    let lc = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(
+                            meta,
+                            lhs.clone(),
+                        )
+                    })?;
+                    let rc = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(
+                            meta,
+                            rhs.clone(),
+                        )
+                    })?;
+                    match (lc.get(), rc.get()) {
+                        (Some(lv), Some(rv)) => {
+                            if lv.to_constant_val().name() == rv.to_constant_val().name() {
+                                let n = num_non_prop_fields(m, lv)?;
+                                visit_major(m, n)
+                            } else {
+                                let ty = infer_type(m, &e)?;
+                                let ty = lt::to_lcnf_type(m, ty)?;
+                                lt::mk_unreachable(m, ty)
+                            }
+                        }
+                        _ => {
+                            use lean_types::lean::message::{MessageData, MessageDataApi};
+                            let msg = MessageData::compose(
+                                MessageData::compose(
+                                    slean_core::rt::message::ToMessageData::to_message_data(
+                                        "code generator failed, unsupported occurrence of `",
+                                    ),
+                                    lean_calls::lean::message::of_const_name(
+                                        decl_name.clone(),
+                                        false,
+                                    ),
+                                ),
+                                slean_core::rt::message::ToMessageData::to_message_data("`"),
+                            );
+                            crate::lcnf::compiler_m::throw_error(m.inner_mut(), msg)
+                        }
+                    }
+                }
+                NoConfusionInfoView::PerCtor { fields, .. } => visit_major(m, fields.clone()),
+                _ => unreachable!("NoConfusionInfo: regular or perCtor"),
+            }
+        })
+    })
+}
+
+/// `visitNoConfusion`'s count of a constructor's non-propositional fields: its type's binders after
+/// the parameters, in a `forallTelescope`.
+fn num_non_prop_fields(
+    m: &mut ToLcnfM<'_>,
+    ctor: &lean_types::lean::declaration::ConstructorVal,
+) -> Res<Nat> {
+    use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
+    let num_params = idx(ctor.num_params());
+    let ty = ctor.to_constant_val().r#type().clone();
+    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(2, move |meta, a| {
+        (|| -> Res<Obj> {
+            let params = LArray::<Expr>::from_obj(a[0].clone());
+            let mut n = Nat::small(0);
+            for p in params.iter().skip(num_params) {
+                let ExprView::Fvar { fvar_id } = p.view() else {
+                    unreachable!("forallTelescope: a parameter is a free variable");
+                };
+                let ty = lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                if !lean_calls::lean::meta::infer_type::is_prop(meta, ty)? {
+                    n = n.add(&Nat::small(1));
+                }
+            }
+            Ok(n.into_obj())
+        })()
+        .map_err(Value::into_obj)
+    });
+    let k = k.into_obj();
+    lift_meta(m, move |meta| {
+        lean_calls::lean::meta::basic::forall_telescope_imp(
+            meta,
+            ty.clone(),
+            k.clone(),
+            false,
+            false,
+        )
+    })
+}
+
+/// `toLCNF e eType`: `e` in LCNF, `run eType` over `toCode (← visit e)`.
+pub fn to_lcnf(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    e: Expr,
+    e_type: Expr,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    let k = Closure::from_monadic_fn::<lean_types::monad::ToLcnfFamily>(0, move |m, _| {
+        (|| -> Res<Obj> {
+            let a = lt::visit(m, e.clone())?;
+            Ok(lt::to_code(m, a)?.into_obj())
+        })()
+        .map_err(Value::into_obj)
+    });
+    lt::run(m, e_type, k.into_obj())
+}

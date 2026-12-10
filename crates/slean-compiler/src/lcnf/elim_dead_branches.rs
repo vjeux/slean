@@ -959,3 +959,22 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
     }
     Ok(LArray::from_vec(out))
 }
+
+lean_obj::import! {
+    /// `Decl.elimDeadBranches` as a closure over its exported entry (`elimDeadBranches.run`).
+    pub pap fn decl_elim_dead_branches_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Decl_elimDeadBranches___boxed" / 6;
+}
+
+/// `elimDeadBranches : Pass`: `Decl.elimDeadBranches`, from and to the mono phase.
+pub fn elim_dead_branches() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
+    Pass::mk(
+        Nat::small(0),
+        Phase::Mono,
+        Phase::Mono,
+        false,
+        Name::str(Name::anonymous(), LString::new("elimDeadBranches")),
+        lean_obj::Value::into_obj(decl_elim_dead_branches_closure()),
+    )
+}
