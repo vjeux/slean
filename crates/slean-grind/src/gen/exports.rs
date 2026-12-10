@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d9d77e9b6fa89d26
+//! ports.txt fingerprint: 69baa6db7aaf152b
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9348,6 +9348,15 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_cutsat_proof_pending;
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getRingContext" = crate::arith::cutsat::proof::entry_get_ring_context {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getRingContext(x0: slot, x1: slot restored, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CutsatProofM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getRingContext___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getRingContext___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_getRingContext___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_arith_linear_linearm_pending;
     port "Lean.Meta.Grind.Arith.Linear.instMonadGetVarLinearM._lam_1" = crate::arith::comm_ring::instances::entry_get_var_linear_lam {
         fn l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
@@ -9361,6 +9370,20 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Arith.Linear.normNatModuleDiseq" = crate::arith::linear::of_nat_module::entry_norm_nat_module_diseq {
         fn l_Lean_Meta_Grind_Arith_Linear_normNatModuleDiseq(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio () via lean_types::monad::OfNatModuleM<'_>;
         boxed l_Lean_Meta_Grind_Arith_Linear_normNatModuleDiseq___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_linear_proof_pending;
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Proof.0.Lean.Meta.Grind.Arith.Linear.getContext" = crate::arith::linear::proof::entry_get_context {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Proof_0__Lean_Meta_Grind_Arith_Linear_getContext(x0: slot, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearProofM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Proof_0__Lean_Meta_Grind_Arith_Linear_getContext___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Proof_0__Lean_Meta_Grind_Arith_Linear_getContext___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Proof_0__Lean_Meta_Grind_Arith_Linear_getContext___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Proof.0.Lean.Meta.Grind.Arith.Linear.getRingContext" = crate::arith::linear::proof::entry_get_ring_context {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Proof_0__Lean_Meta_Grind_Arith_Linear_getRingContext(x0: slot, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearProofM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Proof_0__Lean_Meta_Grind_Arith_Linear_getRingContext___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Proof_0__Lean_Meta_Grind_Arith_Linear_getRingContext___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Proof_0__Lean_Meta_Grind_Arith_Linear_getRingContext___redArg___boxed;
     }
 }
 

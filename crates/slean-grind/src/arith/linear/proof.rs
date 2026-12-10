@@ -1923,3 +1923,13 @@ pub fn entry_unsat_proof_collect_dec_vars(
     }
     collect_out(st)
 }
+
+/// `getContext` (private abbrev)'s C entry signature: the variable context.
+pub fn entry_get_context(m: &mut LinearProofM<'_>) -> Res<Expr> {
+    Ok(ctx(m))
+}
+
+/// `getRingContext` (private abbrev)'s C entry signature.
+pub fn entry_get_ring_context(m: &mut LinearProofM<'_>) -> Res<Expr> {
+    Ok(ring_ctx(m))
+}

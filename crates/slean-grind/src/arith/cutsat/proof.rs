@@ -2254,3 +2254,8 @@ pub fn entry_unsat_proof_collect_dec_vars(
 ) -> lean_obj::Obj {
     collect_entry(s, |st| dec_vars::unsat_into(&h, st))
 }
+
+/// `getRingContext` (private): the ring context of the proof.
+pub fn entry_get_ring_context(m: &mut PM<'_>) -> Res<Expr> {
+    Ok(m.ctx().ring_ctx().clone())
+}
