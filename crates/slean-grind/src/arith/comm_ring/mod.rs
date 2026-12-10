@@ -1,5 +1,6 @@
 //! `Lean.Meta.Tactic.Grind.Arith.CommRing.*`.
 
+pub mod action;
 pub mod eq_cnstr;
 pub mod internalize;
 pub mod inv;

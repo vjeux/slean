@@ -6,3 +6,5 @@ _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRi
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.ppDiseqs? = arith::comm_ring::pp::entry_pp_diseqs_q
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.ppRing? = arith::comm_ring::pp::entry_pp_ring_q
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push = arith::comm_ring::pp::entry_push
+Lean.Meta.Grind.Action.ring = arith::comm_ring::action::ring
+Lean.Meta.Grind.Action.ring._lam_0 = arith::comm_ring::action::ring_lam_0
