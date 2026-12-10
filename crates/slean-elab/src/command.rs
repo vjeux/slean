@@ -232,3 +232,101 @@ pub fn elab_command_using(
         move |m, trees| mk_info_tree(m, NO_ELAB.get().clone(), stx, trees),
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// Universe levels, bracketed binder ids and variable declarations.
+
+/// `getVarDecls s`: the current scope's `variable` binders.
+pub fn get_var_decls(
+    s: &lean_types::lean::elab::command::State,
+) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> {
+    // `head!` of the scope stack, never empty (the default scope has no variables).
+    match s.scopes().iter().next() {
+        Some(scope) => scope.var_decls().clone(),
+        None => lean_obj::LArray::new(),
+    }
+}
+
+/// `addUnivLevel idStx`: `universe u`: the level name added to the current scope (an error when
+/// already declared).
+pub fn add_univ_level(m: &mut CommandM<'_>, id_stx: &Syntax) -> CommandResult<()> {
+    let id = lean_calls::init::prelude::get_id(id_stx);
+    let ctx = m.ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(id_stx, ctx.r#ref());
+    let ref_ctx = ctx.with_ref(new_ref);
+    let level_names = get_level_names(m)?;
+    if level_names
+        .iter()
+        .any(|n| lean_calls::init::prelude::name_beq(n, &id))
+    {
+        m.with_ctx(&ref_ctx, |m| lean_calls::lean::elab::command::throw_already_declared_universe_level_at_add_univ_level(m, id))?;
+        unreachable!("throwAlreadyDeclaredUniverseLevel returns no value");
+    }
+    m.state().update(|s| {
+        let scopes = map_head(s.scopes(), |h| {
+            let names: Vec<Name> = std::iter::once(id.clone())
+                .chain(h.level_names().iter().cloned())
+                .collect();
+            h.clone().with_level_names(List::from_vec(names))
+        });
+        s.with_scopes(scopes)
+    });
+    Ok(())
+}
+
+static K_EXPLICIT_BINDER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    crate::options::name_of(&["Lean", "Parser", "Term", "explicitBinder"])
+});
+static K_IMPLICIT_BINDER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    crate::options::name_of(&["Lean", "Parser", "Term", "implicitBinder"])
+});
+static K_STRICT_IMPLICIT_BINDER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    crate::options::name_of(&["Lean", "Parser", "Term", "strictImplicitBinder"])
+});
+static K_INST_BINDER: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Lean", "Parser", "Term", "instBinder"]));
+
+/// `getBracketedBinderIds binder`: the names a bracketed binder introduces (`[C]` introduces an
+/// anonymous one).
+pub fn get_bracketed_binder_ids(
+    _m: &mut CommandM<'_>,
+    stx: Syntax,
+) -> CommandResult<lean_obj::LArray<Name>> {
+    use lean_calls::init::prelude::{get_arg, get_args, get_id, is_of_kind, matches_null};
+    let n = |i: u64| Nat::from_u64(i);
+    let ids = |s: &Syntax| -> lean_obj::LArray<Name> {
+        lean_obj::LArray::from_vec(get_args(&get_arg(s, &n(1))).iter().map(get_id).collect())
+    };
+    let opt_ok =
+        |a: &Syntax| lean_calls::init::meta::defs::is_none(a) || matches_null(a.clone(), &n(2));
+    if is_of_kind(stx.clone(), K_EXPLICIT_BINDER.get())
+        || is_of_kind(stx.clone(), K_IMPLICIT_BINDER.get())
+    {
+        if !opt_ok(&get_arg(&stx, &n(2))) {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+        return Ok(ids(&stx));
+    }
+    if is_of_kind(stx.clone(), K_STRICT_IMPLICIT_BINDER.get()) {
+        if !matches_null(get_arg(&stx, &n(2)), &n(2)) {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+        return Ok(ids(&stx));
+    }
+    if is_of_kind(stx.clone(), K_INST_BINDER.get()) {
+        let a1 = get_arg(&stx, &n(1));
+        if matches_null(a1.clone(), &n(2)) {
+            return Ok(lean_obj::LArray::from_vec(vec![get_id(&get_arg(
+                &a1,
+                &n(0),
+            ))]));
+        }
+        if matches_null(a1, &n(0)) {
+            return Ok(lean_obj::LArray::from_vec(vec![
+                <Name as lean_types::init::prelude::NameApi>::anonymous(),
+            ]));
+        }
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    Err(crate::exception::unsupported_syntax_exception())
+}
