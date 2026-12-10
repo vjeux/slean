@@ -191,9 +191,9 @@ lean_obj::import! {
 
 fn ad_name(parts: &[&str]) -> Name {
     use lean_types::init::prelude::NameApi;
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, lean_obj::LString::new(p)))
+    parts.iter().fold(Name::anonymous(), |n, p| {
+        Name::str(n, lean_obj::LString::new(p))
+    })
 }
 static N_ADD_DECL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["addDecl"]));
 static N_KERNEL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["Kernel"]));
@@ -277,9 +277,9 @@ pub fn add_decl_core(
     }
     let names = lean_calls::lean::declaration::get_names(decl.clone());
     crate::core_m_ops::core_modify_env(m, |env| {
-        names
-            .iter()
-            .fold(env, |e, n| crate::auto_decl::register_name_prefixes(e, n.clone()))
+        names.iter().fold(env, |e, n| {
+            crate::auto_decl::register_name_prefixes(e, n.clone())
+        })
     });
     let env = ad_get_env(m);
     let is_module = crate::environment::header(&env).is_module();
@@ -359,9 +359,8 @@ pub fn add_decl_core(
     } else if exported.get().is_some() {
         // the original kind, unless `recordOriginalConstKind` kept it already
         let ext = lean_calls::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
-        let mext = lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(
-            ext.as_obj(),
-        );
+        let mext =
+            lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj());
         let found = crate::env_extension::map_find(
             lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
             mext,
@@ -382,7 +381,9 @@ pub fn add_decl_core(
     }
     let env = ad_get_env(m);
     let exported_kind = match exported.get() {
-        Some(e) => LOption::some(lean_types::Boxed::new(crate::environment::constant_kind_of(e))),
+        Some(e) => LOption::some(lean_types::Boxed::new(
+            crate::environment::constant_kind_of(e),
+        )),
         None => LOption::none(),
     };
     let res = match crate::environment::add_const_async(
@@ -418,15 +419,13 @@ pub fn add_decl_core(
             1,
             |m, caps, _args| {
                 let decl = Declaration::cast_ref(&caps[0]).clone();
-                let res = lean_types::lean::environment::AddConstAsyncResult::cast_ref(&caps[1])
-                    .clone();
-                add_decl_core_do_add_and_commit(m, decl, res)
+                let res =
+                    lean_types::lean::environment::AddConstAsyncResult::cast_ref(&caps[1]).clone();
+                add_decl_core_do_add_and_commit(m, decl, res).map_err(Value::into_obj)
             },
         );
-        let desc = lean_calls::init::data::to_string::name::to_string(
-            N_ADD_DECL_CORE.get().clone(),
-            true,
-        );
+        let desc =
+            lean_calls::init::data::to_string::name::to_string(N_ADD_DECL_CORE.get().clone(), true);
         let check_act = crate::core_m_ops::wrap_async_as_snapshot(
             m,
             act.into_obj(),
@@ -538,7 +537,11 @@ pub fn add_decl_core_add_as_axiom(
         _ => None,
     };
     if let Some(v) = sig {
-        let cv = ConstantVal::mk(v.name().clone(), v.level_params().clone(), v.r#type().clone());
+        let cv = ConstantVal::mk(
+            v.name().clone(),
+            v.level_params().clone(),
+            v.r#type().clone(),
+        );
         if try_add(m, Declaration::axiom_decl(AxiomVal::mk(cv, false)))? {
             return Ok(Obj::boxed(0));
         }
@@ -547,7 +550,10 @@ pub fn add_decl_core_add_as_axiom(
     use slean_data::vocab::level::of_nat;
     for n in lean_calls::lean::declaration::get_names(decl).iter() {
         let ty = mk_app2(
-            mk_const(N_SORRY_AX.get().clone(), List::cons(of_nat(&Nat::small(1)), List::nil())),
+            mk_const(
+                N_SORRY_AX.get().clone(),
+                List::cons(of_nat(&Nat::small(1)), List::nil()),
+            ),
             mk_sort(of_nat(&Nat::small(0))),
             mk_const(N_BOOL_TRUE.get().clone(), List::nil()),
         );
