@@ -70,6 +70,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Elab_ComputedFields_computedFieldAttr];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2_ -> l_Lean_Elab_ComputedFields_computedFieldAttr, init l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_docString__1, init l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_declRange__3] meta [];
     port "Lean.Elab.ComputedFields.mkUnsafeCastTo" = crate::computed_fields::mk_unsafe_cast_to {
         fn l_Lean_Elab_ComputedFields_mkUnsafeCastTo(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_ComputedFields_mkUnsafeCastTo___boxed;
@@ -127,6 +128,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg__1, init l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgTerm___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgTerm__1, init l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabDoIdbg___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabDoIdbg__1] meta [];
     port "_private.Lean.Elab.Idbg.0.Lean.Idbg.nameToJson" = crate::idbg::name_to_json {
         fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_nameToJson(x0: lean_types::init::prelude::Name) -> lean_types::lean::data::json::basic::Json;
     }

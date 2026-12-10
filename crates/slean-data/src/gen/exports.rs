@@ -63,6 +63,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -218,6 +219,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Array.mask" = crate::data::array::mask {
         fn l_Lean_Array_mask(x0: _ O, x1: &lean_obj::LArray<lean_types::Boxed<bool>>, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
         boxed l_Lean_Array_mask___boxed;
@@ -262,6 +264,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.AssocList.empty" = crate::data::assoc_list::empty {
         fn l_Lean_AssocList_empty(x0: _ O, x1: _ O) -> lean_types::lean::data::assoc_list::AssocList<lean_obj::Obj, lean_obj::Obj>;
         red_arg l_Lean_AssocList_empty___redArg(void) boxed l_Lean_AssocList_empty___redArg___boxed;
@@ -397,6 +400,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.EditDistance.levenshtein" = crate::data::edit_distance::levenshtein {
         fn l_Lean_EditDistance_levenshtein(x0: &lean_obj::LString, x1: &lean_obj::LString, x2: &lean_obj::Nat) -> lean_types::Option<lean_obj::Nat>;
         boxed l_Lean_EditDistance_levenshtein___boxed;
@@ -419,6 +423,7 @@ lean_obj::export! {
     aliases [l_Lean_instToFormatDataValue, l_Lean_instToFormatKVMap, l_Lean_instToFormatName__lean, l_Lean_instToFormatProdNameDataValue];
     globals [l_Lean_Std_Format_format_indent, l_Lean_Std_Format_format_unicode, l_Lean_Std_Format_format_width];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_3484694372____hygCtx___hyg_4_ -> l_Lean_Std_Format_format_width, init l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_2495473732____hygCtx___hyg_4_ -> l_Lean_Std_Format_format_unicode, init l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_1056614795____hygCtx___hyg_4_ -> l_Lean_Std_Format_format_indent] meta [];
     port "Lean.Std.Format.getWidth" = crate::data::options::format_get_width {
         fn l_Lean_Std_Format_getWidth(x0: &lean_types::lean::data::options::Options) -> lean_obj::Nat;
         boxed l_Lean_Std_Format_getWidth___boxed;
@@ -631,6 +636,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Html.Syntax.Element.checkNamesMatch" = crate::data::html_elab::check_names_match {
         fn l_Lean_Html_Syntax_Element_checkNamesMatch(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Html_Syntax_Element_checkNamesMatch___boxed;
@@ -671,6 +677,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Html.render" = crate::data::html::render {
         fn l_Lean_Html_render(x0: lean_types::lean::data::html::basic::Html) -> lean_obj::LString;
     }
@@ -691,6 +698,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Html.isControl" = crate::data::html::is_control {
         fn l_Lean_Html_isControl(x0: char) -> bool;
         boxed l_Lean_Html_isControl___boxed;
@@ -1256,6 +1264,7 @@ lean_obj::export! {
     aliases [l_Lean_Json_instFromJsonStructured, l_Lean_Json_instToJsonStructured, l_Lean_instFromJsonBool, l_Lean_instFromJsonEmpty, l_Lean_instFromJsonFilePath, l_Lean_instFromJsonFloat, l_Lean_instFromJsonInt, l_Lean_instFromJsonJson, l_Lean_instFromJsonJsonNumber, l_Lean_instFromJsonName, l_Lean_instFromJsonNat, l_Lean_instFromJsonSlice, l_Lean_instFromJsonString, l_Lean_instFromJsonUInt64, l_Lean_instFromJsonUSize, l_Lean_instFromJsonUnit, l_Lean_instToJsonBool, l_Lean_instToJsonEmpty, l_Lean_instToJsonFilePath, l_Lean_instToJsonFloat, l_Lean_instToJsonInt, l_Lean_instToJsonJson, l_Lean_instToJsonJsonNumber, l_Lean_instToJsonName, l_Lean_instToJsonNat, l_Lean_instToJsonSlice, l_Lean_instToJsonString, l_Lean_instToJsonUInt64, l_Lean_instToJsonUSize, l_Lean_instToJsonUnit];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Array.fromJson?" = crate::data::json_from_to::array_from_json_q {
         fn l_Lean_Array_fromJson_x3f(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x2: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LArray<lean_obj::Obj>>;
         red_arg l_Lean_Array_fromJson_x3f___redArg(x1, x2);
@@ -1380,6 +1389,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Json_Parser_escapedChar___boxed__const__1, l_Lean_Json_Parser_escapedChar___boxed__const__2, l_Lean_Json_Parser_escapedChar___boxed__const__3, l_Lean_Json_Parser_escapedChar___boxed__const__4, l_Lean_Json_Parser_escapedChar___boxed__const__5, l_Lean_Json_Parser_escapedChar___boxed__const__6, l_Lean_Json_Parser_escapedChar___boxed__const__7, l_Lean_Json_Parser_escapedChar___boxed__const__8, l_Lean_Json_Parser_escapedChar___boxed__const__9];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Json_Parser_escapedChar___boxed__const__1 "Lean.Json.Parser.escapedChar._boxed_const_1" box u32 65533, constant l_Lean_Json_Parser_escapedChar___boxed__const__2 "Lean.Json.Parser.escapedChar._boxed_const_2" box u32 9, constant l_Lean_Json_Parser_escapedChar___boxed__const__3 "Lean.Json.Parser.escapedChar._boxed_const_3" box u32 13, constant l_Lean_Json_Parser_escapedChar___boxed__const__4 "Lean.Json.Parser.escapedChar._boxed_const_4" box u32 10, constant l_Lean_Json_Parser_escapedChar___boxed__const__5 "Lean.Json.Parser.escapedChar._boxed_const_5" box u32 12, constant l_Lean_Json_Parser_escapedChar___boxed__const__6 "Lean.Json.Parser.escapedChar._boxed_const_6" box u32 8, constant l_Lean_Json_Parser_escapedChar___boxed__const__7 "Lean.Json.Parser.escapedChar._boxed_const_7" box u32 47, constant l_Lean_Json_Parser_escapedChar___boxed__const__8 "Lean.Json.Parser.escapedChar._boxed_const_8" box u32 34, constant l_Lean_Json_Parser_escapedChar___boxed__const__9 "Lean.Json.Parser.escapedChar._boxed_const_9" box u32 92] meta [];
     port "Lean.Json.parse" = crate::data::json_parse::parse {
         fn l_Lean_Json_parse(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::json::basic::Json>;
     }
@@ -1405,6 +1415,7 @@ lean_obj::export! {
     aliases [l_Lean_Json_instToFormat, l_Lean_Json_instToString];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Json.escape" = crate::data::json::escape {
         fn l_Lean_Json_escape(x0: lean_obj::LString, x1: lean_obj::LString) -> lean_obj::LString;
     }
@@ -1436,6 +1447,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.IO.FS.Stream.readUTF8" = crate::data::stream_io::read_utf8 {
         fn l_Lean_IO_FS_Stream_readUTF8(x0: lean_types::init::system::io::Stream, x1: &lean_obj::Nat, x2: void) -> eio lean_obj::LString;
         boxed l_Lean_IO_FS_Stream_readUTF8___boxed;
@@ -2100,6 +2112,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.LOption.toOption" = crate::data::l_option::to_option {
         fn l_Lean_LOption_toOption(x0: _ O, x1: lean_types::lean::data::l_option::LOption<lean_obj::Obj>) -> lean_types::Option<lean_obj::Obj>;
         red_arg l_Lean_LOption_toOption___redArg(x1);
@@ -2345,6 +2358,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instBEqPosition, l_Lean_Lsp_instBEqRange, l_Lean_Lsp_instFromJsonPosition, l_Lean_Lsp_instFromJsonRange, l_Lean_Lsp_instHashablePosition, l_Lean_Lsp_instHashableRange, l_Lean_Lsp_instInhabitedPosition, l_Lean_Lsp_instInhabitedPosition_default, l_Lean_Lsp_instInhabitedRange, l_Lean_Lsp_instInhabitedRange_default, l_Lean_Lsp_instOrdPosition, l_Lean_Lsp_instOrdRange, l_Lean_Lsp_instReprPosition, l_Lean_Lsp_instReprRange, l_Lean_Lsp_instToJsonPosition, l_Lean_Lsp_instToJsonRange];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Lsp_instLTPosition "Lean.Lsp.instLTPosition", constant l_Lean_Lsp_instLEPosition "Lean.Lsp.instLEPosition", constant l_Lean_Lsp_instLTRange "Lean.Lsp.instLTRange", constant l_Lean_Lsp_instLERange "Lean.Lsp.instLERange"] meta [];
     port "Lean.Lsp.instToStringPosition._lam_0" = crate::data::lsp::to_string_position {
         fn l_Lean_Lsp_instToStringPosition___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -2433,6 +2447,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instFromJsonChangeAnnotationSupport, l_Lean_Lsp_instFromJsonClientCapabilities, l_Lean_Lsp_instFromJsonCompletionClientCapabilities, l_Lean_Lsp_instFromJsonCompletionItemCapabilities, l_Lean_Lsp_instFromJsonLeanClientCapabilities, l_Lean_Lsp_instFromJsonLeanServerCapabilities, l_Lean_Lsp_instFromJsonServerCapabilities, l_Lean_Lsp_instFromJsonShowDocumentClientCapabilities, l_Lean_Lsp_instFromJsonTextDocumentClientCapabilities, l_Lean_Lsp_instFromJsonWindowClientCapabilities, l_Lean_Lsp_instFromJsonWorkspaceClientCapabilities, l_Lean_Lsp_instFromJsonWorkspaceEditClientCapabilities, l_Lean_Lsp_instToJsonChangeAnnotationSupport, l_Lean_Lsp_instToJsonClientCapabilities, l_Lean_Lsp_instToJsonCompletionClientCapabilities, l_Lean_Lsp_instToJsonCompletionItemCapabilities, l_Lean_Lsp_instToJsonLeanClientCapabilities, l_Lean_Lsp_instToJsonLeanServerCapabilities, l_Lean_Lsp_instToJsonServerCapabilities, l_Lean_Lsp_instToJsonShowDocumentClientCapabilities, l_Lean_Lsp_instToJsonTextDocumentClientCapabilities, l_Lean_Lsp_instToJsonWindowClientCapabilities, l_Lean_Lsp_instToJsonWorkspaceClientCapabilities, l_Lean_Lsp_instToJsonWorkspaceEditClientCapabilities];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.ClientCapabilities.incrementalDiagnosticSupport" = crate::data::lsp::incremental_diagnostic_support {
         fn l_Lean_Lsp_ClientCapabilities_incrementalDiagnosticSupport(x0: &lean_types::lean::data::lsp::capabilities::ClientCapabilities) -> bool;
         boxed l_Lean_Lsp_ClientCapabilities_incrementalDiagnosticSupport___boxed;
@@ -2474,6 +2489,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instFromJsonRegistration, l_Lean_Lsp_instFromJsonRegistrationParams, l_Lean_Lsp_instToJsonRegistration, l_Lean_Lsp_instToJsonRegistrationParams];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.instFromJsonRegistration.fromJson" = crate::derived::lean_lsp_inst_from_json_registration_from_json {
         fn l_Lean_Lsp_instFromJsonRegistration_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::client::Registration>;
     }
@@ -2521,6 +2537,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instFromJsonCodeAction, l_Lean_Lsp_instFromJsonCodeActionClientCapabilities, l_Lean_Lsp_instFromJsonCodeActionContext, l_Lean_Lsp_instFromJsonCodeActionDisabled, l_Lean_Lsp_instFromJsonCodeActionLiteralSupport, l_Lean_Lsp_instFromJsonCodeActionLiteralSupportValueSet, l_Lean_Lsp_instFromJsonCodeActionOptions, l_Lean_Lsp_instFromJsonCodeActionParams, l_Lean_Lsp_instToJsonCodeAction, l_Lean_Lsp_instToJsonCodeActionClientCapabilities, l_Lean_Lsp_instToJsonCodeActionContext, l_Lean_Lsp_instToJsonCodeActionDisabled, l_Lean_Lsp_instToJsonCodeActionLiteralSupport, l_Lean_Lsp_instToJsonCodeActionLiteralSupportValueSet, l_Lean_Lsp_instToJsonCodeActionOptions, l_Lean_Lsp_instToJsonCodeActionParams];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.instFromJsonCodeActionTriggerKind._lam_0" = crate::data::lsp::from_json_code_action_trigger_kind {
         fn l_Lean_Lsp_instFromJsonCodeActionTriggerKind___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -2553,6 +2570,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Data.Lsp.Communication.0.Lean.IO.FS.Stream.parseHeaderField" = crate::data::lsp::parse_header_field {
         fn l___private_Lean_Data_Lsp_Communication_0__Lean_IO_FS_Stream_parseHeaderField(x0: lean_obj::LString) -> lean_types::Option<lean_types::Prod<lean_obj::LString, lean_obj::LString>>;
     }
@@ -3048,6 +3066,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instFromJsonClientInfo, l_Lean_Lsp_instFromJsonInitializationOptions, l_Lean_Lsp_instFromJsonInitializeResult, l_Lean_Lsp_instFromJsonLogConfig, l_Lean_Lsp_instFromJsonServerInfo, l_Lean_Lsp_instToJsonClientInfo, l_Lean_Lsp_instToJsonInitializationOptions, l_Lean_Lsp_instToJsonInitializeParams, l_Lean_Lsp_instToJsonInitializeResult, l_Lean_Lsp_instToJsonLogConfig, l_Lean_Lsp_instToJsonServerInfo];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.instFromJsonTrace._lam_0" = crate::data::lsp::from_json_trace {
         fn l_Lean_Lsp_instFromJsonTrace___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -3304,6 +3323,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_Ipc_instFromJsonCallHierarchy, l_Lean_Lsp_Ipc_instFromJsonModuleHierarchy, l_Lean_Lsp_Ipc_instToJsonCallHierarchy, l_Lean_Lsp_Ipc_instToJsonModuleHierarchy];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.Ipc.normalizePublishDiagnosticsParams" = crate::data::lsp::normalize_publish_diagnostics_params {
         fn l_Lean_Lsp_Ipc_normalizePublishDiagnosticsParams(x0: lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams) -> lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams;
     }
@@ -4246,6 +4266,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instFromJsonDidChangeTextDocumentParams, l_Lean_Lsp_instFromJsonDidCloseTextDocumentParams, l_Lean_Lsp_instFromJsonDidOpenTextDocumentParams, l_Lean_Lsp_instFromJsonDidSaveTextDocumentParams, l_Lean_Lsp_instFromJsonSaveOptions, l_Lean_Lsp_instFromJsonTextDocumentChangeRegistrationOptions, l_Lean_Lsp_instFromJsonTextDocumentSyncOptions, l_Lean_Lsp_instToJsonDidChangeTextDocumentParams, l_Lean_Lsp_instToJsonDidCloseTextDocumentParams, l_Lean_Lsp_instToJsonDidOpenTextDocumentParams, l_Lean_Lsp_instToJsonDidSaveTextDocumentParams, l_Lean_Lsp_instToJsonSaveOptions, l_Lean_Lsp_instToJsonTextDocumentSyncOptions];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.instFromJsonTextDocumentSyncKind._lam_0" = crate::data::lsp::from_json_text_document_sync_kind {
         fn l_Lean_Lsp_instFromJsonTextDocumentSyncKind___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -4279,6 +4300,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Char.utf16Size" = crate::data::lsp_utf16::utf16_size {
         fn l_Lean_Char_utf16Size(x0: char) -> u32;
         boxed l_Lean_Char_utf16Size___boxed;
@@ -4395,6 +4417,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instFromJsonMessageActionItem, l_Lean_Lsp_instFromJsonShowMessageParams, l_Lean_Lsp_instFromJsonShowMessageRequestParams, l_Lean_Lsp_instFromJsonShowMessageResponse, l_Lean_Lsp_instToJsonMessageActionItem, l_Lean_Lsp_instToJsonShowMessageParams, l_Lean_Lsp_instToJsonShowMessageRequestParams, l_Lean_Lsp_instToJsonShowMessageResponse];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Lsp.instFromJsonMessageType._lam_0" = crate::data::lsp::from_json_message_type {
         fn l_Lean_Lsp_instFromJsonMessageType___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Lsp_instFromJsonMessageType___lam__0___boxed;
@@ -4442,6 +4465,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instFromJsonDidChangeWatchedFilesParams, l_Lean_Lsp_instFromJsonDidChangeWatchedFilesRegistrationOptions, l_Lean_Lsp_instFromJsonFileEvent, l_Lean_Lsp_instFromJsonFileSystemWatcher, l_Lean_Lsp_instFromJsonWorkspaceFolder, l_Lean_Lsp_instToJsonDidChangeWatchedFilesParams, l_Lean_Lsp_instToJsonDidChangeWatchedFilesRegistrationOptions, l_Lean_Lsp_instToJsonFileEvent, l_Lean_Lsp_instToJsonFileSystemWatcher, l_Lean_Lsp_instToJsonWorkspaceFolder];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Lsp_FileSystemWatcher_create "Lean.Lsp.FileSystemWatcher.create", constant l_Lean_Lsp_FileSystemWatcher_change "Lean.Lsp.FileSystemWatcher.change", constant l_Lean_Lsp_FileSystemWatcher_delete "Lean.Lsp.FileSystemWatcher.delete"] meta [];
     port "Lean.Lsp.instFromJsonFileChangeType._lam_0" = crate::data::lsp::from_json_file_change_type {
         fn l_Lean_Lsp_instFromJsonFileChangeType___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -4487,6 +4511,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Name.hashEx" = crate::data::name::hash_ex {
         fn lean_name_hash_exported(x0: lean_types::init::prelude::Name) -> u64;
         boxed l_Lean_Name_hashEx___boxed;
@@ -4718,6 +4743,7 @@ lean_obj::export! {
     aliases [l_Lean_instBEqNamePart, l_Lean_instInhabitedNamePart, l_Lean_instInhabitedNamePart_default, l_Lean_instToStringNamePart];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.NamePart.cmp" = crate::data::name_trie::name_part_cmp {
         fn l_Lean_NamePart_cmp(x0: &lean_types::lean::data::name_trie::NamePart, x1: &lean_types::lean::data::name_trie::NamePart) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_NamePart_cmp___boxed;
@@ -4794,6 +4820,7 @@ lean_obj::export! {
     aliases [l_Lean_OpenDecl_instInhabited, l_Lean_OpenDecl_instToString, l_Lean_instBEqOpenDecl, l_Lean_rootNamespace];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.removeRoot" = crate::data::open_decl::remove_root {
         fn l_Lean_removeRoot(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
     }
@@ -5524,6 +5551,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.PersistentHashSet.empty" = crate::data::persistent_hash_set::empty {
         fn l_Lean_PersistentHashSet_empty(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::lean::data::persistent_hash_set::PersistentHashSet<lean_obj::Obj>;
         boxed l_Lean_PersistentHashSet_empty___boxed;
@@ -5660,6 +5688,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.PrefixTreeNode.empty" = crate::data::prefix_tree::node_empty {
         fn l_Lean_PrefixTreeNode_empty(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_types::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>;
         boxed l_Lean_PrefixTreeNode_empty___boxed;
@@ -5730,6 +5759,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.RArray.ofFn" = crate::data::rarray::of_fn {
         fn l_Lean_RArray_ofFn(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O) -> lean_types::init::data::r_array::RArray<lean_obj::Obj>;
         boxed l_Lean_RArray_ofFn___boxed;
@@ -5805,6 +5835,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.RBNode.depth" = crate::data::rb_map::depth {
         fn l_Lean_RBNode_depth(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: &lean_types::lean::data::rb_map::RBNode<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Nat;
         boxed l_Lean_RBNode_depth___boxed;
@@ -6128,6 +6159,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.mkRBTree" = crate::data::rb_tree::mk_rb_tree {
         fn l_Lean_mkRBTree(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_mkRBTree___boxed;
@@ -6288,6 +6320,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.SMap.empty" = crate::data::s_map::empty {
         fn l_Lean_SMap_empty(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::lean::data::s_map::SMap<lean_obj::Obj, lean_obj::Obj>;
         boxed l_Lean_SMap_empty___boxed;
@@ -6391,6 +6424,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.SSet.empty" = crate::data::s_set::empty {
         fn l_Lean_SSet_empty(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_obj::Obj;
         boxed l_Lean_SSet_empty___boxed;
@@ -6797,6 +6831,7 @@ lean_obj::export! {
     aliases [l_Lean_Doc_instBEqDeferredCheckSite, l_Lean_Doc_instInhabitedDeferredCheckSite, l_Lean_Doc_instInhabitedDeferredCheckSite_default, l_Lean_Doc_instReprDeferredCheckSite];
     globals [l_Lean_Doc_deferredCheckExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_ -> l_Lean_Doc_deferredCheckExt] meta [];
     port "Lean.Doc.instBEqDeferredCheckSite.beq" = crate::derived::lean_doc_inst_beq_deferred_check_site_beq {
         fn l_Lean_Doc_instBEqDeferredCheckSite_beq(x0: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite) -> bool;
         boxed l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed;
@@ -6997,6 +7032,7 @@ lean_obj::export! {
     aliases [l_Lean_Doc_instBEqMathMode, l_Lean_Doc_instHashableMathMode, l_Lean_Doc_instOrdMathMode, l_Lean_Doc_instReprMathMode];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Doc.Inline.cast" = crate::doc_string_types::inline_cast {
         fn l_Lean_Doc_Inline_cast(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::lean::doc_string::types::Inline<lean_obj::Obj>;
         boxed l_Lean_Doc_Inline_cast___boxed;
@@ -8082,6 +8118,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_ImportingFlag_0__Lean_importingRef, l___private_Lean_ImportingFlag_0__Lean_runInitializersRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_ImportingFlag_0__Lean_initFn_00___x40_Lean_ImportingFlag_1124607303____hygCtx___hyg_2_ -> l___private_Lean_ImportingFlag_0__Lean_importingRef, init l___private_Lean_ImportingFlag_0__Lean_initFn_00___x40_Lean_ImportingFlag_2251799370____hygCtx___hyg_2_ -> l___private_Lean_ImportingFlag_0__Lean_runInitializersRef] meta [];
     port "Lean.enableInitializersExecution" = crate::util::importing_flag::enable_initializers_execution {
         fn lean_enable_initializer_execution(x0: void) -> ();
         boxed l_Lean_enableInitializersExecution___boxed;
@@ -8409,6 +8446,7 @@ lean_obj::export! {
     aliases [l_Lean_Linter_CodeQuality_instToJsonEntry, l_Lean_Linter_CodeQuality_instToJsonSource, l_Lean_Linter_CodeQuality_instToJsonValue];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Linter.CodeQuality.instToJsonSource.toJson" = crate::derived::lean_linter_code_quality_inst_to_json_source_to_json {
         fn l_Lean_Linter_CodeQuality_instToJsonSource_toJson(x0: lean_types::lean::linter::code_quality::basic::Source) -> lean_types::lean::data::json::basic::Json;
     }
@@ -9740,6 +9778,7 @@ lean_obj::export! {
     aliases [l_Lean_Syntax_instBEqRange, l_Lean_Syntax_instHashableRange, l_Lean_Syntax_instInhabitedRange, l_Lean_Syntax_instInhabitedRange_default, l_Lean_Syntax_instReprRange, l_Lean_instBEqSourceInfo__lean];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.SourceInfo.updateTrailing" = crate::vocab::syntax::source_info_update_trailing {
         fn l_Lean_SourceInfo_updateTrailing(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::SourceInfo;
     }
@@ -10092,6 +10131,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Expr.collectLooseBVars" = crate::util::collect_loose_bvars::collect_loose_bvars {
         fn l_Lean_Expr_collectLooseBVars(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>;
     }
@@ -10203,6 +10243,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Expr.fvarsSubset" = crate::util::fvar_subset::fvars_subset {
         fn l_Lean_Expr_fvarsSubset(x0: &lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_fvarsSubset___boxed;
@@ -10221,6 +10262,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.FindLevelMVar.visit" = crate::util::find_level_mvar::visit {
         fn l_Lean_FindLevelMVar_visit(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::level::LevelMVarId>) -> lean_types::Option<lean_types::lean::level::LevelMVarId>;
     }
@@ -10252,6 +10294,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.FindMVar.visit" = crate::util::find_mvar::visit {
         fn l_Lean_FindMVar_visit(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: &lean_types::Option<lean_types::lean::expr::MVarId>) -> lean_types::Option<lean_types::lean::expr::MVarId>;
         boxed l_Lean_FindMVar_visit___boxed;
@@ -10279,6 +10322,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Expr.FoldConstsImpl.foldUnsafe" = crate::util::fold_consts::fold_consts {
         fn l_Lean_Expr_FoldConstsImpl_foldUnsafe(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Expr_FoldConstsImpl_foldUnsafe___redArg(x1, x2, x3);
@@ -10308,6 +10352,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.HasConstCache.containsUnsafe" = crate::util::has_const_cache::contains_unsafe {
         fn l_Lean_HasConstCache_containsUnsafe(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::util::has_const_cache::HasConstCache) -> lean_obj::Obj;
         boxed l_Lean_HasConstCache_containsUnsafe___boxed;
@@ -10326,6 +10371,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.getMaxHeartbeats" = crate::util::heartbeats::get_max_heartbeats {
         fn l_Lean_getMaxHeartbeats(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::Nat via lean_types::monad::CoreM<'_>;
         boxed l_Lean_getMaxHeartbeats___boxed;
@@ -10368,6 +10414,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.determineLakePath" = crate::util::misc::determine_lake_path {
         fn l_Lean_determineLakePath(x0: void) -> eio lean_types::init::system::file_path::FilePath;
         boxed l_Lean_determineLakePath___boxed;
@@ -10454,6 +10501,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.commitWhenSome?" = crate::util::monad_backtrack::commit_when_some_q {
         fn l_Lean_commitWhenSome_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_commitWhenSome_x3f___redArg(x4, x5, x6, x7);
@@ -10496,6 +10544,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.checkCache" = crate::util::monad_cache::check_cache {
         fn l_Lean_checkCache(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::util::monad_cache::MonadCache<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -10868,6 +10917,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Expr.NumApps.main" = crate::util::num_objs::num_apps_main {
         fn l_Lean_Expr_NumApps_main(x0: lean_types::lean::expr::Expr) -> lean_obj::Obj;
     }
@@ -10889,6 +10939,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Expr.NumObjs.main" = crate::util::num_objs::num_objs_main {
         fn l_Lean_Expr_NumObjs_main(x0: lean_types::lean::expr::Expr) -> lean_obj::Nat;
     }
@@ -10959,6 +11010,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_searchPathRef, l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_2007882598____hygCtx___hyg_2_ -> l_Lean_searchPathRef, init l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_182869876____hygCtx___hyg_2_ -> l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef] meta [];
     port "Lean.modToFilePath" = crate::util::path::mod_to_file_path {
         fn l_Lean_modToFilePath(x0: &lean_types::init::system::file_path::FilePath, x1: lean_types::init::prelude::Name, x2: &lean_obj::LString) -> lean_types::init::system::file_path::FilePath;
         boxed l_Lean_modToFilePath___boxed;
@@ -11117,6 +11169,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.mkPtrSet" = crate::util::ptr_set::mk_ptr_set {
         fn l_Lean_mkPtrSet(x0: _ O, x1: &lean_obj::Nat) -> lean_obj::Obj;
         boxed l_Lean_mkPtrSet___boxed;
@@ -11199,6 +11252,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Expr.const?" = crate::util::recognizers::const_q {
         fn l_Lean_Expr_const_x3f(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_types::lean::level::Level>>>;
         boxed l_Lean_Expr_const_x3f___boxed;
@@ -11331,6 +11385,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.SCC.scc" = crate::util::scc::scc {
         fn l_Lean_SCC_scc(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_types::List<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_types::List<lean_types::List<lean_obj::Obj>>;
         red_arg l_Lean_SCC_scc___redArg(x1, x2, x3, x4);
@@ -11351,6 +11406,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_ShareCommon_objectFactory "Lean.ShareCommon.objectFactory", constant l_Lean_ShareCommon_persistentObjectFactory "Lean.ShareCommon.persistentObjectFactory"] meta [];
     port "Lean.ShareCommon.objectFactory._elam_0" = crate::util::share_common::of_mk_map {
         fn l_Lean_ShareCommon_objectFactory___elam__0(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_ShareCommon_objectFactory___elam__0___boxed;
@@ -11508,6 +11564,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Expr.isSorry" = crate::util::sorry::is_sorry {
         fn l_Lean_Expr_isSorry(x0: &lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_isSorry___boxed;
@@ -11550,6 +11607,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.sortExprs" = crate::util::misc::sort_exprs {
         fn l_Lean_sortExprs(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: bool) -> lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>>;
         boxed l_Lean_sortExprs___boxed;
@@ -11672,6 +11730,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Expr.hasUnusedForallBindersWhere" = crate::util::misc::has_unused_forall_binders_where {
         fn l_Lean_Expr_hasUnusedForallBindersWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_hasUnusedForallBindersWhere___boxed;
