@@ -412,7 +412,7 @@ pub fn decl_insert_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         return Ok(decl);
     }
     let ownedness = decl_analyze_propagated_borrows(m, &decl)?;
-    let decl = decl_apply_ownedness(m, decl, &ownedness)?;
+    let decl = decl_apply_ownedness(m, decl, ownedness.clone())?;
     let decl = insert_reset_reuse_core(m, false, &ownedness, decl)?;
     insert_reset_reuse_core(m, true, &ownedness, decl)
 }

@@ -285,8 +285,9 @@ fn go_code(
 pub fn decl_apply_ownedness(
     m: &mut CompilerM<'_>,
     decl: Decl,
-    values: &LHashMap<FVarId, Boxed<Ownedness>>,
+    values: LHashMap<FVarId, Boxed<Ownedness>>,
 ) -> Res<Decl> {
+    let values = &values;
     match decl.value().view() {
         DeclValueView::Code { code } => {
             let sig = decl.to_signature().clone();
