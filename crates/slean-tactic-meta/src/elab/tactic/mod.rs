@@ -6,6 +6,7 @@ pub mod classical;
 pub mod config;
 pub mod conv;
 pub mod meta;
+pub mod rewrites;
 pub mod rwa;
 pub mod simp_arith;
 pub mod simp_trace;
