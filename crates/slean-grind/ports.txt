@@ -1536,3 +1536,7 @@ Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::
 # pending: Lean.Meta.Grind.Order.instLEWeight = order::order_m::inst_le_weight
 # pending: Lean.Meta.Grind.Order.instLTWeight = order::order_m::inst_lt_weight
 # pending: _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRefPointed = types_misc::methods_ref_pointed
+# pending: Lean.Meta.Grind.Arith.CommRing.instMonadGetVarRingM._lam_0 = arith::comm_ring::instances::entry_get_var_ring_lam (via Lean.Meta.Grind.Arith.CommRing.RingM)
+# pending: Lean.Meta.Grind.Arith.CommRing.instMonadGetVarRingM = arith::comm_ring::instances::inst_monad_get_var_ring_m
+# pending: Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM._lam_0 = arith::comm_ring::instances::entry_get_var_nc_ring_lam (via Lean.Meta.Grind.Arith.CommRing.NonCommRingM)
+# pending: Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM = arith::comm_ring::instances::inst_monad_get_var_non_comm_ring_m

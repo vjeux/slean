@@ -260,3 +260,86 @@ pub fn inst_monad_ring_linear_m() -> Obj {
     });
     V.get().clone()
 }
+
+// ---------------------------------------------------------------------------------------------
+// `instance : MonadGetVar M where getVar x := return (← getRingState).vars[x]!` for RingM and
+// NonCommRingM: the lambda takes `Inhabited Expr` (for `[x]!`), fixed in the closure.
+// ---------------------------------------------------------------------------------------------
+
+/// `vars[x]!`: the element, or `panic!`'s default (`getElem!`'s out-of-bounds message).
+fn vars_get_bang(
+    inst: &Obj,
+    vars: &lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::expr::Expr>,
+    x: &Obj,
+) -> Obj {
+    use lean_containers::PersistentArrayExt;
+    match lean_obj::Nat::cast_ref(x)
+        .to_small()
+        .and_then(|i| vars.get(i))
+    {
+        Some(v) => v.clone().into_obj(),
+        None => lean_calls::init::prelude::panic::<Obj>(
+            lean_types::init::prelude::Inhabited::<Obj>::cast_ref(inst),
+            lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
+        ),
+    }
+}
+
+/// `instMonadGetVarRingM`'s lambda (`RingM`'s `getRingState` is `MonadCommRingState`'s
+/// `toRingState`).
+pub fn entry_get_var_ring_lam(
+    m: &mut lean_types::monad::RingM<'_>,
+    inst: &Obj,
+    x: &Obj,
+) -> crate::handles::Res<Obj> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+        CommRingStateApi, RingStateApi,
+    };
+    let s = crate::arith::comm_ring::ring_m::get_comm_ring_state(m)?;
+    let vars = lean_types::lean::data::persistent_array::PersistentArray::<
+        lean_types::lean::expr::Expr,
+    >::cast_ref(s.to_ring_state().vars());
+    Ok(vars_get_bang(inst, vars, x))
+}
+
+/// `instMonadGetVarNonCommRingM`'s lambda.
+pub fn entry_get_var_nc_ring_lam(
+    m: &mut lean_types::monad::NonCommRingM<'_>,
+    inst: &Obj,
+    x: &Obj,
+) -> crate::handles::Res<Obj> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi;
+    let s = crate::arith::comm_ring::non_comm::nc_get_ring_state(m)?;
+    let vars = lean_types::lean::data::persistent_array::PersistentArray::<
+        lean_types::lean::expr::Expr,
+    >::cast_ref(s.vars());
+    Ok(vars_get_bang(inst, vars, x))
+}
+
+mod get_var_paps {
+    lean_obj::import! {
+        pub pap fn ring_lam(inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarRingM___lam__0___boxed" / 14;
+        pub pap fn nc_ring_lam(inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM___lam__0___boxed" / 14;
+    }
+}
+
+fn inst_inhabited_expr() -> Obj {
+    lean_calls::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .clone()
+        .into_obj()
+}
+
+/// `instMonadGetVarRingM` (a one-field class: the closure), built once.
+pub fn inst_monad_get_var_ring_m() -> Obj {
+    static V: LeanLazy<Obj> =
+        LeanLazy::new(|| get_var_paps::ring_lam(inst_inhabited_expr()).into_obj());
+    V.get().clone()
+}
+
+/// `instMonadGetVarNonCommRingM`, built once.
+pub fn inst_monad_get_var_non_comm_ring_m() -> Obj {
+    static V: LeanLazy<Obj> =
+        LeanLazy::new(|| get_var_paps::nc_ring_lam(inst_inhabited_expr()).into_obj());
+    V.get().clone()
+}

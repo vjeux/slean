@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ecf4ea4143aed190
+//! ports.txt fingerprint: 45fed6f28a295bf2
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9152,6 +9152,11 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommRingM___lam__0___boxed;
     }
     global l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommRingM = crate::arith::comm_ring::instances::inst_monad_set_term_id_non_comm_ring_m;
+    port "Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM._lam_0" = crate::arith::comm_ring::instances::entry_get_var_nc_ring_lam {
+        fn l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::NonCommRingM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM = crate::arith::comm_ring::instances::inst_monad_get_var_non_comm_ring_m;
 }
 
 lean_obj::export! {
@@ -9192,6 +9197,11 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdRingM___lam__0___boxed;
     }
     global l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdRingM = crate::arith::comm_ring::instances::inst_monad_set_term_id_ring_m;
+    port "Lean.Meta.Grind.Arith.CommRing.instMonadGetVarRingM._lam_0" = crate::arith::comm_ring::instances::entry_get_var_ring_lam {
+        fn l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarRingM___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::RingM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarRingM___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarRingM = crate::arith::comm_ring::instances::inst_monad_get_var_ring_m;
 }
 
 lean_obj::export! {
