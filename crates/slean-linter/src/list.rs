@@ -252,3 +252,135 @@ pub mod entries {
         LString::new(super::strip_binder_name(s.as_str()))
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The list-variables linter (List.lean: listVariablesLinter)
+
+lean_obj::import! {
+    /// `binders t p` (IO): the binders the info tree elaborates whose type satisfies `p`.
+    fn binders(t: InfoTree, p: Obj) -> Result<lean_types::List<lean_types::Prod<Syntax, lean_types::Prod<Name, Expr>>>, lean_types::init::system::io_error::Error> =
+        "l_Lean_Linter_List_binders";
+}
+
+lean_obj::global! {
+    /// `linter.listVariables : Lean.Option Bool`.
+    pub static LINTER_LIST_VARIABLES: Obj = "l_Lean_Linter_List_linter_listVariables";
+}
+
+const ALLOWED_LIST_NAMES: &[&str] = &[
+    "l", "r", "s", "t", "tl", "ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc",
+];
+const ALLOWED_ARRAY_NAMES: &[&str] = &["ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc"];
+const ALLOWED_VECTOR_NAMES: &[&str] = &["ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc"];
+
+fn is_app_of(e: &Expr, n: &str) -> bool {
+    lean_calls::lean::expr::is_app_of(e, &name(&[n]))
+}
+
+/// `ty.getArg! 0`.
+fn first_arg(e: &Expr) -> Expr {
+    let n = lean_calls::lean::expr::get_app_num_args(e);
+    lean_calls::lean::expr::get_arg_bang(e, &lean_obj::Nat::small(0), &n)
+}
+
+/// `listVariablesLinter.run`'s body (`listVariablesLinter._lam_0`, under `withSetOptionIn`).
+pub fn list_variables_linter(m: &mut CommandM<'_>) -> R<()> {
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    let opts = m
+        .with_state(|st| st.scopes().iter().next().cloned())
+        .expect("scopes")
+        .opts()
+        .clone();
+    if !crate::init::get_bool(&opts, &name(&["linter", "listVariables"]), false) {
+        return Ok(());
+    }
+    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+        return Ok(());
+    }
+    if !m.with_state(|st| st.info_state().enabled()) {
+        return Ok(());
+    }
+    let trees = get_info_trees(m)?;
+    let ts: Vec<InfoTree> = trees.foldl(Vec::new(), |mut v, t| {
+        v.push(t.clone());
+        v
+    });
+    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    for t in ts {
+        let p = lean_obj::closure::Closure::from_fn(1, |_| Obj::boxed(1));
+        let bs = binders(t, lean_obj::Value::into_obj(p)).map_err(|e| {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            let msg = lean_calls::lean::message::of_format(Format::text(
+                lean_calls::init::system::io_error::to_string(e),
+            ));
+            Exception::error(m.ctx().r#ref().clone(), msg)
+        })?;
+        let bs: Vec<(Syntax, Name, Expr)> = bs
+            .iter()
+            .map(|b| {
+                (
+                    b.fst().clone(),
+                    b.snd().fst().clone(),
+                    b.snd().snd().clone(),
+                )
+            })
+            .collect();
+        let kinds: [(&str, &[&str], &str); 3] = [
+            (
+                "List",
+                ALLOWED_LIST_NAMES,
+                "Forbidden variable appearing as a `List` name: ",
+            ),
+            (
+                "Array",
+                ALLOWED_ARRAY_NAMES,
+                "Forbidden variable appearing as a `Array` name: ",
+            ),
+            (
+                "Vector",
+                ALLOWED_VECTOR_NAMES,
+                "Forbidden variable appearing as a `Vector` name: ",
+            ),
+        ];
+        for (k, allowed, text) in kinds {
+            for (stx, n, ty) in bs.iter().filter(|(_, _, ty)| is_app_of(ty, k)) {
+                let NameView::Str { str: n, .. } = n.view() else {
+                    continue;
+                };
+                let n = strip_binder_name(n.as_str());
+                if allowed.contains(&n) {
+                    continue;
+                }
+                let a0 = first_arg(ty);
+                let exempt = match k {
+                    "List" => {
+                        (is_app_of(&a0, "List") || is_app_of(&a0, "Array"))
+                            && (n == "L" || n == "xss")
+                    }
+                    "Array" => (is_app_of(&a0, "Array") || is_app_of(&a0, "Vector")) && n == "xss",
+                    _ => is_app_of(&a0, "Vector") && n == "xss",
+                };
+                if !exempt {
+                    let msg = MessageData::compose(
+                        s(text),
+                        lean_calls::lean::message::string_to_message_data(LString::new(n)),
+                    );
+                    log_lint(m, LINTER_LIST_VARIABLES.get().clone(), stx.clone(), msg)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Port entry of the list-variables linter.
+pub mod list_entries {
+    use super::*;
+
+    /// `listVariablesLinter._lam_0` (the linter body under `withSetOptionIn`).
+    pub fn list_variables_linter_lam_0(m: &mut CommandM<'_>, _stx: Obj) -> R<Obj> {
+        super::list_variables_linter(m).map(|()| Obj::boxed(0))
+    }
+}
