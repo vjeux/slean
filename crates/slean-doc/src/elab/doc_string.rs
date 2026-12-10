@@ -96,6 +96,23 @@ pub fn core<'b, 'a>(m: &'b DocM<'a>) -> &'b lean_types::monad::CoreM<'a> {
     m.inner().inner().inner().inner().inner()
 }
 
+/// The `IO` layer at the bottom of the handle (for running another monad from `DocM`).
+pub fn io<'b, 'a>(m: &'b mut DocM<'a>) -> lean_obj::monad::Io<'b> {
+    use lean_obj::monad::MonadHandle;
+    term(m).inner_mut().inner_mut().inner_mut().reborrow()
+}
+
+/// `setEnv env`.
+pub fn set_env(m: &mut DocM<'_>, env: lean_types::lean::environment::LeanEnvironment) {
+    use slean_core::rt::CoreOps;
+    term(m).inner_mut().inner_mut().modify_env(|_| env);
+}
+
+/// `pushInfoTree t` (the info state lives in Core's state, which the lifts share).
+pub fn push_info_tree(m: &mut DocM<'_>, t: lean_types::lean::elab::info_tree::types::InfoTree) {
+    slean_elab::info_tree::main::push_info_tree(term(m), t)
+}
+
 /// `read` (`Doc.Context`, a structure of one `SuggestionMode`).
 pub fn suggestion_mode(m: &DocM<'_>) -> SuggestionMode {
     SuggestionMode::from_repr(m.val())
