@@ -330,3 +330,88 @@ pub fn entry_eval_term_at_q(
 ) -> Res<LOption<Rat>> {
     eval_term_at_q(m, &e, s, model)
 }
+
+slean_sym::name! {
+    CLS_LINARITH_MODEL = "grind.linarith.model",
+}
+
+/// `mkModel goal structId`: a model of the structure's constraints (its variables' assignment over
+/// the roots of its type, the terms used only as markers, the `toQ a` terms), finalized over the
+/// structure's type and traced.
+pub fn mk_model(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    struct_id: &Nat,
+) -> Res<lean_obj::LArray<Prod<Expr, Rat>>> {
+    use lean_types::lean::meta::tactic::grind::arith::linear::types::StructApi;
+    use lean_types::lean::meta::tactic::grind::types::{ENodeApi, GoalApi, GoalStateApi};
+    use lean_types::monad::MetaFamily;
+    let Some(s) = state_of_goal(goal).and_then(|st| {
+        struct_id
+            .to_small()
+            .and_then(|i| st.structs().get(i))
+            .cloned()
+    }) else {
+        return crate::handles::panic_m(
+            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
+        );
+    };
+    let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
+        Vec::new(),
+        |mut v, e| {
+            v.push(e.clone());
+            v
+        },
+    );
+    let mut model = HashMap::<Expr, Rat>::empty();
+    for e in &exprs {
+        let node = crate::goal_types::goal_get_enode(m, goal, e.clone())?;
+        if !lean_obj::Obj::ptr_eq(node.self_().obj(), node.root().obj()) {
+            continue;
+        }
+        if has_type(m, s.r#type().clone(), node.clone())? {
+            if let Some(v) = get_assignment_q(&s, node.self_()).get() {
+                model = assign_eqc(goal, node.self_().clone(), v.clone(), model);
+            }
+        }
+    }
+    let mut model = assign_terms(m, goal, struct_id, model)?;
+    for e in &exprs {
+        let node = crate::goal_types::goal_get_enode(m, goal, e.clone())?;
+        let i = node.self_().clone();
+        let Some(n) = to_q(&i) else { continue };
+        if model.get(&n).is_none() {
+            if let Some(v) = model.get(&i).cloned() {
+                model = assign_eqc(goal, n, v, model);
+            }
+        }
+    }
+    let ty = s.r#type().clone();
+    let is_target = lean_obj::closure::Closure::from_monadic_fn::<MetaFamily>(1, move |m, args| {
+        let n = lean_types::lean::meta::tactic::grind::types::ENode::from_obj(args[0].clone());
+        has_type(m, ty.clone(), n)
+            .map(|b| lean_types::Boxed::new(b).into_obj())
+            .map_err(|e| e.into_obj())
+    });
+    let r = lean_calls::lean::meta::tactic::grind::arith::model_util::finalize_model(
+        m,
+        goal,
+        is_target.into_obj(),
+        model,
+    )?;
+    lean_calls::lean::meta::tactic::grind::arith::model_util::trace_model(
+        m,
+        CLS_LINARITH_MODEL.get().clone(),
+        &r,
+    )?;
+    Ok(r)
+}
+
+/// `mkModel`'s C entry signature.
+pub fn entry_mk_model(
+    m: &mut MetaM<'_>,
+    goal: Goal,
+    struct_id: Nat,
+) -> Res<lean_obj::LArray<Prod<Expr, Rat>>> {
+    mk_model(m, &goal, &struct_id)
+}
