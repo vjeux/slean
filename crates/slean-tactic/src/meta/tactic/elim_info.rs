@@ -329,9 +329,43 @@ pub fn mk_custom_eliminator(
     })
 }
 
+lean_obj::import! {
+    // `SMap.insert` at `(Bool × Array Name) ↦ Name` (this module's specialization).
+    fn smap_insert(map: lean_obj::Obj, key: lean_obj::Obj, value: Name) -> lean_obj::Obj = "l_Lean_SMap_insert___at___00Lean_Meta_addCustomEliminatorEntry_spec__0___redArg";
+}
+
+/// `addCustomEliminatorEntry es e`: `e`'s eliminator registered under `(e.induction,
+/// e.typeNames)`.
+pub fn add_custom_eliminator_entry(
+    es: &lean_types::lean::meta::tactic::elim_info::CustomEliminators,
+    e: &lean_types::lean::meta::tactic::elim_info::CustomEliminator,
+) -> lean_types::lean::meta::tactic::elim_info::CustomEliminators {
+    use lean_types::lean::meta::tactic::elim_info::{
+        CustomEliminatorApi, CustomEliminators, CustomEliminatorsApi,
+    };
+    let key = lean_types::Prod::new(
+        lean_types::Boxed::new(e.induction()),
+        e.type_names().clone(),
+    );
+    let map = smap_insert(
+        es.map().clone().into_obj(),
+        key.into_obj(),
+        e.elim_name().clone(),
+    );
+    CustomEliminators::mk(lean_types::lean::data::s_map::SMap::from_obj(map))
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn add_custom_eliminator_entry(
+        es: lean_types::lean::meta::tactic::elim_info::CustomEliminators,
+        e: lean_types::lean::meta::tactic::elim_info::CustomEliminator,
+    ) -> lean_types::lean::meta::tactic::elim_info::CustomEliminators {
+        crate::init_ports();
+        super::add_custom_eliminator_entry(&es, &e)
+    }
     use lean_types::{Option as LOption, Prod};
 
     pub fn alt_arity(motive: &Expr, n: Nat, t: &Expr) -> Prod<Nat, lean_types::Boxed<bool>> {

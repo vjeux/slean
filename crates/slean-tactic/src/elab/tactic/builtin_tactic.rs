@@ -54,6 +54,7 @@ pub fn init() {
     KIND_FAIL.set(dotted(&["Lean", "Parser", "Tactic", "fail"]));
     NAME_LEFT.set(names::simple("left"));
     NAME_RIGHT.set(names::simple("right"));
+    init_intro();
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -689,6 +690,417 @@ pub fn eval_subst_eqs(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     })
 }
 
+// ----- evalIntro, evalAllGoals and the small tactics -----
+
+static KIND_INTRO: LeanStatic<Name> = LeanStatic::new();
+static KIND_NULL: LeanStatic<Name> = LeanStatic::new();
+static KIND_HOLE: LeanStatic<Name> = LeanStatic::new();
+static KIND_TYPE_ASCRIPTION: LeanStatic<Name> = LeanStatic::new();
+static KIND_SEQ1: LeanStatic<Name> = LeanStatic::new();
+static KIND_TACTIC_MATCH: LeanStatic<Name> = LeanStatic::new();
+static KIND_MATCH_DISCR: LeanStatic<Name> = LeanStatic::new();
+static KIND_EXPLICIT: LeanStatic<Name> = LeanStatic::new();
+static KIND_MATCH_ALTS: LeanStatic<Name> = LeanStatic::new();
+static KIND_MATCH_ALT: LeanStatic<Name> = LeanStatic::new();
+static KIND_SYNTHETIC_HOLE: LeanStatic<Name> = LeanStatic::new();
+static KIND_TRY: LeanStatic<Name> = LeanStatic::new();
+static KIND_TACTIC_SEQ: LeanStatic<Name> = LeanStatic::new();
+static KIND_TACTIC_SEQ1_INDENTED: LeanStatic<Name> = LeanStatic::new();
+static NAME_UNDERSCORE: LeanStatic<Name> = LeanStatic::new();
+static NAME_RFL: LeanStatic<Name> = LeanStatic::new();
+static NAME_H: LeanStatic<Name> = LeanStatic::new();
+
+/// The closed terms of this section.
+pub fn init_intro() {
+    KIND_INTRO.set(dotted(&["Lean", "Parser", "Tactic", "intro"]));
+    KIND_NULL.set(names::simple("null"));
+    KIND_HOLE.set(dotted(&["Lean", "Parser", "Term", "hole"]));
+    KIND_TYPE_ASCRIPTION.set(dotted(&["Lean", "Parser", "Term", "typeAscription"]));
+    KIND_SEQ1.set(dotted(&["Lean", "Parser", "Tactic", "seq1"]));
+    KIND_TACTIC_MATCH.set(dotted(&["Lean", "Parser", "Tactic", "match"]));
+    KIND_MATCH_DISCR.set(dotted(&["Lean", "Parser", "Term", "matchDiscr"]));
+    KIND_EXPLICIT.set(dotted(&["Lean", "Parser", "Term", "explicit"]));
+    KIND_MATCH_ALTS.set(dotted(&["Lean", "Parser", "Term", "matchAlts"]));
+    KIND_MATCH_ALT.set(dotted(&["Lean", "Parser", "Term", "matchAlt"]));
+    KIND_SYNTHETIC_HOLE.set(dotted(&["Lean", "Parser", "Term", "syntheticHole"]));
+    KIND_TRY.set(dotted(&["Lean", "Parser", "Tactic", "tacticTry_"]));
+    KIND_TACTIC_SEQ.set(dotted(&["Lean", "Parser", "Tactic", "tacticSeq"]));
+    KIND_TACTIC_SEQ1_INDENTED.set(dotted(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]));
+    NAME_UNDERSCORE.set(names::simple("_"));
+    NAME_RFL.set(names::simple("rfl"));
+    NAME_H.set(names::simple("h"));
+}
+
+/// `evalIntro`: `intro` (one anonymous hypothesis) or `intro t₁ … tₙ`, each a name, `_`, a
+/// type ascription or a pattern.
+pub fn eval_intro(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_INTRO.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    let ts: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
+    if ts.is_empty() {
+        return intro_step(t, stx, NAME_UNDERSCORE.get(), None);
+    }
+    let tk = syntax::arg(stx, 0);
+    for (i, a) in ts.iter().enumerate() {
+        let ctx_ref = if i == 0 {
+            mk_null_node(vec![tk.clone(), a.clone()])
+        } else {
+            a.clone()
+        };
+        crate::elab::tactic::basic::with_tactic_info_context(t, &ctx_ref, |t| {
+            crate::elab::tactic::basic::with_ref(t, a, |t| intro_eval_arg(t, a))
+        })?;
+    }
+    Ok(())
+}
+
+/// `evalIntro.evalArg t`.
+pub fn intro_eval_arg(t: &mut TacticM<'_>, a: &Syntax) -> TacticResult<()> {
+    use lean_types::init::prelude::SyntaxView;
+    if let SyntaxView::Ident { val, .. } = a.view() {
+        return intro_step(t, a, &val.clone(), None);
+    }
+    if syntax::is_node_of(a, KIND_HOLE.get(), 1) {
+        return intro_step(t, &syntax::arg(a, 0), NAME_UNDERSCORE.get(), None);
+    }
+    if syntax::is_node_of(a, KIND_TYPE_ASCRIPTION.get(), 5) {
+        let h = syntax::arg(a, 1);
+        let opt = syntax::arg(a, 3);
+        let ty = syntax::args(&opt);
+        let ty: Option<Syntax> = if is_null_node(&opt) && ty.iter().count() <= 1 {
+            ty.iter().next().cloned()
+        } else {
+            None
+        };
+        let opt_ok = matches!(opt.view(), lean_types::init::prelude::SyntaxView::Missing)
+            || (is_null_node(&opt) && syntax::args(&opt).iter().count() <= 1);
+        if opt_ok {
+            if let SyntaxView::Ident { val, .. } = h.view() {
+                return intro_step(t, &h, &val.clone(), ty);
+            }
+            if syntax::is_node_of(&h, KIND_HOLE.get(), 1) {
+                return intro_step(t, &syntax::arg(&h, 0), NAME_UNDERSCORE.get(), ty);
+            }
+        }
+    }
+    // A pattern: `intro h; match @h with | t => ?_; try clear h`.
+    let fresh =
+        lean_calls::lean::core_m::mk_fresh_user_name(meta(t).inner_mut(), NAME_H.get().clone())?;
+    let h =
+        Syntax::from_obj(lean_calls::init::meta::defs::mk_ident_from(a, fresh, false).into_obj());
+    let q = crate::quote::Q::new(meta(t).inner().ctx());
+    let seq = q.node(
+        &KIND_SEQ1,
+        vec![q.null(vec![
+            q.node(&KIND_INTRO, vec![q.atom("intro"), q.null(vec![h.clone()])]),
+            q.atom(";"),
+            q.node(
+                &KIND_TACTIC_MATCH,
+                vec![
+                    q.atom("match"),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.null(vec![q.node(
+                        &KIND_MATCH_DISCR,
+                        vec![
+                            q.null(vec![]),
+                            q.node(&KIND_EXPLICIT, vec![q.atom("@"), h.clone()]),
+                        ],
+                    )]),
+                    q.atom("with"),
+                    q.node(
+                        &KIND_MATCH_ALTS,
+                        vec![q.null(vec![q.node(
+                            &KIND_MATCH_ALT,
+                            vec![
+                                q.atom("|"),
+                                q.null(vec![q.null(vec![a.clone()])]),
+                                q.atom("=>"),
+                                q.node(&KIND_SYNTHETIC_HOLE, vec![q.atom("?"), q.atom("_")]),
+                            ],
+                        )])],
+                    ),
+                ],
+            ),
+            q.atom(";"),
+            q.node(
+                &KIND_TRY,
+                vec![
+                    q.atom("try"),
+                    q.node(
+                        &KIND_TACTIC_SEQ,
+                        vec![q.node(
+                            &KIND_TACTIC_SEQ1_INDENTED,
+                            vec![q.null(vec![
+                                q.node(&KIND_CLEAR, vec![q.atom("clear"), q.null(vec![h])]),
+                            ])],
+                        )],
+                    ),
+                ],
+            ),
+        ])],
+    );
+    eval_tactic(t, seq)
+}
+
+/// `evalIntro.introStep nref n typeStx?`: introduces one hypothesis named `n` (`_`: hygienic,
+/// `rfl`: hygienic then substituted), with the given type when there is one.
+pub fn intro_step(
+    t: &mut TacticM<'_>,
+    nref: &Syntax,
+    n: &Name,
+    type_stx: Option<Syntax>,
+) -> TacticResult<()> {
+    use crate::elab::tactic::basic::lift_meta_tactic1;
+    let mvar_id_orig = get_main_goal(t)?;
+    let subst = calls::name_beq(n, NAME_RFL.get());
+    let n = if subst {
+        NAME_UNDERSCORE.get().clone()
+    } else {
+        n.clone()
+    };
+    let fvar_id = lift_meta_tactic_aux(t, |m, g| {
+        let (fvar_id, g) = crate::meta::tactic::intro::intro(m, &g, n.clone())?;
+        Ok((fvar_id, List::cons(g, List::nil())))
+    })?;
+    let fvar = Expr::fvar(fvar_id.clone());
+    if let Some(type_stx) = type_stx {
+        with_main_context(t, |t| {
+            let saved = meta(t).with_mctx_ref(|mctx| {
+                use lean_types::lean::metavar_context::MetavarContextApi;
+                mctx.mvar_counter().clone()
+            });
+            let fvar_type = meta(t).infer_type(fvar.clone())?;
+            let fvar_type2 = fvar_type.clone();
+            let mvar_id_orig2 = mvar_id_orig.clone();
+            let ty = crate::elab::tactic::elab_term::run_term_elab(
+                t,
+                move |term| {
+                    let ty = with_mvar_context_term(term, &mvar_id_orig2, |term| {
+                        lean_calls::lean::elab::term::term_elab_m::elab_type(term, type_stx.clone())
+                    })?;
+                    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+                        term, 0, false,
+                    )?;
+                    let _ =
+                        calls::is_def_eq_guarded(term.inner_mut(), ty.clone(), fvar_type2.clone())?;
+                    Ok(ty)
+                },
+                false,
+            )?;
+            if !calls::is_def_eq_guarded(meta(t), ty.clone(), fvar_type.clone())? {
+                let tail = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                    meta(t),
+                    fvar_type.clone(),
+                    ty.clone(),
+                    lean_types::Option::some(calls::string_to_message_data(
+                        "due to the provided type annotation",
+                    )),
+                    &lean_obj::LArray::new(),
+                )?;
+                let msg = m!(
+                    m!(
+                        "Type mismatch: Hypothesis `",
+                        slean_core::rt::message::of_expr(&fvar),
+                        "` "
+                    ),
+                    tail
+                );
+                return throw_error(meta(t), msg);
+            }
+            let ty = meta(t).instantiate_mvars(ty);
+            let mvars = calls::get_mvars(meta(t), ty.clone())?;
+            let mvars: Vec<MVarId> = mvars.iter().cloned().collect();
+            let mvars = crate::elab::tactic::elab_term::filter_old_mvars(meta(t), &mvars, &saved);
+            crate::elab::tactic::elab_term::log_unassigned_and_abort(t, &mvars)?;
+            lift_meta_tactic1(t, |m, g| {
+                crate::meta::tactic::replace::replace_local_decl_def_eq(m, &g, &fvar_id, ty.clone())
+                    .map(Some)
+            })
+        })?;
+    }
+    with_main_context(t, |t| {
+        if subst {
+            let md = Expr::mdata(
+                lean_types::lean::data::kv_map::KVMap::mk(List::nil()),
+                fvar.clone(),
+            );
+            lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                t.inner_mut(),
+                nref.clone(),
+                md,
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                names::anonymous(),
+                false,
+                false,
+            )?;
+            lift_meta_tactic1(t, |m, g| {
+                let (_, g) = crate::meta::tactic::subst::subst_eq(
+                    m,
+                    &g,
+                    &fvar_id,
+                    crate::meta::tactic::fvar_subst::empty(),
+                )?;
+                Ok(Some(g))
+            })
+        } else {
+            calls::add_local_var_info(t.inner_mut(), nref.clone(), fvar.clone())
+        }
+    })
+}
+
+/// `mvarId.withContext x` at `TermElabM`.
+fn with_mvar_context_term<R>(
+    t: &mut lean_types::monad::TermM<'_>,
+    mvar_id: &MVarId,
+    f: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::meta::basic::ContextApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let decl = t.inner_mut().get_mvar_decl(mvar_id)?;
+    let ctx = t
+        .inner()
+        .ctx()
+        .clone()
+        .with_lctx(decl.lctx().clone())
+        .with_local_instances(decl.local_instances().clone());
+    t.with_inner(|m| m.rebind(&ctx), f)
+}
+
+/// `evalAllGoals`: runs the tactic on every unassigned goal; with recovery, a failure is logged and
+/// its goal admitted, and the whole tactic aborts at the end.
+pub fn eval_all_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::lean::core_m::StateApi;
+    let mvar_ids = t.get_goals();
+    let mut new_goals: Vec<MVarId> = Vec::new();
+    let mut abort = false;
+    for g in mvar_ids.iter() {
+        if crate::meta::tactic::util::is_assigned(meta(t), g) {
+            continue;
+        }
+        t.set_goals(List::cons(g.clone(), List::nil()));
+        let saved = t.save_state()?;
+        let tac = syntax::arg(stx, 1);
+        let abort0 = abort;
+        abort = lean_obj::except::try_catch(
+            t,
+            |t| {
+                eval_tactic(t, tac)?;
+                Ok(abort0)
+            },
+            |t, ex| {
+                if t.recover() {
+                    crate::elab::tactic::basic::log_exception_tactic(t, ex)?;
+                    let log = meta(t).inner().with_state(|s| s.messages().clone());
+                    t.restore(&saved, false)?;
+                    meta(t).inner_mut().state().update(|s| s.with_messages(log));
+                    crate::elab::tactic::basic::admit_goal(meta(t), g, true)?;
+                    Ok(true)
+                } else {
+                    Err(ex)
+                }
+            },
+        )?;
+        new_goals.extend(get_unsolved_goals(t).iter().cloned());
+    }
+    if abort {
+        return crate::elab::tactic::basic::throw_abort_tactic();
+    }
+    t.set_goals(List::from_vec(new_goals));
+    Ok(())
+}
+
+/// `evalUnknown`: completion info for the unknown tactic.
+pub fn eval_unknown(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
+    let info = CompletionInfo::tactic(stx.clone());
+    add_completion_info(t, info).map(drop)
+}
+
+/// `evalTraceState`: the unsolved goals as a raw trace.
+pub fn eval_trace_state(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
+    let gs = get_unsolved_goals(t);
+    add_raw_trace(t, crate::elab::tactic::basic::goals_to_message_data(&gs)).map(drop)
+}
+
+/// `evalTraceMessage`: `trace "msg"` as a raw trace at the tactic token.
+pub fn eval_trace_message(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    match lean_calls::init::meta::defs::is_str_lit_q(&syntax::arg(stx, 1)).get() {
+        None => throw_ill_formed_syntax(t),
+        Some(msg) => {
+            let r = syntax::arg(stx, 0);
+            let msg = calls::string_to_message_data(msg.as_str());
+            crate::elab::tactic::basic::with_ref(t, &r, |t| add_raw_trace(t, msg)).map(drop)
+        }
+    }
+}
+
+/// `evalDbgTrace`: `dbg_trace "msg"`.
+pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_obj::Value;
+    match lean_calls::init::meta::defs::is_str_lit_q(&syntax::arg(stx, 1)).get() {
+        None => throw_ill_formed_syntax(t),
+        Some(msg) => {
+            let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
+            let _: lean_obj::Obj = lean_calls::init::util::dbg_trace(msg.clone(), k.into_obj());
+            Ok(())
+        }
+    }
+}
+
+lean_obj::import! {
+    // `addRawTrace` at `TacticM` (this module's specialization).
+    #[slot]
+    fn add_raw_trace(m: &mut TacticM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addRawTrace___at___00Lean_Elab_Tactic_evalTraceState_spec__0"(msg, m..8);
+    // `throwIllFormedSyntax` at `TacticM` (this module's specialization; `α` erased).
+    #[slot]
+    fn throw_ill_formed_syntax_c(m: &mut TacticM<'_>, alpha: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_throwIllFormedSyntax___at___00Lean_Elab_Tactic_evalTraceMessage_spec__0"(alpha, m..8);
+    // `addCompletionInfo` at `TacticM` (this module's specialization).
+    #[slot]
+    fn add_completion_info(m: &mut TacticM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addCompletionInfo___at___00Lean_Elab_elabSetOption___at___00Lean_Elab_Tactic_elabSetOption_spec__0_spec__0"(info, m..8);
+    // `liftMacroM` at `TacticM` (this module's specialization; `α` erased).
+    #[slot]
+    fn lift_macro_m_intro_match(m: &mut TacticM<'_>, alpha: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<Syntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Tactic_evalIntroMatch_spec__0"(alpha, x, m..8);
+    fn expand_match_alts_into_match_tactic_boxed(r: lean_obj::Obj, alts: lean_obj::Obj, ctx: lean_obj::Obj, st: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Term_expandMatchAltsIntoMatchTactic___boxed";
+}
+
+/// `throwIllFormedSyntax`.
+fn throw_ill_formed_syntax(t: &mut TacticM<'_>) -> TacticResult<()> {
+    throw_ill_formed_syntax_c(t, lean_obj::Obj::boxed(0)).map(drop)
+}
+
+/// `Term.expandMatchAltsIntoMatchTactic stx matchAlts`, run with `liftMacroM`.
+fn intro_match_expand(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    match_alts: &Syntax,
+) -> TacticResult<Syntax> {
+    use lean_obj::Value;
+    let (r, alts) = (stx.clone(), match_alts.clone());
+    let x = lean_obj::closure::Closure::from_fn(2, move |mut args| {
+        let st = args.pop().expect("two arguments");
+        let ctx = args.pop().expect("two arguments");
+        expand_match_alts_into_match_tactic_boxed(
+            r.clone().into_obj(),
+            alts.clone().into_obj(),
+            ctx,
+            st,
+        )
+    });
+    lift_macro_m_intro_match(t, lean_obj::Obj::boxed(0), x.into_obj())
+}
+
+/// `evalIntroMatch`: `intro | alts` as `intro h; match h with alts`.
+pub fn eval_intro_match(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let match_alts = syntax::arg(stx, 1);
+    let stx_new = intro_match_expand(t, stx, &match_alts)?;
+    crate::elab::tactic::basic::with_macro_expansion(t, stx, &stx_new, |t| {
+        eval_tactic(t, stx_new.clone())
+    })
+}
+
 pub mod exports {
     use super::*;
 
@@ -782,14 +1194,54 @@ pub mod exports {
         eval_subst_vars,
         eval_first,
         eval_left,
-        eval_right;
+        eval_right,
+        eval_all_goals,
+        eval_trace_state,
+        eval_trace_message,
+        eval_dbg_trace;
         owned: eval_choice,
         eval_intros,
         eval_revert,
         eval_clear,
         eval_subst,
         eval_fail,
+        eval_intro,
+        eval_unknown,
+        eval_intro_match,
     );
+
+    pub fn intro_eval_arg(
+        t: &mut TacticM<'_>,
+        a: lean_types::init::prelude::TSyntax,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::intro_eval_arg(t, &Syntax::from_obj(a.into_obj()))
+    }
+
+    pub fn intro_step(
+        t: &mut TacticM<'_>,
+        nref: Syntax,
+        n: Name,
+        type_stx: lean_types::Option<Syntax>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::intro_step(t, &nref, &n, type_stx.get().cloned())
+    }
+
+    pub fn get_opt_rotation(stx: &Syntax) -> lean_obj::Nat {
+        crate::init_ports();
+        lean_obj::Nat::small(super::get_opt_rotation(stx))
+    }
+
+    pub fn first_loop(
+        t: &mut TacticM<'_>,
+        tacs: &lean_obj::LArray<Syntax>,
+        i: lean_obj::Nat,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let tacs: Vec<Syntax> = tacs.iter().cloned().collect();
+        super::first_loop(t, &tacs, i.to_small().unwrap_or(usize::MAX))
+    }
 
     pub fn eval_choice_aux(
         t: &mut TacticM<'_>,
@@ -873,4 +1325,9 @@ pub fn eval_focus(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     all.extend(rest.iter().cloned());
     t.set_goals(List::from_vec(all));
     Ok(())
+}
+
+/// Whether `s` is a null node.
+fn is_null_node(s: &Syntax) -> bool {
+    syntax::is_node_of(s, KIND_NULL.get(), syntax::args(s).iter().count())
 }

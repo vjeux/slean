@@ -14,7 +14,7 @@ use crate::names;
 use crate::runtime::{TacticOps, TacticResult};
 use lean_calls::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID;
 use lean_calls::lean::elab::tactic::basic as basic_calls;
-use lean_obj::LeanStatic;
+use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Name, NameView, Syntax, SyntaxView};
@@ -37,6 +37,26 @@ static UNDERSCORE: LeanStatic<Name> = LeanStatic::new();
 pub fn init() {
     MSG_NO_GOALS.set(calls::string_to_message_data("No goals to be solved"));
     UNDERSCORE.set(names::simple("_"));
+    N_NULL_KIND.set(names::simple("null"));
+    N_TACTIC_UNSOLVED_GOALS.set(crate::elab::deriving::dotted(&["Tactic", "unsolvedGoals"]));
+    N_EXPAND_EVAL_DECL.set(
+        ["Lean", "Elab", "Tactic", "evalTactic", "expandEval"]
+            .iter()
+            .fold(
+                Name::num(
+                    crate::elab::deriving::dotted(&["_private", "Lean", "Elab", "Tactic", "Basic"]),
+                    Nat::small(0),
+                ),
+                |acc, s| Name::str(acc, lean_obj::LString::new(s)),
+            ),
+    );
+    N_ELAB_STEP.set(crate::elab::deriving::dotted(&["Elab", "step"]));
+    N_ELAB_TACTIC_BACKTRACK.set(crate::elab::deriving::dotted(&[
+        "Elab",
+        "tactic",
+        "backtrack",
+    ]));
+    N_TRACE_ELAB_REUSE.set(crate::elab::deriving::dotted(&["trace", "Elab", "reuse"]));
 }
 
 /// The `MetaM` handle under a `TacticM` one.
@@ -211,7 +231,7 @@ pub fn with_main_context<R>(
 
 /// `evalTactic stx` (the compiled original).
 pub fn eval_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-    basic_calls::eval_tactic(t, stx).map(drop)
+    eval_tactic_impl(t, &stx)
 }
 
 /// `evalTacticAt tac mvarId`: the goals `tac` leaves on `mvarId`; the goal list is restored.
@@ -459,6 +479,901 @@ pub fn run(
     )
 }
 
+// ---- evalTactic ----
+
+lean_obj::import! {
+    // `checkDeprecatedSyntax` at `TacticM` (this module's specialization).
+    #[slot]
+    fn check_deprecated_syntax(m: &mut TacticM<'_>, stx: Syntax, macro_stack: List<lean_types::lean::elab::util::MacroStackElem>) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_Elab_checkDeprecatedSyntax___at___00Lean_Elab_Tactic_evalTactic_spec__2"(stx, macro_stack, m..8);
+    // `isIncrementalElab` at `TacticM` (this module's specialization).
+    #[slot]
+    fn is_incremental_elab(m: &mut TacticM<'_>, decl: Name) -> core::result::Result<lean_types::Boxed<bool>, Exception> = "l_Lean_Elab_isIncrementalElab___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_eval_spec__2"(decl, m..8);
+    // `recordExtraModUseFromDecl` at `TacticM` (this module's specialization).
+    #[slot]
+    fn record_extra_mod_use_from_decl(m: &mut TacticM<'_>, decl: Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_eval_spec__3"(decl, is_meta, m..8);
+    // `throwMaxRecDepthAt` at `TacticM` (this module's specialization; `α` erased).
+    #[slot]
+    fn throw_max_rec_depth_at(m: &mut TacticM<'_>, alpha: lean_obj::Obj, r: Syntax) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_throwMaxRecDepthAt___at___00Lean_Elab_Tactic_evalTactic_spec__6"(alpha, r, m..8);
+    fn is_deprecated_syntax(env: lean_types::lean::environment::LeanEnvironment, k: &Name) -> bool = "l_Lean_Elab_isDeprecatedSyntax";
+}
+
+type TacticFn = lean_types::lean::keyed_decls_attribute::AttributeEntry<lean_obj::Obj>;
+
+fn core<'m, 'a>(t: &'m mut TacticM<'a>) -> &'m mut lean_types::monad::CoreM<'a> {
+    meta(t).inner_mut()
+}
+
+/// `f` with `Core.Context` replaced by `ctx`, seen from `TacticM`.
+fn with_core_ctx<R>(
+    t: &mut TacticM<'_>,
+    ctx: &lean_types::lean::core_m::Context,
+    f: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    t.with_inner(
+        |term| term.map_inner(|meta| meta.map_inner(|core| core.rebind(ctx))),
+        f,
+    )
+}
+
+/// `f` with `Term.Context` updated by `g`, seen from `TacticM`.
+fn with_term_ctx<R>(
+    t: &mut TacticM<'_>,
+    g: impl FnOnce(
+        lean_types::lean::elab::term::term_elab_m::Context,
+    ) -> lean_types::lean::elab::term::term_elab_m::Context,
+    f: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    let ctx = g(t.inner().ctx().clone());
+    t.with_inner(|term| term.rebind(&ctx), f)
+}
+
+/// `f` with the tactic context's `elaborator` set to `decl`.
+fn with_elaborator<R>(
+    t: &mut TacticM<'_>,
+    decl: &Name,
+    f: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    use lean_types::lean::elab::tactic::basic::ContextApi;
+    let ctx = t.ctx().clone().with_elaborator(decl.clone());
+    t.with_ctx(&ctx, f)
+}
+
+/// `Term.withoutTacticIncrementality cond act`: `act` without the tactic snapshot when `cond`
+/// (reporting, under `trace.Elab.reuse`, where reuse stops).
+pub fn without_tactic_incrementality<R>(
+    t: &mut TacticM<'_>,
+    cond: bool,
+    act: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi;
+    use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
+    let opts = lean_calls::lean::core_m::checked_options(core(t).ctx());
+    with_term_ctx(
+        t,
+        |ctx| {
+            let snap = ctx.tac_snap_q().clone();
+            let snap = match snap.get() {
+                Some(tac_snap) => {
+                    if let Some(old) = tac_snap.old_q().get() {
+                        if cond
+                            && lean_calls::lean::data::options::options_get_bool(
+                                &opts,
+                                N_TRACE_ELAB_REUSE.get(),
+                                false,
+                            )
+                        {
+                            dbg_trace_reuse_stopped(old.stx());
+                        }
+                    }
+                    if cond {
+                        lean_types::Option::none()
+                    } else {
+                        snap.clone()
+                    }
+                }
+                None => snap.clone(),
+            };
+            ctx.with_tac_snap_q(snap)
+        },
+        act,
+    )
+}
+
+/// `withTacticInfoContext stx x`: `x` as a child node with `stx`'s tactic info (goals before and
+/// after).
+pub fn with_tactic_info_context<R>(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    let mctx_before = meta(t).with_mctx_ref(|mctx| mctx.clone());
+    let goals_before = get_unsolved_goals(t);
+    let stx = stx.clone();
+    with_info_tree_context(t, x, move |t, trees| {
+        use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi};
+        let info = mk_tactic_info(t, mctx_before, goals_before, stx);
+        Ok(InfoTree::node(info, trees))
+    })
+}
+
+/// `withInfoTreeContext x mkInfoTree` at `TacticM` (Lean/Elab/InfoTree/Main.lean): `x`'s trees
+/// replaced by the one `mkInfoTree` builds from them, appended to the saved ones (also when `x`
+/// fails).
+fn with_info_tree_context<R>(
+    t: &mut TacticM<'_>,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+    mk_info_tree: impl FnOnce(
+        &mut TacticM<'_>,
+        lean_types::lean::data::persistent_array::PersistentArray<
+            lean_types::lean::elab::info_tree::types::InfoTree,
+        >,
+    ) -> TacticResult<lean_types::lean::elab::info_tree::types::InfoTree>,
+) -> TacticResult<R> {
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi;
+    let enabled = core(t).with_state(|s| s.info_state().enabled());
+    if !enabled {
+        return x(t);
+    }
+    // getResetInfoTrees
+    let trees_saved = core(t).with_state(|s| s.info_state().trees().clone());
+    core(t).state().update(|s| {
+        let i = s
+            .info_state()
+            .clone()
+            .with_trees(lean_calls::lean::data::persistent_array::empty());
+        s.with_info_state(i)
+    });
+    let r = x(t);
+    let trees = core(t).with_state(|s| s.info_state().trees().clone());
+    let tree = mk_info_tree(t, trees)?;
+    core(t).state().update(|s| {
+        let i = s
+            .info_state()
+            .clone()
+            .with_trees(lean_calls::lean::data::persistent_array::push(
+                trees_saved,
+                tree,
+            ));
+        s.with_info_state(i)
+    });
+    r
+}
+
+/// `profileitM Exception category opts x decl` at `TacticM`: `x` timed under `category` when the
+/// profiler is on (Lean's `profileitIOUnsafe` over the action applied to the handle's context);
+/// `lean_profileit` runs it directly otherwise.
+fn profileit_tactic(
+    t: &mut TacticM<'_>,
+    category: &str,
+    opts: &lean_types::lean::data::options::Options,
+    decl: Name,
+    x: impl Fn(&mut TacticM<'_>) -> TacticResult<()> + 'static,
+) -> TacticResult<()> {
+    use lean_obj::closure::Closure;
+    if !lean_calls::lean::util::profile::get_profiler(opts.clone()) {
+        return x(t);
+    }
+    let action =
+        Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| match x(t) {
+            Ok(()) => Ok(lean_obj::Obj::boxed(0)),
+            Err(e) => Err(e.into_obj()),
+        });
+    let n = <TacticM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn(n + 1, move |mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(action.apply(args)))
+    });
+    let eio = bind
+        .call(t, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    let r: Result<lean_obj::Obj, Exception> = lean_calls::lean::util::profile::profileit_io_unsafe(
+        &lean_obj::LString::new(category),
+        opts,
+        eio,
+        decl,
+    );
+    r.map(drop)
+}
+
+/// `withRef stx <| withIncRecDepth <| withFreshMacroScope` around `f`.
+fn with_ref_rec_depth_fresh_scope<R>(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    f: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    let ctx = core(t).ctx().clone();
+    let r = lean_calls::init::prelude::replace_ref(stx, ctx.r#ref());
+    let ctx = ctx.with_ref(r.clone());
+    let curr = ctx.curr_rec_depth().clone();
+    if curr == *ctx.to_cold().max_rec_depth() {
+        throw_max_rec_depth_at(t, lean_obj::Obj::boxed(0), r)?;
+        unreachable!("throwMaxRecDepthAt returned");
+    }
+    let ctx = ctx.with_curr_rec_depth(curr.add(&Nat::small(1)));
+    let st = core(t).with_state(|s| s.clone());
+    let fresh = st.next_macro_scope().clone();
+    core(t)
+        .state()
+        .set(st.with_next_macro_scope(fresh.add(&Nat::small(1))));
+    let cold = ctx.to_cold().clone().with_curr_macro_scope(fresh);
+    let ctx = ctx.with_to_cold(cold);
+    with_core_ctx(t, &ctx, f)
+}
+
+/// `evalTactic stx`: runs the tactic `stx` (a sequence, the elaborators of its kind, or its
+/// macros), backtracking between alternatives and reporting the last failure.
+pub fn eval_tactic_impl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    lean_calls::lean::core_m::check_system(core(t), lean_obj::LString::new("tactic execution"))?;
+    let opts = lean_calls::lean::core_m::checked_options(core(t).ctx());
+    let decl = lean_calls::init::prelude::get_kind(stx.clone());
+    let stx = stx.clone();
+    profileit_tactic(t, "tactic execution", &opts, decl, move |t| {
+        with_ref_rec_depth_fresh_scope(t, &stx, |t| eval_tactic_body(t, &stx))
+    })
+}
+
+fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi;
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } => {
+            if crate::calls::name_beq(kind, N_NULL_KIND.get()) {
+                let args: Vec<Syntax> = args.iter().cloned().collect();
+                return without_tactic_incrementality(t, true, |t| {
+                    with_tactic_info_context(t, stx, |t| {
+                        for a in &args {
+                            eval_tactic_impl(t, a)?;
+                        }
+                        Ok(())
+                    })
+                });
+            }
+            let kind = kind.clone();
+            let tag = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+            let stx_msg = stx.clone();
+            slean_core::rt::trace::with_trace_node(
+                t,
+                N_ELAB_STEP.get(),
+                slean_core::rt::trace::default_trace_result,
+                move |_, _| Ok(lean_calls::lean::message::of_syntax(stx_msg)),
+                |t| {
+                    let term_ctx = t.inner().ctx().clone();
+                    if term_ctx.check_deprecated() {
+                        check_deprecated_syntax(t, stx.clone(), term_ctx.macro_stack().clone())?;
+                    }
+                    let env = meta(t).env();
+                    let eval_fns = lean_calls::lean::keyed_decls_attribute::get_entries(
+                        basic_calls::TACTIC_ELAB_ATTRIBUTE.get(),
+                        env.clone(),
+                        &kind,
+                    );
+                    let macros = lean_calls::lean::keyed_decls_attribute::get_entries(
+                        lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
+                        env,
+                        &kind,
+                    );
+                    if matches!(eval_fns.view(), ListView::Nil)
+                        && matches!(macros.view(), ListView::Nil)
+                    {
+                        return calls::throw_error_at(
+                            meta(t),
+                            stx,
+                            m!(
+                                "Tactic `",
+                                slean_core::rt::message::of_name(&kind),
+                                "` has not been implemented"
+                            ),
+                        );
+                    }
+                    let s = t.save_state()?;
+                    let deprecated = is_deprecated_syntax(meta(t).env(), &kind);
+                    if deprecated {
+                        with_term_ctx(
+                            t,
+                            |ctx| ctx.with_check_deprecated(false),
+                            |t| expand_eval_entry(t, stx, s, macros, eval_fns),
+                        )
+                    } else {
+                        expand_eval_entry(t, stx, s, macros, eval_fns)
+                    }
+                },
+                true,
+                tag.as_str(),
+            )
+        }
+        SyntaxView::Missing => Ok(()),
+        _ => throw_error(
+            meta(t),
+            m!(
+                "Unexpected tactic",
+                slean_core::rt::message::indent_d(lean_calls::lean::message::of_syntax(
+                    stx.clone()
+                ))
+            ),
+        ),
+    }
+}
+
+/// `expandEval s macros evalFns #[]`: the macros first (compiled), then the elaborators.
+fn expand_eval_entry(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    s: lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    macros: List<TacticFn>,
+    eval_fns: List<TacticFn>,
+) -> TacticResult<()> {
+    if matches!(macros.view(), ListView::Nil) {
+        return eval(t, stx, &s, &eval_fns, LArray::new());
+    }
+    expand_eval_impl(t, stx, &s, &macros, &eval_fns, LArray::new())
+}
+
+/// `throwExs failures`: the last failure's state restored and its exception rethrown.
+pub fn throw_exs(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    failures: &LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+) -> TacticResult<()> {
+    use lean_types::lean::elab::tactic::basic::EvalTacticFailureApi;
+    match failures.iter().last() {
+        Some(fail) => {
+            t.restore(fail.state(), true)?;
+            Err(fail.exception().clone())
+        }
+        None => calls::throw_error_at(
+            meta(t),
+            stx,
+            m!(
+                "Unexpected syntax",
+                slean_core::rt::message::indent_d(lean_calls::lean::message::of_syntax(
+                    stx.clone()
+                ))
+            ),
+        ),
+    }
+}
+
+/// `handleEx declName s failures ex k`: a failure of the alternative `declName` recorded (its
+/// state saved, the original restored) and the next alternatives tried with `k`, unless it
+/// disallows fallback or the exception is not a tactic failure.
+pub fn handle_ex(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    decl_name: &Name,
+    s: &lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    failures: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ex: Exception,
+    k: impl FnOnce(
+        &mut TacticM<'_>,
+        LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ) -> TacticResult<()>,
+) -> TacticResult<()> {
+    use lean_types::lean::elab::tactic::basic::{EvalTacticFailure, EvalTacticFailureApi};
+    use lean_types::lean::exception::ExceptionView;
+    use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
+    let _ = stx;
+    let no_fallback = lean_calls::lean::attributes::has_tag(
+        basic_calls::NO_FALLBACK_ATTR.get(),
+        meta(t).env(),
+        decl_name.clone(),
+    );
+    match ex.view() {
+        ExceptionView::Error { .. } => {
+            if no_fallback {
+                return Err(ex);
+            }
+            let ex2 = ex.clone();
+            slean_core::rt::trace::trace(t, N_ELAB_TACTIC_BACKTRACK.get(), || {
+                lean_calls::lean::exception::to_message_data(ex2)
+            })?;
+            let saved = t.save_state()?;
+            let failures = failures.push(EvalTacticFailure::mk(ex, saved));
+            t.restore(s, true)?;
+            k(t, failures)
+        }
+        ExceptionView::Internal { id, .. } => {
+            let id = calls::nat_to_usize(id.idx());
+            if id
+                == calls::nat_to_usize(
+                    lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+                        .get()
+                        .idx(),
+                )
+            {
+                t.restore(s, true)?;
+                k(t, failures)
+            } else if id == calls::nat_to_usize(ABORT_TACTIC_EXCEPTION_ID.get().idx()) {
+                if no_fallback {
+                    return Err(ex);
+                }
+                use lean_types::lean::core_m::StateApi;
+                let log = core(t).with_state(|s| s.messages().clone());
+                for msg in lean_calls::lean::message::to_list(&log).iter() {
+                    use lean_types::lean::message::BaseMessageApi;
+                    let data = msg.data().clone();
+                    slean_core::rt::trace::trace(t, N_ELAB_TACTIC_BACKTRACK.get(), || data)?;
+                }
+                let saved = t.save_state()?;
+                let failures = failures.push(EvalTacticFailure::mk(ex, saved));
+                t.restore(s, true)?;
+                k(t, failures)
+            } else {
+                Err(ex)
+            }
+        }
+    }
+}
+
+/// `eval s evalFns failures`: the elaborators of the tactic's kind in turn, until one succeeds.
+pub fn eval(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    s: &lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    eval_fns: &List<TacticFn>,
+    failures: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+) -> TacticResult<()> {
+    use lean_obj::Value;
+    use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
+    let (eval_fn, rest) = match eval_fns.view() {
+        ListView::Nil => return throw_exs(t, stx, &failures),
+        ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+    };
+    let decl_name = eval_fn.to_o_lean_entry().decl_name().clone();
+    lean_obj::except::try_catch(
+        t,
+        |t| {
+            let incremental = is_incremental_elab(t, decl_name.clone())?.get();
+            without_tactic_incrementality(t, !incremental, |t| {
+                with_elaborator(t, &decl_name, |t| {
+                    with_tactic_info_context(t, stx, |t| {
+                        let f = lean_obj::closure::Closure::from_obj(eval_fn.value().clone());
+                        f.call(t, vec![stx.clone().into_obj()])
+                            .map_err(Exception::from_obj)?;
+                        if !eval_fn.is_builtin() {
+                            record_extra_mod_use_from_decl(t, decl_name.clone(), true)?;
+                        }
+                        Ok(())
+                    })
+                })
+            })
+        },
+        |t, ex| {
+            handle_ex(t, stx, &decl_name, s, failures, ex, |t, failures| {
+                eval(t, stx, s, &rest, failures)
+            })
+        },
+    )
+}
+
+lean_obj::import! {
+    // `liftMacroM` at `TacticM` (this module's specialization; `α` erased).
+    #[slot]
+    fn lift_macro_m(m: &mut TacticM<'_>, alpha: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<Syntax, Exception> = "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_expandEval_spec__0"(alpha, x, m..8);
+    fn snapshot_task_get(t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_get___redArg";
+    fn snapshot_task_finished(stx: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_finished___redArg";
+    fn snapshot_task_cancel_rec(inst: lean_obj::Obj, t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_cancelRec___redArg";
+    fn to_snapshot_tree_go(s: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed";
+    fn task_map_core(f: lean_obj::Obj, t: lean_obj::Obj, prio: u32, sync: u8, keep_alive: u8) -> lean_obj::Obj = "lean_task_map_core";
+    fn promise_result_opt(p: &lean_obj::Obj) -> lean_obj::Obj = "lean_io_promise_result_opt";
+}
+
+/// The `Snapshot` fields a structure instance in `expandEval` gets by default (`desc` is the
+/// declaration's name, `traces` empty).
+fn expand_eval_snapshot() -> lean_types::lean::language::basic::Snapshot {
+    use lean_types::lean::language::basic::{Snapshot, SnapshotApi};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+    let desc =
+        lean_calls::init::data::to_string::name::to_string(N_EXPAND_EVAL_DECL.get().clone(), true);
+    Snapshot::mk(
+        desc,
+        lean_calls::lean::language::basic::EMPTY.get().clone(),
+        lean_types::Option::none(),
+        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        false,
+    )
+}
+
+/// `promise.resultD default` (`IO.Promise.resultD`, macro-inline: the result task mapped with
+/// `getD`, synchronously).
+fn promise_result_d(
+    promise: &lean_types::init::system::promise::Promise<
+        lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+    >,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let dflt =
+        lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+            .get()
+            .clone();
+    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+        let o = lean_types::Option::<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>::from_obj(args.remove(0));
+        match o.get() {
+            Some(v) => v.clone().into_obj(),
+            None => dflt.clone().into_obj(),
+        }
+    });
+    let p = promise.clone().into_obj();
+    let t = promise_result_opt(&p);
+    task_map_core(f.into_obj(), t, 0, 1, 0)
+}
+
+/// `expandEval s macros evalFns failures`: the macros of the tactic's kind in turn (the last one
+/// reusing or creating the incremental snapshot), then its elaborators.
+pub fn expand_eval_impl(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    s: &lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    macros: &List<TacticFn>,
+    eval_fns: &List<TacticFn>,
+    failures: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+) -> TacticResult<()> {
+    use lean_obj::Value;
+    use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
+    let (mac, ms) = match macros.view() {
+        ListView::Nil => return eval(t, stx, s, eval_fns, failures),
+        ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+    };
+    let decl_name = mac.to_o_lean_entry().decl_name().clone();
+    lean_obj::except::try_catch(
+        t,
+        |t| {
+            with_elaborator(t, &decl_name, |t| {
+                with_tactic_info_context(t, stx, |t| {
+                    let x = lean_obj::closure::Closure::from_obj(mac.value().clone())
+                        .apply(vec![stx.clone().into_obj()]);
+                    let stx2 = lift_macro_m(t, lean_obj::Obj::boxed(0), x)?;
+                    record_extra_mod_use_from_decl(t, decl_name.clone(), true)?;
+                    if matches!(eval_fns.view(), ListView::Nil)
+                        && matches!(ms.view(), ListView::Nil)
+                    {
+                        if let Some(r) = expand_eval_incremental(t, stx, &stx2)? {
+                            return Ok(r);
+                        }
+                    }
+                    eval_tactic_impl(t, &stx2)
+                })
+            })
+        },
+        |t, ex| {
+            handle_ex(t, stx, &decl_name, s, failures, ex, |t, failures| {
+                expand_eval_impl(t, stx, s, &ms, eval_fns, failures)
+            })
+        },
+    )
+}
+
+/// The incremental branch of `expandEval` (only for a single macro and no elaborators): with a
+/// tactic snapshot, reuses the old one when the macro expansion ran in the same state, resolves the
+/// new one, and evaluates `stx'` under the next snapshot (`Some`); `None` without a snapshot.
+fn expand_eval_incremental(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    stx2: &Syntax,
+) -> TacticResult<Option<()>> {
+    use lean_obj::Value;
+    use lean_types::lean::core_m::{
+        ColdApi as _, ContextApi as _, SavedStateApi as _, StateApi as _,
+    };
+    use lean_types::lean::data::persistent_array::PersistentArrayApi;
+    use lean_types::lean::elab::term::term_elab_m::{
+        ContextApi, TacticFinishedSnapshot, TacticFinishedSnapshotApi, TacticParsedSnapshot,
+        TacticParsedSnapshotApi, TacticParsedSnapshotInner, TacticParsedSnapshotInnerApi,
+        TacticSavedStateApi, TermSavedStateApi,
+    };
+    use lean_types::lean::language::basic::{
+        SnapshotBundle, SnapshotBundleApi, SnapshotTask, SnapshotTaskApi, SyntaxGuarded,
+        SyntaxGuardedApi, TransformedSnap, TransformedSnapApi,
+    };
+    use lean_types::lean::meta::basic::SavedStateApi as _;
+    use lean_types::lean::util::trace::TraceStateApi;
+    let term_ctx = t.inner().ctx().clone();
+    let snap = match term_ctx.tac_snap_q().get() {
+        Some(snap) => snap.clone(),
+        None => return Ok(None),
+    };
+    let next_macro_scope = core(t).with_state(|s| s.next_macro_scope().clone());
+    let trace_state = core(t).with_state(|s| s.trace_state().clone());
+    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let old_q: Option<TacticParsedSnapshot> = (|| {
+        let old = snap.old_q().get()?.clone();
+        if !lean_calls::init::prelude::is_of_kind(old.stx().clone(), &kind) {
+            return None;
+        }
+        let val = TacticParsedSnapshot::from_obj(snapshot_task_get(old.val().clone().into_obj()));
+        let finished = TacticFinishedSnapshot::from_obj(snapshot_task_get(
+            val.transformed().raw().finished().clone().into_obj(),
+        ));
+        let state = finished.state_q().get()?.clone();
+        let core_saved = state.term().meta().core().to_state().clone();
+        if *core_saved.next_macro_scope() != next_macro_scope {
+            return None;
+        }
+        if calls::nat_to_usize(core_saved.trace_state().traces().size()) != 0 {
+            return None;
+        }
+        if calls::nat_to_usize(trace_state.traces().size()) != 0 {
+            return None;
+        }
+        Some(val)
+    })();
+    if snap.old_q().get().is_some() && old_q.is_none() {
+        if let Some(old) = snap.old_q().get() {
+            let inst = lean_obj::closure::Closure::from_fn(2, |mut args| {
+                let x = args.pop().expect("two arguments");
+                let s = args.pop().expect("two arguments");
+                to_snapshot_tree_go(s, x)
+            });
+            let _ = snapshot_task_cancel_rec(inst.into_obj(), old.val().clone().into_obj());
+        }
+    }
+    let promise = lean_calls::init::system::promise::new::<TacticParsedSnapshot>();
+    let cancel_tk_q = core(t).ctx().to_cold().cancel_tk_q().clone();
+    let saved = t.save_state()?;
+    let finished_snap = TacticFinishedSnapshot::mk(
+        expand_eval_snapshot(),
+        lean_types::Option::some(saved),
+        LArray::new(),
+    );
+    let finished = SnapshotTask::<TacticFinishedSnapshot>::from_obj(snapshot_task_finished(
+        lean_types::Option::some(stx2.clone()).into_obj(),
+        finished_snap.into_obj(),
+    ));
+    let raw = TacticParsedSnapshotInner::<TacticParsedSnapshot>::mk(
+        expand_eval_snapshot(),
+        stx2.clone(),
+        lean_types::Option::none(),
+        finished,
+    );
+    let transform = lean_types::lean::language::basic::SnapshotTreeTransform::from_obj(
+        lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let stx2_q = lean_types::Option::some(stx2.clone());
+    let next_task = SnapshotTask::<TacticParsedSnapshot>::mk(
+        stx2_q.clone(),
+        lean_calls::lean::language::basic::default_reporting_range(&stx2_q),
+        cancel_tk_q,
+        lean_types::Task::from_obj(promise_result_d(&promise)),
+    );
+    let new_snap = TacticParsedSnapshot::mk(
+        TransformedSnap::mk(raw, transform),
+        LArray::from_vec(vec![next_task]),
+    );
+    let _ = lean_calls::init::system::promise::resolve(new_snap, snap.new());
+    let next_old = old_q.and_then(|old| {
+        let next0 = old.next().iter().next()?.clone();
+        Some(SyntaxGuarded::mk(
+            old.transformed().raw().stx().clone(),
+            next0,
+        ))
+    });
+    let bundle = SnapshotBundle::mk(lean_types::Option::from_option(next_old), promise);
+    with_term_ctx(
+        t,
+        |ctx| ctx.with_tac_snap_q(lean_types::Option::some(bundle)),
+        |t| eval_tactic_impl(t, stx2),
+    )?;
+    Ok(Some(()))
+}
+
+// ---- the rest of Tactic.Basic ----
+
+lean_obj::import! {
+    // `logException` at `TacticM` (this module's specialization).
+    #[slot]
+    fn log_exception(m: &mut TacticM<'_>, ex: Exception) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Tactic_closeUsingOrAdmit_spec__0"(ex, m..8);
+    // `logError` at `MetaM` (this module's specialization).
+    #[slot]
+    fn log_error_meta(m: &mut MetaM<'_>, msg: MessageData) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_logError___at___00Lean_Elab_Term_reportUnsolvedGoals_spec__0"(msg, m..4);
+}
+
+/// `goalsToMessageData goals`: the goals, separated by blank lines.
+pub fn goals_to_message_data(goals: &List<MVarId>) -> MessageData {
+    let items: Vec<MessageData> = goals
+        .iter()
+        .map(|g| MessageData::of_goal(g.clone()))
+        .collect();
+    lean_calls::lean::message::join_sep(List::from_vec(items), m!("\n\n"))
+}
+
+/// `Term.reportUnsolvedGoals goals`: logs the unsolved goals and admits them.
+pub fn report_unsolved_goals(m: &mut MetaM<'_>, goals: &List<MVarId>) -> MetaResult<()> {
+    let msg = MessageData::tagged(
+        N_TACTIC_UNSOLVED_GOALS.get().clone(),
+        m!("unsolved goals\n", goals_to_message_data(goals)),
+    );
+    log_error_meta(m, msg)?;
+    for g in goals.iter() {
+        admit_goal(m, g, true)?;
+    }
+    Ok(())
+}
+
+/// `closeUsingOrAdmit tac`: closes the main goal with `tac`; on failure (runtime exceptions
+/// included), with recovery on, logs the exception and admits the goal.
+pub fn close_using_or_admit(
+    t: &mut TacticM<'_>,
+    tac: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()>,
+) -> TacticResult<()> {
+    let (mvar_id, mvar_ids) = match get_unsolved_goals(t).view() {
+        ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+        ListView::Nil => return throw_no_goals_to_be_solved(t),
+    };
+    lean_obj::except::try_catch_runtime(
+        t,
+        |t| focus_and_done(t, tac),
+        |t, ex| {
+            if t.recover() {
+                log_exception(t, ex)?;
+                admit_goal(meta(t), &mvar_id, true)?;
+                t.set_goals(mvar_ids);
+                Ok(())
+            } else {
+                Err(ex)
+            }
+        },
+    )
+}
+
+/// `withSuppressedMessages action`: the message log restored after `action` (also when it fails).
+pub fn with_suppressed_messages<R>(
+    t: &mut TacticM<'_>,
+    action: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::core_m::StateApi;
+    let initial = core(t).with_state(|s| s.messages().clone());
+    let r = action(t);
+    core(t).state().update(|s| s.with_messages(initial));
+    r
+}
+
+/// `withCapturedMessages action`: `action`'s result with the messages it logged, which are taken
+/// back out of the log.
+pub fn with_captured_messages<R>(
+    t: &mut TacticM<'_>,
+    action: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<(R, List<lean_types::lean::message::BaseMessage<MessageData>>)> {
+    use lean_types::lean::core_m::StateApi;
+    let initial = core(t).with_state(|s| s.messages().clone());
+    let initial_count = lean_calls::lean::message::to_list(&initial).iter().count();
+    let r = action(t)?;
+    let now = core(t).with_state(|s| s.messages().clone());
+    let new_msgs: Vec<lean_types::lean::message::BaseMessage<MessageData>> =
+        lean_calls::lean::message::to_list(&now)
+            .iter()
+            .skip(initial_count)
+            .cloned()
+            .collect();
+    core(t).state().update(|s| s.with_messages(initial));
+    Ok((r, List::from_vec(new_msgs)))
+}
+
+/// `hasErrorMessages msgs`.
+pub fn has_error_messages(
+    msgs: &List<lean_types::lean::message::BaseMessage<MessageData>>,
+) -> bool {
+    use lean_types::lean::message::{BaseMessageApi, MessageSeverity};
+    msgs.iter()
+        .any(|m| matches!(m.severity(), MessageSeverity::Error))
+}
+
+/// `throwOrLogErrorAt ref msg`: logged with recovery on, thrown otherwise.
+pub fn throw_or_log_error_at(
+    t: &mut TacticM<'_>,
+    r: &Syntax,
+    msg: MessageData,
+) -> TacticResult<()> {
+    if t.recover() {
+        log_exception(t, Exception::error(r.clone(), msg)).map(drop)
+    } else {
+        calls::throw_error_at(meta(t), r, msg)
+    }
+}
+
+/// `throwOrLogError msg`, at the current reference.
+pub fn throw_or_log_error(t: &mut TacticM<'_>, msg: MessageData) -> TacticResult<()> {
+    use lean_types::lean::core_m::ContextApi;
+    let r = core(t).ctx().r#ref().clone();
+    throw_or_log_error_at(t, &r, msg)
+}
+
+/// `withMacroExpansion beforeStx afterStx x`: `x` under a macro expansion info node and with the
+/// expansion on the macro stack.
+pub fn with_macro_expansion<R>(
+    t: &mut TacticM<'_>,
+    before: &Syntax,
+    after: &Syntax,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi;
+    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
+    let (b, a) = (before.clone(), after.clone());
+    let (b2, a2) = (before.clone(), after.clone());
+    with_info_tree_context(
+        t,
+        move |t| {
+            with_term_ctx(
+                t,
+                |ctx| {
+                    let stack = List::cons(MacroStackElem::mk(b, a), ctx.macro_stack().clone());
+                    ctx.with_macro_stack(stack)
+                },
+                x,
+            )
+        },
+        move |t, trees| {
+            use lean_types::lean::elab::info_tree::types::{
+                Info, InfoApi, InfoTree, InfoTreeApi, MacroExpansionInfo, MacroExpansionInfoApi,
+            };
+            let lctx = meta(t).lctx().clone();
+            let info = Info::of_macro_expansion_info(MacroExpansionInfo::mk(lctx, b2, a2));
+            Ok(InfoTree::node(info, trees))
+        },
+    )
+}
+
+/// `adaptExpander exp stx`: evaluates the expansion `exp stx` under its macro expansion.
+pub fn adapt_expander(
+    t: &mut TacticM<'_>,
+    exp: impl FnOnce(&mut TacticM<'_>, &Syntax) -> TacticResult<Syntax>,
+    stx: &Syntax,
+) -> TacticResult<()> {
+    let stx2 = exp(t, stx)?;
+    with_macro_expansion(t, stx, &stx2, |t| eval_tactic_impl(t, &stx2))
+}
+
+/// `withRef stx f` at `TacticM`: `f` with `stx` as the reference (when it has a position).
+pub fn with_ref<R>(t: &mut TacticM<'_>, stx: &Syntax, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
+    use lean_types::lean::core_m::ContextApi as _;
+    let ctx = core(t).ctx().clone();
+    let r = lean_calls::init::prelude::replace_ref(stx, ctx.r#ref());
+    let ctx = ctx.with_ref(r);
+    with_core_ctx(t, &ctx, f)
+}
+
+/// `logException ex` at `TacticM`.
+pub fn log_exception_tactic(t: &mut TacticM<'_>, ex: Exception) -> TacticResult<()> {
+    log_exception(t, ex).map(drop)
+}
+
+/// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it
+/// has a position.
+pub fn save_tactic_info_for_token(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+        .get()
+        .is_none()
+    {
+        return Ok(());
+    }
+    with_tactic_info_context(t, stx, |_| Ok(()))
+}
+
+/// `dbg_trace "reuse stopped: guard failed at {stx}"` (`Term.withoutTacticIncrementality`).
+fn dbg_trace_reuse_stopped(stx: &Syntax) {
+    use lean_obj::Value;
+    let to_string = lean_obj::closure::Closure::from_obj(
+        lean_calls::init::data::format::syntax::INST_TO_STRING
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let s = lean_obj::LString::from_obj(to_string.apply(vec![stx.clone().into_obj()]));
+    let msg = format!("reuse stopped: guard failed at {}", s.as_str());
+    let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
+    let _: lean_obj::Obj =
+        lean_calls::init::util::dbg_trace(lean_obj::LString::new(&msg), k.into_obj());
+}
+
+static N_NULL_KIND: LeanStatic<Name> = LeanStatic::new();
+static N_TACTIC_UNSOLVED_GOALS: LeanStatic<Name> = LeanStatic::new();
+static N_EXPAND_EVAL_DECL: LeanStatic<Name> = LeanStatic::new();
+static N_ELAB_STEP: LeanStatic<Name> = LeanStatic::new();
+static N_ELAB_TACTIC_BACKTRACK: LeanStatic<Name> = LeanStatic::new();
+static N_TRACE_ELAB_REUSE: LeanStatic<Name> = LeanStatic::new();
+
 pub mod exports {
     use super::*;
 
@@ -513,6 +1428,197 @@ pub mod exports {
     /// Runs a `TacticM α` closure.
     fn run(t: &mut TacticM<'_>, x: &Closure) -> TacticResult<Obj> {
         x.call(t, vec![]).map_err(Exception::from_obj)
+    }
+
+    pub fn eval_tactic_export(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_tactic_impl(t, &stx)
+    }
+
+    pub fn eval_alts(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        s: lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+        eval_fns: List<super::TacticFn>,
+        failures: lean_obj::LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval(t, &stx, &s, &eval_fns, failures)
+    }
+
+    pub fn expand_eval(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        s: lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+        macros: List<super::TacticFn>,
+        eval_fns: List<super::TacticFn>,
+        failures: lean_obj::LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::expand_eval_impl(t, &stx, &s, &macros, &eval_fns, failures)
+    }
+
+    pub fn throw_exs(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        failures: &lean_obj::LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::throw_exs(t, &stx, failures)
+    }
+
+    pub fn with_tactic_info_context(t: &mut TacticM<'_>, stx: Syntax, x: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        super::with_tactic_info_context(t, &stx, |t| run(t, &x))
+    }
+
+    pub fn save_tactic_info_for_token(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::save_tactic_info_for_token(t, &stx)
+    }
+
+    pub fn get_goals(t: &mut TacticM<'_>) -> TacticResult<List<MVarId>> {
+        crate::init_ports();
+        Ok(t.get_goals())
+    }
+
+    pub fn set_goals(t: &mut TacticM<'_>, goals: List<MVarId>) -> TacticResult<()> {
+        crate::init_ports();
+        t.set_goals(goals);
+        Ok(())
+    }
+
+    pub fn get_curr_macro_scope(t: &mut TacticM<'_>) -> TacticResult<Nat> {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        crate::init_ports();
+        Ok(super::core(t).ctx().to_cold().curr_macro_scope().clone())
+    }
+
+    pub fn get_main_module(t: &mut TacticM<'_>) -> TacticResult<Name> {
+        crate::init_ports();
+        let env = super::meta(t).env();
+        Ok(lean_calls::lean::environment::main_module(&env))
+    }
+
+    pub fn goals_to_message_data(goals: List<MVarId>) -> MessageData {
+        crate::init_ports();
+        super::goals_to_message_data(&goals)
+    }
+
+    pub fn report_unsolved_goals(m: &mut MetaM<'_>, goals: List<MVarId>) -> MetaResult<()> {
+        crate::init_ports();
+        super::report_unsolved_goals(m, &goals)
+    }
+
+    pub fn close_using_or_admit(t: &mut TacticM<'_>, tac: Obj) -> TacticResult<()> {
+        crate::init_ports();
+        let tac = Closure::from_obj(tac);
+        super::close_using_or_admit(t, |t| run(t, &tac).map(drop))
+    }
+
+    pub fn try_catch(t: &mut TacticM<'_>, x: Obj, h: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let (x, h) = (Closure::from_obj(x), Closure::from_obj(h));
+        lean_obj::except::try_catch(
+            t,
+            |t| run(t, &x),
+            |t, ex| h.call(t, vec![ex.into_obj()]).map_err(Exception::from_obj),
+        )
+    }
+
+    pub fn try_catch_restore(t: &mut TacticM<'_>, x: Obj, h: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let (x, h) = (Closure::from_obj(x), Closure::from_obj(h));
+        t.try_catch_restore(
+            |t| run(t, &x),
+            |t, ex| h.call(t, vec![ex.into_obj()]).map_err(Exception::from_obj),
+        )
+    }
+
+    pub fn without_recover(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        t.without_recover(|t| run(t, &x))
+    }
+
+    pub fn with_recover(t: &mut TacticM<'_>, recover: bool, x: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        t.with_recover(recover, |t| run(t, &x))
+    }
+
+    pub fn with_suppressed_messages(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        super::with_suppressed_messages(t, |t| run(t, &x))
+    }
+
+    pub fn with_captured_messages(
+        t: &mut TacticM<'_>,
+        x: Obj,
+    ) -> TacticResult<
+        lean_types::Prod<Obj, List<lean_types::lean::message::BaseMessage<MessageData>>>,
+    > {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        let (r, msgs) = super::with_captured_messages(t, |t| run(t, &x))?;
+        Ok(lean_types::Prod::new(r, msgs))
+    }
+
+    pub fn has_error_messages(
+        msgs: &List<lean_types::lean::message::BaseMessage<MessageData>>,
+    ) -> bool {
+        crate::init_ports();
+        super::has_error_messages(msgs)
+    }
+
+    pub fn throw_or_log_error_at(
+        t: &mut TacticM<'_>,
+        r: &Syntax,
+        msg: MessageData,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::throw_or_log_error_at(t, r, msg)
+    }
+
+    pub fn throw_or_log_error(t: &mut TacticM<'_>, msg: MessageData) -> TacticResult<()> {
+        crate::init_ports();
+        super::throw_or_log_error(t, msg)
+    }
+
+    pub fn or_else(t: &mut TacticM<'_>, x: Obj, y: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let (x, y) = (Closure::from_obj(x), Closure::from_obj(y));
+        t.or_else(
+            |t| run(t, &x),
+            |t| y.call(t, vec![Obj::boxed(0)]).map_err(Exception::from_obj),
+        )
+    }
+
+    pub fn with_macro_expansion(
+        t: &mut TacticM<'_>,
+        before: Syntax,
+        after: Syntax,
+        x: Obj,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        super::with_macro_expansion(t, &before, &after, |t| run(t, &x))
+    }
+
+    pub fn adapt_expander(t: &mut TacticM<'_>, exp: Obj, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        let exp = Closure::from_obj(exp);
+        super::adapt_expander(
+            t,
+            |t, stx| {
+                exp.call(t, vec![stx.clone().into_obj()])
+                    .map(Syntax::from_obj)
+                    .map_err(Exception::from_obj)
+            },
+            &stx,
+        )
     }
 
     pub fn admit_goal(m: &mut MetaM<'_>, mvar_id: MVarId, synthetic: bool) -> MetaResult<()> {
