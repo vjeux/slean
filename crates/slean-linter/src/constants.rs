@@ -30,19 +30,28 @@ pub fn allowed_widths() -> List<LString> {
 pub fn allowed_bit_vec_widths() -> List<LString> {
     strings(&["w"])
 }
-/// `List.allowedListNames`.
+/// `["ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc"]`: the closed term `allowedArrayNames`,
+/// `allowedVectorNames` and the tail of `allowedListNames` share, one object as in Lean's
+/// closed-term cache.
+static SHARED_NAMES: lean_obj::LeanLazy<List<LString>> =
+    lean_obj::LeanLazy::new(|| strings(&["ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc"]));
+
+/// `List.allowedListNames`: `["l", "r", "s", "t", "tl"]` onto the shared names.
 pub fn allowed_list_names() -> List<LString> {
-    strings(&[
-        "l", "r", "s", "t", "tl", "ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc",
-    ])
+    ["l", "r", "s", "t", "tl"]
+        .iter()
+        .rev()
+        .fold(SHARED_NAMES.get().clone(), |l, x| {
+            List::cons(LString::new(x), l)
+        })
 }
 /// `List.allowedArrayNames`.
 pub fn allowed_array_names() -> List<LString> {
-    strings(&["ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc"])
+    SHARED_NAMES.get().clone()
 }
 /// `List.allowedVectorNames`.
 pub fn allowed_vector_names() -> List<LString> {
-    strings(&["ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc"])
+    SHARED_NAMES.get().clone()
 }
 
 /// `InternalModule.internalNameComponents`: `#["Internal"]`.
