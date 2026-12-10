@@ -13,6 +13,7 @@ pub mod lcnf {
     pub mod closure;
     pub mod compatible_types;
     pub mod compiler_m;
+    pub mod constant_fold;
     pub mod cse;
     pub mod depends_on;
     pub mod elim_dead;
