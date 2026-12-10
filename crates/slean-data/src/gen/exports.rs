@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: eac06dc75646036e
+//! ports.txt fingerprint: 517423ce267d0afe
 
 lean_obj::export! {
     module lean_data_array = "Lean.Data.Array";
@@ -5645,8 +5645,6 @@ lean_obj::export! {
         l_Lean_Expr_getAppNumArgs_x27___boxed(O) -> O; // Lean.Expr.getAppNumArgs' (boxed)
         l_Lean_Expr_getArgD(O, O, O, O) -> O; // Lean.Expr.getArgD def (@& Object, @& TObject, @& Object, @& TObject) : Object
         l_Lean_Expr_getArgD___boxed(O, O, O, O) -> O; // Lean.Expr.getArgD (boxed)
-        l_Lean_Expr_getArg_x21(O, O, O) -> O; // Lean.Expr.getArg! def (@& Object, @& TObject, @& TObject) : Object
-        l_Lean_Expr_getArg_x21___boxed(O, O, O) -> O; // Lean.Expr.getArg! (boxed)
         l_Lean_Expr_getArg_x21_x27(O, O, O) -> O; // Lean.Expr.getArg!' def (@& Object, @& TObject, @& TObject) : Object
         l_Lean_Expr_getArg_x21_x27___boxed(O, O, O) -> O; // Lean.Expr.getArg!' (boxed)
         l_Lean_Expr_hasExprMVar(O) -> u8; // Lean.Expr.hasExprMVar def (@& Object) : UInt8
@@ -5793,7 +5791,6 @@ lean_obj::export! {
         l_Lean_Expr_withApp___redArg(O, O) -> O; // Lean.Expr.withApp._redArg def (Object, TObject) : TObject
         l_Lean_FVarIdMap_insert(O, O, O, O) -> O; // Lean.FVarIdMap.insert def (Erased, TObject, TObject, TObject) : TObject
         l_Lean_FVarIdMap_insert___redArg(O, O, O) -> O; // Lean.FVarIdMap.insert._redArg def (TObject, TObject, TObject) : TObject
-        l_Lean_FVarIdSet_insert(O, O) -> O; // Lean.FVarIdSet.insert def (TObject, TObject) : TObject
         l_Lean_FVarIdSet_ofArray(O) -> O; // Lean.FVarIdSet.ofArray def (@& Object) : TObject
         l_Lean_FVarIdSet_ofArray___boxed(O) -> O; // Lean.FVarIdSet.ofArray (boxed)
         l_Lean_FVarIdSet_ofList(O) -> O; // Lean.FVarIdSet.ofList def (@& TObject) : TObject
@@ -5808,7 +5805,6 @@ lean_obj::export! {
         l_Lean_Literal_strVal_elim___redArg(O, O) -> O; // Lean.Literal.strVal.elim._redArg def (Object, TObject) : TObject
         l_Lean_MVarIdMap_insert(O, O, O, O) -> O; // Lean.MVarIdMap.insert def (Erased, TObject, TObject, TObject) : TObject
         l_Lean_MVarIdMap_insert___redArg(O, O, O) -> O; // Lean.MVarIdMap.insert._redArg def (TObject, TObject, TObject) : TObject
-        l_Lean_MVarIdSet_insert(O, O) -> O; // Lean.MVarIdSet.insert def (TObject, TObject) : TObject
         l_Lean_MVarIdSet_ofArray(O) -> O; // Lean.MVarIdSet.ofArray def (@& Object) : TObject
         l_Lean_MVarIdSet_ofArray___boxed(O) -> O; // Lean.MVarIdSet.ofArray (boxed)
         l_Lean_MVarIdSet_ofList(O) -> O; // Lean.MVarIdSet.ofList def (@& TObject) : TObject
@@ -5851,7 +5847,6 @@ lean_obj::export! {
         l_Lean_instReprExpr_repr___boxed(O, O) -> O; // Lean.instReprExpr.repr (boxed)
         l_Lean_instReprLiteral_repr(O, O) -> O; // Lean.instReprLiteral.repr def (Object, @& TObject) : TObject
         l_Lean_instReprLiteral_repr___boxed(O, O) -> O; // Lean.instReprLiteral.repr (boxed)
-        l_Lean_instSingletonFVarIdFVarIdSet___lam__0(O) -> O; // Lean.instSingletonFVarIdFVarIdSet._lam_0 def (TObject) : TObject
         l_Lean_mkApp(O, O) -> O; // Lean.mkApp def (Object, Object) : Object
         l_Lean_mkApp10(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.mkApp10 def (Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object) : Object
         l_Lean_mkApp2(O, O, O) -> O; // Lean.mkApp2 def (Object, Object, Object) : Object
@@ -5891,12 +5886,8 @@ lean_obj::export! {
         l_Lean_mkStrLit(O) -> O; // Lean.mkStrLit def (Object) : Object
         l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_MVarIdSet_insert_spec__1___redArg(O, O, O) -> O; // Std.DTreeMap.Internal.Impl.insert._at_.Lean.MVarIdSet.insert.spec_1._redArg def (TObject, TObject, TObject) : TObject
         l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_instSingletonFVarIdFVarIdSet_spec__1___redArg(O, O, O) -> O; // Std.DTreeMap.Internal.Impl.insert._at_.Lean.instSingletonFVarIdFVarIdSet.spec_1._redArg def (TObject, TObject, TObject) : TObject
-        l___private_Lean_Expr_0__Lean_Expr_getAppArgsAux(O, O, O) -> O; // _private.Lean.Expr.0.Lean.Expr.getAppArgsAux def (Object, Object, TObject) : Object
-        l___private_Lean_Expr_0__Lean_Expr_getAppArgsN_loop(O, O, O) -> O; // _private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop def (TObject, Object, Object) : Object
-        l___private_Lean_Expr_0__Lean_Expr_getAppRevArgsAux(O, O) -> O; // _private.Lean.Expr.0.Lean.Expr.getAppRevArgsAux def (Object, Object) : Object
         l___private_Lean_Expr_0__Lean_Expr_getBoundedAppArgsAux(O, O, O) -> O; // _private.Lean.Expr.0.Lean.Expr.getBoundedAppArgsAux def (Object, Object, TObject) : Object
         l___private_Lean_Expr_0__Lean_Expr_updateApp_x21Impl___boxed(O, O, O) -> O; // _private.Lean.Expr.0.Lean.Expr.updateApp!Impl (boxed)
-        l___private_Lean_Expr_0__Lean_Expr_updateMData_x21Impl(O, O) -> O; // _private.Lean.Expr.0.Lean.Expr.updateMData!Impl def (Object, Object) : Object
         l___private_Lean_Expr_0__Lean_Expr_updateProj_x21Impl(O, O) -> O; // _private.Lean.Expr.0.Lean.Expr.updateProj!Impl def (Object, Object) : Object
         lean_expr_binder_info(O) -> u8; // Lean.Expr.binderInfoEx def (Object) : UInt8
         lean_expr_has_expr_mvar(O) -> u8; // Lean.Expr.hasExprMVarEx def (Object) : UInt8
@@ -6384,6 +6375,31 @@ lean_obj::export! {
     }
     port "Lean.Expr.proj._override" = crate::vocab::expr::proj_override {
         fn l_Lean_Expr_proj___override(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.FVarIdSet.insert" = crate::vocab::expr::fvar_id_set_insert {
+        fn l_Lean_FVarIdSet_insert(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x1: lean_types::lean::expr::FVarId) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+    }
+    port "Lean.instSingletonFVarIdFVarIdSet._lam_0" = crate::vocab::expr::inst_singleton_fvar_id_fvar_id_set_lam_0 {
+        fn l_Lean_instSingletonFVarIdFVarIdSet___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.MVarIdSet.insert" = crate::vocab::expr::mvar_id_set_insert {
+        fn l_Lean_MVarIdSet_insert(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>, x1: lean_types::lean::expr::MVarId) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.getAppArgsAux" = crate::vocab::expr::get_app_args_aux {
+        fn l___private_Lean_Expr_0__Lean_Expr_getAppArgsAux(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.getAppRevArgsAux" = crate::vocab::expr::get_app_rev_args_aux {
+        fn l___private_Lean_Expr_0__Lean_Expr_getAppRevArgsAux(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop" = crate::vocab::expr::get_app_args_n_loop {
+        fn l___private_Lean_Expr_0__Lean_Expr_getAppArgsN_loop(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "Lean.Expr.getArg!" = crate::vocab::expr::get_arg_bang {
+        fn l_Lean_Expr_getArg_x21(x0: &lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Expr_getArg_x21___boxed;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.updateMData!Impl" = crate::vocab::expr::update_m_data_bang_impl {
+        fn l___private_Lean_Expr_0__Lean_Expr_updateMData_x21Impl(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
     }
 }
 

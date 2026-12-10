@@ -1227,3 +1227,110 @@ pub fn proj_override(s: Name, i: Nat, e: Expr) -> Expr {
     );
     ctor_expr(11, [s.into_obj(), i.into_obj(), e.into_obj()], data)
 }
+
+// ----- Sets of identifiers and the application-spine helpers -----
+
+type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
+type MVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<MVarId>;
+
+fn fvar_id_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(a.name(), b.name())
+}
+
+fn mvar_id_cmp(a: &MVarId, b: &MVarId) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(a.name(), b.name())
+}
+
+/// `FVarIdSet.insert s fvarId`.
+pub fn fvar_id_set_insert(s: FVarIdSet, id: FVarId) -> FVarIdSet {
+    use lean_containers::TreeSetExt;
+    s.insert(fvar_id_cmp, id)
+}
+
+/// `instSingletonFVarIdFVarIdSet`'s function: `fun fvarId => ∅.insert fvarId`.
+pub fn inst_singleton_fvar_id_fvar_id_set_lam_0(id: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_containers::TreeSetExt;
+    FVarIdSet::empty()
+        .insert(fvar_id_cmp, FVarId::from_obj(id))
+        .into_obj()
+}
+
+/// `MVarIdSet.insert s mvarId`.
+pub fn mvar_id_set_insert(s: MVarIdSet, id: MVarId) -> MVarIdSet {
+    use lean_containers::TreeSetExt;
+    s.insert(mvar_id_cmp, id)
+}
+
+/// `getAppArgsAux e as i` (private): the arguments of `e`'s spine stored into `as` from index
+/// `i` down.
+pub fn get_app_args_aux(e: Expr, args: LArray<Expr>, i: Nat) -> LArray<Expr> {
+    let (mut e, mut args, mut i) = (e, args, i);
+    loop {
+        let (f, a) = match e.view() {
+            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+            _ => return args,
+        };
+        match i.to_small().filter(|&k| k < args.len()) {
+            Some(k) => args = args.set(k, a),
+            // `as.set! i a` out of bounds: the original's panic.
+            None => return orig!(get_app_args_aux(e, args, i)),
+        }
+        i = Nat::sub(&i, &Nat::small(1));
+        e = f;
+    }
+}
+
+/// `getAppRevArgsAux e as` (private): the arguments of `e`'s spine pushed last to first.
+pub fn get_app_rev_args_aux(e: Expr, args: LArray<Expr>) -> LArray<Expr> {
+    let (mut e, mut args) = (e, args);
+    loop {
+        let (f, a) = match e.view() {
+            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+            _ => return args,
+        };
+        args = args.push(a);
+        e = f;
+    }
+}
+
+/// `getAppArgsN.loop i e as` (private): the last `i` arguments of `e` stored into `as`.
+pub fn get_app_args_n_loop(i: Nat, e: Expr, args: LArray<Expr>) -> LArray<Expr> {
+    let (mut i, mut e, mut args) = (i, e, args);
+    loop {
+        if i.is_zero() {
+            return args;
+        }
+        let (f, a) = match e.view() {
+            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+            // `panic! "too few arguments at"`: the original's.
+            _ => return orig!(get_app_args_n_loop(i, e, args)),
+        };
+        let j = Nat::sub(&i, &Nat::small(1));
+        match j.to_small().filter(|&k| k < args.len()) {
+            Some(k) => args = args.set(k, a),
+            None => return orig!(get_app_args_n_loop(i, e, args)),
+        }
+        i = j;
+        e = f;
+    }
+}
+
+/// `Expr.getArg! e i n`: `getRevArg! e (n - i - 1)`.
+pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
+    get_rev_arg_bang(e, Nat::sub(&Nat::sub(n, i), &Nat::small(1)))
+}
+
+/// `updateMData!Impl e newExpr` (private): `e` itself when its expression is `newExpr`.
+pub fn update_m_data_bang_impl(e: Expr, new_expr: Expr) -> Expr {
+    let m = match e.view() {
+        ExprView::Mdata { data_0, expr } => {
+            if expr.as_obj().ptr_eq(new_expr.as_obj()) {
+                return e;
+            }
+            data_0.clone()
+        }
+        // `panic! "mdata expected"`: the original's.
+        _ => return orig!(update_m_data_bang_impl(e, new_expr)),
+    };
+    mk_mdata(m, new_expr)
+}
