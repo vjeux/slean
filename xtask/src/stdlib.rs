@@ -1046,12 +1046,19 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     let mut groups: Vec<(String, Vec<PathBuf>)> = Vec::new();
     for pkg in PACKAGES {
         let mut members = Vec::new();
+        let mut any_unit = false;
         for u in units.iter().filter(|u| u.package == *pkg) {
+            any_unit = true;
             if crate::symbols::defines(&u.o, "main")? {
                 eprintln!("stdlib: leaving out {} (defines main)", u.o.display());
             } else if !ported.contains(u.module.as_str()) {
                 members.push(u.o.clone());
             }
+        }
+        // A package whose every module is ported (or is a driver defining `main`) has no archive:
+        // its originals are in the `<Package>Originals` one.
+        if members.is_empty() && any_unit {
+            continue;
         }
         if members.is_empty() {
             return Err(format!(
