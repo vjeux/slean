@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4f122b536a552068
+//! ports.txt fingerprint: 20fcd63f573929a0
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3575,6 +3575,21 @@ lean_obj::export! {
     port "Lean.Meta.Origin.key" = crate::simp_theorems::exports::origin_key {
         fn l_Lean_Meta_Origin_key(x0: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::init::prelude::Name;
         boxed l_Lean_Meta_Origin_key___boxed;
+    }
+    port "Lean.Meta.Origin.converse" = crate::simp_theorems::exports::origin_converse {
+        fn l_Lean_Meta_Origin_converse(x0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::Option<lean_types::lean::meta::tactic::simp::simp_theorems::Origin>;
+    }
+    port "Lean.Meta.Origin.lt" = crate::simp_theorems::exports::origin_lt {
+        fn l_Lean_Meta_Origin_lt(x0: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x1: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> bool;
+        boxed l_Lean_Meta_Origin_lt___boxed;
+    }
+    port "Lean.Meta.instBEqOrigin._lam_0" = crate::simp_theorems::exports::origin_beq_lam {
+        fn l_Lean_Meta_instBEqOrigin___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_instBEqOrigin___lam__0___boxed;
+    }
+    port "Lean.Meta.instHashableOrigin._lam_0" = crate::simp_theorems::exports::origin_hash_lam {
+        fn l_Lean_Meta_instHashableOrigin___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_Meta_instHashableOrigin___lam__0___boxed;
     }
 }
 

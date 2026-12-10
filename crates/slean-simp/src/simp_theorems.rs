@@ -1443,8 +1443,18 @@ pub mod exports {
     pub fn origin_key(o: &Origin) -> Name {
         super::origin_key(o)
     }
-    pub fn origin_converse(o: &Origin) -> lean_types::Option<Origin> {
-        lean_types::Option::from_option(super::origin_converse(o))
+    pub fn origin_converse(o: Origin) -> lean_types::Option<Origin> {
+        lean_types::Option::from_option(super::origin_converse(&o))
+    }
+    /// `instBEqOrigin._lam_0`: the instance's `beq` (a hand-written instance).
+    pub fn origin_beq_lam(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
+        use lean_obj::Value as _;
+        super::origin_beq(Origin::cast_ref(a), Origin::cast_ref(b)) as u8
+    }
+    /// `instHashableOrigin._lam_0`: the instance's `hash`.
+    pub fn origin_hash_lam(a: &lean_obj::Obj) -> u64 {
+        use lean_obj::Value as _;
+        super::origin_hash(Origin::cast_ref(a))
     }
     pub fn origin_beq(a: &Origin, b: &Origin) -> bool {
         super::origin_beq(a, b)
