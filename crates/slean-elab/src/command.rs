@@ -606,3 +606,86 @@ pub fn with_init_quot_context(
         .update(move |s| s.with_next_macro_scope(next_macro_scope));
     r
 }
+
+// `instance : MonadLog CommandElabM` (Lean.Elab.Command): the dictionary is built from the
+// exported Rust lambdas below, as compiled Lean builds it from its `_lam_N`s.
+mod monad_log_paps {
+    lean_obj::import! {
+        pub pap fn get_file_map() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__0___boxed" / 3;
+        pub pap fn get_file_name() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__1___boxed" / 3;
+        pub pap fn has_errors() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__2___boxed" / 3;
+        pub pap fn is_trace_tag(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__3___boxed" / 2;
+        pub pap fn log_message() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__4___boxed" / 4;
+        pub pap fn get_ref() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_getRef___boxed" / 3;
+    }
+}
+
+/// `instMonadLogCommandElabM`: `MonadLog CommandElabM`.
+pub fn inst_monad_log_command_elab_m() -> lean_types::lean::log::MonadLog<Obj> {
+    use lean_types::lean::log::MonadLogApi as _;
+    lean_types::lean::log::MonadLog::mk(
+        Value::from_obj(monad_log_paps::get_file_map().into_obj()),
+        monad_log_paps::get_ref().into_obj(),
+        monad_log_paps::get_file_name().into_obj(),
+        monad_log_paps::has_errors().into_obj(),
+        monad_log_paps::log_message().into_obj(),
+    )
+}
+
+/// `instMonadLogCommandElabM`'s `getFileMap := return (← read).fileMap`.
+pub fn inst_monad_log_get_file_map(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.ctx().file_map().clone().into_obj())
+}
+
+/// `instMonadLogCommandElabM`'s `getFileName := return (← read).fileName`.
+pub fn inst_monad_log_get_file_name(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.ctx().file_name().clone().into_obj())
+}
+
+/// `instMonadLogCommandElabM`'s `hasErrors := return (← get).messages.hasErrors`.
+pub fn inst_monad_log_has_errors(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(Obj::boxed(
+        m.with_state(|s| lean_calls::lean::message::has_errors(s.messages())) as usize,
+    ))
+}
+
+/// `instMonadLogCommandElabM`'s tag test `(· matches `trace)` (compiled with the
+/// `suppressElabErrors` flag it is reached under as `b`).
+pub fn inst_monad_log_is_trace_tag(b: u8, n: &Obj) -> u8 {
+    use lean_types::init::prelude::NameView;
+    let n = Name::from_obj(n.clone());
+    match n.view() {
+        NameView::Str { pre, str }
+            if matches!(pre.view(), NameView::Anonymous) && str.as_str() == "trace" =>
+        {
+            b
+        }
+        _ => 0,
+    }
+}
+
+/// `instMonadLogCommandElabM`'s `logMessage msg`: `msg` added to the messages under the current
+/// naming context (only trace messages while elaboration errors are suppressed).
+pub fn inst_monad_log_log_message(m: &mut CommandM<'_>, msg: Obj) -> CommandResult<Obj> {
+    use lean_types::lean::message::{
+        BaseMessageApi as _, MessageData, MessageDataApi as _, NamingContext, NamingContextApi as _,
+    };
+    let msg = lean_types::lean::message::BaseMessage::<MessageData>::from_obj(msg);
+    if m.ctx().suppress_elab_errors() {
+        let p = monad_log_paps::is_trace_tag(Obj::boxed(1));
+        if !lean_calls::lean::message::has_tag(p.into_obj(), msg.data().clone()) {
+            return Ok(Obj::boxed(0));
+        }
+    }
+    let scope = get_scope(m)?;
+    let curr_namespace = scope.curr_namespace().clone();
+    let scope = get_scope(m)?;
+    let nc = NamingContext::mk(curr_namespace, scope.open_decls().clone());
+    let data = MessageData::with_naming_context(nc, msg.data().clone());
+    let msg = msg.with_data(data);
+    m.state().update(|s| {
+        let log = lean_calls::lean::message::add(msg, s.messages().clone());
+        s.with_messages(log)
+    });
+    Ok(Obj::boxed(0))
+}
