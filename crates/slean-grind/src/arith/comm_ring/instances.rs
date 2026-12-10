@@ -467,3 +467,201 @@ pub fn inst_monad_mk_var_ring_m() -> Obj {
     });
     V.get().clone()
 }
+
+/// `mkVarCore`/`mkSVarCore`'s lookup over a state's `vars`/`varMap`: `Ok` with `e`'s known
+/// variable, or `Err` with the next one.
+fn var_core_step(
+    vars: &Obj,
+    var_map: &Obj,
+    e: &lean_types::lean::expr::Expr,
+) -> Result<lean_obj::Nat, lean_obj::Nat> {
+    use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+    if let Some(var) =
+        PersistentHashMap::<ExprPtr, lean_obj::Nat>::cast_ref(var_map).find(&ExprPtr::mk(e.clone()))
+    {
+        return Ok(var.clone());
+    }
+    Err(lean_obj::Nat::from_u64(
+        PersistentArrayExt::size(PersistentArray::<lean_types::lean::expr::Expr>::cast_ref(
+            vars,
+        )) as u64,
+    ))
+}
+
+/// `vars.push e`, `varMap.insert { expr := e } var` (as objects).
+fn var_core_insert(
+    vars: &Obj,
+    var_map: &Obj,
+    e: lean_types::lean::expr::Expr,
+    var: lean_obj::Nat,
+) -> (Obj, Obj) {
+    use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+    let v = PersistentArray::<lean_types::lean::expr::Expr>::cast_ref(vars)
+        .clone()
+        .push(e.clone());
+    let mm = PersistentHashMap::<ExprPtr, lean_obj::Nat>::cast_ref(var_map)
+        .clone()
+        .insert(ExprPtr::mk(e), var);
+    (v.into_obj(), mm.into_obj())
+}
+
+fn throw_not_internalized(
+    g: &mut lean_types::monad::GoalM<'_>,
+    what: &str,
+    e: &lean_types::lean::expr::Expr,
+) -> crate::handles::Res<Obj> {
+    let msg = slean_core::m!(
+        format!("`grind` internal error, {what} term has not been internalized").as_str(),
+        slean_core::rt::message::indent_expr(e)
+    );
+    crate::handles::throw_error(g, msg)
+}
+
+/// `instMonadMkVarSemiringM`'s lambda: `mkVar e` (`mkSVarCore` at `SemiringM`).
+pub fn entry_mk_var_semiring_lam(
+    m: &mut lean_types::monad::SemiringM<'_>,
+    _a: Obj,
+    _b: Obj,
+    _c: Obj,
+    _d: Obj,
+    _f: Obj,
+    e: Obj,
+) -> crate::handles::Res<Obj> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringStateApi;
+    let e = lean_types::lean::expr::Expr::from_obj(e);
+    if !crate::goal_types::already_internalized(m.inner_mut(), &e)? {
+        return throw_not_internalized(m.inner_mut(), "semiring", &e);
+    }
+    let s = crate::arith::comm_ring::semiring_m::get_semiring_state(m)?;
+    let var = match var_core_step(s.vars(), s.var_map(), &e) {
+        Ok(var) => return Ok(var.into_obj()),
+        Err(var) => var,
+    };
+    let (e2, var2) = (e.clone(), var.clone());
+    crate::arith::comm_ring::types::modify_semiring_state(m, move |s| {
+        let (v, mm) = var_core_insert(s.vars(), s.var_map(), e2, var2);
+        s.with_vars(v).with_var_map(mm)
+    });
+    crate::arith::comm_ring::semiring_m::set_term_semiring_id(m, e.clone())?;
+    lean_calls::lean::meta::tactic::grind::types::mark_term(
+        m.inner_mut(),
+        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            .get()
+            .clone(),
+        e,
+    )?;
+    Ok(var.into_obj())
+}
+
+/// `instMonadMkVarNonCommRingM`'s lambda: `mkVar e` (`mkVarCore` at `NonCommRingM`).
+pub fn entry_mk_var_nc_ring_lam(
+    m: &mut lean_types::monad::NonCommRingM<'_>,
+    _a: Obj,
+    _b: Obj,
+    _c: Obj,
+    _d: Obj,
+    _f: Obj,
+    e: Obj,
+) -> crate::handles::Res<Obj> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi;
+    let e = lean_types::lean::expr::Expr::from_obj(e);
+    if !crate::goal_types::already_internalized(m.inner_mut(), &e)? {
+        return throw_not_internalized(m.inner_mut(), "ring", &e);
+    }
+    let s = crate::arith::comm_ring::non_comm::nc_get_ring_state(m)?;
+    let var = match var_core_step(s.vars(), s.var_map(), &e) {
+        Ok(var) => return Ok(var.into_obj()),
+        Err(var) => var,
+    };
+    let (e2, var2) = (e.clone(), var.clone());
+    crate::arith::comm_ring::types::modify_nc_ring_state(m, move |s| {
+        let (v, mm) = var_core_insert(s.vars(), s.var_map(), e2, var2);
+        s.with_vars(v).with_var_map(mm)
+    });
+    crate::arith::comm_ring::non_comm::set_term_non_comm_ring_id(m, e.clone())?;
+    lean_calls::lean::meta::tactic::grind::types::mark_term(
+        m.inner_mut(),
+        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            .get()
+            .clone(),
+        e,
+    )?;
+    Ok(var.into_obj())
+}
+
+/// `instMonadMkVarNonCommSemiringM`'s lambda: `mkVar e` (`mkSVarCore` at `NonCommSemiringM`).
+pub fn entry_mk_var_nc_semiring_lam(
+    m: &mut lean_types::monad::NonCommSemiringM<'_>,
+    _a: Obj,
+    _b: Obj,
+    _c: Obj,
+    _d: Obj,
+    _f: Obj,
+    e: Obj,
+) -> crate::handles::Res<Obj> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringStateApi;
+    let e = lean_types::lean::expr::Expr::from_obj(e);
+    if !crate::goal_types::already_internalized(m.inner_mut(), &e)? {
+        return throw_not_internalized(m.inner_mut(), "semiring", &e);
+    }
+    let s = crate::arith::comm_ring::non_comm::nc_get_semiring_state(m)?;
+    let var = match var_core_step(s.vars(), s.var_map(), &e) {
+        Ok(var) => return Ok(var.into_obj()),
+        Err(var) => var,
+    };
+    let (e2, var2) = (e.clone(), var.clone());
+    crate::arith::comm_ring::types::modify_nc_semiring_state(m, move |s| {
+        let (v, mm) = var_core_insert(s.vars(), s.var_map(), e2, var2);
+        s.with_vars(v).with_var_map(mm)
+    });
+    crate::arith::comm_ring::non_comm::set_term_non_comm_semiring_id(m, e.clone())?;
+    lean_calls::lean::meta::tactic::grind::types::mark_term(
+        m.inner_mut(),
+        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            .get()
+            .clone(),
+        e,
+    )?;
+    Ok(var.into_obj())
+}
+
+mod mk_var_paps2 {
+    lean_obj::import! {
+        pub pap fn semiring_lam(a: lean_obj::Obj, b: lean_obj::Obj, c: lean_obj::Obj, d: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarSemiringM___lam__0___boxed" / 18;
+        pub pap fn nc_ring_lam(a: lean_obj::Obj, b: lean_obj::Obj, c: lean_obj::Obj, d: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarNonCommRingM___lam__0___boxed" / 18;
+        pub pap fn nc_semiring_lam(a: lean_obj::Obj, b: lean_obj::Obj, c: lean_obj::Obj, d: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarNonCommSemiringM___lam__0___boxed" / 18;
+    }
+}
+
+/// `instMonadMkVarSemiringM`, built once (dictionary parameters as unit placeholders).
+pub fn inst_monad_mk_var_semiring_m() -> Obj {
+    static V: LeanLazy<Obj> = LeanLazy::new(|| {
+        let u = || Obj::boxed(0);
+        mk_var_paps2::semiring_lam(u(), u(), u(), u(), u()).into_obj()
+    });
+    V.get().clone()
+}
+
+/// `instMonadMkVarNonCommRingM`, built once.
+pub fn inst_monad_mk_var_non_comm_ring_m() -> Obj {
+    static V: LeanLazy<Obj> = LeanLazy::new(|| {
+        let u = || Obj::boxed(0);
+        mk_var_paps2::nc_ring_lam(u(), u(), u(), u(), u()).into_obj()
+    });
+    V.get().clone()
+}
+
+/// `instMonadMkVarNonCommSemiringM`, built once.
+pub fn inst_monad_mk_var_non_comm_semiring_m() -> Obj {
+    static V: LeanLazy<Obj> = LeanLazy::new(|| {
+        let u = || Obj::boxed(0);
+        mk_var_paps2::nc_semiring_lam(u(), u(), u(), u(), u()).into_obj()
+    });
+    V.get().clone()
+}
