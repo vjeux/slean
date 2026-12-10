@@ -339,3 +339,18 @@ pub fn elab_termination_hints_t(
         true,
     ))
 }
+
+/// `TerminationHints.none`: no hints (`Inhabited`'s default as well).
+pub fn termination_hints_none() -> TerminationHints {
+    use lean_types::init::prelude::{Syntax, SyntaxApi};
+    use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
+    TerminationHints::mk(
+        Syntax::missing(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        Nat::from_u64(0),
+        true,
+    )
+}

@@ -143,3 +143,106 @@ pub fn entry_replace_rec_apps(
 ) -> Res<Expr> {
     replace_rec_apps(m, &rec_fn_names, &fpp, &f, &e)
 }
+
+/// `unReplaceRecApps preDefs fixedParamPerms fixedArgs F k`: for error messages, `F`'s body
+/// (`F : fun f => e`, `f` the packed function) with `f` replaced by the user's functions, added
+/// as axioms for the time being, and `k` on it.
+pub fn un_replace_rec_apps(
+    m: &mut MetaM<'_>,
+    pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
+    fixed_param_perms: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+    fixed_args: LArray<Expr>,
+    f: Expr,
+    k: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
+    use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPermsApi;
+    if !matches!(f.view(), ExprView::Lam { .. }) {
+        return throw(m, c(of_str("Expected lambda:"), indent_expr(&f)));
+    }
+    crate::elab::pre_definition::util::without_modifying_env(m, |m| {
+        for p in pre_defs.iter() {
+            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(m, p)?;
+        }
+        let perm_bang = |i: usize| -> LArray<lean_types::Option<Nat>> {
+            match fixed_param_perms.perms().get(i) {
+                Some(p) => p.clone(),
+                None => {
+                    crate::sym_m::lean_panic("Error: index out of bounds");
+                    LArray::new()
+                }
+            }
+        };
+        let mut fns = Vec::with_capacity(pre_defs.len());
+        for (fun_idx, p) in pre_defs.iter().enumerate() {
+            let value = lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
+                m,
+                perm_bang(fun_idx),
+                p.value().clone(),
+                fixed_args.clone(),
+            )?;
+            let fun = crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+                m,
+                value,
+                |m, xs, _| {
+                    let args =
+                        lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
+                            perm_bang(fun_idx),
+                            &fixed_args,
+                            LArray::from_vec(xs.to_vec()),
+                        );
+                    let us: Vec<lean_types::lean::level::Level> = p
+                        .level_params()
+                        .iter()
+                        .map(|n| lean_types::lean::level::Level::param(n.clone()))
+                        .collect();
+                    let call = crate::elab::pre_definition::structural::b_rec_on::mk_app_n(
+                        Expr::r#const(p.decl_name().clone(), lean_types::List::from_vec(us)),
+                        &args.iter().cloned().collect::<Vec<_>>(),
+                    );
+                    slean_meta::imports::mk_lambda_fvars(
+                        m,
+                        &LArray::from_vec(xs.to_vec()),
+                        call,
+                        false,
+                        true,
+                        true,
+                        true,
+                        lean_types::lean::expr::BinderInfo::Implicit,
+                    )
+                },
+            )?;
+            fns.push(fun);
+        }
+        let packed_fn = lean_calls::lean::meta::p_prod_n::mk(
+            m,
+            lean_types::lean::level::Level::zero(),
+            LArray::from_vec(fns),
+        )?;
+        let e = crate::elab::pre_definition::structural::b_rec_on::lambda_bounded_telescope(
+            m,
+            f,
+            1,
+            |m, fs, e| {
+                let fv = crate::elab::pre_definition::util::get_bang(fs, 0);
+                let pf = packed_fn.clone();
+                let replace = lean_obj::closure::Closure::from_fn(1, move |args| {
+                    let e = Expr::cast_ref(&args[0]);
+                    if lean_calls::lean::expr::eqv(e, &fv) {
+                        lean_types::Option::some(pf.clone()).into_obj()
+                    } else {
+                        lean_types::Option::<Expr>::none().into_obj()
+                    }
+                });
+                let e = lean_calls::lean::util::replace_expr::replace(replace.as_obj(), &e);
+                // the projection and beta redexes `f`'s replacement introduced, reduced
+                let e = lean_calls::lean::meta::p_prod_n::reduce_projs(m, e)?;
+                lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), e)
+            },
+        )?;
+        lean_obj::closure::Closure::from_obj(k)
+            .call(m, vec![e.into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}

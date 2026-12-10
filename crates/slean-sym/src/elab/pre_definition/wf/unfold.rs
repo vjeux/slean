@@ -344,3 +344,111 @@ pub fn mk_binary_unfold_eq(
     });
     r.map_err(|ex| crate::elab::pre_definition::util::prepend_error(ex, msg))
 }
+
+/// `withoutExporting x` in `MetaM`.
+fn without_exporting_meta<R>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
+    let env = m.env();
+    let old = env.is_exporting();
+    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+        return x(m);
+    }
+    slean_meta::imports::meta_modify_env(m, |e| {
+        lean_calls::lean::environment::set_exporting(e, false)
+    });
+    let r = x(m);
+    slean_meta::imports::meta_modify_env(m, |e| {
+        lean_calls::lean::environment::set_exporting(e, old)
+    });
+    r
+}
+
+/// `mkUnfoldEq preDef unaryPreDefName wfPreprocessProof`: the unfolding theorem `f.eq_def` of the
+/// unary (or only) function, through the preprocessing's proof, `WellFounded.fix_eq` and the
+/// matcher-pushing simp of `mkUnfoldProof`.
+pub fn mk_unfold_eq(
+    m: &mut MetaM<'_>,
+    pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
+    unary_pre_def_name: Name,
+    wf_preprocess_proof: lean_types::lean::meta::tactic::simp::types::Result,
+) -> Res<()> {
+    use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
+    use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
+    let name = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+        m.env(),
+        pre_def.decl_name().clone(),
+        lean_obj::LString::new(UNFOLD_THM_SUFFIX),
+    );
+    let msg = c(
+        of_str("Cannot derive unfold equation "),
+        lean_calls::lean::message::of_name(name.clone()),
+    );
+    let r = without_hygiene(m, &|m| {
+        without_exporting_meta(m, |m| {
+            crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+                m,
+                pre_def.value().clone(),
+                |m, xs, body| {
+                    let us: Vec<lean_types::lean::level::Level> = pre_def
+                        .level_params()
+                        .iter()
+                        .map(|n| lean_types::lean::level::Level::param(n.clone()))
+                        .collect();
+                    let lhs = mk_app_n(
+                        Expr::r#const(pre_def.decl_name().clone(), lean_types::List::from_vec(us)),
+                        xs,
+                    );
+                    let ty = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, body)?;
+                    let main =
+                        lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                            m,
+                            ty.clone(),
+                            Name::anonymous(),
+                        )?;
+                    let mvar_id = lean_calls::lean::expr::mvar_id_bang(&main);
+                    let extra = lean_calls::lean::meta::tactic::simp::types::result_add_extra_args(
+                        m,
+                        wf_preprocess_proof.clone(),
+                        &LArray::from_vec(xs.to_vec()),
+                    )?;
+                    let head = SimpResult::mk(
+                        lean_calls::lean::expr::app_fn_bang(&ty),
+                        lean_types::Option::none(),
+                        true,
+                    );
+                    let proof =
+                        lean_calls::lean::meta::tactic::simp::types::mk_congr(m, head, extra)?;
+                    let mvar_id =
+                        lean_calls::lean::meta::tactic::simp::types::apply_simp_result_to_target(
+                            m, mvar_id, &ty, proof,
+                        )?;
+                    let mvar_id = if !lean_calls::init::prelude::name_beq(
+                        pre_def.decl_name(),
+                        &unary_pre_def_name,
+                    ) {
+                        lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?
+                    } else {
+                        mvar_id
+                    };
+                    let mvar_id = rw_fix_eq(m, &mvar_id)?;
+                    lean_calls::lean::elab::pre_definition::wf::unfold::mk_unfold_proof(
+                        m,
+                        pre_def.decl_name().clone(),
+                        mvar_id,
+                    )?;
+                    add_unfold_theorem(m, &name, pre_def.level_params(), xs, ty, &main)?;
+                    slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF.get(), || {
+                        c(
+                            of_str("mkUnfoldEq defined "),
+                            lean_calls::lean::message::of_const_name(name.clone(), false),
+                        )
+                    })
+                },
+            )
+        })
+    });
+    r.map_err(|ex| crate::elab::pre_definition::util::prepend_error(ex, msg))
+}
