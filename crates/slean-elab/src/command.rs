@@ -929,3 +929,61 @@ pub fn inst_monad_rec_depth_get_rec_depth(m: &mut CommandM<'_>) -> CommandResult
 pub fn inst_monad_rec_depth_get_max_rec_depth(m: &mut CommandM<'_>) -> CommandResult<Obj> {
     Ok(m.with_state(|s| s.max_rec_depth().clone()).into_obj())
 }
+
+mod info_except_paps {
+    lean_obj::import! {
+        pub pap fn get_info_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadInfoTreeCommandElabM___lam__0___boxed" / 3;
+        pub pap fn modify_info_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadInfoTreeCommandElabM___lam__1___boxed" / 4;
+        pub pap fn throw() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadExceptOfExceptionCommandElabM___lam__0___boxed" / 5;
+        pub pap fn try_catch() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_tryCatch___boxed" / 6;
+        pub pap fn lift_io() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_liftIO___boxed" / 5;
+    }
+}
+
+/// `instMonadInfoTreeCommandElabM`: `MonadInfoTree CommandElabM` (the state's `infoState`).
+pub fn inst_monad_info_tree_command_elab_m()
+-> lean_types::lean::elab::info_tree::types::MonadInfoTree<Obj> {
+    use lean_types::lean::elab::info_tree::types::MonadInfoTreeApi as _;
+    lean_types::lean::elab::info_tree::types::MonadInfoTree::mk(
+        info_except_paps::get_info_state().into_obj(),
+        info_except_paps::modify_info_state().into_obj(),
+    )
+}
+
+/// `instMonadInfoTreeCommandElabM`'s `getInfoState := return (← get).infoState`.
+pub fn inst_monad_info_tree_get_info_state(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.info_state().clone()).into_obj())
+}
+
+/// `instMonadInfoTreeCommandElabM`'s `modifyInfoState f := modify fun s => { s with infoState := f s.infoState }`.
+pub fn inst_monad_info_tree_modify_info_state(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
+    m.state().update(|s| {
+        let info = s.info_state().clone();
+        let info = lean_types::lean::elab::info_tree::types::InfoState::from_obj(
+            Closure::cast_ref(&f).apply1(info.into_obj()),
+        );
+        s.with_info_state(info)
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `instMonadExceptOfExceptionCommandElabM`: `MonadExceptOf Exception CommandElabM` (`throw` and
+/// `Command.tryCatch`).
+pub fn inst_monad_except_of_exception_command_elab_m()
+-> lean_types::init::prelude::MonadExceptOf<Obj> {
+    use lean_types::init::prelude::MonadExceptOfApi as _;
+    lean_types::init::prelude::MonadExceptOf::mk(
+        info_except_paps::throw().into_obj(),
+        info_except_paps::try_catch().into_obj(),
+    )
+}
+
+/// `instMonadExceptOfExceptionCommandElabM`'s `throw ex := throw ex`.
+pub fn inst_monad_except_of_throw(_m: &mut CommandM<'_>, ex: Obj) -> CommandResult<Obj> {
+    Err(Exception::from_obj(ex))
+}
+
+/// `instMonadLiftTIOCommandElabM`: `MonadLiftT IO CommandElabM` (a one-field structure: `liftIO`).
+pub fn inst_monad_lift_t_io_command_elab_m() -> Obj {
+    info_except_paps::lift_io().into_obj()
+}
