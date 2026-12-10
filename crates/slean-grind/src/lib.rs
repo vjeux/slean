@@ -71,6 +71,7 @@ pub mod simp_util;
 pub mod solver_ext;
 pub mod split;
 pub mod split_anchor;
+pub mod split_core;
 pub mod split_info;
 pub mod split_script;
 pub mod theorems;
