@@ -78,3 +78,36 @@ pub fn coe_tsyntax_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
 pub fn coe_tsyntax_1_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
     stx.clone()
 }
+
+// The `scoped syntax` declarations' descriptions (spec 002 FR16): what `syntax (name := k) … : cat`
+// elaborates to.
+
+fn dotted(n: &str) -> Name {
+    n.split('.')
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+/// `Command.InternalSyntax.end_local_scope`: `scoped syntax (name := end_local_scope)
+/// "end_local_scope" num : command` (`leadPrec`).
+pub fn end_local_scope_descr() -> lean_types::init::prelude::ParserDescr {
+    use lean_types::init::prelude::{ParserDescr, ParserDescrApi};
+    ParserDescr::node(
+        dotted("Lean.Parser.Command.InternalSyntax.end_local_scope"),
+        lean_obj::Nat::from_u64(1022),
+        ParserDescr::binary(
+            dotted("andthen"),
+            ParserDescr::symbol(LString::new("end_local_scope")),
+            ParserDescr::r#const(dotted("num")),
+        ),
+    )
+}
+
+/// `Term.InternalSyntax.doSkip`: `scoped syntax (name := doSkip) "skip" : doElem` (`maxPrec`).
+pub fn do_skip_descr() -> lean_types::init::prelude::ParserDescr {
+    use lean_types::init::prelude::{ParserDescr, ParserDescrApi};
+    ParserDescr::node(
+        dotted("Lean.Parser.Term.InternalSyntax.doSkip"),
+        lean_obj::Nat::from_u64(1024),
+        ParserDescr::symbol(LString::new("skip")),
+    )
+}

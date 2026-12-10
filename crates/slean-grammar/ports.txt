@@ -1621,3 +1621,5 @@ Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1 = command_hand
 Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_2 = command_hand::inst_coe_tsyntax_lean_2
 Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean._lam_0 = command_hand::coe_tsyntax_lam_0
 Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1._lam_0 = command_hand::coe_tsyntax_1_lam_0
+# pending (runtime, constants batch 6): Lean.Parser.Command.InternalSyntax.end_local_scope = command_hand::end_local_scope_descr
+# pending (runtime, constants batch 6): Lean.Parser.Term.InternalSyntax.doSkip = command_hand::do_skip_descr
