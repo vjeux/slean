@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6337ffa011bf2002
+//! ports.txt fingerprint: 22c75225daa1bf9e
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9158,6 +9158,18 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_instInhabitedEMatchTheoremKind = crate::emt_misc::inst_inhabited_ematch_theorem_kind_default;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default = crate::emt_misc::inst_inhabited_ematch_theorem_default;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheorem = crate::emt_misc::inst_inhabited_ematch_theorem_default;
+    global l_Lean_Meta_Grind_instInhabitedCnstrRHS_default = crate::inhabited::cnstr_rhs;
+    global l_Lean_Meta_Grind_instInhabitedCnstrRHS = crate::inhabited::cnstr_rhs;
+    global l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint_default = crate::inhabited::ematch_theorem_constraint;
+    global l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint = crate::inhabited::ematch_theorem_constraint;
+    global l_Lean_Meta_Grind_instInhabitedInjectiveTheorem_default = crate::inhabited::injective_theorem;
+    global l_Lean_Meta_Grind_instInhabitedInjectiveTheorem = crate::inhabited::injective_theorem;
+    global l_Lean_Meta_Grind_instInhabitedEntry_default = crate::inhabited::entry;
+    global l_Lean_Meta_Grind_instInhabitedEntry = crate::inhabited::entry;
+    global l_Lean_Meta_Grind_instInhabitedCasesTypes_default = crate::inhabited::cases_types;
+    global l_Lean_Meta_Grind_instInhabitedCasesTypes = crate::inhabited::cases_types;
+    global l_Lean_Meta_Grind_instInhabitedSymbolPriorities_default = crate::inhabited::symbol_priorities;
+    global l_Lean_Meta_Grind_instInhabitedSymbolPriorities = crate::inhabited::symbol_priorities;
 }
 
 lean_obj::export! {

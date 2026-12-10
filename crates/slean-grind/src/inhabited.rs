@@ -238,3 +238,42 @@ defaults! {
         act::State::mk(LArray::from_vec(Vec::new()), phashmap(), phashmap(), Nat::small(0))
     };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Extension.lean
+// ---------------------------------------------------------------------------------------------
+
+use lean_types::lean::meta::tactic::grind::extension as ext;
+
+defaults! {
+    /// `instInhabitedCnstrRHS.default`.
+    cnstr_rhs: ext::CnstrRHS = {
+        use ext::CnstrRHSApi;
+        ext::CnstrRHS::mk(LArray::from_vec(Vec::new()), Nat::small(0), expr_default())
+    };
+    /// `instInhabitedEMatchTheoremConstraint.default`: `.notDefEq default default`.
+    ematch_theorem_constraint: ext::EMatchTheoremConstraint = {
+        use ext::EMatchTheoremConstraintApi;
+        ext::EMatchTheoremConstraint::not_def_eq(Nat::small(0), cnstr_rhs())
+    };
+    /// `instInhabitedInjectiveTheorem.default`.
+    injective_theorem: ext::InjectiveTheorem = {
+        use ext::InjectiveTheoremApi;
+        ext::InjectiveTheorem::mk(LArray::from_vec(Vec::new()), expr_default(), List::nil(), origin_default())
+    };
+    /// `instInhabitedEntry.default`: `.ext default`.
+    entry: ext::Entry = {
+        use ext::EntryApi;
+        ext::Entry::ext(lean_types::init::prelude::Name::anonymous())
+    };
+}
+
+/// `instInhabitedCasesTypes.default`: `{ casesMap := {} }` (a one-field structure: the map).
+pub fn cases_types() -> ext::CasesTypes {
+    ext::CasesTypes::from_obj(phashmap())
+}
+
+/// `instInhabitedSymbolPriorities.default`: `{ map := {} }` (a one-field structure: the map).
+pub fn symbol_priorities() -> ext::SymbolPriorities {
+    ext::SymbolPriorities::from_obj(phashmap())
+}
