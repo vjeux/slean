@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0a6a9e69a5de871e
+//! ports.txt fingerprint: 8352259cf3ba0d0e
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -60,7 +60,7 @@ lean_obj::export! {
         l_Lean_Meta_Simp_Arith_Int_ToLinear_toLinearExpr___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.toLinearExpr (boxed)
     ];
     aliases [l_Int_Internal_Linear_instReprExpr__lean, l_Int_Internal_Linear_instReprPoly__lean];
-    globals [l_Lean_Meta_Simp_Arith_Int_instToExprExpr, l_Lean_Meta_Simp_Arith_Int_instToExprPoly];
+    globals [];
     scalar_globals [];
     port "Lean.Meta.Simp.Arith.Int.toLinearExpr" = crate::arith::exports::int_to_linear_expr {
         fn l_Lean_Meta_Simp_Arith_Int_toLinearExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Prod<lean_types::init::data::int::linear::Expr, lean_obj::LArray<lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
@@ -101,6 +101,8 @@ lean_obj::export! {
         boxed l_Int_Internal_Linear_Poly_denoteExpr___boxed;
         red_arg l_Int_Internal_Linear_Poly_denoteExpr___redArg(x0, x1, void) boxed l_Int_Internal_Linear_Poly_denoteExpr___redArg___boxed;
     }
+    global l_Lean_Meta_Simp_Arith_Int_instToExprPoly = crate::inst_globals::int_inst_to_expr_poly;
+    global l_Lean_Meta_Simp_Arith_Int_instToExprExpr = crate::inst_globals::int_inst_to_expr_expr;
 }
 
 lean_obj::export! {
@@ -323,10 +325,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat] meta [];
     forward [
-        l_Array_reduceGetElem(O, O, O, O, O, O, O, O) -> O; // Array.reduceGetElem def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Array_reduceGetElem___boxed(O, O, O, O, O, O, O, O, O) -> O; // Array.reduceGetElem (boxed)
-        l_Array_reduceGetElem___redArg(O, O, O, O, O) -> O; // Array.reduceGetElem._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Array_reduceGetElem___redArg___boxed(O, O, O, O, O, O) -> O; // Array.reduceGetElem._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -340,6 +338,11 @@ lean_obj::export! {
         fn l_Array_reduceGetElem_x21(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
         boxed l_Array_reduceGetElem_x21___boxed;
         red_arg l_Array_reduceGetElem_x21___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Array_reduceGetElem_x21___redArg___boxed;
+    }
+    port "Array.reduceGetElem" = crate::builtin_simprocs::array::exports::reduce_get_elem {
+        fn l_Array_reduceGetElem(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Array_reduceGetElem___boxed;
+        red_arg l_Array_reduceGetElem___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Array_reduceGetElem___redArg___boxed;
     }
 }
 
@@ -691,14 +694,15 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt] meta [];
     forward [
-        l_Lean_Char_fromExpr_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Char.fromExpr? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Char_fromExpr_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Char.fromExpr? (boxed)
-        l_Lean_Char_fromExpr_x3f___redArg(O, O, O, O, O) -> O; // Lean.Char.fromExpr?._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Char_fromExpr_x3f___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Char.fromExpr?._redArg (boxed)
     ];
     aliases [];
     globals [l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__1, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__10, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__11, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__12, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__13, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__14, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__15, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__16, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__17, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__2, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__3, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__4, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__5, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__6, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__7, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__8, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__9];
     scalar_globals [];
+    port "Lean.Char.fromExpr?" = crate::builtin_simprocs::char::exports::from_expr_q {
+        fn l_Lean_Char_fromExpr_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::Boxed<u32>> via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Char_fromExpr_x3f___boxed;
+        red_arg l_Lean_Char_fromExpr_x3f___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Char_fromExpr_x3f___redArg___boxed;
+    }
     port "Char.reduceToLower" = crate::builtin_simprocs::char::exports::reduce_to_lower {
         fn l_Char_reduceToLower(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
         boxed l_Char_reduceToLower___boxed;
@@ -1068,14 +1072,15 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, runtime_initialize_Lean_Util_SafeExponentiation, runtime_initialize_Init_Data_Int_DivMod] meta [];
     forward [
-        l_Lean_Int_fromExpr_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Int.fromExpr? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Int_fromExpr_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Int.fromExpr? (boxed)
-        l_Lean_Int_fromExpr_x3f___redArg(O, O, O, O, O) -> O; // Lean.Int.fromExpr?._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Int_fromExpr_x3f___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Int.fromExpr?._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
+    port "Lean.Int.fromExpr?" = crate::builtin_simprocs::int::exports::from_expr_q {
+        fn l_Lean_Int_fromExpr_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_obj::Int> via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Int_fromExpr_x3f___boxed;
+        red_arg l_Lean_Int_fromExpr_x3f___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Int_fromExpr_x3f___redArg___boxed;
+    }
     port "Int.reduceNeg" = crate::builtin_simprocs::int::exports::reduce_neg {
         fn l_Int_reduceNeg(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
         boxed l_Int_reduceNeg___boxed;
@@ -1286,14 +1291,16 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Lean_Meta_Offset, runtime_initialize_Lean_Util_SafeExponentiation, runtime_initialize_Init_Data_Nat_Dvd, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_Nat_Simproc] meta [];
     forward [
-        l_Lean_Nat_fromExpr_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Nat.fromExpr? def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Nat_fromExpr_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Nat.fromExpr? (boxed)
-        l_Lean_Nat_fromExpr_x3f___redArg(O, O, O, O, O) -> O; // Lean.Nat.fromExpr?._redArg def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Nat_fromExpr_x3f___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Nat.fromExpr?._redArg (boxed)
     ];
     aliases [];
-    globals [l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_mkBEqNatInstance];
+    globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceSucc_declare__24_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4165645285____hygCtx___hyg_20_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSucc___regBuiltin_Nat_reduceSucc_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4165645285____hygCtx___hyg_22_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSucc___regBuiltin_Nat_reduceSucc_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4165645285____hygCtx___hyg_24_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceLog2_declare__29_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1090884023____hygCtx___hyg_20_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceLog2___regBuiltin_Nat_reduceLog2_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1090884023____hygCtx___hyg_22_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceLog2___regBuiltin_Nat_reduceLog2_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1090884023____hygCtx___hyg_24_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceAdd_declare__34_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2577847471____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceAdd___regBuiltin_Nat_reduceAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2577847471____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceAdd___regBuiltin_Nat_reduceAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2577847471____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceMul_declare__39_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3409349834____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceMul___regBuiltin_Nat_reduceMul_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3409349834____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceMul___regBuiltin_Nat_reduceMul_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3409349834____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceSub_declare__44_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_121904536____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSub___regBuiltin_Nat_reduceSub_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_121904536____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSub___regBuiltin_Nat_reduceSub_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_121904536____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceDiv_declare__49_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_746960771____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceDiv___regBuiltin_Nat_reduceDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_746960771____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceDiv___regBuiltin_Nat_reduceDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_746960771____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceMod_declare__54_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1952267129____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceMod___regBuiltin_Nat_reduceMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1952267129____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceMod___regBuiltin_Nat_reduceMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1952267129____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reducePow_declare__59_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_395276852____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reducePow___regBuiltin_Nat_reducePow_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_395276852____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reducePow___regBuiltin_Nat_reducePow_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_395276852____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reducePowMod_declare__64_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4157948570____hygCtx___hyg_22_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reducePowMod___regBuiltin_Nat_reducePowMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4157948570____hygCtx___hyg_24_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reducePowMod___regBuiltin_Nat_reducePowMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4157948570____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceAnd_declare__69_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4206068689____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceAnd___regBuiltin_Nat_reduceAnd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4206068689____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceAnd___regBuiltin_Nat_reduceAnd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4206068689____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceXor_declare__74_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2089708235____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceXor___regBuiltin_Nat_reduceXor_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2089708235____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceXor___regBuiltin_Nat_reduceXor_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2089708235____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceOr_declare__79_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_994675004____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceOr___regBuiltin_Nat_reduceOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_994675004____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceOr___regBuiltin_Nat_reduceOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_994675004____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceShiftLeft_declare__84_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391429673____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftLeft___regBuiltin_Nat_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391429673____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftLeft___regBuiltin_Nat_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391429673____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceShiftRight_declare__89_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3404948686____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftRight___regBuiltin_Nat_reduceShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3404948686____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftRight___regBuiltin_Nat_reduceShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3404948686____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceGcd_declare__94_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_592671996____hygCtx___hyg_21_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceGcd___regBuiltin_Nat_reduceGcd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_592671996____hygCtx___hyg_23_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceGcd___regBuiltin_Nat_reduceGcd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_592671996____hygCtx___hyg_25_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceLT_declare__99_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3058597786____hygCtx___hyg_27_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceLT___regBuiltin_Nat_reduceLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3058597786____hygCtx___hyg_29_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceLT___regBuiltin_Nat_reduceLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3058597786____hygCtx___hyg_31_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceGT_declare__104_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351951051____hygCtx___hyg_27_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceGT___regBuiltin_Nat_reduceGT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351951051____hygCtx___hyg_29_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceGT___regBuiltin_Nat_reduceGT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351951051____hygCtx___hyg_31_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceBEq_declare__109_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_30194753____hygCtx___hyg_27_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceBEq___regBuiltin_Nat_reduceBEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_30194753____hygCtx___hyg_29_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceBEq___regBuiltin_Nat_reduceBEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_30194753____hygCtx___hyg_31_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceBNe_declare__114_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1404447611____hygCtx___hyg_27_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceBNe___regBuiltin_Nat_reduceBNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1404447611____hygCtx___hyg_29_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceBNe___regBuiltin_Nat_reduceBNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1404447611____hygCtx___hyg_31_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_isValue_declare__119_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4243845176____hygCtx___hyg_23_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_isValue___regBuiltin_Nat_isValue_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4243845176____hygCtx___hyg_25_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceEqDiff_declare__178_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_993423656____hygCtx___hyg_27_, constant l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_mkBEqNatInstance "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.mkBEqNatInstance", init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceEqDiff___regBuiltin_Nat_reduceEqDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_993423656____hygCtx___hyg_29_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceEqDiff___regBuiltin_Nat_reduceEqDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_993423656____hygCtx___hyg_31_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceBeqDiff_declare__183_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391998651____hygCtx___hyg_27_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceBeqDiff___regBuiltin_Nat_reduceBeqDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391998651____hygCtx___hyg_29_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceBeqDiff___regBuiltin_Nat_reduceBeqDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391998651____hygCtx___hyg_31_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceBneDiff_declare__188_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3606884043____hygCtx___hyg_27_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceBneDiff___regBuiltin_Nat_reduceBneDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3606884043____hygCtx___hyg_29_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceBneDiff___regBuiltin_Nat_reduceBneDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3606884043____hygCtx___hyg_31_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceLeDiff_declare__196_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351768507____hygCtx___hyg_27_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceLeDiff___regBuiltin_Nat_reduceLeDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351768507____hygCtx___hyg_29_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceLeDiff___regBuiltin_Nat_reduceLeDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351768507____hygCtx___hyg_31_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceSubDiff_declare__201_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2511479442____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSubDiff___regBuiltin_Nat_reduceSubDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2511479442____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSubDiff___regBuiltin_Nat_reduceSubDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2511479442____hygCtx___hyg_30_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceDvd_declare__206_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1622232758____hygCtx___hyg_26_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceDvd___regBuiltin_Nat_reduceDvd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1622232758____hygCtx___hyg_28_, init l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceDvd___regBuiltin_Nat_reduceDvd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1622232758____hygCtx___hyg_30_] meta [];
+    port "Lean.Nat.fromExpr?" = crate::builtin_simprocs::nat::exports::from_expr_q {
+        fn l_Lean_Nat_fromExpr_x3f(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Nat_fromExpr_x3f___boxed;
+        red_arg l_Lean_Nat_fromExpr_x3f___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Nat_fromExpr_x3f___redArg___boxed;
+    }
     port "Nat.reduceSucc" = crate::builtin_simprocs::nat::exports::reduce_succ {
         fn l_Nat_reduceSucc(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
         boxed l_Nat_reduceSucc___boxed;
@@ -1424,6 +1431,7 @@ lean_obj::export! {
         boxed l_Nat_reduceDvd___boxed;
         red_arg l_Nat_reduceDvd___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Nat_reduceDvd___redArg___boxed;
     }
+    global l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_mkBEqNatInstance = crate::builtin_simprocs::nat::exports::mk_beq_nat_instance;
 }
 
 lean_obj::export! {
@@ -1435,10 +1443,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, runtime_initialize_Init_Data_SInt_Lemmas] meta [];
     forward [
-        l_ISize_reduceToInt(O, O, O, O, O, O, O, O) -> O; // ISize.reduceToInt def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_ISize_reduceToInt___boxed(O, O, O, O, O, O, O, O, O) -> O; // ISize.reduceToInt (boxed)
-        l_ISize_reduceToInt___redArg(O, O, O, O, O) -> O; // ISize.reduceToInt._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_ISize_reduceToInt___redArg___boxed(O, O, O, O, O, O) -> O; // ISize.reduceToInt._redArg (boxed)
     ];
     aliases [l_Lean_commandDeclare__sint__simprocs__];
     globals [];
@@ -1847,6 +1851,11 @@ lean_obj::export! {
         fn l_ISize_reduceToNatClampNeg(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
         boxed l_ISize_reduceToNatClampNeg___boxed;
         red_arg l_ISize_reduceToNatClampNeg___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_ISize_reduceToNatClampNeg___redArg___boxed;
+    }
+    port "ISize.reduceToInt" = crate::builtin_simprocs::sint::exports::isize_reduce_to_int {
+        fn l_ISize_reduceToInt(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_ISize_reduceToInt___boxed;
+        red_arg l_ISize_reduceToInt___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_ISize_reduceToInt___redArg___boxed;
     }
 }
 
@@ -2322,10 +2331,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc] meta [];
     forward [
-        l_Lean_Meta_Simp_evalEqPropStep(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.evalEqPropStep def (Object, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_evalEqPropStep___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.evalEqPropStep (boxed)
-        l_Lean_Meta_Simp_evalNePropStep(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.evalNePropStep def (Object, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_evalNePropStep___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.evalNePropStep (boxed)
     ];
     aliases [];
     globals [];
@@ -2334,6 +2339,14 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_evalPropStep(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_evalPropStep___boxed;
         red_arg l_Lean_Meta_Simp_evalPropStep___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_evalPropStep___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.evalEqPropStep" = crate::builtin_simprocs::util::exports::eval_eq_prop_step {
+        fn l_Lean_Meta_Simp_evalEqPropStep(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_evalEqPropStep___boxed;
+    }
+    port "Lean.Meta.Simp.evalNePropStep" = crate::builtin_simprocs::util::exports::eval_ne_prop_step {
+        fn l_Lean_Meta_Simp_evalNePropStep(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_evalNePropStep___boxed;
     }
 }
 
@@ -3075,56 +3088,122 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Meta_Tactic_Simp_Types] meta [];
     forward [
-        l_Lean_Meta_Simp_SimprocDecl_lt(O, O) -> u8; // Lean.Meta.Simp.SimprocDecl.lt def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Simp_SimprocDecl_lt___boxed(O, O) -> O; // Lean.Meta.Simp.SimprocDecl.lt (boxed)
-        l_Lean_Meta_Simp_SimprocsArray_add(O, O, u8, O, O) -> O; // Lean.Meta.Simp.SimprocsArray.add def (Object, TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_SimprocsArray_add___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.SimprocsArray.add (boxed)
-        l_Lean_Meta_Simp_Simprocs_add(O, O, u8, O, O) -> O; // Lean.Meta.Simp.Simprocs.add def (Object, TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Simprocs_addCore(O, O, O, u8, O) -> O; // Lean.Meta.Simp.Simprocs.addCore def (Object, Object, TObject, UInt8, Object) : Object
-        l_Lean_Meta_Simp_Simprocs_addCore___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.Simprocs.addCore (boxed)
-        l_Lean_Meta_Simp_Simprocs_add___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Simprocs.add (boxed)
-        l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(O, u8, O) -> O; // Lean.Meta.Simp.addSEvalprocBuiltinAttr def (TObject, UInt8, Object, Void) : Object
-        l_Lean_Meta_Simp_addSEvalprocBuiltinAttr___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.addSEvalprocBuiltinAttr (boxed)
-        l_Lean_Meta_Simp_addSimprocAttr(O, O, O, O, u8, O, O) -> O; // Lean.Meta.Simp.addSimprocAttr def (TObject, Object, TObject, @& TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_addSimprocAttrCore(O, O, u8, u8, O, O) -> O; // Lean.Meta.Simp.addSimprocAttrCore def (Object, TObject, UInt8, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_addSimprocAttrCore___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.addSimprocAttrCore (boxed)
-        l_Lean_Meta_Simp_addSimprocAttr___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.addSimprocAttr (boxed)
-        l_Lean_Meta_Simp_addSimprocBuiltinAttr(O, u8, O) -> O; // Lean.Meta.Simp.addSimprocBuiltinAttr def (TObject, UInt8, Object, Void) : Object
-        l_Lean_Meta_Simp_addSimprocBuiltinAttrCore(O, O, u8, O) -> O; // Lean.Meta.Simp.addSimprocBuiltinAttrCore def (@& TObject, TObject, UInt8, Object, Void) : Object
-        l_Lean_Meta_Simp_addSimprocBuiltinAttrCore___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.addSimprocBuiltinAttrCore (boxed)
-        l_Lean_Meta_Simp_addSimprocBuiltinAttr___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.addSimprocBuiltinAttr (boxed)
-        l_Lean_Meta_Simp_eraseSimprocAttr(O, O, O, O) -> O; // Lean.Meta.Simp.eraseSimprocAttr def (Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_eraseSimprocAttr___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.eraseSimprocAttr (boxed)
-        l_Lean_Meta_Simp_getSimprocDeclKeys_x3f(O, O, O) -> O; // Lean.Meta.Simp.getSimprocDeclKeys? def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.getSimprocDeclKeys? (boxed)
-        l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___redArg(O, O) -> O; // Lean.Meta.Simp.getSimprocDeclKeys?._redArg def (TObject, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___redArg___boxed(O, O, O) -> O; // Lean.Meta.Simp.getSimprocDeclKeys?._redArg (boxed)
-        l_Lean_Meta_Simp_getSimprocExtensionCore_x3f(O) -> O; // Lean.Meta.Simp.getSimprocExtensionCore? def (@& TObject, Void) : Object
-        l_Lean_Meta_Simp_getSimprocExtensionCore_x3f___boxed(O, O) -> O; // Lean.Meta.Simp.getSimprocExtensionCore? (boxed)
-        l_Lean_Meta_Simp_getSimprocExtension_x3f(O) -> O; // Lean.Meta.Simp.getSimprocExtension? def (TObject, Void) : Object
-        l_Lean_Meta_Simp_getSimprocExtension_x3f___boxed(O, O) -> O; // Lean.Meta.Simp.getSimprocExtension? (boxed)
-        l_Lean_Meta_Simp_getSimprocFromDeclImpl(O, O) -> O; // Lean.Meta.Simp.getSimprocFromDeclImpl def (TObject, @& Object, Void) : Object
-        l_Lean_Meta_Simp_getSimprocFromDeclImpl___boxed(O, O, O) -> O; // Lean.Meta.Simp.getSimprocFromDeclImpl (boxed)
-        l_Lean_Meta_Simp_mkSimprocAttr(O, O, O, O) -> O; // Lean.Meta.Simp.mkSimprocAttr def (TObject, Object, Object, TObject, Void) : Object
-        l_Lean_Meta_Simp_mkSimprocAttr___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.mkSimprocAttr (boxed)
-        l_Lean_Meta_Simp_mkSimprocExt(O, O) -> O; // Lean.Meta.Simp.mkSimprocExt def (TObject, TObject, Void) : Object
-        l_Lean_Meta_Simp_mkSimprocExt___boxed(O, O, O) -> O; // Lean.Meta.Simp.mkSimprocExt (boxed)
-        l_Lean_Meta_Simp_registerBuiltinDSimproc(O, O, O) -> O; // Lean.Meta.Simp.registerBuiltinDSimproc def (TObject, Object, Object, Void) : Object
-        l_Lean_Meta_Simp_registerBuiltinDSimproc___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.registerBuiltinDSimproc (boxed)
-        l_Lean_Meta_Simp_registerBuiltinSimproc(O, O, O) -> O; // Lean.Meta.Simp.registerBuiltinSimproc def (TObject, Object, Object, Void) : Object
-        l_Lean_Meta_Simp_registerBuiltinSimprocCore(O, O, O) -> O; // Lean.Meta.Simp.registerBuiltinSimprocCore def (TObject, Object, Object, Void) : Object
-        l_Lean_Meta_Simp_registerBuiltinSimprocCore___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.registerBuiltinSimprocCore (boxed)
-        l_Lean_Meta_Simp_registerBuiltinSimproc___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.registerBuiltinSimproc (boxed)
-        l_Lean_Meta_Simp_registerSimproc(O, O, O, O) -> O; // Lean.Meta.Simp.registerSimproc def (TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_registerSimprocAttr(O, O, O, O) -> O; // Lean.Meta.Simp.registerSimprocAttr def (TObject, Object, TObject, TObject, Void) : Object
-        l_Lean_Meta_Simp_registerSimprocAttr___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.registerSimprocAttr (boxed)
-        l_Lean_Meta_Simp_registerSimproc___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.registerSimproc (boxed)
-        l_Lean_Meta_Simp_toSimprocEntry(O, O) -> O; // Lean.Meta.Simp.toSimprocEntry def (Object, @& Object, Void) : Object
-        l_Lean_Meta_Simp_toSimprocEntry___boxed(O, O, O) -> O; // Lean.Meta.Simp.toSimprocEntry (boxed)
     ];
-    aliases [l_Lean_Meta_Simp_instBEqSimprocEntry, l_Lean_Meta_Simp_instInhabitedSimprocDecl, l_Lean_Meta_Simp_instInhabitedSimprocDecl_default, l_Lean_Meta_Simp_instToFormatSimprocEntry];
+    aliases [l_Lean_Meta_Simp_instBEqSimprocEntry, l_Lean_Meta_Simp_instInhabitedSimprocDecl, l_Lean_Meta_Simp_instInhabitedSimprocDecl_default];
     globals [l_Lean_Meta_Simp_builtinSEvalprocsRef, l_Lean_Meta_Simp_builtinSimprocDeclsRef, l_Lean_Meta_Simp_builtinSimprocsRef, l_Lean_Meta_Simp_instInhabitedBuiltinSimprocs, l_Lean_Meta_Simp_instInhabitedBuiltinSimprocs_default, l_Lean_Meta_Simp_instInhabitedSimprocDeclExtState, l_Lean_Meta_Simp_instInhabitedSimprocDeclExtState_default, l_Lean_Meta_Simp_simprocDeclExt, l_Lean_Meta_Simp_simprocExtension, l_Lean_Meta_Simp_simprocExtensionMapRef, l_Lean_Meta_Simp_simprocSEvalExtension, l_Lean_Meta_Simp_simprocs, l_Lean_Meta_Simp_mkSimprocExt___auto__1, l_Lean_Meta_Simp_registerSimprocAttr___auto__1];
     scalar_globals [];
+    port "Lean.Meta.Simp.Simprocs.addCore" = crate::simproc::simprocs_add_core {
+        fn l_Lean_Meta_Simp_Simprocs_addCore(x0: lean_types::lean::meta::tactic::simp::types::Simprocs, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_types::init::prelude::Name, x3: bool, x4: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::meta::tactic::simp::types::Simprocs;
+        boxed l_Lean_Meta_Simp_Simprocs_addCore___boxed;
+    }
+    port "Lean.Meta.Simp.registerBuiltinSimprocCore" = crate::simproc::register_builtin_simproc_core {
+        fn l_Lean_Meta_Simp_registerBuiltinSimprocCore(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, x3: void) -> eio ();
+        boxed l_Lean_Meta_Simp_registerBuiltinSimprocCore___boxed;
+    }
+    port "Lean.Meta.Simp.registerBuiltinSimproc" = crate::simproc::register_builtin_simproc {
+        fn l_Lean_Meta_Simp_registerBuiltinSimproc(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_obj::Obj, x3: void) -> eio ();
+        boxed l_Lean_Meta_Simp_registerBuiltinSimproc___boxed;
+    }
+    port "Lean.Meta.Simp.registerBuiltinDSimproc" = crate::simproc::register_builtin_dsimproc {
+        fn l_Lean_Meta_Simp_registerBuiltinDSimproc(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_obj::Obj, x3: void) -> eio ();
+        boxed l_Lean_Meta_Simp_registerBuiltinDSimproc___boxed;
+    }
+    port "Lean.Meta.Simp.addSimprocBuiltinAttrCore" = crate::simproc::add_simproc_builtin_attr_core {
+        fn l_Lean_Meta_Simp_addSimprocBuiltinAttrCore(x0: &lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: bool, x3: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_Meta_Simp_addSimprocBuiltinAttrCore___boxed;
+    }
+    port "Lean.Meta.Simp.addSimprocBuiltinAttr" = crate::simproc::add_simproc_builtin_attr {
+        fn l_Lean_Meta_Simp_addSimprocBuiltinAttr(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, x3: void) -> eio ();
+        boxed l_Lean_Meta_Simp_addSimprocBuiltinAttr___boxed;
+    }
+    port "Lean.Meta.Simp.addSEvalprocBuiltinAttr" = crate::simproc::add_seval_proc_builtin_attr {
+        fn l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, x3: void) -> eio ();
+        boxed l_Lean_Meta_Simp_addSEvalprocBuiltinAttr___boxed;
+    }
+    port "Lean.Meta.Simp.getSimprocDeclKeys?" = crate::simproc::entry_get_simproc_decl_keys_q {
+        fn l_Lean_Meta_Simp_getSimprocDeclKeys_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___boxed;
+        red_arg l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.registerSimproc" = crate::simproc::register_simproc {
+        fn l_Lean_Meta_Simp_registerSimproc(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_registerSimproc___boxed;
+    }
+    port "Lean.Meta.Simp.getSimprocFromDeclImpl" = crate::simproc::entry_get_simproc_from_decl_impl {
+        fn l_Lean_Meta_Simp_getSimprocFromDeclImpl(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_Meta_Simp_getSimprocFromDeclImpl___boxed;
+    }
+    port "Lean.Meta.Simp.Simprocs.add" = crate::simproc::simprocs_add {
+        fn l_Lean_Meta_Simp_Simprocs_add(x0: lean_types::lean::meta::tactic::simp::types::Simprocs, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::types::Simprocs via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_Simprocs_add___boxed;
+    }
+    port "Lean.Meta.Simp.SimprocsArray.add" = crate::simproc::simprocs_array_add {
+        fn l_Lean_Meta_Simp_SimprocsArray_add(x0: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_SimprocsArray_add___boxed;
+    }
+    port "Lean.Meta.Simp.getSimprocExtensionCore?" = crate::simproc::get_simproc_extension_core_q {
+        fn l_Lean_Meta_Simp_getSimprocExtensionCore_x3f(x0: &lean_types::init::prelude::Name, x1: void) -> eio lean_types::Option<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>>;
+        boxed l_Lean_Meta_Simp_getSimprocExtensionCore_x3f___boxed;
+    }
+    port "Lean.Meta.Simp.getSimprocExtension?" = crate::simproc::entry_get_simproc_extension_q {
+        fn l_Lean_Meta_Simp_getSimprocExtension_x3f(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::Option<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>>;
+        boxed l_Lean_Meta_Simp_getSimprocExtension_x3f___boxed;
+    }
+    port "Lean.Meta.Simp.SimprocDecl.lt" = crate::simproc::simproc_decl_lt {
+        fn l_Lean_Meta_Simp_SimprocDecl_lt(x0: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl, x1: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl) -> bool;
+        boxed l_Lean_Meta_Simp_SimprocDecl_lt___boxed;
+    }
+    port "Lean.Meta.Simp.toSimprocEntry" = crate::simproc::to_simproc_entry {
+        fn l_Lean_Meta_Simp_toSimprocEntry(x0: lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_types::lean::meta::tactic::simp::types::SimprocEntry;
+        boxed l_Lean_Meta_Simp_toSimprocEntry___boxed;
+    }
+    port "Lean.Meta.Simp.eraseSimprocAttr" = crate::simproc::erase_simproc_attr {
+        fn l_Lean_Meta_Simp_eraseSimprocAttr(x0: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_eraseSimprocAttr___boxed;
+    }
+    port "Lean.Meta.Simp.addSimprocAttrCore" = crate::simproc::add_simproc_attr_core {
+        fn l_Lean_Meta_Simp_addSimprocAttrCore(x0: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: bool, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_addSimprocAttrCore___boxed;
+    }
+    port "Lean.Meta.Simp.addSimprocAttr" = crate::simproc::add_simproc_attr {
+        fn l_Lean_Meta_Simp_addSimprocAttr(x0: lean_types::init::prelude::Name, x1: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x2: lean_types::init::prelude::Name, x3: &lean_types::init::prelude::Syntax, x4: u8 as lean_types::lean::attributes::AttributeKind, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_addSimprocAttr___boxed;
+    }
+    port "Lean.Meta.Simp.mkSimprocExt._lam_0" = crate::simproc::mk_simproc_ext_lam_0 {
+        fn l_Lean_Meta_Simp_mkSimprocExt___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__0___boxed;
+    }
+    port "Lean.Meta.Simp.mkSimprocExt._lam_1" = crate::simproc::mk_simproc_ext_lam_1 {
+        fn l_Lean_Meta_Simp_mkSimprocExt___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Simp.mkSimprocExt._lam_2" = crate::simproc::mk_simproc_ext_lam_2 {
+        fn l_Lean_Meta_Simp_mkSimprocExt___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__2___boxed;
+    }
+    port "Lean.Meta.Simp.mkSimprocExt._lam_3" = crate::simproc::mk_simproc_ext_lam_3 {
+        fn l_Lean_Meta_Simp_mkSimprocExt___lam__3(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__3___boxed;
+    }
+    port "Lean.Meta.Simp.mkSimprocExt._lam_4" = crate::simproc::mk_simproc_ext_lam_4 {
+        fn l_Lean_Meta_Simp_mkSimprocExt___lam__4(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__4___boxed;
+    }
+    port "Lean.Meta.Simp.mkSimprocExt._lam_5" = crate::simproc::mk_simproc_ext_lam_5 {
+        fn l_Lean_Meta_Simp_mkSimprocExt___lam__5(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__5___boxed;
+    }
+    port "Lean.Meta.Simp.mkSimprocExt" = crate::simproc::mk_simproc_ext {
+        fn l_Lean_Meta_Simp_mkSimprocExt(x0: lean_types::init::prelude::Name, x1: lean_types::Option<lean_obj::Obj>, x2: void) -> eio lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>;
+        boxed l_Lean_Meta_Simp_mkSimprocExt___boxed;
+    }
+    port "Lean.Meta.Simp.mkSimprocAttr" = crate::simproc::mk_simproc_attr {
+        fn l_Lean_Meta_Simp_mkSimprocAttr(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::init::prelude::Name, x4: void) -> eio ();
+        boxed l_Lean_Meta_Simp_mkSimprocAttr___boxed;
+    }
+    port "Lean.Meta.Simp.registerSimprocAttr" = crate::simproc::register_simproc_attr {
+        fn l_Lean_Meta_Simp_registerSimprocAttr(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::Option<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: void) -> eio lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>;
+        boxed l_Lean_Meta_Simp_registerSimprocAttr___boxed;
+    }
     port "Lean.Meta.Simp.SimprocEntry.try" = crate::simproc::exports::simproc_entry_try {
         fn l_Lean_Meta_Simp_SimprocEntry_try(x0: lean_types::lean::meta::tactic::simp::types::SimprocEntry, x1: &lean_obj::Nat, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_SimprocEntry_try___boxed;
@@ -3202,6 +3281,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_isSimproc(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Simp_isSimproc___boxed;
         red_arg l_Lean_Meta_Simp_isSimproc___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_isSimproc___redArg___boxed;
+    }
+    global l_Lean_Meta_Simp_instToFormatSimprocEntry = crate::inst_globals::inst_to_format_simproc_entry;
+    port "Lean.Meta.Simp.instToFormatSimprocEntry._lam_0" = crate::inst_globals::lams::to_format_simproc_entry {
+        fn l_Lean_Meta_Simp_instToFormatSimprocEntry___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -3540,61 +3623,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_tactic_simp_builtinsimprocs_array_pending;
-    port "Array.reduceGetElem" = crate::builtin_simprocs::array::exports::reduce_get_elem {
-        fn l_Array_reduceGetElem(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Array_reduceGetElem___boxed;
-        red_arg l_Array_reduceGetElem___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Array_reduceGetElem___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_builtinsimprocs_char_pending;
-    port "Lean.Char.fromExpr?" = crate::builtin_simprocs::char::exports::from_expr_q {
-        fn l_Lean_Char_fromExpr_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::Boxed<u32>> via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Lean_Char_fromExpr_x3f___boxed;
-        red_arg l_Lean_Char_fromExpr_x3f___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Char_fromExpr_x3f___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_builtinsimprocs_int_pending;
-    port "Lean.Int.fromExpr?" = crate::builtin_simprocs::int::exports::from_expr_q {
-        fn l_Lean_Int_fromExpr_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_obj::Int> via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Lean_Int_fromExpr_x3f___boxed;
-        red_arg l_Lean_Int_fromExpr_x3f___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Int_fromExpr_x3f___redArg___boxed;
-    }
+    pending lean_meta_tactic_simp_arith_nat_basic_pending;
+    global l_Lean_Meta_Simp_Arith_Nat_instToExprLinearExpr = crate::inst_globals::nat_inst_to_expr_linear_expr;
+    global l_Lean_Meta_Simp_Arith_Nat_instToExprLinearCnstr = crate::inst_globals::nat_inst_to_expr_linear_cnstr;
 }
 
 lean_obj::export! {
     pending lean_meta_tactic_simp_builtinsimprocs_nat_pending;
-    port "Lean.Nat.fromExpr?" = crate::builtin_simprocs::nat::exports::from_expr_q {
-        fn l_Lean_Nat_fromExpr_x3f(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Lean_Nat_fromExpr_x3f___boxed;
-        red_arg l_Lean_Nat_fromExpr_x3f___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Nat_fromExpr_x3f___redArg___boxed;
-    }
     global l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_mkBEqNatInstance = crate::builtin_simprocs::nat::exports::mk_beq_nat_instance;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_builtinsimprocs_sint_pending;
-    port "ISize.reduceToInt" = crate::builtin_simprocs::sint::exports::isize_reduce_to_int {
-        fn l_ISize_reduceToInt(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
-        boxed l_ISize_reduceToInt___boxed;
-        red_arg l_ISize_reduceToInt___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_ISize_reduceToInt___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_builtinsimprocs_util_pending;
-    port "Lean.Meta.Simp.evalEqPropStep" = crate::builtin_simprocs::util::exports::eval_eq_prop_step {
-        fn l_Lean_Meta_Simp_evalEqPropStep(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Lean_Meta_Simp_evalEqPropStep___boxed;
-    }
-    port "Lean.Meta.Simp.evalNePropStep" = crate::builtin_simprocs::util::exports::eval_ne_prop_step {
-        fn l_Lean_Meta_Simp_evalNePropStep(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Lean_Meta_Simp_evalNePropStep___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -3649,125 +3685,32 @@ lean_obj::export! {
         fn l_Lean_Meta_instHashableOrigin___lam__0(x0: &lean_obj::Obj) -> u64;
         boxed l_Lean_Meta_instHashableOrigin___lam__0___boxed;
     }
+    global l_Lean_Meta_instToFormatSimpTheorem = crate::inst_globals::inst_to_format_simp_theorem;
+    global l_Lean_Meta_instLTOrigin = crate::inst_globals::inst_lt_origin;
+    port "Lean.Meta.instToFormatSimpTheorem._lam_0" = crate::inst_globals::lams::to_format_simp_theorem {
+        fn l_Lean_Meta_instToFormatSimpTheorem___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
     pending lean_meta_tactic_simp_simproc_pending;
-    port "Lean.Meta.Simp.Simprocs.addCore" = crate::simproc::simprocs_add_core {
-        fn l_Lean_Meta_Simp_Simprocs_addCore(x0: lean_types::lean::meta::tactic::simp::types::Simprocs, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_types::init::prelude::Name, x3: bool, x4: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::meta::tactic::simp::types::Simprocs;
-        boxed l_Lean_Meta_Simp_Simprocs_addCore___boxed;
-    }
-    port "Lean.Meta.Simp.registerBuiltinSimprocCore" = crate::simproc::register_builtin_simproc_core {
-        fn l_Lean_Meta_Simp_registerBuiltinSimprocCore(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, x3: void) -> eio ();
-        boxed l_Lean_Meta_Simp_registerBuiltinSimprocCore___boxed;
-    }
-    port "Lean.Meta.Simp.registerBuiltinSimproc" = crate::simproc::register_builtin_simproc {
-        fn l_Lean_Meta_Simp_registerBuiltinSimproc(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_obj::Obj, x3: void) -> eio ();
-        boxed l_Lean_Meta_Simp_registerBuiltinSimproc___boxed;
-    }
-    port "Lean.Meta.Simp.registerBuiltinDSimproc" = crate::simproc::register_builtin_dsimproc {
-        fn l_Lean_Meta_Simp_registerBuiltinDSimproc(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_obj::Obj, x3: void) -> eio ();
-        boxed l_Lean_Meta_Simp_registerBuiltinDSimproc___boxed;
-    }
-    port "Lean.Meta.Simp.addSimprocBuiltinAttrCore" = crate::simproc::add_simproc_builtin_attr_core {
-        fn l_Lean_Meta_Simp_addSimprocBuiltinAttrCore(x0: &lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: bool, x3: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, x4: void) -> eio ();
-        boxed l_Lean_Meta_Simp_addSimprocBuiltinAttrCore___boxed;
-    }
-    port "Lean.Meta.Simp.addSimprocBuiltinAttr" = crate::simproc::add_simproc_builtin_attr {
-        fn l_Lean_Meta_Simp_addSimprocBuiltinAttr(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, x3: void) -> eio ();
-        boxed l_Lean_Meta_Simp_addSimprocBuiltinAttr___boxed;
-    }
-    port "Lean.Meta.Simp.addSEvalprocBuiltinAttr" = crate::simproc::add_seval_proc_builtin_attr {
-        fn l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>, x3: void) -> eio ();
-        boxed l_Lean_Meta_Simp_addSEvalprocBuiltinAttr___boxed;
-    }
-    port "Lean.Meta.Simp.getSimprocDeclKeys?" = crate::simproc::entry_get_simproc_decl_keys_q {
-        fn l_Lean_Meta_Simp_getSimprocDeclKeys_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>> via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___boxed;
-        red_arg l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_getSimprocDeclKeys_x3f___redArg___boxed;
-    }
-    port "Lean.Meta.Simp.registerSimproc" = crate::simproc::register_simproc {
-        fn l_Lean_Meta_Simp_registerSimproc(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Simp_registerSimproc___boxed;
-    }
-    port "Lean.Meta.Simp.getSimprocFromDeclImpl" = crate::simproc::entry_get_simproc_from_decl_impl {
-        fn l_Lean_Meta_Simp_getSimprocFromDeclImpl(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_types::init::core::Sum<lean_obj::Obj, lean_obj::Obj>;
-        boxed l_Lean_Meta_Simp_getSimprocFromDeclImpl___boxed;
-    }
-    port "Lean.Meta.Simp.Simprocs.add" = crate::simproc::simprocs_add {
-        fn l_Lean_Meta_Simp_Simprocs_add(x0: lean_types::lean::meta::tactic::simp::types::Simprocs, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::types::Simprocs via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Simp_Simprocs_add___boxed;
-    }
-    port "Lean.Meta.Simp.SimprocsArray.add" = crate::simproc::simprocs_array_add {
-        fn l_Lean_Meta_Simp_SimprocsArray_add(x0: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs> via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Simp_SimprocsArray_add___boxed;
-    }
-    port "Lean.Meta.Simp.getSimprocExtensionCore?" = crate::simproc::get_simproc_extension_core_q {
-        fn l_Lean_Meta_Simp_getSimprocExtensionCore_x3f(x0: &lean_types::init::prelude::Name, x1: void) -> eio lean_types::Option<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>>;
-        boxed l_Lean_Meta_Simp_getSimprocExtensionCore_x3f___boxed;
-    }
-    port "Lean.Meta.Simp.getSimprocExtension?" = crate::simproc::entry_get_simproc_extension_q {
-        fn l_Lean_Meta_Simp_getSimprocExtension_x3f(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::Option<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>>;
-        boxed l_Lean_Meta_Simp_getSimprocExtension_x3f___boxed;
-    }
-    port "Lean.Meta.Simp.SimprocDecl.lt" = crate::simproc::simproc_decl_lt {
-        fn l_Lean_Meta_Simp_SimprocDecl_lt(x0: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl, x1: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl) -> bool;
-        boxed l_Lean_Meta_Simp_SimprocDecl_lt___boxed;
-    }
-    port "Lean.Meta.Simp.toSimprocEntry" = crate::simproc::to_simproc_entry {
-        fn l_Lean_Meta_Simp_toSimprocEntry(x0: lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_types::lean::meta::tactic::simp::types::SimprocEntry;
-        boxed l_Lean_Meta_Simp_toSimprocEntry___boxed;
-    }
-    port "Lean.Meta.Simp.eraseSimprocAttr" = crate::simproc::erase_simproc_attr {
-        fn l_Lean_Meta_Simp_eraseSimprocAttr(x0: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Simp_eraseSimprocAttr___boxed;
-    }
-    port "Lean.Meta.Simp.addSimprocAttrCore" = crate::simproc::add_simproc_attr_core {
-        fn l_Lean_Meta_Simp_addSimprocAttrCore(x0: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: bool, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Simp_addSimprocAttrCore___boxed;
-    }
-    port "Lean.Meta.Simp.addSimprocAttr" = crate::simproc::add_simproc_attr {
-        fn l_Lean_Meta_Simp_addSimprocAttr(x0: lean_types::init::prelude::Name, x1: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x2: lean_types::init::prelude::Name, x3: &lean_types::init::prelude::Syntax, x4: u8 as lean_types::lean::attributes::AttributeKind, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Simp_addSimprocAttr___boxed;
-    }
-    port "Lean.Meta.Simp.mkSimprocExt._lam_0" = crate::simproc::mk_simproc_ext_lam_0 {
-        fn l_Lean_Meta_Simp_mkSimprocExt___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__0___boxed;
-    }
-    port "Lean.Meta.Simp.mkSimprocExt._lam_1" = crate::simproc::mk_simproc_ext_lam_1 {
-        fn l_Lean_Meta_Simp_mkSimprocExt___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Meta.Simp.mkSimprocExt._lam_2" = crate::simproc::mk_simproc_ext_lam_2 {
-        fn l_Lean_Meta_Simp_mkSimprocExt___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__2___boxed;
-    }
-    port "Lean.Meta.Simp.mkSimprocExt._lam_3" = crate::simproc::mk_simproc_ext_lam_3 {
-        fn l_Lean_Meta_Simp_mkSimprocExt___lam__3(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__3___boxed;
-    }
-    port "Lean.Meta.Simp.mkSimprocExt._lam_4" = crate::simproc::mk_simproc_ext_lam_4 {
-        fn l_Lean_Meta_Simp_mkSimprocExt___lam__4(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__4___boxed;
-    }
-    port "Lean.Meta.Simp.mkSimprocExt._lam_5" = crate::simproc::mk_simproc_ext_lam_5 {
-        fn l_Lean_Meta_Simp_mkSimprocExt___lam__5(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Simp_mkSimprocExt___lam__5___boxed;
-    }
-    port "Lean.Meta.Simp.mkSimprocExt" = crate::simproc::mk_simproc_ext {
-        fn l_Lean_Meta_Simp_mkSimprocExt(x0: lean_types::init::prelude::Name, x1: lean_types::Option<lean_obj::Obj>, x2: void) -> eio lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>;
-        boxed l_Lean_Meta_Simp_mkSimprocExt___boxed;
-    }
-    port "Lean.Meta.Simp.mkSimprocAttr" = crate::simproc::mk_simproc_attr {
-        fn l_Lean_Meta_Simp_mkSimprocAttr(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::init::prelude::Name, x4: void) -> eio ();
-        boxed l_Lean_Meta_Simp_mkSimprocAttr___boxed;
-    }
-    port "Lean.Meta.Simp.registerSimprocAttr" = crate::simproc::register_simproc_attr {
-        fn l_Lean_Meta_Simp_registerSimprocAttr(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::Option<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: void) -> eio lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>;
-        boxed l_Lean_Meta_Simp_registerSimprocAttr___boxed;
-    }
     global l_Lean_Meta_Simp_instToFormatSimprocEntry = crate::inst_globals::inst_to_format_simproc_entry;
     port "Lean.Meta.Simp.instToFormatSimprocEntry._lam_0" = crate::inst_globals::lams::to_format_simproc_entry {
         fn l_Lean_Meta_Simp_instToFormatSimprocEntry___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_types_pending;
+    global l_Lean_Meta_Simp_instAndThenSimproc = crate::inst_globals::inst_and_then_simproc;
+    global l_Lean_Meta_Simp_instAndThenDSimproc = crate::inst_globals::inst_and_then_dsimproc;
+    port "Lean.Meta.Simp.instAndThenSimproc._lam_0" = crate::inst_globals::lams::and_then_simproc {
+        fn l_Lean_Meta_Simp_instAndThenSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_instAndThenSimproc___lam__0___boxed;
+    }
+    port "Lean.Meta.Simp.instAndThenDSimproc._lam_0" = crate::inst_globals::lams::and_then_dsimproc {
+        fn l_Lean_Meta_Simp_instAndThenDSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_instAndThenDSimproc___lam__0___boxed;
     }
 }
 

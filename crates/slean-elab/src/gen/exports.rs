@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 62cd5c4a6fbe0011
+//! ports.txt fingerprint: 61664f2c662ee2bb
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -3842,8 +3842,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Syntax, runtime_initialize_Lean_Elab_AuxDef] meta [];
     forward [
-        l_Lean_Elab_Command_elabMacroRules(O, O, O) -> O; // Lean.Elab.Command.elabMacroRules def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabMacroRules___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabMacroRules (boxed)
     ];
     aliases [];
     globals [];
@@ -3855,6 +3853,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabMacroRules._lam_1" = crate::macro_rules::entries::lam_1 {
         fn l_Lean_Elab_Command_elabMacroRules___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabMacroRules___lam__1___boxed;
+    }
+    port "Lean.Elab.Command.elabMacroRules" = crate::macro_rules::entries::elab_macro_rules {
+        fn l_Lean_Elab_Command_elabMacroRules(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabMacroRules___boxed;
     }
 }
 
@@ -5589,8 +5591,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Parser_Syntax, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Omega] meta [runtime_initialize_Lean_Parser_Syntax];
     forward [
-        l_Lean_Elab_Command_resolveSyntaxKind(O, O, O) -> O; // Lean.Elab.Command.resolveSyntaxKind def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_resolveSyntaxKind___boxed(O, O, O, O) -> O; // Lean.Elab.Command.resolveSyntaxKind (boxed)
         l_Lean_Elab_Term_checkLeftRec(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.checkLeftRec def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_checkLeftRec___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.checkLeftRec (boxed)
     ];
@@ -5613,6 +5613,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.isLocalAttrKind" = crate::syntax::entries::is_local_attr_kind {
         fn l_Lean_Elab_Command_isLocalAttrKind(x0: lean_types::init::prelude::Syntax) -> bool;
         boxed l_Lean_Elab_Command_isLocalAttrKind___boxed;
+    }
+    port "Lean.Elab.Command.resolveSyntaxKind" = crate::syntax::entry_resolve_syntax_kind {
+        fn l_Lean_Elab_Command_resolveSyntaxKind(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_resolveSyntaxKind___boxed;
     }
     port "_private.Lean.Elab.Syntax.0.Lean.Elab.Command.isAtomLikeSyntax" = crate::syntax::entries::is_atom_like_syntax {
         fn l___private_Lean_Elab_Syntax_0__Lean_Elab_Command_isAtomLikeSyntax(x0: lean_types::init::prelude::Syntax) -> bool;
@@ -6983,22 +6987,6 @@ lean_obj::export! {
     port "Lean.Elab.ConfigEval.EvalExpr.instList" = crate::config_eval::instances::inst_list {
         fn l_Lean_Elab_ConfigEval_EvalExpr_instList(x0: _ O, x1: lean_types::lean::elab::config_eval::types::EvalExpr<lean_obj::Obj>) -> lean_types::lean::elab::config_eval::types::EvalExpr<lean_types::List<lean_obj::Obj>>;
         red_arg l_Lean_Elab_ConfigEval_EvalExpr_instList___redArg(x1);
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_macrorules_pending;
-    port "Lean.Elab.Command.elabMacroRules" = crate::macro_rules::entries::elab_macro_rules {
-        fn l_Lean_Elab_Command_elabMacroRules(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
-        boxed l_Lean_Elab_Command_elabMacroRules___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_syntax_pending;
-    port "Lean.Elab.Command.resolveSyntaxKind" = crate::syntax::entry_resolve_syntax_kind {
-        fn l_Lean_Elab_Command_resolveSyntaxKind(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CommandM<'_>;
-        boxed l_Lean_Elab_Command_resolveSyntaxKind___boxed;
     }
 }
 
