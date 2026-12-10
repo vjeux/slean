@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 061f428b73b17244
+//! ports.txt fingerprint: 1c2c9f39bfb56a6c
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5947,6 +5947,14 @@ lean_obj::export! {
     }
     global l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instHashableEnvPtr = crate::lift_let::inst_hashable_env_ptr;
     global l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instBEqEnvPtr = crate::lift_let::inst_beq_env_ptr;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_congrinfo_pending;
+    port "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.CongrInfo.toMessageData" = crate::simp::congr_info::entry_congr_info_to_message_data {
+        fn l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_CongrInfo_toMessageData(x0: lean_types::lean::meta::sym::sym_m::CongrInfo) -> lean_types::lean::message::MessageData;
+    }
+    global l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_instToMessageDataCongrInfo = crate::simp::congr_info::inst_to_message_data_congr_info;
 }
 
 lean_obj::export! {

@@ -816,3 +816,6 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # Batch T (kernel-perf): Sym.Apply's rule builders.
 # pending: Lean.Meta.Sym.mkBackwardRuleFromDecl = apply::mk_backward_rule_from_decl
 # pending: Lean.Meta.Sym.mkBackwardRuleFromExpr = apply::mk_backward_rule_from_expr
+# Batch T (kernel-perf): CongrInfo.toMessageData and its ToMessageData instance.
+# pending: _private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.CongrInfo.toMessageData = simp::congr_info::entry_congr_info_to_message_data
+# pending: _private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.instToMessageDataCongrInfo = simp::congr_info::inst_to_message_data_congr_info
