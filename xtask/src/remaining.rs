@@ -483,6 +483,49 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    // --modules OWNER[,OWNER...]: those owners' modules with code left, most lines first.
+    if let Some(owners) = args
+        .iter()
+        .position(|a| a == "--modules")
+        .and_then(|i| args.get(i + 1))
+    {
+        let owners: Vec<&str> = owners.split(',').collect();
+        let mut rows: Vec<(String, String, &str, usize)> = vec![];
+        for m in crate::porting::collect(&src)? {
+            let owner = crate::porting::owner(&m.name);
+            if !owners.contains(&owner) {
+                continue;
+            }
+            let text = std::fs::read_to_string(src.join(&m.rel)).map_err(|e| e.to_string())?;
+            let code = code_lines(&text);
+            let cs: Vec<_> = chunks(&text).into_iter().filter(|c| !no_code(c)).collect();
+            let st: Vec<Status> = cs
+                .iter()
+                .map(|c| status(&c.name, &m.name, &on, &pending, &fns))
+                .collect();
+            let left: usize = cs
+                .iter()
+                .zip(&st)
+                .filter(|(_, s)| **s == Status::Left)
+                .map(|(c, _)| code.range(c.start..=c.end).count())
+                .sum();
+            if left == 0 {
+                continue;
+            }
+            let kind = if st.iter().all(|s| *s == Status::Left) {
+                "unported"
+            } else {
+                "partly ported"
+            };
+            rows.push((owner.to_string(), m.name.clone(), kind, left));
+        }
+        rows.sort_by(|a, b| a.0.cmp(&b.0).then(b.3.cmp(&a.3)));
+        println!("| owner | module | state | lines left |\n|---|---|---|--:|");
+        for (o, m, k, n) in rows {
+            println!("| {o} | {m} | {k} | {n} |");
+        }
+        return Ok(());
+    }
     let left = remaining(&src, &on, &pending, &fns)?;
     print!("{}", table(&left, &head));
     let index = if args.iter().any(|a| a == "--by-kind" || a == "--wip") {
