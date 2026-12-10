@@ -2,8 +2,10 @@
 pub mod collect_f_vars;
 pub mod collect_level_params;
 pub mod find_expr;
+pub mod for_each_expr;
 pub mod heartbeats;
 pub mod instantiate_level_params;
+pub mod lake_path;
 pub mod monad_backtrack;
 pub mod occurs_check;
 pub mod path;

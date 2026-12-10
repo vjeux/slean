@@ -47,6 +47,7 @@ pub mod nat_table;
 pub mod native;
 pub mod offset;
 pub mod p_prod_n;
+pub mod pp_goal;
 pub mod rec_ext;
 pub mod recursor_info;
 pub mod reduce;

@@ -2,4 +2,5 @@
 pub mod data;
 pub mod internal;
 pub mod sat;
+pub mod sync;
 pub mod tactic;

@@ -2,3 +2,4 @@
 pub mod links;
 pub mod parser;
 pub mod syntax;
+pub mod view;

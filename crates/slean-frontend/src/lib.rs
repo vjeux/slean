@@ -48,6 +48,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(meta_match_entry_points());
     std::hint::black_box(simp_entry_points());
     std::hint::black_box(compiler_entry_points());
+    std::hint::black_box(server_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     Some(unsafe { lean_main(argc, argv) })
@@ -125,6 +126,12 @@ pub fn simp_entry_points() -> Vec<*const ()> {
 /// link.
 pub fn compiler_entry_points() -> Vec<*const ()> {
     slean_compiler::exports::entry_points()
+}
+
+/// The server track's ports of the language server (slean-server: `Lean.Server.*`, `Lean.Widget.*`,
+/// generated from its `ports.txt`). A reference from code the binary runs keeps them in the link.
+pub fn server_entry_points() -> Vec<*const ()> {
+    slean_server::entry_points()
 }
 
 /// The kernel track's ports: the kernel the elaborator calls (slean-kernel-lean: `lean_add_decl`,
