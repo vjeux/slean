@@ -1435,6 +1435,79 @@ pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    // The helpers' own entries (the module's sweep).
+
+    pub fn synthesize_instance_e(m: &mut SimpM<'_>, thm_id: Origin, x: Expr, ty: Expr) -> R<bool> {
+        super::synthesize_instance(m, &thm_id, &x, &ty)
+    }
+    pub fn use_implicit_def_eq_proof_e(m: &mut SimpM<'_>, thm: &SimpTheorem) -> R<bool> {
+        Ok(super::use_implicit_def_eq_proof(m, thm))
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_theorem_core_e(
+        m: &mut SimpM<'_>,
+        lhs: Expr,
+        xs: &lean_obj::LArray<Expr>,
+        bis: lean_obj::LArray<lean_types::Boxed<BinderInfo>>,
+        val: Expr,
+        ty: Expr,
+        e: Expr,
+        thm: SimpTheorem,
+        num_extra_args: &Nat,
+    ) -> R<lean_types::Option<SimpResult>> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        let bis: Vec<BinderInfo> = bis.iter().map(|b| b.get()).collect();
+        let n = num_extra_args.to_u64().map_or(usize::MAX, |n| n as usize);
+        Ok(lean_types::Option::from_option(super::try_theorem_core(
+            m, &lhs, &xs, &bis, &val, &ty, &e, &thm, n,
+        )?))
+    }
+    pub fn diagnose_when_no_index_e(
+        m: &mut SimpM<'_>,
+        e: Expr,
+        s: &DiscrTree<SimpTheorem>,
+        thm: SimpTheorem,
+    ) -> R<()> {
+        super::diagnose_when_no_index(m, &e, s, &thm)
+    }
+    pub fn rewrite_no_index_q_e(
+        m: &mut SimpM<'_>,
+        e: Expr,
+        s: &DiscrTree<SimpTheorem>,
+        erased: &Obj,
+        tag: lean_obj::LString,
+        rfl_only: bool,
+    ) -> R<lean_types::Option<SimpResult>> {
+        Ok(lean_types::Option::from_option(super::rewrite_no_index_q(
+            m,
+            &e,
+            s,
+            erased,
+            tag.as_str(),
+            rfl_only,
+        )?))
+    }
+    pub fn rewrite_using_index_q_e(
+        m: &mut SimpM<'_>,
+        e: Expr,
+        s: &DiscrTree<SimpTheorem>,
+        erased: &Obj,
+        tag: lean_obj::LString,
+        rfl_only: bool,
+    ) -> R<lean_types::Option<SimpResult>> {
+        Ok(lean_types::Option::from_option(
+            super::rewrite_using_index_q(m, &e, s, erased, tag.as_str(), rfl_only)?,
+        ))
+    }
+    pub fn discharge_using_assumption_q_e(
+        m: &mut SimpM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(
+            super::discharge_using_assumption_q(m, &e)?,
+        ))
+    }
     use super::*;
 
     pub fn discharge_q_prime(m: &mut SimpM<'_>, thm_id: Origin, x: Expr, ty: Expr) -> R<bool> {
