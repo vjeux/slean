@@ -759,3 +759,5 @@ Lean.Parser.instCoeForallParserForallParserAliasValue._lam_0 = safe::constants::
 # pending (runtime, constants batch 5): Lean.Doc.Parser.LinkTarget.url._lam_0 = safe::doc_constants::lam_entries::link_target_url_lam_0
 # pending (runtime, constants batch 5): Lean.Doc.Parser.LinkTarget.ref = safe::doc_constants::link_target_ref
 # pending (runtime, constants batch 5): Lean.Doc.Parser.LinkTarget.ref._lam_0 = safe::doc_constants::lam_entries::link_target_ref_lam_0
+# pending (runtime, constants batch 5): Lean.Doc.Parser.linkTarget = safe::doc_constants::link_target
+# pending (runtime, constants batch 5): Lean.Doc.Parser.linkTarget._lam_0 = safe::doc_constants::lam_entries::link_target_lam_0

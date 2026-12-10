@@ -72,6 +72,7 @@ lean_obj::import! {
     pap fn arg_lam() -> Closure = "l_Lean_Doc_Parser_arg___lam__0" / 2;
     pap fn link_target_url_lam() -> Closure = "l_Lean_Doc_Parser_LinkTarget_url___lam__0" / 2;
     pap fn link_target_ref_lam() -> Closure = "l_Lean_Doc_Parser_LinkTarget_ref___lam__0" / 2;
+    pap fn link_target_lam() -> Closure = "l_Lean_Doc_Parser_linkTarget___lam__0" / 2;
 }
 
 /// `{}`: the default info every `onFirstUse` parser shares.
@@ -393,4 +394,20 @@ pub mod lam_entries {
     pub fn link_target_ref_lam_0(c: Obj, s: Obj) -> Obj {
         run(LINK_TARGET_REF.get(), c, s)
     }
+    /// `linkTarget._lam_0`.
+    pub fn link_target_lam_0(c: Obj, s: Obj) -> Obj {
+        run(LINK_TARGET.get(), c, s)
+    }
+}
+
+static LINK_TARGET: LeanLazy<Parser> = LeanLazy::new(|| {
+    with_antiquot(
+        &mk_antiquot(&s("linkTarget"), &n("linkTarget"), true, true),
+        &orelse(syn::URL.get(), syn::R_REF.get()),
+    )
+});
+/// `linkTarget`: `withAntiquot (mkAntiquot "linkTarget" decl_name% (isPseudoKind := true)) <|
+/// LinkTarget.url <|> LinkTarget.ref`.
+pub fn link_target() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), link_target_lam())
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 60cb233091de3ff0
+//! ports.txt fingerprint: 62c651bb8ede9627
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3106,6 +3106,10 @@ lean_obj::export! {
     global l_Lean_Doc_Parser_LinkTarget_ref = crate::safe::doc_constants::link_target_ref;
     port "Lean.Doc.Parser.LinkTarget.ref._lam_0" = crate::safe::doc_constants::lam_entries::link_target_ref_lam_0 {
         fn l_Lean_Doc_Parser_LinkTarget_ref___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_linkTarget = crate::safe::doc_constants::link_target;
+    port "Lean.Doc.Parser.linkTarget._lam_0" = crate::safe::doc_constants::lam_entries::link_target_lam_0 {
+        fn l_Lean_Doc_Parser_linkTarget___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
