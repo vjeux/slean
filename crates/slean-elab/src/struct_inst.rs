@@ -514,3 +514,107 @@ pub fn mk_proj_stx(s: Syntax, field_name: Name) -> Syntax {
     .raw()
     .clone()
 }
+
+/// `getStructName expectedType? sourceView`: the structure of the expected type (postponing while
+/// it is unknown), else that of the first explicit source.
+pub fn get_struct_name(
+    m: &mut lean_types::monad::TermM<'_>,
+    expected_type_q: LOption<Expr>,
+    source_view: &lean_types::lean::elab::struct_inst::SourcesView,
+) -> Result<lean_types::Prod<Name, LOption<Expr>>> {
+    use lean_types::lean::core_m::StateApi as _;
+    crate::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
+    let use_source = |m: &mut lean_types::monad::TermM<'_>| {
+        lean_calls::lean::elab::struct_inst::use_source(
+            m,
+            expected_type_q.clone(),
+            source_view,
+            Obj::boxed(0),
+        )
+    };
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        return use_source(m);
+    };
+    let expected_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), expected_type)?;
+    let head = lean_calls::lean::expr::get_app_fn(&expected_type);
+    let ExprView::Const {
+        decl_name: const_name,
+        ..
+    } = head.view()
+    else {
+        return use_source(m);
+    };
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    if !lean_calls::lean::structure::is_structure(env, const_name.clone()) {
+        let msg = MessageData::compose(
+            text("invalid {...} notation, structure type expected"),
+            lean_calls::lean::message::indent_expr(expected_type),
+        );
+        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
+    }
+    Ok(lean_types::Prod::new(
+        const_name.clone(),
+        LOption::some(expected_type),
+    ))
+}
+
+/// `elabStructInstDefault`: `struct_inst_default%`, the structure built from default values and
+/// `Inhabited` instances.
+pub fn elab_struct_inst_default(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::ProdApi;
+    use lean_types::lean::elab::struct_inst::{
+        SourcesView, SourcesViewApi, StructInstView, StructInstViewApi,
+    };
+    let sources_view = SourcesView::mk(lean_obj::LArray::new(), LOption::none(), true);
+    let r = get_struct_name(m, expected_type_q, &sources_view)?;
+    let (struct_name, struct_type_q) = (r.fst().clone(), r.snd().clone());
+    let sn = struct_name.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_STRUCT_INST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, res: &Result<Expr>| {
+            let head = MessageData::compose(
+                MessageData::compose(
+                    text("default value elaboration for `"),
+                    lean_calls::lean::message::of_const_name(sn, false),
+                ),
+                text("`"),
+            );
+            Ok(match res {
+                Ok(e) => MessageData::compose(
+                    MessageData::compose(head, text(":")),
+                    lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(
+                        e.clone(),
+                    )),
+                ),
+                Err(ex) => MessageData::compose(
+                    MessageData::compose(head, text(" failed: ")),
+                    lean_calls::lean::exception::to_message_data(ex.clone()),
+                ),
+            })
+        },
+        move |m| {
+            let s = StructInstView::mk(stx, lean_obj::LArray::new(), sources_view);
+            crate::synthetic_m_vars::with_synthesize(
+                m,
+                |m| {
+                    lean_calls::lean::elab::struct_inst::elab_struct_inst_view(
+                        m,
+                        s,
+                        struct_name,
+                        struct_type_q,
+                    )
+                },
+                0,
+            )
+        },
+        true,
+        "",
+    )
+}

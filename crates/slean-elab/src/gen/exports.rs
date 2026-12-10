@@ -3344,8 +3344,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_StructInst_FieldLHS_parentFieldName_elim(O, O, O, O) -> O; // Lean.Elab.Term.StructInst.FieldLHS.parentFieldName.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Term_StructInst_FieldLHS_parentFieldName_elim___redArg(O, O) -> O; // Lean.Elab.Term.StructInst.FieldLHS.parentFieldName.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Term_StructInst_elabStructInst(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.StructInst.elabStructInst def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_StructInst_elabStructInstDefault(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.StructInst.elabStructInstDefault def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_StructInst_elabStructInstDefault___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.StructInst.elabStructInstDefault (boxed)
         l_Lean_Elab_Term_StructInst_elabStructInst___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.StructInst.elabStructInst (boxed)
         l_Lean_Elab_Term_StructInst_expandStructInstExpectedType(O, O, O) -> O; // Lean.Elab.Term.StructInst.expandStructInstExpectedType def (TObject, @& Object, Object) : Object
         l_Lean_Elab_Term_StructInst_expandStructInstExpectedType___boxed(O, O, O) -> O; // Lean.Elab.Term.StructInst.expandStructInstExpectedType (boxed)
@@ -3422,6 +3420,14 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkProjStx" = crate::struct_inst::mk_proj_stx {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkProjStx(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Syntax;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName" = crate::struct_inst::get_struct_name {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName(x0: lean_types::Option<lean_types::lean::expr::Expr>, x1: &lean_types::lean::elab::struct_inst::SourcesView, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::Option<lean_types::lean::expr::Expr>> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getStructName___boxed;
+    }
+    port "Lean.Elab.Term.StructInst.elabStructInstDefault" = crate::struct_inst::elab_struct_inst_default {
+        fn l_Lean_Elab_Term_StructInst_elabStructInstDefault(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_StructInst_elabStructInstDefault___boxed;
     }
 }
 

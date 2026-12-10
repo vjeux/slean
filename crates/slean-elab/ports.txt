@@ -623,3 +623,5 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.loop = struct_inst::r#
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.main = struct_inst::main
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getParentStructType = struct_inst::get_parent_struct_type
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkProjStx = struct_inst::mk_proj_stx
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName = struct_inst::get_struct_name
+Lean.Elab.Term.StructInst.elabStructInstDefault = struct_inst::elab_struct_inst_default
