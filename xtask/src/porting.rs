@@ -630,6 +630,8 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.Mixfix", "runtime"),
     ("Lean.Elab.Notation", "runtime"),
     ("Lean.Elab.ConfigEval", "runtime"),
+    // The coordinator's 11:07 split (Dec 10): PreDefinition is kernel perf's.
+    ("Lean.Elab.PreDefinition", "kernel perf"),
     // Dec 9, twenty agents (spec 006 DEC-4): the rest of Lake.Config, Toml and Util is
     // lake-config's; the server and widgets are server's.
     ("Lake.Config", "lake-config"),
