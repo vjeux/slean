@@ -785,6 +785,35 @@ fn mk_simp_theorem_core(
     ))
 }
 
+/// `Lean.Meta.addSimpTheorem ext declName post inv attrKind prio`: the declaration's simp
+/// theorems (lhs checked), built exporting unless the attribute is local or the name private,
+/// each added to `ext` at `attrKind`.
+pub fn meta_add_simp_theorem(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    decl_name: &Name,
+    post: bool,
+    inv: bool,
+    attr_kind: u8,
+    prio: Nat,
+) -> R<()> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntryApi as _;
+    // `attrKind != .local`: `AttributeKind.local` is constructor 1.
+    let exporting = attr_kind != 1 && !lc::private_name::is_private_name(decl_name);
+    let thms = slean_meta::imports::with_exporting(m, exporting, |m| {
+        mk_simp_theorem_from_const(m, decl_name, post, inv, prio, true)
+    })?;
+    for thm in thms {
+        crate::attr::ext_add(
+            m,
+            ext,
+            lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry::thm(thm),
+            attr_kind,
+        );
+    }
+    Ok(())
+}
+
 /// `mkSimpTheoremFromConst declName post inv prio checkLhs`.
 pub fn mk_simp_theorem_from_const(
     m: &mut MetaM<'_>,
@@ -1413,6 +1442,19 @@ pub fn simp_extension_state(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `Lean.Meta.addSimpTheorem ext declName post inv attrKind prio`.
+    pub fn meta_add_simp_theorem(
+        m: &mut MetaM<'_>,
+        ext: lean_obj::Obj,
+        decl_name: Name,
+        post: bool,
+        inv: bool,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
+        prio: Nat,
+    ) -> R<()> {
+        super::meta_add_simp_theorem(m, &ext, &decl_name, post, inv, attr_kind as u8, prio)
+    }
 
     /// `Simp.unfoldEvenWithEqns declName`: a smart-unfolding or non-recursive definition.
     pub fn unfold_even_with_eqns(
