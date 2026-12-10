@@ -108,3 +108,11 @@ _private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommR
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkDiseqs = arith::comm_ring::inv::check_diseqs
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkRingInvs = arith::comm_ring::inv::check_ring_invs
 Lean.Meta.Grind.Arith.CommRing.checkInvariants = arith::comm_ring::inv::check_invariants
+Lean.Meta.Grind.EMatchTheorem.getProofWithFreshMVarLevels = emt_misc::entry_ematch_theorem_get_proof_with_fresh_mvar_levels
+Lean.Meta.Grind.ppPattern = emt_misc::entry_pp_pattern
+Lean.Meta.Grind.SymbolPriorities.contains = emt_misc::entry_symbol_priorities_contains
+Lean.Meta.Grind.SymbolPriorities.erase = emt_misc::entry_symbol_priorities_erase
+Lean.Meta.Grind.EMatchTheorems.getKindsFor = emt_misc::entry_ematch_theorems_get_kinds_for
+Lean.Meta.Grind.EMatchTheorems.containsWithSamePatterns = emt_misc::ematch_theorems_contains_with_same_patterns
+Lean.Meta.Grind.ExtensionStateArray.containsWithSamePatterns = emt_misc::extension_state_array_contains_with_same_patterns
+Lean.Meta.Grind.isMatchCongrEqDeclName = emt_misc::entry_is_match_congr_eq_decl_name
