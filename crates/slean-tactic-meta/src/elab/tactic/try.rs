@@ -616,9 +616,9 @@ pub mod exports {
         LArray::from_vec(super::filter_sorry(&vec(s)))
     }
 
-    pub fn remove_duplicates(s: LArray<TSyntax>) -> LArray<TSyntax> {
+    pub fn remove_duplicates(s: &LArray<TSyntax>) -> LArray<TSyntax> {
         crate::init_ports();
-        LArray::from_vec(super::remove_duplicates(&vec(&s)))
+        LArray::from_vec(super::remove_duplicates(&vec(s)))
     }
 
     pub fn get_suggestions_core(tac: TSyntax) -> LArray<TSyntax> {
@@ -634,12 +634,12 @@ pub mod exports {
 
     pub fn erase_tacs(
         tacss: LArray<LArray<TSyntax>>,
-        tacs: LArray<TSyntax>,
+        tacs: &LArray<TSyntax>,
     ) -> LArray<LArray<TSyntax>> {
         crate::init_ports();
         let v: Vec<Vec<TSyntax>> = tacss.iter().map(vec).collect();
         LArray::from_vec(
-            super::erase_tacs(&v, &vec(&tacs))
+            super::erase_tacs(&v, &vec(tacs))
                 .into_iter()
                 .map(LArray::from_vec)
                 .collect(),
@@ -652,9 +652,9 @@ pub mod exports {
         LArray::from_vec(super::get_kinds_solved_all(&v))
     }
 
-    pub fn config_has_suggestions_or_locals(config: TSyntax) -> bool {
+    pub fn config_has_suggestions_or_locals(config: &TSyntax) -> bool {
         crate::init_ports();
-        super::config_has_suggestions_or_locals(&config)
+        super::config_has_suggestions_or_locals(config)
     }
 
     pub fn get_eval_fns(c: &mut CoreM<'_>, kind: &Name) -> CoreResult<List<AttributeEntry<Obj>>> {

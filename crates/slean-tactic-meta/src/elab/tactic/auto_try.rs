@@ -234,14 +234,14 @@ pub fn single_goal_at_insert_pos(tree: &InfoTree, file_map: &FileMap, c: &Candid
 pub mod exports {
     use super::*;
 
-    pub fn is_sorry_tactic(stx: &Syntax) -> bool {
+    pub fn is_sorry_tactic(stx: Syntax) -> bool {
         crate::init_ports();
-        super::is_sorry_tactic(stx)
+        super::is_sorry_tactic(&stx)
     }
 
-    pub fn compute_append_sep(tactic_seq: &Syntax, file_map: &FileMap) -> LString {
+    pub fn compute_append_sep(tactic_seq: &Syntax, file_map: FileMap) -> LString {
         crate::init_ports();
-        super::compute_append_sep(tactic_seq, file_map)
+        super::compute_append_sep(tactic_seq, &file_map)
     }
 
     pub fn mk_empty_range_stx(p: PosRaw) -> Syntax {
@@ -254,23 +254,23 @@ pub mod exports {
         super::mk_range_stx(&range)
     }
 
-    pub fn collect_goals_and_ctx_from_message(msg: MessageData) -> LArray<GoalCtx> {
+    pub fn collect_goals_and_ctx_from_message(msg: &MessageData) -> LArray<GoalCtx> {
         crate::init_ports();
-        LArray::from_vec(super::collect_goals_and_ctx_from_message(&msg))
+        LArray::from_vec(super::collect_goals_and_ctx_from_message(msg))
     }
 
     pub fn find_tactic_seq_body(
-        cmd: &Syntax,
-        range: &Range,
+        cmd: Syntax,
+        range: Range,
     ) -> lean_types::Option<Prod<Syntax, PosRaw>> {
         crate::init_ports();
         lean_types::Option::from_option(
-            super::find_tactic_seq_body(cmd, range).map(|(a, b)| Prod::new(a, b)),
+            super::find_tactic_seq_body(&cmd, &range).map(|(a, b)| Prod::new(a, b)),
         )
     }
 
-    pub fn single_goal_at_insert_pos(tree: InfoTree, file_map: FileMap, c: &Candidate) -> bool {
+    pub fn single_goal_at_insert_pos(tree: InfoTree, file_map: FileMap, c: Candidate) -> bool {
         crate::init_ports();
-        super::single_goal_at_insert_pos(&tree, &file_map, c)
+        super::single_goal_at_insert_pos(&tree, &file_map, &c)
     }
 }

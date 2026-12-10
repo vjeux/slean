@@ -405,6 +405,15 @@ pub mod exports {
         super::main(m, &mvar_id, &config)
     }
 
+    pub fn collect_unsafe_1(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        config: Config,
+    ) -> MetaResult<CollectResult> {
+        crate::init_ports();
+        super::collect(m, &mvar_id, &config)
+    }
+
     pub fn collect(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
