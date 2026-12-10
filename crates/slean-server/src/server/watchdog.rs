@@ -2287,3 +2287,212 @@ pub fn handle_response_error(
         ctx,
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// Main loop.
+
+use lean_types::lean::server::watchdog::{ServerEvent, ServerEventView, WorkerEventView};
+
+/// `throwServerError msg`: `IO.userError msg`.
+fn server_error<T>(msg: String) -> Result<T, IoError> {
+    Err(IoError::user_error(LString::new(&msg)))
+}
+
+/// `Lean.Server.Watchdog.shutdown` (ServerM): every worker terminated, then killed.
+pub fn shutdown(ctx: &ServerContext) -> Result<Obj, IoError> {
+    let file_workers = file_workers_ref(ctx).get();
+    let entries = file_workers.foldl(Vec::new(), |mut v, k, fw| {
+        v.push((k.clone(), fw.clone()));
+        v
+    });
+    for (uri, _) in &entries {
+        let _ = terminate_file_worker(uri.clone(), ctx);
+    }
+    for (_, fw) in entries {
+        let _ = file_worker_kill_proc_and_wait(fw);
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.runClientTask` (ServerM): a task reading the client's next message.
+pub fn run_client_task(ctx: &ServerContext) -> Result<ServerTask<ServerEvent>, IoError> {
+    let st = lean_obj::Shared::new(ctx.clone());
+    let read_msg = Closure::from_fn(1, move |_| {
+        lean_obj::closure::est_out(
+            lean_calls::lean::server::watchdog::read_message(st.get())
+                .map(|msg| ServerEvent::client_msg(msg).into_obj())
+                .map_err(Value::into_obj),
+        )
+    });
+    let task = crate::server::server_task::io_as_task(read_msg.into_obj());
+    let f = Closure::from_fn(1, |a| {
+        let r = crate::support::arg1(a);
+        match Except::<IoError, ServerEvent>::cast_ref(&r).view() {
+            ExceptView::Ok { a0 } => a0.clone().into_obj(),
+            ExceptView::Error { a0 } => ServerEvent::client_error(a0.clone()).into_obj(),
+            _ => unreachable!(),
+        }
+    });
+    Ok(ServerTask::from_obj(
+        crate::server::server_task::map_cheap(f.into_obj(), task).into_obj(),
+    ))
+}
+
+/// `Lean.Server.Watchdog.mainLoop clientTask` (ServerM): handles the client's messages and the
+/// workers' events until `shutdown`.
+pub fn main_loop(
+    client_task: ServerTask<ServerEvent>,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let mut client_task = client_task;
+    loop {
+        let workers = file_workers_ref(ctx).get();
+        let mut worker_tasks: Vec<ServerTask<Obj>> = Vec::new();
+        for fw in workers.foldl(Vec::new(), |mut v, _, fw| {
+            v.push(fw.clone());
+            v
+        }) {
+            let Some(comm_task) = fw.comm_task_q().get().cloned() else {
+                continue;
+            };
+            if get_worker_state(fw.clone(), ctx)? == WorkerState::Crashed {
+                continue;
+            }
+            let fw = lean_obj::Shared::new(fw);
+            let to_event = Closure::from_fn(1, move |a| {
+                ServerEvent::worker_event(
+                    fw.get().clone(),
+                    WorkerEvent::from_obj(crate::support::arg1(a)),
+                )
+                .into_obj()
+            });
+            worker_tasks.push(crate::server::server_task::map_cheap(
+                to_event.into_obj(),
+                ServerTask::from_obj(comm_task.into_obj()),
+            ));
+        }
+        worker_tasks.push(ServerTask::from_obj(client_task.clone().into_obj()));
+        let ev = ServerEvent::from_obj(crate::server::server_task::wait_any(
+            lean_types::List::from_vec(worker_tasks),
+        ));
+        match ev.view() {
+            ServerEventView::ClientMsg { msg } => match msg.view() {
+                lean_types::lean::data::json_rpc::MessageView::Request {
+                    id,
+                    method,
+                    params_q,
+                } => {
+                    if method.as_str() == "shutdown" {
+                        shutdown(ctx)?;
+                        write_message(Message::response(id.clone(), Json::null()), ctx)?;
+                        return Ok(Obj::boxed(0));
+                    }
+                    let Some(params) = params_q.get() else {
+                        return server_error("Got invalid JSON-RPC message".into());
+                    };
+                    let j = to_json_at(
+                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                            .get()
+                            .clone()
+                            .into_obj(),
+                        params.clone().into_obj(),
+                    );
+                    lean_calls::lean::server::watchdog::handle_request(
+                        id.clone(),
+                        method.clone(),
+                        j,
+                        ctx,
+                    )?;
+                    client_task = run_client_task(ctx)?;
+                }
+                lean_types::lean::data::json_rpc::MessageView::Response { id, result } => {
+                    handle_response(id.clone(), result.clone(), ctx)?;
+                    client_task = run_client_task(ctx)?;
+                }
+                lean_types::lean::data::json_rpc::MessageView::ResponseError {
+                    id,
+                    code,
+                    message,
+                    data_q,
+                } => {
+                    handle_response_error(id.clone(), code, message.clone(), data_q.clone(), ctx)?;
+                    client_task = run_client_task(ctx)?;
+                }
+                lean_types::lean::data::json_rpc::MessageView::Notification {
+                    method,
+                    params_q,
+                } => {
+                    let Some(params) = params_q.get() else {
+                        return server_error("Got invalid JSON-RPC message".into());
+                    };
+                    let j = to_json_at(
+                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                            .get()
+                            .clone()
+                            .into_obj(),
+                        params.clone().into_obj(),
+                    );
+                    handle_notification(method.clone(), j, ctx)?;
+                    client_task = run_client_task(ctx)?;
+                }
+                _ => unreachable!(),
+            },
+            ServerEventView::ClientError { e } => return Err(e.clone()),
+            ServerEventView::WorkerEvent { fw, ev } => {
+                let doc = fw.doc().clone();
+                let uri = doc.uri().clone();
+                match ev.view() {
+                    WorkerEventView::IoError { e } => {
+                        let s = lean_calls::init::system::io_error::to_string(e.clone());
+                        return server_error(format!(
+                            "IO error while processing events for {}: {}",
+                            uri.as_str(),
+                            s.as_str()
+                        ));
+                    }
+                    WorkerEventView::Crashed { exit_code } => {
+                        let (error_code, cause) = if exit_code == 1 {
+                            (ErrorCode::WorkerExited, "see stderr for exception")
+                        } else {
+                            (
+                                ErrorCode::WorkerCrashed,
+                                "likely due to a stack overflow or a bug",
+                            )
+                        };
+                        error_pending_requests(
+                            uri.clone(),
+                            error_code,
+                            LString::new(&format!(
+                                "Server process for {} crashed, {}.",
+                                uri.as_str(),
+                                cause
+                            )),
+                            ctx,
+                        )?;
+                        let n = crate::server::utils::mk_file_progress_at_pos_notification(
+                            doc,
+                            &lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
+                            LeanFileProgressKind::FatalError,
+                        );
+                        let j = to_json_at(
+                            lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS.get().clone().into_obj(),
+                            n.param().clone().into_obj(),
+                        );
+                        write_message(notification_message(n.method().clone(), j), ctx)?;
+                        set_worker_state(fw.clone(), WorkerState::Crashed, ctx)?;
+                    }
+                    WorkerEventView::Terminated => {
+                        return server_error(
+                            "Internal server error: Got termination event for worker that should have been removed".into(),
+                        );
+                    }
+                    WorkerEventView::ImportsChanged => {
+                        start_file_worker(doc, ctx)?;
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+}

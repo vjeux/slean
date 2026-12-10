@@ -360,3 +360,6 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Server.Watchdog.handleNotification = server::watchdog::handle_notification
 # pending (batch off until the landing gate): Lean.Server.Watchdog.handleResponse = server::watchdog::handle_response
 # pending (batch off until the landing gate): Lean.Server.Watchdog.handleResponseError = server::watchdog::handle_response_error
+# pending (batch off until the landing gate): Lean.Server.Watchdog.shutdown = server::watchdog::shutdown
+# pending (batch off until the landing gate): Lean.Server.Watchdog.runClientTask = server::watchdog::run_client_task
+# pending (batch off until the landing gate): Lean.Server.Watchdog.mainLoop = server::watchdog::main_loop
