@@ -809,3 +809,5 @@ Lean.Elab.WF.mkUnfoldEq = elab::pre_definition::wf::unfold::mk_unfold_eq
 # pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.withRecApps = elab::pre_definition::wf::guess_lex::with_rec_apps
 # pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.collectRecCalls = elab::pre_definition::wf::guess_lex::collect_rec_calls
 # pending (batch off until the landing gate): Lean.Elab.WF.guessLex = elab::pre_definition::wf::guess_lex::guess_lex
+Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
+Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state

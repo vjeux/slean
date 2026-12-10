@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 41380f9146ee5748
+//! ports.txt fingerprint: 111c23a9e00b3796
 
 lean_obj::export! {
     module leanexport_basic = "LeanExport.Basic";
@@ -16,7 +16,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_LeanExport_Basic_0__LeanExport_exportMetadata];
+    globals [];
     scalar_globals [];
     port "_private.LeanExport.Basic.0.Lean.BinderInfo.toJson" = crate::basic::binder_info_to_json {
         fn l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson(x0: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::data::json::basic::Json;
@@ -90,6 +90,7 @@ lean_obj::export! {
     port "_private.LeanExport.Basic.0.Lean.KVMap.toJson" = crate::basic::kv_map_to_json {
         fn l___private_LeanExport_Basic_0__Lean_KVMap_toJson(x0: lean_types::lean::data::kv_map::KVMap) -> lean_types::lean::data::json::basic::Json;
     }
+    global l___private_LeanExport_Basic_0__LeanExport_exportMetadata = crate::basic::export_metadata;
     port "LeanExport.dumpMetadata" = crate::basic::dump_metadata {
         fn l_LeanExport_dumpMetadata(x0: &lean_types::lean_export::basic::Context, x1: lean_types::lean_export::basic::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
         boxed l_LeanExport_dumpMetadata___boxed;
@@ -314,11 +315,6 @@ lean_obj::export! {
         fn l_LeanExport_parseStream(x0: lean_types::init::system::io::Stream, x1: void) -> eio lean_types::lean_export::parse::ExportedEnv;
         boxed l_LeanExport_parseStream___boxed;
     }
-}
-
-lean_obj::export! {
-    pending leanexport_basic_pending;
-    global l___private_LeanExport_Basic_0__LeanExport_exportMetadata = crate::basic::export_metadata;
 }
 
 lean_obj::export! {
