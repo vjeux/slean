@@ -29,3 +29,5 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.isIrrelevant = el
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.pushDecl = elab::pre_definition::eqns::entry_save_eqn_push_decl
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.collectDeps = elab::pre_definition::eqns::entry_save_eqn_collect_deps
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes = elab::pre_definition::eqns::entry_mk_eqn_types
+# Batch Q (kernel-perf): WF.FloatRecApp.
+Lean.Elab.WF.floatRecApp = elab::pre_definition::wf::float_rec_app::entry_float_rec_app
