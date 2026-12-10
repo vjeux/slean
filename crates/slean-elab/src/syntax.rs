@@ -1074,3 +1074,432 @@ pub mod pd_entries {
         super::add_alias_info(m, &r, &info)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The `syntax` command (Syntax.lean: elabSyntax, elabSyntaxAux)
+
+mod es_imports {
+    lean_obj::import! {
+        /// `liftMacroM x` at `CommandElabM`, as compiled `elabSyntax` specializes it.
+        pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Command_elabSyntax_spec__2___redArg"(x, m..2);
+        /// `recordExtraModUseFromDecl declName isMeta` at `CommandElabM`.
+        pub fn record_extra_mod_use_from_decl(m: &mut lean_types::monad::CommandM<'_>, decl: lean_types::init::prelude::Name, is_meta: bool) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_Command_elabSyntax_spec__7"(decl, is_meta, m..2);
+        /// `addTrace cls msg` at `CommandElabM`.
+        pub fn add_trace(m: &mut lean_types::monad::CommandM<'_>, cls: lean_types::init::prelude::Name, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_addTrace___at___00Lean_Elab_Command_elabSyntax_spec__3"(cls, msg, m..2);
+        /// `checkTraceOption.go inherited opts opt` (private).
+        pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: lean_types::init::prelude::Name) -> bool =
+            "l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go";
+        /// `runTermElabM x` (CommandElabM).
+        pub fn run_term_elab_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_Command_runTermElabM___redArg"(x, m..2);
+        /// `withMacroExpansion before after x` (CommandElabM).
+        pub fn with_macro_expansion(m: &mut lean_types::monad::CommandM<'_>, before: lean_types::init::prelude::Syntax, after: lean_types::init::prelude::Syntax, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_Command_withMacroExpansion___redArg"(before, after, x, m..2);
+        /// `elabCommand stx`, as a CommandElabM closure.
+        pub pap fn elab_command_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabCommand___boxed" / 4;
+        /// `fun _ => Term.toParserDescr syntaxParser catId` (`elabSyntax._lam_1`), as a closure.
+        pub pap fn to_parser_descr_lam(stx: lean_types::init::prelude::Syntax, cat: lean_types::init::prelude::Name) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabSyntax___lam__1___boxed" / 10;
+        /// `Term.addCategoryInfo ref catName`, as a TermElabM closure.
+        pub pap fn add_category_info_pap(r: lean_types::init::prelude::Syntax, cat: lean_types::init::prelude::Name) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_addCategoryInfo___boxed" / 9;
+        /// `evalPrec stx`, as a MacroM closure.
+        pub pap fn eval_prec_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_evalPrec___boxed" / 3;
+        /// `evalOptPrio prio?`, as a MacroM closure.
+        pub pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio" / 3;
+        /// `mkNameFromParserSyntax catName stx` (private), as a MacroM closure.
+        pub pap fn mk_name_from_parser_syntax_pap(cat: lean_types::init::prelude::Name, stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
+            "l___private_Lean_Elab_Syntax_0__Lean_Elab_Command_mkNameFromParserSyntax___boxed" / 4;
+    }
+    lean_obj::import! {
+        /// `Name.appendIndexAfter n idx` (`@[export lean_name_append_index_after]`).
+        pub fn name_append_index_after(n: lean_types::init::prelude::Name, idx: lean_obj::Nat) -> lean_types::init::prelude::Name = "lean_name_append_index_after";
+        /// `Name.appendAfter n suffix` (`@[export lean_name_append_after]`).
+        pub fn name_append_after(n: lean_types::init::prelude::Name, suffix: lean_obj::LString) -> lean_types::init::prelude::Name = "lean_name_append_after";
+    }
+    lean_obj::global! {
+        /// `Lean.inheritedTraceOptions : IO.Ref (Std.HashSet Name)`.
+        pub static INHERITED_TRACE_OPTIONS: lean_obj::Obj = "l_Lean_inheritedTraceOptions";
+    }
+}
+
+/// The namespaces open at `elabSyntax`'s quotations.
+#[allow(dead_code)]
+const CMD_OPENS: &[&[&str]] = &[
+    &["Lean", "Elab", "Command"],
+    &["Lean", "Parser", "Command"],
+    &["Lean", "Parser", "Term"],
+    &["Lean", "Syntax"],
+];
+
+fn cmd_k(k: &str) -> Name {
+    name(&["Lean", "Parser", "Command", k])
+}
+
+/// The environment, at `CommandElabM`.
+fn cmd_env(m: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+    use lean_types::lean::elab::command::StateApi as _;
+    m.with_state(|s| s.env().clone())
+}
+
+/// `hasConst n` at `CommandElabM`, and under `withoutExporting`.
+fn has_const_cmd(m: &CommandM<'_>, n: &Name, without_exporting: bool) -> bool {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let mut env = cmd_env(m);
+    if without_exporting
+        && lean_calls::lean::environment::header(&env).is_module()
+        && env.is_exporting()
+    {
+        env = lean_calls::lean::environment::set_exporting(env, false);
+    }
+    lean_calls::lean::environment::contains(env, n.clone(), true)
+}
+
+fn curr_namespace(m: &mut CommandM<'_>) -> Result<Name, Exception> {
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    Ok(crate::command::get_scope(m)?.curr_namespace().clone())
+}
+
+/// `trace cls fun _ => msg` at `CommandElabM`.
+fn cmd_trace(
+    m: &mut CommandM<'_>,
+    cls: &Name,
+    msg: impl FnOnce() -> lean_types::lean::message::MessageData,
+) -> Result<(), Exception> {
+    use lean_types::lean::data::options::OptionsApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    let opts = crate::command::get_scope(m)?.opts().clone();
+    if !opts.has_trace() {
+        return Ok(());
+    }
+    let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(
+        es_imports::INHERITED_TRACE_OPTIONS.get().clone(),
+    )
+    .expect("IO.Ref");
+    let inherited = r.get();
+    let opt = lean_calls::init::prelude::name_append_core(&name(&["trace"]), cls.clone());
+    if es_imports::check_trace_option_go(&inherited, &opts, opt) {
+        es_imports::add_trace(m, cls.clone(), msg())?;
+    }
+    Ok(())
+}
+
+/// The parts of a `syntax` command its pattern binds.
+struct SyntaxCmd {
+    doc: Option<Syntax>,
+    attrs: Option<Vec<Syntax>>,
+    attr_kind: Syntax,
+    tk: Syntax,
+    prec: Option<Syntax>,
+    name: Option<Syntax>,
+    prio: Option<Syntax>,
+    ps: Vec<Syntax>,
+    cat: Syntax,
+}
+
+fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
+    if is_none(stx) {
+        return Some(None);
+    }
+    if matches_null(stx, 1) && is_of_kind(&arg(stx, 0), k) {
+        return Some(Some(arg(stx, 0)));
+    }
+    None
+}
+
+fn match_syntax_cmd(stx: &Syntax) -> Option<SyntaxCmd> {
+    if !is_of_kind(stx, &cmd_k("syntax")) {
+        return None;
+    }
+    let doc = opt_node(&arg(stx, 0), &cmd_k("docComment"))?;
+    let attrs = opt_node(&arg(stx, 1), &term_k("attributes"))?.map(|a| args(&arg(&a, 1)));
+    let attr_kind = arg(stx, 2);
+    if !is_of_kind(&attr_kind, &term_k("attrKind")) {
+        return None;
+    }
+    let prec =
+        opt_node(&arg(stx, 4), &name(&["Lean", "Parser", "precedence"]))?.map(|p| arg(&p, 1));
+    let nm = opt_node(&arg(stx, 5), &cmd_k("namedName"))?.map(|n| arg(&n, 3));
+    let prio = opt_node(&arg(stx, 6), &cmd_k("namedPrio"))?.map(|n| arg(&n, 3));
+    let cat = arg(stx, 9);
+    if !is_of_kind(&cat, &name(&["ident"])) {
+        return None;
+    }
+    Some(SyntaxCmd {
+        doc,
+        attrs,
+        attr_kind,
+        tk: arg(stx, 3),
+        prec,
+        name: nm,
+        prio,
+        ps: args(&arg(stx, 7)),
+        cat,
+    })
+}
+
+/// `quote n` for a node kind (a name).
+fn quote_kind(n: &Name) -> Syntax {
+    crate::quot::quote_name(n)
+}
+
+/// `elabSyntax stx`: the parser declaration of a `syntax` command, elaborated; its node kind.
+pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception> {
+    let Some(sc) = match_syntax_cmd(stx) else {
+        return Err(crate::exception::unsupported_syntax_exception());
+    };
+    let local = is_local_attr_kind(&sc.attr_kind);
+    crate::macro_rules::cmd_with_exporting(m, !local, |m| {
+        let cat_id = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&sc.cat));
+        let env = cmd_env(m);
+        match lean_calls::lean::parser::extension::get_parser_category_q(env.clone(), &cat_id).get()
+        {
+            Some(cat) => {
+                use lean_types::lean::parser::basic::ParserCategoryApi as _;
+                let decl = cat.decl_name().clone();
+                if !has_const_cmd(m, &decl, false) && has_const_cmd(m, &decl, true) {
+                    let msg = md_cat(vec![
+                        md("unknown category `"),
+                        lean_calls::lean::message::of_name(cat_id.clone()),
+                        md("`, must be imported publicly"),
+                    ]);
+                    return throw_error_at_cmd(m, &sc.cat, msg);
+                }
+                es_imports::record_extra_mod_use_from_decl(m, decl, true)?;
+            }
+            None => {
+                let msg = md_cat(vec![
+                    md("unknown category `"),
+                    lean_calls::lean::message::of_name(cat_id.clone()),
+                    md("`"),
+                ]);
+                return throw_error_at_cmd(m, &sc.cat, msg);
+            }
+        }
+        crate::macro_arg_util::imports::lift_term_elab_m(
+            m,
+            es_imports::add_category_info_pap(sc.cat.clone(), cat_id.clone()).into_obj(),
+        )?;
+        let syntax_parser =
+            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(sc.ps.clone()));
+        let max_prec = lean_calls::lean::parser::types::MAX_PREC.get().clone();
+        let prec_default = if is_atom_like_syntax(&syntax_parser) {
+            max_prec
+        } else {
+            lean_calls::lean::parser::types::LEAD_PREC.get().clone()
+        };
+        let prec = match &sc.prec {
+            Some(p) => Nat::from_obj(es_imports::lift_macro_m(
+                m,
+                es_imports::eval_prec_pap(p.clone()).into_obj(),
+            )?),
+            None => prec_default,
+        };
+        let nm = match &sc.name {
+            Some(n) => crate::quot::get_id(n),
+            None => {
+                let base = Name::from_obj(es_imports::lift_macro_m(
+                    m,
+                    es_imports::mk_name_from_parser_syntax_pap(
+                        cat_id.clone(),
+                        syntax_parser.clone(),
+                    )
+                    .into_obj(),
+                )?);
+                let mut n = base.clone();
+                let mut i = 1usize;
+                loop {
+                    let ns = curr_namespace(m)?;
+                    let full = lean_calls::init::prelude::name_append(ns.clone(), n.clone());
+                    let taken = has_const_cmd(m, &full, false) || {
+                        let p =
+                            lean_calls::lean::modifiers::mk_private_name(&cmd_env(m), full.clone());
+                        has_const_cmd(m, &p, true)
+                    };
+                    if !taken {
+                        break;
+                    }
+                    n = es_imports::name_append_index_after(base.clone(), Nat::small(i));
+                    i += 1;
+                }
+                n
+            }
+        };
+        let prio_obj = lean_types::Option::from_option(
+            sc.prio
+                .clone()
+                .map(|p| lean_types::init::prelude::TSyntax::from_obj(p.into_obj())),
+        )
+        .into_obj();
+        let prio = Nat::from_obj(es_imports::lift_macro_m(
+            m,
+            es_imports::eval_opt_prio_pap(prio_obj).into_obj(),
+        )?);
+        let id_ref = sc.name.clone().unwrap_or_else(|| sc.tk.clone());
+        let ns = curr_namespace(m)?;
+        let mut kind = lean_calls::init::prelude::name_append(ns.clone(), nm.clone());
+        if local {
+            kind = lean_calls::lean::modifiers::mk_private_name(&cmd_env(m), kind);
+        }
+        let cat_parser_id = lean_calls::init::meta::defs::mk_ident_from(
+            &id_ref,
+            es_imports::name_append_after(cat_id.clone(), LString::new("_parser")),
+            false,
+        )
+        .raw()
+        .clone();
+        let r = es_imports::run_term_elab_m(
+            m,
+            es_imports::to_parser_descr_lam(syntax_parser, cat_id.clone()).into_obj(),
+        )?;
+        let pr: lean_types::Prod<Syntax, lean_types::Option<Nat>> = lean_types::Prod::from_obj(r);
+        let (val, lhs_prec) = (pr.fst().clone(), pr.snd().get().cloned());
+        let decl_name = sc.name.clone().unwrap_or_else(|| {
+            lean_calls::init::meta::defs::mk_ident_from(&id_ref, nm.clone(), true)
+                .raw()
+                .clone()
+        });
+        let q = crate::macro_arg_util::command_quot(m);
+        let attr_instance = q.node(
+            term_k("attrInstance"),
+            vec![
+                sc.attr_kind.clone(),
+                q.node(
+                    name(&["Lean", "Parser", "Attr", "simple"]),
+                    vec![cat_parser_id, q.null(vec![crate::quot::quote_nat(&prio)])],
+                ),
+            ],
+        );
+        let mut attrs = sc.attrs.clone().unwrap_or_default();
+        if !attrs.is_empty() {
+            attrs.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
+        }
+        attrs.push(attr_instance);
+        let vis = lean_calls::lean::elab::command::of_attr_kind(
+            lean_types::init::prelude::TSyntax::from_obj(sc.attr_kind.clone().into_obj()),
+        )
+        .raw()
+        .clone();
+        let q = crate::macro_arg_util::command_quot(m);
+        let decl_id = q.node(cmd_k("declId"), vec![decl_name, q.null(vec![])]);
+        let (ty, body) = match &lhs_prec {
+            Some(lp) => {
+                let ty = q.ident_pre(
+                    "Lean.TrailingParserDescr",
+                    name(&["Lean", "TrailingParserDescr"]),
+                    vec![Preresolved::decl(
+                        name(&["Lean", "TrailingParserDescr"]),
+                        lean_types::List::nil(),
+                    )],
+                );
+                let body = app(
+                    &q,
+                    pd_ident(&q, "trailingNode"),
+                    vec![
+                        quote_kind(&kind),
+                        crate::quot::quote_nat(&prec),
+                        crate::quot::quote_nat(lp),
+                        val.clone(),
+                    ],
+                );
+                (ty, body)
+            }
+            None => {
+                let n = name(&["Lean", "ParserDescr"]);
+                let ty = q.ident_pre(
+                    "Lean.ParserDescr",
+                    n.clone(),
+                    vec![
+                        Preresolved::decl(n.clone(), lean_types::List::nil()),
+                        Preresolved::namespace(n),
+                    ],
+                );
+                let body = app(
+                    &q,
+                    pd_ident(&q, "node"),
+                    vec![
+                        quote_kind(&kind),
+                        crate::quot::quote_nat(&prec),
+                        val.clone(),
+                    ],
+                );
+                (ty, body)
+            }
+        };
+        let modifiers = q.node(
+            cmd_k("declModifiers"),
+            vec![
+                q.null(sc.doc.clone().into_iter().collect()),
+                q.null(vec![q.node(
+                    term_k("attributes"),
+                    vec![q.atom("@["), q.null(attrs), q.atom("]")],
+                )]),
+                q.null(vec![vis]),
+                q.null(vec![]),
+                q.null(vec![q.node(cmd_k("meta"), vec![q.atom("meta")])]),
+                q.null(vec![]),
+                q.null(vec![]),
+            ],
+        );
+        let def = q.node(
+            cmd_k("definition"),
+            vec![
+                q.atom("def"),
+                decl_id,
+                q.node(
+                    cmd_k("optDeclSig"),
+                    vec![
+                        q.null(vec![]),
+                        q.null(vec![q.node(term_k("typeSpec"), vec![q.atom(":"), ty])]),
+                    ],
+                ),
+                q.node(
+                    cmd_k("declValSimple"),
+                    vec![
+                        q.atom(":="),
+                        body,
+                        q.node(
+                            name(&["Lean", "Parser", "Termination", "suffix"]),
+                            vec![q.null(vec![]), q.null(vec![])],
+                        ),
+                        q.null(vec![]),
+                    ],
+                ),
+                q.null(vec![]),
+            ],
+        );
+        let d = q.node(cmd_k("declaration"), vec![modifiers, def]);
+        let d2 = d.clone();
+        cmd_trace(m, &name(&["Elab"]), move || {
+            lean_calls::lean::message::of_syntax(d2)
+        })?;
+        es_imports::with_macro_expansion(
+            m,
+            stx.clone(),
+            d.clone(),
+            es_imports::elab_command_pap(d).into_obj(),
+        )?;
+        Ok(kind)
+    })
+}
+
+/// Port entries of the `syntax` command.
+pub mod es_entries {
+    use super::*;
+
+    /// `elabSyntax`.
+    pub fn elab_syntax(m: &mut CommandM<'_>, stx: Syntax) -> Result<Name, Exception> {
+        super::elab_syntax(m, &stx)
+    }
+}
+
+/// Port entry of `elabSyntaxAux` (private): `discard <| elabSyntax stx`.
+pub mod es_aux_entries {
+    use super::*;
+
+    /// `elabSyntaxAux` (a `CommandElab`).
+    pub fn elab_syntax_aux(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
+        super::elab_syntax(m, &stx).map(|_| ())
+    }
+}
