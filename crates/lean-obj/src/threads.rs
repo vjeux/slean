@@ -218,6 +218,51 @@ mod tests {
         assert_eq!(rc(&probe), -1);
     }
 
+    /// spec 003 FR13: a thread-local closure may hold Lean values of its own and is applied on its
+    /// thread as any closure (the positive control of the death test below).
+    #[test]
+    fn local_closures_apply_on_their_thread() {
+        use crate::closure::Closure;
+        let held = LString::new("held");
+        let c = Closure::from_fn_local(1, move |_args| held.clone().into_obj());
+        for i in 0..1000usize {
+            let r = c.apply1(Obj::boxed(i));
+            assert_eq!(LString::from_obj(r).as_str(), "held");
+        }
+    }
+
+    /// spec 003 FR13: marking a thread-local closure multi-threaded (here through `Shared`, as a
+    /// task would) aborts with the rule's message instead of leaving its own Lean values with
+    /// non-atomic counts. Run in a child process, which must die.
+    #[test]
+    fn local_closures_abort_when_marked_multi_threaded() {
+        use crate::closure::Closure;
+        if std::env::var_os("LEAN_OBJ_DEATH_TEST").is_some() {
+            let held = LString::new("held");
+            let c = Closure::from_fn_local(1, move |_args| held.clone().into_obj());
+            let _shared = Shared::new(c);
+            eprintln!("not aborted");
+            return;
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "threads::tests::local_closures_abort_when_marked_multi_threaded",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("LEAN_OBJ_DEATH_TEST", "1")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success(), "the child survived: {err}");
+        assert!(
+            err.contains("thread-local Rust closure"),
+            "unexpected stderr: {err}"
+        );
+        assert!(!err.contains("not aborted"));
+    }
+
     /// The reference count of a live object (negative once multi-threaded).
     fn rc(o: &Obj) -> i32 {
         // SAFETY: reading the count of a valid object `o` keeps alive.
