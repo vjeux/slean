@@ -1889,3 +1889,58 @@ pub fn expand_dbg_trace(
     })();
     m.finish(r)
 }
+
+/// `expandAssert`: `assert! c; body` is `if c then body else panic! ("assertion violation: " ++
+/// "<c reprinted>")` (without the code when `c` cannot be reprinted).
+pub fn expand_assert(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    use crate::quot::{arg, is_of_kind, name};
+    let m = MacroM::new(ctx, st);
+    let r: MResult<Syntax> = (|| {
+        if !is_of_kind(&stx, &term_kind("assert")) {
+            return m.throw_unsupported();
+        }
+        let cond = arg(&stx, 1);
+        let body = arg(&stx, 3);
+        let q = m.quot();
+        let str_node = |s: &str| q.node(name(&["str"]), vec![q.atom(s)]);
+        let msg = match lean_calls::lean::syntax::reprint(cond.clone()).get() {
+            Some(code) => {
+                use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _};
+                let lit = Syntax::from_obj(
+                    lean_calls::init::meta::defs::mk_str_lit(code.clone(), SourceInfo::none())
+                        .into_obj(),
+                );
+                q.node(
+                    name(&["term_++_"]),
+                    vec![str_node("\"assertion violation: \""), q.atom("++"), lit],
+                )
+            }
+            None => str_node("\"assertion violation\""),
+        };
+        let panic = q.node(
+            term_kind("panic"),
+            vec![q.atom("panic!"), q.paren(QUOT_NAMESPACES, msg)],
+        );
+        Ok(q.node(
+            name(&["termIfThenElse"]),
+            vec![
+                q.atom("if"),
+                cond,
+                q.atom("then"),
+                body,
+                q.atom("else"),
+                panic,
+            ],
+        ))
+    })();
+    m.finish(r)
+}
