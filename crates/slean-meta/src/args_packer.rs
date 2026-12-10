@@ -1,0 +1,972 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/ArgsPacker.lean` (Copyright Lean FRO, Apache 2.0) on
+//! SAFETY.md's safe API: packing the arguments of (mutually) recursive functions into one
+//! `PSigma` of `PSum`s for well-founded recursion, and unpacking, currying and uncurrying them.
+//! `ArgsPacker` is a trivial structure, so its value is `varNamess` itself. `curryParam` and
+//! `withCurriedDecl` (continuation-passing, generic in their result) stay compiled.
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use lean_calls::lean as lc;
+use lean_obj::{LArray, Nat};
+use slean_core::m;
+use slean_core::rt::message::MessageData;
+use slean_core::rt::views::*;
+
+type R<T> = MetaResult<T>;
+
+slean_core::static_name! {
+    N_UNIT = "Unit";
+    N_UNIT_UNIT = "Unit.unit";
+    N_PSIGMA = "PSigma";
+    N_PSIGMA_MK = "PSigma.mk";
+    N_PSIGMA_CASES_ON = "PSigma.casesOn";
+    N_PSUM = "PSum";
+    N_PSUM_INL = "PSum.inl";
+    N_PSUM_INR = "PSum.inr";
+    N_PSUM_CASES_ON = "PSum.casesOn";
+    N_X = "x";
+    N__X = "_x";
+}
+
+fn konst(n: &Name, us: List<Level>) -> Expr {
+    Expr::r#const(n.clone(), us)
+}
+
+fn app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
+}
+
+fn const_levels(e: &Expr) -> List<Level> {
+    match e.view() {
+        ExprView::Const { us, .. } => us.clone(),
+        _ => List::nil(),
+    }
+}
+
+/// `(default : Expr)`.
+fn default_expr() -> Expr {
+    use lean_types::init::prelude::InhabitedApi as _;
+    lc::expr::INST_INHABITED_EXPR.get().default().clone()
+}
+
+fn binding_body(e: &Expr) -> Expr {
+    match e.view() {
+        ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
+        _ => default_expr(),
+    }
+}
+
+fn binding_domain(e: &Expr) -> Expr {
+    match e.view() {
+        ExprView::ForallE { binder_type, .. } | ExprView::Lam { binder_type, .. } => {
+            binder_type.clone()
+        }
+        _ => default_expr(),
+    }
+}
+
+fn binding_name(e: &Expr) -> Name {
+    match e.view() {
+        ExprView::ForallE { binder_name, .. } | ExprView::Lam { binder_name, .. } => {
+            binder_name.clone()
+        }
+        _ => Name::anonymous(),
+    }
+}
+
+fn instantiate1(body: &Expr, x: &Expr) -> Expr {
+    lc::expr::instantiate1(body, x)
+}
+
+fn beta(f: &Expr, args: &[Expr]) -> Expr {
+    lc::expr::beta(f.clone(), LArray::from_vec(args.to_vec()))
+}
+
+fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
+    if xs.is_empty() {
+        return Ok(b);
+    }
+    crate::imports::mk_lambda_fvars(
+        m,
+        &LArray::from_vec(xs.to_vec()),
+        b,
+        false,
+        true,
+        false,
+        true,
+        BinderInfo::Implicit,
+    )
+}
+
+fn forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
+    if xs.is_empty() {
+        return Ok(b);
+    }
+    crate::imports::mk_forall_fvars(
+        m,
+        &LArray::from_vec(xs.to_vec()),
+        b,
+        false,
+        true,
+        true,
+        BinderInfo::Implicit,
+    )
+}
+
+fn with_local_decl_d<T>(
+    m: &mut MetaM<'_>,
+    n: Name,
+    ty: Expr,
+    k: impl FnOnce(&mut MetaM<'_>, Expr) -> R<T>,
+) -> R<T> {
+    m.with_local_decl(n, BinderInfo::Default, ty, k)
+}
+
+fn forall_bounded_telescope<T>(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    max: Option<usize>,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> R<T>,
+) -> R<T> {
+    m.forall_telescope_reducing_aux(ty, max, false, false, k)
+}
+
+fn instantiate_forall(m: &mut MetaM<'_>, ty: Expr, ps: &[Expr]) -> R<Expr> {
+    lc::meta::basic::instantiate_forall(m, ty, &LArray::from_vec(ps.to_vec()))
+}
+
+fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+    crate::imports::whnf_d(m, e)
+}
+
+fn whnf_forall(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+    let e2 = m.whnf(e.clone())?;
+    Ok(if e2.is_forall() { e2 } else { e })
+}
+
+fn mk_fresh_user_name(m: &mut MetaM<'_>, n: &Name) -> R<Name> {
+    lc::core_m::mk_fresh_user_name(m.core_mut(), n.clone())
+}
+
+fn mk_arrow(m: &mut MetaM<'_>, d: Expr, b: Expr) -> R<Expr> {
+    lc::core_m::mk_arrow(m.core_mut(), d, b)
+}
+
+fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
+    crate::imports::throw_error_meta(m, msg)
+}
+
+/// `panic! msg` in a pure function: Lean's message, then `default`.
+fn panic_expr(decl: &str, line: usize, col: usize, msg: &str) -> Expr {
+    let text = format!("PANIC at {decl} Lean.Meta.ArgsPacker:{line}:{col}: {msg}");
+    let d = default_expr();
+    lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(d),
+        lean_obj::LString::new(&text),
+    )
+}
+
+fn is_arrow(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::ForallE { body, .. } if !lc::expr::has_loose_b_var(body, &Nat::small(0)))
+}
+
+/// `ArgsPacker.Unary`.
+pub mod unary {
+    use super::*;
+
+    /// `Unary.packType xs`.
+    pub fn pack_type(m: &mut MetaM<'_>, xs: &[Expr]) -> R<Expr> {
+        let Some((last, rest)) = xs.split_last() else {
+            return Ok(konst(N_UNIT.get(), List::nil()));
+        };
+        let mut d = m.infer_type(last.clone())?;
+        for x in rest.iter().rev() {
+            let xt = m.infer_type(x.clone())?;
+            let f = lambda_fvars(m, std::slice::from_ref(x), d)?;
+            d = crate::app_builder::mk_app_opt_m(m, N_PSIGMA.get(), &[Some(xt), Some(f)])?;
+        }
+        Ok(d)
+    }
+
+    /// `Unary.pack type args`.
+    pub fn pack(ty: &Expr, args: &[Expr]) -> Expr {
+        if args.is_empty() {
+            return konst(N_UNIT_UNIT.get(), List::nil());
+        }
+        fn go(i: usize, ty: &Expr, args: &[Expr]) -> Expr {
+            if i < args.len() - 1 {
+                let arg = &args[i];
+                if !lc::expr::is_app_of_arity(ty, N_PSIGMA.get(), Nat::small(2)) {
+                    return panic_expr(
+                        "Lean.Meta.ArgsPacker.Unary.pack.go",
+                        86,
+                        6,
+                        "assertion violation: type.isAppOfArity ``PSigma 2\n      ",
+                    );
+                }
+                let us = const_levels(ty.get_app_fn());
+                let targs = ty.get_app_args();
+                let (alpha, b) = (&targs[0], &targs[1]);
+                let ty2 = instantiate1(&binding_body(b), arg);
+                let rest = go(i + 1, &ty2, args);
+                app_n(
+                    konst(N_PSIGMA_MK.get(), us),
+                    &[alpha.clone(), b.clone(), arg.clone(), rest],
+                )
+            } else {
+                args[i].clone()
+            }
+        }
+        go(0, ty, args)
+    }
+
+    /// `Unary.unpack arity e`.
+    pub fn unpack(arity: usize, e: &Expr) -> Option<Vec<Expr>> {
+        if arity == 0 {
+            return Some(Vec::new());
+        }
+        let mut e = e.clone();
+        let mut args = Vec::new();
+        while args.len() + 1 < arity {
+            if lc::expr::is_app_of_arity(&e, N_PSIGMA_MK.get(), Nat::small(4)) {
+                let a = e.get_app_args();
+                args.push(a[2].clone());
+                e = a[3].clone();
+            } else {
+                return None;
+            }
+        }
+        args.push(e);
+        Some(args)
+    }
+
+    /// `mkTupleElems t arity`.
+    fn mk_tuple_elems(t: &Expr, arity: usize) -> Vec<Expr> {
+        if arity == 0 {
+            return Vec::new();
+        }
+        let mut result = Vec::new();
+        let mut t = t.clone();
+        for _ in 0..arity - 1 {
+            result.push(Expr::proj(N_PSIGMA.get().clone(), Nat::small(0), t.clone()));
+            t = Expr::proj(N_PSIGMA.get().clone(), Nat::small(1), t);
+        }
+        result.push(t);
+        result
+    }
+
+    /// `Unary.uncurryType varNames type`.
+    pub fn uncurry_type(m: &mut MetaM<'_>, var_names: &[Name], ty: &Expr) -> R<Expr> {
+        if var_names.is_empty() {
+            return mk_arrow(m, konst(N_UNIT.get(), List::nil()), ty.clone());
+        }
+        forall_bounded_telescope(m, ty.clone(), Some(var_names.len()), |m, xs, _| {
+            let d = pack_type(m, xs)?;
+            let name = if xs.len() == 1 {
+                var_names[0].clone()
+            } else {
+                N__X.get().clone()
+            };
+            let n = xs.len();
+            with_local_decl_d(m, name, d, |m, tuple| {
+                let elems = mk_tuple_elems(&tuple, n);
+                let codomain = instantiate_forall(m, ty.clone(), &elems)?;
+                forall_fvars(m, &[tuple], codomain)
+            })
+        })
+    }
+
+    /// `casesOn varNames e u codomain alt`.
+    fn cases_on(
+        m: &mut MetaM<'_>,
+        var_names: &[Name],
+        e: &Expr,
+        u: &Level,
+        codomain: &Expr,
+        alt: &Expr,
+    ) -> R<Expr> {
+        match var_names {
+            [] => Ok(alt.clone()),
+            [_] => Ok(beta(alt, &[e.clone()])),
+            [n, mm, ns @ ..] => {
+                let t = m.infer_type(e.clone())?;
+                // `match_expr t with` (a `do` element).
+                let Some(ab) = crate::expr_match::safe::app_args_m(m, &t, N_PSIGMA.get(), 2) else {
+                    return throw(
+                        m,
+                        m!("ArgsPacker.Binary.casesOn: Expected PSigma type, got ", t),
+                    );
+                };
+                let (a, b) = (ab[0].clone(), ab[1].clone());
+                let us = const_levels(t.get_app_fn());
+                let motive = lambda_fvars(m, &[e.clone()], codomain.clone())?;
+                let rest: Vec<Name> = std::iter::once(mm.clone())
+                    .chain(ns.iter().cloned())
+                    .collect();
+                let alt2 = with_local_decl_d(m, n.clone(), a.clone(), |m, x| {
+                    let bx = beta(&b, &[x.clone()]);
+                    with_local_decl_d(m, mm.clone(), bx, |m, y| {
+                        let mk = app_n(
+                            konst(N_PSIGMA_MK.get(), us.clone()),
+                            &[a.clone(), b.clone(), x.clone(), y.clone()],
+                        );
+                        let codomain2 = beta(&motive, &[mk]);
+                        let inner =
+                            cases_on(m, &rest, &y, u, &codomain2, &beta(alt, &[x.clone()]))?;
+                        lambda_fvars(m, &[x.clone(), y.clone()], inner)
+                    })
+                })?;
+                Ok(app_n(
+                    konst(N_PSIGMA_CASES_ON.get(), List::cons(u.clone(), us)),
+                    &[a, b, motive, e.clone(), alt2],
+                ))
+            }
+        }
+    }
+
+    /// `Unary.uncurry varNames e`.
+    pub fn uncurry(m: &mut MetaM<'_>, var_names: &[Name], e: &Expr) -> R<Expr> {
+        if var_names.is_empty() {
+            return Ok(Expr::lam(
+                N_X.get().clone(),
+                konst(N_UNIT.get(), List::nil()),
+                e.clone(),
+                BinderInfo::Default,
+            ));
+        }
+        let ty = m.infer_type(e.clone())?;
+        let result_type = uncurry_type(m, var_names, &ty)?;
+        forall_bounded_telescope(m, result_type, Some(1), |m, xs, codomain| {
+            let x = xs[0].clone();
+            let u = crate::infer_type::get_level(m, &codomain)?;
+            let value = cases_on(m, var_names, &x, &u, &codomain, e)?;
+            lambda_fvars(m, &[x], value)
+        })
+    }
+
+    /// `curryType varNames type`.
+    pub(super) fn curry_type(m: &mut MetaM<'_>, var_names: &[Name], ty: &Expr) -> R<Expr> {
+        if !ty.is_forall() {
+            return throw(m, m!("curryType: Expected forall type, got ", ty.clone()));
+        }
+        let packed = binding_domain(ty);
+        fn go(
+            m: &mut MetaM<'_>,
+            ty: &Expr,
+            packed: &Expr,
+            domain: &Expr,
+            args: Vec<Expr>,
+            names: &[Name],
+        ) -> R<Expr> {
+            match names {
+                [] => {
+                    let packed_arg = pack(packed, &args);
+                    instantiate_forall(m, ty.clone(), &[packed_arg])
+                }
+                [n] => with_local_decl_d(m, n.clone(), domain.clone(), |m, x| {
+                    let dummy = konst(N_UNIT.get(), List::nil());
+                    let mut args = args.clone();
+                    args.push(x.clone());
+                    let b = go(m, ty, packed, &dummy, args, &[])?;
+                    forall_fvars(m, &[x], b)
+                }),
+                [n, ns @ ..] => {
+                    let Some(ab) =
+                        crate::expr_match::safe::app_args_m(m, domain, N_PSIGMA.get(), 2)
+                    else {
+                        return throw(
+                            m,
+                            m!("curryType: Expected PSigma type, got ", domain.clone()),
+                        );
+                    };
+                    let (a, b) = (ab[0].clone(), ab[1].clone());
+                    with_local_decl_d(m, n.clone(), a, |m, x| {
+                        let mut args = args.clone();
+                        args.push(x.clone());
+                        let r = go(m, ty, packed, &beta(&b, &[x.clone()]), args, ns)?;
+                        forall_fvars(m, &[x], r)
+                    })
+                }
+            }
+        }
+        go(m, ty, &packed, &packed, Vec::new(), var_names)
+    }
+
+    /// `curry varNames e`.
+    pub(super) fn curry(m: &mut MetaM<'_>, var_names: &[Name], e: &Expr) -> R<Expr> {
+        if var_names.is_empty() {
+            return Ok(beta(e, &[konst(N_UNIT_UNIT.get(), List::nil())]));
+        }
+        let t = m.infer_type(e.clone())?;
+        let ty = whnf_forall(m, t)?;
+        if !ty.is_forall() {
+            return throw(m, m!("curryPSigma: expected forall type, got ", ty));
+        }
+        let packed = binding_domain(&ty);
+        fn go(
+            m: &mut MetaM<'_>,
+            e: &Expr,
+            packed: &Expr,
+            domain: &Expr,
+            args: Vec<Expr>,
+            names: &[Name],
+        ) -> R<Expr> {
+            match names {
+                [] => {
+                    let packed_arg = pack(packed, &args);
+                    Ok(beta(e, &[packed_arg]))
+                }
+                [n] => with_local_decl_d(m, n.clone(), domain.clone(), |m, x| {
+                    let dummy = konst(N_UNIT.get(), List::nil());
+                    let mut args = args.clone();
+                    args.push(x.clone());
+                    let b = go(m, e, packed, &dummy, args, &[])?;
+                    lambda_fvars(m, &[x], b)
+                }),
+                [n, ns @ ..] => {
+                    let Some(ab) =
+                        crate::expr_match::safe::app_args_m(m, domain, N_PSIGMA.get(), 2)
+                    else {
+                        return throw(
+                            m,
+                            m!("curryPSigma: Expected PSigma type, got ", domain.clone()),
+                        );
+                    };
+                    let (a, b) = (ab[0].clone(), ab[1].clone());
+                    with_local_decl_d(m, n.clone(), a, |m, x| {
+                        let mut args = args.clone();
+                        args.push(x.clone());
+                        let r = go(m, e, packed, &beta(&b, &[x.clone()]), args, ns)?;
+                        lambda_fvars(m, &[x], r)
+                    })
+                }
+            }
+        }
+        go(m, e, &packed, &packed, Vec::new(), var_names)
+    }
+}
+
+/// `ArgsPacker.Mutual`.
+pub mod mutual {
+    use super::*;
+
+    /// `Mutual.packType ds`.
+    pub fn pack_type(m: &mut MetaM<'_>, ds: &[Expr]) -> R<Expr> {
+        let (last, rest) = ds.split_last().expect("Mutual.packType: an empty array");
+        let mut r = last.clone();
+        for d in rest.iter().rev() {
+            r = crate::app_builder::mk_app_m(m, N_PSUM.get(), &[d.clone(), r])?;
+        }
+        Ok(r)
+    }
+
+    /// `Mutual.unpackType n type`.
+    pub(super) fn unpack_type(m: &mut MetaM<'_>, n: usize, ty: &Expr) -> R<Vec<Expr>> {
+        match n {
+            0 => Ok(Vec::new()),
+            1 => Ok(vec![ty.clone()]),
+            _ => {
+                let Some(ab) = crate::expr_match::safe::app_args_m(m, ty, N_PSUM.get(), 2) else {
+                    return throw(
+                        m,
+                        m!("Mutual.unpackType: Expected PSum type, got ", ty.clone()),
+                    );
+                };
+                let mut r = vec![ab[0].clone()];
+                r.extend(unpack_type(m, n - 1, &ab[1])?);
+                Ok(r)
+            }
+        }
+    }
+
+    /// `Mutual.pack numFuncs domain fidx arg`.
+    pub fn pack(
+        m: &mut MetaM<'_>,
+        num_funcs: usize,
+        domain: &Expr,
+        fidx: usize,
+        arg: &Expr,
+    ) -> R<Expr> {
+        fn go(
+            m: &mut MetaM<'_>,
+            num_funcs: usize,
+            fidx: usize,
+            arg: &Expr,
+            i: usize,
+            ty: &Expr,
+        ) -> R<Expr> {
+            if i >= num_funcs.saturating_sub(1) {
+                return Ok(arg.clone());
+            }
+            let t = whnf_d(m, ty.clone())?;
+            let f = t.get_app_fn().clone();
+            let args = t.get_app_args();
+            if args.len() != 2 {
+                return Ok(panic_expr(
+                    "Lean.Meta.ArgsPacker.Mutual.pack.go",
+                    276,
+                    8,
+                    "assertion violation: args.size == 2\n        ",
+                ));
+            }
+            if i == fidx {
+                Ok(app_n(
+                    konst(N_PSUM_INL.get(), const_levels(&f)),
+                    &[args[0].clone(), args[1].clone(), arg.clone()],
+                ))
+            } else {
+                let r = go(m, num_funcs, fidx, arg, i + 1, &args[1])?;
+                Ok(app_n(
+                    konst(N_PSUM_INR.get(), const_levels(&f)),
+                    &[args[0].clone(), args[1].clone(), r],
+                ))
+            }
+        }
+        go(m, num_funcs, fidx, arg, 0, domain)
+    }
+
+    /// `Mutual.unpack numFuncs expr`.
+    pub fn unpack(num_funcs: usize, expr: &Expr) -> Option<(usize, Expr)> {
+        let mut funidx = 0;
+        let mut e = expr.clone();
+        while funidx + 1 < num_funcs {
+            if lc::expr::is_app_of_arity(&e, N_PSUM_INR.get(), Nat::small(3)) {
+                e = e.get_app_args()[2].clone();
+                funidx += 1;
+            } else if lc::expr::is_app_of_arity(&e, N_PSUM_INL.get(), Nat::small(3)) {
+                e = e.get_app_args()[2].clone();
+                break;
+            } else {
+                return None;
+            }
+        }
+        Some((funidx, e))
+    }
+
+    /// `Mutual.mkCodomain types x`.
+    pub fn mk_codomain(m: &mut MetaM<'_>, types: &[Expr], x: &Expr) -> R<Expr> {
+        let u = forall_bounded_telescope(m, types[0].clone(), Some(1), |m, _, body| {
+            crate::infer_type::get_level(m, &body)
+        })?;
+        fn go(m: &mut MetaM<'_>, types: &[Expr], u: &Level, x: &Expr, i: usize) -> R<Expr> {
+            if i < types.len() - 1 {
+                let xt = m.infer_type(x.clone())?;
+                let x_type = whnf_d(m, xt)?;
+                if !lc::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
+                    return Ok(panic_expr(
+                        "Lean.Meta.ArgsPacker.Mutual.mkCodomain.go",
+                        318,
+                        6,
+                        "assertion violation: xType.isAppOfArity ``PSum 2\n      ",
+                    ));
+                }
+                let x_args = x_type.get_app_args();
+                let us = List::cons(Level::succ(u.clone()), const_levels(x_type.get_app_fn()));
+                let cases_on = app_n(konst(N_PSUM_CASES_ON.get(), us), &x_args);
+                let motive = lambda_fvars(m, &[x.clone()], Expr::sort(u.clone()))?;
+                let cases_on = Expr::app(Expr::app(cases_on, motive), x.clone());
+                let n1 = mk_fresh_user_name(m, N__X.get())?;
+                let minor1 = with_local_decl_d(m, n1, x_args[0].clone(), |m, x| {
+                    let b = instantiate1(&binding_body(&types[i]), &x);
+                    lambda_fvars(m, &[x], b)
+                })?;
+                let n2 = mk_fresh_user_name(m, N__X.get())?;
+                let minor2 = with_local_decl_d(m, n2, x_args[1].clone(), |m, x| {
+                    let r = go(m, types, u, &x, i + 1)?;
+                    lambda_fvars(m, &[x], r)
+                })?;
+                Ok(Expr::app(Expr::app(cases_on, minor1), minor2))
+            } else {
+                Ok(instantiate1(&binding_body(&types[i]), x))
+            }
+        }
+        go(m, types, &u, x, 0)
+    }
+
+    /// `Mutual.uncurryType types`.
+    pub fn uncurry_type(m: &mut MetaM<'_>, types: &[Expr]) -> R<Expr> {
+        if types.len() == 1 {
+            return Ok(types[0].clone());
+        }
+        let mut ts = Vec::with_capacity(types.len());
+        for t in types {
+            ts.push(whnf_forall(m, t.clone())?);
+        }
+        for t in &ts {
+            if !t.is_forall() {
+                return throw(
+                    m,
+                    m!("Mutual.uncurryType: Expected forall type, got ", t.clone()),
+                );
+            }
+        }
+        let domains: Vec<Expr> = ts.iter().map(binding_domain).collect();
+        let domain = pack_type(m, &domains)?;
+        let n = mk_fresh_user_name(m, N_X.get())?;
+        with_local_decl_d(m, n, domain, |m, x| {
+            let codomain = mk_codomain(m, &ts, &x)?;
+            forall_fvars(m, &[x], codomain)
+        })
+    }
+
+    /// `Mutual.uncurryTypeND types`.
+    pub fn uncurry_type_nd(m: &mut MetaM<'_>, types: &[Expr]) -> R<Expr> {
+        let mut ts = Vec::with_capacity(types.len());
+        for t in types {
+            ts.push(whnf_forall(m, t.clone())?);
+        }
+        for t in &ts {
+            if !is_arrow(t) {
+                return throw(
+                    m,
+                    m!(
+                        "Mutual.uncurryTypeND: Expected non-dependent types, got ",
+                        t.clone()
+                    ),
+                );
+            }
+        }
+        let codomains: Vec<Expr> = ts.iter().map(binding_body).collect();
+        let t2 = codomains.last().expect("non-empty").clone();
+        for t in &codomains[..codomains.len() - 1] {
+            if !m.is_def_eq(t.clone(), t2.clone())? {
+                return throw(
+                    m,
+                    m!(
+                        "Mutual.uncurryTypeND: Expected equal codomains, but got ",
+                        t.clone(),
+                        " and ",
+                        t2.clone()
+                    ),
+                );
+            }
+        }
+        let codomain = codomains[0].clone();
+        let domains: Vec<Expr> = ts.iter().map(binding_domain).collect();
+        let domain = pack_type(m, &domains)?;
+        mk_arrow(m, domain, codomain)
+    }
+
+    /// `casesOn x codomain alts`.
+    fn cases_on(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
+        match alts {
+            [] => throw(m, m!("Mutual.casesOn: no alternatives")),
+            [alt] => Ok(beta(alt, &[x.clone()])),
+            [alt1, rest @ ..] => {
+                let t = m.infer_type(x.clone())?;
+                let Some(ab) = crate::expr_match::safe::app_args_m(m, &t, N_PSUM.get(), 2) else {
+                    return throw(m, m!("Mutual.casesOn: Expected PSum type, got ", t));
+                };
+                let (a, b) = (ab[0].clone(), ab[1].clone());
+                let u = crate::infer_type::get_level(m, codomain)?;
+                let us = const_levels(t.get_app_fn());
+                let motive = lambda_fvars(m, &[x.clone()], codomain.clone())?;
+                let alt2 = if let [alt] = rest {
+                    alt.clone()
+                } else {
+                    let n = mk_fresh_user_name(m, N__X.get())?;
+                    with_local_decl_d(m, n, b.clone(), |m, y| {
+                        let inr = app_n(
+                            konst(N_PSUM_INR.get(), us.clone()),
+                            &[a.clone(), b.clone(), y.clone()],
+                        );
+                        let codomain2 = beta(&motive, &[inr]);
+                        let r = cases_on(m, &y, &codomain2, rest)?;
+                        lambda_fvars(m, &[y], r)
+                    })?
+                };
+                Ok(app_n(
+                    konst(N_PSUM_CASES_ON.get(), List::cons(u, us)),
+                    &[a, b, motive, x.clone(), alt1.clone(), alt2],
+                ))
+            }
+        }
+    }
+
+    /// `Mutual.uncurryWithType resultType es`.
+    pub fn uncurry_with_type(m: &mut MetaM<'_>, result_type: &Expr, es: &[Expr]) -> R<Expr> {
+        forall_bounded_telescope(m, result_type.clone(), Some(1), |m, xs, codomain| {
+            let x = xs[0].clone();
+            let value = cases_on(m, &x, &codomain, es)?;
+            lambda_fvars(m, &[x], value)
+        })
+    }
+
+    /// `Mutual.uncurry es`.
+    pub fn uncurry(m: &mut MetaM<'_>, es: &[Expr]) -> R<Expr> {
+        let mut types = Vec::with_capacity(es.len());
+        for e in es {
+            types.push(m.infer_type(e.clone())?);
+        }
+        let result_type = uncurry_type(m, &types)?;
+        uncurry_with_type(m, &result_type, es)
+    }
+
+    /// `Mutual.uncurryND es`.
+    pub fn uncurry_nd(m: &mut MetaM<'_>, es: &[Expr]) -> R<Expr> {
+        let mut types = Vec::with_capacity(es.len());
+        for e in es {
+            types.push(m.infer_type(e.clone())?);
+        }
+        let result_type = uncurry_type_nd(m, &types)?;
+        forall_bounded_telescope(m, result_type, Some(1), |m, xs, codomain| {
+            let x = xs[0].clone();
+            let value = cases_on(m, &x, &codomain, es)?;
+            lambda_fvars(m, &[x], value)
+        })
+    }
+
+    /// `Mutual.curryType n type`.
+    pub fn curry_type(m: &mut MetaM<'_>, n: usize, ty: &Expr) -> R<Vec<Expr>> {
+        if !ty.is_forall() {
+            return throw(m, m!("curryType: Expected forall type, got ", ty.clone()));
+        }
+        let domain = binding_domain(ty);
+        let ds = unpack_type(m, n, &domain)?;
+        let mut out = Vec::with_capacity(ds.len());
+        for (i, d) in ds.iter().enumerate() {
+            let len = ds.len();
+            let r = with_local_decl_d(m, N_X.get().clone(), d.clone(), |m, x| {
+                let p = pack(m, len, &domain, i, &x)?;
+                let t = instantiate_forall(m, ty.clone(), &[p])?;
+                forall_fvars(m, &[x], t)
+            })?;
+            out.push(r);
+        }
+        Ok(out)
+    }
+}
+
+/// `argsPacker.varNamess` as Rust vectors.
+fn var_namess(p: &LArray<LArray<Name>>) -> Vec<Vec<Name>> {
+    p.iter().map(|a| a.iter().cloned().collect()).collect()
+}
+
+/// `ArgsPacker.pack argsPacker domain fidx args`.
+pub fn pack(
+    m: &mut MetaM<'_>,
+    vn: &[Vec<Name>],
+    domain: &Expr,
+    fidx: usize,
+    args: &[Expr],
+) -> R<Expr> {
+    let types = mutual::unpack_type(m, vn.len(), domain)?;
+    let ty = types.get(fidx).cloned().unwrap_or_else(|| default_expr());
+    let a = unary::pack(&ty, args);
+    mutual::pack(m, vn.len(), domain, fidx, &a)
+}
+
+/// `ArgsPacker.unpack argsPacker e`.
+pub fn unpack(vn: &[Vec<Name>], e: &Expr) -> Option<(usize, Vec<Expr>)> {
+    let (funidx, e) = mutual::unpack(vn.len(), e)?;
+    let args = unary::unpack(vn.get(funidx).map_or(0, |v| v.len()), &e)?;
+    Some((funidx, args))
+}
+
+fn zip_unary_uncurry(m: &mut MetaM<'_>, vn: &[Vec<Name>], es: &[Expr]) -> R<Vec<Expr>> {
+    let mut out = Vec::new();
+    for (names, e) in vn.iter().zip(es) {
+        out.push(unary::uncurry(m, names, e)?);
+    }
+    Ok(out)
+}
+
+/// `ArgsPacker.uncurryType argsPacker types`.
+pub fn uncurry_type(m: &mut MetaM<'_>, vn: &[Vec<Name>], types: &[Expr]) -> R<Expr> {
+    let mut un = Vec::new();
+    for (names, t) in vn.iter().zip(types) {
+        un.push(unary::uncurry_type(m, names, t)?);
+    }
+    mutual::uncurry_type(m, &un)
+}
+
+/// `ArgsPacker.uncurry argsPacker es`.
+pub fn uncurry(m: &mut MetaM<'_>, vn: &[Vec<Name>], es: &[Expr]) -> R<Expr> {
+    let un = zip_unary_uncurry(m, vn, es)?;
+    mutual::uncurry(m, &un)
+}
+
+/// `ArgsPacker.uncurryWithType argsPacker resultType es`.
+pub fn uncurry_with_type(
+    m: &mut MetaM<'_>,
+    vn: &[Vec<Name>],
+    result_type: &Expr,
+    es: &[Expr],
+) -> R<Expr> {
+    let un = zip_unary_uncurry(m, vn, es)?;
+    mutual::uncurry_with_type(m, result_type, &un)
+}
+
+/// `ArgsPacker.uncurryND argsPacker es`.
+pub fn uncurry_nd(m: &mut MetaM<'_>, vn: &[Vec<Name>], es: &[Expr]) -> R<Expr> {
+    let un = zip_unary_uncurry(m, vn, es)?;
+    mutual::uncurry_nd(m, &un)
+}
+
+/// `ArgsPacker.curryProj argsPacker e i`.
+pub fn curry_proj(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr, i: usize) -> R<Expr> {
+    let n = vn.len();
+    let t0 = m.infer_type(e.clone())?;
+    let t = m.whnf(t0)?;
+    if !t.is_forall() {
+        // `panic!` in `MetaM`: the message, then the default action (an exception).
+        return crate::imports::panic_meta(
+            m,
+            "Lean.Meta.ArgsPacker.curryProj",
+            "Lean.Meta.ArgsPacker",
+            535,
+            4,
+            "curryProj: expected forall type, got {}",
+        );
+    }
+    let packed = binding_domain(&t);
+    let unary_types = mutual::unpack_type(m, n, &packed)?;
+    if i >= unary_types.len() {
+        return throw(m, m!("curryProj: index out of range"));
+    }
+    let unary_type = unary_types[i].clone();
+    let len = unary_types.len();
+    let un = with_local_decl_d(m, binding_name(&t), unary_type, |m, x| {
+        let packed_arg = mutual::pack(m, len, &packed, i, &x)?;
+        lambda_fvars(m, &[x], beta(e, &[packed_arg]))
+    })?;
+    unary::curry(m, &vn[i], &un)
+}
+
+/// `ArgsPacker.curryType argsPacker t`.
+pub fn curry_type(m: &mut MetaM<'_>, vn: &[Vec<Name>], t: &Expr) -> R<Vec<Expr>> {
+    let un = mutual::curry_type(m, vn.len(), t)?;
+    let mut out = Vec::new();
+    for (names, u) in vn.iter().zip(&un) {
+        out.push(unary::curry_type(m, names, u)?);
+    }
+    Ok(out)
+}
+
+/// `ArgsPacker.curry argsPacker e`.
+pub fn curry(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr) -> R<Expr> {
+    let mut es = Vec::new();
+    for i in 0..vn.len() {
+        es.push(curry_proj(m, vn, e, i)?);
+    }
+    crate::prod_n::mk(m, &Level::zero(), &es)
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+    use lean_types::Prod;
+
+    type Packer = LArray<LArray<Name>>;
+
+    fn v(a: &LArray<Expr>) -> Vec<Expr> {
+        a.iter().cloned().collect()
+    }
+    fn names(a: &LArray<Name>) -> Vec<Name> {
+        a.iter().cloned().collect()
+    }
+    fn n(x: &Nat) -> usize {
+        x.to_u64().unwrap_or(u64::MAX) as usize
+    }
+
+    pub fn unary_pack_type(m: &mut MetaM<'_>, xs: LArray<Expr>) -> R<Expr> {
+        unary::pack_type(m, &v(&xs))
+    }
+    pub fn unary_pack(ty: Expr, args: LArray<Expr>) -> Expr {
+        unary::pack(&ty, &v(&args))
+    }
+    pub fn unary_unpack(arity: Nat, e: Expr) -> lean_types::Option<LArray<Expr>> {
+        lean_types::Option::from_option(unary::unpack(n(&arity), &e).map(LArray::from_vec))
+    }
+    pub fn unary_uncurry_type(m: &mut MetaM<'_>, var_names: LArray<Name>, ty: Expr) -> R<Expr> {
+        unary::uncurry_type(m, &names(&var_names), &ty)
+    }
+    pub fn unary_uncurry(m: &mut MetaM<'_>, var_names: LArray<Name>, e: Expr) -> R<Expr> {
+        unary::uncurry(m, &names(&var_names), &e)
+    }
+    pub fn mutual_pack_type(m: &mut MetaM<'_>, ds: LArray<Expr>) -> R<Expr> {
+        mutual::pack_type(m, &v(&ds))
+    }
+    pub fn mutual_pack(
+        m: &mut MetaM<'_>,
+        num_funcs: Nat,
+        domain: Expr,
+        fidx: Nat,
+        arg: Expr,
+    ) -> R<Expr> {
+        mutual::pack(m, n(&num_funcs), &domain, n(&fidx), &arg)
+    }
+    pub fn mutual_unpack(num_funcs: Nat, e: Expr) -> lean_types::Option<Prod<Nat, Expr>> {
+        lean_types::Option::from_option(
+            mutual::unpack(n(&num_funcs), &e).map(|(i, e)| Prod::new(Nat::small(i), e)),
+        )
+    }
+    pub fn mutual_mk_codomain(m: &mut MetaM<'_>, types: LArray<Expr>, x: Expr) -> R<Expr> {
+        mutual::mk_codomain(m, &v(&types), &x)
+    }
+    pub fn mutual_uncurry_type(m: &mut MetaM<'_>, types: LArray<Expr>) -> R<Expr> {
+        mutual::uncurry_type(m, &v(&types))
+    }
+    pub fn mutual_uncurry_type_nd(m: &mut MetaM<'_>, types: LArray<Expr>) -> R<Expr> {
+        mutual::uncurry_type_nd(m, &v(&types))
+    }
+    pub fn mutual_uncurry_with_type(
+        m: &mut MetaM<'_>,
+        result_type: Expr,
+        es: LArray<Expr>,
+    ) -> R<Expr> {
+        mutual::uncurry_with_type(m, &result_type, &v(&es))
+    }
+    pub fn mutual_uncurry(m: &mut MetaM<'_>, es: LArray<Expr>) -> R<Expr> {
+        mutual::uncurry(m, &v(&es))
+    }
+    pub fn mutual_uncurry_nd(m: &mut MetaM<'_>, es: LArray<Expr>) -> R<Expr> {
+        mutual::uncurry_nd(m, &v(&es))
+    }
+    pub fn mutual_curry_type(m: &mut MetaM<'_>, k: Nat, ty: Expr) -> R<LArray<Expr>> {
+        Ok(LArray::from_vec(mutual::curry_type(m, n(&k), &ty)?))
+    }
+    pub fn pack(
+        m: &mut MetaM<'_>,
+        p: Packer,
+        domain: Expr,
+        fidx: Nat,
+        args: LArray<Expr>,
+    ) -> R<Expr> {
+        super::pack(m, &var_namess(&p), &domain, n(&fidx), &v(&args))
+    }
+    pub fn unpack(p: Packer, e: Expr) -> lean_types::Option<Prod<Nat, LArray<Expr>>> {
+        lean_types::Option::from_option(
+            super::unpack(&var_namess(&p), &e)
+                .map(|(i, a)| Prod::new(Nat::small(i), LArray::from_vec(a))),
+        )
+    }
+    pub fn uncurry_type(m: &mut MetaM<'_>, p: Packer, types: LArray<Expr>) -> R<Expr> {
+        super::uncurry_type(m, &var_namess(&p), &v(&types))
+    }
+    pub fn uncurry(m: &mut MetaM<'_>, p: Packer, es: LArray<Expr>) -> R<Expr> {
+        super::uncurry(m, &var_namess(&p), &v(&es))
+    }
+    pub fn uncurry_with_type(
+        m: &mut MetaM<'_>,
+        p: Packer,
+        result_type: Expr,
+        es: LArray<Expr>,
+    ) -> R<Expr> {
+        super::uncurry_with_type(m, &var_namess(&p), &result_type, &v(&es))
+    }
+    pub fn uncurry_nd(m: &mut MetaM<'_>, p: Packer, es: LArray<Expr>) -> R<Expr> {
+        super::uncurry_nd(m, &var_namess(&p), &v(&es))
+    }
+    pub fn curry_proj(m: &mut MetaM<'_>, p: Packer, e: Expr, i: Nat) -> R<Expr> {
+        super::curry_proj(m, &var_namess(&p), &e, n(&i))
+    }
+    pub fn curry_type(m: &mut MetaM<'_>, p: Packer, t: Expr) -> R<LArray<Expr>> {
+        Ok(LArray::from_vec(super::curry_type(m, &var_namess(&p), &t)?))
+    }
+    pub fn curry(m: &mut MetaM<'_>, p: Packer, e: Expr) -> R<Expr> {
+        super::curry(m, &var_namess(&p), &e)
+    }
+}

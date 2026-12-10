@@ -8,6 +8,7 @@
 
 pub mod arith;
 pub mod builtin_simprocs;
+pub mod diagnostics;
 pub mod have_telescope;
 pub mod main;
 pub mod rewrite;

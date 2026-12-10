@@ -500,3 +500,6 @@ Int.Internal.Linear.Expr.denoteExpr = arith::exports::int_expr_denote_expr
 Int.Internal.Linear.Poly.denoteExpr = arith::exports::int_poly_denote_expr
 Int.Internal.Linear.Poly.gcdCoeffs' = arith::exports::int_poly_gcd_coeffs_prime
 Int.Internal.Linear.Poly.gcdAll = arith::exports::int_poly_gcd_all
+# pending (batch off until the landing gate): Lean.Meta.Simp.reportDiag = diagnostics::exports::report_diag
+# pending (batch off until the landing gate): Lean.Meta.Simp.mkDiagMessages = diagnostics::exports::mk_diag_messages
+# pending (batch off until the landing gate): Lean.Meta.Simp.mkSimpDiagSummary = diagnostics::exports::mk_simp_diag_summary

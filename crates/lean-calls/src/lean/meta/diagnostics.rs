@@ -38,3 +38,8 @@ lean_obj::global! {
     /// `Lean.Meta.instInhabitedDiagSummary.default`
     pub static DEFAULT: lean_types::lean::meta::diagnostics::DiagSummary = "l_Lean_Meta_instInhabitedDiagSummary_default";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.logInfo._at_.Lean.Meta.reportDiag.spec_0` (calls-aux.txt)
+    pub fn log_info_at_report_diag(m: &mut lean_types::monad::MetaM<'_>, msg_data: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00Lean_Meta_reportDiag_spec__0"(msg_data, m..4);
+}
