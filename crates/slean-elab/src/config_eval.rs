@@ -6,5 +6,6 @@
 
 pub mod basic;
 pub mod builtins;
+pub mod derive_eval_term;
 pub mod extra;
 pub mod instances;
