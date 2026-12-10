@@ -99,6 +99,17 @@ impl lean_obj::closure::MonadFamily for ToLcnfFamily {
 /// `GoToM := ReaderT GoToContext MetaM` (`Lean/Server/GoTo.lean`, the server track).
 pub type GoToM<'a> = ReaderLayer<'a, crate::lean::server::go_to::GoToContext, MetaM<'a>>;
 
+/// The completion collectors' `M := ReaderT Context (StateRefT State (CancellableT MetaM))`
+/// (`Lean/Server/Completion/CompletionCollectors.lean`, private; elaborator core's server share).
+/// `CancellableT m := ReaderT RequestCancellationToken (ExceptT RequestCancellation m)`: the
+/// `ExceptT` layer adds no argument (results are `Except RequestCancellation α`).
+pub type CompletionM<'a> = Layer<
+    'a,
+    crate::lean::server::completion::completion_collectors::Context,
+    crate::lean::server::completion::completion_collectors::State,
+    ReaderLayer<'a, crate::lean::server::request_cancellation::RequestCancellationToken, MetaM<'a>>,
+>;
+
 /// `DelabM := ReaderT Delaborator.Context (StateRefT Delaborator.State MetaM)`
 /// (`Lean/PrettyPrinter/Delaborator/Basic.lean`); `Delab := DelabM Term` unfolds to it.
 pub type DelabM<'a> = Layer<

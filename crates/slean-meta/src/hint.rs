@@ -346,8 +346,16 @@ pub mod exports {
     }
     use super::*;
 
-    pub fn readable_diff(s: LString, t: LString, granularity: u8) -> LArray<Edit> {
-        to_lean(super::readable_diff(s.as_str(), t.as_str(), granularity))
+    pub fn readable_diff(
+        s: LString,
+        t: LString,
+        granularity: lean_types::lean::meta::hint::DiffGranularity,
+    ) -> LArray<Edit> {
+        to_lean(super::readable_diff(
+            s.as_str(),
+            t.as_str(),
+            granularity as u8,
+        ))
     }
     pub fn mk_diff_string(ds: LArray<Edit>) -> LString {
         LString::new(&super::mk_diff_string(&of_lean(&ds)))

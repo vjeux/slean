@@ -597,6 +597,14 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     // `ReaderT Context (StateRefT InternalState (StateRefT State TermElabM))` (docstring track:
     // Lean/Elab/DocString.lean): `s`, the context, a structure of one enumeration passed unboxed.
     ("Lean.Doc.DocM", "DocM", 9, "scc-c-c-c"),
+    // The completion collectors' private `ReaderT Context (StateRefT State (CancellableT MetaM))`
+    // (elaborator core's server share): `CancellableT`'s `ExceptT` layer adds no argument.
+    (
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.M",
+        "CompletionM",
+        7,
+        "-c--c-c",
+    ),
     ("Lean.Compiler.LCNF.CompilerM", "CompilerM", 4, "-c-c"),
     ("Lean.PrettyPrinter.FormatterM", "FormatterM", 4, "-c-c"),
     // `ReaderT Context (StateRefT State MetaM)` (runtime's request).
