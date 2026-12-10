@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 01dff5c2f83959cc
+//! ports.txt fingerprint: 3178e9857df3d1b0
 
 lean_obj::export! {
     module lean = "Lean";
@@ -10884,6 +10884,46 @@ lean_obj::export! {
     port "Lean.Diff.linesToString" = crate::util::diff::lines_to_string {
         fn l_Lean_Diff_linesToString(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::Obj>>) -> lean_obj::LString;
         red_arg l_Lean_Diff_linesToString___redArg(x1, x2);
+    }
+}
+
+lean_obj::export! {
+    pending lean_util_monadbacktrack_pending;
+    port "Lean.commitWhenSome?" = crate::util::monad_backtrack::commit_when_some_q {
+        fn l_Lean_commitWhenSome_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_commitWhenSome_x3f___redArg(x4, x5, x6, x7);
+    }
+    port "Lean.commitWhenSomeNoEx?" = crate::util::monad_backtrack::commit_when_some_no_ex_q {
+        fn l_Lean_commitWhenSomeNoEx_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_commitWhenSomeNoEx_x3f___redArg(x4, x5, x6, x7);
+    }
+    port "Lean.commitWhen" = crate::util::monad_backtrack::commit_when {
+        fn l_Lean_commitWhen(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x5: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_commitWhen___redArg(x3, x4, x5, x6);
+    }
+    port "Lean.commitIfNoEx" = crate::util::monad_backtrack::commit_if_no_ex {
+        fn l_Lean_commitIfNoEx(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_commitIfNoEx___redArg(x4, x5, x6, x7);
+    }
+    port "Lean.withoutModifyingState" = crate::util::monad_backtrack::without_modifying_state {
+        fn l_Lean_withoutModifyingState(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_withoutModifyingState___redArg(x3, x4, x5, x6);
+    }
+    port "Lean.observing?" = crate::util::monad_backtrack::observing_q {
+        fn l_Lean_observing_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_observing_x3f___redArg(x4, x5, x6, x7);
+    }
+    port "Lean.instMonadBacktrackExceptTOfMonad" = crate::util::monad_backtrack::inst_monad_backtrack_except_t_of_monad {
+        fn l_Lean_instMonadBacktrackExceptTOfMonad(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>;
+        red_arg l_Lean_instMonadBacktrackExceptTOfMonad___redArg(x3, x4);
+    }
+}
+
+lean_obj::export! {
+    pending lean_util_paramminimizer_pending;
+    port "Lean.Util.ParamMinimizer.search" = crate::util::param_minimizer::search {
+        fn l_Lean_Util_ParamMinimizer_search(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Boxed<bool>>, x3: lean_obj::Obj, x4: lean_obj::Nat) -> lean_obj::Obj;
+        red_arg l_Lean_Util_ParamMinimizer_search___redArg(x1, x2, x3, x4);
     }
 }
 
