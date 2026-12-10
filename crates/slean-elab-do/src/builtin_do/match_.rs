@@ -297,18 +297,20 @@ pub fn with_elaborated_lhs(
             Ok(dm::msg(vec![text("patterns: "), of_array(&p, dm::of_expr)]))
         })?;
     }
-    let cont = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(3, move |m, args| {
-        let local_decls =
-            LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(args[0].clone());
-        let patterns =
-            LArray::<lean_types::lean::meta::r#match::basic::Pattern>::from_obj(args[1].clone());
-        let alt_lhs = AltLHS::mk(
-            lhs_stx.clone(),
-            List::from_vec(local_decls.iter().cloned().collect()),
-            List::from_vec(patterns.iter().cloned().collect()),
-        );
-        Closure::cast_ref(&k).call(m, vec![alt_lhs.into_obj()])
-    });
+    let cont =
+        Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(3, move |m, args| {
+            let local_decls =
+                LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(args[0].clone());
+            let patterns = LArray::<lean_types::lean::meta::r#match::basic::Pattern>::from_obj(
+                args[1].clone(),
+            );
+            let alt_lhs = AltLHS::mk(
+                lhs_stx.clone(),
+                List::from_vec(local_decls.iter().cloned().collect()),
+                List::from_vec(patterns.iter().cloned().collect()),
+            );
+            Closure::cast_ref(&k).call(m, vec![alt_lhs.into_obj()])
+        });
     lean_calls::lean::elab::r#match::with_dep_elim_patterns::<Obj>(
         m,
         pattern_var_decls,
@@ -422,7 +424,7 @@ pub fn elab_match_alts(
     alts: LArray<MatchAltView>,
     dec: DoElemCont,
 ) -> R<Prod<Expr, Prod<LArray<AltLHS>, LArray<Expr>>>> {
-    let expand = Closure::from_fn(2, move |args| {
+    let expand = Closure::from_fn_local(2, move |args| {
         let ctx = lean_types::init::prelude::Context::cast_ref(&args[0]);
         let st = lean_types::init::prelude::State::from_obj(args[1].clone());
         // `DoMatchAltView := Term.MatchAltView ``doSeq`
@@ -761,7 +763,7 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
 
     // Expand alts
     let s2 = s.clone();
-    let x = Closure::from_fn(2, move |args| {
+    let x = Closure::from_fn_local(2, move |args| {
         lean_calls::lean::elab::binders_util::expand_match_alts_q(
             s2.clone(),
             lean_types::init::prelude::Context::cast_ref(&args[0]),
