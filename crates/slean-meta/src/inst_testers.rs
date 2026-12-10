@@ -48,11 +48,10 @@ slean_core::static_name! {
     N_INSTSUBNAT = "instSubNat";
 }
 
-/// `isDefEqI e inst` (`withReducibleAndInstances (isDefEq e inst)`).
+/// `isDefEqI e inst`: `withImplicit <| isDefEq e inst` (Lean/Meta/Basic.lean), at `implicit`
+/// transparency, which also unfolds `[implicit_reducible]` constants (not `instances`).
 fn is_def_eq_i(m: &mut MetaM<'_>, e: &Expr, inst: Expr) -> R<bool> {
-    m.with_transparency(TransparencyMode::Instances, |m| {
-        m.is_def_eq(e.clone(), inst)
-    })
+    m.with_transparency(TransparencyMode::Implicit, |m| m.is_def_eq(e.clone(), inst))
 }
 
 /// `Lean.Meta.Structural`'s nat_structural testers.
