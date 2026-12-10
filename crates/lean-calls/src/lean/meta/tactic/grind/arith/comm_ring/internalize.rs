@@ -32,10 +32,3 @@ lean_obj::import! {
     #[slot]
     pub fn process_pow_identity_vars(m: &mut lean_types::monad::RingM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_processPowIdentityVars"(m..11);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Meta.Sym.Arith.isNegInst._at_._private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.toInt?.spec_0` (calls-aux.txt)
-    pub fn ring_is_neg_inst(m: &mut lean_types::monad::RingM<'_>, inst: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_isNegInst___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_toInt_x3f_spec__0"(inst, m..11);
-    /// `Lean.Meta.Sym.Arith.denoteNum._at_._private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.processInv.spec_3` (calls-aux.txt)
-    pub fn ring_denote_num(m: &mut lean_types::monad::RingM<'_>, k: &lean_obj::Int) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Arith_denoteNum___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_processInv_spec__3"(k, m..11);
-}

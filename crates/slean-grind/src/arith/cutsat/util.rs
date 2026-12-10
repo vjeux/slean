@@ -806,11 +806,10 @@ pub fn poly_norm_comm_ring_q(
         else {
             return Ok(LOption::none());
         };
-        let e1 =
-            lean_calls::lean::meta::tactic::grind::arith::comm_ring::eq_cnstr::ring_denote_poly(
-                r,
-                p1.clone(),
-            )?;
+        let e1 = slean_sym::arith::denote_expr::denote_poly(
+            &mut crate::arith::comm_ring::arith_insts::RingArith(r),
+            &p1,
+        )?;
         let e1 = lean_calls::lean::meta::tactic::grind::simp::preprocess_light(r.inner_mut(), e1)?;
         lean_calls::lean::meta::tactic::grind::types::grind_internalize(
             r.inner_mut(),

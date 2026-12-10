@@ -8,6 +8,7 @@ pub mod insts;
 pub mod monad;
 pub mod norm;
 pub mod poly;
+pub mod reify;
 pub mod safe_poly;
 pub mod to_expr;
 pub mod types;

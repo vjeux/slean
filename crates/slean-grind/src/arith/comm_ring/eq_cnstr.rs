@@ -38,7 +38,6 @@ use lean_calls::init::grind::ring::comm_solver as cs;
 use lean_calls::lean::meta::app_builder::mk_eq;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::eq_cnstr as aux;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_m::{get_next_q, get_one};
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
@@ -171,24 +170,24 @@ fn poly_beq(p: &Poly, q: &Poly) -> bool {
     cs::inst_b_eq_poly_beq(p, q)
 }
 
-/// `c.denoteExpr` at `RingM` (the compiled specialization).
+/// `c.denoteExpr` at `RingM`.
 fn eq_denote(m: &mut RingM<'_>, c: &EqCnstr) -> Res<Expr> {
-    aux::ring_eq_cnstr_denote_expr(m, c.clone())
+    super::denote_expr::eq_cnstr_denote_expr(&mut super::arith_insts::RingArith(m), c)
 }
 
 /// `p.denoteExpr` at `RingM`.
 fn poly_denote(m: &mut RingM<'_>, p: &Poly) -> Res<Expr> {
-    aux::ring_denote_poly(m, p.clone())
+    slean_sym::arith::denote_expr::denote_poly(&mut super::arith_insts::RingArith(m), p)
 }
 
 /// `d.denoteExpr` at `RingM`.
 fn deriv_denote(m: &mut RingM<'_>, d: &PolyDerivation) -> Res<Expr> {
-    aux::ring_poly_derivation_denote_expr(m, d)
+    super::denote_expr::poly_derivation_denote_expr(&mut super::arith_insts::RingArith(m), d)
 }
 
 /// `c.denoteExpr` of a disequality at `RingM`.
 fn diseq_denote(m: &mut RingM<'_>, c: &DiseqCnstr) -> Res<Expr> {
-    aux::ring_diseq_cnstr_denote_expr(m, c)
+    super::denote_expr::diseq_cnstr_denote_expr(&mut super::arith_insts::RingArith(m), c)
 }
 
 /// `inSameRing? a b` (private): the ring of both terms.
@@ -948,7 +947,7 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             42,
         );
     };
-    let sub_fn = aux::ring_get_sub_fn(m)?;
+    let sub_fn = slean_sym::arith::functions::get_sub_fn(&mut super::arith_insts::RingArith(m))?;
     let e = pre(goal(m), Expr::app(Expr::app(sub_fn, a.clone()), b.clone()))?;
     let e2 = e.clone();
     modify_comm_ring_state(m, move |s| {
@@ -957,9 +956,9 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             .insert(e2);
         s.with_inv_set(set.into_obj())
     });
-    let inv_fn = aux::ring_get_inv_fn(m)?;
+    let inv_fn = slean_sym::arith::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
     let e_inv = pre(goal(m), Expr::app(inv_fn, e.clone()))?;
-    let mul_fn = aux::ring_get_mul_fn(m)?;
+    let mul_fn = slean_sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, e), e_inv))?;
     grind_internalize(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
@@ -998,9 +997,9 @@ pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             .insert(a2);
         s.with_inv_set(set.into_obj())
     });
-    let inv_fn = aux::ring_get_inv_fn(m)?;
+    let inv_fn = slean_sym::arith::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
     let a_inv = pre(goal(m), Expr::app(inv_fn, a.clone()))?;
-    let mul_fn = aux::ring_get_mul_fn(m)?;
+    let mul_fn = slean_sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, a.clone()), a_inv))?;
     grind_internalize(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
@@ -1058,9 +1057,10 @@ pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<(
 /// `processNewDiseqCommSemiring a b` (private): through the envelope ring when the semiring
 /// cancels additions, otherwise only a check of the normal forms.
 pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) -> Res<()> {
-    if aux::semiring_get_add_right_cancel_inst_q(s)?
-        .get()
-        .is_some()
+    if slean_sym::arith::functions::get_add_right_cancel_inst_q(
+        &mut super::arith_insts::SemiringArith(s),
+    )?
+    .is_some()
     {
         trace_goal_lazy!(
             s.inner_mut(),

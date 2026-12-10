@@ -3,14 +3,11 @@
 //! (basis and disequalities per ring) and the step-threshold note.
 //!
 //! The private `M := StateT RingInfo MetaM` is threaded explicitly (`ppBasis?`, `ppDiseqs?` and
-//! `ppRing?` are not exported: their glue has no handle for that monad); its `denoteExpr`
-//! specializations are PP's compiled ones (calls-aux.txt). Safe code over lean-types handles;
-//! entries from export!.
+//! `ppRing?` are not exported: their glue has no handle for that monad); its `Sym.Arith` instances
+//! are [`PpArith`]'s, for the generic `denoteExpr`. Safe code over lean-types handles; entries
+//! from export!.
 
 use crate::handles::Res;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::{
-    pp_diseq_cnstr_denote_expr, pp_eq_cnstr_denote_expr, pp_to_trace_elem,
-};
 use lean_containers::PersistentArrayExt;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::grind::config::{Config, ConfigApi};
@@ -89,9 +86,10 @@ pub fn pp_basis_q(m: &mut MetaM<'_>, mut s: Obj) -> Res<(Option<MessageData>, Ob
     let mut basis = Vec::new();
     let cs: Vec<EqCnstr> = ring_info_state(&s).basis().iter().cloned().collect();
     for c in cs {
-        let r = pp_eq_cnstr_denote_expr(m, c, s)?;
-        s = r.snd().clone();
-        basis.push(pp_to_trace_elem(r.fst().clone(), TRACE_ELEM.get().clone()));
+        let mut a = PpArith { meta: m, info: s };
+        let e = super::denote_expr::eq_cnstr_denote_expr(&mut a, &c)?;
+        s = a.info;
+        basis.push(to_trace_elem(e, TRACE_ELEM.get()));
     }
     Ok((to_option(BASIS.get(), || m!("Basis"), basis), s))
 }
@@ -105,9 +103,10 @@ pub fn pp_diseqs_q(m: &mut MetaM<'_>, mut s: Obj) -> Res<(Option<MessageData>, O
         acc
     });
     for d in ds {
-        let r = pp_diseq_cnstr_denote_expr(m, &d, s)?;
-        s = r.snd().clone();
-        diseqs.push(pp_to_trace_elem(r.fst().clone(), TRACE_ELEM.get().clone()));
+        let mut a = PpArith { meta: m, info: s };
+        let e = super::denote_expr::diseq_cnstr_denote_expr(&mut a, &d)?;
+        s = a.info;
+        diseqs.push(to_trace_elem(e, TRACE_ELEM.get()));
     }
     Ok((to_option(DISEQS.get(), || m!("Disequalities"), diseqs), s))
 }
@@ -216,5 +215,106 @@ pub fn entry_push(
     match msg.get().cloned() {
         Some(m) => msgs.push(m),
         None => msgs,
+    }
+}
+
+/// `toTraceElem e cls` (`Lean/Message.lean`): `.trace { cls } (toMessageData e) #[]`.
+fn to_trace_elem(e: lean_types::lean::expr::Expr, cls: &Name) -> MessageData {
+    MessageData::trace(
+        trace_data(cls),
+        lean_calls::lean::message::of_expr(e),
+        LArray::new(),
+    )
+}
+
+/// PP's `M := StateT RingInfo MetaM` with its private instances: `MonadCanon` (`canonExpr` the
+/// identity, `synthInstance?` Meta's), `MonadCommRing` (the info's ring, and `MonadRing` from it),
+/// `MonadGetVar` (the info's state's variables).
+struct PpArith<'b, 'a> {
+    meta: &'b mut MetaM<'a>,
+    info: Obj,
+}
+
+impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
+    fn meta(&mut self) -> &mut MetaM<'a> {
+        self.meta
+    }
+    fn canon_expr(&mut self, e: lean_types::lean::expr::Expr) -> Res<lean_types::lean::expr::Expr> {
+        Ok(e)
+    }
+    fn synth_instance_q(
+        &mut self,
+        ty: lean_types::lean::expr::Expr,
+    ) -> Res<Option<lean_types::lean::expr::Expr>> {
+        let r = lean_calls::lean::meta::synth_instance::synth_instance_q(
+            self.meta,
+            ty,
+            lean_types::Option::none(),
+        )?;
+        Ok(r.get().cloned())
+    }
+    fn get_ring(&mut self) -> Res<lean_types::lean::meta::sym::arith::types::Ring> {
+        use lean_types::lean::meta::sym::arith::types::CommRingApi as _;
+        Ok(ring_info_ring(&self.info).to_ring().clone())
+    }
+    fn modify_ring(
+        &mut self,
+        f: impl FnOnce(
+            lean_types::lean::meta::sym::arith::types::Ring,
+        ) -> lean_types::lean::meta::sym::arith::types::Ring,
+    ) -> Res<()> {
+        use lean_types::lean::meta::sym::arith::types::CommRingApi as _;
+        self.modify_comm_ring(|s| {
+            let r = f(s.to_ring().clone());
+            s.with_to_ring(r)
+        })
+    }
+    fn get_comm_ring(&mut self) -> Res<SymCommRing> {
+        Ok(ring_info_ring(&self.info))
+    }
+    fn modify_comm_ring(&mut self, f: impl FnOnce(SymCommRing) -> SymCommRing) -> Res<()> {
+        let ring = f(ring_info_ring(&self.info));
+        self.info = ring_info(ring, ring_info_state(&self.info));
+        Ok(())
+    }
+    fn get_semiring(&mut self) -> Res<lean_types::lean::meta::sym::arith::types::Semiring> {
+        slean_sym::arith::monad::no_instance(self.meta, "MonadSemiring PP.M")
+    }
+    fn modify_semiring(
+        &mut self,
+        _: impl FnOnce(
+            lean_types::lean::meta::sym::arith::types::Semiring,
+        ) -> lean_types::lean::meta::sym::arith::types::Semiring,
+    ) -> Res<()> {
+        slean_sym::arith::monad::no_instance(self.meta, "MonadSemiring PP.M")
+    }
+    fn get_comm_semiring(
+        &mut self,
+    ) -> Res<lean_types::lean::meta::sym::arith::types::CommSemiring> {
+        slean_sym::arith::monad::no_instance(self.meta, "MonadCommSemiring PP.M")
+    }
+    fn modify_comm_semiring(
+        &mut self,
+        _: impl FnOnce(
+            lean_types::lean::meta::sym::arith::types::CommSemiring,
+        ) -> lean_types::lean::meta::sym::arith::types::CommSemiring,
+    ) -> Res<()> {
+        slean_sym::arith::monad::no_instance(self.meta, "MonadCommSemiring PP.M")
+    }
+    fn get_var(&mut self, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
+        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi as _;
+        let st = ring_info_state(&self.info);
+        let vars = <PersistentArray<lean_types::lean::expr::Expr> as lean_obj::Value>::cast_ref(
+            st.to_ring_state().vars(),
+        );
+        Ok(match x.to_small().and_then(|i| vars.get(i)) {
+            Some(v) => v.clone(),
+            None => lean_calls::init::prelude::panic(
+                lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                lean_obj::LString::new(
+                    "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
+                ),
+            ),
+        })
     }
 }

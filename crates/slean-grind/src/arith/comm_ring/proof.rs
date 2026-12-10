@@ -15,13 +15,13 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
 
+use super::arith_insts::{NcRingArith, NcSemiringArith, RingArith, SemiringArith};
 use super::non_comm::{nc_get_ring, nc_get_ring_state, nc_get_semiring, nc_get_semiring_state};
 use super::ring_m::{get_comm_ring, get_comm_ring_state, no_zero_divisors_inst_q};
 use super::semiring_m::{get_comm_semiring, get_semiring_state};
 use super::types::{poly_derivation_p, semiring_m_run};
 use crate::handles::{Res, meta, panic_m, throw_error};
 use crate::var_rename::{found_vars_to_array, mk_var_rename};
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::proof as aux;
 use lean_calls::lean::meta::tactic::grind::diseq::mk_diseq_proof;
 use lean_calls::lean::meta::tactic::grind::types::{close_goal, mk_eq_proof, push_eq};
 use lean_containers::key::Instances;
@@ -194,7 +194,7 @@ pub fn get_poly_const(m: &mut RingM<'_>, p: Poly) -> Res<Int> {
     match p.view() {
         PolyView::Num { k } => Ok(k.clone()),
         _ => {
-            let e = lean_calls::lean::meta::tactic::grind::arith::comm_ring::eq_cnstr::ring_denote_poly(m, p.clone())?;
+            let e = slean_sym::arith::denote_expr::denote_poly(&mut RingArith(m), &p)?;
             throw_error(
                 m.inner_mut(),
                 m!(
@@ -425,11 +425,11 @@ pub fn mk_semiring_add_right_cancel_prefix(pm: &mut PM<'_>, decl_name: Name) -> 
     let sctx = get_s_context(pm)?;
     let semiring = get_semiring_of(ring_of(pm))?;
     let id = get_semiring_id_of(ring_of(pm))?;
-    let inst = semiring_m_run(
-        goal_of(pm),
-        id,
-        aux::semiring_get_add_right_cancel_inst_q_proof,
-    )?;
+    let inst = semiring_m_run(goal_of(pm), id, |s| {
+        Ok(LOption::from_option(
+            slean_sym::arith::functions::get_add_right_cancel_inst_q(&mut SemiringArith(s))?,
+        ))
+    })?;
     let Some(inst) = inst.get().cloned() else {
         return throw_error(
             goal_of(pm),
@@ -750,7 +750,7 @@ pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
         let ring = get_comm_ring(ring_of(pm))?;
         let r = ring.to_ring();
         let ctx_type = Expr::app(cnst(RARRAY.get(), r.u()), r.r#type().clone());
-        let ctx_val = aux::proof_to_context_expr(pm, vars)?;
+        let ctx_val = to_context_expr(&mut RingArith(ring_of(pm)), &vars)?;
         Ok(Expr::let_e(
             N_CTX.get().clone(),
             ctx_type,
@@ -828,7 +828,7 @@ pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
 /// `toSContextExpr semiringId vars` (private): the semiring variable context.
 pub fn to_s_context_expr(m: &mut RingM<'_>, semiring_id: &Nat, vars: LArray<Expr>) -> Res<Expr> {
     semiring_m_run(m.inner_mut(), semiring_id.clone(), |s| {
-        aux::semiring_to_s_context_expr(s, vars)
+        to_s_context_expr_prime(&mut SemiringArith(s), &vars)
     })
 }
 
@@ -890,7 +890,7 @@ pub fn eq_cnstr_set_unsat(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
                 [r.r#type().clone(), field_inst, a3, a4, refl_true(), a6],
             ))
         } else {
-            let e = aux::proof_eq_cnstr_denote_expr(pm, c.clone())?;
+            let e = super::denote_expr::eq_cnstr_denote_expr(&mut RingArith(ring_of(pm)), &c)?;
             throw_error(
                 goal_of(pm),
                 m!("`grind ring` internal error, unexpected unsat eq proof ", e),
@@ -967,7 +967,7 @@ pub fn set_semiring_diseq_unsat(
     let (vs, r) = rename_all(&vars, &[&sa, &sb])?;
     let sa = expr_rename_vars(&sa, &r);
     let sb = expr_rename_vars(&sb, &r);
-    let ctx = aux::semiring_to_s_context_expr(s, vs)?;
+    let ctx = to_s_context_expr_prime(&mut SemiringArith(s), &vs)?;
     let sr = semiring.to_semiring();
     let h = apps(
         cnst(EQ_NORM_S.get(), sr.u()),
@@ -995,7 +995,7 @@ pub fn set_non_comm_ring_diseq_unsat(
     let (vs, r) = rename_all(&vars, &[&ra, &rb])?;
     let ra = expr_rename_vars(&ra, &r);
     let rb = expr_rename_vars(&rb, &r);
-    let ctx = aux::nc_ring_to_context_expr(n, vs)?;
+    let ctx = to_context_expr(&mut NcRingArith(n), &vs)?;
     let h = if let Some(ci) = ring.char_inst_q().get().cloned() {
         apps(
             cnst(EQ_OF_TO_POLY_C_NC_EQ.get(), ring.u()),
@@ -1031,7 +1031,7 @@ pub fn set_non_comm_semiring_diseq_unsat(
     let (vs, r) = rename_all(&vars, &[&sa, &sb])?;
     let sa = expr_rename_vars(&sa, &r);
     let sb = expr_rename_vars(&sb, &r);
-    let ctx = aux::nc_semiring_to_s_context_expr(n, vs)?;
+    let ctx = to_s_context_expr_prime(&mut NcSemiringArith(n), &vs)?;
     let h = apps(
         cnst(EQ_NORM_S_NC.get(), semiring.u()),
         [
@@ -1068,12 +1068,14 @@ pub fn norm(
 
 /// `lhs.denoteExpr' vars` at `RingM`.
 fn denote_prime(m: &mut RingM<'_>, vars: &LArray<Expr>, e: &RingExpr) -> Res<Expr> {
-    aux::ring_denote_ring_expr_prime(m, vars.clone(), e.clone())
+    let vs: Vec<Expr> = vars.iter().cloned().collect();
+    slean_sym::arith::denote_expr::denote_ring_expr_prime(&mut RingArith(m), &vs, e)
 }
 
 /// `lhs.denoteExpr' vars` at `NonCommRingM`.
 fn nc_denote_prime(n: &mut NonCommRingM<'_>, vars: &LArray<Expr>, e: &RingExpr) -> Res<Expr> {
-    aux::nc_ring_denote_ring_expr_prime(n, vars.clone(), e.clone())
+    let vs: Vec<Expr> = vars.iter().cloned().collect();
+    slean_sym::arith::denote_expr::denote_ring_expr_prime(&mut NcRingArith(n), &vs, e)
 }
 
 /// `mkPropEq a b` (`@Eq Prop a b`).
@@ -1102,7 +1104,7 @@ pub fn mk_le_iff_proof(
     let r = ring.to_ring();
     let vars = get_comm_ring_state(m)?.to_ring_state().vars().clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
-    let ctx = aux::ring_to_context_expr(m, nr.vars().clone())?;
+    let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
         cnst(LE_NORM_EXPR.get(), r.u()),
         [
@@ -1154,7 +1156,7 @@ pub fn mk_lt_iff_proof(
     let r = ring.to_ring();
     let vars = get_comm_ring_state(m)?.to_ring_state().vars().clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
-    let ctx = aux::ring_to_context_expr(m, nr.vars().clone())?;
+    let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
         cnst(LT_NORM_EXPR.get(), r.u()),
         [
@@ -1212,7 +1214,7 @@ pub fn mk_eq_iff_proof(
     let r = ring.to_ring();
     let vars = get_comm_ring_state(m)?.to_ring_state().vars().clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
-    let ctx = aux::ring_to_context_expr(m, nr.vars().clone())?;
+    let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
         cnst(EQ_NORM_EXPR.get(), r.u()),
         [r.r#type().clone(), ring.comm_ring_inst().clone()],
@@ -1246,7 +1248,7 @@ pub fn mk_term_eq_proof(m: &mut RingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Exp
     let vars = get_comm_ring_state(m)?.to_ring_state().vars().clone();
     let zero = RingExpr::num(Int::from_i64(0));
     let nr = norm(&vars, e, zero.clone(), e2, zero);
-    let ctx = aux::ring_to_context_expr(m, nr.vars().clone())?;
+    let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
         cnst(EQ_OF_TO_POLY_EQ.get(), r.u()),
         [r.r#type().clone(), ring.comm_ring_inst().clone()],
@@ -1283,7 +1285,7 @@ pub fn mk_non_comm_le_iff_proof(
     let ring = nc_get_ring(n)?;
     let vars = nc_get_ring_state(n)?.vars().clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
-    let ctx = aux::nc_ring_to_context_expr(n, nr.vars().clone())?;
+    let ctx = to_context_expr(&mut NcRingArith(n), nr.vars())?;
     let h = apps(
         cnst(LE_NORM_EXPR_NC.get(), ring.u()),
         [
@@ -1335,7 +1337,7 @@ pub fn mk_non_comm_lt_iff_proof(
     let ring = nc_get_ring(n)?;
     let vars = nc_get_ring_state(n)?.vars().clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
-    let ctx = aux::nc_ring_to_context_expr(n, nr.vars().clone())?;
+    let ctx = to_context_expr(&mut NcRingArith(n), nr.vars())?;
     let h = apps(
         cnst(LT_NORM_EXPR_NC.get(), ring.u()),
         [
@@ -1381,7 +1383,7 @@ pub fn mk_non_comm_eq_iff_proof(
     let ring = nc_get_ring(n)?;
     let vars = nc_get_ring_state(n)?.vars().clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
-    let ctx = aux::nc_ring_to_context_expr(n, nr.vars().clone())?;
+    let ctx = to_context_expr(&mut NcRingArith(n), nr.vars())?;
     let h = apps(
         cnst(EQ_NORM_EXPR_NC.get(), ring.u()),
         [ring.r#type().clone(), ring.ring_inst().clone()],
@@ -1414,7 +1416,7 @@ pub fn mk_non_comm_term_eq_proof(n: &mut NonCommRingM<'_>, e: RingExpr, e2: Ring
     let vars = nc_get_ring_state(n)?.vars().clone();
     let zero = RingExpr::num(Int::from_i64(0));
     let nr = norm(&vars, e, zero.clone(), e2, zero);
-    let ctx = aux::nc_ring_to_context_expr(n, nr.vars().clone())?;
+    let ctx = to_context_expr(&mut NcRingArith(n), nr.vars())?;
     let h = apps(
         cnst(EQ_OF_TO_POLY_NC_EQ.get(), ring.u()),
         [ring.r#type().clone(), ring.ring_inst().clone()],
@@ -1433,4 +1435,43 @@ pub fn mk_non_comm_term_eq_proof(n: &mut NonCommRingM<'_>, e: RingExpr, e2: Ring
     let a = nc_denote_prime(n, &vs, nr.lhs())?;
     let b = nc_denote_prime(n, &vs, nr.lhs_prime())?;
     Ok(expected(h, apps(f, [a, b])))
+}
+
+/// `toContextExpr vars` (private): the variable context of a ring proof (`RArray` of the
+/// variables, or of `↑0` when there are none; `↑0` built only then, as Lean does).
+fn to_context_expr<'a, A: slean_sym::arith::monad::ArithM<'a>>(
+    d: &mut A,
+    vars: &LArray<Expr>,
+) -> Res<Expr> {
+    use lean_types::lean::meta::sym::arith::types::RingApi as _;
+    let ring = d.get_ring()?;
+    let vs: Vec<Expr> = vars.iter().cloned().collect();
+    let zero = if vs.is_empty() {
+        Expr::app(
+            slean_sym::arith::functions::get_nat_cast_fn(d)?,
+            nat_to_expr(&Nat::small(0)),
+        )
+    } else {
+        Expr::bvar(Nat::small(0))
+    };
+    slean_sym::arith::norm::mk_context(d.meta(), ring.r#type(), &zero, &vs)
+}
+
+/// `toSContextExpr' vars` (private): [`to_context_expr`] for a semiring.
+fn to_s_context_expr_prime<'a, A: slean_sym::arith::monad::ArithM<'a>>(
+    d: &mut A,
+    vars: &LArray<Expr>,
+) -> Res<Expr> {
+    use lean_types::lean::meta::sym::arith::types::SemiringApi as _;
+    let semiring = d.get_semiring()?;
+    let vs: Vec<Expr> = vars.iter().cloned().collect();
+    let zero = if vs.is_empty() {
+        Expr::app(
+            slean_sym::arith::functions::get_nat_cast_fn_p(d)?,
+            nat_to_expr(&Nat::small(0)),
+        )
+    } else {
+        Expr::bvar(Nat::small(0))
+    };
+    slean_sym::arith::norm::mk_context(d.meta(), semiring.r#type(), &zero, &vs)
 }

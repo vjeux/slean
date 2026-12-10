@@ -26,8 +26,6 @@ use crate::arith::util::is_int_module_virtual_parent;
 use crate::handles::{Res, config, meta, trace_goal};
 use lean_calls::lean::meta::app_builder::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::meta::lit_values::get_nat_value_q;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::eq_cnstr as aux_eq;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::internalize as aux;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::{
     ncreify_q, ncsreify_q, reify_q, sreify_q,
 };
@@ -174,7 +172,7 @@ pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
     let e = lean_calls::lean::meta::basic::instantiate_m_vars_if_m_var_app(meta(goal(m)), e)?;
     if let Some(a) = match_app(&e, NEG.get(), 3) {
         let (i, a) = (a[1].clone(), a[2].clone());
-        if !aux::ring_is_neg_inst(m, &i)? {
+        if !slean_sym::arith::reify::is_neg_inst(&mut super::arith_insts::RingArith(m), &i)? {
             return Ok(LOption::none());
         }
         let Some(b) = match_app(&a, OF_NAT.get(), 3) else {
@@ -202,7 +200,7 @@ pub fn is_inv_inst(m: &mut RingM<'_>, inst: &Expr) -> Res<bool> {
     if get_comm_ring(m)?.field_inst_q().get().is_none() {
         return Ok(false);
     }
-    let inv_fn = aux_eq::ring_get_inv_fn(m)?;
+    let inv_fn = slean_sym::arith::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
     Ok(lean_calls::lean::expr::app_arg_bang(&inv_fn).ptr_eq(inst))
 }
 
@@ -246,8 +244,12 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
             let (char_inst, c) = (ci.fst().clone(), ci.snd().clone());
             let refl = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
             if c.is_zero() {
-                let mul_fn = aux_eq::ring_get_mul_fn(m)?;
-                let one = aux::ring_denote_num(m, &Int::from_i64(1))?;
+                let mul_fn =
+                    slean_sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
+                let one = slean_sym::arith::denote_expr::denote_num(
+                    &mut super::arith_insts::RingArith(m),
+                    &Int::from_i64(1),
+                )?;
                 let expected = mk_eq(meta(goal(m)), apps(mul_fn, [a, e]), one)?;
                 let h = apps(
                     cnst(INV_INT_EQ.get(), &u),
@@ -261,7 +263,10 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                 );
                 push_inv_fact(m, expected, h)?;
             } else if k.emod(&Int::of_nat(&c)) == Int::from_i64(0) {
-                let zero = aux::ring_denote_num(m, &Int::from_i64(0))?;
+                let zero = slean_sym::arith::denote_expr::denote_num(
+                    &mut super::arith_insts::RingArith(m),
+                    &Int::from_i64(0),
+                )?;
                 let expected = mk_eq(meta(goal(m)), e, zero)?;
                 let h = apps(
                     cnst(INV_ZERO_EQ_C.get(), &u),
@@ -276,8 +281,12 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                 );
                 push_inv_fact(m, expected, h)?;
             } else {
-                let mul_fn = aux_eq::ring_get_mul_fn(m)?;
-                let one = aux::ring_denote_num(m, &Int::from_i64(1))?;
+                let mul_fn =
+                    slean_sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
+                let one = slean_sym::arith::denote_expr::denote_num(
+                    &mut super::arith_insts::RingArith(m),
+                    &Int::from_i64(1),
+                )?;
                 let expected = mk_eq(meta(goal(m)), apps(mul_fn, [a, e]), one)?;
                 let h = apps(
                     cnst(INV_INT_EQ_C.get(), &u),
