@@ -63,9 +63,19 @@ fn goal_msg(g: &MVarId) -> lean_types::lean::message::MessageData {
     lean_types::lean::message::MessageData::of_goal(g.clone())
 }
 
-/// `isDiscrGenException ex`.
+/// `isDiscrGenException ex`: the internal exception `generalizeMatchDiscrs` throws on failure.
 pub fn is_discr_gen_exception(ex: &Exception) -> bool {
-    lean_calls::lean::meta::tactic::split::is_discr_gen_exception(ex)
+    use lean_types::lean::exception::ExceptionView;
+    use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
+    match ex.view() {
+        ExceptionView::Internal { id, .. } => {
+            *id.idx()
+                == *lean_calls::lean::meta::tactic::split::DISCR_GEN_EX_ID
+                    .get()
+                    .idx()
+        }
+        _ => false,
+    }
 }
 
 /// `mkDiscrGenErrorMsg e`.
@@ -874,6 +884,10 @@ pub fn simp_match_target_core(
 
 pub mod exports {
     use super::*;
+
+    pub fn is_discr_gen_exception(ex: &Exception) -> bool {
+        super::is_discr_gen_exception(ex)
+    }
 
     pub fn simp_match_core_pre(
         s: &mut lean_types::monad::MetaSimpM<'_>,

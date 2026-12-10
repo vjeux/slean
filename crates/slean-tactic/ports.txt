@@ -813,3 +813,4 @@ _private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.mkExtIffType = elab::tactic
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchCore.pre = meta::tactic::split::exports::simp_match_core_pre
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchCore = meta::tactic::split::exports::simp_match_core
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchTargetCore = meta::tactic::split::exports::simp_match_target_core
+# pending (batch off until the landing gate): Lean.Meta.Split.isDiscrGenException = meta::tactic::split::exports::is_discr_gen_exception
