@@ -3395,6 +3395,19 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValueUsingInhabited___boxed;
         red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValueUsingInhabited___redArg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValueUsingInhabited___redArg___boxed;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.registerFieldMVarError" = crate::struct_inst::register_field_mvar_error {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_registerFieldMVarError(x0: &lean_types::lean::expr::Expr, x1: lean_types::init::prelude::Syntax, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_registerFieldMVarError___boxed;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_registerFieldMVarError___redArg(x0 borrowed, x1, x2, x6 borrowed, void) boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_registerFieldMVarError___redArg___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructField" = crate::struct_inst::elab_struct_field {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructField(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::TSyntax, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructField___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.finalize" = crate::struct_inst::finalize {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_finalize(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_finalize___boxed;
+    }
 }
 
 lean_obj::export! {

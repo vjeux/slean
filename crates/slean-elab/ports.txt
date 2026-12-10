@@ -616,3 +616,6 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addStructFieldAux = st
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addStructFieldMVar = struct_inst::add_struct_field_mvar
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeExpr = struct_inst::normalize_expr
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getFieldDefaultValueUsingInhabited = struct_inst::get_field_default_value_using_inhabited
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.registerFieldMVarError = struct_inst::register_field_mvar_error
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructField = struct_inst::elab_struct_field
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.finalize = struct_inst::finalize

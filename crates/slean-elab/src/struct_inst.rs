@@ -194,3 +194,142 @@ pub fn get_field_default_value_using_inhabited(
         Err(_) => Ok(LOption::none()),
     }
 }
+
+/// `registerFieldMVarError e ref fieldName`.
+pub fn register_field_mvar_error(
+    m: &mut StructInstM<'_>,
+    e: &Expr,
+    r: Syntax,
+    field_name: Name,
+) -> Result<()> {
+    let msg = MessageData::compose(
+        MessageData::compose(
+            text("Cannot synthesize placeholder for field `"),
+            lean_calls::lean::message::of_name(field_name),
+        ),
+        text("`"),
+    );
+    lean_calls::lean::elab::term::term_elab_m::register_custom_error_if_m_var(
+        m.inner_mut(),
+        e,
+        r,
+        msg,
+    )?;
+    Ok(())
+}
+
+/// `elabStructField fieldName stx fieldType`: the field's value elaborated against its normalized
+/// type.
+pub fn elab_struct_field(
+    m: &mut StructInstM<'_>,
+    field_name: Name,
+    stx: lean_types::init::prelude::TSyntax,
+    field_type: Expr,
+) -> Result<Expr> {
+    let stx = stx.raw().clone();
+    let field_type = normalize_expr(m, field_type, true)?;
+    let ft = field_type.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_STRUCT_INST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| {
+            Ok(MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        text("elaborating field `"),
+                        lean_calls::lean::message::of_name(field_name),
+                    ),
+                    text("` : "),
+                ),
+                lean_calls::lean::message::of_expr(ft),
+            ))
+        },
+        move |m| {
+            lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+                m.inner_mut(),
+                stx,
+                LOption::some(field_type),
+                true,
+                true,
+                LOption::none(),
+            )
+        },
+        true,
+        "",
+    )
+}
+
+/// `finalize`: the constructor application with the elaborated fields, instance arguments and
+/// default values synthesized, compacted, and the lifted `let`s bound (or zeta-reduced in
+/// patterns).
+pub fn finalize(m: &mut StructInstM<'_>) -> Result<Expr> {
+    let r = m.ctx().view_().r#ref().clone();
+    with_ref(m, &r, |m| {
+        slean_core::rt::trace::with_trace_node(
+            m,
+            ELAB_STRUCT_INST.get(),
+            slean_core::rt::trace::default_trace_result,
+            |_, res: &Result<Expr>| {
+                Ok(match res {
+                    Ok(e) => MessageData::compose(
+                        text("finalized: "),
+                        lean_calls::lean::message::of_expr(e.clone()),
+                    ),
+                    Err(ex) => MessageData::compose(
+                        text("finalization failure: "),
+                        lean_calls::lean::exception::to_message_data(ex.clone()),
+                    ),
+                })
+            },
+            finalize_body,
+            true,
+            "",
+        )
+    })
+}
+
+fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let trace_val = |m: &mut StructInstM<'_>, header: &'static str, val: &Expr| {
+        let v = val.clone();
+        slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
+            MessageData::compose(text(header), lean_calls::lean::message::indent_expr(v))
+        })
+    };
+    let fields = m.with_state(|s| s.fields().clone());
+    let val = lean_calls::lean::expr::beta(m.ctx().val().clone(), fields);
+    trace_val(m, "constructor", &val)?;
+    let inst_mvars = m.with_state(|s| s.inst_m_vars().clone());
+    crate::app::synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, val.clone())?;
+    trace_val(m, "constructor after synthesizing instMVars", &val)?;
+    lean_calls::lean::elab::struct_inst::synth_opt_param_fields(m)?;
+    trace_val(m, "constructor after synthesizing defaults", &val)?;
+    let val = lean_calls::lean::elab::struct_inst::eta_struct_reduce_prime(m, val)?;
+    let lifted = m.with_state(|s| s.lifted_f_vars().clone());
+    if m.inner().ctx().in_pattern() {
+        let val =
+            lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m.inner_mut(), val)?;
+        let fvar_ids: Vec<lean_types::lean::expr::FVarId> = lifted
+            .iter()
+            .map(|x| match x.view() {
+                ExprView::Fvar { fvar_id } => fvar_id.clone(),
+                _ => panic!("liftedFVars holds free variables"),
+            })
+            .collect();
+        lean_calls::lean::meta::transform::zeta_delta_f_vars(
+            m.inner_mut().inner_mut(),
+            val,
+            lean_obj::LArray::from_vec(fvar_ids),
+        )
+    } else {
+        lean_calls::lean::meta::basic::mk_let_f_vars(
+            m.inner_mut().inner_mut(),
+            &lifted,
+            val,
+            true,
+            true,
+            1,
+        )
+    }
+}
