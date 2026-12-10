@@ -1693,10 +1693,7 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
             "invalid 'add_decl_doc', declaration is in an imported module",
         );
     }
-    lean_calls::lean::elab::builtin_command::throw_if_has_doc_string_at_elab_add_decl_doc(
-        m,
-        decl_name.clone(),
-    )?;
+    throw_if_has_doc_string(m, &decl_name)?;
     if lean_calls::lean::elab::builtin_command::find_declaration_ranges_core_q_at_elab_add_decl_doc(
         m,
         decl_name.clone(),
@@ -2134,4 +2131,45 @@ pub fn typeless_binder_q(
         return LOption::none();
     }
     LOption::none()
+}
+
+/// `throwIfHasDocString declName` (Lean.DocString.Extension) in `CommandElabM`, its Rust caller's
+/// monad: throws if the declaration has a Markdown or Verso docstring on this branch.
+pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> CommandResult<()> {
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let env = m.with_state(|s| s.env().clone());
+    let local = AsyncMode::local();
+    let has = lean_calls::lean::env_extension::contains(
+        Inhabited::mk(lean_obj::LString::new("")),
+        lean_calls::lean::doc_string::extension::DOC_STRING_EXT.get(),
+        env.clone(),
+        decl_name.clone(),
+        &local,
+    ) || lean_calls::lean::env_extension::contains(
+        Inhabited::mk(
+            lean_calls::lean::doc_string::extension::INST_INHABITED_VERSO_DOC_STRING_DEFAULT
+                .get()
+                .clone(),
+        ),
+        lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get(),
+        env,
+        decl_name.clone(),
+        &local,
+    );
+    if has {
+        let msg = compose(
+            compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "invalid doc string, declaration `",
+                )),
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            ),
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                "` already has one",
+            )),
+        );
+        return throw_msg(m, msg);
+    }
+    Ok(())
 }

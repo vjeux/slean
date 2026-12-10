@@ -151,8 +151,6 @@ lean_obj::global! {
 }
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
-    /// `Lean.Doc.onlyCode._at_.Lean.Doc.kw.spec_0` (calls-aux.txt)
-    pub fn doc_only_code_kw(m: &mut lean_types::monad::DocM<'_>, xs: lean_obj::Obj) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_Doc_onlyCode___at___00Lean_Doc_kw_spec__0"(xs, m..9 scalar(0));
     /// `Lean.logErrorAt._at_.Lean.Doc.kw!.spec_0` (calls-aux.txt)
     pub fn doc_log_error_at_kw_bang(m: &mut lean_types::monad::DocM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logErrorAt___at___00Lean_Doc_kw_x21_spec__0"(r, msg, m..9 scalar(0));
     /// `Lean.unresolveNameGlobalAvoidingLocals._at_.Lean.Doc.kw!.spec_1` (calls-aux.txt)

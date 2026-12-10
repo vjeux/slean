@@ -404,8 +404,6 @@ lean_obj::import! {
     pub fn log_error_at_fail_if_succeeds(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_Elab_Command_failIfSucceeds_spec__1"(msg, m..2);
     /// `Lean.logInfo._at_.Lean.Elab.Command.elabVersion.spec_1` (calls-aux.txt)
     pub fn log_info_at_elab_version(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00Lean_Elab_Command_elabVersion_spec__1"(msg, m..2);
-    /// `Lean.throwIfHasDocString._at_.Lean.Elab.Command.elabAddDeclDoc.spec_0` (calls-aux.txt)
-    pub fn throw_if_has_doc_string_at_elab_add_decl_doc(m: &mut lean_types::monad::CommandM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwIfHasDocString___at___00Lean_Elab_Command_elabAddDeclDoc_spec__0"(decl_name, m..2);
     /// `Lean.findDeclarationRangesCore?._at_.Lean.Elab.Command.elabAddDeclDoc.spec_1` (calls-aux.txt)
     pub fn find_declaration_ranges_core_q_at_elab_add_decl_doc(m: &mut lean_types::monad::CommandM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::data::declaration_range::DeclarationRanges>, lean_types::lean::exception::Exception> = "l_Lean_findDeclarationRangesCore_x3f___at___00Lean_Elab_Command_elabAddDeclDoc_spec__1"(decl_name, m..2);
     /// `Lean.Elab.addDeclarationRangesFromSyntax._at_.Lean.Elab.Command.elabAddDeclDoc.spec_2` (calls-aux.txt)
