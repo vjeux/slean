@@ -1,0 +1,127 @@
+//! Port of `Lean.Compiler.LCNF.Toposort` (`src/Lean/Compiler/LCNF/Toposort.lean`, Copyright Lean
+//! FRO, Apache 2.0) on lean-obj's safe API: an SCC's declarations in reverse topological order of
+//! their constant references (and initializers), as EmitC's closed-term emission expects.
+
+use lean_obj::LArray;
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{
+    Code, CodeView, Decl, DeclApi as _, DeclValueView, LetDeclApi as _, LetValueView, SignatureApi as _,
+};
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use std::collections::{HashMap, HashSet};
+
+/// `Code.forM c f`: `f` on `c`, then on its continuations, local function bodies and alternatives,
+/// in Lean's order.
+pub(crate) fn code_for_each(c: &Code, f: &mut dyn FnMut(&Code)) {
+    use lean_types::lean::compiler::lcnf::basic::{CasesApi as _, FunDeclApi as _};
+    f(c);
+    match c.view() {
+        CodeView::Let { k, .. }
+        | CodeView::Oset { k, .. }
+        | CodeView::Sset { k, .. }
+        | CodeView::Uset { k, .. }
+        | CodeView::Inc { k, .. }
+        | CodeView::Dec { k, .. }
+        | CodeView::SetTag { k, .. }
+        | CodeView::Del { k, .. } => code_for_each(k, f),
+        CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
+            code_for_each(decl.value(), f);
+            code_for_each(k, f);
+        }
+        CodeView::Cases { cases } => {
+            for alt in cases.alts().iter() {
+                code_for_each(crate::lcnf::basic::alt_code(alt), f);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The constant a `let` calls (`.const`, `.fap` or `.pap`), if any.
+pub(crate) fn let_called_const(c: &Code) -> Option<Name> {
+    let CodeView::Let { decl, .. } = c.view() else {
+        return None;
+    };
+    match decl.value().view() {
+        LetValueView::Const { decl_name, .. } => Some(decl_name.clone()),
+        LetValueView::Fap { r#fn, .. } | LetValueView::Pap { r#fn, .. } => Some(r#fn.clone()),
+        _ => None,
+    }
+}
+
+fn decl_name(d: &Decl) -> Name {
+    d.to_signature().name().clone()
+}
+
+struct Topo<'d> {
+    decls_map: HashMap<Name, &'d Decl>,
+    seen: HashSet<Name>,
+    order: Vec<Decl>,
+    env: lean_types::lean::environment::LeanEnvironment,
+}
+
+impl<'d> Topo<'d> {
+    /// `toposort.process decl`.
+    fn process(&mut self, decl: &'d Decl) {
+        let n = decl_name(decl);
+        if self.seen.contains(&n) {
+            return;
+        }
+        self.seen.insert(n.clone());
+        if let DeclValueView::Code { code } = decl.value().view() {
+            let mut called = Vec::new();
+            code_for_each(code, &mut |c| {
+                if let Some(n) = let_called_const(c) {
+                    called.push(n);
+                }
+            });
+            for c in called {
+                self.visit_const(&c);
+            }
+        }
+        let init = lean_calls::lean::compiler::init_attr::get_builtin_init_fn_name_for_q(self.env.clone(), n.clone());
+        let init = match init.get() {
+            Some(i) => Some(i.clone()),
+            None => lean_calls::lean::compiler::init_attr::get_init_fn_name_for_q(self.env.clone(), n.clone()).get().cloned(),
+        };
+        if let Some(i) = init {
+            self.visit_const(&i);
+        }
+        self.order.push(decl.clone());
+    }
+
+    /// `toposort.visitConst declName`.
+    fn visit_const(&mut self, n: &Name) {
+        if let Some(d) = self.decls_map.get(n).copied() {
+            self.process(d);
+        }
+    }
+}
+
+/// `toposort decls`.
+pub fn toposort(m: &mut CompilerM<'_>, decls: &[Decl]) -> Vec<Decl> {
+    use slean_core::rt::core_m::CoreOps;
+    // `Std.HashMap.ofArray`: a later declaration of the same name replaces an earlier one.
+    let mut decls_map = HashMap::new();
+    for d in decls {
+        decls_map.insert(decl_name(d), d);
+    }
+    let mut t = Topo { decls_map, seen: HashSet::new(), order: Vec::with_capacity(decls.len()), env: m.inner().env() };
+    for d in decls {
+        t.process(d);
+    }
+    t.order
+}
+
+/// Port entries of `Lean.Compiler.LCNF.Toposort`.
+pub mod entries {
+    use super::*;
+
+    /// `toposortDecls` (the pass's `run`).
+    pub fn toposort_decls(m: &mut CompilerM<'_>, _pu: lean_types::lean::compiler::lcnf::basic::Purity, decls: LArray<Decl>) -> Result<LArray<Decl>, Exception> {
+        let v: Vec<Decl> = decls.iter().cloned().collect();
+        Ok(LArray::from_vec(super::toposort(m, &v)))
+    }
+}
