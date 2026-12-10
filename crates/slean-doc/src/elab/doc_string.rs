@@ -1467,7 +1467,7 @@ pub fn shadowed_hint(
         str_msg(kind.clone()),
         ":"
     );
-    c::mk_suggestion(m, name.raw().clone(), title, LArray::from_vec(ss))
+    mk_suggestion(m, name.raw().clone(), title, LArray::from_vec(ss))
 }
 
 /// `throwUnknownDocElem envEntries builtins name kind`: "is not registered" when `name` resolves to
@@ -1791,7 +1791,7 @@ fn elab_inline_code_suggestions(
             )),
         ),
     ));
-    let hint = c::mk_suggestion(
+    let hint = mk_suggestion(
         m,
         stx.raw().clone(),
         msg::of_str("Insert a role to document it:"),
@@ -2071,7 +2071,7 @@ fn elab_block_code_suggestions(
         ss.push(Prod::new(ls(&fst), Prod::new(more, LOption::none())));
     }
     qsort(&mut ss, &mut |x, y| x.fst().as_str() < y.fst().as_str());
-    let hint = c::mk_suggestion(
+    let hint = mk_suggestion(
         m,
         opener.raw().clone(),
         msg::of_str("Insert a specific kind of code block:"),
@@ -4031,4 +4031,54 @@ pub fn sort_suggestions(
         )
     });
     LArray::from_vec(v)
+}
+
+/// `mkSuggestion ref hintTitle newStrings`: in interactive mode a hint whose suggestions replace
+/// `ref`; in batch mode the hint's title, then each suggestion as the diff of the source's lines
+/// it makes.
+pub fn mk_suggestion(
+    m: &mut DocM<'_>,
+    r#ref: Syntax,
+    hint_title: MessageData,
+    new_strings: LArray<Prod<LString, Prod<LOption<LString>, LOption<LString>>>>,
+) -> R<MessageData> {
+    use lean_types::lean::data::position::FileMapApi as _;
+    match suggestion_mode(m) {
+        SuggestionMode::Interactive => {
+            let n = new_strings.len();
+            let ss = c::doc_mk_suggestion_suggestions(n, 0, new_strings);
+            lift_core(m, |core| {
+                lean_calls::lean::meta::hint::hint(
+                    core,
+                    hint_title,
+                    &ss,
+                    LOption::some(r#ref),
+                    LOption::none(),
+                    false,
+                )
+            })
+        }
+        SuggestionMode::Batch => {
+            let range = lean_calls::lean::syntax::syntax_get_range_q(&r#ref, false);
+            let Some(range) = range.get() else {
+                return Ok(m!(""));
+            };
+            let source = get_file_map(m).source().clone();
+            let (b, e) = (range.start().clone(), range.stop().clone());
+            let zero = lean_types::init::prelude::PosRaw::mk(Nat::small(0));
+            let pre = lean_calls::init::data::string::basic::raw_extract(&source, &zero, &b);
+            let end = lean_types::init::prelude::PosRaw::mk(Nat::small(source.as_str().len()));
+            let post = lean_calls::init::data::string::basic::raw_extract(&source, &e, &end);
+            let n = new_strings.len();
+            let edits = c::doc_mk_suggestion_edits(source, pre, &post, n, 0, new_strings);
+            let lines = lean_calls::init::prelude::to_list(edits);
+            let joined = lean_calls::lean::message::join_sep(lines, m!("\n"));
+            Ok(m!(
+                "\n\nHint: ",
+                hint_title,
+                "\n",
+                lean_calls::lean::message::indent_d(joined)
+            ))
+        }
+    }
 }
