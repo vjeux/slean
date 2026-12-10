@@ -72,6 +72,7 @@ pub mod solver_ext;
 pub mod split;
 pub mod split_anchor;
 pub mod split_info;
+pub mod split_script;
 pub mod theorems;
 pub mod types_ematch;
 pub mod types_misc;
