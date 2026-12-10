@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 64b8af7aad8892f9
+//! ports.txt fingerprint: 9f2fc8b649a51809
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5234,6 +5234,22 @@ lean_obj::export! {
     port "Lean.Parser.Term.binderType.parenthesizer" = crate::gen_pp::term_basic::term_binder_type_parenthesizer {
         fn l_Lean_Parser_Term_binderType_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderType_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_term_pending;
+    global l_Lean_Parser_Term_identProjKind = crate::command_hand::ident_proj_kind;
+    global l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean = crate::command_hand::inst_coe_tsyntax_lean;
+    global l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean__1 = crate::command_hand::inst_coe_tsyntax_lean_1;
+    global l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean__2 = crate::command_hand::inst_coe_tsyntax_lean_2;
+    port "Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean._lam_0" = crate::command_hand::coe_tsyntax_lam_0 {
+        fn l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean___lam__0___boxed;
+    }
+    port "Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1._lam_0" = crate::command_hand::coe_tsyntax_lam_0 {
+        fn l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean__1___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean__1___lam__0___boxed;
     }
 }
 

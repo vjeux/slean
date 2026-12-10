@@ -33,3 +33,43 @@ pub fn end_local_scope_syntax_entry(depth: Nat) -> lean_types::init::prelude::TS
         &depth,
     )))
 }
+
+// Constants of `src/Lean/Parser/Term.lean` built from their definitions (spec 002 FR16).
+
+/// `Term.identProjKind`: `` `Lean.Parser.Term.identProj ``.
+pub fn ident_proj_kind() -> Name {
+    ["Lean", "Parser", "Term", "identProj"]
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+lean_obj::import! {
+    pap fn coe_lean_lam_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean___lam__0___boxed" / 1;
+    pap fn coe_lean_1_lam_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean__1___lam__0___boxed" / 1;
+}
+
+/// The identity coercion `coe stx := ⟨stx.raw⟩` of `matchAltExpr`/`matchExprAltExpr`, one closed
+/// term for both instances, as Lean's closed-term cache shares it.
+static COE_LEAN: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(coe_lean_lam_pap()));
+
+/// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean` (`matchAltExpr` to `matchAlt`).
+pub fn inst_coe_tsyntax_lean() -> lean_obj::Obj {
+    COE_LEAN.get().clone()
+}
+/// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1` (`bracketedBinderF` to
+/// `bracketedBinder`: `coe s := ⟨s⟩`).
+pub fn inst_coe_tsyntax_lean_1() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(coe_lean_1_lam_pap())
+}
+/// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_2` (`matchExprAltExpr` to `matchExprAlt`).
+pub fn inst_coe_tsyntax_lean_2() -> lean_obj::Obj {
+    COE_LEAN.get().clone()
+}
+
+/// The coercions' lambdas: the syntax itself.
+pub fn coe_tsyntax_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
+    stx.clone()
+}
