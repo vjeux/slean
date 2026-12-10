@@ -227,3 +227,19 @@ pub fn entry_has_term_at_root(
 pub fn entry_push_solver_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     push_solver_diseq_of(g, &id, &lhs, &rhs)
 }
+
+/// `SolverExtension.getState ext` (`ext.getStateCore (← get)`): the solver's state in the goal.
+pub fn solver_extension_get_state(
+    g: &mut GoalM<'_>,
+    ext: &SolverExtension<lean_obj::Obj>,
+) -> Res<lean_obj::Obj> {
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi, SolverExtensionApi};
+    let id = ext.id().to_small();
+    let s = g.with_state(|goal| id.and_then(|i| goal.to_goal_state().sstates().get(i).cloned()));
+    match s {
+        Some(s) => Ok(s),
+        None => {
+            crate::handles::panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds")
+        }
+    }
+}

@@ -119,3 +119,6 @@ Lean.Meta.Grind.isMatchCongrEqDeclName = emt_misc::entry_is_match_congr_eq_decl_
 Lean.Meta.Grind.Arith.Linear.UnsatProof.toExprProof = arith::linear::proof::entry_unsat_proof_to_expr_proof
 Lean.Meta.Grind.Arith.Linear.setInconsistent = arith::linear::proof::set_inconsistent
 Lean.Meta.Grind.Arith.Linear.propagateImpEq = arith::linear::proof::propagate_imp_eq
+Lean.Meta.Grind.SolverExtension.getState = solver_ext::solver_extension_get_state
+Lean.Meta.Grind.Arith.Linear.eliminated = arith::linear::linear_m::eliminated
+Lean.Meta.Grind.Arith.Linear.getNatStructId = arith::linear::of_nat_module::get_nat_struct_id
