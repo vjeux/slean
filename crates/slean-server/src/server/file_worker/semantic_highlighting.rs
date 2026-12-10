@@ -1,0 +1,400 @@
+//! Port of `Lean.Server.FileWorker.SemanticHighlighting`
+//! (`src/Lean/Server/FileWorker/SemanticHighlighting.lean`): semantic tokens with LSP positions,
+//! made non-overlapping and delta-encoded, and the semantic token requests. The token collectors
+//! (they match syntax quotations), the Verso docstring tokens, the constants and the derived
+//! instances stay compiled.
+
+use crate::server::async_list::{get_finished_prefix_with_timeout, wait_until};
+use crate::server::request_cancellation::request_cancellation_token_cancellation_tasks;
+use crate::server::requests::{request_m_check_cancelled, request_m_map_task_costly};
+use crate::server::snapshots::{snapshot_end_pos, snapshot_info_tree};
+use crate::support;
+use lean_calls::lean::data::lsp::utf16;
+use lean_calls::lean::server::file_worker::semantic_highlighting as sh_calls;
+use lean_obj::closure::{Closure, est_out};
+use lean_obj::{LArray, Nat, Obj, Shared, Value};
+use lean_types::init::prelude::PosRaw;
+use lean_types::lean::data::lsp::basic_aux::Position;
+use lean_types::lean::data::lsp::language_features::{
+    SemanticTokenType, SemanticTokens, SemanticTokensParams, SemanticTokensRangeParams,
+};
+use lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams;
+use lean_types::lean::data::position::FileMap;
+use lean_types::lean::server::async_list::AsyncList;
+use lean_types::lean::server::file_worker::semantic_highlighting::{
+    AbsoluteLspSemanticToken as Tok, HandleOverlapState, LeanSemanticToken, SemanticTokensState,
+};
+use lean_types::lean::server::file_worker::utils::EditableDocument;
+use lean_types::lean::server::requests::{LspResponse, RequestContext, RequestError};
+use lean_types::lean::server::server_task::ServerTask;
+use lean_types::lean::server::snapshots::Snapshot;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use std::cmp::Ordering;
+
+/// `compare` of LSP positions (derived `Ord`: line, then character).
+fn cmp_pos(a: &Position, b: &Position) -> Ordering {
+    a.line()
+        .cmp(b.line())
+        .then_with(|| a.character().cmp(b.character()))
+}
+
+fn lt_pos(a: &Position, b: &Position) -> bool {
+    cmp_pos(a, b) == Ordering::Less
+}
+
+fn le_pos(a: &Position, b: &Position) -> bool {
+    cmp_pos(a, b) != Ordering::Greater
+}
+
+fn byte(p: &PosRaw) -> &Nat {
+    p.byte_idx()
+}
+
+/// `Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens text beginPos endPos? tokens`: the
+/// non-empty tokens starting in `[beginPos, endPos?)`, with LSP positions.
+pub fn compute_absolute_lsp_semantic_tokens(
+    text: FileMap,
+    begin_pos: &PosRaw,
+    end_pos_q: &LOption<PosRaw>,
+    tokens: &LArray<LeanSemanticToken>,
+) -> LArray<Tok> {
+    let mut out = Vec::new();
+    for tok in tokens.iter() {
+        let stx = tok.stx();
+        let (Some(pos), Some(tail_pos)) = (
+            lean_calls::init::prelude::syntax_get_pos_q(stx, false).get().cloned(),
+            lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false).get().cloned(),
+        ) else {
+            continue;
+        };
+        if !(byte(begin_pos) <= byte(&pos)
+            && end_pos_q.get().is_none_or(|e| byte(&pos) < byte(e)))
+        {
+            continue;
+        }
+        // Every token should be non-empty.
+        if !(byte(&pos) < byte(&tail_pos)) {
+            continue;
+        }
+        let lsp_pos = utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
+        let lsp_tail_pos = utf16::utf8_pos_to_lsp_pos(text.clone(), &tail_pos);
+        out.push(Tok::mk(lsp_pos, lsp_tail_pos, tok.r#type(), tok.priority().clone()));
+    }
+    LArray::from_vec(out)
+}
+
+/// `HandleOverlapState`, its `surrounding` list a vector (front first).
+struct State {
+    non_overlapping: Vec<Tok>,
+    current: Option<Tok>,
+    surrounding: Vec<Tok>,
+}
+
+impl State {
+    fn of(st: &HandleOverlapState) -> State {
+        State {
+            non_overlapping: st.non_overlapping().iter().cloned().collect(),
+            current: st.current_q().get().cloned(),
+            surrounding: st.surrounding().iter().cloned().collect(),
+        }
+    }
+
+    fn into_lean(self) -> HandleOverlapState {
+        HandleOverlapState::mk(
+            LArray::from_vec(self.non_overlapping),
+            LOption::from_option(self.current),
+            List::from_vec(self.surrounding),
+        )
+    }
+
+    /// `insertSurrounding s`: before the first token ending later than `s`.
+    fn insert_surrounding(&mut self, s: Tok) {
+        let i = self
+            .surrounding
+            .iter()
+            .position(|x| lt_pos(s.tail_pos(), x.tail_pos()))
+            .unwrap_or(self.surrounding.len());
+        self.surrounding.insert(i, s);
+    }
+
+    /// `untilToken nextToken?`.
+    fn until_token(&mut self, next_token: Option<&Tok>) {
+        loop {
+            if let Some(curr) = self.current.clone() {
+                let drop = self
+                    .surrounding
+                    .iter()
+                    .take_while(|t| le_pos(t.tail_pos(), curr.tail_pos()))
+                    .count();
+                self.surrounding.drain(..drop);
+                let end_now = match next_token {
+                    Some(t) => le_pos(curr.tail_pos(), t.pos()),
+                    None => true,
+                };
+                if end_now {
+                    self.non_overlapping.push(curr.clone());
+                    self.current = take_best(&self.surrounding)
+                        .map(|t| t.with_pos(curr.tail_pos().clone()));
+                } else {
+                    break;
+                }
+            } else if let Some(best) = take_best(&self.surrounding) {
+                self.current = Some(best);
+            } else {
+                break;
+            }
+        }
+    }
+
+    /// `token t`.
+    fn token(&mut self, t: Tok) {
+        self.until_token(Some(&t));
+        let Some(curr) = self.current.clone() else {
+            self.current = Some(t);
+            return;
+        };
+        if curr.priority() > t.priority() {
+            self.insert_surrounding(t);
+            return;
+        }
+        if curr.priority() == t.priority()
+            && cmp_pos(curr.pos(), t.pos()) == Ordering::Equal
+            && lt_pos(curr.tail_pos(), t.tail_pos())
+        {
+            self.insert_surrounding(t);
+            return;
+        }
+        let t_pos = t.pos().clone();
+        let t_tail = t.tail_pos().clone();
+        self.current = Some(t);
+        let cut = curr.clone().with_tail_pos(t_pos);
+        if lt_pos(cut.pos(), cut.tail_pos()) {
+            self.non_overlapping.push(cut);
+        }
+        if lt_pos(&t_tail, curr.tail_pos()) {
+            self.insert_surrounding(curr);
+        }
+    }
+}
+
+/// `untilToken.better t soFar`: higher priority, then ending earlier.
+fn better_(t: &Tok, so_far: &Tok) -> bool {
+    t.priority() > so_far.priority()
+        || (t.priority() == so_far.priority() && lt_pos(t.tail_pos(), so_far.tail_pos()))
+}
+
+/// `untilToken.takeBest toks`.
+fn take_best(toks: &[Tok]) -> Option<Tok> {
+    let mut best: Option<Tok> = None;
+    for t in toks {
+        best = match best {
+            None => Some(t.clone()),
+            Some(so_far) => {
+                if better_(t, &so_far) {
+                    Some(t.clone())
+                } else {
+                    Some(so_far)
+                }
+            }
+        };
+    }
+    best
+}
+
+/// `HandleOverlapState.insertSurrounding st s`.
+pub fn handle_overlap_state_insert_surrounding(st: HandleOverlapState, s: Tok) -> HandleOverlapState {
+    let mut state = State::of(&st);
+    state.insert_surrounding(s);
+    state.into_lean()
+}
+
+/// `HandleOverlapState.insertSurrounding.go s toks`.
+pub fn handle_overlap_state_insert_surrounding_go(s: Tok, toks: List<Tok>) -> List<Tok> {
+    let mut state = State {
+        non_overlapping: Vec::new(),
+        current: None,
+        surrounding: toks.iter().cloned().collect(),
+    };
+    state.insert_surrounding(s);
+    List::from_vec(state.surrounding)
+}
+
+/// `HandleOverlapState.untilToken st nextToken?`.
+pub fn handle_overlap_state_until_token(st: HandleOverlapState, next_token_q: &LOption<Tok>) -> HandleOverlapState {
+    let mut state = State::of(&st);
+    state.until_token(next_token_q.get());
+    state.into_lean()
+}
+
+/// `HandleOverlapState.untilToken.takeBest toks`.
+pub fn handle_overlap_state_until_token_take_best(toks: &List<Tok>) -> LOption<Tok> {
+    let v: Vec<Tok> = toks.iter().cloned().collect();
+    LOption::from_option(take_best(&v))
+}
+
+/// `HandleOverlapState.untilToken.better t soFar`.
+pub fn handle_overlap_state_until_token_better(t: &Tok, so_far: &Tok) -> bool {
+    better_(t, so_far)
+}
+
+/// `HandleOverlapState.token st t`.
+pub fn handle_overlap_state_token(st: HandleOverlapState, t: Tok) -> HandleOverlapState {
+    let mut state = State::of(&st);
+    state.token(t);
+    state.into_lean()
+}
+
+/// `Lean.Server.FileWorker.handleOverlappingSemanticTokens tokens`: one best token per interval
+/// between token boundaries.
+pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
+    let count = tokens.len();
+    // A stable sort (`List.mergeSort`): the input order is the final tiebreaker.
+    let mut sorted: Vec<Tok> = tokens.iter().cloned().collect();
+    sorted.sort_by(|a, b| cmp_pos(a.pos(), b.pos()).then_with(|| cmp_pos(a.tail_pos(), b.tail_pos())));
+    let mut st = State {
+        non_overlapping: Vec::with_capacity(count * 11 / 10),
+        current: None,
+        surrounding: Vec::new(),
+    };
+    for t in sorted {
+        st.token(t);
+    }
+    st.until_token(None);
+    LArray::from_vec(st.non_overlapping)
+}
+
+/// `Lean.Server.FileWorker.computeDeltaLspSemanticTokens tokens`: the LSP encoding (relative
+/// line and start, length, type, no modifiers).
+pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens {
+    let mut toks: Vec<Tok> = tokens.iter().cloned().collect();
+    support::qsort(&mut toks, &mut |a: &Tok, b: &Tok| {
+        lt_pos(a.pos(), b.pos())
+            || (cmp_pos(a.pos(), b.pos()) == Ordering::Equal && le_pos(a.tail_pos(), b.tail_pos()))
+    });
+    let mut data: Vec<Nat> = Vec::with_capacity(5 * toks.len());
+    let mut last_line = Nat::small(0);
+    let mut last_char = Nat::small(0);
+    for t in &toks {
+        let pos = t.pos();
+        let delta_line = pos.line().sub(&last_line);
+        let base = if *pos.line() == last_line {
+            last_char.clone()
+        } else {
+            Nat::small(0)
+        };
+        let delta_start = pos.character().sub(&base);
+        let length = t.tail_pos().character().sub(pos.character());
+        let token_type = Nat::small(t.r#type() as usize);
+        data.extend([delta_line, delta_start, length, token_type, Nat::small(0)]);
+        last_line = pos.line().clone();
+        last_char = pos.character().clone();
+    }
+    SemanticTokens::mk(LOption::none(), LArray::from_vec(data))
+}
+
+/// `Lean.Server.FileWorker.computeSemanticTokens doc beginPos endPos? snaps` (RequestM).
+pub fn compute_semantic_tokens(
+    doc: EditableDocument,
+    begin_pos: &PosRaw,
+    end_pos_q: &LOption<PosRaw>,
+    snaps: &List<Snapshot>,
+    rc: &RequestContext,
+) -> Result<SemanticTokens, RequestError> {
+    let text = doc.to_editable_document_core().meta().text().clone();
+    let mut lean_tokens: Vec<LeanSemanticToken> = Vec::new();
+    for s in snaps.iter() {
+        if byte(&snapshot_end_pos(s)) <= byte(begin_pos) {
+            continue;
+        }
+        let syntax_based = sh_calls::collect_syntax_based_semantic_tokens(text.clone(), s.stx().clone());
+        let info_based = sh_calls::collect_info_based_semantic_tokens(snapshot_info_tree(s.clone()));
+        lean_tokens.extend(syntax_based.iter().cloned());
+        lean_tokens.extend(info_based.iter().cloned());
+        request_m_check_cancelled(rc)?;
+    }
+    let absolute = compute_absolute_lsp_semantic_tokens(text, begin_pos, end_pos_q, &LArray::from_vec(lean_tokens));
+    request_m_check_cancelled(rc)?;
+    let absolute = handle_overlapping_semantic_tokens(absolute);
+    request_m_check_cancelled(rc)?;
+    Ok(compute_delta_lsp_semantic_tokens(absolute))
+}
+
+fn cmd_snaps(doc: &EditableDocument) -> AsyncList<Obj, Obj> {
+    AsyncList::from_obj(doc.to_editable_document_core().cmd_snaps().clone().into_obj())
+}
+
+/// `Lean.Server.FileWorker.handleSemanticTokensFull _ _` (RequestM): the tokens of the finished
+/// prefix of the document (incomplete until elaboration finishes).
+pub fn handle_semantic_tokens_full(
+    _params: &SemanticTokensParams,
+    _st: SemanticTokensState,
+    rc: &RequestContext,
+) -> Result<Prod<LspResponse<SemanticTokens>, SemanticTokensState>, RequestError> {
+    let doc = rc.doc().clone();
+    let cancel_tks = request_cancellation_token_cancellation_tasks(rc.cancel_tk());
+    let r = Prod::<List<Snapshot>, Prod<Obj, lean_types::Boxed<bool>>>::from_obj(
+        get_finished_prefix_with_timeout(cmd_snaps(&doc), 3000, cancel_tks),
+    );
+    let (snaps, rest) = r.view();
+    let is_complete = rest.view().1.get();
+    let response = compute_semantic_tokens(
+        doc,
+        &PosRaw::mk(Nat::small(0)),
+        &LOption::none(),
+        snaps,
+        rc,
+    )?;
+    Ok(Prod::new(
+        LspResponse::mk(response, is_complete),
+        SemanticTokensState::from_obj(Obj::boxed(0)),
+    ))
+}
+
+/// `Lean.Server.FileWorker.handleSemanticTokensDidChange _` (`StateT SemanticTokensState
+/// RequestM Unit`): nothing.
+pub fn handle_semantic_tokens_did_change(
+    _p: &DidChangeTextDocumentParams,
+    st: SemanticTokensState,
+    _rc: &RequestContext,
+) -> Result<Prod<Obj, SemanticTokensState>, RequestError> {
+    Ok(Prod::new(Obj::boxed(0), st))
+}
+
+/// `Lean.Server.FileWorker.handleSemanticTokensRange p`: the tokens of the range once the
+/// snapshots up to its end are elaborated.
+pub fn handle_semantic_tokens_range(
+    p: SemanticTokensRangeParams,
+    rc: &RequestContext,
+) -> Result<Obj, RequestError> {
+    let doc = rc.doc().clone();
+    let text = doc.to_editable_document_core().meta().text().clone();
+    let begin_pos = utf16::lsp_pos_to_utf8_pos(&text, p.range().start().clone());
+    let end_pos = utf16::lsp_pos_to_utf8_pos(&text, p.range().end().clone());
+    let ep = Shared::new(end_pos.clone());
+    let pred = Closure::from_fn(1, move |a| {
+        let s = Snapshot::from_obj(support::arg1(a));
+        support::of_bool(byte(&snapshot_end_pos(&s)) >= byte(ep.get()))
+    });
+    let t = wait_until(pred.into_obj(), cmd_snaps(&doc));
+    let (doc_s, bp, ep) = (Shared::new(doc), Shared::new(begin_pos), Shared::new(end_pos));
+    let k = Closure::from_fn(3, move |args| {
+        let mut a = args.into_iter();
+        let (pr, rc) = (
+            Prod::<List<Snapshot>, Obj>::from_obj(a.next().unwrap()),
+            RequestContext::from_obj(a.next().unwrap()),
+        );
+        let r = compute_semantic_tokens(
+            doc_s.get().clone(),
+            bp.get(),
+            &LOption::some(ep.get().clone()),
+            pr.view().0,
+            &rc,
+        );
+        est_out(r.map(Value::into_obj).map_err(Value::into_obj))
+    });
+    request_m_map_task_costly(ServerTask::from_obj(t.into_obj()), k.into_obj(), rc)
+}
+
+#[allow(dead_code)]
+fn _unused(_: SemanticTokenType) {}

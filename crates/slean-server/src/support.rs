@@ -134,3 +134,47 @@ pub fn decl_type(d: &lean_types::lean::local_context::LocalDecl) -> lean_types::
         _ => unreachable!(),
     }
 }
+
+/// `Array.qsort as lt` (`Init/Data/Array/QSort/Basic.lean`): Lean's in-place quicksort, so that
+/// elements `lt` does not order end up where compiled Lean puts them.
+pub fn qsort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool) {
+    if v.is_empty() {
+        return;
+    }
+    let hi = v.len() - 1;
+    qsort_sort(v, lt, 0, hi);
+}
+
+fn qsort_sort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usize) {
+    if lo < hi {
+        let mid = qpartition(v, lt, lo, hi);
+        if mid >= hi {
+            return;
+        }
+        qsort_sort(v, lt, lo, mid);
+        qsort_sort(v, lt, mid + 1, hi);
+    }
+}
+
+/// `Array.qpartition`: median-of-three pivot moved to `hi`, then Lomuto partitioning.
+fn qpartition<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
+    let mid = (lo + hi) / 2;
+    if lt(&v[mid], &v[lo]) {
+        v.swap(lo, mid);
+    }
+    if lt(&v[hi], &v[lo]) {
+        v.swap(lo, hi);
+    }
+    if lt(&v[mid], &v[hi]) {
+        v.swap(mid, hi);
+    }
+    let mut i = lo;
+    for k in lo..hi {
+        if lt(&v[k], &v[hi]) {
+            v.swap(i, k);
+            i += 1;
+        }
+    }
+    v.swap(i, hi);
+    i
+}

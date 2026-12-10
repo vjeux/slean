@@ -1,0 +1,55 @@
+//! Port of `Lean.Server.CodeActions.Basic` (`src/Lean/Server/CodeActions/Basic.lean`): code
+//! action providers. The request handlers (they evaluate providers through the monad-generic
+//! `evalCodeActionProvider`), the attribute registration and the instances stay compiled.
+
+use lean_calls::lean::server::code_actions::basic as ca_calls;
+use lean_obj::monad::LeanRef;
+use lean_obj::{LString, Nat, Obj, Value};
+use lean_types::init::prelude::{ExceptView, Name};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::lsp::code_actions::CodeAction;
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::prelude::*;
+
+/// `Lean.Server.CodeAction.getFileSource! ca`: the document of the code action's resolve data;
+/// panics without one.
+pub fn code_action_get_file_source_bang(ca: CodeAction) -> LString {
+    let r: Result<LString, LString> = match ca.data_q().get() {
+        None => Err(LString::new(&format!(
+            "no data param on code action {}",
+            ca.title().as_str()
+        ))),
+        Some(data) => match ca_calls::from_json(data.clone()).view() {
+            ExceptView::Ok { a0 } => Ok(a0.params().text_document().uri().clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        },
+    };
+    match r {
+        Ok(uri) => uri,
+        Err(e) => {
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Lean.Server.CodeActions.Basic"),
+                &LString::new("Lean.Server.CodeAction.getFileSource!"),
+                Nat::small(47),
+                Nat::small(22),
+                &e,
+            );
+            lean_calls::init::prelude::panic_core::<LString>(
+                &lean_types::init::prelude::Inhabited::from_obj(LString::new("").into_obj()),
+                msg,
+            )
+        }
+    }
+}
+
+/// `Lean.Server.addBuiltinCodeActionProvider decl provider` (IO).
+pub fn add_builtin_code_action_provider(decl: Name, provider: Obj) -> Result<Obj, IoError> {
+    let r = LeanRef::<TreeMap<Name, Obj>>::new(ca_calls::BUILTIN_CODE_ACTION_PROVIDERS.get().clone())
+        .expect("builtinCodeActionProviders is an IO.Ref");
+    r.modify(|m| {
+        use lean_containers::tree_map::TreeMapExt;
+        m.insert(lean_containers::name::quick_cmp, decl, provider)
+    });
+    Ok(Obj::boxed(0))
+}
