@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dbfc3c214672dd01
+//! ports.txt fingerprint: 2de518b5a9b17933
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -6983,6 +6983,14 @@ lean_obj::export! {
     port "Lean.Elab.ConfigEval.EvalExpr.instList" = crate::config_eval::instances::inst_list {
         fn l_Lean_Elab_ConfigEval_EvalExpr_instList(x0: _ O, x1: lean_types::lean::elab::config_eval::types::EvalExpr<lean_obj::Obj>) -> lean_types::lean::elab::config_eval::types::EvalExpr<lean_types::List<lean_obj::Obj>>;
         red_arg l_Lean_Elab_ConfigEval_EvalExpr_instList___redArg(x1);
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_syntax_pending;
+    port "Lean.Elab.Command.resolveSyntaxKind" = crate::syntax::entry_resolve_syntax_kind {
+        fn l_Lean_Elab_Command_resolveSyntaxKind(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_resolveSyntaxKind___boxed;
     }
 }
 

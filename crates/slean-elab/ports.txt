@@ -873,6 +873,7 @@ Lean.Elab.Term.expandOptPrecedence = syntax::entries::expand_opt_precedence
 Lean.Elab.Command.strLitToPattern = syntax::entries::str_lit_to_pattern
 Lean.Elab.Command.checkRuleKind = syntax::entries::check_rule_kind
 Lean.Elab.Command.isLocalAttrKind = syntax::entries::is_local_attr_kind
+# pending (batch 6, written, not yet gated): Lean.Elab.Command.resolveSyntaxKind = syntax::entry_resolve_syntax_kind
 _private.Lean.Elab.Syntax.0.Lean.Elab.Command.isAtomLikeSyntax = syntax::entries::is_atom_like_syntax
 _private.Lean.Elab.Syntax.0.Lean.Elab.Command.mkNameFromParserSyntax = syntax::entries::mk_name_from_parser_syntax
 Lean.Elab.Command.expandMacroArg = macro_arg_util::entries::expand_macro_arg

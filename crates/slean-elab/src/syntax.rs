@@ -182,22 +182,48 @@ pub mod entries {
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 
-pub(crate) mod cmd_imports {
-    lean_obj::import! {
-        /// `throwErrorAt ref msg` at `CommandElabM`, as compiled `elabSyntax` specializes it.
-        pub fn throw_error_at(m: &mut lean_types::monad::CommandM<'_>, r#ref: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwErrorAt___at___00Lean_Elab_Command_elabSyntax_spec__8___redArg"(r#ref, msg, m..2);
-    }
+/// `addMessageContextPartial msg` at `CommandElabM`: the environment (not recording
+/// dependencies) and the current scope's options, empty metavariable and local contexts.
+fn command_add_message_context(
+    m: &mut CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<lean_types::lean::message::MessageData, Exception> {
+    use lean_types::lean::elab::command::StateApi;
+    use lean_types::lean::elab::command::scope::ScopeApi;
+    let env = m.with_state(|s| s.env().clone());
+    let env = lean_calls::lean::environment::set_recording_deps(env, false);
+    let opts = crate::command::get_scope(m)?.opts().clone();
+    Ok(lean_types::lean::message::MessageData::with_context(
+        lean_types::lean::message::MessageDataContext::mk(
+            env,
+            slean_core::rt::imports::metavar_context_default(),
+            slean_core::rt::imports::local_context_empty(),
+            opts,
+        ),
+        msg,
+    ))
 }
 
-/// `throwErrorAt ref msg` at `CommandElabM`.
+/// `throwError msg` at `CommandElabM`: at the current reference.
+pub fn throw_error_cmd<T>(
+    m: &mut CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<T, Exception> {
+    let r = crate::command::get_ref(m)?;
+    let msg = command_add_message_context(m, msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `throwErrorAt ref msg` at `CommandElabM`: `withRef ref (throwError msg)`.
 pub fn throw_error_at_cmd<T>(
     m: &mut CommandM<'_>,
     r#ref: &Syntax,
     msg: lean_types::lean::message::MessageData,
 ) -> Result<T, Exception> {
-    cmd_imports::throw_error_at(m, r#ref.clone(), msg)?;
-    unreachable!("throwErrorAt returned")
+    let old = crate::command::get_ref(m)?;
+    let r = lean_calls::init::prelude::replace_ref(r#ref, &old);
+    let msg = command_add_message_context(m, msg)?;
+    Err(Exception::error(r, msg))
 }
 
 /// `inferMacroRulesAltKind alt`: the kind of the alternative's quoted pattern.
@@ -271,16 +297,67 @@ pub fn expand_no_kind_macro_rules_aux(
     Ok(q.null(vec![c1, c2]))
 }
 
-/// `resolveSyntaxKind k`: `k` checked at the current namespaces, else an error.
-pub fn resolve_syntax_kind(m: &mut CommandM<'_>, k: &Name) -> Result<Name, Exception> {
-    resolve_imports::resolve_syntax_kind(m, k.clone())
+/// `checkSyntaxNodeKind k` (`Elab/Util.lean`): `k` when the parser knows it, else (outside an
+/// exported scope, for a public `k`) its private form when the parser knows that. `None` is the
+/// original's `throwError "failed"`, which every caller here catches.
+fn check_syntax_node_kind(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    k: &Name,
+) -> Option<Name> {
+    use lean_types::lean::environment::LeanEnvironmentApi;
+    let valid = |k: &Name| {
+        lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env.clone(), k.clone())
+    };
+    if valid(k) {
+        return Some(k.clone());
+    }
+    if !env.is_exporting() && !lean_calls::lean::private_name::is_private_name(k) {
+        // `mkPrivateName env k`
+        let k = lean_calls::lean::private_name::mk_private_name_core(
+            lean_calls::lean::environment::main_module(env),
+            lean_calls::lean::private_name::private_to_user_name(k.clone()),
+        );
+        if valid(&k) {
+            return Some(k);
+        }
+    }
+    None
 }
 
-mod resolve_imports {
-    lean_obj::import! {
-        /// `resolveSyntaxKind k` (CommandElabM; `checkSyntaxNodeKindAtNamespaces <|> throwError`).
-        pub fn resolve_syntax_kind(m: &mut lean_types::monad::CommandM<'_>, k: lean_types::init::prelude::Name) -> Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_Command_resolveSyntaxKind"(k, m..2);
+/// `checkSyntaxNodeKindAtNamespaces k ns`: `k` under `ns` and each enclosing namespace, then at the
+/// root; `None` on a numeric namespace component (the original's `throwError "failed"`).
+fn check_syntax_node_kind_at_namespaces(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    k: &Name,
+    ns: &Name,
+) -> Option<Name> {
+    match ns.view() {
+        NameView::Str { pre, .. } => check_syntax_node_kind(
+            env,
+            &lean_calls::init::prelude::name_append(ns.clone(), k.clone()),
+        )
+        .or_else(|| check_syntax_node_kind_at_namespaces(env, k, pre)),
+        NameView::Anonymous => check_syntax_node_kind(env, k),
+        _ => None,
+    }
+}
+
+/// `resolveSyntaxKind k`: `k` checked at the current namespaces, else an error.
+pub fn resolve_syntax_kind(m: &mut CommandM<'_>, k: &Name) -> Result<Name, Exception> {
+    use lean_types::lean::elab::command::StateApi;
+    use lean_types::lean::elab::command::scope::ScopeApi;
+    let env = m.with_state(|s| s.env().clone());
+    let ns = crate::command::get_scope(m)?.curr_namespace().clone();
+    match check_syntax_node_kind_at_namespaces(&env, k, &ns) {
+        Some(k) => Ok(k),
+        None => throw_error_cmd(
+            m,
+            slean_core::m!(
+                "invalid syntax node kind `",
+                lean_calls::lean::message::of_name(k.clone()),
+                "`"
+            ),
+        ),
     }
 }
 
@@ -2061,4 +2138,9 @@ pub mod pn_entries {
     ) -> Result<ParserResolution, Exception> {
         super::elab_parser_name(m, stx.raw())
     }
+}
+
+/// The export of `resolveSyntaxKind` (the name owned).
+pub fn entry_resolve_syntax_kind(m: &mut CommandM<'_>, k: Name) -> Result<Name, Exception> {
+    resolve_syntax_kind(m, &k)
 }
