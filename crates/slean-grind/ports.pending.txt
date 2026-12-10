@@ -62,3 +62,4 @@ Lean.Meta.Grind.Arith.CommRing.NonCommRingM.modifyRingState = arith::comm_ring::
 Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiringState = arith::comm_ring::non_comm::entry_nc_modify_semiring_state
 Lean.Meta.Grind.Goal.lastDecl? = intro::goal_last_decl_q
 Lean.Meta.Grind.getProofForDecl = theorems::get_proof_for_decl
+Lean.Meta.Grind.Arith.propagateNatBinOp = arith::propagate::entry_propagate_nat_bin_op
