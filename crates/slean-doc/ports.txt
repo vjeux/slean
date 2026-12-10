@@ -227,3 +227,5 @@ _private.Lean.Elab.DocString.0.Lean.Doc.directiveExpandersForUnsafe = elab::doc_
 _private.Lean.Elab.DocString.0.Lean.Doc.commandExpandersForUnsafe = elab::doc_string::command_expanders_for_unsafe
 _private.Lean.Elab.DocString.0.Lean.Doc.sortSuggestions = elab::doc_string::sort_suggestions
 # pending (batch 4): _private.Lean.Elab.DocString.0.Lean.Doc.mkSuggestion = elab::doc_string::mk_suggestion
+# pending (batch 4): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.throwOrNest = elab::doc_string::builtin::throw_or_nest_entry
+# pending (batch 4): _private.Lean.Elab.DocString.0.Lean.Doc.mkMdRendererWrapper = elab::doc_string::mk_md_renderer_wrapper

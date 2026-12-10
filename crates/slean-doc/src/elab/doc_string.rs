@@ -4082,3 +4082,123 @@ pub fn mk_suggestion(
         }
     }
 }
+
+names! {
+    INLINE_MD_RENDERER_OF = "Lean.Doc.InlineMdRendererOf";
+    BLOCK_MD_RENDERER_OF = "Lean.Doc.BlockMdRendererOf";
+    MK_INLINE_MD_RENDERER = "Lean.Doc.mkInlineMdRenderer";
+    MK_BLOCK_MD_RENDERER = "Lean.Doc.mkBlockMdRenderer";
+    INLINE_MD_RENDERER = "Lean.Doc.InlineMdRenderer";
+    BLOCK_MD_RENDERER = "Lean.Doc.BlockMdRenderer";
+    TYPE_NAME = "TypeName";
+    MD_RENDERER = "mdRenderer";
+}
+
+/// `mkMdRendererWrapper decl isInline`: for a custom element's renderer `decl : InlineMdRendererOf
+/// X` (`BlockMdRendererOf X`), the type name of `X` and the new definition `decl.mdRenderer`, the
+/// renderer wrapped by `mkInlineMdRenderer` (`mkBlockMdRenderer`).
+pub fn mk_md_renderer_wrapper(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl: Name,
+    is_inline: bool,
+) -> R<Prod<Name, Name>> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
+        DefinitionValApi, ReducibilityHints, ReducibilityHintsApi,
+    };
+    use slean_core::rt::CoreOps;
+    let of_name = if is_inline {
+        INLINE_MD_RENDERER_OF.get()
+    } else {
+        BLOCK_MD_RENDERER_OF.get()
+    }
+    .clone();
+    let mk_name = if is_inline {
+        MK_INLINE_MD_RENDERER.get()
+    } else {
+        MK_BLOCK_MD_RENDERER.get()
+    }
+    .clone();
+    let wrapper_ty = lean_calls::lean::expr::mk_const(
+        if is_inline {
+            INLINE_MD_RENDERER.get()
+        } else {
+            BLOCK_MD_RENDERER.get()
+        }
+        .clone(),
+        List::nil(),
+    );
+    let info = c::meta_get_const_info_md_renderer(m, decl.clone())?;
+    let t = lean_calls::lean::declaration::r_type(&info);
+    if !lean_calls::lean::expr::is_app_of_arity(&t, &of_name, Nat::small(1)) {
+        let msg = m!(
+            "`",
+            lean_calls::lean::message::of_const_name(decl.clone(), false),
+            "` must have type `",
+            lean_calls::lean::message::of_const_name(of_name, false),
+            " X` for custom elements of type `X`"
+        );
+        return meta_throw(m, msg);
+    }
+    let elem_ty = lean_calls::lean::expr::app_arg_bang(&t);
+    let whnf = slean_meta::imports::whnf_r(m, elem_ty.clone())?;
+    let Some(key) =
+        lean_calls::lean::expr::const_name_q(&lean_calls::lean::expr::get_app_fn(&whnf))
+            .get()
+            .cloned()
+    else {
+        let msg = m!(
+            "the custom element type",
+            lean_calls::lean::message::indent_expr(elem_ty.clone()),
+            "\nof `",
+            lean_calls::lean::message::of_const_name(decl.clone(), false),
+            "` must be a named type"
+        );
+        return meta_throw(m, msg);
+    };
+    try_catch(
+        m,
+        |m| {
+            let ty = slean_meta::app_builder::mk_app_m(m, TYPE_NAME.get(), &[elem_ty.clone()])?;
+            slean_meta::synth_instance::synth_instance(m, ty, None).map(drop)
+        },
+        |m, _| {
+            use lean_types::lean::message::MessageDataApi as _;
+            let msg = MessageData::compose(
+                m!(
+                    "the custom element type",
+                    lean_calls::lean::message::indent_expr(elem_ty.clone()),
+                    "\nof `",
+                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    "` needs a `TypeName` instance."
+                ),
+                lean_calls::lean::message::hint_prime(m!("Add `deriving TypeName`")),
+            );
+            meta_throw(m, msg)
+        },
+    )?;
+    let wrapper_val = slean_meta::app_builder::mk_app_m(
+        m,
+        &mk_name,
+        &[
+            elem_ty,
+            lean_calls::lean::expr::mk_const(decl.clone(), List::nil()),
+        ],
+    )?;
+    let wrapper_name = name_append(&decl, MD_RENDERER.get());
+    let mark_meta = lean_calls::lean::compiler::meta_attr::is_marked_meta(m.inner().env(), decl);
+    let val = DefinitionVal::mk(
+        ConstantVal::mk(wrapper_name.clone(), List::nil(), wrapper_ty),
+        wrapper_val,
+        ReducibilityHints::regular(0),
+        DefinitionSafety::Safe,
+        List::cons(wrapper_name.clone(), List::nil()),
+    );
+    lean_calls::lean::add_decl::add_and_compile(
+        m.inner_mut(),
+        Declaration::defn_decl(val),
+        true,
+        mark_meta,
+    )?;
+    Ok(Prod::new(key, wrapper_name))
+}
