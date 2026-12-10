@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 357fb48ec9daecb6
+//! ports.txt fingerprint: 6829bfa3b541d423
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5542,6 +5542,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_aclt_pending;
+    global l___private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_config = crate::closed_terms::ac_lt_config;
+}
+
+lean_obj::export! {
     pending lean_meta_basic_pending;
     port "_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux" = crate::meta_telescope::exports::forall_meta_telescope_reducing_aux {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_types::Option<lean_obj::Nat>, x3: u8 as lean_types::lean::metavar_context::MetavarKind, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
@@ -5726,6 +5731,19 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_congrtheorems_pending;
+    global l_Lean_Meta_hcongrThmSuffixBase = crate::closed_terms::hcongr_thm_suffix_base;
+    global l_Lean_Meta_hcongrThmSuffixBasePrefix = crate::closed_terms::hcongr_thm_suffix_base_prefix;
+    global l_Lean_Meta_congrSimpSuffix = crate::closed_terms::congr_simp_suffix;
+}
+
+lean_obj::export! {
+    pending lean_meta_discrtree_main_pending;
+    global l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_tmpStar = crate::closed_terms::discr_tree_tmp_star;
+    global l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_initCapacity = crate::closed_terms::discr_tree_init_capacity;
+}
+
+lean_obj::export! {
     pending lean_meta_eqns_pending;
     port "Lean.Meta.isEqnReservedNameSuffix" = crate::eqns::exports::is_eqn_reserved_name_suffix {
         fn l_Lean_Meta_isEqnReservedNameSuffix(x0: lean_obj::LString) -> bool;
@@ -5785,6 +5803,11 @@ lean_obj::export! {
         fn l_Lean_Meta_ensureEqnReservedNamesAvailable(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_ensureEqnReservedNamesAvailable___boxed;
     }
+    global l_Lean_Meta_eqnThmSuffixBase = crate::closed_terms::eqn_thm_suffix_base;
+    global l_Lean_Meta_eqnThmSuffixBasePrefix = crate::closed_terms::eqn_thm_suffix_base_prefix;
+    global l_Lean_Meta_eqn1ThmSuffix = crate::closed_terms::eqn1_thm_suffix;
+    global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
+    global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
 }
 
 lean_obj::export! {
@@ -5964,6 +5987,13 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_lazydiscrtree_pending;
+    global l_Lean_Meta_LazyDiscrTree_MatchClone_tmpMVarId = crate::closed_terms::lazy_discr_tree_tmp_mvar_id;
+    global l_Lean_Meta_LazyDiscrTree_MatchClone_tmpStar = crate::closed_terms::lazy_discr_tree_tmp_star;
+    global l_Lean_Meta_LazyDiscrTree_initCapacity = crate::closed_terms::discr_tree_init_capacity;
+}
+
+lean_obj::export! {
     pending lean_meta_litvalues_pending;
     port "Lean.Meta.getRawNatValue?" = crate::lit_values::exports::get_raw_nat_value_q_e {
         fn l_Lean_Meta_getRawNatValue_x3f(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_obj::Nat>;
@@ -6023,6 +6053,12 @@ lean_obj::export! {
     port "Lean.Meta.UnificationHints.add" = crate::unification_hint::exports::unification_hints_add {
         fn l_Lean_Meta_UnificationHints_add(x0: lean_types::lean::meta::unification_hint::UnificationHints, x1: lean_types::lean::meta::unification_hint::UnificationHintEntry) -> lean_types::lean::meta::unification_hint::UnificationHints;
     }
+    global l___private_Lean_Meta_UnificationHint_0__Lean_Meta_config = crate::closed_terms::unification_hint_config;
+}
+
+lean_obj::export! {
+    pending lean_meta_whnf_pending;
+    global l_Lean_Meta_smartUnfoldingSuffix = crate::closed_terms::smart_unfolding_suffix;
 }
 
 lean_obj::export! {

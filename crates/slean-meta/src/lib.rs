@@ -31,6 +31,7 @@ pub mod cache_keys;
 pub mod canonicalizer;
 pub mod cases_info;
 pub mod check;
+pub mod closed_terms;
 pub mod closure;
 pub mod coe;
 pub mod coe_attr;
