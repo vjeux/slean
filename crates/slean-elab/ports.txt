@@ -727,3 +727,4 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplici
 # pending (builtin-command batch): Lean.Elab.Command.failIfSucceeds = builtin_command::fail_if_succeeds
 # pending (builtin-command batch): Lean.Elab.Command.elabVersion = builtin_command::elab_version
 # pending (builtin-command batch): Lean.Elab.Command.elabImport = builtin_command::elab_import
+# pending (builtin-command batch): Lean.Elab.Command.elabAddDeclDoc = builtin_command::elab_add_decl_doc

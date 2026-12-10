@@ -1281,3 +1281,63 @@ pub fn elab_import(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
         "invalid 'import' command, it must be used in the beginning of the file",
     )
 }
+
+static ADD_DOC_STRING: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "addDocString"]));
+static DOC_COMMENT: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "docComment"]));
+
+/// `elabAddDeclDoc stx`: `/-- doc -/ add_decl_doc id` adds a docstring to a declaration of this
+/// module that has none.
+pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), ADD_DOC_STRING.get()) {
+        return throw_unsupported();
+    }
+    let doc = arg(&stx, 0);
+    if !lean_calls::init::prelude::is_of_kind(doc.clone(), DOC_COMMENT.get()) {
+        return throw_unsupported();
+    }
+    let id = arg(&stx, 2);
+    let idc = id.clone();
+    let decl_name: Name = lift_core_r(m, move |m| {
+        crate::info_tree::main::realize_global_const_no_overload_with_info(m, &idc, None)
+    })?;
+    let env = m.with_state(|s| s.env().clone());
+    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+        .get()
+        .is_some()
+    {
+        return throw(
+            m,
+            "invalid 'add_decl_doc', declaration is in an imported module",
+        );
+    }
+    lean_calls::lean::elab::builtin_command::throw_if_has_doc_string_at_elab_add_decl_doc(
+        m,
+        decl_name.clone(),
+    )?;
+    if lean_calls::lean::elab::builtin_command::find_declaration_ranges_core_q_at_elab_add_decl_doc(
+        m,
+        decl_name.clone(),
+    )?
+    .get()
+    .is_none()
+    {
+        lean_calls::lean::elab::builtin_command::add_declaration_ranges_from_syntax_at_elab_add_decl_doc(
+            m,
+            decl_name.clone(),
+            &stx,
+            &id,
+        )?;
+    }
+    let doc = TSyntax::from_obj(doc.into_obj());
+    run_term_elab_m_r(m, move |m| {
+        lean_calls::lean::doc_string::add::add_doc_string(
+            m,
+            decl_name.clone(),
+            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new()),
+            doc.clone(),
+        )
+    })?;
+    Ok(())
+}
