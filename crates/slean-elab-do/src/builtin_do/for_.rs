@@ -154,10 +154,27 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     {
         return throw_unsupported_syntax();
     }
-    // A loop annotation elaborates through quotations (and `doLoopInvariant` checks in the
-    // original's match).
-    if !is_none(&arg(&s, 2)) || !is_none(&arg(&s, 3)) {
-        return crate::orig::elab_do_for(m, stx, dec);
+    // `$[$inv?:doLoopInvariant]? $[$dec?:doLoopDecreasing]?`
+    let opt_clause = |o: Syntax, k: &'static LeanLazy<Name>| -> Result<Option<Syntax>, ()> {
+        if is_none(&o) {
+            Ok(None)
+        } else if matches_null(&o, 1) && is_kind(&arg(&o, 0), k) {
+            Ok(Some(arg(&o, 0)))
+        } else {
+            Err(())
+        }
+    };
+    let (Ok(inv_q), Ok(dec_q)) = (
+        opt_clause(arg(&s, 2), &GK_DO_LOOP_INVARIANT),
+        opt_clause(arg(&s, 3), &GK_DO_LOOP_DECREASING),
+    ) else {
+        return throw_unsupported_syntax();
+    };
+    if let Some(inv_clause) = &inv_q {
+        warn_intrinsic_experimental(m, &arg(inv_clause, 0), text("`invariant` clause"))?;
+    }
+    if let Some(dec_clause) = &dec_q {
+        warn_intrinsic_experimental(m, &arg(dec_clause, 0), text("`decreasing` clause"))?;
     }
     let tk = arg(&s, 0);
     let h_q = if is_none(&opt_h) {
@@ -386,7 +403,53 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             mk_lambda_fvars(m, &larray(fvars), b)
         })
     })?;
-    let for_in = lean_calls::lean::expr::mk_app(app, body);
+    let mut for_in = lean_calls::lean::expr::mk_app(app, body.clone());
+    // A loop over `Lean.Loop` is what `repeat` and `while` expand to, and it is the only one whose
+    // termination the program has to state.
+    if inv_q.is_some() || dec_q.is_some() {
+        let lmv = larray(loop_mut_vars.clone());
+        let state_pat = mk_state_pat(m, &lmv, info.returns_early())?;
+        let erased = larray(
+            loop_mut_vars
+                .iter()
+                .filter(|x| x.erased())
+                .cloned()
+                .collect(),
+        );
+        let g = ForInApp::mk(
+            xs.clone(),
+            pre_s.clone(),
+            body,
+            sigma.clone(),
+            state_pat,
+            erased,
+        );
+        let rho_i = {
+            use slean_meta::basic::MetaOps;
+            dm::meta(m).instantiate_mvars(rho.clone())
+        };
+        if lean_calls::lean::expr::is_const_of(&rho_i, &name_of(&["Lean", "Loop"])) {
+            let (iq, dq) = (
+                LOption::from_option(inv_q.clone().map(t)),
+                LOption::from_option(dec_q.clone().map(t)),
+            );
+            if let Some(e) = mk_for_in_loop_gadget(m, g, iq, dq)?.get() {
+                for_in = e.clone();
+            }
+        } else if let Some(dec_clause) = &dec_q {
+            return crate::do_::basic::throw_error_at(
+                m,
+                dec_clause,
+                text(
+                    "A `for` loop terminates with the collection it iterates; `decreasing` states the termination measure of a `repeat` or `while` loop.",
+                ),
+            );
+        } else if let Some(inv_clause) = &inv_q {
+            let hq = LOption::from_option(h_q.clone().map(t));
+            for_in =
+                mk_for_in_pure_with_invariant(m, g, t(inv_clause.clone()), &hq, alpha.clone())?;
+        }
+    }
     let gamma = dm::ctx(m).do_block_result_type().clone();
     let rest = dm::with_local_decl_d(m, s_name, sigma.clone(), |m, post_s| {
         let (dec4, orc, ret_name, mi4, gamma4, lmv_empty) = (
@@ -839,4 +902,604 @@ pub fn expand_do_for(
     // `(doElem| do $doElems*)`
     let seq = q.node(K_SEQ_INDENT.get(), vec![q.null(do_elems)]);
     MacroResult::ok(q.node(K_DO_NESTED.get(), vec![q.atom("do"), seq]), st)
+}
+
+// ---- Loop annotations: the `invariant` and `decreasing` clauses' `vcgen` gadgets. ----
+
+use lean_types::lean::elab::builtin_do::r#for::{ForInApp, ForInAppApi};
+use lean_types::lean::message::MessageData;
+
+macro_rules! fkinds {
+    ($($id:ident = [$($p:literal),*];)*) => {
+        $(static $id: LeanLazy<Name> = LeanLazy::new(|| name_of(&[$($p),*]));)*
+    };
+}
+fkinds! {
+    GK_DO_LOOP_INVARIANT = ["Lean", "Parser", "Term", "doLoopInvariant"];
+    GK_DO_LOOP_DECREASING = ["Lean", "Parser", "Term", "doLoopDecreasing"];
+    GK_BASIC_FUN = ["Lean", "Parser", "Term", "basicFun"];
+    GK_TYPE_SPEC = ["Lean", "Parser", "Term", "typeSpec"];
+    GK_HOLE = ["Lean", "Parser", "Term", "hole"];
+    GK_FUN = ["Lean", "Parser", "Term", "fun"];
+    GK_APP = ["Lean", "Parser", "Term", "app"];
+    GK_ARROW = ["Lean", "Parser", "Term", "arrow"];
+    GK_ANON_CTOR = ["Lean", "Parser", "Term", "anonymousCtor"];
+    GK_TERM_OPEN = ["Lean", "Parser", "Term", "open"];
+    GK_OPEN_SCOPED = ["Lean", "Parser", "Command", "openScoped"];
+    GK_LET = ["Lean", "Parser", "Term", "let"];
+    GK_LET_CONFIG = ["Lean", "Parser", "Term", "letConfig"];
+    GK_LET_POS_OPT = ["Lean", "Parser", "Term", "letPosOpt"];
+    GK_LET_OPTS = ["Lean", "Parser", "Term", "letOpts"];
+    GK_LET_OPT_ZETA = ["Lean", "Parser", "Term", "letOptZeta"];
+    GK_LET_DECL = ["Lean", "Parser", "Term", "letDecl"];
+    GK_LET_ID_DECL = ["Lean", "Parser", "Term", "letIdDecl"];
+    GK_LET_ID = ["Lean", "Parser", "Term", "letId"];
+    GK_MATCH = ["Lean", "Parser", "Term", "match"];
+    GK_MATCH_DISCR = ["Lean", "Parser", "Term", "matchDiscr"];
+    GK_MATCH_ALTS = ["Lean", "Parser", "Term", "matchAlts"];
+    GK_MATCH_ALT = ["Lean", "Parser", "Term", "matchAlt"];
+}
+
+/// `warnIntrinsicExperimental kw what` in `DoElabM`.
+fn warn_intrinsic_experimental(m: &mut DoElabM<'_>, kw: &Syntax, what: MessageData) -> R<()> {
+    let (name, default) =
+        slean_core::rt::imports::bool_option(lean_calls::lean::elab::r#do::basic::INTRINSIC.get());
+    if slean_core::rt::options::get_bool(&dm::options(m), &name, default) {
+        return Ok(());
+    }
+    let msg = dm::msg(vec![
+        text("The "),
+        what,
+        text(
+            " is part of the experimental intrinsic verification syntax; `set_option experimental.intrinsic true` acknowledges its experimental status and silences this warning.",
+        ),
+    ]);
+    crate::do_::basic::log_warning_at(m, kw, msg)
+}
+
+fn hole(q: &Q) -> Syntax {
+    q.node(GK_HOLE.get(), vec![q.atom("_")])
+}
+
+fn q_app(q: &Q, f: Syntax, args: Vec<Syntax>) -> Syntax {
+    q.node(GK_APP.get(), vec![f, q.null(args)])
+}
+
+fn q_fun(q: &Q, binders: Vec<Syntax>, body: Syntax) -> Syntax {
+    q.node(
+        GK_FUN.get(),
+        vec![
+            q.atom("fun"),
+            q.node(
+                GK_BASIC_FUN.get(),
+                vec![q.null(binders), q.null(vec![]), q.atom("=>"), body],
+            ),
+        ],
+    )
+}
+
+fn mk_ident(n: Name) -> Syntax {
+    Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n).into_obj())
+}
+
+fn expr_to_syntax(m: &mut DoElabM<'_>, e: Expr) -> R<Syntax> {
+    Ok(raw(
+        &lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(dm::term(m), e)?,
+    ))
+}
+
+fn env_contains(m: &DoElabM<'_>, n: &Name) -> bool {
+    lean_calls::lean::environment::contains(dm::env(m), n.clone(), false)
+}
+
+/// `checkPureForIn invClause h? xs α mi` (private): the class the `invariant` clause is stated over.
+pub fn check_pure_for_in(
+    m: &mut DoElabM<'_>,
+    inv_clause: &Syntax,
+    h_q: &LOption<Syntax>,
+    xs: Expr,
+    alpha: Expr,
+    mi: MonadInfo,
+) -> R<()> {
+    dm::with_ref(m, inv_clause, move |m| {
+        let cls = if h_q.get().is_some() {
+            name_of(&["Std", "Internal", "PureForIn'"])
+        } else {
+            name_of(&["Std", "Internal", "PureForIn"])
+        };
+        if !env_contains(m, &cls) {
+            return Ok(());
+        }
+        let m_stx = expr_to_syntax(m, mi.m().clone())?;
+        let xs_ty = infer_type(m, xs)?;
+        let xs_ty_stx = expr_to_syntax(m, xs_ty)?;
+        let alpha_stx = expr_to_syntax(m, alpha)?;
+        let q = Q::of_core(dm::core_ctx(m));
+        let stx = q_app(&q, mk_ident(cls), vec![m_stx, xs_ty_stx, alpha_stx]);
+        let ty = lean_calls::lean::elab::term::term_elab_m::elab_type(dm::term(m), stx)?;
+        let msg = text(
+            "The `invariant` clause is stated over this class, which says that iterating the container produces its elements without effects.",
+        );
+        lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
+            dm::term(m),
+            ty,
+            LOption::some(msg),
+        )?;
+        Ok(())
+    })
+}
+
+/// `assertionLanguage?` (private): the assertion language `WPMonad` computes for the block's monad.
+pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
+    let wp = name_of(&["Std", "WP", "WPMonad"]);
+    if !env_contains(m, &wp) {
+        return Ok(LOption::none());
+    }
+    let wp_monad =
+        lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(dm::meta(m), wp)?;
+    let ty = infer_type(m, wp_monad.clone())?;
+    let r = lean_calls::lean::meta::basic::forall_meta_telescope(dm::meta(m), ty, 0)?;
+    let args: Vec<Expr> = r.view().0.iter().cloned().collect();
+    let Some(mm) = args.first().cloned() else {
+        return Ok(LOption::none());
+    };
+    let monad = dm::ctx(m).monad_info().m().clone();
+    if !lean_calls::lean::meta::basic::is_expr_def_eq(dm::meta(m), mm, monad)? {
+        return Ok(LOption::none());
+    }
+    let app = lean_calls::lean::expr::mk_app_n(wp_monad, &larray(args.clone()));
+    let inst = lean_calls::lean::meta::synth_instance::try_synth_instance(
+        dm::meta(m),
+        app,
+        LOption::none(),
+    )?;
+    if !matches!(
+        inst.view(),
+        lean_types::lean::data::l_option::LOptionView::Some { .. }
+    ) {
+        return Ok(LOption::none());
+    }
+    let Some(pred) = args.get(1).cloned() else {
+        return Ok(LOption::none());
+    };
+    let pred = {
+        use slean_meta::basic::MetaOps;
+        dm::meta(m).instantiate_mvars(pred)
+    };
+    Ok(if lean_calls::lean::expr::expr_has_expr_m_var(&pred) {
+        LOption::none()
+    } else {
+        LOption::some(pred)
+    })
+}
+
+/// `checkAssertionBinders ref what binders pred?` (private).
+pub fn check_assertion_binders(
+    m: &mut DoElabM<'_>,
+    r: &Syntax,
+    what: lean_obj::LString,
+    binders: Nat,
+    pred_q: LOption<Expr>,
+) -> R<()> {
+    let binders = binders.to_u64().unwrap_or(u64::MAX);
+    if binders == 0 {
+        return Ok(());
+    }
+    let Some(pred) = pred_q.get() else {
+        return Ok(());
+    };
+    let arity = lean_calls::lean::expr::get_forall_arity(pred.clone())
+        .to_u64()
+        .unwrap_or(u64::MAX);
+    if binders > arity {
+        let nat = |n: u64| text(&n.to_string());
+        let takes = if arity == 1 {
+            text("one argument")
+        } else {
+            dm::msg(vec![nat(arity), text(" arguments")])
+        };
+        let has = if binders == 1 {
+            text("one binder")
+        } else {
+            dm::msg(vec![nat(binders), text(" binders")])
+        };
+        let msg = dm::msg(vec![
+            text("The "),
+            lean_calls::lean::message::string_to_message_data(what),
+            text(" of a loop in this monad takes "),
+            takes,
+            text(", and this clause has "),
+            has,
+            text(". The loop's mutable variables are named without binding them."),
+        ]);
+        return crate::do_::basic::throw_error_at(m, r, msg);
+    }
+    Ok(())
+}
+
+/// `mkAssertionFun binders body pred?` (private): `fun binders => body`, ascribed with the
+/// assertion language's argument types.
+pub fn mk_assertion_fun(
+    m: &mut DoElabM<'_>,
+    binders: &lean_obj::Obj,
+    body: TSyntax,
+    pred_q: &LOption<Expr>,
+) -> R<TSyntax> {
+    let bs: Vec<Syntax> = LArray::<Syntax>::cast_ref(binders)
+        .iter()
+        .cloned()
+        .collect();
+    if bs.is_empty() {
+        return Ok(body);
+    }
+    let q = Q::of_core(dm::core_ctx(m));
+    let f = q_fun(&q, bs.clone(), raw(&body));
+    let Some(pred) = pred_q.get() else {
+        return Ok(t(f));
+    };
+    let mut tys = Vec::new();
+    let mut pred = pred.clone();
+    for _ in &bs {
+        let (d, b) = match pred.view() {
+            lean_types::lean::expr::ExprView::ForallE {
+                binder_type, body, ..
+            } => (binder_type.clone(), body.clone()),
+            _ => return Ok(t(f)),
+        };
+        tys.push(expr_to_syntax(m, d)?);
+        pred = b;
+    }
+    let q = Q::of_core(dm::core_ctx(m));
+    // `tys.foldrM (init := ← `(_)) fun ty acc => `($ty → $acc)`
+    let mut acc = hole(&q);
+    for ty in tys.into_iter().rev() {
+        acc = q.node(GK_ARROW.get(), vec![ty, q.atom("→"), acc]);
+    }
+    // `(($f : $ty))`
+    Ok(t(q.type_ascription(f, acc, FOR_NS)))
+}
+
+/// `mkStatePat loopMutVars returnsEarly` (private): the pattern of the state tuple
+/// `[return?, mutVars…, unit?]`.
+pub fn mk_state_pat(
+    m: &mut DoElabM<'_>,
+    loop_mut_vars: &LArray<MutVar>,
+    returns_early: bool,
+) -> R<TSyntax> {
+    let q = Q::of_core(dm::core_ctx(m));
+    let mut binders = Vec::new();
+    if returns_early {
+        binders.push(hole(&q));
+    }
+    for mv in loop_mut_vars.iter() {
+        binders.push(raw(mv.ident()));
+    }
+    if returns_early && loop_mut_vars.len() == 0 {
+        binders.push(hole(&q));
+    }
+    Ok(t(match binders.len() {
+        0 => hole(&q),
+        1 => binders.pop().unwrap(),
+        _ => {
+            // `(⟨$binders,*⟩)`
+            let mut sep = Vec::new();
+            for (i, b) in binders.into_iter().enumerate() {
+                if i > 0 {
+                    sep.push(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(
+                        ",",
+                    )));
+                }
+                sep.push(b);
+            }
+            q.node(
+                GK_ANON_CTOR.get(),
+                vec![q.atom("⟨"), q.null(sep), q.atom("⟩")],
+            )
+        }
+    }))
+}
+
+/// `ForInApp.wrapErasedProjs g e` (private): `let +zeta x := Erased.out x; e` per erased variable.
+pub fn for_in_app_wrap_erased_projs(m: &mut DoElabM<'_>, g: &ForInApp, e: TSyntax) -> R<TSyntax> {
+    let mut e = raw(&e);
+    for mv in g.erased_mut_vars().iter() {
+        let q = Q::of_core(dm::core_ctx(m));
+        let id = raw(mv.ident());
+        let cfg = q.node(
+            GK_LET_CONFIG.get(),
+            vec![q.null(vec![q.node(
+                GK_LET_POS_OPT.get(),
+                vec![
+                    q.atom("+"),
+                    q.node(
+                        GK_LET_OPTS.get(),
+                        vec![q.node(GK_LET_OPT_ZETA.get(), vec![q.atom("zeta")])],
+                    ),
+                ],
+            )])],
+        );
+        let out = q.ident(
+            "Erased.out",
+            name_of(&["Erased", "out"]),
+            vec![pre_decl("Erased.out")],
+        );
+        let decl = q.node(
+            GK_LET_ID_DECL.get(),
+            vec![
+                q.node(GK_LET_ID.get(), vec![id.clone()]),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.atom(":="),
+                q_app(&q, out, vec![id]),
+            ],
+        );
+        e = q.node(
+            GK_LET.get(),
+            vec![
+                q.atom("let"),
+                cfg,
+                q.node(GK_LET_DECL.get(), vec![decl]),
+                q.atom(";"),
+                e,
+            ],
+        );
+    }
+    Ok(t(e))
+}
+
+/// `ForInApp.mkStateFun g e` (private): `fun statePat => e`.
+pub fn for_in_app_mk_state_fun(m: &mut DoElabM<'_>, g: ForInApp, e: TSyntax) -> R<TSyntax> {
+    let body = raw(&for_in_app_wrap_erased_projs(m, &g, e)?);
+    let q = Q::of_core(dm::core_ctx(m));
+    Ok(t(q_fun(&q, vec![raw(g.state_pat())], body)))
+}
+
+/// `ForInApp.mkCall g ref gadget annotations` (private): the elaborated gadget application.
+pub fn for_in_app_mk_call(
+    m: &mut DoElabM<'_>,
+    g: ForInApp,
+    r: &Syntax,
+    gadget: Name,
+    annotations: &LArray<TSyntax>,
+) -> R<Expr> {
+    if !env_contains(m, &gadget) {
+        return crate::do_::basic::throw_error_at(
+            m,
+            r,
+            text(
+                "a loop annotation elaborates to a `vcgen` gadget; add `import Std.WP` to use it.",
+            ),
+        );
+    }
+    let xs = expr_to_syntax(m, g.xs().clone())?;
+    let init = expr_to_syntax(m, g.init().clone())?;
+    let body = expr_to_syntax(m, g.body().clone())?;
+    let q = Q::of_core(dm::core_ctx(m));
+    let ns = |s: &str| {
+        q.ident(
+            s,
+            crate::quote::name_of_dotted(s),
+            vec![crate::quote::pre_ns(s)],
+        )
+    };
+    let scoped = q.node(
+        GK_OPEN_SCOPED.get(),
+        vec![
+            q.atom("scoped"),
+            q.null(vec![ns("Std.WP"), ns("Lean.Order")]),
+        ],
+    );
+    let mut args = vec![xs, init, body];
+    args.extend(annotations.iter().map(raw));
+    let app = q_app(&q, mk_ident(gadget), args);
+    let call = q.node(
+        GK_TERM_OPEN.get(),
+        vec![q.atom("open"), scoped, q.atom("in"), app],
+    );
+    let ty = lean_calls::lean::expr::mk_app(dm::ctx(m).monad_info().m().clone(), g.u3c3().clone());
+    lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+        dm::term(m),
+        call,
+        LOption::some(ty),
+        true,
+        false,
+        LOption::none(),
+    )
+}
+
+/// `destructInvariant invClause` (private): the clause's binders and body.
+pub fn destruct_invariant(
+    m: &mut DoElabM<'_>,
+    inv_clause: TSyntax,
+) -> R<lean_types::Prod<lean_obj::Obj, TSyntax>> {
+    use lean_types::ProdApi;
+    let s = raw(&inv_clause);
+    let f = arg(&s, 1);
+    // `(doLoopInvariant| invariant $_* : $ty => $_)`
+    if is_kind(&s, &GK_DO_LOOP_INVARIANT)
+        && is_kind(&f, &GK_BASIC_FUN)
+        && matches_null(&arg(&f, 1), 1)
+        && is_kind(&arg(&arg(&f, 1), 0), &GK_TYPE_SPEC)
+    {
+        let ty = arg(&arg(&arg(&f, 1), 0), 1);
+        return crate::do_::basic::throw_error_at(
+            m,
+            &ty,
+            text(
+                "The `invariant` clause takes no type ascription covering all its binders; ascribe the type on an individual binder, as in `invariant (pref : List α) suff => ...`.",
+            ),
+        );
+    }
+    // `(doLoopInvariant| invariant $binders* => $body)`
+    if !(is_kind(&s, &GK_DO_LOOP_INVARIANT)
+        && is_kind(&f, &GK_BASIC_FUN)
+        && matches_null(&arg(&f, 1), 0))
+    {
+        return throw_unsupported_syntax();
+    }
+    let binders = lean_calls::init::prelude::get_args(&arg(&f, 0));
+    Ok(lean_types::Prod::new(binders.into_obj(), t(arg(&f, 3))))
+}
+
+/// `mkForInPureWithInvariant g invClause h? α` (private): the loop as a
+/// `forInPureWithInvariant(')` call carrying the `invariant` clause.
+pub fn mk_for_in_pure_with_invariant(
+    m: &mut DoElabM<'_>,
+    g: ForInApp,
+    inv_clause: TSyntax,
+    h_q: &LOption<TSyntax>,
+    alpha: Expr,
+) -> R<Expr> {
+    let p = destruct_invariant(m, inv_clause.clone())?;
+    let (binders, inv_body) = (
+        LArray::<Syntax>::cast_ref(&p.view().0).clone(),
+        p.view().1.clone(),
+    );
+    let ic = raw(&inv_clause);
+    let mi = dm::ctx(m).monad_info().clone();
+    let h_syn: LOption<Syntax> = LOption::from_option(h_q.get().map(raw));
+    check_pure_for_in(m, &ic, &h_syn, g.xs().clone(), alpha, mi)?;
+    let bs: Vec<Syntax> = binders.iter().cloned().collect();
+    if bs.len() < 2 {
+        return crate::do_::basic::throw_error_at(
+            m,
+            &ic,
+            text(
+                "The `invariant` clause takes at least two binders: the elements consumed so far and the elements remaining.",
+            ),
+        );
+    }
+    let loop_binders = bs[..2].to_vec();
+    let assertion_binders = larray(bs[2..].to_vec());
+    let pred_q = assertion_language_q(m)?;
+    check_assertion_binders(
+        m,
+        &ic,
+        lean_obj::LString::new("invariant"),
+        Nat::small(assertion_binders.len()),
+        pred_q.clone(),
+    )?;
+    let inv_body = mk_assertion_fun(m, assertion_binders.as_obj(), inv_body, &pred_q)?;
+    let sf = raw(&for_in_app_mk_state_fun(m, g.clone(), inv_body)?);
+    let q = Q::of_core(dm::core_ctx(m));
+    let inv_lam = t(q_fun(&q, loop_binders, sf));
+    let gadget = if h_q.get().is_some() {
+        name_of(&["Std", "WP", "Gadget", "forInPureWithInvariant'"])
+    } else {
+        name_of(&["Std", "WP", "Gadget", "forInPureWithInvariant"])
+    };
+    for_in_app_mk_call(m, g, &ic, gadget, &larray(vec![inv_lam]))
+}
+
+/// `mkForInLoopGadget g inv? dec?` (private): the loop of a `repeat` as the gadget call carrying
+/// its annotations.
+pub fn mk_for_in_loop_gadget(
+    m: &mut DoElabM<'_>,
+    g: ForInApp,
+    inv_q: LOption<TSyntax>,
+    dec_q: LOption<TSyntax>,
+) -> R<LOption<Expr>> {
+    let pred_q = assertion_language_q(m)?;
+    let inv_arg = match inv_q.get() {
+        None => None,
+        Some(inv_clause) => {
+            let p = destruct_invariant(m, inv_clause.clone())?;
+            let (binders, inv_body) = (
+                LArray::<Syntax>::cast_ref(&p.view().0).clone(),
+                p.view().1.clone(),
+            );
+            let bs: Vec<Syntax> = binders.iter().cloned().collect();
+            let exit_binder = bs.first().cloned().unwrap_or_else(Syntax::missing);
+            let assertion_binders = larray(bs.get(1..).map(|s| s.to_vec()).unwrap_or_default());
+            let ic = raw(inv_clause);
+            check_assertion_binders(
+                m,
+                &ic,
+                lean_obj::LString::new("invariant"),
+                Nat::small(assertion_binders.len()),
+                pred_q.clone(),
+            )?;
+            let inv_body = mk_assertion_fun(m, assertion_binders.as_obj(), inv_body, &pred_q)?;
+            let n = mk_fresh_user_name(m, name_of(&["__exit"]))?;
+            let exit_var = raw(&lean_calls::init::meta::defs::mk_ident_from(&ic, n, false));
+            let inv_body = if is_kind(&exit_binder, &GK_HOLE) {
+                inv_body
+            } else {
+                // `(match $exitVar:ident with | $exitPat => $invBody)`
+                let q = Q::of_core(dm::core_ctx(m));
+                let alt = q.node(
+                    GK_MATCH_ALT.get(),
+                    vec![
+                        q.atom("|"),
+                        q.null(vec![q.null(vec![exit_binder])]),
+                        q.atom("=>"),
+                        raw(&inv_body),
+                    ],
+                );
+                t(q.node(
+                    GK_MATCH.get(),
+                    vec![
+                        q.atom("match"),
+                        q.null(vec![]),
+                        q.null(vec![]),
+                        q.null(vec![q.node(
+                            GK_MATCH_DISCR.get(),
+                            vec![q.null(vec![]), exit_var.clone()],
+                        )]),
+                        q.atom("with"),
+                        q.node(GK_MATCH_ALTS.get(), vec![q.null(vec![alt])]),
+                    ],
+                ))
+            };
+            // `($(mkIdent ``Std.WP.WhileInvariant.mk) fun $exitVar:ident $(g.statePat) => …)`
+            let body = raw(&for_in_app_wrap_erased_projs(m, &g, inv_body)?);
+            let q = Q::of_core(dm::core_ctx(m));
+            let f = q_fun(&q, vec![exit_var, raw(g.state_pat())], body);
+            let wim = q_app(
+                &q,
+                mk_ident(name_of(&["Std", "WP", "WhileInvariant", "mk"])),
+                vec![f],
+            );
+            Some((ic, t(wim)))
+        }
+    };
+    let var_arg = match dec_q.get() {
+        None => None,
+        Some(dec_clause) => {
+            let s = raw(dec_clause);
+            if !is_kind(&s, &GK_DO_LOOP_DECREASING) {
+                return throw_unsupported_syntax();
+            }
+            let a = arg(&s, 1);
+            // `(doLoopDecreasing| decreasing $binders* => $body)` / `(doLoopDecreasing| decreasing $measure:term)`
+            let (binders, body) = if is_kind(&a, &GK_BASIC_FUN) && matches_null(&arg(&a, 1), 0) {
+                (lean_calls::init::prelude::get_args(&arg(&a, 0)), arg(&a, 3))
+            } else {
+                (LArray::new(), a)
+            };
+            check_assertion_binders(
+                m,
+                &s,
+                lean_obj::LString::new("measure"),
+                Nat::small(binders.len()),
+                pred_q.clone(),
+            )?;
+            let f = mk_assertion_fun(m, binders.as_obj(), t(body), &pred_q)?;
+            Some((s, for_in_app_mk_state_fun(m, g.clone(), f)?))
+        }
+    };
+    let (r, gadget, annotations) = match (inv_arg, var_arg) {
+        (Some((r, inv)), Some((_, var))) => (r, "forInLoopWithInvariantAndVariant", vec![inv, var]),
+        (Some((r, inv)), None) => (r, "forInLoopWithInvariant", vec![inv]),
+        (None, Some((r, var))) => (r, "forInLoopWithVariant", vec![var]),
+        (None, None) => return Ok(LOption::none()),
+    };
+    let e = for_in_app_mk_call(
+        m,
+        g,
+        &r,
+        name_of(&["Std", "WP", "Gadget", gadget]),
+        &larray(annotations),
+    )?;
+    Ok(LOption::some(e))
 }

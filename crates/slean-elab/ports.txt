@@ -681,3 +681,7 @@ Lean.Elab.Tactic.GuardMsgs.revealTrailingWhitespace = guard_msgs::reveal_trailin
 Lean.Elab.Tactic.GuardMsgs.removeTrailingWhitespaceMarker = guard_msgs::remove_trailing_whitespace_marker
 Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.apply = guard_msgs::whitespace_mode_apply
 Lean.Elab.Tactic.GuardMsgs.MessageOrdering.apply = guard_msgs::message_ordering_apply
+# pending (batch off until the landing gate): Lean.Elab.Time.elabTimeCmd = time::elab_time_cmd
+# pending (batch off until the landing gate): Lean.Elab.Tactic.InfoTrees.elabInfoTrees = info_trees::elab_info_trees
+# pending (batch off until the landing gate): Lean.Elab.CheckTactic.expandCheckSimp = check_tactic::expand_check_simp
+# pending (batch off until the landing gate): Lean.Elab.CheckTactic.expandCheckSimpFailure = check_tactic::expand_check_simp_failure

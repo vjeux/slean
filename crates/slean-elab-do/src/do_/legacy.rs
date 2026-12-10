@@ -1284,13 +1284,11 @@ pub fn get_let_decl_vars(m: &mut TermM<'_>, let_decl: &Syntax) -> R<LArray<Synta
     let a = arg(let_decl, 0);
     let k = kind(&a);
     if name_is(&k, &K_LET_ID_DECL) || name_is(&k, &K_LET_ID_DECL_NO_BINDERS) {
-        Ok(lean_calls::lean::elab::r#do::legacy::get_let_id_decl_vars(
-            a,
-        ))
+        Ok(get_let_id_decl_vars(a))
     } else if name_is(&k, &K_LET_PAT_DECL) {
         get_let_pat_decl_vars(m, &a)
     } else if name_is(&k, &K_LET_EQNS_DECL) {
-        Ok(lean_calls::lean::elab::r#do::legacy::get_let_eqns_decl_vars(a))
+        Ok(get_let_eqns_decl_vars(a))
     } else {
         term_throw_error(m, text("unexpected kind of let declaration"))
     }
@@ -1346,9 +1344,7 @@ pub fn get_do_reassign_vars(m: &mut TermM<'_>, do_reassign: &Syntax) -> R<LArray
     let a = arg(do_reassign, 0);
     let k = kind(&a);
     if name_is(&k, &K_LET_ID_DECL) || name_is(&k, &K_LET_ID_DECL_NO_BINDERS) {
-        Ok(lean_calls::lean::elab::r#do::legacy::get_let_id_decl_vars(
-            a,
-        ))
+        Ok(get_let_id_decl_vars(a))
     } else if name_is(&k, &K_LET_PAT_DECL) {
         get_let_pat_decl_vars(m, &a)
     } else {
@@ -1542,10 +1538,6 @@ pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<Cod
             lean_calls::lean::elab::r#do::legacy::mk_pure_unit_action(c, st).into_obj()
         })?));
     };
-    let head_kind = kind(do_elem);
-    if name_is(&head_kind, &K_DO_REPEAT) || name_is(&head_kind, &K_DO_SKIP) {
-        return crate::orig::do_seq_to_code(m, do_elems);
-    }
     let do_elem = do_elem.clone();
     let do_elems_rest = List::from_vec(rest.to_vec());
     let de = do_elem.clone();
@@ -1565,25 +1557,19 @@ pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<Cod
             }
             let d2 = do_elem.clone();
             let r = LOption::<Syntax>::from_obj(tcb_lift_macro(m, move |c, st| {
-                lean_calls::lean::elab::r#do::legacy::expand_do_if_q(d2.clone(), c, st).into_obj()
+                expand_do_if_q(d2.clone(), c, st).into_obj()
             })?);
             if let Some(d) = r.get() {
                 return do_seq_to_code(m, List::cons(d.clone(), do_elems_rest));
             }
             let (d3, rest3) = (do_elem.clone(), do_elems_rest.clone());
             let r = LOption::<Syntax>::from_obj(tcb_lift_macro(m, move |c, st| {
-                lean_calls::lean::elab::r#do::legacy::expand_do_let_expr_q(
-                    d3.clone(),
-                    rest3.clone(),
-                    c,
-                    st,
-                )
-                .into_obj()
+                expand_do_let_expr_q(d3.clone(), rest3.clone(), c, st).into_obj()
             })?);
             if let Some(d) = r.get() {
                 return do_seq_to_code(m, List::from_vec(vec![d.clone()]));
             }
-            let p = lean_calls::lean::elab::r#do::legacy::expand_nested_action(m, do_elem.clone())?;
+            let p = expand_nested_action(m, do_elem.clone())?;
             let (lifted, do_elem) = (p.view().0.clone(), p.view().1.clone());
             if !lifted.is_nil() {
                 let mut all: Vec<Syntax> = lifted.iter().cloned().collect();
@@ -1602,7 +1588,6 @@ fn do_elem_to_code(
     do_elem: Syntax,
     do_elems: List<Syntax>,
 ) -> R<CodeBlock> {
-    use lean_calls::lean::elab::r#do::legacy as lc;
     let r = do_elem.clone();
     let k = kind(&do_elem);
     if name_is(&k, &K_DO_LET) {
@@ -1633,23 +1618,55 @@ fn do_elem_to_code(
         let c = do_seq_to_code(m, do_elems)?;
         mk_reassign_core(m.inner_mut(), vars, do_elem, c)
     } else if name_is(&k, &K_DO_LET_ARROW) {
-        lc::do_let_arrow_to_code(m, do_elem, do_elems)
+        do_let_arrow_to_code(m, do_elem, do_elems)
     } else if name_is(&k, &K_DO_LET_ELSE) {
-        lc::do_let_else_to_code(m, do_elem, do_elems)
+        do_let_else_to_code(m, do_elem, do_elems)
     } else if name_is(&k, &K_DO_REASSIGN_ARROW) {
-        lc::do_reassign_arrow_to_code(m, &do_elem, do_elems)
+        do_reassign_arrow_to_code(m, &do_elem, do_elems)
     } else if name_is(&k, &K_DO_IF) {
         do_if_to_code(m, do_elem, do_elems)
     } else if name_is(&k, &K_DO_UNLESS) {
         do_unless_to_code(m, &do_elem, do_elems)
+    } else if name_is(&k, &K_DO_REPEAT) {
+        if !(lean_calls::init::meta::defs::is_none(&arg(&do_elem, 1))
+            && lean_calls::init::meta::defs::is_none(&arg(&do_elem, 2)))
+        {
+            return crate::do_::basic::throw_unsupported_syntax();
+        }
+        let seq = arg(&do_elem, 3);
+        // `(doElem| for _ in Loop.mk do $seq)`
+        let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+        let decl = q.node(
+            K_DO_FOR_DECL_L.get(),
+            vec![
+                q.null(vec![]),
+                q.node(QK_HOLE.get(), vec![q.atom("_")]),
+                q.atom("in"),
+                q_const(&q, "Loop.mk", "Lean.Loop.mk", true),
+            ],
+        );
+        let expanded = q.node(
+            K_DO_FOR.get(),
+            vec![
+                q.atom("for"),
+                q.null(vec![decl]),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.atom("do"),
+                seq,
+            ],
+        );
+        let mut all = vec![expanded];
+        all.extend(do_elems.iter().cloned());
+        do_seq_to_code(m, List::from_vec(all))
     } else if name_is(&k, &K_DO_FOR) {
-        tcb_with_fresh_macro_scope(m, |m| lc::do_for_to_code(m, do_elem, do_elems))
+        tcb_with_fresh_macro_scope(m, |m| do_for_to_code(m, do_elem, do_elems))
     } else if name_is(&k, &K_DO_MATCH) {
         do_match_to_code(m, do_elem, do_elems)
     } else if name_is(&k, &K_DO_MATCH_EXPR) {
         do_match_expr_to_code(m, do_elem, do_elems)
     } else if name_is(&k, &K_DO_TRY) {
-        lc::do_try_to_code(m, do_elem, do_elems)
+        do_try_to_code(m, do_elem, do_elems)
     } else if name_is(&k, &K_DO_BREAK) {
         ensure_inside_for(m)?;
         ensure_eos(m, &do_elems)?;
@@ -1679,6 +1696,28 @@ fn do_elem_to_code(
             let c = do_seq_to_code(m, do_elems)?;
             Ok(mk_seq(term, &c))
         }
+    } else if name_is(&k, &K_DO_SKIP) {
+        // In the legacy elaborator, `skip` is treated as `pure PUnit.unit`.
+        let term = tcb_with_ref(m, &do_elem, |m| {
+            // `(pure PUnit.unit)`
+            let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+            let pure = q.ident(
+                "pure",
+                name_of(&["pure"]),
+                vec![crate::quote::pre_decl("Pure.pure")],
+            );
+            q_app_n(
+                &q,
+                pure,
+                vec![q_const(&q, "PUnit.unit", "PUnit.unit", true)],
+            )
+        });
+        if do_elems.is_nil() {
+            Ok(mk_terminal_action(term))
+        } else {
+            let c = do_seq_to_code(m, do_elems)?;
+            Ok(mk_seq(term, &c))
+        }
     } else {
         let msg = dm::msg(vec![
             text("unexpected do-element of kind "),
@@ -1687,5 +1726,3639 @@ fn do_elem_to_code(
             dm::of_syntax(&do_elem),
         ]);
         tcb_throw_error(m, msg)
+    }
+}
+
+// ---- Quotation-built helpers in `MacroM` (`crate::quote`). ----
+
+type MCtx = lean_types::init::prelude::Context;
+type MSt = lean_types::init::prelude::State;
+type MRes<T> = lean_types::init::prelude::Result<lean_types::init::prelude::Exception, MSt, T>;
+
+/// The current namespace and `open`s of `Lean/Elab/Do/Legacy.lean`, latest first.
+const LEGACY_NS: &[&str] = &[
+    "Lean.Elab.Term.Do",
+    "Lean.TSyntax.Compat",
+    "Lean.Meta",
+    "Lean.Parser.Term",
+];
+
+macro_rules! lkinds {
+    ($($id:ident = [$($p:literal),*];)*) => {
+        $(static $id: LeanLazy<Name> = LeanLazy::new(|| name_of(&[$($p),*]));)*
+    };
+}
+lkinds! {
+    QK_ANONYMOUS_CTOR = ["Lean", "Parser", "Term", "anonymousCtor"];
+    QK_APP = ["Lean", "Parser", "Term", "app"];
+    QK_ITE = ["termIfThenElse"];
+    QK_DITE = ["termDepIfThenElse"];
+    QK_BINDER_IDENT = ["Lean", "binderIdent"];
+}
+
+fn mres_ok<T: Value>(v: T, st: MSt) -> MRes<T> {
+    use lean_types::init::prelude::ResultApi;
+    MRes::ok(v, st)
+}
+
+/// `mkUnit` (private): ``((⟨⟩ : PUnit))``.
+pub fn mk_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    let q = crate::quote::Q::of_macro(ctx);
+    let unit = q.node(
+        QK_ANONYMOUS_CTOR.get(),
+        vec![q.atom("⟨"), q.null(vec![]), q.atom("⟩")],
+    );
+    let ty = q.ident(
+        "PUnit",
+        name_of(&["PUnit"]),
+        vec![
+            crate::quote::pre_decl("PUnit"),
+            crate::quote::pre_ns("PUnit"),
+        ],
+    );
+    mres_ok(q.type_ascription(unit, ty, LEGACY_NS), st)
+}
+
+/// `mkPureUnit` (private): ``(pure PUnit.unit)``.
+pub fn mk_pure_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    let q = crate::quote::Q::of_macro(ctx);
+    let pure = q.ident(
+        "pure",
+        name_of(&["pure"]),
+        vec![crate::quote::pre_decl("Pure.pure")],
+    );
+    let unit = q.ident(
+        "PUnit.unit",
+        name_of(&["PUnit", "unit"]),
+        vec![
+            crate::quote::pre_decl("PUnit.unit"),
+            crate::quote::pre_ns("PUnit.unit"),
+        ],
+    );
+    mres_ok(q.node(QK_APP.get(), vec![pure, q.null(vec![unit])]), st)
+}
+
+/// `mkPureUnitAction`: the code block `pure PUnit.unit`.
+pub fn mk_pure_unit_action(ctx: &MCtx, st: MSt) -> MRes<CodeBlock> {
+    use lean_types::init::prelude::{ResultApi, ResultView};
+    match mk_pure_unit(ctx, st).view() {
+        ResultView::Ok { a0, a1 } => MRes::ok(mk_terminal_action(a0.clone()), a1.clone()),
+        ResultView::Error { a0, a1 } => MRes::error(a0.clone(), a1.clone()),
+    }
+}
+
+/// `mkUnless cond c`: `if cond then pure PUnit.unit else c`.
+pub fn mk_unless(cond: Syntax, c: &CodeBlock, ctx: &MCtx, st: MSt) -> MRes<CodeBlock> {
+    use lean_types::init::prelude::{ContextApi as _, ResultApi, ResultView};
+    let (then_branch, st) = match mk_pure_unit_action(ctx, st).view() {
+        ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+        ResultView::Error { a0, a1 } => return MRes::error(a0.clone(), a1.clone()),
+    };
+    let null = {
+        use lean_types::init::prelude::SyntaxApi;
+        Syntax::node(
+            lean_types::init::prelude::SourceInfo::none(),
+            name_of(&["null"]),
+            LArray::new(),
+        )
+    };
+    let code = Code::ite(
+        ctx.r#ref().clone(),
+        LOption::none(),
+        null,
+        cond,
+        then_branch.code().clone(),
+        c.code().clone(),
+    );
+    MRes::ok(c.clone().with_code(code), st)
+}
+
+/// `mkTuple elems` (private): `MProd.mk e₁ (MProd.mk e₂ …)`, the unit for no elements.
+pub fn mk_tuple(elems: &LArray<Syntax>, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    match elems.len() {
+        0 => mk_unit(ctx, st),
+        1 => mres_ok(elems.iter().next().unwrap().clone(), st),
+        n => {
+            let q = crate::quote::Q::of_macro(ctx);
+            let mk = || {
+                q.ident(
+                    "MProd.mk",
+                    name_of(&["MProd", "mk"]),
+                    vec![
+                        crate::quote::pre_decl("MProd.mk"),
+                        crate::quote::pre_ns("MProd.mk"),
+                    ],
+                )
+            };
+            let v: Vec<Syntax> = elems.iter().cloned().collect();
+            let mut tuple = v[n - 1].clone();
+            for i in (0..n - 1).rev() {
+                // ``(MProd.mk $elem $tuple)``
+                tuple = q.node(QK_APP.get(), vec![mk(), q.null(vec![v[i].clone(), tuple])]);
+            }
+            mres_ok(tuple, st)
+        }
+    }
+}
+
+/// `ToTerm.mkIte optIdent cond thenBranch elseBranch`.
+pub fn to_term_mk_ite(
+    opt_ident: &Syntax,
+    cond: Syntax,
+    then_branch: Syntax,
+    else_branch: Syntax,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Syntax> {
+    let q = crate::quote::Q::of_macro(ctx);
+    if lean_calls::init::meta::defs::is_none(opt_ident) {
+        // ``(if $cond then $thenBranch else $elseBranch)``
+        return mres_ok(
+            q.node(
+                QK_ITE.get(),
+                vec![
+                    q.atom("if"),
+                    cond,
+                    q.atom("then"),
+                    then_branch,
+                    q.atom("else"),
+                    else_branch,
+                ],
+            ),
+            st,
+        );
+    }
+    // ``(if $h:ident : $cond then $thenBranch else $elseBranch)``
+    let h = arg(opt_ident, 0);
+    mres_ok(
+        q.node(
+            QK_DITE.get(),
+            vec![
+                q.atom("if"),
+                q.node(QK_BINDER_IDENT.get(), vec![h]),
+                q.atom(":"),
+                cond,
+                q.atom("then"),
+                then_branch,
+                q.atom("else"),
+                else_branch,
+            ],
+        ),
+        st,
+    )
+}
+
+// ---- `ToTerm`'s exit-point terms (`ToTerm.M := ReaderT Context MacroM`). ----
+
+use lean_types::lean::elab::r#do::legacy::{Kind as TKind, ToTermContext, ToTermContextApi};
+
+lkinds! {
+    QK_PAREN = ["Lean", "Parser", "Term", "paren"];
+    QK_HYG_LPAREN = ["Lean", "Parser", "Term", "hygienicLParen"];
+    QK_FUN = ["Lean", "Parser", "Term", "fun"];
+    QK_BASIC_FUN = ["Lean", "Parser", "Term", "basicFun"];
+    QK_HOLE = ["Lean", "Parser", "Term", "hole"];
+    QK_DBG_TRACE = ["Lean", "Parser", "Term", "dbgTrace"];
+    QK_ASSERT = ["Lean", "Parser", "Term", "assert"];
+    QK_DEBUG_ASSERT = ["Lean", "Parser", "Term", "debugAssert"];
+    QK_DO_DBG_TRACE = ["Lean", "Parser", "Term", "doDbgTrace"];
+    QK_DO_ASSERT = ["Lean", "Parser", "Term", "doAssert"];
+    QK_DO_DEBUG_ASSERT = ["Lean", "Parser", "Term", "doDebugAssert"];
+}
+
+/// An identifier for the constant `decl` written `raw` (`val` is `raw` without `«»`).
+fn q_const(q: &crate::quote::Q, raw: &str, decl: &str, with_ns: bool) -> Syntax {
+    let mut pre = vec![crate::quote::pre_decl(decl)];
+    if with_ns {
+        pre.push(crate::quote::pre_ns(decl));
+    }
+    let val = raw.replace(['«', '»'], "");
+    q.ident(raw, crate::quote::name_of_dotted(&val), pre)
+}
+
+/// `(e)` (`Term.paren`).
+fn q_paren(q: &crate::quote::Q, e: Syntax) -> Syntax {
+    let lp = q.node(
+        QK_HYG_LPAREN.get(),
+        vec![q.atom("("), q.hygiene_info(LEGACY_NS)],
+    );
+    q.node(QK_PAREN.get(), vec![lp, e, q.atom(")")])
+}
+
+/// `f a₁ … aₙ`.
+fn q_app_n(q: &crate::quote::Q, f: Syntax, args: Vec<Syntax>) -> Syntax {
+    q.node(QK_APP.get(), vec![f, q.null(args)])
+}
+
+/// `Pure.pure (C a…)`, `C` a constructor of a `do` result type.
+fn q_pure_of(q: &crate::quote::Q, ctor_raw: &str, ctor: &str, args: Vec<Syntax>) -> Syntax {
+    let pure = q_const(q, "Pure.pure", "Pure.pure", false);
+    let inner = q_app_n(q, q_const(q, ctor_raw, ctor, true), args);
+    q_app_n(q, pure, vec![q_paren(q, inner)])
+}
+
+/// `MProd.mk a b`.
+fn q_mprod(q: &crate::quote::Q, a: Syntax, b: Syntax) -> Syntax {
+    q_app_n(q, q_const(q, "MProd.mk", "MProd.mk", true), vec![a, b])
+}
+
+/// The `default` an `unreachable!` in `MacroM` evaluates to.
+fn macro_unreachable<T: Value>(st: MSt) -> MRes<T> {
+    use lean_types::init::prelude::{ExceptionApi, ResultApi};
+    MRes::error(
+        lean_types::init::prelude::Exception::error(Syntax::missing(), lean_obj::LString::new("")),
+        st,
+    )
+}
+
+/// Runs `f` on the result of `r`, threading the macro state.
+fn mbind<A: Value, B: Value>(r: MRes<A>, f: impl FnOnce(A, MSt) -> MRes<B>) -> MRes<B> {
+    use lean_types::init::prelude::{ResultApi, ResultView};
+    match r.view() {
+        ResultView::Ok { a0, a1 } => f(a0.clone(), a1.clone()),
+        ResultView::Error { a0, a1 } => MRes::error(a0.clone(), a1.clone()),
+    }
+}
+
+/// `ToTerm.mkUVarTuple`: the tuple of the updated variables.
+pub fn mk_u_var_tuple(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    mk_tuple(c.uvars(), ctx, st)
+}
+
+/// `ToTerm.returnToTerm val`.
+pub fn return_to_term(val: Syntax, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    let (kind, no_uvars) = (c.kind(), c.uvars().len() == 0);
+    mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
+        let q = crate::quote::Q::of_macro(ctx);
+        let r = match kind {
+            TKind::Regular => {
+                if no_uvars {
+                    q_app_n(&q, q_const(&q, "Pure.pure", "Pure.pure", false), vec![val])
+                } else {
+                    let p = q_paren(&q, q_mprod(&q, val, u));
+                    q_app_n(&q, q_const(&q, "Pure.pure", "Pure.pure", false), vec![p])
+                }
+            }
+            TKind::ForIn => q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![u]),
+            TKind::ForInWithReturn => {
+                let some = q_app_n(&q, q_const(&q, "some", "Option.some", false), vec![val]);
+                let m = q_mprod(&q, q_paren(&q, some), u);
+                q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![q_paren(&q, m)])
+            }
+            TKind::NestedBC => return macro_unreachable(st),
+            TKind::NestedPR => {
+                q_pure_of(&q, "DoResultPR.«return»", "DoResultPR.return", vec![val, u])
+            }
+            TKind::NestedSBC => q_pure_of(
+                &q,
+                "DoResultSBC.«pureReturn»",
+                "DoResultSBC.pureReturn",
+                vec![val, u],
+            ),
+            TKind::NestedPRBC => q_pure_of(
+                &q,
+                "DoResultPRBC.«return»",
+                "DoResultPRBC.return",
+                vec![val, u],
+            ),
+        };
+        mres_ok(r, st)
+    })
+}
+
+/// `ToTerm.continueToTerm`.
+pub fn continue_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    let kind = c.kind();
+    mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
+        let q = crate::quote::Q::of_macro(ctx);
+        let r = match kind {
+            TKind::Regular | TKind::NestedPR => return macro_unreachable(st),
+            TKind::ForIn => q_pure_of(&q, "ForInStep.yield", "ForInStep.yield", vec![u]),
+            TKind::ForInWithReturn => {
+                let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u);
+                q_pure_of(
+                    &q,
+                    "ForInStep.yield",
+                    "ForInStep.yield",
+                    vec![q_paren(&q, m)],
+                )
+            }
+            TKind::NestedBC => {
+                q_pure_of(&q, "DoResultBC.«continue»", "DoResultBC.continue", vec![u])
+            }
+            TKind::NestedSBC => q_pure_of(
+                &q,
+                "DoResultSBC.«continue»",
+                "DoResultSBC.continue",
+                vec![u],
+            ),
+            TKind::NestedPRBC => q_pure_of(
+                &q,
+                "DoResultPRBC.«continue»",
+                "DoResultPRBC.continue",
+                vec![u],
+            ),
+        };
+        mres_ok(r, st)
+    })
+}
+
+/// `ToTerm.breakToTerm`.
+pub fn break_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    let kind = c.kind();
+    mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
+        let q = crate::quote::Q::of_macro(ctx);
+        let r = match kind {
+            TKind::Regular | TKind::NestedPR => return macro_unreachable(st),
+            TKind::ForIn => q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![u]),
+            TKind::ForInWithReturn => {
+                let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u);
+                q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![q_paren(&q, m)])
+            }
+            TKind::NestedBC => q_pure_of(&q, "DoResultBC.«break»", "DoResultBC.break", vec![u]),
+            TKind::NestedSBC => q_pure_of(&q, "DoResultSBC.«break»", "DoResultSBC.break", vec![u]),
+            TKind::NestedPRBC => {
+                q_pure_of(&q, "DoResultPRBC.«break»", "DoResultPRBC.break", vec![u])
+            }
+        };
+        mres_ok(r, st)
+    })
+}
+
+/// `withRef r <| withFreshMacroScope x` in `MacroM`.
+fn macro_with_ref_fresh<T: Value>(
+    r: &Syntax,
+    ctx: &MCtx,
+    st: MSt,
+    x: impl FnOnce(&MCtx, MSt) -> MRes<T>,
+) -> MRes<T> {
+    use lean_types::init::prelude::{ContextApi as _, StateApi as _};
+    let rr = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let fresh = st.macro_scope().clone();
+    let st = st.with_macro_scope(lean_obj::Nat::add(&fresh, &lean_obj::Nat::small(1)));
+    let c2 = ctx.clone().with_ref(rr).with_curr_macro_scope(fresh);
+    x(&c2, st)
+}
+
+/// `fun $binder => $body`.
+fn q_fun(q: &crate::quote::Q, binder: Syntax, body: Syntax) -> Syntax {
+    q.node(
+        QK_FUN.get(),
+        vec![
+            q.atom("fun"),
+            q.node(
+                QK_BASIC_FUN.get(),
+                vec![q.null(vec![binder]), q.null(vec![]), q.atom("=>"), body],
+            ),
+        ],
+    )
+}
+
+/// `(_ : PUnit)`.
+fn q_unit_binder(q: &crate::quote::Q) -> Syntax {
+    let hole = q.node(QK_HOLE.get(), vec![q.atom("_")]);
+    q.type_ascription(hole, q_const(q, "PUnit", "PUnit", true), LEGACY_NS)
+}
+
+/// `ToTerm.actionTerminalToTerm action`.
+pub fn action_terminal_to_term(
+    action: Syntax,
+    c: &ToTermContext,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Syntax> {
+    let a2 = action.clone();
+    macro_with_ref_fresh(&action, ctx, st, move |ctx, st| {
+        let (kind, no_uvars) = (c.kind(), c.uvars().len() == 0);
+        mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
+            let q = crate::quote::Q::of_macro(ctx);
+            let bind = || q_const(&q, "Bind.bind", "Bind.bind", false);
+            let y = || q.ident("y", name_of(&["y"]), vec![]);
+            // `Bind.bind $action fun y => (Pure.pure (C y $u))`
+            let bind_y = |ctor_raw: &str, ctor: &str| {
+                let p = q_paren(&q, q_pure_of(&q, ctor_raw, ctor, vec![y(), u.clone()]));
+                q_app_n(&q, bind(), vec![a2.clone(), q_fun(&q, y(), p)])
+            };
+            let r = match kind {
+                TKind::Regular => {
+                    if no_uvars {
+                        a2.clone()
+                    } else {
+                        let body = q_app_n(
+                            &q,
+                            q_const(&q, "Pure.pure", "Pure.pure", false),
+                            vec![q_paren(&q, q_mprod(&q, y(), u.clone()))],
+                        );
+                        q_app_n(&q, bind(), vec![a2.clone(), q_fun(&q, y(), body)])
+                    }
+                }
+                TKind::ForIn => {
+                    let body = q_pure_of(&q, "ForInStep.yield", "ForInStep.yield", vec![u.clone()]);
+                    q_app_n(
+                        &q,
+                        bind(),
+                        vec![a2.clone(), q_fun(&q, q_unit_binder(&q), body)],
+                    )
+                }
+                TKind::ForInWithReturn => {
+                    let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u.clone());
+                    let body = q_pure_of(
+                        &q,
+                        "ForInStep.yield",
+                        "ForInStep.yield",
+                        vec![q_paren(&q, m)],
+                    );
+                    q_app_n(
+                        &q,
+                        bind(),
+                        vec![a2.clone(), q_fun(&q, q_unit_binder(&q), body)],
+                    )
+                }
+                TKind::NestedBC => return macro_unreachable(st),
+                TKind::NestedPR => bind_y("DoResultPR.«pure»", "DoResultPR.pure"),
+                TKind::NestedSBC => bind_y("DoResultSBC.«pureReturn»", "DoResultSBC.pureReturn"),
+                TKind::NestedPRBC => bind_y("DoResultPRBC.«pure»", "DoResultPRBC.pure"),
+            };
+            mres_ok(r, st)
+        })
+    })
+}
+
+/// `ToTerm.seqToTerm action k`: `action; k`.
+pub fn seq_to_term(
+    action: Syntax,
+    k: Syntax,
+    c: &ToTermContext,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Syntax> {
+    let a2 = action.clone();
+    macro_with_ref_fresh(&action, ctx, st, move |ctx, st| {
+        let q = crate::quote::Q::of_macro(ctx);
+        let ak = lean_calls::init::prelude::get_kind(a2.clone());
+        let prefixed = |kind: &'static LeanLazy<Name>, kw: &str| {
+            q.node(
+                kind.get(),
+                vec![q.atom(kw), arg(&a2, 1), q.atom(";"), k.clone()],
+            )
+        };
+        if crate::dm::name_eq(&ak, QK_DO_DBG_TRACE.get()) {
+            return mres_ok(prefixed(&QK_DBG_TRACE, "dbg_trace"), st);
+        }
+        if crate::dm::name_eq(&ak, QK_DO_ASSERT.get()) {
+            return mres_ok(prefixed(&QK_ASSERT, "assert!"), st);
+        }
+        if crate::dm::name_eq(&ak, QK_DO_DEBUG_ASSERT.get()) {
+            return mres_ok(prefixed(&QK_DEBUG_ASSERT, "debug_assert!"), st);
+        }
+        // `withRef action ``(($action : $((←read).m) PUnit))`
+        let action = {
+            use lean_types::init::prelude::ContextApi as _;
+            let rr = lean_calls::init::prelude::replace_ref(&a2, ctx.r#ref());
+            let c2 = ctx.clone().with_ref(rr);
+            let q2 = crate::quote::Q::of_macro(&c2);
+            let ty = q_app_n(
+                &q2,
+                c.m().clone(),
+                vec![q_const(&q2, "PUnit", "PUnit", true)],
+            );
+            q2.type_ascription(a2.clone(), ty, LEGACY_NS)
+        };
+        // ``(Bind.bind $action (fun (_ : PUnit) => $k))``
+        let f = q_paren(&q, q_fun(&q, q_unit_binder(&q), k.clone()));
+        mres_ok(
+            q_app_n(
+                &q,
+                q_const(&q, "Bind.bind", "Bind.bind", false),
+                vec![action, f],
+            ),
+            st,
+        )
+    })
+}
+
+lkinds! {
+    QK_LET = ["Lean", "Parser", "Term", "let"];
+    QK_LETREC = ["Lean", "Parser", "Term", "letrec"];
+    QK_HAVE = ["Lean", "Parser", "Term", "have"];
+    QK_LET_DECL = ["Lean", "Parser", "Term", "letDecl"];
+    QK_LET_ID_DECL = ["Lean", "Parser", "Term", "letIdDecl"];
+    QK_LET_PAT_DECL = ["Lean", "Parser", "Term", "letPatDecl"];
+    QK_LET_ID = ["Lean", "Parser", "Term", "letId"];
+    QK_LET_CONFIG = ["Lean", "Parser", "Term", "letConfig"];
+    QK_ENSURE_TYPE_OF = ["Lean", "Parser", "Term", "ensureTypeOf"];
+    QK_DO_LET = ["Lean", "Parser", "Term", "doLet"];
+    QK_DO_LET_REC = ["Lean", "Parser", "Term", "doLetRec"];
+    QK_DO_LET_ARROW = ["Lean", "Parser", "Term", "doLetArrow"];
+    QK_DO_HAVE = ["Lean", "Parser", "Term", "doHave"];
+    QK_DO_ID_DECL = ["Lean", "Parser", "Term", "doIdDecl"];
+    QK_DO_REASSIGN = ["Lean", "Parser", "Term", "doReassign"];
+    QK_LET_ID_DECL_NO_BINDERS = ["Lean", "Parser", "Term", "letIdDeclNoBinders"];
+    QK_IDENT = ["ident"];
+    QK_LET_DELAYED = ["Lean", "Parser", "Term", "let_delayed"];
+    QK_EXPLICIT_BINDER = ["Lean", "Parser", "Term", "explicitBinder"];
+    QK_TYPE_SPEC = ["Lean", "Parser", "Term", "typeSpec"];
+    QK_TYPE_OF = ["Lean", "Parser", "Term", "typeOf"];
+    QK_WITH_ANNOTATE_TERM = ["Lean", "withAnnotateTerm"];
+    QK_MATCH_ALT = ["Lean", "Parser", "Term", "matchAlt"];
+    QK_MATCH_ALTS = ["Lean", "Parser", "Term", "matchAlts"];
+    QK_MATCH = ["Lean", "Parser", "Term", "match"];
+    QK_MATCH_EXPR_PAT = ["Lean", "Parser", "Term", "matchExprPat"];
+    QK_MATCH_EXPR_ALT = ["Lean", "Parser", "Term", "matchExprAlt"];
+    QK_MATCH_EXPR_ELSE_ALT = ["Lean", "Parser", "Term", "matchExprElseAlt"];
+    QK_MATCH_EXPR_ALTS = ["Lean", "Parser", "Term", "matchExprAlts"];
+    QK_MATCH_EXPR = ["Lean", "Parser", "Term", "matchExpr"];
+}
+
+fn macro_error<T: Value>(r: &Syntax, msg: &str, st: MSt) -> MRes<T> {
+    use lean_types::init::prelude::{ExceptionApi, ResultApi};
+    MRes::error(
+        lean_types::init::prelude::Exception::error(r.clone(), lean_obj::LString::new(msg)),
+        st,
+    )
+}
+
+/// `withRef r x` in `MacroM`.
+fn macro_with_ref<T: Value>(r: &Syntax, ctx: &MCtx, x: impl FnOnce(&MCtx) -> MRes<T>) -> MRes<T> {
+    use lean_types::init::prelude::ContextApi as _;
+    let rr = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    x(&ctx.clone().with_ref(rr))
+}
+
+/// `mkNode k args` (`SourceInfo.none`).
+fn mk_node_none(k: &Name, args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    Syntax::node(
+        lean_types::init::prelude::SourceInfo::none(),
+        k.clone(),
+        LArray::from_vec(args),
+    )
+}
+
+/// `mkAtomFrom src val`.
+fn mk_atom_from(src: &Syntax, val: &str) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    Syntax::atom(
+        lean_calls::init::prelude::from_ref(src, false),
+        lean_obj::LString::new(val),
+    )
+}
+
+/// `ToTerm.declToTerm decl k`.
+pub fn decl_to_term(
+    decl: Syntax,
+    k: Syntax,
+    c: &ToTermContext,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Syntax> {
+    let d = decl.clone();
+    macro_with_ref_fresh(&decl, ctx, st, move |ctx, st| {
+        let kind = lean_calls::init::prelude::get_kind(d.clone());
+        let is = |kk: &'static LeanLazy<Name>| crate::dm::name_eq(&kind, kk.get());
+        let q = crate::quote::Q::of_macro(ctx);
+        if is(&QK_DO_LET) {
+            // `(let $letConfig:letConfig $letDecl:letDecl; $k)`
+            return mres_ok(
+                q.node(
+                    QK_LET.get(),
+                    vec![q.atom("let"), arg(&d, 2), arg(&d, 3), q.atom(";"), k],
+                ),
+                st,
+            );
+        }
+        if is(&QK_DO_LET_REC) {
+            let null = mk_node_none(&name_of(&["null"]), vec![]);
+            return mres_ok(
+                mk_node_none(QK_LETREC.get(), vec![arg(&d, 0), arg(&d, 1), null, k]),
+                st,
+            );
+        }
+        if is(&QK_DO_LET_ARROW) {
+            let a = arg(&d, 3);
+            if crate::dm::name_eq(
+                &lean_calls::init::prelude::get_kind(a.clone()),
+                QK_DO_ID_DECL.get(),
+            ) {
+                let id = arg(&a, 0);
+                let ty = lean_calls::lean::elab::binders_util::expand_opt_type(&id, &arg(&a, 1));
+                // `doElem` must be a `doExpr action`. See `doLetArrowToCode`
+                return match is_do_expr_q(arg(&a, 3)).get() {
+                    Some(action) => {
+                        // `withRef action `(($action : $((← read).m) $type))`
+                        let action = {
+                            let rr = lean_calls::init::prelude::replace_ref(action, {
+                                use lean_types::init::prelude::ContextApi as _;
+                                ctx.r#ref()
+                            });
+                            let c2 = {
+                                use lean_types::init::prelude::ContextApi as _;
+                                ctx.clone().with_ref(rr)
+                            };
+                            let q2 = crate::quote::Q::of_macro(&c2);
+                            q2.type_ascription(
+                                action.clone(),
+                                q_app_n(&q2, c.m().clone(), vec![ty.clone()]),
+                                LEGACY_NS,
+                            )
+                        };
+                        // ``(Bind.bind $action (fun ($id:ident : $type) => $k))``
+                        let binder = q.type_ascription(id, ty, LEGACY_NS);
+                        let f = q_paren(&q, q_fun(&q, binder, k));
+                        mres_ok(
+                            q_app_n(
+                                &q,
+                                q_const(&q, "Bind.bind", "Bind.bind", false),
+                                vec![action, f],
+                            ),
+                            st,
+                        )
+                    }
+                    None => macro_error(&d, "unexpected kind of `do` declaration", st),
+                };
+            }
+            return macro_error(&d, "unexpected kind of `do` declaration", st);
+        }
+        if is(&QK_DO_HAVE) {
+            // The `have` term is of the form  `"have " >> letDecl >> optSemicolon termParser`
+            let mut args: Vec<Syntax> = lean_calls::init::prelude::get_args(&d)
+                .iter()
+                .cloned()
+                .collect();
+            args.push(mk_node_none(&name_of(&["null"]), vec![]));
+            args.push(k);
+            return mres_ok(mk_node_none(QK_HAVE.get(), args), st);
+        }
+        macro_error(&d, "unexpected kind of `do` declaration", st)
+    })
+}
+
+/// `quote s` of a string literal (`Syntax.mkStrLit`).
+fn mk_str_lit(s: &str) -> Syntax {
+    let quoted = lean_calls::init::data::repr::string_quote(lean_obj::LString::new(s));
+    use lean_types::init::prelude::SyntaxApi;
+    let atom = Syntax::atom(lean_types::init::prelude::SourceInfo::none(), quoted);
+    mk_node_none(&name_of(&["str"]), vec![atom])
+}
+
+/// `ToTerm.reassignToTerm reassign k`.
+pub fn reassign_to_term(reassign: Syntax, k: Syntax, ctx: &MCtx, st: &MSt) -> MRes<Syntax> {
+    let st = st.clone();
+    let r = reassign.clone();
+    macro_with_ref_fresh(&reassign, ctx, st, move |ctx, st| {
+        let q = crate::quote::Q::of_macro(ctx);
+        let ensure = |e: Syntax, rhs: Syntax| {
+            q.node(
+                QK_ENSURE_TYPE_OF.get(),
+                vec![
+                    q.atom("ensure_type_of%"),
+                    e,
+                    mk_str_lit("invalid reassignment, value"),
+                    rhs,
+                ],
+            )
+        };
+        let let_ = |decl: Syntax| {
+            q.node(
+                QK_LET.get(),
+                vec![
+                    q.atom("let"),
+                    q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+                    q.node(QK_LET_DECL.get(), vec![decl]),
+                    q.atom(";"),
+                    k.clone(),
+                ],
+            )
+        };
+        if crate::dm::name_eq(
+            &lean_calls::init::prelude::get_kind(r.clone()),
+            QK_DO_REASSIGN.get(),
+        ) {
+            let d = arg(&r, 0);
+            let dk = lean_calls::init::prelude::get_kind(d.clone());
+            // `(doElem| $x:ident := $rhs)`
+            if crate::dm::name_eq(&dk, QK_LET_ID_DECL_NO_BINDERS.get()) {
+                let x = arg(&arg(&d, 0), 0);
+                if crate::dm::name_eq(
+                    &lean_calls::init::prelude::get_kind(arg(&d, 0)),
+                    QK_LET_ID.get(),
+                ) && crate::dm::name_eq(
+                    &lean_calls::init::prelude::get_kind(x.clone()),
+                    QK_IDENT.get(),
+                ) && lean_calls::init::prelude::matches_null(
+                    arg(&d, 1),
+                    &lean_obj::Nat::small(0),
+                ) && lean_calls::init::prelude::matches_null(
+                    arg(&d, 2),
+                    &lean_obj::Nat::small(0),
+                ) {
+                    let rhs = arg(&d, 4);
+                    let decl = q.node(
+                        QK_LET_ID_DECL.get(),
+                        vec![
+                            q.node(QK_LET_ID.get(), vec![x.clone()]),
+                            q.null(vec![]),
+                            q.null(vec![]),
+                            q.atom(":="),
+                            ensure(x, rhs),
+                        ],
+                    );
+                    return mres_ok(let_(decl), st);
+                }
+            }
+            // `(doElem| $e:term := $rhs)`
+            if crate::dm::name_eq(&dk, QK_LET_PAT_DECL.get())
+                && lean_calls::init::prelude::matches_null(arg(&d, 1), &lean_obj::Nat::small(0))
+                && lean_calls::init::prelude::matches_null(arg(&d, 2), &lean_obj::Nat::small(0))
+            {
+                let (e, rhs) = (arg(&d, 0), arg(&d, 4));
+                let decl = q.node(
+                    QK_LET_PAT_DECL.get(),
+                    vec![
+                        e.clone(),
+                        q.null(vec![]),
+                        q.null(vec![]),
+                        q.atom(":="),
+                        ensure(e, rhs),
+                    ],
+                );
+                return mres_ok(let_(decl), st);
+            }
+        }
+        // Note that `doReassignArrow` is expanded by `doReassignArrowToCode
+        macro_error(&r, "unexpected kind of `do` reassignment", st)
+    })
+}
+
+/// `ToTerm.mkJoinPoint j ps body k`: `let_delayed j (ps : τs) : m _ := body; k`.
+pub fn mk_join_point(
+    j: Name,
+    ps: LArray<lean_types::Prod<Syntax, lean_types::Boxed<bool>>>,
+    body: Syntax,
+    k: Syntax,
+    c: &ToTermContext,
+    ctx: &MCtx,
+    st: &MSt,
+) -> MRes<Syntax> {
+    use lean_types::BoxedApi;
+    let st = st.clone();
+    let b2 = body.clone();
+    macro_with_ref_fresh(&body, ctx, st, move |ctx, st| {
+        use lean_types::init::prelude::ContextApi as _;
+        let q = crate::quote::Q::of_macro(ctx);
+        let binders: Vec<Syntax> = ps
+            .iter()
+            .map(|p| {
+                let (id, use_type_of) = (p.view().0.clone(), p.view().1.get());
+                // `(type_of% $id)` or `(_)`
+                let ty = if use_type_of {
+                    q.node(QK_TYPE_OF.get(), vec![q.atom("type_of%"), id.clone()])
+                } else {
+                    q.node(QK_HOLE.get(), vec![q.atom("_")])
+                };
+                q.node(
+                    QK_EXPLICIT_BINDER.get(),
+                    vec![
+                        q.atom("("),
+                        q.null(vec![id]),
+                        q.null(vec![q.atom(":"), ty]),
+                        q.null(vec![]),
+                        q.atom(")"),
+                    ],
+                )
+            })
+            .collect();
+        // `mkIdentFromRef j`
+        let jid = Syntax::from_obj(
+            lean_calls::init::meta::defs::mk_ident_from(ctx.r#ref(), j.clone(), false).into_obj(),
+        );
+        let ty = q_app_n(
+            &q,
+            c.m().clone(),
+            vec![q.node(QK_HOLE.get(), vec![q.atom("_")])],
+        );
+        let decl = q.node(
+            QK_LET_ID_DECL.get(),
+            vec![
+                q.node(QK_LET_ID.get(), vec![jid]),
+                q.null(binders),
+                q.null(vec![q.node(QK_TYPE_SPEC.get(), vec![q.atom(":"), ty])]),
+                q.atom(":="),
+                b2.clone(),
+            ],
+        );
+        let r = q.node(
+            QK_LET_DELAYED.get(),
+            vec![
+                q.atom("let_delayed"),
+                q.node(QK_LET_DECL.get(), vec![decl]),
+                q.atom(";"),
+                k.clone(),
+            ],
+        );
+        mres_ok(r, st)
+    })
+}
+
+/// `ToTerm.toTerm c`: the term of a code block.
+pub fn to_term(code: Code, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    let r = to_term_go(code.clone(), c, ctx, st);
+    mbind(r, |term, st| match code_get_ref_q(&code).get() {
+        // `annotate ref term`: `withRef term `(with_annotate_term $ref $term)`
+        Some(rf) => {
+            let (rf, t2) = (rf.clone(), term.clone());
+            macro_with_ref(&term, ctx, move |ctx| {
+                let q = crate::quote::Q::of_macro(ctx);
+                mres_ok(
+                    q.node(
+                        QK_WITH_ANNOTATE_TERM.get(),
+                        vec![q.atom("with_annotate_term"), rf, t2],
+                    ),
+                    st,
+                )
+            })
+        }
+        None => mres_ok(term, st),
+    })
+}
+
+/// `ToTerm.toTerm.go c`.
+fn to_term_go(code: Code, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
+    use lean_types::lean::elab::r#do::legacy::{AltApi, AltExprApi};
+    match code.view() {
+        CodeView::Return { r#ref, val } => {
+            let val = val.clone();
+            macro_with_ref(r#ref, ctx, |ctx| return_to_term(val, c, ctx, st))
+        }
+        CodeView::Continue { r#ref } => {
+            macro_with_ref(r#ref, ctx, |ctx| continue_to_term(c, ctx, st))
+        }
+        CodeView::Break { r#ref } => macro_with_ref(r#ref, ctx, |ctx| break_to_term(c, ctx, st)),
+        CodeView::Action { action } => action_terminal_to_term(action.clone(), c, ctx, st),
+        CodeView::Joinpoint {
+            name,
+            params,
+            body,
+            k,
+        } => {
+            let (name, params, k) = (name.clone(), params.clone(), k.clone());
+            mbind(to_term(body.clone(), c, ctx, st), |b, st| {
+                mbind(to_term(k, c, ctx, st), |k, st| {
+                    mk_join_point(name, params, b, k, c, ctx, &st)
+                })
+            })
+        }
+        CodeView::Jmp {
+            r#ref,
+            jp_name,
+            args,
+        } => mres_ok(to_term_mk_jmp(r#ref, jp_name.clone(), args.clone()), st),
+        CodeView::Decl { do_elem, k, .. } => {
+            let d = do_elem.clone();
+            mbind(to_term(k.clone(), c, ctx, st), |k, st| {
+                decl_to_term(d, k, c, ctx, st)
+            })
+        }
+        CodeView::Reassign { do_elem, k, .. } => {
+            let d = do_elem.clone();
+            mbind(to_term(k.clone(), c, ctx, st), |k, st| {
+                reassign_to_term(d, k, ctx, &st)
+            })
+        }
+        CodeView::Seq { action, k } => {
+            let a = action.clone();
+            mbind(to_term(k.clone(), c, ctx, st), |k, st| {
+                seq_to_term(a, k, c, ctx, st)
+            })
+        }
+        CodeView::Ite {
+            r#ref,
+            opt_ident,
+            cond,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            let (o, cnd, t, e) = (
+                opt_ident.clone(),
+                cond.clone(),
+                then_branch.clone(),
+                else_branch.clone(),
+            );
+            macro_with_ref(r#ref, ctx, move |ctx| {
+                mbind(to_term(t, c, ctx, st), |t, st| {
+                    mbind(to_term(e, c, ctx, st), |e, st| {
+                        to_term_mk_ite(&o, cnd, t, e, ctx, st)
+                    })
+                })
+            })
+        }
+        CodeView::Match {
+            r#ref,
+            r#gen,
+            discrs,
+            opt_motive,
+            alts,
+        } => {
+            let mut term_alts = Vec::with_capacity(alts.len());
+            let mut st = st;
+            for alt in alts.iter() {
+                let (rhs, st2) = match to_term(alt.rhs().clone(), c, ctx, st).view() {
+                    lean_types::init::prelude::ResultView::Ok { a0, a1 } => {
+                        (a0.clone(), a1.clone())
+                    }
+                    lean_types::init::prelude::ResultView::Error { a0, a1 } => {
+                        use lean_types::init::prelude::ResultApi;
+                        return MRes::error(a0.clone(), a1.clone());
+                    }
+                };
+                st = st2;
+                let null = mk_node_none(&name_of(&["null"]), vec![alt.patterns().clone()]);
+                term_alts.push(mk_node_none(
+                    QK_MATCH_ALT.get(),
+                    vec![
+                        mk_atom_from(alt.r#ref(), "|"),
+                        null,
+                        mk_atom_from(alt.r#ref(), "=>"),
+                        rhs,
+                    ],
+                ));
+            }
+            let term_match_alts = mk_node_none(
+                QK_MATCH_ALTS.get(),
+                vec![mk_node_none(&name_of(&["null"]), term_alts)],
+            );
+            mres_ok(
+                mk_node_none(
+                    QK_MATCH.get(),
+                    vec![
+                        mk_atom_from(r#ref, "match"),
+                        r#gen.clone(),
+                        opt_motive.clone(),
+                        discrs.clone(),
+                        mk_atom_from(r#ref, "with"),
+                        term_match_alts,
+                    ],
+                ),
+                st,
+            )
+        }
+        CodeView::MatchExpr {
+            r#ref,
+            meta,
+            discr,
+            alts,
+            else_branch,
+        } => {
+            use lean_types::init::prelude::{ContextApi as _, StateApi as _};
+            // `withFreshMacroScope do …`
+            let fresh = st.macro_scope().clone();
+            let st = st.with_macro_scope(lean_obj::Nat::add(&fresh, &lean_obj::Nat::small(1)));
+            let ctx = &ctx.clone().with_curr_macro_scope(fresh);
+            let q = crate::quote::Q::of_macro(ctx);
+            let discr_id = || q.ident("discr", name_of(&["discr"]), vec![]);
+            // `(discr)`
+            let d2 = discr_id();
+            let mut term_alts = Vec::with_capacity(alts.len());
+            let mut st = st;
+            for alt in alts.iter() {
+                let (rhs, st2) = match to_term(alt.rhs().clone(), c, ctx, st).view() {
+                    lean_types::init::prelude::ResultView::Ok { a0, a1 } => {
+                        (a0.clone(), a1.clone())
+                    }
+                    lean_types::init::prelude::ResultView::Error { a0, a1 } => {
+                        use lean_types::init::prelude::ResultApi;
+                        return MRes::error(a0.clone(), a1.clone());
+                    }
+                };
+                st = st2;
+                // `(($(← toTerm alt.rhs) : $((← read).m) _))`
+                let ty = q_app_n(
+                    &q,
+                    c.m().clone(),
+                    vec![q.node(QK_HOLE.get(), vec![q.atom("_")])],
+                );
+                let rhs = q.type_ascription(rhs, ty, LEGACY_NS);
+                let opt_var = match alt.var_q().get() {
+                    Some(var) => mk_node_none(
+                        &name_of(&["null"]),
+                        vec![var.clone(), mk_atom_from(var, "@")],
+                    ),
+                    None => mk_node_none(&name_of(&["null"]), vec![]),
+                };
+                let pat = mk_node_none(
+                    QK_MATCH_EXPR_PAT.get(),
+                    vec![
+                        opt_var,
+                        alt.fun_name().clone(),
+                        mk_node_none(&name_of(&["null"]), alt.pvars().iter().cloned().collect()),
+                    ],
+                );
+                term_alts.push(mk_node_none(
+                    QK_MATCH_EXPR_ALT.get(),
+                    vec![
+                        mk_atom_from(alt.r#ref(), "|"),
+                        pat,
+                        mk_atom_from(alt.r#ref(), "=>"),
+                        rhs,
+                    ],
+                ));
+            }
+            let (else_term, st) = match to_term(else_branch.clone(), c, ctx, st).view() {
+                lean_types::init::prelude::ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+                lean_types::init::prelude::ResultView::Error { a0, a1 } => {
+                    use lean_types::init::prelude::ResultApi;
+                    return MRes::error(a0.clone(), a1.clone());
+                }
+            };
+            let hole = lean_calls::init::meta::defs::mk_hole(r#ref, false);
+            let else_alt = mk_node_none(
+                QK_MATCH_EXPR_ELSE_ALT.get(),
+                vec![
+                    mk_atom_from(r#ref, "|"),
+                    Syntax::from_obj(hole.into_obj()),
+                    mk_atom_from(r#ref, "=>"),
+                    else_term,
+                ],
+            );
+            let term_match_expr_alts = mk_node_none(
+                QK_MATCH_EXPR_ALTS.get(),
+                vec![mk_node_none(&name_of(&["null"]), term_alts), else_alt],
+            );
+            let body = mk_node_none(
+                QK_MATCH_EXPR.get(),
+                vec![
+                    mk_atom_from(r#ref, "match_expr"),
+                    d2,
+                    mk_atom_from(r#ref, "with"),
+                    term_match_expr_alts,
+                ],
+            );
+            let r = if meta {
+                // `(Bind.bind (instantiateMVarsIfMVarApp $d) fun discr => $body)`
+                let f = q.ident(
+                    "instantiateMVarsIfMVarApp",
+                    name_of(&["instantiateMVarsIfMVarApp"]),
+                    vec![crate::quote::pre_decl(
+                        "Lean.Meta.instantiateMVarsIfMVarApp",
+                    )],
+                );
+                let inst = q_paren(&q, q_app_n(&q, f, vec![discr.clone()]));
+                q_app_n(
+                    &q,
+                    q_const(&q, "Bind.bind", "Bind.bind", false),
+                    vec![inst, q_fun(&q, discr_id(), body)],
+                )
+            } else {
+                // `(let discr := $d; $body)`
+                let decl = q.node(
+                    QK_LET_ID_DECL.get(),
+                    vec![
+                        q.node(QK_LET_ID.get(), vec![discr_id()]),
+                        q.null(vec![]),
+                        q.null(vec![]),
+                        q.atom(":="),
+                        discr.clone(),
+                    ],
+                );
+                q.node(
+                    QK_LET.get(),
+                    vec![
+                        q.atom("let"),
+                        q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+                        q.node(QK_LET_DECL.get(), vec![decl]),
+                        q.atom(";"),
+                        body,
+                    ],
+                )
+            };
+            let _ = ctx.r#ref();
+            mres_ok(r, st)
+        }
+        _ => macro_unreachable(st),
+    }
+}
+
+/// `ToTerm.run code m returnType uvars kind`.
+pub fn to_term_run(
+    code: Code,
+    m: Syntax,
+    return_type: Syntax,
+    uvars: LArray<Syntax>,
+    kind: TKind,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Syntax> {
+    let c = ToTermContext::mk(m, return_type, uvars, kind);
+    to_term(code, &c, ctx, st)
+}
+
+/// `ToTerm.mkNestedKind a r bc`.
+pub fn mk_nested_kind(a: bool, r: bool, bc: bool) -> TKind {
+    match (a, r, bc) {
+        (true, false, false) | (false, true, false) => TKind::Regular,
+        (false, false, true) => TKind::NestedBC,
+        (true, true, false) => TKind::NestedPR,
+        (true, false, true) | (false, true, true) => TKind::NestedSBC,
+        (true, true, true) => TKind::NestedPRBC,
+        // `unreachable!`: `default`
+        (false, false, false) => TKind::Regular,
+    }
+}
+
+/// `ToTerm.mkNestedTerm code m returnType uvars a r bc`.
+pub fn mk_nested_term(
+    code: Code,
+    m: Syntax,
+    return_type: Syntax,
+    uvars: LArray<Syntax>,
+    a: bool,
+    r: bool,
+    bc: bool,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Syntax> {
+    to_term_run(
+        code,
+        m,
+        return_type,
+        uvars,
+        mk_nested_kind(a, r, bc),
+        ctx,
+        st,
+    )
+}
+
+lkinds! {
+    QK_TERM_DO = ["Lean", "Parser", "Term", "do"];
+    QK_DO_SEQ_INDENT = ["Lean", "Parser", "Term", "doSeqIndent"];
+    QK_DO_SEQ_ITEM = ["Lean", "Parser", "Term", "doSeqItem"];
+    QK_DO_EXPR = ["Lean", "Parser", "Term", "doExpr"];
+    QK_DO_RETURN = ["Lean", "Parser", "Term", "doReturn"];
+    QK_DO_BREAK = ["Lean", "Parser", "Term", "doBreak"];
+    QK_DO_CONTINUE = ["Lean", "Parser", "Term", "doContinue"];
+    QK_DO_MATCH = ["Lean", "Parser", "Term", "doMatch"];
+    QK_MATCH_DISCR = ["Lean", "Parser", "Term", "matchDiscr"];
+    QK_PROJ = ["Lean", "Parser", "Term", "proj"];
+    QK_FIELD_IDX = ["fieldIdx"];
+    QK_DOT_IDENT = ["Lean", "Parser", "Term", "dotIdent"];
+}
+
+/// The `do` blocks `matchNestedTermResult` builds.
+struct NestedQ<'a> {
+    q: crate::quote::Q,
+    u: &'a Syntax,
+}
+
+impl NestedQ<'_> {
+    fn id(&self, n: &str) -> Syntax {
+        self.q.ident(n, name_of(&[n]), vec![])
+    }
+    fn item(&self, e: Syntax, semi: bool) -> Syntax {
+        let q = &self.q;
+        q.node(
+            QK_DO_SEQ_ITEM.get(),
+            vec![e, q.null(if semi { vec![q.atom(";")] } else { vec![] })],
+        )
+    }
+    /// `do e₁; …; eₙ` (`;` after all but the last).
+    fn do_block(&self, elems: Vec<Syntax>) -> Syntax {
+        let n = elems.len();
+        let items = elems
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| self.item(e, i + 1 < n))
+            .collect();
+        let q = &self.q;
+        q.node(
+            QK_TERM_DO.get(),
+            vec![
+                q.atom("do"),
+                q.node(QK_DO_SEQ_INDENT.get(), vec![q.null(items)]),
+            ],
+        )
+    }
+    fn seq(&self, elems: Vec<Syntax>) -> Syntax {
+        let n = elems.len();
+        let items = elems
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| self.item(e, i + 1 < n))
+            .collect();
+        self.q
+            .node(QK_DO_SEQ_INDENT.get(), vec![self.q.null(items)])
+    }
+    /// `let r ← $term:term`.
+    fn let_r(&self, term: &Syntax) -> Syntax {
+        let q = &self.q;
+        q.node(
+            QK_DO_LET_ARROW.get(),
+            vec![
+                q.atom("let"),
+                q.null(vec![]),
+                q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+                q.node(
+                    QK_DO_ID_DECL.get(),
+                    vec![
+                        self.id("r"),
+                        q.null(vec![]),
+                        q.atom("←"),
+                        q.node(QK_DO_EXPR.get(), vec![term.clone()]),
+                    ],
+                ),
+            ],
+        )
+    }
+    /// `r.i`.
+    fn proj(&self, i: &str) -> Syntax {
+        let q = &self.q;
+        q.node(
+            QK_PROJ.get(),
+            vec![
+                self.id("r"),
+                q.atom("."),
+                q.node(QK_FIELD_IDX.get(), vec![q.atom(i)]),
+            ],
+        )
+    }
+    /// `$u:term := e`.
+    fn reassign_u(&self, e: Syntax) -> Syntax {
+        let q = &self.q;
+        q.node(
+            QK_DO_REASSIGN.get(),
+            vec![q.node(
+                QK_LET_PAT_DECL.get(),
+                vec![
+                    self.u.clone(),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.atom(":="),
+                    e,
+                ],
+            )],
+        )
+    }
+    fn pure_of(&self, e: Syntax) -> Syntax {
+        let q = &self.q;
+        let pure = q.ident(
+            "pure",
+            name_of(&["pure"]),
+            vec![crate::quote::pre_decl("Pure.pure")],
+        );
+        q.node(QK_DO_EXPR.get(), vec![q_app_n(q, pure, vec![e])])
+    }
+    fn ret(&self, e: Syntax) -> Syntax {
+        self.q.node(
+            QK_DO_RETURN.get(),
+            vec![self.q.atom("return"), self.q.null(vec![e])],
+        )
+    }
+    /// `| .ctor x… => $u:term := u; rest`.
+    fn alt(&self, ctor: &str, vars: &[&str], rest: Syntax) -> Syntax {
+        let q = &self.q;
+        let dot = q.node(QK_DOT_IDENT.get(), vec![q.atom("."), self.id(ctor)]);
+        let pat = q_app_n(q, dot, vars.iter().map(|v| self.id(v)).collect());
+        let rhs = self.seq(vec![self.reassign_u(self.id("u")), rest]);
+        q.node(
+            QK_MATCH_ALT.get(),
+            vec![
+                q.atom("|"),
+                q.null(vec![q.null(vec![pat])]),
+                q.atom("=>"),
+                rhs,
+            ],
+        )
+    }
+    /// `match r with alts`.
+    fn match_r(&self, alts: Vec<Syntax>) -> Syntax {
+        let q = &self.q;
+        q.node(
+            QK_DO_MATCH.get(),
+            vec![
+                q.atom("match"),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.null(vec![q.node(
+                    QK_MATCH_DISCR.get(),
+                    vec![q.null(vec![]), self.id("r")],
+                )]),
+                q.atom("with"),
+                q.node(QK_MATCH_ALTS.get(), vec![q.null(alts)]),
+            ],
+        )
+    }
+    fn brk(&self) -> Syntax {
+        self.q.node(QK_DO_BREAK.get(), vec![self.q.atom("break")])
+    }
+    fn cont(&self) -> Syntax {
+        self.q
+            .node(QK_DO_CONTINUE.get(), vec![self.q.atom("continue")])
+    }
+}
+
+/// `ToTerm.matchNestedTermResult term uvars a r bc`: the `do` elements that match on a nested
+/// term's result.
+pub fn match_nested_term_result(
+    term: Syntax,
+    uvars: &LArray<Syntax>,
+    a: bool,
+    r: bool,
+    bc: bool,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<List<Syntax>> {
+    let to_do_elems = |aux: Syntax| get_do_seq_elems(get_do_seq(&aux));
+    mbind(mk_tuple(uvars, ctx, st), |u, st| {
+        let n = NestedQ {
+            q: crate::quote::Q::of_macro(ctx),
+            u: &u,
+        };
+        let no_uvars = uvars.len() == 0;
+        let block = match (a, r, bc) {
+            (true, false, false) => {
+                if no_uvars {
+                    // `(do $term:term)`
+                    n.do_block(vec![n.q.node(QK_DO_EXPR.get(), vec![term])])
+                } else {
+                    // `(do let r ← $term:term; $u:term := r.2; pure r.1)`
+                    n.do_block(vec![
+                        n.let_r(&term),
+                        n.reassign_u(n.proj("2")),
+                        n.pure_of(n.proj("1")),
+                    ])
+                }
+            }
+            (false, true, false) => {
+                if no_uvars {
+                    // `(do let r ← $term:term; return r)`
+                    n.do_block(vec![n.let_r(&term), n.ret(n.id("r"))])
+                } else {
+                    // `(do let r ← $term:term; $u:term := r.2; return r.1)`
+                    n.do_block(vec![
+                        n.let_r(&term),
+                        n.reassign_u(n.proj("2")),
+                        n.ret(n.proj("1")),
+                    ])
+                }
+            }
+            (false, false, true) => n.do_block(vec![
+                n.let_r(&term),
+                n.match_r(vec![
+                    n.alt("break", &["u"], n.brk()),
+                    n.alt("continue", &["u"], n.cont()),
+                ]),
+            ]),
+            (true, true, false) => n.do_block(vec![
+                n.let_r(&term),
+                n.match_r(vec![
+                    n.alt("pure", &["a", "u"], n.pure_of(n.id("a"))),
+                    n.alt("return", &["b", "u"], n.ret(n.id("b"))),
+                ]),
+            ]),
+            (true, false, true) => n.do_block(vec![
+                n.let_r(&term),
+                n.match_r(vec![
+                    n.alt("pureReturn", &["a", "u"], n.pure_of(n.id("a"))),
+                    n.alt("break", &["u"], n.brk()),
+                    n.alt("continue", &["u"], n.cont()),
+                ]),
+            ]),
+            (false, true, true) => n.do_block(vec![
+                n.let_r(&term),
+                n.match_r(vec![
+                    n.alt("pureReturn", &["a", "u"], n.ret(n.id("a"))),
+                    n.alt("break", &["u"], n.brk()),
+                    n.alt("continue", &["u"], n.cont()),
+                ]),
+            ]),
+            (true, true, true) => n.do_block(vec![
+                n.let_r(&term),
+                n.match_r(vec![
+                    n.alt("pure", &["a", "u"], n.pure_of(n.id("a"))),
+                    n.alt("return", &["a", "u"], n.ret(n.id("a"))),
+                    n.alt("break", &["u"], n.brk()),
+                    n.alt("continue", &["u"], n.cont()),
+                ]),
+            ]),
+            (false, false, false) => return macro_unreachable(st),
+        };
+        mres_ok(to_do_elems(block), st)
+    })
+}
+
+// ---- Join points (`mkAuxDeclFor`, `convertTerminalActionIntoJmp`, `pullExitPoints`). ----
+
+lkinds! {
+    QK_ENSURE_EXPECTED_TYPE = ["Lean", "Parser", "Term", "ensureExpectedType"];
+}
+
+/// The syntax `mkAuxDeclFor e` builds: `y`, `let y ← e` and `ensure_expected_type% "…" y`.
+fn aux_decl_syntax(q: &crate::quote::Q, e: Syntax) -> (Syntax, Syntax) {
+    let y = q.ident("y", name_of(&["y"]), vec![]);
+    // `(doElem| let y ← $e:term)`
+    let do_elem = q.node(
+        QK_DO_LET_ARROW.get(),
+        vec![
+            q.atom("let"),
+            q.null(vec![]),
+            q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+            q.node(
+                QK_DO_ID_DECL.get(),
+                vec![
+                    y.clone(),
+                    q.null(vec![]),
+                    q.atom("←"),
+                    q.node(QK_DO_EXPR.get(), vec![e]),
+                ],
+            ),
+        ],
+    );
+    // `(ensure_expected_type% "type mismatch, result value" $y)`
+    let msg = q.node(
+        &name_of(&["str"]),
+        vec![q.atom("\"type mismatch, result value\"")],
+    );
+    let y = q.node(
+        QK_ENSURE_EXPECTED_TYPE.get(),
+        vec![q.atom("ensure_expected_type%"), msg, y],
+    );
+    (do_elem, y)
+}
+
+/// `mkAuxDeclFor e mkCont` in `MacroM`: `let y ← e; mkCont y`.
+fn mk_aux_decl_for_macro(
+    e: &Syntax,
+    ctx: &MCtx,
+    st: MSt,
+    mk_cont: impl FnOnce(Syntax, &MCtx, MSt) -> MRes<Code>,
+) -> MRes<Code> {
+    let e2 = e.clone();
+    macro_with_ref_fresh(e, ctx, st, move |ctx, st| {
+        let q = crate::quote::Q::of_macro(ctx);
+        let (do_elem, y) = aux_decl_syntax(&q, e2);
+        mbind(mk_cont(y.clone(), ctx, st), |k, st| {
+            mres_ok(Code::decl(LArray::from_vec(vec![y]), do_elem, k), st)
+        })
+    })
+}
+
+/// `mkAuxDeclFor e mkCont` in `TermElabM`.
+fn mk_aux_decl_for_term(
+    m: &mut TermM<'_>,
+    e: &Syntax,
+    mk_cont: impl FnOnce(&mut TermM<'_>, Syntax) -> R<Code>,
+) -> R<Code> {
+    let e2 = e.clone();
+    dm::term_with_ref(m, e, move |m| {
+        dm::term_with_fresh_macro_scope(m, move |m| {
+            let q = crate::quote::Q::of_core(m.inner().inner().ctx());
+            let (do_elem, y) = aux_decl_syntax(&q, e2);
+            let k = mk_cont(m, y.clone())?;
+            Ok(Code::decl(LArray::from_vec(vec![y]), do_elem, k))
+        })
+    })
+}
+
+/// Unwraps a `MacroM` result into a Rust result, keeping the state.
+fn mtry<T: Value>(r: MRes<T>) -> Result<(T, MSt), MRes<T>> {
+    use lean_types::init::prelude::ResultView;
+    match r.view() {
+        ResultView::Ok { a0, a1 } => Ok((a0.clone(), a1.clone())),
+        ResultView::Error { .. } => Err(r.clone()),
+    }
+}
+
+fn merr<A: Value, B: Value>(r: MRes<A>) -> MRes<B> {
+    use lean_types::init::prelude::{ResultApi, ResultView};
+    match r.view() {
+        ResultView::Error { a0, a1 } => MRes::error(a0.clone(), a1.clone()),
+        ResultView::Ok { .. } => unreachable!("merr of an Ok result"),
+    }
+}
+
+/// `convertTerminalActionIntoJmp code jp xs`: `action e` exit points become
+/// `let y ← e; jmp jp (xs y)`.
+pub fn convert_terminal_action_into_jmp(
+    code: Code,
+    jp: Name,
+    xs: LArray<Syntax>,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Code> {
+    convert_terminal_action_into_jmp_loop(&jp, &xs, code, ctx, st)
+}
+
+/// `convertTerminalActionIntoJmp.loop`.
+fn convert_terminal_action_into_jmp_loop(
+    jp: &Name,
+    xs: &LArray<Syntax>,
+    code: Code,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Code> {
+    use lean_types::lean::elab::r#do::legacy::{AltApi, AltExprApi};
+    let lp = |c: &Code, st: MSt| convert_terminal_action_into_jmp_loop(jp, xs, c.clone(), ctx, st);
+    match code.view() {
+        CodeView::Decl { xs: vs, do_elem, k } => mbind(lp(k, st), |k, st| {
+            mres_ok(Code::decl(vs.clone(), do_elem.clone(), k), st)
+        }),
+        CodeView::Reassign { xs: vs, do_elem, k } => mbind(lp(k, st), |k, st| {
+            mres_ok(Code::reassign(vs.clone(), do_elem.clone(), k), st)
+        }),
+        CodeView::Joinpoint {
+            name,
+            params,
+            body,
+            k,
+        } => mbind(lp(body, st), |b, st| {
+            mbind(lp(k, st), |k, st| {
+                mres_ok(Code::joinpoint(name.clone(), params.clone(), b, k), st)
+            })
+        }),
+        CodeView::Seq { action, k } => {
+            mbind(lp(k, st), |k, st| mres_ok(Code::seq(action.clone(), k), st))
+        }
+        CodeView::Ite {
+            r#ref,
+            h_q,
+            opt_ident,
+            cond,
+            then_branch,
+            else_branch,
+        } => mbind(lp(then_branch, st), |t, st| {
+            mbind(lp(else_branch, st), |e, st| {
+                mres_ok(
+                    Code::ite(
+                        r#ref.clone(),
+                        h_q.clone(),
+                        opt_ident.clone(),
+                        cond.clone(),
+                        t,
+                        e,
+                    ),
+                    st,
+                )
+            })
+        }),
+        CodeView::Action { action } => {
+            let r = action.clone();
+            mk_aux_decl_for_macro(action, ctx, st, move |y, _ctx, st| {
+                // We jump to `jp` with xs **and** y
+                let args = xs.clone().push(y);
+                mres_ok(Code::jmp(r, jp.clone(), args), st)
+            })
+        }
+        CodeView::Match {
+            r#ref,
+            r#gen,
+            discrs,
+            opt_motive,
+            alts,
+        } => {
+            let mut out = Vec::with_capacity(alts.len());
+            let mut st = st;
+            for alt in alts.iter() {
+                let (rhs, st2) = match mtry(lp(alt.rhs(), st)) {
+                    Ok(p) => p,
+                    Err(e) => return merr(e),
+                };
+                st = st2;
+                out.push(alt.clone().with_rhs(rhs));
+            }
+            mres_ok(
+                Code::r#match(
+                    r#ref.clone(),
+                    r#gen.clone(),
+                    discrs.clone(),
+                    opt_motive.clone(),
+                    LArray::from_vec(out),
+                ),
+                st,
+            )
+        }
+        CodeView::MatchExpr {
+            r#ref,
+            meta,
+            discr,
+            alts,
+            else_branch,
+        } => {
+            let mut out = Vec::with_capacity(alts.len());
+            let mut st = st;
+            for alt in alts.iter() {
+                let (rhs, st2) = match mtry(lp(alt.rhs(), st)) {
+                    Ok(p) => p,
+                    Err(e) => return merr(e),
+                };
+                st = st2;
+                out.push(alt.clone().with_rhs(rhs));
+            }
+            mbind(lp(else_branch, st), |e, st| {
+                mres_ok(
+                    Code::match_expr(r#ref.clone(), meta, discr.clone(), LArray::from_vec(out), e),
+                    st,
+                )
+            })
+        }
+        _ => mres_ok(code.clone(), st),
+    }
+}
+
+/// `mkFreshJP ps body`: a join point named `__do_jp` (fresh), with parameter `y` when `ps` is empty.
+pub fn mk_fresh_jp(
+    m: &mut TermM<'_>,
+    ps: LArray<lean_types::Prod<Syntax, lean_types::Boxed<bool>>>,
+    body: Code,
+) -> R<JPDecl> {
+    use lean_types::BoxedApi;
+    let ps = if ps.len() == 0 {
+        // `(y)`
+        let q = crate::quote::Q::of_core(m.inner().inner().ctx());
+        let y = q.ident("y", name_of(&["y"]), vec![]);
+        LArray::from_vec(vec![
+            <lean_types::Prod<Syntax, lean_types::Boxed<bool>> as lean_types::ProdApi<_, _>>::new(
+                y,
+                lean_types::Boxed::new(false),
+            ),
+        ])
+    } else {
+        ps
+    };
+    // Remark: the compiler frontend implemented in C++ currently detects join points created by
+    // the "do" notation by testing the name. See hack at method `visit_let` at `lcnf.cpp`
+    let name = lean_calls::lean::core_m::mk_fresh_user_name(
+        m.inner_mut().inner_mut(),
+        name_of(&["__do_jp"]),
+    )?;
+    Ok(JPDecl::mk(name, ps, body))
+}
+
+/// `addFreshJP ps body` (`StateRefT (Array JPDecl) TermElabM`): the join point's name.
+fn add_fresh_jp(
+    m: &mut TermM<'_>,
+    jps: &mut Vec<JPDecl>,
+    ps: LArray<lean_types::Prod<Syntax, lean_types::Boxed<bool>>>,
+    body: Code,
+) -> R<Name> {
+    let jp = mk_fresh_jp(m, ps, body)?;
+    let name = jp.name().clone();
+    jps.push(jp);
+    Ok(name)
+}
+
+fn jp_params(xs: &LArray<Syntax>) -> Vec<lean_types::Prod<Syntax, lean_types::Boxed<bool>>> {
+    use lean_types::BoxedApi;
+    xs.iter()
+        .map(|x| {
+            <lean_types::Prod<Syntax, lean_types::Boxed<bool>> as lean_types::ProdApi<_, _>>::new(
+                x.clone(),
+                lean_types::Boxed::new(true),
+            )
+        })
+        .collect()
+}
+
+/// `mkSimpleJmp ref rs c`: a new join point for `c`, jumped to with the variables `rs`.
+fn mk_simple_jmp(
+    m: &mut TermM<'_>,
+    jps: &mut Vec<JPDecl>,
+    r: Syntax,
+    rs: VarSet,
+    c: Code,
+) -> R<Code> {
+    let xs = var_set_to_array(rs);
+    let jp = add_fresh_jp(m, jps, LArray::from_vec(jp_params(&xs)), c)?;
+    if xs.len() == 0 {
+        // ``(Unit.unit)``
+        let q = crate::quote::Q::of_core(m.inner().inner().ctx());
+        let unit = q_const(&q, "Unit.unit", "Unit.unit", false);
+        return Ok(Code::jmp(r, jp, LArray::from_vec(vec![unit])));
+    }
+    Ok(Code::jmp(r, jp, xs))
+}
+
+/// `mkJmp ref rs val mkJPBody`: a new join point taking `rs` and `val`, its body `mkJPBody yFresh`.
+fn mk_jmp(
+    m: &mut TermM<'_>,
+    jps: &mut Vec<JPDecl>,
+    r: Syntax,
+    rs: VarSet,
+    val: Syntax,
+    mk_jp_body: impl FnOnce(Syntax, &MCtx, MSt) -> MRes<Code> + 'static,
+) -> R<Code> {
+    use lean_types::BoxedApi;
+    let xs = var_set_to_array(rs);
+    let args = xs.clone().push(val);
+    // `withRef ref `(y)`
+    let y_fresh = dm::term_with_ref(m, &r, |m| {
+        let q = crate::quote::Q::of_core(m.inner().inner().ctx());
+        q.ident("y", name_of(&["y"]), vec![])
+    });
+    let mut ps = jp_params(&xs);
+    ps.push(
+        <lean_types::Prod<Syntax, lean_types::Boxed<bool>> as lean_types::ProdApi<_, _>>::new(
+            y_fresh.clone(),
+            lean_types::Boxed::new(false),
+        ),
+    );
+    let f = std::cell::RefCell::new(Some(mk_jp_body));
+    let x = Closure::from_fn(2, move |args| {
+        let ctx = MCtx::cast_ref(&args[0]);
+        let st = MSt::from_obj(args[1].clone());
+        match f.borrow_mut().take() {
+            Some(g) => g(y_fresh.clone(), ctx, st).into_obj(),
+            None => macro_unreachable::<Code>(st).into_obj(),
+        }
+    });
+    let jp_body = Code::from_obj(lean_calls::lean::elab::r#do::legacy::lift_macro_m_legacy(
+        m,
+        x.into_obj(),
+    )?);
+    let jp = add_fresh_jp(m, jps, LArray::from_vec(ps), jp_body)?;
+    Ok(Code::jmp(r, jp, args))
+}
+
+/// `pullExitPointsAux rs c`; `rs` is the set of updated variables on the current path.
+fn pull_exit_points_aux(m: &mut TermM<'_>, jps: &mut Vec<JPDecl>, rs: VarSet, c: Code) -> R<Code> {
+    use lean_types::lean::elab::r#do::legacy::{AltApi, AltExprApi};
+    match c.view() {
+        CodeView::Decl { xs, do_elem, k } => {
+            let k = pull_exit_points_aux(m, jps, erase_vars(rs, xs), k.clone())?;
+            Ok(Code::decl(xs.clone(), do_elem.clone(), k))
+        }
+        CodeView::Reassign { xs, do_elem, k } => {
+            let k = pull_exit_points_aux(m, jps, insert_vars(rs, xs), k.clone())?;
+            Ok(Code::reassign(xs.clone(), do_elem.clone(), k))
+        }
+        CodeView::Joinpoint {
+            name,
+            params,
+            body,
+            k,
+        } => {
+            let b = pull_exit_points_aux(m, jps, rs.clone(), body.clone())?;
+            let k = pull_exit_points_aux(m, jps, rs, k.clone())?;
+            Ok(Code::joinpoint(name.clone(), params.clone(), b, k))
+        }
+        CodeView::Seq { action, k } => {
+            let k = pull_exit_points_aux(m, jps, rs, k.clone())?;
+            Ok(Code::seq(action.clone(), k))
+        }
+        CodeView::Ite {
+            r#ref,
+            h_q,
+            opt_ident,
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            let t = pull_exit_points_aux(
+                m,
+                jps,
+                erase_opt_var(rs.clone(), h_q.clone()),
+                then_branch.clone(),
+            )?;
+            let e =
+                pull_exit_points_aux(m, jps, erase_opt_var(rs, h_q.clone()), else_branch.clone())?;
+            Ok(Code::ite(
+                r#ref.clone(),
+                h_q.clone(),
+                opt_ident.clone(),
+                cond.clone(),
+                t,
+                e,
+            ))
+        }
+        CodeView::Jmp { .. } => Ok(c.clone()),
+        CodeView::Break { r#ref } => {
+            mk_simple_jmp(m, jps, r#ref.clone(), rs, Code::r#break(r#ref.clone()))
+        }
+        CodeView::Continue { r#ref } => {
+            mk_simple_jmp(m, jps, r#ref.clone(), rs, Code::r#continue(r#ref.clone()))
+        }
+        CodeView::Return { r#ref, val } => {
+            let r = r#ref.clone();
+            mk_jmp(
+                m,
+                jps,
+                r#ref.clone(),
+                rs,
+                val.clone(),
+                move |y, _ctx, st| mres_ok(Code::r#return(r, y), st),
+            )
+        }
+        CodeView::Action { action } => {
+            // We use `mkAuxDeclFor` because `e` is not pure.
+            let r = action.clone();
+            mk_aux_decl_for_term(m, action, move |m, y| {
+                mk_jmp(m, jps, r, rs, y, |y_fresh, ctx, st| {
+                    // ``(Pure.pure $yFresh)``
+                    let q = crate::quote::Q::of_macro(ctx);
+                    let a = q_app_n(
+                        &q,
+                        q_const(&q, "Pure.pure", "Pure.pure", false),
+                        vec![y_fresh],
+                    );
+                    mres_ok(Code::action(a), st)
+                })
+            })
+        }
+        CodeView::Match {
+            r#ref,
+            r#gen,
+            discrs,
+            opt_motive,
+            alts,
+        } => {
+            let mut out = Vec::with_capacity(alts.len());
+            for alt in alts.iter() {
+                let rs2 = erase_vars(rs.clone(), alt.vars());
+                out.push(alt.clone().with_rhs(pull_exit_points_aux(
+                    m,
+                    jps,
+                    rs2,
+                    alt.rhs().clone(),
+                )?));
+            }
+            Ok(Code::r#match(
+                r#ref.clone(),
+                r#gen.clone(),
+                discrs.clone(),
+                opt_motive.clone(),
+                LArray::from_vec(out),
+            ))
+        }
+        CodeView::MatchExpr {
+            r#ref,
+            meta,
+            discr,
+            alts,
+            else_branch,
+        } => {
+            let mut out = Vec::with_capacity(alts.len());
+            for alt in alts.iter() {
+                let vars = alt_expr_vars(AltExpr::from_obj(alt.clone().into_obj()));
+                let rs2 = erase_vars(rs.clone(), &vars);
+                out.push(alt.clone().with_rhs(pull_exit_points_aux(
+                    m,
+                    jps,
+                    rs2,
+                    alt.rhs().clone(),
+                )?));
+            }
+            let e = pull_exit_points_aux(m, jps, rs, else_branch.clone())?;
+            Ok(Code::match_expr(
+                r#ref.clone(),
+                meta,
+                discr.clone(),
+                LArray::from_vec(out),
+                e,
+            ))
+        }
+        _ => Ok(c.clone()),
+    }
+}
+
+/// `pullExitPoints c`: the exit points of `c` moved into join points (see Lean's docstring).
+pub fn pull_exit_points(m: &mut TermM<'_>, c: Code) -> R<Code> {
+    if has_exit_point(c.clone()) {
+        let mut jps = Vec::new();
+        let c = pull_exit_points_aux(m, &mut jps, TreeMap::empty(), c)?;
+        return Ok(attach_j_ps(&LArray::from_vec(jps), c));
+    }
+    Ok(c)
+}
+
+// ---- `concat` and the quotation-built `ToCodeBlock` builders. ----
+
+static K_DO_FOR_DECL_L: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doForDecl"]));
+lkinds! {
+    QK_DO_PAT_DECL = ["Lean", "Parser", "Term", "doPatDecl"];
+}
+
+/// `concat terminal kRef y? k`: `terminal`, then `k` with the value `terminal` produced.
+pub fn concat(
+    m: &mut TermM<'_>,
+    terminal: CodeBlock,
+    k_ref: &Syntax,
+    y_q: LOption<Syntax>,
+    k: CodeBlock,
+) -> R<CodeBlock> {
+    use lean_types::BoxedApi;
+    if !has_terminal_action(terminal.code().clone()) {
+        return term_throw_error_at(m, k_ref, text("`do` element is unreachable"));
+    }
+    let p = homogenize(m, terminal, k)?;
+    let (terminal, k) = (p.view().0.clone(), p.view().1.clone());
+    let xs = var_set_to_array(k.uvars().clone());
+    let y = match y_q.get() {
+        Some(y) => y.clone(),
+        None => {
+            // `(y)`
+            let q = crate::quote::Q::of_core(m.inner().inner().ctx());
+            q.ident("y", name_of(&["y"]), vec![])
+        }
+    };
+    let mut ps = jp_params(&xs);
+    ps.push(
+        <lean_types::Prod<Syntax, lean_types::Boxed<bool>> as lean_types::ProdApi<_, _>>::new(
+            y,
+            lean_types::Boxed::new(false),
+        ),
+    );
+    let jp_decl = mk_fresh_jp(m, LArray::from_vec(ps), k.code().clone())?;
+    let jp = jp_decl.name().clone();
+    let tc = terminal.code().clone();
+    let x = Closure::from_fn(2, move |args| {
+        convert_terminal_action_into_jmp(
+            tc.clone(),
+            jp.clone(),
+            xs.clone(),
+            MCtx::cast_ref(&args[0]),
+            MSt::from_obj(args[1].clone()),
+        )
+        .into_obj()
+    });
+    let terminal = Code::from_obj(lean_calls::lean::elab::r#do::legacy::lift_macro_m_legacy(
+        m,
+        x.into_obj(),
+    )?);
+    Ok(CodeBlock::mk(
+        attach_jp(&jp_decl, terminal),
+        k.uvars().clone(),
+    ))
+}
+
+/// A `do` block's elements (`getDoSeqElems (getDoSeq auxDo)`).
+fn aux_do_elems(aux: &Syntax) -> Vec<Syntax> {
+    get_do_seq_elems(get_do_seq(aux)).iter().cloned().collect()
+}
+
+/// The `doSeqItem`s of `elems` (`;` after all but the last), as a `do` block.
+fn q_do_of(q: &crate::quote::Q, elems: Vec<Syntax>) -> Syntax {
+    let n = elems.len();
+    let items = elems
+        .into_iter()
+        .enumerate()
+        .map(|(i, e)| {
+            q.node(
+                QK_DO_SEQ_ITEM.get(),
+                vec![
+                    e,
+                    q.null(if i + 1 < n { vec![q.atom(";")] } else { vec![] }),
+                ],
+            )
+        })
+        .collect();
+    q.node(
+        QK_TERM_DO.get(),
+        vec![
+            q.atom("do"),
+            q.node(QK_DO_SEQ_INDENT.get(), vec![q.null(items)]),
+        ],
+    )
+}
+
+/// `let%$tk __discr $[: $ty]? ← $doElem`.
+fn q_let_discr(
+    q: &crate::quote::Q,
+    tk: Option<&Syntax>,
+    ty: Option<Syntax>,
+    do_elem: Syntax,
+) -> Syntax {
+    let let_ = match tk {
+        Some(t) => crate::quote::tk_atom(t, "let"),
+        None => q.atom("let"),
+    };
+    let ty = match ty {
+        Some(ty) => q.null(vec![q.node(QK_TYPE_SPEC.get(), vec![q.atom(":"), ty])]),
+        None => q.null(vec![]),
+    };
+    q.node(
+        QK_DO_LET_ARROW.get(),
+        vec![
+            let_,
+            q.null(vec![]),
+            q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+            q.node(
+                QK_DO_ID_DECL.get(),
+                vec![
+                    q.ident("__discr", name_of(&["__discr"]), vec![]),
+                    ty,
+                    q.atom("←"),
+                    do_elem,
+                ],
+            ),
+        ],
+    )
+}
+
+/// `match%$tk $d with | $pattern:term => $contSeq | _ => $elseSeq` (`doMatch`).
+fn q_match_else(
+    q: &crate::quote::Q,
+    tk: Option<&Syntax>,
+    d: Syntax,
+    pattern: Syntax,
+    cont_seq: Syntax,
+    else_seq: Syntax,
+) -> Syntax {
+    let match_ = match tk {
+        Some(t) => crate::quote::tk_atom(t, "match"),
+        None => q.atom("match"),
+    };
+    let alt = |p: Syntax, rhs: Syntax| {
+        q.node(
+            QK_MATCH_ALT.get(),
+            vec![
+                q.atom("|"),
+                q.null(vec![q.null(vec![p])]),
+                q.atom("=>"),
+                rhs,
+            ],
+        )
+    };
+    q.node(
+        QK_DO_MATCH.get(),
+        vec![
+            match_,
+            q.null(vec![]),
+            q.null(vec![]),
+            q.null(vec![]),
+            q.null(vec![q.node(QK_MATCH_DISCR.get(), vec![q.null(vec![]), d])]),
+            q.atom("with"),
+            q.node(
+                QK_MATCH_ALTS.get(),
+                vec![q.null(vec![
+                    alt(pattern, cont_seq),
+                    alt(q.node(QK_HOLE.get(), vec![q.atom("_")]), else_seq),
+                ])],
+            ),
+        ],
+    )
+}
+
+/// `(doElem| let mut $var := $var)` for each pattern variable.
+fn mut_rebinds(m: &mut ToCodeBlockM<'_>, pattern: &Syntax) -> R<Vec<Syntax>> {
+    let vars = get_pattern_vars_ex(m.inner_mut(), pattern.clone())?;
+    let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+    Ok(vars
+        .iter()
+        .map(|var| {
+            let decl = q.node(
+                QK_LET_ID_DECL.get(),
+                vec![
+                    q.node(QK_LET_ID.get(), vec![var.clone()]),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.atom(":="),
+                    var.clone(),
+                ],
+            );
+            q.node(
+                QK_DO_LET.get(),
+                vec![
+                    q.atom("let"),
+                    q.null(vec![q.atom("mut")]),
+                    q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+                    q.node(QK_LET_DECL.get(), vec![decl]),
+                ],
+            )
+        })
+        .collect())
+}
+
+fn with_elems(mut first: Vec<Syntax>, rest: &List<Syntax>) -> List<Syntax> {
+    first.extend(rest.iter().cloned());
+    List::from_vec(first)
+}
+
+/// `ToCodeBlock.doLetArrowToCode doLetArrow doElems`.
+pub fn do_let_arrow_to_code(
+    m: &mut ToCodeBlockM<'_>,
+    do_let_arrow: Syntax,
+    do_elems: List<Syntax>,
+) -> R<CodeBlock> {
+    let decl = arg(&do_let_arrow, 3);
+    let dk = kind(&decl);
+    if name_is(&dk, &QK_DO_ID_DECL) {
+        let y = arg(&decl, 0);
+        let ys = LArray::from_vec(vec![y.clone()]);
+        check_not_shadowing_mutable(m, &ys)?;
+        let do_elem = arg(&decl, 3);
+        let de = do_elems.clone();
+        let x = Closure::from_monadic_fn::<lean_types::monad::ToCodeBlockFamily>(0, move |m, _| {
+            do_seq_to_code(m, de.clone())
+                .map(|c| c.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        let k = CodeBlock::from_obj(with_new_mutable_vars(
+            m,
+            &ys,
+            is_mutable_let(do_let_arrow.clone()),
+            x.into_obj(),
+        )?);
+        return match is_do_expr_q(do_elem.clone()).get() {
+            Some(_) => Ok(mk_var_decl_core(ys, do_let_arrow, k)),
+            None => {
+                check_let_arrow_rhs(m, do_elem.clone())?;
+                let c = do_seq_to_code(m, List::from_vec(vec![do_elem]))?;
+                match do_elems.iter().next() {
+                    None => Ok(c),
+                    Some(k_ref) => concat(m.inner_mut(), c, k_ref, LOption::some(y), k),
+                }
+            }
+        };
+    }
+    if name_is(&dk, &QK_DO_PAT_DECL) {
+        let (pattern, opt_type, do_elem, opt_else) =
+            (arg(&decl, 0), arg(&decl, 1), arg(&decl, 3), arg(&decl, 4));
+        let ty = if lean_calls::init::meta::defs::is_none(&opt_type) {
+            None
+        } else {
+            Some(arg(&arg(&opt_type, 0), 1))
+        };
+        let is_mut = is_mutable_let(do_let_arrow.clone());
+        if lean_calls::init::meta::defs::is_none(&opt_else) {
+            let aux = tcb_with_fresh_macro_scope(m, |m| {
+                let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+                // `(do let%$doLetArrow __discr $[: $ty]? ← $doElem; let%$doLetArrow $[mut]? $pattern:term := __discr)`
+                let discr = q.ident("__discr", name_of(&["__discr"]), vec![]);
+                let pat_decl = q.node(
+                    QK_LET_PAT_DECL.get(),
+                    vec![
+                        pattern.clone(),
+                        q.null(vec![]),
+                        q.null(vec![]),
+                        q.atom(":="),
+                        discr,
+                    ],
+                );
+                let let_ = q.node(
+                    QK_DO_LET.get(),
+                    vec![
+                        crate::quote::tk_atom(&do_let_arrow, "let"),
+                        q.null(if is_mut { vec![q.atom("mut")] } else { vec![] }),
+                        q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+                        q.node(QK_LET_DECL.get(), vec![pat_decl]),
+                    ],
+                );
+                let aux = q_do_of(
+                    &q,
+                    vec![
+                        q_let_discr(&q, Some(&do_let_arrow), ty.clone(), do_elem.clone()),
+                        let_,
+                    ],
+                );
+                do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems))
+            });
+            return aux;
+        }
+        let else_seq = arg(&opt_else, 1);
+        // 0 unwraps the optional; if none then getDoSeqElems is empty
+        let cont_seq = arg(&arg(&opt_else, 2), 0);
+        let mut cont: Vec<Syntax> = if is_mut {
+            mut_rebinds(m, &pattern)?
+        } else {
+            vec![]
+        };
+        cont.extend(get_do_seq_elems(cont_seq).iter().cloned());
+        let cont_seq = mk_do_seq(LArray::from_vec(cont));
+        let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+        // `(do let%$doLetArrow __discr $[: $ty]? ← $doElem; match%$doLetArrow __discr with | $pattern:term => $contSeq | _ => $elseSeq)`
+        let discr = q.ident("__discr", name_of(&["__discr"]), vec![]);
+        let aux = q_do_of(
+            &q,
+            vec![
+                q_let_discr(&q, Some(&do_let_arrow), ty, do_elem),
+                q_match_else(&q, Some(&do_let_arrow), discr, pattern, cont_seq, else_seq),
+            ],
+        );
+        return do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems));
+    }
+    tcb_throw_error(m, text("unexpected kind of `do` declaration"))
+}
+
+/// `ToCodeBlock.doLetElseToCode doLetElse doElems`.
+pub fn do_let_else_to_code(
+    m: &mut ToCodeBlockM<'_>,
+    do_let_else: Syntax,
+    do_elems: List<Syntax>,
+) -> R<CodeBlock> {
+    // "let " >> optional "mut " >> letConfig >> termParser >> " := " >> termParser >> (checkColGt >> " | " >> doSeq) >> optional doSeq
+    let (pattern, val, else_seq, body_seq) = (
+        arg(&do_let_else, 3),
+        arg(&do_let_else, 5),
+        arg(&do_let_else, 7),
+        arg(&arg(&do_let_else, 8), 0),
+    );
+    let mut cont: Vec<Syntax> = if is_mutable_let(do_let_else.clone()) {
+        mut_rebinds(m, &pattern)?
+    } else {
+        vec![]
+    };
+    cont.extend(get_do_seq_elems(body_seq).iter().cloned());
+    let cont_seq = mk_do_seq(LArray::from_vec(cont));
+    // `(doElem| match $val:term with | $pattern:term => $contSeq | _ => $elseSeq)`
+    let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+    let aux = q_match_else(&q, None, val, pattern, cont_seq, else_seq);
+    do_seq_to_code(m, with_elems(vec![aux], &do_elems))
+}
+
+/// `ToCodeBlock.doReassignArrowToCode doReassignArrow doElems` (`doIdDecl <|> doPatDecl`).
+pub fn do_reassign_arrow_to_code(
+    m: &mut ToCodeBlockM<'_>,
+    do_reassign_arrow: &Syntax,
+    do_elems: List<Syntax>,
+) -> R<CodeBlock> {
+    let decl = arg(do_reassign_arrow, 0);
+    let dk = kind(&decl);
+    if name_is(&dk, &QK_DO_ID_DECL) {
+        let (do_elem, y) = (arg(&decl, 3), arg(&decl, 0));
+        // `(do let r ← $doElem; $y:ident := r)`
+        let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+        let r = || q.ident("r", name_of(&["r"]), vec![]);
+        let let_r = q.node(
+            QK_DO_LET_ARROW.get(),
+            vec![
+                q.atom("let"),
+                q.null(vec![]),
+                q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+                q.node(
+                    QK_DO_ID_DECL.get(),
+                    vec![r(), q.null(vec![]), q.atom("←"), do_elem],
+                ),
+            ],
+        );
+        let reassign = q.node(
+            QK_DO_REASSIGN.get(),
+            vec![q.node(
+                QK_LET_ID_DECL_NO_BINDERS.get(),
+                vec![
+                    q.node(QK_LET_ID.get(), vec![y]),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.atom(":="),
+                    r(),
+                ],
+            )],
+        );
+        let aux = q_do_of(&q, vec![let_r, reassign]);
+        return do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems));
+    }
+    if name_is(&dk, &QK_DO_PAT_DECL) {
+        let (pattern, opt_type, do_elem, opt_else) =
+            (arg(&decl, 0), arg(&decl, 1), arg(&decl, 3), arg(&decl, 4));
+        if lean_calls::init::meta::defs::is_none(&opt_else) {
+            let ty = if lean_calls::init::meta::defs::is_none(&opt_type) {
+                None
+            } else {
+                Some(arg(&arg(&opt_type, 0), 1))
+            };
+            let aux = tcb_with_fresh_macro_scope(m, |m| {
+                // `(do let __discr $[: $ty]? ← $doElem; $pattern:term := __discr)`
+                let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+                let discr = q.ident("__discr", name_of(&["__discr"]), vec![]);
+                let reassign = q.node(
+                    QK_DO_REASSIGN.get(),
+                    vec![q.node(
+                        QK_LET_PAT_DECL.get(),
+                        vec![
+                            pattern.clone(),
+                            q.null(vec![]),
+                            q.null(vec![]),
+                            q.atom(":="),
+                            discr,
+                        ],
+                    )],
+                );
+                let aux = q_do_of(
+                    &q,
+                    vec![q_let_discr(&q, None, ty.clone(), do_elem.clone()), reassign],
+                );
+                do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems))
+            });
+            return aux;
+        }
+        return tcb_throw_error(
+            m,
+            text("reassignment with `|` (i.e., \"else clause\") is not currently supported"),
+        );
+    }
+    tcb_throw_error(m, text("unexpected kind of `do` reassignment"))
+}
+
+// ---- `destructTuple` and `doForToCode`. ----
+
+lkinds! {
+    QK_EXPLICIT = ["Lean", "Parser", "Term", "explicit"];
+    QK_TUPLE = ["Lean", "Parser", "Term", "tuple"];
+    QK_DO_NESTED = ["Lean", "Parser", "Term", "doNested"];
+    QK_FOR_IN_MACRO = ["Lean", "Parser", "Term", "forInMacro"];
+    QK_FOR_IN_MACRO2 = ["Lean", "Parser", "Term", "forInMacro'"];
+}
+
+/// `let $a:ident := $v; $body` (`Term.let`).
+fn q_let_ident(q: &crate::quote::Q, a: Syntax, v: Syntax, body: Syntax) -> Syntax {
+    let decl = q.node(
+        QK_LET_ID_DECL.get(),
+        vec![
+            q.node(QK_LET_ID.get(), vec![a]),
+            q.null(vec![]),
+            q.null(vec![]),
+            q.atom(":="),
+            v,
+        ],
+    );
+    q.node(
+        QK_LET.get(),
+        vec![
+            q.atom("let"),
+            q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+            q.node(QK_LET_DECL.get(), vec![decl]),
+            q.atom(";"),
+            body,
+        ],
+    )
+}
+
+/// `$x.i`.
+fn q_proj(q: &crate::quote::Q, x: Syntax, i: &str) -> Syntax {
+    q.node(
+        QK_PROJ.get(),
+        vec![x, q.atom("."), q.node(QK_FIELD_IDX.get(), vec![q.atom(i)])],
+    )
+}
+
+/// `destructTuple uvars x body` (private): `body` with the updated variables bound to the
+/// components of the tuple `x`.
+pub fn destruct_tuple(
+    uvars: LArray<Syntax>,
+    x: Syntax,
+    body: Syntax,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Syntax> {
+    let us: Vec<Syntax> = uvars.iter().cloned().collect();
+    match us.len() {
+        0 => mres_ok(body, st),
+        1 => {
+            // `(let $(uvars[0]):ident := $x; $body)`
+            let q = crate::quote::Q::of_macro(ctx);
+            mres_ok(q_let_ident(&q, us[0].clone(), x, body), st)
+        }
+        _ => destruct_tuple_destruct(&us, x, body, ctx, st),
+    }
+}
+
+/// `destructTuple.destruct as x body`.
+fn destruct_tuple_destruct(
+    us: &[Syntax],
+    x: Syntax,
+    body: Syntax,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<Syntax> {
+    match us {
+        [a, b] => {
+            // `(let $a:ident := $x.1; let $b:ident := $x.2; $body)`
+            let q = crate::quote::Q::of_macro(ctx);
+            let inner = q_let_ident(&q, b.clone(), q_proj(&q, x.clone(), "2"), body);
+            mres_ok(q_let_ident(&q, a.clone(), q_proj(&q, x, "1"), inner), st)
+        }
+        [a, rest @ ..] if !rest.is_empty() => {
+            use lean_types::init::prelude::{ContextApi as _, StateApi as _};
+            // `withFreshMacroScope do …`
+            let fresh = st.macro_scope().clone();
+            let st = st.with_macro_scope(lean_obj::Nat::add(&fresh, &lean_obj::Nat::small(1)));
+            let ctx = &ctx.clone().with_curr_macro_scope(fresh);
+            let q = crate::quote::Q::of_macro(ctx);
+            let xid = || q.ident("x", name_of(&["x"]), vec![]);
+            mbind(
+                destruct_tuple_destruct(rest, xid(), body, ctx, st),
+                |r, st| {
+                    // `(let $a:ident := $x.1; let x := $x.2; $rest)`
+                    let inner = q_let_ident(&q, xid(), q_proj(&q, x.clone(), "2"), r);
+                    mres_ok(
+                        q_let_ident(&q, a.clone(), q_proj(&q, x.clone(), "1"), inner),
+                        st,
+                    )
+                },
+            )
+        }
+        _ => macro_unreachable(st),
+    }
+}
+
+/// Runs a `MacroM` computation in `ToCodeBlockM` (`liftMacroM`).
+fn tcb_macro<T: Value>(
+    m: &mut ToCodeBlockM<'_>,
+    x: impl Fn(&MCtx, MSt) -> MRes<T> + 'static,
+) -> R<T> {
+    Ok(T::from_obj(tcb_lift_macro(m, move |c, st| {
+        x(c, st).into_obj()
+    })?))
+}
+
+/// The `doSeqItem`s of `items` (each with its `;` or none), as a `do` block.
+fn q_do_items(q: &crate::quote::Q, items: Vec<(Syntax, bool)>) -> Syntax {
+    let items = items
+        .into_iter()
+        .map(|(e, semi)| {
+            q.node(
+                QK_DO_SEQ_ITEM.get(),
+                vec![e, q.null(if semi { vec![q.atom(";")] } else { vec![] })],
+            )
+        })
+        .collect();
+    q.node(
+        QK_TERM_DO.get(),
+        vec![
+            q.atom("do"),
+            q.node(QK_DO_SEQ_INDENT.get(), vec![q.null(items)]),
+        ],
+    )
+}
+
+fn q_seq_items(q: &crate::quote::Q, items: Vec<(Syntax, bool)>) -> Syntax {
+    let items = items
+        .into_iter()
+        .map(|(e, semi)| {
+            q.node(
+                QK_DO_SEQ_ITEM.get(),
+                vec![e, q.null(if semi { vec![q.atom(";")] } else { vec![] })],
+            )
+        })
+        .collect();
+    q.node(QK_DO_SEQ_INDENT.get(), vec![q.null(items)])
+}
+
+/// `let r ← $t:term` (`doLetArrow`).
+fn q_let_r(q: &crate::quote::Q, t: Syntax) -> Syntax {
+    q.node(
+        QK_DO_LET_ARROW.get(),
+        vec![
+            q.atom("let"),
+            q.null(vec![]),
+            q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+            q.node(
+                QK_DO_ID_DECL.get(),
+                vec![
+                    q.ident("r", name_of(&["r"]), vec![]),
+                    q.null(vec![]),
+                    q.atom("←"),
+                    q.node(QK_DO_EXPR.get(), vec![t]),
+                ],
+            ),
+        ],
+    )
+}
+
+/// `$u:term := e` (`doReassign` of a `letPatDecl`).
+fn q_reassign_pat(q: &crate::quote::Q, u: Syntax, e: Syntax) -> Syntax {
+    q.node(
+        QK_DO_REASSIGN.get(),
+        vec![q.node(
+            QK_LET_PAT_DECL.get(),
+            vec![u, q.null(vec![]), q.null(vec![]), q.atom(":="), e],
+        )],
+    )
+}
+
+/// `ensure_expected_type% "type mismatch, `for`" $e`.
+fn q_ensure_for(q: &crate::quote::Q, e: Syntax) -> Syntax {
+    let msg = q.node(&name_of(&["str"]), vec![q.atom("\"type mismatch, `for`\"")]);
+    q.node(
+        QK_ENSURE_EXPECTED_TYPE.get(),
+        vec![q.atom("ensure_expected_type%"), msg, e],
+    )
+}
+
+/// `Pure.pure (ensure_expected_type% "type mismatch, `for`" PUnit.unit)` (`doExpr`).
+fn q_pure_unit_for(q: &crate::quote::Q) -> Syntax {
+    let unit = q_const(q, "PUnit.unit", "PUnit.unit", true);
+    let e = q_paren(q, q_ensure_for(q, unit));
+    q.node(
+        QK_DO_EXPR.get(),
+        vec![q_app_n(
+            q,
+            q_const(q, "Pure.pure", "Pure.pure", false),
+            vec![e],
+        )],
+    )
+}
+
+/// `annotate ref term` in `ToCodeBlockM`: `withRef term `(with_annotate_term $ref $term)`.
+fn tcb_annotate(m: &mut ToCodeBlockM<'_>, r: &Syntax, term: Syntax) -> Syntax {
+    let t2 = term.clone();
+    tcb_with_ref(m, &term, move |m| {
+        let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+        q.node(
+            QK_WITH_ANNOTATE_TERM.get(),
+            vec![q.atom("with_annotate_term"), r.clone(), t2],
+        )
+    })
+}
+
+/// `ToCodeBlock.doForToCode doFor doElems`.
+pub fn do_for_to_code(
+    m: &mut ToCodeBlockM<'_>,
+    do_for: Syntax,
+    do_elems: List<Syntax>,
+) -> R<CodeBlock> {
+    // The `invariant` and `decreasing` clauses elaborate to `vcgen` gadgets, which only the new
+    // `do` elaborator builds.
+    if !(lean_calls::init::meta::defs::is_none(&arg(&do_for, 2))
+        && lean_calls::init::meta::defs::is_none(&arg(&do_for, 3)))
+    {
+        return crate::do_::basic::throw_unsupported_syntax();
+    }
+    let decls: Vec<Syntax> = lean_calls::init::meta::defs::get_sep_args(&arg(&do_for, 1))
+        .iter()
+        .cloned()
+        .collect();
+    if decls.len() > 1 {
+        // Extract second element
+        let decl = decls[1].clone();
+        if !lean_calls::init::meta::defs::is_none(&arg(&decl, 0)) {
+            return term_throw_error_at(
+                m.inner_mut(),
+                &arg(&decl, 0),
+                text("the proof annotation here has not been implemented yet"),
+            );
+        }
+        let (y, ys) = (arg(&decl, 1), arg(&decl, 3));
+        let mut rest_decls = decls.clone();
+        rest_decls.remove(1);
+        let body = arg(&do_for, 5);
+        return tcb_with_fresh_macro_scope(m, move |m| {
+            // `withRef ys `(@Std.toStream _ _ _ $ys)`
+            let to_stream_app = tcb_with_ref(m, &ys, |m| {
+                let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+                let f = q.node(
+                    QK_EXPLICIT.get(),
+                    vec![
+                        q.atom("@"),
+                        q_const(&q, "Std.toStream", "Std.ToStream.toStream", false),
+                    ],
+                );
+                let hole = || q.node(QK_HOLE.get(), vec![q.atom("_")]);
+                q_app_n(&q, f, vec![hole(), hole(), hole(), ys.clone()])
+            });
+            let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+            let id = |n: &str| q.ident(n, name_of(&[n]), vec![]);
+            let hole = || q.node(QK_HOLE.get(), vec![q.atom("_")]);
+            // `let mut s := $toStreamApp:term`
+            let let_s = q.node(
+                QK_DO_LET.get(),
+                vec![
+                    q.atom("let"),
+                    q.null(vec![q.atom("mut")]),
+                    q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+                    q.node(
+                        QK_LET_DECL.get(),
+                        vec![q.node(
+                            QK_LET_ID_DECL.get(),
+                            vec![
+                                q.node(QK_LET_ID.get(), vec![id("s")]),
+                                q.null(vec![]),
+                                q.null(vec![]),
+                                q.atom(":="),
+                                to_stream_app,
+                            ],
+                        )],
+                    ),
+                ],
+            );
+            // `match @Std.Stream.next? _ _ _ s with | none => break | some ($y, s') => s := s'; do $body`
+            let next = q.node(
+                QK_EXPLICIT.get(),
+                vec![
+                    q.atom("@"),
+                    q_const(&q, "Std.Stream.next?", "Std.Stream.next?", false),
+                ],
+            );
+            let discr = q_app_n(&q, next, vec![hole(), hole(), hole(), id("s")]);
+            let alt = |p: Syntax, rhs: Syntax| {
+                q.node(
+                    QK_MATCH_ALT.get(),
+                    vec![
+                        q.atom("|"),
+                        q.null(vec![q.null(vec![p])]),
+                        q.atom("=>"),
+                        rhs,
+                    ],
+                )
+            };
+            let brk = q_seq_items(
+                &q,
+                vec![(q.node(QK_DO_BREAK.get(), vec![q.atom("break")]), false)],
+            );
+            let lp = q.node(
+                QK_HYG_LPAREN.get(),
+                vec![q.atom("("), q.hygiene_info(LEGACY_NS)],
+            );
+            let tuple = q.node(
+                QK_TUPLE.get(),
+                vec![
+                    lp,
+                    q.null(vec![y.clone(), q.atom(","), q.null(vec![id("s'")])]),
+                    q.atom(")"),
+                ],
+            );
+            let some_pat = q_app_n(&q, q_const(&q, "some", "Option.some", false), vec![tuple]);
+            let reassign_s = q.node(
+                QK_DO_REASSIGN.get(),
+                vec![q.node(
+                    QK_LET_ID_DECL_NO_BINDERS.get(),
+                    vec![
+                        q.node(QK_LET_ID.get(), vec![id("s")]),
+                        q.null(vec![]),
+                        q.null(vec![]),
+                        q.atom(":="),
+                        id("s'"),
+                    ],
+                )],
+            );
+            let nested = q.node(QK_DO_NESTED.get(), vec![q.atom("do"), body.clone()]);
+            let some_rhs = q_seq_items(&q, vec![(reassign_s, false), (nested, false)]);
+            let mtch = q.node(
+                QK_DO_MATCH.get(),
+                vec![
+                    q.atom("match"),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.null(vec![
+                        q.node(QK_MATCH_DISCR.get(), vec![q.null(vec![]), discr]),
+                    ]),
+                    q.atom("with"),
+                    q.node(
+                        QK_MATCH_ALTS.get(),
+                        vec![q.null(vec![
+                            alt(q_const(&q, "none", "Option.none", false), brk),
+                            alt(some_pat, some_rhs),
+                        ])],
+                    ),
+                ],
+            );
+            // `for $doForDecls:doForDecl,* do …`
+            let mut sep = Vec::new();
+            for (i, d) in rest_decls.iter().enumerate() {
+                if i > 0 {
+                    sep.push(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(
+                        ",",
+                    )));
+                }
+                sep.push(d.clone());
+            }
+            let for_ = q.node(
+                K_DO_FOR.get(),
+                vec![
+                    q.atom("for"),
+                    q.null(sep),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.atom("do"),
+                    q_seq_items(&q, vec![(mtch, false)]),
+                ],
+            );
+            let aux = q_do_items(&q, vec![(let_s, false), (for_, false)]);
+            do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems))
+        });
+    }
+    let df = do_for.clone();
+    tcb_with_ref(m, &df, move |m| {
+        let d0 = decls[0].clone();
+        let h_q = if lean_calls::init::meta::defs::is_none(&arg(&d0, 0)) {
+            None
+        } else {
+            Some(arg(&arg(&d0, 0), 0))
+        };
+        let x = arg(&d0, 1);
+        let vars = get_pattern_vars_ex(m.inner_mut(), x.clone())?;
+        tcb_with_ref(m, &x, |m| check_not_shadowing_mutable(m, &vars))?;
+        let xs = arg(&d0, 3);
+        let for_elems = get_do_seq_elems(arg(&do_for, 5));
+        let fe = for_elems.clone();
+        let body_fn =
+            Closure::from_monadic_fn::<lean_types::monad::ToCodeBlockFamily>(0, move |m, _| {
+                do_seq_to_code(m, fe.clone())
+                    .map(|c| c.into_obj())
+                    .map_err(|e| e.into_obj())
+            });
+        let for_in_body_code_block = CodeBlock::from_obj(with_for(m, body_fn.into_obj())?);
+        let r = mk_for_in_body(m, &x, for_in_body_code_block.clone())?;
+        use lean_types::lean::elab::r#do::legacy::ToForInTermResultApi;
+        let (uvars, for_in_body) = (r.uvars().clone(), r.term().clone());
+        // semantic no-op that replaces the `uvars`' position information (which all point inside the loop)
+        // with that of the respective mutable declarations outside the loop
+        let mutable_vars = tcb_ctx(m).mutable_vars().clone();
+        let uvars = LArray::from_vec(
+            uvars
+                .iter()
+                .map(|v| {
+                    mutable_vars
+                        .get(name_cmp, &crate::do_::basic::get_id(v))
+                        .cloned()
+                        .unwrap_or_else(|| v.clone())
+                })
+                .collect(),
+        );
+        let uv = uvars.clone();
+        let uvars_tuple = tcb_macro(m, move |c, st| mk_tuple(&uv, c, st))?;
+        let r_id = {
+            let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+            q.ident("r", name_of(&["r"]), vec![])
+        };
+        let (uv, rid, fib) = (uvars.clone(), r_id.clone(), for_in_body.clone());
+        let for_in_body = tcb_macro(m, move |c, st| {
+            destruct_tuple(uv.clone(), rid.clone(), fib.clone(), c, st)
+        })?;
+        let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+        let id = |n: &str| q.ident(n, name_of(&[n]), vec![]);
+        let for_in = |binders: Vec<Syntax>, init: Syntax, body: Syntax| {
+            let fun = q_fun_n(&q, binders, body);
+            match &h_q {
+                Some(_) => q.node(
+                    QK_FOR_IN_MACRO2.get(),
+                    vec![q.atom("for_in'%"), xs.clone(), init, fun],
+                ),
+                None => q.node(
+                    QK_FOR_IN_MACRO.get(),
+                    vec![q.atom("for_in%"), xs.clone(), init, fun],
+                ),
+            }
+        };
+        let with_h = |mut bs: Vec<Syntax>, last: Syntax| {
+            if let Some(h) = &h_q {
+                bs.push(h.clone());
+            }
+            bs.push(last);
+            bs
+        };
+        if has_return(for_in_body_code_block.code().clone()) {
+            // `(Option $((← read).returnType))`
+            let opt_type = q_app_n(&q, q_option(&q), vec![tcb_ctx(m).return_type().clone()]);
+            // `(MProd.mk (none : $optType) $uvarsTuple)`
+            let none_t = q.type_ascription(
+                q_const(&q, "none", "Option.none", false),
+                opt_type.clone(),
+                LEGACY_NS,
+            );
+            let init = q_paren(&q, q_mprod(&q, none_t, uvars_tuple.clone()));
+            // `(r : MProd $optType _)`
+            let mprod_ty = q_app_n(
+                &q,
+                q_const(&q, "MProd", "MProd", true),
+                vec![opt_type, q.node(QK_HOLE.get(), vec![q.atom("_")])],
+            );
+            let r_binder = q.type_ascription(id("r"), mprod_ty, LEGACY_NS);
+            // `let r := r.2; $forInBody`
+            let body = q_let_ident(&q, id("r"), q_proj(&q, id("r"), "2"), for_in_body);
+            let term = for_in(with_h(vec![x.clone()], r_binder), init, body);
+            let for_in_term = tcb_annotate(m, &do_for, term);
+            let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+            let id = |n: &str| q.ident(n, name_of(&[n]), vec![]);
+            let alt = |p: Syntax, rhs: Syntax| {
+                q.node(
+                    QK_MATCH_ALT.get(),
+                    vec![
+                        q.atom("|"),
+                        q.null(vec![q.null(vec![p])]),
+                        q.atom("=>"),
+                        rhs,
+                    ],
+                )
+            };
+            let none_rhs = q_seq_items(&q, vec![(q_pure_unit_for(&q), false)]);
+            let ret = q.node(
+                QK_DO_RETURN.get(),
+                vec![q.atom("return"), q.null(vec![q_ensure_for(&q, id("a"))])],
+            );
+            let some_rhs = q_seq_items(&q, vec![(ret, false)]);
+            let some_pat = q_app_n(&q, q_const(&q, "some", "Option.some", false), vec![id("a")]);
+            let mtch = q.node(
+                QK_DO_MATCH.get(),
+                vec![
+                    q.atom("match"),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.null(vec![q.node(
+                        QK_MATCH_DISCR.get(),
+                        vec![q.null(vec![]), q_proj(&q, id("r"), "1")],
+                    )]),
+                    q.atom("with"),
+                    q.node(
+                        QK_MATCH_ALTS.get(),
+                        vec![q.null(vec![
+                            alt(q_const(&q, "none", "Option.none", false), none_rhs),
+                            alt(some_pat, some_rhs),
+                        ])],
+                    ),
+                ],
+            );
+            let aux = q_do_items(
+                &q,
+                vec![
+                    (q_let_r(&q, for_in_term), true),
+                    (
+                        q_reassign_pat(&q, uvars_tuple, q_proj(&q, id("r"), "2")),
+                        true,
+                    ),
+                    (mtch, false),
+                ],
+            );
+            return do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems));
+        }
+        let term = for_in(
+            with_h(vec![x.clone()], id("r")),
+            uvars_tuple.clone(),
+            for_in_body,
+        );
+        let for_in_term = tcb_annotate(m, &do_for, term);
+        let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+        let id = |n: &str| q.ident(n, name_of(&[n]), vec![]);
+        if do_elems.is_nil() {
+            let aux = q_do_items(
+                &q,
+                vec![
+                    (q_let_r(&q, for_in_term), true),
+                    (q_reassign_pat(&q, uvars_tuple, id("r")), true),
+                    (q_pure_unit_for(&q), false),
+                ],
+            );
+            return do_seq_to_code(m, List::from_vec(aux_do_elems(&aux)));
+        }
+        let aux = q_do_items(
+            &q,
+            vec![
+                (q_let_r(&q, for_in_term), true),
+                (q_reassign_pat(&q, uvars_tuple, id("r")), false),
+            ],
+        );
+        do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems))
+    })
+}
+
+/// `fun $b₁ … $bₙ => $body`.
+fn q_fun_n(q: &crate::quote::Q, binders: Vec<Syntax>, body: Syntax) -> Syntax {
+    q.node(
+        QK_FUN.get(),
+        vec![
+            q.atom("fun"),
+            q.node(
+                QK_BASIC_FUN.get(),
+                vec![q.null(binders), q.null(vec![]), q.atom("=>"), body],
+            ),
+        ],
+    )
+}
+
+/// `Option` as `Lean/Elab/Do/Legacy.lean` resolves it.
+fn q_option(q: &crate::quote::Q) -> Syntax {
+    q.ident(
+        "Option",
+        name_of(&["Option"]),
+        vec![
+            crate::quote::pre_decl("Option"),
+            crate::quote::pre_ns("Lean.Option"),
+        ],
+    )
+}
+
+// ---- `doTryToCode`. ----
+
+lkinds! {
+    QK_DO_CATCH = ["Lean", "Parser", "Term", "doCatch"];
+    QK_DO_CATCH_MATCH = ["Lean", "Parser", "Term", "doCatchMatch"];
+}
+
+/// `tryCatchPred tryCode catches finallyCode? p` with a Rust predicate.
+fn try_catch_pred_rs(
+    try_code: &CodeBlock,
+    catches: &[lean_types::lean::elab::r#do::legacy::Catch],
+    finally_q: &Option<CodeBlock>,
+    p: fn(Code) -> bool,
+) -> bool {
+    use lean_types::lean::elab::r#do::legacy::CatchApi;
+    p(try_code.code().clone())
+        || catches.iter().any(|c| p(c.code_block().code().clone()))
+        || finally_q.as_ref().is_some_and(|f| p(f.code().clone()))
+}
+
+/// `ToCodeBlock.doTryToCode doTry doElems`.
+pub fn do_try_to_code(
+    m: &mut ToCodeBlockM<'_>,
+    do_try: Syntax,
+    do_elems: List<Syntax>,
+) -> R<CodeBlock> {
+    use lean_types::lean::elab::r#do::legacy::{Catch, CatchApi};
+    let try_code = do_seq_to_code(m, get_do_seq_elems(arg(&do_try, 1)))?;
+    let opt_finally = arg(&do_try, 3);
+    let mut catches: Vec<Catch> = Vec::new();
+    for catch_stx in lean_calls::init::prelude::get_args(&arg(&do_try, 2)).iter() {
+        let ck = kind(catch_stx);
+        if name_is(&ck, &QK_DO_CATCH) {
+            let x = arg(catch_stx, 1);
+            if lean_calls::init::prelude::is_ident(&x) {
+                let xs = LArray::from_vec(vec![x.clone()]);
+                tcb_with_ref(m, &x, |m| check_not_shadowing_mutable(m, &xs))?;
+            }
+            let opt_type = arg(catch_stx, 2);
+            let c = do_seq_to_code(m, get_do_seq_elems(arg(catch_stx, 4)))?;
+            catches.push(Catch::mk(x, opt_type, c));
+        } else if name_is(&ck, &QK_DO_CATCH_MATCH) {
+            let match_alts = arg(catch_stx, 1);
+            let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+            // `(ex)`, `(do match ex with $matchAlts)`
+            let x = q.ident("ex", name_of(&["ex"]), vec![]);
+            let mtch = q.node(
+                QK_DO_MATCH.get(),
+                vec![
+                    q.atom("match"),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.null(vec![q.node(
+                        QK_MATCH_DISCR.get(),
+                        vec![q.null(vec![]), q.ident("ex", name_of(&["ex"]), vec![])],
+                    )]),
+                    q.atom("with"),
+                    match_alts,
+                ],
+            );
+            let aux = q_do_items(&q, vec![(mtch, false)]);
+            let c = do_seq_to_code(m, List::from_vec(aux_do_elems(&aux)))?;
+            let null = mk_node_none(&name_of(&["null"]), vec![]);
+            catches.push(Catch::mk(x, null, c));
+        } else {
+            return tcb_throw_error(m, text("unexpected kind of `catch`"));
+        }
+    }
+    let finally_q = if lean_calls::init::meta::defs::is_none(&opt_finally) {
+        None
+    } else {
+        Some(do_seq_to_code(
+            m,
+            get_do_seq_elems(arg(&arg(&opt_finally, 0), 1)),
+        )?)
+    };
+    if catches.is_empty() && finally_q.is_none() {
+        return tcb_throw_error(
+            m,
+            text("invalid `try`, it must have a `catch` or `finally`"),
+        );
+    }
+    let ctx = tcb_ctx(m).clone();
+    let catches_arr = LArray::from_vec(catches.clone());
+    let ws = get_try_catch_updated_vars(
+        try_code.clone(),
+        &catches_arr,
+        LOption::from_option(finally_q.clone()),
+    );
+    let uvars = var_set_to_array(ws.clone());
+    let a = try_catch_pred_rs(&try_code, &catches, &finally_q, has_terminal_action);
+    let r = try_catch_pred_rs(&try_code, &catches, &finally_q, has_return);
+    let bc = try_catch_pred_rs(&try_code, &catches, &finally_q, has_break_continue);
+    let (cm, crt) = (ctx.m().clone(), ctx.return_type().clone());
+    let to_term = |m: &mut ToCodeBlockM<'_>, code_block: CodeBlock| -> R<Syntax> {
+        let code_block = extend_updated_vars(m.inner_mut(), code_block, ws.clone())?;
+        let (code, cm, crt, uv) = (
+            code_block.code().clone(),
+            cm.clone(),
+            crt.clone(),
+            uvars.clone(),
+        );
+        tcb_macro(m, move |c, st| {
+            mk_nested_term(
+                code.clone(),
+                cm.clone(),
+                crt.clone(),
+                uv.clone(),
+                a,
+                r,
+                bc,
+                c,
+                st,
+            )
+        })
+    };
+    let mut term = to_term(m, try_code)?;
+    for c in catches.iter() {
+        let catch_term = to_term(m, c.code_block().clone())?;
+        let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+        // `(fun $(«catch».x):ident => $catchTerm)`
+        let f = q_paren(&q, q_fun_n(&q, vec![c.x().clone()], catch_term));
+        let t = if lean_calls::init::meta::defs::is_none(c.opt_type()) {
+            // ``(MonadExcept.tryCatch $term (fun $(«catch».x):ident => $catchTerm))``
+            q_app_n(
+                &q,
+                q_const(&q, "MonadExcept.tryCatch", "MonadExcept.tryCatch", false),
+                vec![term, f],
+            )
+        } else {
+            // ``(tryCatchThe $type $term (fun $(«catch».x):ident => $catchTerm))``
+            let ty = arg(c.opt_type(), 1);
+            q_app_n(
+                &q,
+                q_const(&q, "tryCatchThe", "tryCatchThe", false),
+                vec![ty, term, f],
+            )
+        };
+        term = tcb_annotate(m, &do_try, t);
+    }
+    if let Some(finally_code) = finally_q {
+        let (dt, term0) = (do_try.clone(), term.clone());
+        term = tcb_with_ref(m, &opt_finally, move |m| -> R<Syntax> {
+            if var_set_to_array(finally_code.uvars().clone()).len() != 0 {
+                return tcb_throw_error(
+                    m,
+                    text("`finally` currently does not support reassignments"),
+                );
+            }
+            if has_break_continue_return(finally_code.code().clone()) {
+                return tcb_throw_error(
+                    m,
+                    text("`finally` currently does `return`, `break`, nor `continue`"),
+                );
+            }
+            let (code, cm, crt) = (
+                finally_code.code().clone(),
+                ctx.m().clone(),
+                ctx.return_type().clone(),
+            );
+            let finally_term = tcb_macro(m, move |c, st| {
+                to_term_run(
+                    code.clone(),
+                    cm.clone(),
+                    crt.clone(),
+                    LArray::new(),
+                    TKind::Regular,
+                    c,
+                    st,
+                )
+            })?;
+            // ``(tryFinally $term $finallyTerm)``
+            let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
+            let t = q_app_n(
+                &q,
+                q_const(&q, "tryFinally", "tryFinally", false),
+                vec![term0, finally_term],
+            );
+            Ok(tcb_annotate(m, &dt, t))
+        })?;
+    }
+    let (t2, uv) = (term.clone(), uvars.clone());
+    let do_elems_new = tcb_macro(m, move |c, st| {
+        match_nested_term_result(t2.clone(), &uv, a, r, bc, c, st)
+    })?;
+    let mut all: Vec<Syntax> = do_elems_new.iter().cloned().collect();
+    all.extend(do_elems.iter().cloned());
+    do_seq_to_code(m, List::from_vec(all))
+}
+
+// ---- `expandNestedAction` (`StateT (List Syntax) M`). ----
+
+lkinds! {
+    QK_CHOICE = ["choice"];
+    QK_NESTED_ACTION = ["Lean", "Parser", "Term", "nestedAction"];
+    QK_DO_ELEM_CAT = ["doElem"];
+}
+
+/// `expandNestedActionAux baseId inQuot inBinder stx` (private), its `List Syntax` state in `st`.
+fn expand_nested_action_aux(
+    m: &mut ToCodeBlockM<'_>,
+    base_id: &Name,
+    in_quot: bool,
+    in_binder: bool,
+    stx: Syntax,
+    st: &mut Vec<Syntax>,
+) -> R<Syntax> {
+    use lean_types::init::prelude::{SyntaxApi, SyntaxView};
+    let (info, k, args) = match stx.view() {
+        SyntaxView::Node { info, kind, args } => (info.clone(), kind.clone(), args.clone()),
+        _ => return Ok(stx),
+    };
+    if dm::name_eq(&k, QK_CHOICE.get()) {
+        // choice node: check that lifts are consistent
+        let mut alts = Vec::with_capacity(args.len());
+        for a in args.iter() {
+            let mut s2 = Vec::new();
+            let r = expand_nested_action_aux(m, base_id, in_quot, in_binder, a.clone(), &mut s2)?;
+            alts.push((r, s2));
+        }
+        let lifts = alts.first().map(|a| a.1.clone()).unwrap_or_default();
+        let same = |a: &Vec<Syntax>| {
+            a.len() == lifts.len()
+                && a.iter()
+                    .zip(lifts.iter())
+                    .all(|(x, y)| lean_calls::init::meta::defs::struct_eq(x, y))
+        };
+        if !alts.iter().all(|a| same(&a.1)) {
+            return term_throw_error_at(
+                m.inner_mut(),
+                &stx,
+                text(
+                    "cannot lift `(<- ...)` over inconsistent syntax variants, consider lifting out the binding manually",
+                ),
+            );
+        }
+        st.extend(lifts);
+        return Ok(Syntax::node(
+            info,
+            k,
+            LArray::from_vec(alts.into_iter().map(|a| a.0).collect()),
+        ));
+    }
+    if nested_action_delimiter(&k) {
+        return Ok(stx);
+    }
+    let in_antiquot = lean_calls::lean::syntax::is_antiquot(&stx)
+        && !lean_calls::lean::syntax::is_escaped_antiquot(&stx);
+    let in_quot2 = in_quot && !in_antiquot || lean_calls::lean::syntax::is_quot(&stx);
+    // For `pure` if-then-else, we only lift `(<- ...)` occurring in the condition.
+    if args.len() >= 2 && (dm::name_eq(&k, QK_DITE.get()) || dm::name_eq(&k, QK_ITE.get())) {
+        let a1 = expand_nested_action_aux(
+            m,
+            base_id,
+            in_quot2,
+            in_binder,
+            args.iter().nth(1).cloned().unwrap_or_else(Syntax::missing),
+            st,
+        )?;
+        return Ok(Syntax::node(info, k, args.set(1, a1)));
+    }
+    if dm::name_eq(&k, QK_NESTED_ACTION.get()) && !in_quot {
+        return tcb_with_fresh_macro_scope(m, |m| {
+            if in_binder {
+                return term_throw_error_at(
+                    m.inner_mut(),
+                    &stx,
+                    text(
+                        "cannot lift `(<- ...)` over a binder, this error usually happens when you are trying to lift a method nested in a `fun`, `let`, or `match`-alternative, and it can often be fixed by adding a missing `do`",
+                    ),
+                );
+            }
+            let a = args.iter().nth(1).cloned().unwrap_or_else(Syntax::missing);
+            // The parser has been extended to accept arbitrary `doElem`s, but the legacy `do` elaborator
+            // only supports a term after `←`.
+            let is_do_elem = {
+                use lean_types::lean::parser::basic::ParserCategoryApi;
+                let env = {
+                    use lean_types::lean::core_m::StateApi as _;
+                    m.inner().inner().inner().with_state(|s| s.env().clone())
+                };
+                let ak = lean_calls::init::prelude::get_kind(a.clone());
+                lean_calls::lean::parser::extension::get_parser_category_q(
+                    env,
+                    QK_DO_ELEM_CAT.get(),
+                )
+                .get()
+                .map(|c| {
+                    lean_calls::lean::elab::r#do::basic::kinds_contains_do(c.kinds().as_obj(), &ak)
+                })
+                .unwrap_or(false)
+            };
+            let term_arg = if crate::dm::name_eq(&kind(&a), QK_DO_EXPR.get()) {
+                arg(&a, 0)
+            } else if is_do_elem {
+                return term_throw_error_at(
+                    m.inner_mut(),
+                    &a,
+                    text(
+                        "the legacy `do` elaborator only supports a term after `←`; use `set_option backward.do.legacy false` to enable the new elaborator with full `doElem` support",
+                    ),
+                );
+            } else {
+                a
+            };
+            let term = expand_nested_action_aux(m, base_id, in_quot, in_binder, term_arg, st)?;
+            // keep name deterministic across choice branches
+            let core = m.inner().inner().inner().ctx();
+            use lean_types::lean::core_m::ContextApi as _;
+            let n = <Name as lean_types::init::prelude::NameApi>::num(
+                base_id.clone(),
+                lean_obj::Nat::small(st.len()),
+            );
+            let id = Syntax::from_obj(
+                lean_calls::init::meta::defs::mk_ident_from(core.r#ref(), n, false).into_obj(),
+            );
+            // `(doElem| let $id:ident ← $term:term)`
+            let q = crate::quote::Q::of_core(core);
+            let aux = q.node(
+                QK_DO_LET_ARROW.get(),
+                vec![
+                    q.atom("let"),
+                    q.null(vec![]),
+                    q.node(QK_LET_CONFIG.get(), vec![q.null(vec![])]),
+                    q.node(
+                        QK_DO_ID_DECL.get(),
+                        vec![
+                            id.clone(),
+                            q.null(vec![]),
+                            q.atom("←"),
+                            q.node(QK_DO_EXPR.get(), vec![term]),
+                        ],
+                    ),
+                ],
+            );
+            st.push(aux);
+            Ok(id)
+        });
+    }
+    let in_binder = in_binder || (!in_quot && nested_action_forbidden_binder(stx.clone()));
+    let mut new_args = Vec::with_capacity(args.len());
+    for a in args.iter() {
+        new_args.push(expand_nested_action_aux(
+            m,
+            base_id,
+            in_quot2,
+            in_binder,
+            a.clone(),
+            st,
+        )?);
+    }
+    Ok(Syntax::node(info, k, LArray::from_vec(new_args)))
+}
+
+/// `ToCodeBlock.expandNestedAction doElem`: the `(← …)` actions of `doElem` lifted to
+/// `let` elements before it.
+pub fn expand_nested_action(
+    m: &mut ToCodeBlockM<'_>,
+    do_elem: Syntax,
+) -> R<lean_types::Prod<List<Syntax>, Syntax>> {
+    use lean_types::ProdApi;
+    if !has_nested_action(&do_elem) {
+        return Ok(lean_types::Prod::new(List::from_vec(vec![]), do_elem));
+    }
+    // `withFreshMacroScope (MonadQuotation.addMacroScope `__do_lift)`
+    let base_id = tcb_with_fresh_macro_scope(m, |m| {
+        let cold = m.inner().inner().inner().ctx().to_cold().clone();
+        lean_calls::init::prelude::lean_add_macro_scope(
+            cold.quot_context().clone(),
+            name_of(&["__do_lift"]),
+            cold.curr_macro_scope().clone(),
+        )
+    });
+    let mut st = Vec::new();
+    let do_elem = expand_nested_action_aux(m, &base_id, false, false, do_elem, &mut st)?;
+    Ok(lean_types::Prod::new(List::from_vec(st), do_elem))
+}
+
+// ---- `expandDoIf?` and `expandDoLetExpr?` (`MacroM (Option Syntax)`). ----
+
+lkinds! {
+    QK_DO_IF = ["Lean", "Parser", "Term", "doIf"];
+    QK_DO_IF_PROP = ["Lean", "Parser", "Term", "doIfProp"];
+    QK_DO_IF_LET = ["Lean", "Parser", "Term", "doIfLet"];
+    QK_DO_IF_LET_PURE = ["Lean", "Parser", "Term", "doIfLetPure"];
+    QK_DO_IF_LET_BIND = ["Lean", "Parser", "Term", "doIfLetBind"];
+    QK_GROUP = ["group"];
+    QK_DO_LET_EXPR = ["Lean", "Parser", "Term", "doLetExpr"];
+    QK_DO_LET_META_EXPR = ["Lean", "Parser", "Term", "doLetMetaExpr"];
+}
+
+fn lmatches_null(s: &Syntax, n: usize) -> bool {
+    lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n))
+}
+
+/// `expandDoIf? stx` (private): an `if` with `else if`s or `if let`s as nested `if`s and
+/// `match`es.
+pub fn expand_do_if_q(stx: Syntax, ctx: &MCtx, st: MSt) -> MRes<LOption<Syntax>> {
+    let stx = &stx;
+    use crate::builtin_do::r#if::{match_else, seq_of_elem};
+    let none = |st| mres_ok(LOption::none(), st);
+    if !is_kind(stx, &QK_DO_IF) {
+        return none(st);
+    }
+    let cond = arg(stx, 1);
+    // `(doElem|if $_:doIfProp then $_ else $_)`
+    if is_kind(&cond, &QK_DO_IF_PROP)
+        && lmatches_null(&arg(stx, 4), 0)
+        && lmatches_null(&arg(stx, 5), 2)
+    {
+        return none(st);
+    }
+    // `(doElem|if $cond:doIfCond then $t $[else if $conds:doIfCond then $ts]* $[else $e?]?)`
+    let mut conds = Vec::new();
+    let mut ts = Vec::new();
+    for v in lean_calls::init::prelude::get_args(&arg(stx, 4)).iter() {
+        if !(is_kind(v, &QK_GROUP) && is_kind(&arg(v, 0), &QK_GROUP)) {
+            return none(st);
+        }
+        conds.push(arg(v, 1));
+        ts.push(arg(v, 3));
+    }
+    let opt = arg(stx, 5);
+    let e_q = if lean_calls::init::meta::defs::is_none(&opt) {
+        None
+    } else if lmatches_null(&opt, 2) {
+        Some(arg(&opt, 1))
+    } else {
+        return none(st);
+    };
+    let t = arg(stx, 3);
+    macro_with_ref(stx, ctx, move |ctx| {
+        let q = crate::quote::Q::of_macro(ctx);
+        // `(doSeq|pure PUnit.unit)`
+        let mut e = e_q.unwrap_or_else(|| {
+            let pure = q.ident(
+                "pure",
+                name_of(&["pure"]),
+                vec![crate::quote::pre_decl("Pure.pure")],
+            );
+            let a = q_app_n(
+                &q,
+                pure,
+                vec![q_const(&q, "PUnit.unit", "PUnit.unit", true)],
+            );
+            seq_of_elem(&q, q.node(QK_DO_EXPR.get(), vec![a]))
+        });
+        let mut e_is_seq = true;
+        conds.reverse();
+        conds.push(cond);
+        ts.reverse();
+        ts.push(t);
+        for (cond, t) in conds.into_iter().zip(ts) {
+            if !e_is_seq {
+                e = seq_of_elem(&q, e);
+            }
+            e = if is_kind(&cond, &QK_DO_IF_LET) && is_kind(&arg(&cond, 2), &QK_DO_IF_LET_PURE) {
+                // `(doIfCond|let $pat := $d)`
+                let (pat, d) = (arg(&cond, 1), arg(&arg(&cond, 2), 1));
+                match_else(&q, d, pat, t, e)
+            } else if is_kind(&cond, &QK_DO_IF_LET) && is_kind(&arg(&cond, 2), &QK_DO_IF_LET_BIND) {
+                // `(doIfCond|let $pat ← $d)`: `match ← $d:term with …`
+                let (pat, d) = (arg(&cond, 1), arg(&arg(&cond, 2), 1));
+                let discr = q.node(
+                    QK_NESTED_ACTION.get(),
+                    vec![q.atom("←"), q.node(QK_DO_EXPR.get(), vec![d])],
+                );
+                match_else(&q, discr, pat, t, e)
+            } else {
+                // `(doElem| if $cond:doIfProp then $t else $e)`, and `$(Syntax.missing)` for any other
+                // condition
+                let cond = if is_kind(&cond, &QK_DO_IF_PROP) {
+                    cond
+                } else {
+                    q.node(QK_DO_IF_PROP.get(), vec![q.null(vec![]), Syntax::missing()])
+                };
+                q.node(
+                    QK_DO_IF.get(),
+                    vec![
+                        q.atom("if"),
+                        cond,
+                        q.atom("then"),
+                        t,
+                        q.null(vec![]),
+                        q.null(vec![q.atom("else"), e]),
+                    ],
+                )
+            };
+            e_is_seq = false;
+        }
+        mres_ok(LOption::some(e), st)
+    })
+}
+
+/// `expandDoLetExpr? stx doElems` (private): a `let_expr` element as a `match_expr` whose
+/// alternative continues with `doElems`.
+pub fn expand_do_let_expr_q(
+    stx: Syntax,
+    do_elems: List<Syntax>,
+    ctx: &MCtx,
+    st: MSt,
+) -> MRes<LOption<Syntax>> {
+    let stx = &stx;
+    let meta_false = if is_kind(stx, &QK_DO_LET_EXPR) {
+        true
+    } else if is_kind(stx, &QK_DO_LET_META_EXPR) {
+        false
+    } else {
+        return mres_ok(LOption::none(), st);
+    };
+    // `(doElem| let_expr $pat:matchExprPat := $discr:term | $elseBranch $thenBranch)`
+    if !(is_kind(&arg(stx, 1), &QK_MATCH_EXPR_PAT) && lmatches_null(&arg(stx, 6), 1)) {
+        return mres_ok(LOption::none(), st);
+    }
+    let (pat, discr, else_branch, then_branch) =
+        (arg(stx, 1), arg(stx, 3), arg(stx, 5), arg(&arg(stx, 6), 0));
+    let mut elems: Vec<Syntax> = get_do_seq_elems(then_branch).iter().cloned().collect();
+    elems.extend(do_elems.iter().cloned());
+    let then_seq = mk_do_seq(LArray::from_vec(elems));
+    let q = crate::quote::Q::of_macro(ctx);
+    mres_ok(
+        LOption::some(crate::builtin_do::match_expr::q_match_expr(
+            &q,
+            meta_false,
+            discr,
+            pat,
+            then_seq,
+            else_branch,
+        )),
+        st,
+    )
+}
+
+// ---- The `assert!`-guarded let-declaration getters. ----
+
+lkinds! {
+    QK_HYGIENE_INFO = ["hygieneInfo"];
+    QK_LET_EQNS_DECL = ["Lean", "Parser", "Term", "letEqnsDecl"];
+}
+
+/// The `panic!` an `assert!` in `Lean/Elab/Do/Legacy.lean` raises: Lean's message, then `#[]`.
+fn legacy_assert_panic(decl: &str, line: u64, msg: &str) -> LArray<Syntax> {
+    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        &lean_obj::LString::new("Lean.Elab.Do.Legacy"),
+        &lean_obj::LString::new(decl),
+        lean_obj::Nat::small(line as usize),
+        lean_obj::Nat::small(2),
+        &lean_obj::LString::new(msg),
+    );
+    lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(LArray::<Syntax>::new()),
+        msg,
+    )
+}
+
+/// `getLetIdVars letId`.
+pub fn get_let_id_vars(let_id: Syntax) -> LArray<Syntax> {
+    if !is_kind(&let_id, &QK_LET_ID) {
+        return legacy_assert_panic(
+            "Lean.Elab.Term.Do.getLetIdVars",
+            657,
+            "assertion violation: letId.isOfKind ``Parser.Term.letId\n  -- def letId := leading_parser binderIdent <|> hygieneInfo\n  ",
+        );
+    }
+    // def letId := leading_parser binderIdent <|> hygieneInfo
+    let a = arg(&let_id, 0);
+    if lean_calls::init::prelude::is_ident(&a) {
+        LArray::from_vec(vec![a])
+    } else if is_kind(&a, &QK_HYGIENE_INFO) {
+        let t = lean_types::init::prelude::TSyntax::from_obj(a.into_obj());
+        let id = lean_calls::init::meta::defs::hygiene_info_mk_ident(&t, name_of(&["this"]), true);
+        LArray::from_vec(vec![Syntax::from_obj(id.into_obj())])
+    } else {
+        LArray::new()
+    }
+}
+
+/// `getLetIdDeclVars letIdDecl`.
+pub fn get_let_id_decl_vars(let_id_decl: Syntax) -> LArray<Syntax> {
+    if !(is_kind(&let_id_decl, &QK_LET_ID_DECL)
+        || is_kind(&let_id_decl, &QK_LET_ID_DECL_NO_BINDERS))
+    {
+        return legacy_assert_panic(
+            "Lean.Elab.Term.Do.getLetIdDeclVars",
+            667,
+            "assertion violation: letIdDecl.isOfKind ``Parser.Term.letIdDecl || letIdDecl.isOfKind ``Parser.Term.letIdDeclNoBinders\n  -- def letIdLhs : Parser := letId >> many (ppSpace >> letIdBinder) >> optType\n  -- def letIdDecl := leading_parser letIdLhs >> \" := \" >> termParser\n  ",
+        );
+    }
+    get_let_id_vars(arg(&let_id_decl, 0))
+}
+
+/// `getLetEqnsDeclVars letEqnsDecl`.
+pub fn get_let_eqns_decl_vars(let_eqns_decl: Syntax) -> LArray<Syntax> {
+    if !is_kind(&let_eqns_decl, &QK_LET_EQNS_DECL) {
+        return legacy_assert_panic(
+            "Lean.Elab.Term.Do.getLetEqnsDeclVars",
+            687,
+            "assertion violation: letEqnsDecl.isOfKind ``Parser.Term.letEqnsDecl\n  -- def letIdLhs : Parser := letId >> many (ppSpace >> letIdBinder) >> optType\n  -- def letEqnsDecl := leading_parser letIdLhs >> matchAlts\n  ",
+        );
+    }
+    get_let_id_vars(arg(&let_eqns_decl, 0))
+}
+
+// ---- `CodeBlock.toMessageData`. ----
+
+/// `CodeBlock.toMessageData codeBlock`: the code block for traces.
+pub fn code_block_to_message_data(code_block: CodeBlock) -> MessageData {
+    let us_list: Vec<MessageData> = var_set_to_array(code_block.uvars().clone())
+        .iter()
+        .map(dm::of_syntax)
+        .collect();
+    let us = lean_calls::lean::message::of_list(List::from_vec(us_list));
+    code_block_to_message_data_loop(&us, code_block.code().clone())
+}
+
+/// `CodeBlock.toMessageData.loop`.
+fn code_block_to_message_data_loop(us: &MessageData, c: Code) -> MessageData {
+    use lean_types::lean::elab::r#do::legacy::{AltApi, AltExprApi};
+    let lp = |c: &Code| code_block_to_message_data_loop(us, c.clone());
+    let simp = |n: &Name| {
+        lean_calls::lean::message::of_name(lean_calls::init::prelude::simp_macro_scopes(n.clone()))
+    };
+    match c.view() {
+        CodeView::Decl { xs, k, .. } => dm::msg(vec![
+            text("let "),
+            vars_to_message_data(xs.clone()),
+            text(" := ...\n"),
+            lp(k),
+        ]),
+        CodeView::Reassign { xs, k, .. } => dm::msg(vec![
+            vars_to_message_data(xs.clone()),
+            text(" := ...\n"),
+            lp(k),
+        ]),
+        CodeView::Joinpoint {
+            name,
+            params,
+            body,
+            k,
+        } => {
+            let ps = LArray::from_vec(params.iter().map(|p| p.view().0.clone()).collect());
+            dm::msg(vec![
+                text("let "),
+                simp(name),
+                text(" "),
+                vars_to_message_data(ps),
+                text(" := "),
+                lean_calls::lean::message::indent_d(lp(body)),
+                text("\n"),
+                lp(k),
+            ])
+        }
+        CodeView::Seq { action, k } => dm::msg(vec![dm::of_syntax(action), text("\n"), lp(k)]),
+        CodeView::Action { action } => dm::of_syntax(action),
+        CodeView::Ite {
+            cond,
+            then_branch,
+            else_branch,
+            ..
+        } => dm::msg(vec![
+            text("if "),
+            dm::of_syntax(cond),
+            text(" then "),
+            lean_calls::lean::message::indent_d(lp(then_branch)),
+            text("\nelse"),
+            lp(else_branch),
+        ]),
+        CodeView::Jmp { jp_name, args, .. } => {
+            let xs = lean_calls::lean::message::of_list(List::from_vec(
+                args.iter().map(dm::of_syntax).collect(),
+            ));
+            dm::msg(vec![text("jmp "), simp(jp_name), text(" "), xs])
+        }
+        CodeView::Break { .. } => dm::msg(vec![text("break "), us.clone()]),
+        CodeView::Continue { .. } => dm::msg(vec![text("continue "), us.clone()]),
+        CodeView::Return { val, .. } => dm::msg(vec![
+            text("return "),
+            dm::of_syntax(val),
+            text(" "),
+            us.clone(),
+        ]),
+        CodeView::Match { discrs, alts, .. } => {
+            let mut acc = text("");
+            for alt in alts.iter() {
+                let m = dm::msg(vec![
+                    text("\n| "),
+                    dm::of_syntax(alt.patterns()),
+                    text(" => "),
+                    lp(alt.rhs()),
+                ]);
+                acc = dm::compose(acc, m);
+            }
+            dm::compose(
+                dm::msg(vec![text("match "), dm::of_syntax(discrs), text(" with")]),
+                acc,
+            )
+        }
+        CodeView::MatchExpr {
+            meta,
+            discr,
+            alts,
+            else_branch,
+            ..
+        } => {
+            let r = dm::msg(vec![
+                text("match_expr "),
+                text(if meta { "" } else { "(meta := false)" }),
+                text(" "),
+                dm::of_syntax(discr),
+                text(" with"),
+            ]);
+            let mut acc = text("");
+            for alt in alts.iter() {
+                let var = match alt.var_q().get() {
+                    Some(var) => dm::msg(vec![dm::of_syntax(var), text("@")]),
+                    None => text(""),
+                };
+                acc = dm::compose(acc, dm::msg(vec![text("\n| "), var]));
+                acc = dm::compose(acc, dm::msg(vec![dm::of_syntax(alt.fun_name())]));
+                let mut pv = text("");
+                for pvar in alt.pvars().iter() {
+                    pv = dm::compose(pv, dm::msg(vec![text(" "), dm::of_syntax(pvar)]));
+                }
+                acc = dm::compose(acc, pv);
+                acc = dm::compose(acc, dm::msg(vec![text(" => "), lp(alt.rhs())]));
+            }
+            let r = dm::compose(r, acc);
+            dm::compose(r, dm::msg(vec![text("| _ => "), lp(else_branch)]))
+        }
+        _ => text(""),
     }
 }

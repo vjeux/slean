@@ -16,6 +16,7 @@ pub mod builtin_command;
 pub mod builtin_notation;
 pub mod builtin_term;
 pub mod calc;
+pub mod check_tactic;
 pub mod command;
 pub mod config;
 pub mod config_eval;
@@ -30,6 +31,7 @@ pub mod exception;
 pub mod extra;
 pub mod guard_msgs;
 pub mod import;
+pub mod info_trees;
 pub mod info_tree {
     pub mod basic;
     pub mod inlay_hints;
@@ -69,6 +71,7 @@ pub mod macro_m;
 pub mod quot;
 pub mod rec_app_syntax;
 pub mod struct_inst;
+pub mod time;
 pub mod util;
 pub mod term {
     pub mod term_elab_m;

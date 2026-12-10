@@ -30,6 +30,7 @@ pub mod builtin_do {
     pub mod r#let;
     #[path = "match_.rs"]
     pub mod r#match;
+    pub mod match_expr;
     pub mod misc;
     pub mod repeat;
     pub mod try_catch;

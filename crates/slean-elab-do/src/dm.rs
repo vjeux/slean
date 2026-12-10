@@ -555,3 +555,20 @@ pub fn add_macro_scope(m: &DoElabM<'_>, n: Name) -> Name {
 pub fn fresh_macro_scoped_name(m: &mut DoElabM<'_>, n: Name) -> Name {
     with_fresh_macro_scope(m, |m| add_macro_scope(m, n))
 }
+
+/// `withFreshMacroScope k` in `TermElabM`.
+pub fn term_with_fresh_macro_scope<T>(m: &mut TermM<'_>, k: impl FnOnce(&mut TermM<'_>) -> T) -> T {
+    let fresh = {
+        let c = m.inner_mut().inner_mut();
+        let mut st = c.state();
+        let fresh = st.next_macro_scope().clone();
+        let next = Nat::add(&fresh, &Nat::small(1));
+        st.update(|s| s.with_next_macro_scope(next));
+        fresh
+    };
+    let c = m.inner().inner().ctx();
+    let cold = c.to_cold().clone().with_curr_macro_scope(fresh);
+    let ctx = slean_core::rt::core_m::copy_of(c).with_to_cold(cold);
+    let mut t = m.map_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)));
+    k(&mut t)
+}

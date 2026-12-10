@@ -243,7 +243,7 @@ type MacroResult = lean_types::init::prelude::Result<
 >;
 
 /// `(doSeq|$e:doElem)`.
-fn seq_of_elem(q: &Q, e: Syntax) -> Syntax {
+pub(crate) fn seq_of_elem(q: &Q, e: Syntax) -> Syntax {
     q.node(
         K_DO_SEQ_INDENT.get(),
         vec![q.null(vec![q.node(K_DO_SEQ_ITEM.get(), vec![e, q.null(vec![])])])],
@@ -251,7 +251,7 @@ fn seq_of_elem(q: &Q, e: Syntax) -> Syntax {
 }
 
 /// `(doElem| match $discr with | $pat:term => $t | _ => $e)`.
-fn match_else(q: &Q, discr: Syntax, pat: Syntax, t: Syntax, e: Syntax) -> Syntax {
+pub(crate) fn match_else(q: &Q, discr: Syntax, pat: Syntax, t: Syntax, e: Syntax) -> Syntax {
     let alt = |p: Syntax, rhs: Syntax| {
         q.node(
             K_MATCH_ALT.get(),
