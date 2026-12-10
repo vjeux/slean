@@ -278,8 +278,44 @@ pub fn insert_key_value(beq: Obj, d: DiscrTree<Obj>, keys: &LArray<Key>, v: Obj)
 }
 
 /// The ported declarations with the signatures of their compiled code (type parameters erased
+/// `Key.format k`: `*`, `◾`, the literal (a string quoted), the constant or free variable name,
+/// `S.i` for a projection, `∀` for an arrow.
+pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::meta::discr_tree::types::KeyView;
+    let text = |s: &str| Format::text(lean_obj::LString::new(s));
+    let name = |n: &Name| {
+        Format::text(lean_calls::init::data::to_string::name::to_string(
+            n.clone(),
+            true,
+        ))
+    };
+    match k.view() {
+        KeyView::Star => text("*"),
+        KeyView::Other => text("◾"),
+        KeyView::Lit { a0 } => match a0.view() {
+            lean_types::lean::expr::LiteralView::NatVal { val } => text(&val.to_string()),
+            lean_types::lean::expr::LiteralView::StrVal { val } => {
+                Format::text(lean_calls::init::data::repr::string_quote(val.clone()))
+            }
+        },
+        KeyView::Const { a0, .. } => name(a0),
+        KeyView::Proj { a0, a1, .. } => {
+            Format::append(Format::append(name(a0), text(".")), text(&a1.to_string()))
+        }
+        KeyView::Fvar { a0, .. } => name(a0.name()),
+        KeyView::Arrow => text("∀"),
+        _ => unreachable!("Key: not a key"),
+    }
+}
+
 /// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
+
+    /// `Key.format k`.
+    pub fn key_format(k: Key) -> lean_types::init::data::format::basic::Format {
+        super::key_format(&k)
+    }
 
     /// `mkNoindexAnnotation e`.
     pub fn mk_noindex_annotation(e: Expr) -> Expr {

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3e36249fb59772de
+//! ports.txt fingerprint: 7fd1308b915ff2aa
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6176,6 +6176,13 @@ lean_obj::export! {
     port "Lean.Meta.mkCongrSimp?" = crate::congr_theorems::exports::mk_congr_simp_q {
         fn l_Lean_Meta_mkCongrSimp_x3f(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_types::Option<lean_obj::Nat>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkCongrSimp_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_discrtree_basic_pending;
+    port "Lean.Meta.DiscrTree.Key.format" = crate::discr_tree::basic::exports::key_format {
+        fn l_Lean_Meta_DiscrTree_Key_format(x0: lean_types::lean::meta::discr_tree::types::Key) -> lean_types::init::data::format::basic::Format;
     }
 }
 
