@@ -53,6 +53,7 @@ pub mod lcnf {
     pub mod to_mono;
     pub mod toposort;
     pub mod types;
+    pub mod util;
     pub mod visibility;
 }
 
