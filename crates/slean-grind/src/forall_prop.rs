@@ -469,3 +469,20 @@ pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 pub fn entry_propagate_implies_up(g: &mut GoalM<'_>, e: Expr, a: Expr, b: Expr) -> Res<()> {
     propagate_implies_up(g, &e, a, b)
 }
+
+/// `addForallSimproc s`: `simpForall` and `simpExists` added as post simprocs.
+pub fn add_forall_simproc(
+    m: &mut lean_types::monad::CoreM<'_>,
+    s: lean_types::lean::meta::tactic::simp::types::Simprocs,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Simprocs> {
+    let g = |n: &str| {
+        ["Lean", "Meta", "Grind", n]
+            .iter()
+            .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+                lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+            })
+    };
+    let s =
+        lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, g("simpForall"), true)?;
+    lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, g("simpExists"), true)
+}

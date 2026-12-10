@@ -471,3 +471,46 @@ pub fn entry_is_norm_nat_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
 pub fn entry_is_norm_int_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
     is_norm_int_num(alpha, n, inst)
 }
+
+/// `addSimproc s`: grind's arithmetic simprocs added (`expandPow01` and `expandDiv` as post,
+/// the instance and numeral normalizers as pre), in `Simproc.lean`'s order.
+pub fn add_simproc(
+    m: &mut lean_types::monad::CoreM<'_>,
+    s: lean_types::lean::meta::tactic::simp::types::Simprocs,
+) -> crate::handles::Res<lean_types::lean::meta::tactic::simp::types::Simprocs> {
+    const SIMPROCS: [(&str, bool); 22] = [
+        ("expandPow01", true),
+        ("expandDiv", true),
+        ("normNatAddInst", false),
+        ("normNatMulInst", false),
+        ("normNatSubInst", false),
+        ("normNatDivInst", false),
+        ("normNatModInst", false),
+        ("normNatPowInst", false),
+        ("normNatOfNatInst", false),
+        ("normIntNegInst", false),
+        ("normIntAddInst", false),
+        ("normIntMulInst", false),
+        ("normIntSubInst", false),
+        ("normIntDivInst", false),
+        ("normIntModInst", false),
+        ("normIntPowInst", false),
+        ("normNatCastInst", false),
+        ("normIntOfNatInst", false),
+        ("normNatCastNum", false),
+        ("normIntCastNum", false),
+        ("normPowRatInt", false),
+        ("normFieldInv", false),
+    ];
+    let base = ["Lean", "Meta", "Grind", "Arith"]
+        .iter()
+        .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+            lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+        });
+    let mut s = s;
+    for (n, post) in SIMPROCS.iter() {
+        let name = lean_types::init::prelude::Name::str(base.clone(), lean_obj::LString::new(n));
+        s = lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, name, *post)?;
+    }
+    Ok(s)
+}

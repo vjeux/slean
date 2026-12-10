@@ -846,3 +846,33 @@ pub fn entry_action_result_to_message_data(
 ) -> lean_types::lean::message::MessageData {
     action_result_to_message_data(r)
 }
+
+/// `Action.loopRef n x goal kna kp`: `x` repeated up to `n` times while it applies (`loop`
+/// without its runtime-exception handler).
+pub fn action_loop_ref(
+    m: &mut GrindM<'_>,
+    n: Nat,
+    x: Obj,
+    goal: Goal,
+    kp: Obj,
+) -> Res<ActionResult> {
+    if n == Nat::small(0) {
+        return call_k(m, &kp, goal);
+    }
+    let n1 = n.sub(&Nat::small(1));
+    let (x2, kp2) = (x.clone(), kp.clone());
+    let k = cont(move |m, g| action_loop_ref(m, n1.clone(), x2.clone(), g, kp2.clone()));
+    run_action(m, &x, goal, kp, k)
+}
+
+/// `Action.loopRef`'s C entry signature (`kna` unused).
+pub fn entry_loop_ref(
+    m: &mut GrindM<'_>,
+    n: &Nat,
+    x: Obj,
+    goal: Goal,
+    _kna: &Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    action_loop_ref(m, n.clone(), x, goal, kp)
+}

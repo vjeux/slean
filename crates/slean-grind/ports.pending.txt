@@ -71,3 +71,8 @@ _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignm
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.withProtectedMCtx.finalize = main_hyps::with_protected_mctx_finalize
 Lean.Meta.Grind.EMatchTheorems.eraseDecl = emt_misc::ematch_theorems_erase_decl
 Lean.Meta.Grind.ActionResult.toMessageData = action::entry_action_result_to_message_data
+Lean.Meta.Grind.Arith.addSimproc = arith::simproc::add_simproc
+Lean.Meta.Grind.addForallSimproc = forall_prop::add_forall_simproc
+Lean.Meta.Grind.addSimpMatchDiscrsOnly = match_discr_only::add_simp_match_discrs_only
+Lean.Meta.Grind.addPreMatchCondSimproc = util::add_pre_match_cond_simproc
+Lean.Meta.Grind.Action.loopRef = action::entry_loop_ref

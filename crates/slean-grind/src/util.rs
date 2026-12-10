@@ -390,3 +390,16 @@ pub fn entry_replace_pre_match_cond(
 ) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
     replace_pre_match_cond(m, e)
 }
+
+/// `addPreMatchCondSimproc s`: `reducePreMatchCond` added as a pre simproc.
+pub fn add_pre_match_cond_simproc(
+    m: &mut lean_types::monad::CoreM<'_>,
+    s: lean_types::lean::meta::tactic::simp::types::Simprocs,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Simprocs> {
+    let n = ["Lean", "Meta", "Grind", "reducePreMatchCond"]
+        .iter()
+        .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+            lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+        });
+    lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, n, false)
+}

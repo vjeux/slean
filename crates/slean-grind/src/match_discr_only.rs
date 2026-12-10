@@ -117,3 +117,16 @@ pub fn entry_reduce_simp_match_discrs_only(m: &mut MetaSimpM<'_>, e: Expr) -> Re
 pub fn entry_erase_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<SResult> {
     erase_simp_match_discrs_only(m, e)
 }
+
+/// `addSimpMatchDiscrsOnly s`: `reduceSimpMatchDiscrsOnly` added as a pre simproc.
+pub fn add_simp_match_discrs_only(
+    m: &mut lean_types::monad::CoreM<'_>,
+    s: lean_types::lean::meta::tactic::simp::types::Simprocs,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Simprocs> {
+    let n = ["Lean", "Meta", "Grind", "reduceSimpMatchDiscrsOnly"]
+        .iter()
+        .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+            lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+        });
+    lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, n, false)
+}
