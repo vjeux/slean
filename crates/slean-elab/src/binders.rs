@@ -178,7 +178,7 @@ pub fn elab_arrow(
 
 /// The continuation `fun xs => do mkForallFVars xs (← elabType term)` for `elabBinders`.
 fn forall_over(term: Syntax) -> Closure {
-    Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
         (|| -> TermResult<Obj> {
             let e = elab_type(m, term.clone())?;
@@ -397,7 +397,7 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
             .map(|_| unreachable!("throwError returns no value"));
     }
     let b = body.clone();
-    let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let k = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let x = Expr::cast_ref(&args[0]);
         let t = lean_calls::lean::expr::instantiate1(&b, x);
         check_local_instance_parameters(m, t)
@@ -467,7 +467,7 @@ pub fn elab_binder_views_loop(
     let id = lean_calls::init::prelude::get_id(binder_view.id());
     let kind = lean_calls::lean::local_context::of_binder_name(&id);
     let (bv, views2, k2, i2, fvars2) = (binder_view.clone(), binder_views, k, i, fvars);
-    let cont = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let cont = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let fvar = Expr::cast_ref(&args[0]).clone();
         (|| -> TermResult<Obj> {
             add_local_var_info(m, bv.r#ref().clone(), fvar.clone())?;
@@ -519,7 +519,7 @@ pub fn elab_binders_aux_loop(
     };
     let binder_views = to_binder_views(m, b)?;
     let (binders2, k2, i2) = (binders, k, i.add(&Nat::from_u64(1)));
-    let rest = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let rest = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let fvars = LArray::<lean_types::Prod<Syntax, Expr>>::cast_ref(&args[0]).clone();
         elab_binders_aux_loop(m, binders2.clone(), k2.clone(), &i2, fvars).map_err(|e| e.into_obj())
     });
@@ -550,7 +550,7 @@ pub fn elab_binders_ex(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> Te
 
 /// `elabBinders binders k`: as `elabBindersEx`, `k` getting the free variables only.
 pub fn elab_binders(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> TermResult<Obj> {
-    let k2 = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let k2 = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         use lean_types::ProdApi;
         let fvars = LArray::<lean_types::Prod<Syntax, Expr>>::cast_ref(&args[0]);
         let xs: LArray<Expr> = LArray::from_vec(fvars.iter().map(|p| p.snd().clone()).collect());
@@ -561,7 +561,7 @@ pub fn elab_binders(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> TermR
 
 /// `elabBinder binder x`: `elabBinders #[binder]`, `x` getting the one free variable.
 pub fn elab_binder(m: &mut TermM<'_>, binder: Syntax, x: Obj) -> TermResult<Obj> {
-    let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let k = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let fvars = LArray::<Expr>::cast_ref(&args[0]);
         let fvar = fvars
             .get(0)
@@ -790,7 +790,7 @@ pub fn elab_let_decl_aux(
     }
     let (nondep, postpone_value) = (config.nondep(), config.postpone_value());
     let (type_stx2, val_stx2) = (type_stx.clone(), val_stx.clone());
-    let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let k = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let xs = LArray::<lean_types::Prod<Syntax, Expr>>::cast_ref(&args[0]).clone();
         let (type_stx, val_stx) = (type_stx2.clone(), val_stx2.clone());
         (|| -> TermResult<Obj> {
@@ -918,7 +918,7 @@ pub fn elab_let_decl_aux(
         body.clone(),
         expected_type_q.clone(),
     );
-    let cont = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let cont = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let x = Expr::cast_ref(&args[0]).clone();
         let_decl_body(m, &id2, &val2, &config2, &body2, &et2, x)
             .map(|e| e.into_obj())
@@ -937,7 +937,7 @@ pub fn elab_let_decl_aux(
     );
     if postpone_value {
         let (binders2, val_stx3, val3) = (binders.clone(), val_stx.clone(), val.clone());
-        let k = Closure::from_monadic_fn::<TermFamily>(2, move |m, args| {
+        let k = Closure::from_monadic_fn_local::<TermFamily>(2, move |m, args| {
             let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
             let ty = Expr::cast_ref(&args[1]).clone();
             (|| -> TermResult<Obj> {
@@ -1086,7 +1086,7 @@ fn let_decl_body(
         body.clone(),
         expected_type_q.clone(),
     );
-    let cont = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let cont = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let h_fvar = Expr::cast_ref(&args[0]).clone();
         (|| -> TermResult<Obj> {
             add_local_var_info(m, h.raw().clone(), h_fvar.clone())?;
@@ -1714,7 +1714,7 @@ pub fn expand_match_alts_where_decls_loop(
                 .collect(),
         );
         // `liftMacroM do let matchStx ← clearInMatch matchStx discrs; expandWhereDeclsOpt …`
-        let act = Closure::from_fn(2, move |a| {
+        let act = Closure::from_fn_local(2, move |a| {
             use lean_types::init::prelude::{Context, ResultApi as _, ResultView, State};
             let (ctx, st) = (
                 Context::from_obj(a[0].clone()),
@@ -2252,7 +2252,7 @@ pub fn elab_fun(
     let binders = LArray::from_vec(args(&arg(&f, 0)));
     let body = arg(&f, 3);
     // `liftMacroM <| expandFunBinders binders body`
-    let act = Closure::from_fn(2, move |a| {
+    let act = Closure::from_fn_local(2, move |a| {
         use lean_types::init::prelude::{Context, State};
         expand_fun_binders(
             &binders,
@@ -2269,7 +2269,7 @@ pub fn elab_fun(
     use lean_types::ProdApi as _;
     let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(r);
     let (binders, body) = (r.fst().clone(), r.snd().fst().clone());
-    let k = Closure::from_monadic_fn::<TermFamily>(2, move |m, a| {
+    let k = Closure::from_monadic_fn_local::<TermFamily>(2, move |m, a| {
         let xs = LArray::<Expr>::from_obj(a[0].clone());
         let expected_type_q = LOption::<Expr>::from_obj(a[1].clone());
         (|| -> TermResult<Expr> {
@@ -2338,7 +2338,7 @@ pub fn elab_let_decl_core(
     };
     let elab_new = |m: &mut TermM<'_>, stx_new: Syntax| -> TermResult<Expr> {
         let (s2, et) = (stx_new.clone(), expected_type_q.clone());
-        let x = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
+        let x = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
             crate::term::term_elab_m::elab_term(m, s2.clone(), et.clone(), true, true)
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
@@ -2448,7 +2448,7 @@ pub fn elab_let_decl_core(
     }
     if name_beq(&kind, &mt_term_kind("letEqnsDecl")) {
         let ld = let_decl.clone();
-        let act = Closure::from_fn(2, move |a| {
+        let act = Closure::from_fn_local(2, move |a| {
             use lean_types::init::prelude::{Context, State};
             expand_let_eqns_decl(
                 &ld,
@@ -2505,7 +2505,7 @@ pub fn precheck_fun(
     }
     let binders = LArray::from_vec(args(&arg(&f, 0)));
     let body = arg(&f, 3);
-    let act = Closure::from_fn(2, move |a| {
+    let act = Closure::from_fn_local(2, move |a| {
         use lean_types::init::prelude::{Context, State};
         expand_fun_binders(
             &binders,
@@ -2527,7 +2527,7 @@ pub fn precheck_fun(
         0,
         LArray::<Name>::new(),
     )?;
-    let k = Closure::from_monadic_fn::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
+    let k = Closure::from_monadic_fn_local::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
         qp::precheck(m, body.clone()).map_err(|e| e.into_obj())
     });
     qp::with_new_locals::<Obj>(m, &ids, k.into_obj())?;

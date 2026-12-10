@@ -206,7 +206,7 @@ pub fn find_named_arg_depends_on_q(
     if lean_calls::lean::expr::is_arrow(&f_type) {
         return Ok(LOption::none());
     }
-    let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+    let k = Closure::from_monadic_fn_local::<MetaFamily>(2, move |m, args| {
         let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
         let named_args = named_args.clone();
         (|| -> Result<Obj> {
@@ -1337,21 +1337,24 @@ pub fn add_eta_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
         m.inner_mut().inner_mut().inner_mut(),
         arg_name.clone(),
     )?;
-    let k = Closure::from_monadic_fn::<lean_types::monad::ElabAppArgsFamily>(1, move |m, args| {
-        let x = Expr::cast_ref(&args[0]).clone();
-        let arg_name = arg_name.clone();
-        (|| -> Result<Obj> {
-            use lean_types::ProdApi;
-            let (n, x2) = (arg_name.clone(), x.clone());
-            modify(m, move |s| {
-                let a = s.eta_args().clone().push(lean_types::Prod::new(n, x2));
-                s.with_eta_args(a)
-            });
-            add_new_arg(m, arg_name, x)?;
-            Ok(elab_app_args_main(m)?.into_obj())
-        })()
-        .map_err(|e| e.into_obj())
-    });
+    let k = Closure::from_monadic_fn_local::<lean_types::monad::ElabAppArgsFamily>(
+        1,
+        move |m, args| {
+            let x = Expr::cast_ref(&args[0]).clone();
+            let arg_name = arg_name.clone();
+            (|| -> Result<Obj> {
+                use lean_types::ProdApi;
+                let (n, x2) = (arg_name.clone(), x.clone());
+                modify(m, move |s| {
+                    let a = s.eta_args().clone().push(lean_types::Prod::new(n, x2));
+                    s.with_eta_args(a)
+                });
+                add_new_arg(m, arg_name, x)?;
+                Ok(elab_app_args_main(m)?.into_obj())
+            })()
+            .map_err(|e| e.into_obj())
+        },
+    );
     let r = lean_calls::lean::elab::app::with_local_decl_d_at_add_eta_arg(
         m,
         user_name,
@@ -1943,7 +1946,7 @@ fn elab_as_elim_q(
     let elim_info = get_elab_elim_info(m.inner_mut(), decl_name.clone())?;
     let f_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), f.clone())?;
     let (named0, args0, info0) = (named_args.clone(), args.clone(), elim_info.clone());
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
+    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(2, move |m, a| {
         let xs = LArray::<Expr>::cast_ref(&a[0]).clone();
         (|| -> Result<Obj> {
             let motive_pos = info0.motive_pos().to_u64().expect("motive position fits") as usize;
@@ -2955,45 +2958,46 @@ pub fn elab_app_fn_resolutions(
             lvals2.extend(lvals.iter().cloned());
             let all_lvals = List::from_vec(lvals2);
             let (na, aa, et) = (named_args.clone(), args.clone(), expected_type_q.clone());
-            let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                (|| -> Result<Obj> {
-                    crate::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
-                    let f = crate::term::term_elab_m::add_term_info(
-                        m,
-                        f_ident.clone(),
-                        f.clone(),
-                        et.clone(),
-                        LOption::none(),
-                        Name::anonymous(),
-                        false,
-                        force_term_info,
-                        false,
-                    )?;
-                    let e = elab_app_lvals(
-                        m,
-                        f,
-                        all_lvals.clone(),
-                        na.clone(),
-                        aa.clone(),
-                        et.clone(),
-                        explicit,
-                        ellipsis,
-                    )?;
-                    if overloaded {
-                        Ok(lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+            let x =
+                Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
+                    (|| -> Result<Obj> {
+                        crate::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
+                        let f = crate::term::term_elab_m::add_term_info(
                             m,
+                            f_ident.clone(),
+                            f.clone(),
                             et.clone(),
-                            e,
                             LOption::none(),
-                            LOption::none(),
-                        )?
-                        .into_obj())
-                    } else {
-                        Ok(e.into_obj())
-                    }
-                })()
-                .map_err(|e| e.into_obj())
-            });
+                            Name::anonymous(),
+                            false,
+                            force_term_info,
+                            false,
+                        )?;
+                        let e = elab_app_lvals(
+                            m,
+                            f,
+                            all_lvals.clone(),
+                            na.clone(),
+                            aa.clone(),
+                            et.clone(),
+                            explicit,
+                            ellipsis,
+                        )?;
+                        if overloaded {
+                            Ok(lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                                m,
+                                et.clone(),
+                                e,
+                                LOption::none(),
+                                LOption::none(),
+                            )?
+                            .into_obj())
+                        } else {
+                            Ok(e.into_obj())
+                        }
+                    })()
+                    .map_err(|e| e.into_obj())
+                });
             let s = crate::term::term_elab_m::observing(m, x.into_obj())?;
             acc = acc.push(s);
         }
@@ -3336,7 +3340,7 @@ pub fn get_elab_elim_expr_info(
         .expect("nonempty")
     })?;
     let (e2, t2) = (elim_expr, elim_type.clone());
-    let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+    let k = Closure::from_monadic_fn_local::<MetaFamily>(2, move |m, args| {
         let xs = LArray::<Expr>::from_obj(args[0].clone());
         let ty = Expr::from_obj(args[1].clone());
         elab_elim_expr_info_body(m, &e2, &t2, xs, ty)
@@ -3378,7 +3382,7 @@ fn elab_elim_expr_info_body(
     }
     let motive_type = lean_calls::lean::meta::basic::infer_type(m, motive.clone())?;
     let (n_args, mt) = (motive_args.len(), motive_type.clone());
-    let check = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+    let check = Closure::from_monadic_fn_local::<MetaFamily>(2, move |m, args| {
         let params = LArray::<Expr>::from_obj(args[0].clone());
         let result = Expr::from_obj(args[1].clone());
         let fail = |m: &mut MetaM<'_>, s: &str| -> core::result::Result<Obj, Obj> {
@@ -3443,7 +3447,7 @@ fn elab_elim_expr_info_body(
             Obj::boxed(r as usize)
         });
         let fs = fvar_set.clone();
-        let mentions_motive_fvar = Closure::from_fn(1, move |args| {
+        let mentions_motive_fvar = Closure::from_fn_local(1, move |args| {
             let e = Expr::cast_ref(&args[0]);
             let r = lean_calls::lean::expr::is_f_var(e)
                 && fs.contains(fvar_cmp, &lean_calls::lean::expr::fvar_id_bang(e));
@@ -3915,7 +3919,7 @@ pub fn elab_app_args_elab_as_elim_q(
     }
     let elim_info = get_elab_elim_info(m.inner_mut(), decl_name)?;
     let fty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), f)?;
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
+    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(2, move |m, a| {
         let xs = LArray::<Expr>::from_obj(a[0].clone());
         let r = (|| -> Result<LOption<ElabElimInfo>> {
             let motive_pos = elim_info.motive_pos().to_u64().unwrap_or(u64::MAX) as usize;
@@ -4255,7 +4259,7 @@ pub fn resolve_lval_aux(
                 let mut decl_hint = <Name as lean_types::init::prelude::NameApi>::anonymous();
                 if env.is_exporting() {
                     let (sn, sm) = (struct_name.clone(), simple.clone());
-                    let act = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                    let act = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
                         0,
                         move |m, _| {
                             find_method_q(m.inner_mut(), sn.clone(), sm.clone())
@@ -4532,7 +4536,7 @@ pub fn elab_pipe_proj(
         return Err(crate::exception::unsupported_syntax_exception());
     };
     let raw_args = LArray::from_vec(args(&arg(&stx, 4)));
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
         (|| -> Result<Expr> {
             use lean_types::{BoxedApi as _, ProdApi as _};
             let r = crate::arg::expand_args(m.inner_mut(), raw_args.clone())?;
@@ -4623,7 +4627,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
         MessageData::compose(text("motive: "), of_expr(motive.clone()))
     })?;
     let f_type0 = est(m, |s| s.f_type().clone());
-    let k = Closure::from_monadic_fn::<lean_types::monad::ElabElimFamily>(2, move |m, a| {
+    let k = Closure::from_monadic_fn_local::<lean_types::monad::ElabElimFamily>(2, move |m, a| {
         let xs = LArray::<Expr>::from_obj(a[0].clone());
         let f_type = Expr::from_obj(a[1].clone());
         (|| -> Result<Expr> {
@@ -4651,7 +4655,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     let (t, b) = (t.clone(), b.clone());
                     let x_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), x.clone())?;
                     // `fullApproxDefEq`
-                    let def_eq = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
+                    let def_eq = Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(0, move |mm, _| {
                         lean_calls::lean::meta::basic::is_expr_def_eq(mm, t.clone(), x_ty.clone())
                             .map(|b| Obj::boxed(b as usize))
                             .map_err(|e| e.into_obj())
@@ -4739,7 +4743,7 @@ pub fn resolve_dotted_ident_fn_with_forall_body(
             .call(m, vec![ty.into_obj()])
             .map_err(Exception::from_obj);
     }
-    let body_k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
+    let body_k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(2, move |m, a| {
         resolve_dotted_ident_fn_with_forall_body(m, Expr::from_obj(a[1].clone()), k.clone())
             .map_err(|e| e.into_obj())
     });
@@ -4901,14 +4905,15 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
         let env = m.inner().inner().with_state(|s| s.env().clone());
         if env.is_exporting() {
             let n2 = n.clone();
-            let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                lean_calls::lean::elab::app::resolve_global_name_at_throw_unknown_id(
-                    m,
-                    n2.clone(),
-                    false,
-                )
-                .map_err(|e| e.into_obj())
-            });
+            let x =
+                Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
+                    lean_calls::lean::elab::app::resolve_global_name_at_throw_unknown_id(
+                        m,
+                        n2.clone(),
+                        false,
+                    )
+                    .map_err(|e| e.into_obj())
+                });
             let r = lean_types::List::<lean_types::Prod<Name, lean_types::List<LString>>>::from_obj(
                 lean_calls::lean::elab::app::without_exporting_at_resolve_lval_aux(
                     m,
@@ -5264,7 +5269,7 @@ pub fn resolve_dotted_ident_fn(
     let ctx = m.ctx().clone().with_check_deprecated(false);
     m.with_ctx(&ctx, |m| {
         let et = expected_type.clone();
-        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, a| {
+        let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(1, move |m, a| {
             lean_calls::lean::elab::app::resolve_dotted_ident_fn_go(
                 m,
                 id.clone(),
@@ -5299,17 +5304,18 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
     ));
     let n = failures.len();
     let fs = failures.clone();
-    let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+    let x = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
         lean_calls::lean::elab::app::merge_failures_loop(m, &fs, n, 0, Obj::boxed(0))
             .map_err(|e| e.into_obj())
     });
-    let mk_tree = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |_, a| {
-        let children =
-            lean_types::lean::data::persistent_array::PersistentArray::<InfoTree>::from_obj(
-                a[0].clone(),
-            );
-        Ok(InfoTree::node(info.clone(), children).into_obj())
-    });
+    let mk_tree =
+        Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(1, move |_, a| {
+            let children =
+                lean_types::lean::data::persistent_array::PersistentArray::<InfoTree>::from_obj(
+                    a[0].clone(),
+                );
+            Ok(InfoTree::node(info.clone(), children).into_obj())
+        });
     lean_calls::lean::elab::app::with_info_tree_context_at_merge_failures(
         m,
         x.into_obj(),
