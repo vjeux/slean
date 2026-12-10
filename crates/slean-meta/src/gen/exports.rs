@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a17f632ce466f399
+//! ports.txt fingerprint: f41c8b434f82571b
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5694,6 +5694,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_coe_pending;
+    port "Lean.Meta.isCoeDecl" = crate::coe::exports::is_coe_decl {
+        fn l_Lean_Meta_isCoeDecl(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Meta_isCoeDecl___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_collectmvars_pending;
     port "Lean.Meta.getMVarsAtDecl" = crate::collect_mvars::exports::get_mvars_at_decl {
         fn l_Lean_Meta_getMVarsAtDecl(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
@@ -5991,6 +5999,13 @@ lean_obj::export! {
     port "Lean.Meta.SynthInstance.getMaxHeartbeats" = crate::synth_instance::exports::get_max_heartbeats_ported {
         fn l_Lean_Meta_SynthInstance_getMaxHeartbeats(x0: &lean_types::lean::data::options::Options) -> lean_obj::Nat;
         boxed l_Lean_Meta_SynthInstance_getMaxHeartbeats___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_unificationhint_pending;
+    port "Lean.Meta.UnificationHints.add" = crate::unification_hint::exports::unification_hints_add {
+        fn l_Lean_Meta_UnificationHints_add(x0: lean_types::lean::meta::unification_hint::UnificationHints, x1: lean_types::lean::meta::unification_hint::UnificationHintEntry) -> lean_types::lean::meta::unification_hint::UnificationHints;
     }
 }
 

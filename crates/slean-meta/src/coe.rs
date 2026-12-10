@@ -424,8 +424,20 @@ pub fn coerce_q(m: &mut MetaM<'_>, expr: &Expr, expected_type: &Expr) -> R<LOpti
     })
 }
 
+/// `isCoeDecl env declName`: tagged `@[coe_decl]`.
+pub fn is_coe_decl(env: lean_types::lean::environment::LeanEnvironment, decl_name: Name) -> bool {
+    lean_calls::lean::attributes::has_tag(lc::meta::coe::COE_DECL_ATTR.get(), env, decl_name)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn is_coe_decl(
+        env: lean_types::lean::environment::LeanEnvironment,
+        decl_name: Name,
+    ) -> bool {
+        super::is_coe_decl(env, decl_name)
+    }
     use super::*;
     use lean_types::Prod;
 

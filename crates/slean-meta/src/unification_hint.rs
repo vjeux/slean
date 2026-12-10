@@ -207,8 +207,34 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
     Ok(false)
 }
 
+/// `UnificationHints.add hints e`: `e.val` inserted under `e.keys`
+/// (`DiscrTree.insertKeyValue`, values compared with `Name`'s `BEq`).
+pub fn unification_hints_add(
+    hints: lean_types::lean::meta::unification_hint::UnificationHints,
+    e: &lean_types::lean::meta::unification_hint::UnificationHintEntry,
+) -> lean_types::lean::meta::unification_hint::UnificationHints {
+    use lean_types::lean::meta::unification_hint::{
+        UnificationHintEntryApi as _, UnificationHintsApi as _,
+    };
+    let tree = hints.discr_tree().clone();
+    let tree = lc::meta::discr_tree::basic::insert_key_value(
+        lean_calls::init::prelude::INST_B_EQ.get().clone(),
+        tree,
+        e.keys().clone(),
+        e.val().clone(),
+    );
+    lean_types::lean::meta::unification_hint::UnificationHints::mk(tree)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn unification_hints_add(
+        hints: lean_types::lean::meta::unification_hint::UnificationHints,
+        e: lean_types::lean::meta::unification_hint::UnificationHintEntry,
+    ) -> lean_types::lean::meta::unification_hint::UnificationHints {
+        super::unification_hints_add(hints, &e)
+    }
     use super::*;
 
     /// `Lean.Meta.tryUnificationHints`.

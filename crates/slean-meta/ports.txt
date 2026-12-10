@@ -823,3 +823,5 @@ Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_
 # pending (batch off until the landing gate): Lean.Meta.SorryLabelView.encode = sorry::exports::sorry_label_view_encode
 # pending (batch off until the landing gate): Lean.Meta.mkLabeledSorry = sorry::exports::mk_labeled_sorry
 # pending (batch off until the landing gate): Lean.Meta.getMVarsAtDecl = collect_mvars::exports::get_mvars_at_decl
+# pending (batch off until the landing gate): Lean.Meta.isCoeDecl = coe::exports::is_coe_decl
+# pending (batch off until the landing gate): Lean.Meta.UnificationHints.add = unification_hint::exports::unification_hints_add
