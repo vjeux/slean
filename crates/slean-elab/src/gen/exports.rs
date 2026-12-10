@@ -3891,6 +3891,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_throwStuckAtUniverseCnstr(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_throwStuckAtUniverseCnstr___boxed;
     }
+    port "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumePostponed" = crate::synthetic_m_vars::resume_postponed {
+        fn l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_resumePostponed(x0: lean_types::lean::elab::term::term_elab_m::SavedContext, x1: lean_types::init::prelude::Syntax, x2: lean_types::lean::expr::MVarId, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_resumePostponed___boxed;
+    }
 }
 
 lean_obj::export! {

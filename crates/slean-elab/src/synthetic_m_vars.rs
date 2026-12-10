@@ -1252,7 +1252,7 @@ pub fn resume_postponed(
     mvar_id: MVarId,
     postpone_on_error: bool,
 ) -> TermResult<bool> {
-    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
+    use lean_types::lean::exception::ExceptionView;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
     let stx2 = stx.clone();
     crate::term::term_elab_m::with_ref(m, &stx2, move |m| {
@@ -1319,7 +1319,12 @@ pub fn resume_postponed(
                 }
                 Err(ex) => match ex.view() {
                     ExceptionView::Internal { id, .. } => {
-                        if id == lean_calls::lean::elab::exception::POSTPONE_EXCEPTION_ID.get() {
+                        if id.as_obj().unbox()
+                            == lean_calls::lean::elab::exception::POSTPONE_EXCEPTION_ID
+                                .get()
+                                .as_obj()
+                                .unbox()
+                        {
                             crate::term::term_elab_m::saved_state_restore(m, s, true)?;
                             Ok(false)
                         } else {
