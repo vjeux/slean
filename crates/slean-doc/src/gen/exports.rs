@@ -189,8 +189,6 @@ lean_obj::export! {
         l_Lean_Doc_SuggestionMode_interactive_elim___redArg___boxed(O) -> O; // Lean.Doc.SuggestionMode.interactive.elim._redArg (boxed)
         l_Lean_Doc_instBEqSuggestionMode_beq(u8, u8) -> u8; // Lean.Doc.instBEqSuggestionMode.beq def (UInt8, UInt8) : UInt8
         l_Lean_Doc_instBEqSuggestionMode_beq___boxed(O, O) -> O; // Lean.Doc.instBEqSuggestionMode.beq (boxed)
-        l_Lean_Doc_instFromDocArgOption___redArg(O) -> O; // Lean.Doc.instFromDocArgOption._redArg def (Object) : Object
-        l_Lean_Doc_instFromDocArgWithSyntax___redArg(O) -> O; // Lean.Doc.instFromDocArgWithSyntax._redArg def (Object) : Object
         l_Lean_Doc_instReprSuggestionMode_repr(u8, O) -> O; // Lean.Doc.instReprSuggestionMode.repr def (UInt8, @& TObject) : TObject
         l_Lean_Doc_instReprSuggestionMode_repr___boxed(O, O) -> O; // Lean.Doc.instReprSuggestionMode.repr (boxed)
     ];
@@ -599,9 +597,11 @@ lean_obj::export! {
     global l_Lean_Doc_instMonadStateOfStateDocM = crate::elab::doc_string::constants::inst_monad_state_of_state_doc_m;
     port "Lean.Doc.instFromDocArgOption" = crate::elab::doc_string::constants::inst_from_doc_arg_option {
         fn l_Lean_Doc_instFromDocArgOption(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>) -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::Option<lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instFromDocArgOption___redArg(x1);
     }
     port "Lean.Doc.instFromDocArgWithSyntax" = crate::elab::doc_string::constants::inst_from_doc_arg_with_syntax {
         fn l_Lean_Doc_instFromDocArgWithSyntax(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>) -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::lean::elab::doc_string::WithSyntax<lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instFromDocArgWithSyntax___redArg(x1);
     }
 }
 
@@ -1242,7 +1242,6 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_imports "_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.imports"] meta [constant l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_importsM "_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.importsM"];
     global l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_imports = crate::elab::doc_string::builtin::scopes::imports;
     global l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_importsM = crate::elab::doc_string::builtin::scopes::imports_m;
     port "Lean.Doc.instFromDocArgDocScope._private_1" = crate::elab::doc_string::builtin::scopes::from_doc_arg_doc_scope {
