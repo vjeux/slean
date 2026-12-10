@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a51022e1664c6718
+//! ports.txt fingerprint: b77b1a577d9d0284
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -12123,6 +12123,20 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lake_config_facetconfig_pending;
+    port "Lake.FacetConfig.name" = crate::config::facet_config::facet_config_name {
+        fn l_Lake_FacetConfig_name(x0: &lean_types::init::prelude::Name, x1: &lean_obj::Obj) -> lean_types::init::prelude::Name;
+        boxed l_Lake_FacetConfig_name___boxed;
+        red_arg l_Lake_FacetConfig_name___redArg(x0 borrowed) boxed l_Lake_FacetConfig_name___redArg___boxed;
+    }
+    port "Lake.KFacetConfig.run" = crate::config::facet_config::k_facet_config_run {
+        fn l_Lake_KFacetConfig_run(x0: &lean_types::init::prelude::Name, x1: _ O, x2: &lean_types::init::prelude::Name, x3: _ O, x4: _ O, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: &lean_types::Option<lean_obj::Obj>, x10: &lean_obj::Obj, x11: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x12: &lean_obj::Obj, x13: lean_obj::Obj, x14: void) -> lean_obj::Obj;
+        boxed l_Lake_KFacetConfig_run___boxed;
+        red_arg l_Lake_KFacetConfig_run___redArg(x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13, void) boxed l_Lake_KFacetConfig_run___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lake_config_monad_pending;
     port "Lake.LakeEnvT.run" = crate::config::monad::lake_env_t_run {
         fn l_Lake_LakeEnvT_run(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -12605,6 +12619,25 @@ lean_obj::export! {
     pending lake_config_pattern_pending;
     port "Lake.PathPatDescr.eq" = crate::config::pattern::path_pat_descr_eq {
         fn l_Lake_PathPatDescr_eq(x0: lean_types::init::system::file_path::FilePath) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_config_targetconfig_pending;
+    port "Lake.mkTargetJobConfig" = crate::config::target_config::mk_target_job_config {
+        fn l_Lake_mkTargetJobConfig(x0: _ O, x1: &lean_types::init::prelude::Name, x2: &lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_mkTargetJobConfig___boxed;
+        red_arg l_Lake_mkTargetJobConfig___redArg(x3, x5);
+    }
+    port "Lake.NConfigDecl.targetConfig" = crate::config::target_config::n_config_decl_target_config {
+        fn l_Lake_NConfigDecl_targetConfig(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: &lean_obj::Obj, x3: _ O) -> lean_obj::Obj;
+        boxed l_Lake_NConfigDecl_targetConfig___boxed;
+        red_arg l_Lake_NConfigDecl_targetConfig___redArg(x2 borrowed) boxed l_Lake_NConfigDecl_targetConfig___redArg___boxed;
+    }
+    port "Lake.NConfigDecl.targetConfig?" = crate::config::target_config::n_config_decl_target_config_q {
+        fn l_Lake_NConfigDecl_targetConfig_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: &lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lake_NConfigDecl_targetConfig_x3f___boxed;
+        red_arg l_Lake_NConfigDecl_targetConfig_x3f___redArg(x2 borrowed) boxed l_Lake_NConfigDecl_targetConfig_x3f___redArg___boxed;
     }
 }
 

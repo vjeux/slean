@@ -62,3 +62,41 @@ pub fn inst_type_name_library_facet_decl() -> lean_obj::Obj {
 pub fn by_rfl_auto_param() -> lean_obj::Obj {
     crate::util::insts::by_rfl_syntax()
 }
+
+// ----- `FacetConfig.name` and `KFacetConfig.run`
+
+/// `Lake.FacetConfig.name self`: the facet's name (the type index).
+pub fn facet_config_name(
+    name: &lean_types::init::prelude::Name,
+    _cfg: &Obj,
+) -> lean_types::init::prelude::Name {
+    name.clone()
+}
+
+/// `Lake.KFacetConfig.run self info`: `self.fetchFn info` (in `FetchM`: its context arguments
+/// and the world follow).
+#[allow(clippy::too_many_arguments)]
+pub fn k_facet_config_run(
+    _kind: &lean_types::init::prelude::Name,
+    _facet: &lean_types::init::prelude::Name,
+    cfg: Obj,
+    info: Obj,
+    a1: Obj,
+    a2: &lean_types::Option<Obj>,
+    a3: &Obj,
+    a4: &crate::build::job_m::Store,
+    a5: &Obj,
+    a6: Obj,
+) -> Obj {
+    let fetch = cfg.ctor().expect("a KFacetConfig").field(1).clone();
+    lean_obj::closure::Closure::cast_ref(&fetch).apply(vec![
+        info,
+        a1,
+        a2.as_obj().clone(),
+        a3.clone(),
+        a4.as_obj().clone(),
+        a5.clone(),
+        a6,
+        Obj::boxed(0),
+    ])
+}

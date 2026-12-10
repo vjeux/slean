@@ -27,4 +27,5 @@ pub mod out_format;
 pub mod package;
 pub mod package_config;
 pub mod pattern;
+pub mod target_config;
 pub mod workspace;
