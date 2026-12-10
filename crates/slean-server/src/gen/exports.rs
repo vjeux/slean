@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bf39254cdbc85477
+//! ports.txt fingerprint: 52a9bc5b47c4ae00
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -97,7 +97,7 @@ lean_obj::export! {
         l_Lean_Server_instFromJsonCodeActionResolveData_fromJson(O) -> O; // Lean.Server.instFromJsonCodeActionResolveData.fromJson def (TObject) : Object
         l_Lean_Server_instToJsonCodeActionResolveData_toJson(O) -> O; // Lean.Server.instToJsonCodeActionResolveData.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Server_instFromJsonCodeActionResolveData, l_Lean_Server_instInhabitedCodeActionProvider, l_Lean_Server_instToJsonCodeActionResolveData];
+    aliases [l_Lean_Server_instCoeCodeActionLazyCodeAction, l_Lean_Server_instFileSourceCodeAction, l_Lean_Server_instFromJsonCodeActionResolveData, l_Lean_Server_instInhabitedCodeActionProvider, l_Lean_Server_instToJsonCodeActionResolveData];
     globals [l_Lean_Server_codeActionProviderExt, l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_builtinCodeActionProviders];
     scalar_globals [];
     port "Lean.Server.CodeAction.getFileSource!" = crate::server::code_actions::basic::code_action_get_file_source_bang {
@@ -107,8 +107,6 @@ lean_obj::export! {
         fn l_Lean_Server_addBuiltinCodeActionProvider(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: void) -> eio ();
         boxed l_Lean_Server_addBuiltinCodeActionProvider___boxed;
     }
-    global l_Lean_Server_instCoeCodeActionLazyCodeAction = crate::server::code_actions::basic::inst_coe_code_action_lazy_code_action;
-    global l_Lean_Server_instFileSourceCodeAction = crate::server::code_actions::basic::inst_file_source_code_action;
 }
 
 lean_obj::export! {
@@ -776,10 +774,9 @@ lean_obj::export! {
         l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash___boxed(O) -> O; // Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken.hash (boxed)
         l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken_toJson(O) -> O; // Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default, l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instTypeNameSemanticTokensState];
-    globals [l_Lean_Server_FileWorker_instInhabitedSemanticTokensState, l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default];
+    aliases [l_Lean_Server_FileWorker_docKinds, l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default, l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken, l_Lean_Server_FileWorker_instTypeNameSemanticTokensState, l_Lean_Server_FileWorker_noHighlightKinds];
+    globals [l_Lean_Server_FileWorker_instInhabitedSemanticTokensState, l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default, l_Lean_Server_FileWorker_keywordSemanticTokenMap];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Server_FileWorker_keywordSemanticTokenMap "Lean.Server.FileWorker.keywordSemanticTokenMap", constant l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default "Lean.Server.FileWorker.instInhabitedSemanticTokensState.default", constant l_Lean_Server_FileWorker_instInhabitedSemanticTokensState "Lean.Server.FileWorker.instInhabitedSemanticTokensState", init l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_SemanticHighlighting_3469202329____hygCtx___hyg_2_] meta [];
     port "Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens" = crate::server::file_worker::semantic_highlighting::compute_absolute_lsp_semantic_tokens {
         fn l_Lean_Server_FileWorker_computeAbsoluteLspSemanticTokens(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::Option<lean_types::init::prelude::PosRaw>, x3: &lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>;
         boxed l_Lean_Server_FileWorker_computeAbsoluteLspSemanticTokens___boxed;
@@ -835,9 +832,6 @@ lean_obj::export! {
     port "Lean.Server.FileWorker.collectInfoBasedSemanticTokens" = crate::server::file_worker::semantic_highlighting::collect_info_based_semantic_tokens {
         fn l_Lean_Server_FileWorker_collectInfoBasedSemanticTokens(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>;
     }
-    global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
-    global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
-    global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
 }
 
 lean_obj::export! {
@@ -1286,7 +1280,7 @@ lean_obj::export! {
         l_Lean_Server_instFromJsonIlean_fromJson(O) -> O; // Lean.Server.instFromJsonIlean.fromJson def (TObject) : Object
         l_Lean_Server_instToJsonIlean_toJson(O) -> O; // Lean.Server.instToJsonIlean.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Server_instFromJsonIlean, l_Lean_Server_instInhabitedModuleImport, l_Lean_Server_instInhabitedModuleImport_default, l_Lean_Server_instInhabitedReferences, l_Lean_Server_instInhabitedReferences_default, l_Lean_Server_instToJsonIlean];
+    aliases [l_Lean_Lsp_RefInfo_empty, l_Lean_Server_RefInfo_empty, l_Lean_Server_References_empty, l_Lean_Server_instEmptyCollectionDirectImports, l_Lean_Server_instFromJsonIlean, l_Lean_Server_instInhabitedModuleImport, l_Lean_Server_instInhabitedModuleImport_default, l_Lean_Server_instInhabitedReferences, l_Lean_Server_instInhabitedReferences_default, l_Lean_Server_instToJsonIlean];
     globals [];
     scalar_globals [];
     port "Lean.Server.ImportInfo.ofImport" = crate::server::references::import_info_of_import {
@@ -1441,10 +1435,6 @@ lean_obj::export! {
         fn l_Lean_Server_References_importedBy(x0: lean_types::lean::server::references::References, x1: &lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::server::references::ModuleImport>;
         boxed l_Lean_Server_References_importedBy___boxed;
     }
-    global l_Lean_Lsp_RefInfo_empty = crate::server::references::ref_info_empty;
-    global l_Lean_Server_RefInfo_empty = crate::server::references::server_ref_info_empty;
-    global l_Lean_Server_References_empty = crate::server::references::references_empty;
-    global l_Lean_Server_instEmptyCollectionDirectImports = crate::server::references::inst_empty_collection_direct_imports;
 }
 
 lean_obj::export! {
@@ -1576,7 +1566,7 @@ lean_obj::export! {
         l_Lean_Server_instInhabitedServerRequestResponse_default___redArg() -> O; // Lean.Server.instInhabitedServerRequestResponse.default._redArg def (Void) : Object
         l_Lean_Server_instInhabitedServerRequestResponse_default___redArg___boxed(O) -> O; // Lean.Server.instInhabitedServerRequestResponse.default._redArg (boxed)
     ];
-    aliases [l_Lean_Server_instInhabitedRequestError, l_Lean_Server_instInhabitedRequestError_default];
+    aliases [l_Lean_Server_RequestError_fileChanged, l_Lean_Server_RequestError_requestCancelled, l_Lean_Server_RequestError_rpcNeedsReconnect, l_Lean_Server_instInhabitedRequestError, l_Lean_Server_instInhabitedRequestError_default, l_Lean_Server_instMonadLiftCancellableMRequestM, l_Lean_Server_instMonadLiftEIOExceptionRequestM, l_Lean_Server_instMonadLiftIORequestM];
     globals [l_Lean_Server_requestHandlers, l_Lean_Server_statefulRequestHandlers];
     scalar_globals [];
     port "Lean.Server.RequestError.methodNotFound" = crate::server::requests::request_error_method_not_found {
@@ -1792,12 +1782,6 @@ lean_obj::export! {
         boxed l_Lean_Server_RequestM_sendServerRequest___boxed;
         red_arg l_Lean_Server_RequestM_sendServerRequest___redArg(x1, x3, x5, x6, x7 borrowed, void) boxed l_Lean_Server_RequestM_sendServerRequest___redArg___boxed;
     }
-    global l_Lean_Server_RequestError_fileChanged = crate::server::requests::request_error_file_changed;
-    global l_Lean_Server_RequestError_requestCancelled = crate::server::requests::request_error_request_cancelled;
-    global l_Lean_Server_RequestError_rpcNeedsReconnect = crate::server::requests::request_error_rpc_needs_reconnect;
-    global l_Lean_Server_instMonadLiftIORequestM = crate::server::requests::inst_monad_lift_io_request_m;
-    global l_Lean_Server_instMonadLiftEIOExceptionRequestM = crate::server::requests::inst_monad_lift_eio_exception_request_m;
-    global l_Lean_Server_instMonadLiftCancellableMRequestM = crate::server::requests::inst_monad_lift_cancellable_m_request_m;
     port "Lean.Server.RequestM.run._redArg" = crate::server::requests::request_m_run_red_arg {
         fn l_Lean_Server_RequestM_run___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lean_Server_RequestM_run___redArg___boxed;
@@ -1844,7 +1828,7 @@ lean_obj::export! {
         l_Lean_Server_instInhabitedWithRpcRef_default(O, O) -> O; // Lean.Server.instInhabitedWithRpcRef.default def (Erased, TObject) : Object
         l_Lean_Server_instInhabitedWithRpcRef_default___redArg(O) -> O; // Lean.Server.instInhabitedWithRpcRef.default._redArg def (TObject) : Object
     ];
-    aliases [l_Lean_Lsp_instBEqRpcRef, l_Lean_Lsp_instFromJsonRpcWireFormat, l_Lean_Lsp_instHashableRpcRef, l_Lean_Lsp_instToJsonRpcWireFormat];
+    aliases [l_Lean_Lsp_instBEqRpcRef, l_Lean_Lsp_instFromJsonRpcWireFormat, l_Lean_Lsp_instHashableRpcRef, l_Lean_Lsp_instToJsonRpcWireFormat, l_Lean_Lsp_instToStringRpcRef];
     globals [l_Lean_Server_freshWithRpcRefId, l_Lean_Server_rpcStoreRef___redArg___boxed__const__1];
     scalar_globals [l_Lean_Lsp_instInhabitedRpcRef: usize, l_Lean_Lsp_instInhabitedRpcRef_default: usize];
     port "Lean.Lsp.RpcWireFormat.refFieldName" = crate::server::rpc::basic::rpc_wire_format_ref_field_name {
@@ -1900,7 +1884,6 @@ lean_obj::export! {
         boxed l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___boxed;
         red_arg l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___redArg(x1, x2, x3 borrowed) boxed l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___redArg___boxed;
     }
-    global l_Lean_Lsp_instToStringRpcRef = crate::server::rpc::basic::inst_to_string_rpc_ref;
     port "Lean.Server.instRpcEncodableWithRpcRefOfTypeName" = crate::server::rpc::basic::inst_rpc_encodable_with_rpc_ref_of_type_name {
         fn l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>>;
         red_arg l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName___redArg(x1);
@@ -2353,10 +2336,9 @@ lean_obj::export! {
         l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson(O) -> O; // Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson def (TObject) : Object
         l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData_toJson(O) -> O; // Lean.Server.Watchdog.instToJsonCallHierarchyItemData.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData, l_Lean_Server_Watchdog_instInhabitedRequestData, l_Lean_Server_Watchdog_instInhabitedRequestData_default, l_Lean_Server_Watchdog_instInhabitedRequestQueueMap, l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default, l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData];
-    globals [l_Lean_Server_Watchdog_instInhabitedLogMsg, l_Lean_Server_Watchdog_instInhabitedLogMsg_default];
+    aliases [l_Lean_Server_Watchdog_RequestData_empty, l_Lean_Server_Watchdog_RequestQueueMap_empty, l_Lean_Server_Watchdog_RequestQueueMap_instEmptyCollection, l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData, l_Lean_Server_Watchdog_instInhabitedRequestData, l_Lean_Server_Watchdog_instInhabitedRequestData_default, l_Lean_Server_Watchdog_instInhabitedRequestQueueMap, l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default, l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData, l_Lean_Server_Watchdog_workerCfg];
+    globals [l_Lean_Server_Watchdog_instInhabitedLogMsg, l_Lean_Server_Watchdog_instInhabitedLogMsg_default, l_Lean_Server_Watchdog_mkLeanServerCapabilities];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Server_Watchdog_instInhabitedLogMsg_default "Lean.Server.Watchdog.instInhabitedLogMsg.default", constant l_Lean_Server_Watchdog_instInhabitedLogMsg "Lean.Server.Watchdog.instInhabitedLogMsg", constant l_Lean_Server_Watchdog_mkLeanServerCapabilities "Lean.Server.Watchdog.mkLeanServerCapabilities"] meta [];
     port "Lean.Server.Watchdog.parseParams" = crate::server::watchdog::parse_params {
         fn l_Lean_Server_Watchdog_parseParams(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x2: lean_types::lean::data::json::basic::Json, x3: void) -> eio lean_obj::Obj;
         boxed l_Lean_Server_Watchdog_parseParams___boxed;
@@ -2751,11 +2733,6 @@ lean_obj::export! {
         fn l_Lean_Server_Watchdog_writeSerializedMessage(x0: lean_obj::LString, x1: &lean_types::lean::server::watchdog::ServerContext, x2: void) -> eio ();
         boxed l_Lean_Server_Watchdog_writeSerializedMessage___boxed;
     }
-    global l_Lean_Server_Watchdog_workerCfg = crate::server::watchdog::worker_cfg;
-    global l_Lean_Server_Watchdog_RequestData_empty = crate::server::watchdog::request_data_empty;
-    global l_Lean_Server_Watchdog_RequestQueueMap_empty = crate::server::watchdog::request_queue_map_empty;
-    global l_Lean_Server_Watchdog_RequestQueueMap_instEmptyCollection = crate::server::watchdog::request_queue_map_inst_empty_collection;
-    global l_Lean_Server_Watchdog_mkLeanServerCapabilities = crate::server::watchdog::mk_lean_server_capabilities;
     port "Lean.Server.Watchdog.ReferenceData.modifyReferencesM" = crate::server::watchdog::reference_data_modify_references_m {
         fn l_Lean_Server_Watchdog_ReferenceData_modifyReferencesM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::server::watchdog::ReferenceData, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Server_Watchdog_ReferenceData_modifyReferencesM___redArg(x1, x2, x3);
@@ -3025,7 +3002,7 @@ lean_obj::export! {
         l_Lean_Widget_withGoalCtx(O, O, O, O, O, O, O, O, O) -> O; // Lean.Widget.withGoalCtx def (Erased, Object, Object, Object, Object, Object, Erased, TObject, TObject) : TObject
         l_Lean_Widget_withGoalCtx___redArg(O, O, O, O, O, O, O) -> O; // Lean.Widget.withGoalCtx._redArg def (Object, Object, Object, Object, Object, TObject, TObject) : TObject
     ];
-    aliases [l_Lean_Widget_instRpcEncodableInteractiveGoal, l_Lean_Widget_instRpcEncodableInteractiveGoals, l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle, l_Lean_Widget_instRpcEncodableInteractiveTermGoal];
+    aliases [l_Lean_Widget_instAppendInteractiveGoals, l_Lean_Widget_instEmptyCollectionInteractiveGoals, l_Lean_Widget_instRpcEncodableInteractiveGoal, l_Lean_Widget_instRpcEncodableInteractiveGoals, l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle, l_Lean_Widget_instRpcEncodableInteractiveTermGoal];
     globals [l_Lean_Widget_instInhabitedInteractiveHypothesisBundle, l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default];
     scalar_globals [];
     port "Lean.Widget.InteractiveGoalCore.pretty" = crate::widget::interactive_goal::interactive_goal_core_pretty {
@@ -3056,8 +3033,6 @@ lean_obj::export! {
         fn l_Lean_Widget_goalToInteractive(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::widget::interactive_goal::InteractiveGoal via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Widget_goalToInteractive___boxed;
     }
-    global l_Lean_Widget_instAppendInteractiveGoals = crate::widget::interactive_goal::inst_append_interactive_goals;
-    global l_Lean_Widget_instEmptyCollectionInteractiveGoals = crate::widget::interactive_goal::inst_empty_collection_interactive_goals;
 }
 
 lean_obj::export! {
@@ -3181,6 +3156,12 @@ lean_obj::export! {
         fn l_Lean_CodeAction_insertBuiltin(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_obj::Obj, x2: void) -> eio ();
         boxed l_Lean_CodeAction_insertBuiltin___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_server_codeactions_basic_pending;
+    global l_Lean_Server_instCoeCodeActionLazyCodeAction = crate::server::code_actions::basic::inst_coe_code_action_lazy_code_action;
+    global l_Lean_Server_instFileSourceCodeAction = crate::server::code_actions::basic::inst_file_source_code_action;
 }
 
 lean_obj::export! {
@@ -3481,6 +3462,13 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_fileworker_semantichighlighting_pending;
+    global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
+    global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
+    global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
+}
+
+lean_obj::export! {
     pending lean_server_fileworker_setupfile_pending;
     port "Lean.Server.FileWorker.runLakeSetupFile" = crate::server::file_worker::setup_file::run_lake_setup_file {
         fn l_Lean_Server_FileWorker_runLakeSetupFile(x0: &lean_types::lean::server::utils::DocumentMeta, x1: lean_types::init::system::file_path::FilePath, x2: lean_types::init::system::file_path::FilePath, x3: lean_types::lean::setup::ModuleHeader, x4: lean_obj::Obj, x5: void) -> eio lean_types::lean::server::file_worker::setup_file::LakeSetupFileOutput;
@@ -3655,6 +3643,14 @@ lean_obj::export! {
         fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::data::json_rpc::RequestID, lean_types::lean::server::logging::MessageMethod>, x1: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::server::logging::MessageMethod>;
         boxed l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_server_references_pending;
+    global l_Lean_Lsp_RefInfo_empty = crate::server::references::ref_info_empty;
+    global l_Lean_Server_RefInfo_empty = crate::server::references::server_ref_info_empty;
+    global l_Lean_Server_References_empty = crate::server::references::references_empty;
+    global l_Lean_Server_instEmptyCollectionDirectImports = crate::server::references::inst_empty_collection_direct_imports;
 }
 
 lean_obj::export! {
@@ -3872,6 +3868,17 @@ lean_obj::export! {
         boxed l_Lean_Server_RequestM_sendServerRequest___boxed;
         red_arg l_Lean_Server_RequestM_sendServerRequest___redArg(x1, x3, x5, x6, x7 borrowed, void) boxed l_Lean_Server_RequestM_sendServerRequest___redArg___boxed;
     }
+    global l_Lean_Server_RequestError_fileChanged = crate::server::requests::request_error_file_changed;
+    global l_Lean_Server_RequestError_requestCancelled = crate::server::requests::request_error_request_cancelled;
+    global l_Lean_Server_RequestError_rpcNeedsReconnect = crate::server::requests::request_error_rpc_needs_reconnect;
+    global l_Lean_Server_instMonadLiftIORequestM = crate::server::requests::inst_monad_lift_io_request_m;
+    global l_Lean_Server_instMonadLiftEIOExceptionRequestM = crate::server::requests::inst_monad_lift_eio_exception_request_m;
+    global l_Lean_Server_instMonadLiftCancellableMRequestM = crate::server::requests::inst_monad_lift_cancellable_m_request_m;
+}
+
+lean_obj::export! {
+    pending lean_server_rpc_basic_pending;
+    global l_Lean_Lsp_instToStringRpcRef = crate::server::rpc::basic::inst_to_string_rpc_ref;
 }
 
 lean_obj::export! {
@@ -3950,6 +3957,11 @@ lean_obj::export! {
         fn l_Lean_Server_Watchdog_handleQueryModule(x0: lean_types::lean::server::watchdog::FileWorker, x1: lean_types::lean::data::json_rpc::RequestID, x2: lean_types::lean::data::lsp::internal::LeanQueryModuleParams, x3: &lean_types::lean::server::watchdog::ServerContext, x4: void) -> eio lean_types::Prod<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, lean_types::init::system::cancel_token::CancelToken>;
         boxed l_Lean_Server_Watchdog_handleQueryModule___boxed;
     }
+    global l_Lean_Server_Watchdog_workerCfg = crate::server::watchdog::worker_cfg;
+    global l_Lean_Server_Watchdog_RequestData_empty = crate::server::watchdog::request_data_empty;
+    global l_Lean_Server_Watchdog_RequestQueueMap_empty = crate::server::watchdog::request_queue_map_empty;
+    global l_Lean_Server_Watchdog_RequestQueueMap_instEmptyCollection = crate::server::watchdog::request_queue_map_inst_empty_collection;
+    global l_Lean_Server_Watchdog_mkLeanServerCapabilities = crate::server::watchdog::mk_lean_server_capabilities;
 }
 
 lean_obj::export! {
@@ -3962,6 +3974,8 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_widget_interactivegoal_pending;
+    global l_Lean_Widget_instAppendInteractiveGoals = crate::widget::interactive_goal::inst_append_interactive_goals;
+    global l_Lean_Widget_instEmptyCollectionInteractiveGoals = crate::widget::interactive_goal::inst_empty_collection_interactive_goals;
     port "Lean.Widget.withGoalCtx" = crate::widget::interactive_goal::with_goal_ctx_generic {
         fn l_Lean_Widget_withGoalCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x6: _ O, x7: lean_types::lean::expr::MVarId, x8: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Widget_withGoalCtx___redArg(x1, x2, x3, x4, x5, x7, x8);
