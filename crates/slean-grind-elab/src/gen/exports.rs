@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a654d9162038e7ca
+//! ports.txt fingerprint: 77d3192169613be3
 
 lean_obj::export! {
     module lean_elab_tactic_grind_anchor = "Lean.Elab.Tactic.Grind.Anchor";
@@ -1631,6 +1631,33 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvCheck(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::GrindTacticM<'_>;
         boxed l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvCheck___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_grind_basic_pending;
+    port "Lean.Elab.Tactic.Grind.tryCatchRestore" = crate::basic::entry_try_catch_restore {
+        fn l_Lean_Elab_Tactic_Grind_tryCatchRestore(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_tryCatchRestore___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.instMonadGrindTacticM._lam_0" = crate::basic::inst_monad_lam_0 {
+        fn l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.instMonadGrindTacticM._lam_1" = crate::basic::inst_monad_lam_1 {
+        fn l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM___lam__1___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.instMonadBacktrackSavedStateGrindTacticM._lam_0" = crate::basic::inst_monad_backtrack_lam_0 {
+        fn l_Lean_Elab_Tactic_Grind_instMonadBacktrackSavedStateGrindTacticM___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Grind_instMonadBacktrackSavedStateGrindTacticM___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.instMonadExceptExceptionGrindTacticM._lam_0" = crate::basic::inst_monad_except_lam_0 {
+        fn l_Lean_Elab_Tactic_Grind_instMonadExceptExceptionGrindTacticM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Grind_instMonadExceptExceptionGrindTacticM___lam__0___boxed;
+    }
+    global l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM = crate::basic::inst_monad_grind_tactic_m;
+    global l_Lean_Elab_Tactic_Grind_instMonadBacktrackSavedStateGrindTacticM = crate::basic::inst_monad_backtrack_saved_state_grind_tactic_m;
+    global l_Lean_Elab_Tactic_Grind_instMonadExceptExceptionGrindTacticM = crate::basic::inst_monad_except_exception_grind_tactic_m;
 }
 
 lean_obj::export! {

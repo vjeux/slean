@@ -868,3 +868,178 @@ pub fn entry_grind_tactic_m_run_at_goal(
     )?;
     Ok(lean_types::Prod::new(a, s))
 }
+
+/// A `GrindTacticM` action given as a closure, run on this handle.
+fn run_action(t: &mut GrindTacticM<'_>, x: &Obj, args: Vec<Obj>) -> Res<Obj> {
+    Closure::cast_ref(x)
+        .call(t, args)
+        .map_err(Exception::from_obj)
+}
+
+/// The export of `Grind.tryCatchRestore x h` (the actions given as closures).
+pub fn entry_try_catch_restore(t: &mut GrindTacticM<'_>, x: Obj, h: Obj) -> Res<Obj> {
+    try_catch_restore(
+        t,
+        |t| run_action(t, &x, Vec::new()),
+        |t, e| run_action(t, &h, vec![e.into_obj()]),
+    )
+}
+
+/// The eight `GrindTacticM` state slots a compiled lambda receives, owned again, followed by the
+/// world token, as arguments for applying a `GrindTacticM` closure.
+#[allow(clippy::too_many_arguments)]
+fn slot_args(s: [&Obj; 8]) -> Vec<Obj> {
+    let mut v: Vec<Obj> = s.iter().map(|o| (*o).clone()).collect();
+    v.push(Obj::boxed(0));
+    v
+}
+
+/// `instMonadGrindTacticM`'s `pure` (`i.pure` of the `ReaderT` monad over `StateRefT'`): the value.
+#[allow(clippy::too_many_arguments)]
+pub fn inst_monad_lam_0(
+    a: Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+) -> Obj {
+    lean_obj::closure::est_out(Ok(a))
+}
+
+/// `instMonadGrindTacticM`'s `bind` (`i.bind`): `x`, then `f` on its value.
+#[allow(clippy::too_many_arguments)]
+pub fn inst_monad_lam_1(
+    x: Obj,
+    f: Obj,
+    s1: &Obj,
+    s2: &Obj,
+    s3: &Obj,
+    s4: &Obj,
+    s5: &Obj,
+    s6: &Obj,
+    s7: &Obj,
+    s8: &Obj,
+) -> Obj {
+    let args = slot_args([s1, s2, s3, s4, s5, s6, s7, s8]);
+    match lean_obj::closure::decode_est_out(Closure::cast_ref(&x).apply(args.clone())) {
+        Ok(a) => {
+            let mut fa = vec![a];
+            fa.extend(args);
+            Closure::cast_ref(&f).apply(fa)
+        }
+        Err(e) => lean_obj::closure::est_out(Err(e)),
+    }
+}
+
+/// `instMonadBacktrackSavedStateGrindTacticM`'s `restoreState b := b.restore` (`restoreInfo :=
+/// false`), through `SavedState.restore`'s export.
+#[allow(clippy::too_many_arguments)]
+pub fn inst_monad_backtrack_lam_0(
+    b: Obj,
+    s1: &Obj,
+    s2: &Obj,
+    s3: &Obj,
+    s4: &Obj,
+    s5: &Obj,
+    s6: &Obj,
+    s7: &Obj,
+    s8: &Obj,
+) -> Obj {
+    let mut args = vec![b, Obj::boxed(0)];
+    args.extend(slot_args([s1, s2, s3, s4, s5, s6, s7, s8]));
+    saved_state_restore_pap().apply(args)
+}
+
+/// `instMonadExceptExceptionGrindTacticM`'s `throw := throw`: the exception.
+#[allow(clippy::too_many_arguments)]
+pub fn inst_monad_except_lam_0(
+    e: Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+    _: &Obj,
+) -> Obj {
+    lean_obj::closure::est_out(Err(e))
+}
+
+lean_obj::import! {
+    /// `Grind.saveState` (its export).
+    pap fn save_state_pap() -> Closure = "l_Lean_Elab_Tactic_Grind_saveState___boxed" / 9;
+    /// `SavedState.restore` (its export).
+    pap fn saved_state_restore_pap() -> Closure = "l_Lean_Elab_Tactic_Grind_SavedState_restore___boxed" / 11;
+    /// The `restoreState` lambda (its export).
+    pap fn backtrack_restore_pap() -> Closure = "l_Lean_Elab_Tactic_Grind_instMonadBacktrackSavedStateGrindTacticM___lam__0___boxed" / 10;
+    /// The `throw` lambda (its export).
+    pap fn except_throw_pap() -> Closure = "l_Lean_Elab_Tactic_Grind_instMonadExceptExceptionGrindTacticM___lam__0___boxed" / 11;
+    /// `Grind.tryCatchRestore` (its export).
+    pap fn try_catch_restore_pap() -> Closure = "l_Lean_Elab_Tactic_Grind_tryCatchRestore___boxed" / 12;
+    /// The `pure` lambda (its export).
+    pap fn monad_pure_pap() -> Closure = "l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM___lam__0___boxed" / 11;
+    /// The `bind` lambda (its export).
+    pap fn monad_bind_pap() -> Closure = "l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM___lam__1___boxed" / 13;
+}
+
+/// `instMonadGrindTacticM` (spec 002 FR16): `{ pure := i.pure, bind := i.bind }` for `i` the
+/// `ReaderT` monad over `StateRefT'` over `TermElabM`'s; its functor and `seq` fields are the
+/// `ReaderT` ones over the same inner monad (as the instance elaborates).
+static INST_MONAD: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::{Applicative, ApplicativeApi, Bind, Monad, MonadApi, Pure};
+    let term_monad = lean_calls::lean::elab::term::term_elab_m::INST_MONAD_TERM_ELAB_M
+        .get()
+        .clone();
+    let st = lean_calls::init::control::state_ref::inst_monad(term_monad);
+    let functor = lean_calls::init::prelude::inst_functor_of_monad(st.clone());
+    let app = lean_calls::init::prelude::inst_applicative_of_monad(st);
+    let a = Applicative::<Obj>::mk(
+        functor,
+        Pure::from_obj(monad_pure_pap().into_obj()),
+        app.to_seq().clone(),
+        app.to_seq_left().clone(),
+        app.to_seq_right().clone(),
+    );
+    Monad::<Obj>::mk(a, Bind::from_obj(monad_bind_pap().into_obj())).into_obj()
+});
+
+/// The value of `instMonadGrindTacticM`.
+pub fn inst_monad_grind_tactic_m() -> Obj {
+    INST_MONAD.get().clone()
+}
+
+/// `instMonadBacktrackSavedStateGrindTacticM`: `{ saveState := Grind.saveState, restoreState b :=
+/// b.restore }`.
+static INST_MONAD_BACKTRACK: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi};
+    MonadBacktrack::<Obj>::mk(
+        save_state_pap().into_obj(),
+        backtrack_restore_pap().into_obj(),
+    )
+    .into_obj()
+});
+
+/// The value of `instMonadBacktrackSavedStateGrindTacticM`.
+pub fn inst_monad_backtrack_saved_state_grind_tactic_m() -> Obj {
+    INST_MONAD_BACKTRACK.get().clone()
+}
+
+/// `instMonadExceptExceptionGrindTacticM`: `{ throw := throw, tryCatch := Grind.tryCatchRestore }`.
+static INST_MONAD_EXCEPT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::{MonadExcept, MonadExceptApi};
+    MonadExcept::<Obj>::mk(
+        except_throw_pap().into_obj(),
+        try_catch_restore_pap().into_obj(),
+    )
+    .into_obj()
+});
+
+/// The value of `instMonadExceptExceptionGrindTacticM`.
+pub fn inst_monad_except_exception_grind_tactic_m() -> Obj {
+    INST_MONAD_EXCEPT.get().clone()
+}
