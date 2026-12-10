@@ -1,8 +1,8 @@
-//! Port of `unfoldLHS`, `lhsDependsOn`, `expand`, `expandRHS?` and `removeUnusedEqnHypotheses`
-//! from Lean v4.36.0's `src/Lean/Elab/PreDefinition/Eqns.lean` (Copyright (c) 2022 Microsoft
-//! Corporation, Apache 2.0): steps of the equation-lemma generator shared by the recursion
-//! compilers. The proof loop (`mkEqnProof.go`), the equation search (`mkEqnTypes`, `splitMatch?`,
-//! `saveEqn`) and the `realize…` drivers stay compiled.
+//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Eqns.lean` (Copyright (c) 2022 Microsoft
+//! Corporation, Apache 2.0): the equation-lemma generator shared by the recursion compilers: the
+//! LHS and RHS steps, the equation search (`mkEqnTypes`, `saveEqn`) and the drivers
+//! (`realizeEqnTypes`, `realizeEqn`, `mkEqns`, `getEqnsFor?`). The proof loop (`mkEqnProof`, whose
+//! `Simp.Config` literal needs full construction) stays compiled.
 
 use crate::elab::pre_definition::structural::b_rec_on::{get_app, mk_app_n};
 use crate::elab::pre_definition::structural::eqns::with_context;
@@ -863,4 +863,248 @@ pub fn entry_mk_eqn_types(
     g: MVarId,
 ) -> Res<LArray<Expr>> {
     mk_eqn_types(m, &decl_names, g)
+}
+
+// ------------------------------------------------------------------ the `realize…` drivers
+
+use lean_obj::Value as _;
+
+lean_obj::import! {
+    /// `realizeEqnTypes key` (the ported entry's boxed form), as `realizeValue`'s action.
+    pap fn realize_eqn_types_pap(key: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqnTypes___boxed" / 6;
+    /// `realizeEqn declName name type` (the ported entry's boxed form), as `realizeConst`'s action.
+    pap fn realize_eqn_pap(decl_name: lean_obj::Obj, name: lean_obj::Obj, ty: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn___boxed" / 8;
+}
+
+crate::name! {
+    BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive",
+}
+
+/// `withEqnOptions declName x` (Lean's compiled wrapper) around the Rust action `x` over the Lean
+/// values `caps` (the closure's captures, spec 003 FR13).
+fn with_eqn_options<T: lean_obj::Value>(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    caps: Vec<lean_obj::Obj>,
+    x: fn(&mut MetaM<'_>, &[lean_obj::Obj]) -> Res<T>,
+) -> Res<T> {
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
+        0,
+        move |m, caps, _| x(m, caps).map(|v| v.into_obj()).map_err(|e| e.into_obj()),
+    );
+    lean_calls::lean::meta::eqns::with_eqn_options::<T>(m, decl_name.clone(), k.into_obj())
+}
+
+/// `mkThmOrUnsafeDef thm`.
+fn mk_thm_or_unsafe_def(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    thm: lean_types::lean::declaration::TheoremVal,
+) -> lean_types::lean::declaration::Declaration {
+    use lean_types::lean::declaration::{
+        Declaration, DefinitionSafety, DefinitionVal, DefinitionValApi, ReducibilityHints,
+        TheoremValApi,
+    };
+    let cval = thm.to_constant_val().clone();
+    if lean_calls::lean::environment::has_unsafe(env.clone(), cval.r#type())
+        || lean_calls::lean::environment::has_unsafe(env.clone(), thm.value())
+    {
+        Declaration::defn_decl(DefinitionVal::mk(
+            cval,
+            thm.value().clone(),
+            ReducibilityHints::opaque(),
+            DefinitionSafety::Unsafe,
+            thm.all().clone(),
+        ))
+    } else {
+        Declaration::thm_decl(thm)
+    }
+}
+
+/// `realizeEqnTypes key`: the equation types of `key.declName`'s clique `key.declNames`, under its
+/// equation options and without hygiene.
+pub fn realize_eqn_types(
+    m: &mut MetaM<'_>,
+    key: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
+) -> Res<lean_types::lean::elab::pre_definition::eqns::EqnTypes> {
+    use lean_types::lean::elab::pre_definition::eqns::{
+        EqnTypes, EqnTypesApi, EqnTypesKey, EqnTypesKeyApi,
+    };
+    let decl_name = key.decl_name().clone();
+    with_eqn_options(m, &decl_name, vec![key.into_obj()], |m, caps| {
+        let key = EqnTypesKey::cast_ref(&caps[0]);
+        let (d, decl_names) = (key.decl_name().clone(), key.decl_names().clone());
+        crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
+            let target = unfold_thm_type(m, &d)?;
+            let types = m.with_new_mctx_depth(false, |m| {
+                m.forall_telescope(target, true, |m, _, target| {
+                    let goal =
+                        lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                            m,
+                            target,
+                            Name::anonymous(),
+                        )?;
+                    let g = lean_calls::lean::expr::mvar_id_bang(&goal);
+                    m.with_reducible(|m| mk_eqn_types(m, &decl_names, g))
+                })
+            })?;
+            Ok(EqnTypes::mk(types))
+        })
+    })
+}
+
+/// `realizeEqn declName name type`: the equation theorem `name : type` of `declName`, proved by
+/// `mkEqnProof` (its unused hypotheses removed), with its `defeq` attribute inferred.
+pub fn realize_eqn(m: &mut MetaM<'_>, decl_name: Name, name: Name, ty: Expr) -> Res<()> {
+    let caps = vec![decl_name.clone().into_obj(), name.into_obj(), ty.into_obj()];
+    with_eqn_options::<lean_obj::Obj>(m, &decl_name, caps, |m, caps| {
+        let d = Name::cast_ref(&caps[0]).clone();
+        let name = Name::cast_ref(&caps[1]).clone();
+        let ty = Expr::cast_ref(&caps[2]).clone();
+        crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
+            use lean_types::lean::declaration::{
+                ConstantVal, ConstantValApi, DefinitionValApi, TheoremVal, TheoremValApi,
+            };
+            let info = crate::elab::pre_definition::util::get_const_info_defn(m, &d)?;
+            let value = lean_calls::lean::elab::pre_definition::eqns::mk_eqn_proof(
+                m,
+                d.clone(),
+                ty.clone(),
+            )?;
+            let (ty2, value2) = remove_unused_eqn_hypotheses(m.inner_mut(), &ty, &value)?;
+            let thm = TheoremVal::mk(
+                ConstantVal::mk(
+                    name.clone(),
+                    info.to_constant_val().level_params().clone(),
+                    ty2,
+                ),
+                value2,
+                lean_types::List::cons(name.clone(), lean_types::List::nil()),
+            );
+            let decl = mk_thm_or_unsafe_def(&m.env(), thm);
+            lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
+            lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, name.clone())
+        })
+    })
+    .map(|_| ())
+}
+
+/// `mkEqns declName declNames`: the equation theorems of `declName`, their types realized once
+/// per clique and options (`realizeValue`), each theorem realized on demand (`realizeConst`).
+pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> Res<LArray<Name>> {
+    use lean_calls::lean::elab::pre_definition::eqns as compiled;
+    use lean_types::lean::elab::pre_definition::eqns::{EqnTypesApi, EqnTypesKey};
+    let d = decl_name.clone();
+    slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+        c(
+            of_str("mkEqns: "),
+            lean_calls::lean::message::of_const_name(d, false),
+        )
+    })?;
+    let key = EqnTypesKey::mk(decl_name.clone(), decl_names);
+    let realize = realize_eqn_types_pap(key.clone().into_obj());
+    let types: lean_types::lean::elab::pre_definition::eqns::EqnTypes =
+        lean_calls::lean::meta::basic::realize_value(
+            m,
+            compiled::INST_B_EQ_EQN_TYPES_KEY.get().clone(),
+            compiled::INST_HASHABLE_EQN_TYPES_KEY.get().clone(),
+            compiled::INST_TYPE_NAME_EQN_TYPES_KEY.get().clone(),
+            compiled::INST_TYPE_NAME_EQN_TYPES.get().clone(),
+            decl_name.clone(),
+            key,
+            realize.into_obj(),
+        )?;
+    let eqn_types = types.types().clone();
+    let mut thm_names = Vec::with_capacity(eqn_types.len());
+    for (i, ty) in eqn_types.iter().enumerate() {
+        let t = ty.clone();
+        slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+            c(
+                c(
+                    c(
+                        of_str("eqnType["),
+                        crate::elab::pre_definition::util::nat_msg(&lean_obj::Nat::from_u64(
+                            i as u64,
+                        )),
+                    ),
+                    of_str("]: "),
+                ),
+                of_expr(&t),
+            )
+        })?;
+        let suffix = format!(
+            "{}{}",
+            lean_calls::lean::meta::eqns::EQN_THM_SUFFIX_BASE_PREFIX
+                .get()
+                .as_str(),
+            i + 1
+        );
+        let name = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+            m.env(),
+            decl_name.clone(),
+            lean_obj::LString::new(&suffix),
+        );
+        thm_names.push(name.clone());
+        let realize = realize_eqn_pap(
+            decl_name.clone().into_obj(),
+            name.clone().into_obj(),
+            ty.clone().into_obj(),
+        );
+        lean_calls::lean::meta::basic::realize_const(
+            m,
+            decl_name.clone(),
+            name,
+            realize.into_obj(),
+        )?;
+    }
+    Ok(LArray::from_vec(thm_names))
+}
+
+/// `getEqnsFor? declName`: the equation theorems of a recursive definition (its clique's), of a
+/// non-recursive one (fine-grained unless `backward.eqns.nonrecursive` is off, then the one
+/// unfolding theorem), or none for an unknown constant.
+pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Option<LArray<Name>>> {
+    use lean_types::lean::declaration::{ConstantInfoView, DefinitionValApi};
+    if lean_calls::lean::meta::rec_ext::is_recursive_definition(m.core_mut(), decl_name.clone())? {
+        let info =
+            lean_calls::lean::environment::environment_find_q_(m.env(), decl_name.clone(), false);
+        let all = match info.get().map(|ci| ci.view()) {
+            Some(ConstantInfoView::DefnInfo { val }) => val.all().clone(),
+            _ => {
+                let msg = c(
+                    c(
+                        of_str("internal error: recursive definition `"),
+                        lean_calls::lean::message::of_name(decl_name.clone()),
+                    ),
+                    of_str("` is not a definition"),
+                );
+                return throw(m, msg);
+            }
+        };
+        let names = LArray::from_vec(all.iter().cloned().collect());
+        return Ok(lean_types::Option::some(mk_eqns(m, decl_name, names)?));
+    }
+    if !lean_calls::lean::environment::contains(m.env(), decl_name.clone(), true) {
+        return Ok(lean_types::Option::none());
+    }
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    if slean_core::rt::options::get_bool(&opts, BACKWARD_EQNS_NONRECURSIVE.get(), true) {
+        return Ok(lean_types::Option::some(mk_eqns(
+            m,
+            decl_name,
+            LArray::new(),
+        )?));
+    }
+    let eq1 = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+        m.env(),
+        decl_name.clone(),
+        lean_calls::lean::meta::eqns::EQN1_THM_SUFFIX.get().clone(),
+    );
+    let o = lean_calls::lean::meta::eqns::mk_simple_eq_thm(m, decl_name, eq1)?;
+    Ok(match o.get() {
+        Some(n) => lean_types::Option::some(LArray::from_vec(vec![n.clone()])),
+        None => lean_types::Option::none(),
+    })
 }

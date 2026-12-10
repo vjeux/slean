@@ -1222,3 +1222,98 @@ static INST_TO_FORMAT_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
 pub fn inst_to_format_info() -> lean_obj::Obj {
     INST_TO_FORMAT_INFO.get().clone()
 }
+
+// ------------------------------------------------------------------ the fixed-parameter telescope
+
+const GO_FORALL_TELESCOPE_IMPL: &str = "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl.go";
+
+/// `panic! msg` (an `assert!` failure) at `line:col` of `forallTelescopeImpl.go`, in `MetaM`
+/// (whose default throws).
+fn panic_forall_telescope_impl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    line: u64,
+    col: u64,
+    msg: &str,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        &lean_obj::LString::new(MODULE),
+        &lean_obj::LString::new(GO_FORALL_TELESCOPE_IMPL),
+        Nat::from_u64(line),
+        Nat::from_u64(col),
+        &lean_obj::LString::new(msg),
+    );
+    lean_calls::lean::elab::pre_definition::fixed_params::panic_at_get_fixed_param_perms(m, msg)
+        .map(|v| v.into_obj())
+}
+
+/// `FixedParamPerm.forallTelescopeImpl.go perm k i type xs`.
+fn forall_telescope_impl_go(
+    m: &mut lean_types::monad::MetaM<'_>,
+    perm: &LArray<LOption<Nat>>,
+    k: &Obj,
+    i: usize,
+    ty: lean_types::lean::expr::Expr,
+    xs: Vec<lean_types::lean::expr::Expr>,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::Value;
+    use slean_meta::basic::MetaOps;
+    let Some(p) = perm.get(i) else {
+        return lean_obj::closure::Closure::cast_ref(k)
+            .call(m, vec![LArray::from_vec(xs).into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj);
+    };
+    match p.get().cloned() {
+        None => {
+            let ty = lean_calls::lean::meta::basic::whnf(m, ty)?;
+            if !lean_calls::lean::expr::is_forall(&ty) {
+                return panic_forall_telescope_impl(m, 329, 6, "assertion violation: type.isForall\n      ");
+            }
+            let body = lean_calls::lean::expr::binding_body_bang(&ty);
+            forall_telescope_impl_go(m, perm, k, i + 1, body, xs)
+        }
+        Some(fixed_param_idx) => {
+            m.forall_telescope_reducing_aux(ty, Some(1), true, false, move |m, xs2, ty| {
+                if xs2.len() != 1 {
+                    return panic_forall_telescope_impl(m, 322, 8, "assertion violation: xs'.size = 1\n        ");
+                }
+                let x = xs2[0].clone();
+                let t = m.infer_type(x.clone())?;
+                if lean_calls::lean::expr::has_loose_b_vars(&t) {
+                    return panic_forall_telescope_impl(
+                        m,
+                        324,
+                        8,
+                        "assertion violation: !( __do_lift._@.Lean.Elab.PreDefinition.FixedParams.75993854._hygCtx._hyg.102.0 ).hasLooseBVars\n        ",
+                    );
+                }
+                let idx = nat(&fixed_param_idx) as usize;
+                if idx >= xs.len() {
+                    return panic_forall_telescope_impl(
+                        m,
+                        325,
+                        8,
+                        "assertion violation: fixedParamIdx < xs.size\n        ",
+                    );
+                }
+                let mut xs = xs;
+                xs[idx] = x;
+                forall_telescope_impl_go(m, perm, k, i + 1, ty, xs)
+            })
+        }
+    }
+}
+
+/// `FixedParamPerm.forallTelescopeImpl perm type k`: the fixed parameters of `type` in scope (in
+/// the fixed parameters' order; the varying ones instantiated away), `k` run on them.
+pub fn perm_forall_telescope_impl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    perm: LArray<LOption<Nat>>,
+    ty: lean_types::lean::expr::Expr,
+    k: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    let n = nat(&perm_num_fixed(&perm)) as usize;
+    use lean_types::lean::expr::ExprApi;
+    use lean_types::lean::level::LevelApi;
+    let sort0 = lean_types::lean::expr::Expr::sort(lean_types::lean::level::Level::zero());
+    forall_telescope_impl_go(m, &perm, &k, 0, ty, vec![sort0; n])
+}

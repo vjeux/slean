@@ -188,20 +188,17 @@ pub fn non_indices_first(rec_arg_infos: &LArray<RecArgInfo>) -> LArray<RecArgInf
 }
 
 /// `inductiveGroups recArgInfos`: the arguments' inductive groups, up to definitional equality.
-pub fn inductive_groups(
+/// `dedup eq xs`: the elements not `eq` to an earlier kept one (`ret.anyM (eq · x)`).
+fn dedup<T: Clone>(
     m: &mut MetaM<'_>,
-    rec_arg_infos: LArray<RecArgInfo>,
-) -> MetaResult<LArray<IndGroupInst>> {
-    let mut ret: Vec<IndGroupInst> = Vec::new();
-    for r in rec_arg_infos.iter() {
-        let x = r.ind_group_inst().clone();
+    xs: impl IntoIterator<Item = T>,
+    mut eq: impl FnMut(&mut MetaM<'_>, &T, &T) -> MetaResult<bool>,
+) -> MetaResult<Vec<T>> {
+    let mut ret: Vec<T> = Vec::new();
+    for x in xs {
         let mut any = false;
         for y in &ret {
-            if lean_calls::lean::elab::pre_definition::structural::ind_group_info::is_def_eq(
-                m,
-                y.clone(),
-                x.clone(),
-            )? {
+            if eq(m, y, &x)? {
                 any = true;
                 break;
             }
@@ -210,6 +207,21 @@ pub fn inductive_groups(
             ret.push(x);
         }
     }
+    Ok(ret)
+}
+
+pub fn inductive_groups(
+    m: &mut MetaM<'_>,
+    rec_arg_infos: LArray<RecArgInfo>,
+) -> MetaResult<LArray<IndGroupInst>> {
+    let groups = rec_arg_infos.iter().map(|r| r.ind_group_inst().clone());
+    let ret = dedup(m, groups, |m, y, x| {
+        lean_calls::lean::elab::pre_definition::structural::ind_group_info::is_def_eq(
+            m,
+            y.clone(),
+            x.clone(),
+        )
+    })?;
     Ok(LArray::from_vec(ret))
 }
 
