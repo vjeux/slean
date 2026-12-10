@@ -227,9 +227,36 @@ pub fn round(
         match check(dir, &sides(dir, &base, &a.applied)?) {
             Ok(()) => break a,
             Err(why) => {
-                // The shortest failing prefix's last push is the culprit (a single push needs no
-                // search).
                 let pushes: Vec<Entry> = a.applied.iter().map(|(e, _)| e.clone()).collect();
+                // A push whose crates the errors name (the only one) is confirmed by the batch
+                // passing without it, which check also clears the rest to land; otherwise the
+                // shortest failing prefix's last push is the culprit (a single push needs no
+                // search).
+                if let Some(i) = named_culprit(dir, &base, &a.applied, &why)
+                    && pushes.len() > 1
+                {
+                    let rest: Vec<Entry> = pushes
+                        .iter()
+                        .enumerate()
+                        .filter(|(j, _)| *j != i)
+                        .map(|(_, e)| e.clone())
+                        .collect();
+                    let r = apply(dir, &base, &rest)?;
+                    if r.rejected.is_empty()
+                        && !r.applied.is_empty()
+                        && check(dir, &sides(dir, &base, &r.applied)?).is_ok()
+                    {
+                        eprintln!(
+                            "merge-queue: {} fails the batch's check (the errors name its crates): rejected",
+                            pushes[i].refname
+                        );
+                        rejected.push((
+                            pushes[i].clone(),
+                            format!("fails the check:\n{}", tail(&why, 25)),
+                        ));
+                        break r;
+                    }
+                }
                 let (mut lo, mut hi) = (1, pushes.len());
                 let mut why_hi = why;
                 while lo < hi {
@@ -395,6 +422,49 @@ fn pre_push_retry(dir: &Path, range: &str) -> Result<(), String> {
             String::from_utf8_lossy(&o.stderr)
         ))
     }
+}
+
+/// The crate directories (`crates/<name>`) a text names.
+pub fn crates_named(text: &str) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("crates/") {
+        let tail = &rest[i + "crates/".len()..];
+        let name: String = tail
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        if !name.is_empty() && tail[name.len()..].starts_with('/') {
+            out.insert(format!("crates/{name}"));
+        }
+        rest = tail;
+    }
+    out
+}
+
+/// The index of the one applied push whose changed files lie in the crates a failing check's
+/// output names (compiler errors, gen-check's differing files); `None` when no push or several
+/// do.
+fn named_culprit(
+    dir: &Path,
+    base: &str,
+    applied: &[(Entry, String)],
+    output: &str,
+) -> Option<usize> {
+    let named = crates_named(output);
+    if named.is_empty() {
+        return None;
+    }
+    let mut prev = base.to_string();
+    let mut hits = vec![];
+    for (i, (_, at)) in applied.iter().enumerate() {
+        let files = git_out(dir, &["diff", "--name-only", &format!("{prev}..{at}")]).ok()?;
+        if !crates_named(&files).is_disjoint(&named) {
+            hits.push(i);
+        }
+        prev = at.clone();
+    }
+    (hits.len() == 1).then(|| hits[0])
 }
 
 /// The sides of a batch for its check (`pre-push --batch-sides`): the commits landed on main since
@@ -629,6 +699,88 @@ pub fn report_outcomes(dir: &Path, remote: &str, auth: &[String], holder: &str) 
 mod tests {
     use super::*;
     use crate::push::git;
+
+    /// spec 004 FR13: a failing batch whose errors name the crates of one push only rejects that
+    /// push after one more check (the batch without it), with no bisect.
+    #[test]
+    fn a_push_the_errors_name_is_rejected_without_a_bisect() {
+        assert_eq!(
+            crates_named("error[E0425]: x\n --> crates/slean-b/src/y.rs:1:1\ncrates/ and crates/x"),
+            ["crates/slean-b".to_string()].into_iter().collect()
+        );
+        let base = std::env::temp_dir().join(format!("slean-mq-named-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let a = clone("a");
+        std::fs::write(a.join("README"), "0\n").unwrap();
+        run(&a, &["add", "README"]);
+        run(&a, &["commit", "-q", "-m", "init"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        let queue = |name: &str, file: &str, seq: u64| {
+            let d = clone(name);
+            std::fs::create_dir_all(d.join(file).parent().unwrap()).unwrap();
+            std::fs::write(d.join(file), "x\n").unwrap();
+            run(&d, &["add", file]);
+            run(&d, &["commit", "-q", "-m", name]);
+            run(
+                &d,
+                &[
+                    "push",
+                    "-q",
+                    "origin",
+                    &format!("HEAD:{}", queue_ref(name, seq)),
+                ],
+            );
+        };
+        queue("q1", "crates/slean-a/x.rs", 1);
+        queue("q2", "crates/slean-b/y.rs", 2);
+        queue("q3", "crates/slean-c/z.rs", 3);
+        queue("q4", "crates/slean-d/w.rs", 4);
+        let m = clone("merger");
+        let checks = std::cell::Cell::new(0);
+        let check = |dir: &Path, _: &[String]| -> Result<(), String> {
+            checks.set(checks.get() + 1);
+            if dir.join("crates/slean-b/y.rs").exists() {
+                Err("error[E0308]: mismatched types\n --> crates/slean-b/y.rs:1:1".into())
+            } else {
+                Ok(())
+            }
+        };
+        let r = round(&m, "origin", &[], &check, &|_, _| Ok(()), false).unwrap();
+        let Round::Done { landed, rejected } = r else {
+            panic!("{r:?}");
+        };
+        assert_eq!(rejected, vec!["refs/heads/queue/q2/2"]);
+        assert_eq!(landed.len(), 3);
+        // The batch, then the batch without q2 (a bisect of four would check twice more).
+        assert_eq!(checks.get(), 2);
+    }
 
     /// spec 004 FR13: queued pushes are taken oldest first; holder names become ref components.
     #[test]
