@@ -2669,9 +2669,7 @@ pub fn entry_normalize_rel_core(
 }
 
 // ---------------------------------------------------------------------------------------------
-// The visitor's monomorphic helpers (private in Norm.lean). The visitor itself (`visit`,
-// `certify`, `normalize?`, generic over the caller's monad) is still compiled, specialized at its
-// one caller (`Sym.Simp.simpArith`).
+// The visitor's monomorphic helpers (private in Norm.lean).
 
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
@@ -2779,4 +2777,1172 @@ pub fn entry_all_inv_vars(inv_vars: &lean_obj::Obj, m: &Mon) -> bool {
 /// `isInterpreted e` (private).
 pub fn entry_is_interpreted(e: Expr) -> bool {
     is_interpreted(&e)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The visitor and the entry points (`visit`, `certify`, `normalizeRel?`, `normalizeTerm?`,
+// `normalizeDvd?`, `normalize?`), generic over the caller's monad in Norm.lean and written here at
+// their one caller's: `SimpM`, for `Sym.Simp.simpArith`, whose atoms are simplified by `simp`
+// and whose side conditions go to its discharger.
+
+use crate::arith::functions::{
+    get_add_fn as v_get_add_fn, get_add_fn_p as v_get_add_fn_p, get_div_fn as v_get_div_fn,
+    get_int_smul_fn, get_inv_fn as v_get_inv_fn, get_mul_fn as v_get_mul_fn,
+    get_mul_fn_p as v_get_mul_fn_p, get_nat_smul_fn, get_nat_smul_fn_p, get_neg_fn as v_get_neg_fn,
+    get_pow_fn as v_get_pow_fn, get_pow_fn_p as v_get_pow_fn_p, get_sub_fn as v_get_sub_fn,
+};
+use crate::arith::var_rename::{expr_rename_vars, rename_var};
+use crate::simp::app::{mk_congr, mk_congr_arg};
+use crate::simp::result::{mk_eq_trans_result, result_get_result_expr, result_mark_as_done};
+use crate::simp::simp_m::result_with_context_dependent;
+use lean_obj::monad::{Layer, MonadHandle as _};
+use lean_types::init::grind::ring::comm_solver::ExprView as RingExprView;
+use lean_types::lean::expr::ExprView;
+use lean_types::lean::meta::sym::arith::norm::{
+    Context as NormContext, CoreResultView, State as NormState,
+};
+use lean_types::lean::meta::sym::arith::safe_poly::PolyConfig;
+use lean_types::lean::meta::sym::arith::types::{ClassifyResultView, Order};
+use lean_types::monad::SimpM;
+
+crate::name! {
+    V_HADD = "HAdd.hAdd",
+    V_HMUL = "HMul.hMul",
+    V_HSUB = "HSub.hSub",
+    V_NEG = "Neg.neg",
+    V_HPOW = "HPow.hPow",
+    V_HSMUL = "HSMul.hSMul",
+    V_HDIV = "HDiv.hDiv",
+    V_INV = "Inv.inv",
+    V_NAT_CAST = "NatCast.natCast",
+    V_INT_CAST = "IntCast.intCast",
+    V_OF_NAT = "OfNat.ofNat",
+    V_NAT = "Nat",
+    V_INT = "Int",
+    V_NE = "Ne",
+    V_EQ = "Eq",
+    V_LE = "LE.le",
+    V_LT = "LT.lt",
+    V_DVD = "Dvd.dvd",
+}
+
+/// A visited arithmetic subterm (Norm.lean's private `Node`): `r : e = e₁`, `re` the reification
+/// of `e₁`, `p` its polynomial; `kept` for a node kept as an atom with its subterms normalized.
+#[derive(Clone)]
+struct Node {
+    r: SResult,
+    re: RingExpr,
+    p: Poly,
+    kept: bool,
+}
+
+/// `e.appFn!` of an application.
+fn v_app_fn(e: &Expr) -> Expr {
+    match e.view() {
+        ExprView::App { r#fn, .. } => r#fn.clone(),
+        _ => unreachable!("an application"),
+    }
+}
+
+/// `e.appArg!` of an application.
+fn v_app_arg(e: &Expr) -> Expr {
+    match e.view() {
+        ExprView::App { arg, .. } => arg.clone(),
+        _ => unreachable!("an application"),
+    }
+}
+
+/// `e = .app (.app f a) b`: `(fa, f, a, b)`.
+fn bin_parts(e: &Expr) -> Option<(Expr, Expr, Expr, Expr)> {
+    match e.view() {
+        ExprView::App { r#fn: fa, arg: b } => match fa.view() {
+            ExprView::App { r#fn: f, arg: a } => {
+                Some((fa.clone(), f.clone(), a.clone(), b.clone()))
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `Poly.ofVar x`: `1 * x + 0`.
+fn poly_of_var(x: Nat) -> Poly {
+    use lean_types::init::grind::ring::comm_solver::{
+        MonApi as _, PolyApi as _, Power, PowerApi as _,
+    };
+    Poly::add(
+        Int::from_i64(1),
+        Mon::mult(Power::mk(x, Nat::small(1)), Mon::unit()),
+        Poly::num(Int::from_i64(0)),
+    )
+}
+
+/// `RingExpr.renameVars f e`.
+fn re_rename(
+    e: &RingExpr,
+    f: &lean_types::lean::meta::tactic::grind::var_rename::VarRename,
+) -> RingExpr {
+    expr_rename_vars(e, f)
+}
+
+/// `.rfl` (`Result.rfl` with its defaults).
+fn rfl0() -> SResult {
+    SResult::rfl(false, false)
+}
+
+/// `congrBin e fa f a b ra rb` (private): `e = f a b` rebuilt from the results of `a` and `b`.
+fn congr_bin(
+    d: &mut SimpM<'_>,
+    e: &Expr,
+    fa: &Expr,
+    f: &Expr,
+    a: &Expr,
+    b: &Expr,
+    ra: &SResult,
+    rb: &SResult,
+) -> Res<SResult> {
+    let r = mk_congr_arg(crate::simp::simp_m::sym(d), fa, f, a, ra)?;
+    mk_congr(crate::simp::simp_m::sym(d), e, fa, b, &r, rb)
+}
+
+/// `NormM.Context` for `kind` (`{ kind }` and the given fields).
+fn norm_context(kind: &Kind, distrib: bool, poly_cfg: PolyConfig, char_zero: bool) -> NormContext {
+    NormContext::mk(kind.clone(), distrib, poly_cfg, char_zero)
+}
+
+/// `{}` : `PolyConfig`.
+fn default_poly_config() -> PolyConfig {
+    PolyConfig::mk(
+        LOption::none(),
+        false,
+        true,
+        LOption::none(),
+        LOption::none(),
+    )
+}
+
+/// `{}` : `NormM.State`.
+fn empty_norm_state() -> NormState {
+    use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+    NormState::mk(
+        LArray::new(),
+        PersistentHashMap::<ExprPtr, Nat>::empty().into_obj(),
+        PersistentHashMap::<Nat, Nat>::empty().into_obj(),
+        PersistentHashMap::<ExprPtr, LOption<Expr>>::empty().into_obj(),
+    )
+}
+
+/// `runNormM kind x` (private): a `NormM` computation for `kind` with a fresh state.
+fn run_norm_m<R>(
+    d: &mut SimpM<'_>,
+    kind: &Kind,
+    x: impl FnOnce(&mut NormM<'_>) -> Res<R>,
+) -> Res<R> {
+    let ctx = norm_context(kind, true, default_poly_config(), false);
+    let sym = crate::simp::simp_m::sym(d);
+    Layer::run(&ctx, empty_norm_state(), sym.reborrow(), |n| {
+        let mut n = n.reborrow();
+        x(&mut n)
+    })
+    .0
+}
+
+/// The state of a visit: `VisitM`'s `NormM.Context` and `NormM.State`, and `simpArith`'s
+/// discharger (the `discharge?` of `Visitor`).
+struct Visit<'x> {
+    ctx: NormContext,
+    st: NormState,
+    disch: &'x lean_obj::Obj,
+}
+
+impl Visit<'_> {
+    /// `liftNorm x` (private): `x` on the visit's context and state.
+    fn norm<R>(&mut self, d: &mut SimpM<'_>, x: impl FnOnce(&mut NormM<'_>) -> Res<R>) -> Res<R> {
+        let st = self.st.clone();
+        let sym = crate::simp::simp_m::sym(d);
+        let (r, st) = Layer::run(&self.ctx, st, sym.reborrow(), |n| {
+            let mut n = n.reborrow();
+            x(&mut n)
+        });
+        self.st = st;
+        r
+    }
+
+    /// `runPoly x` (private): `x` with the structure's polynomial configuration.
+    fn poly<T>(
+        &self,
+        d: &mut SimpM<'_>,
+        x: impl FnOnce(&mut SymM<'_>, &PolyConfig) -> Res<Option<T>>,
+    ) -> Res<Option<T>> {
+        let cfg = self.ctx.poly_cfg().clone();
+        x(crate::simp::simp_m::sym(d), &cfg)
+    }
+
+    /// `v.simpAtom e`: `simp e`.
+    fn simp_atom(&self, d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+        crate::simp::simp_m::simp(d, e.clone())
+    }
+
+    /// `v.discharge? p`: the discharger's proof of `p`, if it solved it.
+    fn discharge(&self, d: &mut SimpM<'_>, p: Expr) -> Res<Option<Expr>> {
+        use lean_types::lean::meta::sym::simp::discharger::{DischargeResult, DischargeResultView};
+        let r = <lean_obj::closure::Closure as Value>::from_obj(self.disch.clone())
+            .call(d, vec![p.into_obj()])
+            .map_err(Exception::from_obj)?;
+        Ok(match DischargeResult::from_obj(r).view() {
+            DischargeResultView::Solved { proof, .. } => Some(proof.clone()),
+            _ => None,
+        })
+    }
+
+    /// `mkAtom e₁ r kept` (private): the node of the atom `e₁`, with `r : e = e₁`; a cast with
+    /// another instance becomes the atom with the canonical cast.
+    fn mk_atom(&mut self, d: &mut SimpM<'_>, e1: Expr, r: SResult, kept: bool) -> Res<Node> {
+        let (e1, r) =
+            if lean_calls::lean::expr::is_app_of_arity(&e1, V_NAT_CAST.get(), Nat::small(3))
+                || lean_calls::lean::expr::is_app_of_arity(&e1, V_INT_CAST.get(), Nat::small(3))
+            {
+                self.norm(d, |n| {
+                    let fn0 = v_app_fn(&e1);
+                    let f = canon_expr(n, fn0.clone())?;
+                    if f.ptr_eq(&fn0) {
+                        Ok((e1, r))
+                    } else {
+                        let e2 = crate::alpha_share_builder::mk_app_s(nsym(n), f, v_app_arg(&e1))?;
+                        let step = mk_def_eq_step(n, &e1, &e2)?;
+                        let r2 = chain_results(nsym(n), &e1, e2.clone(), &r, &step)?;
+                        Ok((e2, r2))
+                    }
+                })?
+            } else {
+                (e1, r)
+            };
+        let x = self.norm(d, |n| {
+            let x = mk_var(n, &e1);
+            if n.ctx().char_zero()
+                && let ExprView::App {
+                    r#fn: inv_f,
+                    arg: c,
+                } = e1.view()
+            {
+                let inv_fn = v_get_inv_fn(n)?;
+                let cf = canon_expr(n, inv_f.clone())?;
+                if inv_fn.ptr_eq(&cf)
+                    && let Some(k) = crate::lit_values::get_nat_value(c)
+                    && !k.is_zero()
+                {
+                    let x2 = x.clone();
+                    n.state().update(move |s| {
+                        let iv = PersistentHashMap::<Nat, Nat>::from_obj(s.inv_vars().clone())
+                            .insert(x2, k);
+                        s.with_inv_vars(iv.into_obj())
+                    });
+                }
+            }
+            Ok(x)
+        })?;
+        Ok(Node {
+            r,
+            re: RingExpr::var(x.clone()),
+            p: poly_of_var(x),
+            kept,
+        })
+    }
+
+    /// `isScalar p` (private): a constant, or in a field of characteristic zero a constant times
+    /// inverses of numerals.
+    fn is_scalar(&self, p: &Poly) -> bool {
+        match p.view() {
+            PolyView::Num { .. } => true,
+            PolyView::Add { v: m, p: rest, .. } if matches!(rest.view(), PolyView::Num { k } if *k == Int::from_i64(0)) => {
+                self.ctx.char_zero()
+                    && all_inv_vars(
+                        PersistentHashMap::<Nat, Nat>::cast_ref(self.st.inv_vars()),
+                        m,
+                    )
+            }
+            _ => false,
+        }
+    }
+
+    /// `expandMul pa pb` (private): with `distrib := false`, a product is expanded only when one
+    /// factor is a scalar or both are monomials.
+    fn expand_mul(&self, pa: &Poly, pb: &Poly) -> bool {
+        self.ctx.distrib()
+            || self.is_scalar(pa)
+            || self.is_scalar(pb)
+            || (is_monomial(pa) && is_monomial(pb))
+    }
+
+    /// `opFn ring semiring` (private): the structure's canonical function for the operator.
+    fn op_fn(
+        &mut self,
+        d: &mut SimpM<'_>,
+        ring: fn(&mut NormM<'_>) -> Res<Expr>,
+        semiring: fn(&mut NormM<'_>) -> Res<Expr>,
+    ) -> Res<Expr> {
+        self.norm(d, |n| {
+            if kind_is_ring(&get_kind(n)) {
+                ring(n)
+            } else {
+                semiring(n)
+            }
+        })
+    }
+
+    /// `isInst fn pre` (private): `pre` canonicalizes to the structure's function `fn`.
+    fn is_inst(&mut self, d: &mut SimpM<'_>, f: &Expr, pre: &Expr) -> Res<bool> {
+        let c = self.norm(d, |n| canon_expr(n, pre.clone()))?;
+        Ok(f.ptr_eq(&c))
+    }
+
+    /// `decideInvAtoms p` (private): the inverse pairs `(y, x, h)` of `p` whose side condition
+    /// `vars[x] ≠ 0` is discharged (asked once per `x`); the flag says whether one was asked now.
+    fn decide_inv_atoms(
+        &mut self,
+        d: &mut SimpM<'_>,
+        p: &Poly,
+    ) -> Res<(Vec<(Nat, Nat, Expr)>, bool)> {
+        use lean_types::lean::meta::sym::arith::types::RingApi as _;
+        use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+        let is_field = self.norm(d, |n| {
+            let k = get_kind(n);
+            is_field_kind(nsym(n), &k)
+        })?;
+        if !is_field {
+            return Ok((Vec::new(), false));
+        }
+        let vars: Vec<Expr> = self.st.vars().iter().cloned().collect();
+        let pairs = self.norm(d, |n| inv_atom_pairs(n, &vars, p))?;
+        let mut result = Vec::new();
+        let mut asked = false;
+        for (y, x) in pairs {
+            let nx = get_bang(self.st.vars(), &x, || {
+                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+            });
+            let key = ExprPtr::mk(nx.clone());
+            let found =
+                PersistentHashMap::<ExprPtr, LOption<Expr>>::cast_ref(self.st.inv_side_conds())
+                    .find(&key)
+                    .cloned();
+            let h_q: Option<Expr> = match found {
+                Some(h) => h.get().cloned(),
+                None => {
+                    asked = true;
+                    let ring = self.norm(d, |n| get_ring(n))?;
+                    let zero = self.norm(d, |n| {
+                        crate::arith::denote_expr::denote_num(n, &Int::from_i64(0))
+                    })?;
+                    let prop = app(
+                        cl(
+                            V_NE.get(),
+                            &[&lean_types::lean::level::Level::succ(ring.u().clone())],
+                        ),
+                        &[ring.r#type(), &nx, &zero],
+                    );
+                    let h_q = self.discharge(d, prop)?;
+                    let stored = match &h_q {
+                        Some(h) => LOption::some(h.clone()),
+                        None => LOption::none(),
+                    };
+                    let isc = PersistentHashMap::<ExprPtr, LOption<Expr>>::from_obj(
+                        self.st.inv_side_conds().clone(),
+                    )
+                    .insert(key, stored);
+                    self.st = self.st.clone().with_inv_side_conds(isc.into_obj());
+                    h_q
+                }
+            };
+            if let Some(h) = h_q {
+                result.push((y, x, h));
+            }
+        }
+        Ok((result, asked))
+    }
+
+    /// `certify e₁ n` (private): the proof `e₁ = e'` that the visited node `n` of `e₁` equals its
+    /// normal form `e'`, `done`; a plain atom is `.rfl` without `done`.
+    fn certify(&mut self, d: &mut SimpM<'_>, e1: &Expr, n: &Node) -> Res<SResult> {
+        if matches!(n.re.view(), RingExprView::Var { .. }) {
+            return Ok(SResult::rfl(n.kept, false));
+        }
+        let (ainvs, cd) = self.decide_inv_atoms(d, &n.p)?;
+        let r: CoreResult = self.norm(d, |nm| {
+            let (f, vars) = compact_vars(nm, &n.re);
+            let ainvs: Vec<(Nat, Nat, Expr)> = ainvs
+                .iter()
+                .map(|(y, x, h)| (rename_var(&f, y), rename_var(&f, x), h.clone()))
+                .collect();
+            let comm = nm.ctx().poly_cfg().commutative();
+            let p = rename_poly(&n.p, &f, comm);
+            mk_certificate(nm, e1, &re_rename(&n.re, &f), &p, vars, &ainvs)
+        })?;
+        Ok(match r.view() {
+            CoreResultView::NotApplicable => SResult::rfl(false, cd),
+            CoreResultView::Normal => SResult::rfl(true, cd),
+            CoreResultView::Step { e_prime, h } => {
+                SResult::step(e_prime.clone(), h.clone(), true, cd)
+            }
+            CoreResultView::_Phantom(..) => unreachable!(),
+        })
+    }
+
+    /// `normalizeNode e n` (private): `certify` chained with the node's own result.
+    fn normalize_node(&mut self, d: &mut SimpM<'_>, e: &Expr, n: &Node) -> Res<SResult> {
+        let e1 = result_get_result_expr(e, &n.r);
+        let c = self.certify(d, &e1, n)?;
+        chain_results(crate::simp::simp_m::sym(d), e, e1, &n.r, &c)
+    }
+
+    /// `chainNode e e₂ r₁ n` (private): the node of `e₂`, a term `e` was rewritten to by `r₁`.
+    fn chain_node(
+        &mut self,
+        d: &mut SimpM<'_>,
+        e: &Expr,
+        e2: Expr,
+        r1: &SResult,
+        n: Node,
+    ) -> Res<Node> {
+        let r = chain_results(crate::simp::simp_m::sym(d), e, e2, r1, &n.r)?;
+        Ok(Node { r, ..n })
+    }
+
+    /// `numNode e₁ r k` (private): the node of the structure's numeral `k` at `e₁`.
+    fn num_node(&mut self, e1: &Expr, r: SResult, k: Int) -> Res<Node> {
+        let _ = e1;
+        let p = crate::arith::safe_poly::num_node(self.ctx.poly_cfg(), &k);
+        Ok(Node {
+            r,
+            re: RingExpr::num(k),
+            p,
+            kept: false,
+        })
+    }
+
+    /// The `atom` case of `visit`: `e` simplified by `simpAtom`; its result visited when the
+    /// structure interprets it.
+    fn visit_atom(&mut self, d: &mut SimpM<'_>, e: &Expr) -> Res<Node> {
+        let r = self.simp_atom(d, e)?;
+        let e1 = result_get_result_expr(e, &r);
+        if !e1.ptr_eq(e) && is_interpreted(&e1) {
+            let n = self.visit(d, &e1)?;
+            self.chain_node(d, e, e1, &r, n)
+        } else {
+            self.mk_atom(d, e1, r, false)
+        }
+    }
+
+    /// The `keep` case of `visit`: a product or power kept as an atom, its factors normalized.
+    #[allow(clippy::too_many_arguments)]
+    fn keep(
+        &mut self,
+        d: &mut SimpM<'_>,
+        e: &Expr,
+        fa: &Expr,
+        f: &Expr,
+        a: &Expr,
+        b: &Expr,
+        ra: &SResult,
+        rb: &SResult,
+    ) -> Res<Node> {
+        let r = congr_bin(d, e, fa, f, a, b, ra, rb)?;
+        let e1 = result_get_result_expr(e, &r);
+        self.mk_atom(d, e1, r, true)
+    }
+
+    /// `unexpected`: the issue of an interpreted operator with another instance.
+    fn unexpected(&mut self, d: &mut SimpM<'_>, e: &Expr) -> Res<()> {
+        let msg = slean_core::m!(
+            "ring term with unexpected instance",
+            slean_core::rt::message::indent_expr(e)
+        );
+        crate::sym_m::report_issue_if_verbose(crate::simp::simp_m::sym(d), msg)
+    }
+
+    /// `unexpectedBin`: the issue, then the node kept with its children normalized.
+    #[allow(clippy::too_many_arguments)]
+    fn unexpected_bin(
+        &mut self,
+        d: &mut SimpM<'_>,
+        e: &Expr,
+        fa: &Expr,
+        f: &Expr,
+        a: &Expr,
+        b: &Expr,
+        na: &Node,
+        nb: &Node,
+    ) -> Res<Node> {
+        self.unexpected(d, e)?;
+        let ra = self.normalize_node(d, a, na)?;
+        let rb = self.normalize_node(d, b, nb)?;
+        self.keep(d, e, fa, f, a, b, &ra, &rb)
+    }
+
+    /// `binNode`: the binary node with the visited children, or over the budget the node kept
+    /// with its children normalized.
+    #[allow(clippy::too_many_arguments)]
+    fn bin_node(
+        &mut self,
+        d: &mut SimpM<'_>,
+        e: &Expr,
+        fa: &Expr,
+        f: &Expr,
+        a: &Expr,
+        b: &Expr,
+        na: &Node,
+        nb: &Node,
+        re: RingExpr,
+        p: impl FnOnce(&mut SymM<'_>, &PolyConfig) -> Res<Option<Poly>>,
+    ) -> Res<Node> {
+        match self.poly(d, p)? {
+            Some(p) => {
+                let r = congr_bin(d, e, fa, f, a, b, &na.r, &nb.r)?;
+                Ok(Node {
+                    r,
+                    re,
+                    p,
+                    kept: false,
+                })
+            }
+            None => {
+                let ra = self.normalize_node(d, a, na)?;
+                let rb = self.normalize_node(d, b, nb)?;
+                self.keep(d, e, fa, f, a, b, &ra, &rb)
+            }
+        }
+    }
+
+    /// `bin fn mk op`: a binary node, its reification and polynomial built from its children's.
+    fn bin(
+        &mut self,
+        d: &mut SimpM<'_>,
+        e: &Expr,
+        fn_: &Expr,
+        mk: fn(RingExpr, RingExpr) -> RingExpr,
+        op: impl FnOnce(&mut SymM<'_>, &PolyConfig, &Poly, &Poly) -> Res<Option<Poly>>,
+    ) -> Res<Node> {
+        let Some((fa, f, a, b)) = bin_parts(e) else {
+            unreachable!("a binary operator application")
+        };
+        let na = self.visit(d, &a)?;
+        let nb = self.visit(d, &b)?;
+        if !self.is_inst(d, fn_, &f)? {
+            return self.unexpected_bin(d, e, &fa, &f, &a, &b, &na, &nb);
+        }
+        let re = mk(na.re.clone(), nb.re.clone());
+        let (pa, pb) = (na.p.clone(), nb.p.clone());
+        self.bin_node(d, e, &fa, &f, &a, &b, &na, &nb, re, move |s, cfg| {
+            op(s, cfg, &pa, &pb)
+        })
+    }
+
+    /// `visit e` (private): the node of `e`, its arithmetic tree traversed bottom-up.
+    fn visit(&mut self, d: &mut SimpM<'_>, e: &Expr) -> Res<Node> {
+        use crate::arith::safe_poly as sp;
+        let kind = self.norm(d, |n| Ok(get_kind(n)))?;
+        let is_ring = kind_is_ring(&kind);
+        let is_field = self.norm(d, |n| is_field_kind(nsym(n), &kind))?;
+        // Metadata is transparent to the kernel: an annotated node is normalized without it.
+        if let ExprView::Mdata { expr: b, .. } = e.view() {
+            let b = b.clone();
+            let n = self.visit(d, &b)?;
+            let r = match n.r.view() {
+                ResultView::Rfl {
+                    context_dependent: cd,
+                    ..
+                } => {
+                    let h = crate::infer_type::mk_eq_refl(crate::simp::simp_m::sym(d), b.clone())?;
+                    SResult::step(b.clone(), h, false, cd)
+                }
+                _ => n.r.clone(),
+            };
+            return Ok(Node { r, ..n });
+        }
+        let (head, args) = spine_m(d, e);
+        let of = |n: &Name, k: usize| crate::expr_match::safe::app_of(&head, &args, n, k);
+        if of(V_HADD.get(), 6).is_some() {
+            let f = self.op_fn(d, v_get_add_fn, v_get_add_fn_p)?;
+            return self.bin(d, e, &f, RingExpr::add, |s, cfg, pa, pb| {
+                sp::combine(s, cfg, pa, pb)
+            });
+        }
+        if of(V_HMUL.get(), 6).is_some() {
+            let Some((fa, f, a, b)) = bin_parts(e) else {
+                unreachable!("a binary operator application")
+            };
+            let na = self.visit(d, &a)?;
+            let nb = self.visit(d, &b)?;
+            let mul_fn = self.op_fn(d, v_get_mul_fn, v_get_mul_fn_p)?;
+            if !self.is_inst(d, &mul_fn, &f)? {
+                return self.unexpected_bin(d, e, &fa, &f, &a, &b, &na, &nb);
+            }
+            if self.expand_mul(&na.p, &nb.p) {
+                let re = RingExpr::mul(na.re.clone(), nb.re.clone());
+                let (pa, pb) = (na.p.clone(), nb.p.clone());
+                return self.bin_node(d, e, &fa, &f, &a, &b, &na, &nb, re, move |s, cfg| {
+                    sp::mul(s, cfg, &pa, &pb)
+                });
+            }
+            let ra = self.normalize_node(d, &a, &na)?;
+            let rb = self.normalize_node(d, &b, &nb)?;
+            return self.keep(d, e, &fa, &f, &a, &b, &ra, &rb);
+        }
+        if of(V_HSUB.get(), 6).is_some() {
+            if !is_ring {
+                return self.visit_atom(d, e);
+            }
+            let f = self.norm(d, v_get_sub_fn)?;
+            return self.bin(d, e, &f, RingExpr::sub, |s, cfg, pa, pb| {
+                let pb = sp::mul_const(cfg, &Int::from_i64(-1), pb.clone());
+                sp::combine(s, cfg, pa, &pb)
+            });
+        }
+        if of(V_NEG.get(), 3).is_some() {
+            if !is_ring {
+                return self.visit_atom(d, e);
+            }
+            let ExprView::App { r#fn: f, arg: a } = e.view() else {
+                unreachable!("an application")
+            };
+            let (f, a) = (f.clone(), a.clone());
+            let na = self.visit(d, &a)?;
+            let neg_fn = self.norm(d, v_get_neg_fn)?;
+            let ok = self.is_inst(d, &neg_fn, &f)?;
+            if !ok {
+                self.unexpected(d, e)?;
+            }
+            let p = if ok {
+                let pa = na.p.clone();
+                self.poly(d, |_, cfg| {
+                    Ok(Some(sp::mul_const(cfg, &Int::from_i64(-1), pa)))
+                })?
+            } else {
+                None
+            };
+            return match p {
+                Some(p) => {
+                    let r = mk_congr_arg(crate::simp::simp_m::sym(d), e, &f, &a, &na.r)?;
+                    Ok(Node {
+                        r,
+                        re: RingExpr::neg(na.re.clone()),
+                        p,
+                        kept: false,
+                    })
+                }
+                None => {
+                    let ra = self.normalize_node(d, &a, &na)?;
+                    let r = mk_congr_arg(crate::simp::simp_m::sym(d), e, &f, &a, &ra)?;
+                    let e1 = result_get_result_expr(e, &r);
+                    self.mk_atom(d, e1, r, true)
+                }
+            };
+        }
+        if let Some([_, _, _, _, _, k]) = of(V_HPOW.get(), 6) {
+            // Only literal exponents are interpreted; the exponent is not simplified.
+            let Some(kv) = crate::lit_values::get_nat_value(k) else {
+                return self.visit_atom(d, e);
+            };
+            let Some((fa, f, a, k)) = bin_parts(e) else {
+                unreachable!("a binary operator application")
+            };
+            let na = self.visit(d, &a)?;
+            let pow_fn = self.op_fn(d, v_get_pow_fn, v_get_pow_fn_p)?;
+            let ok = self.is_inst(d, &pow_fn, &f)?;
+            if !ok {
+                self.unexpected(d, e)?;
+            }
+            let expand = ok && (self.ctx.distrib() || is_monomial(&na.p));
+            let p = if expand {
+                let (re, pa, kv2) = (na.re.clone(), na.p.clone(), kv.clone());
+                self.poly(d, move |s, cfg| sp::pow_node(s, cfg, &re, &pa, &kv2))?
+            } else {
+                None
+            };
+            return match p {
+                Some(p) => {
+                    let r = congr_bin(d, e, &fa, &f, &a, &k, &na.r, &rfl0())?;
+                    Ok(Node {
+                        r,
+                        re: RingExpr::pow(na.re.clone(), kv),
+                        p,
+                        kept: false,
+                    })
+                }
+                None => {
+                    let ra = self.normalize_node(d, &a, &na)?;
+                    self.keep(d, e, &fa, &f, &a, &k, &ra, &rfl0())
+                }
+            };
+        }
+        if let Some([sigma, _, _, _, _, _]) = of(V_HSMUL.get(), 6) {
+            let is_nat = matches!(sigma.view(), ExprView::Const { decl_name, .. } if decl_name == V_NAT.get());
+            let is_int = matches!(sigma.view(), ExprView::Const { decl_name, .. } if decl_name == V_INT.get());
+            if !(is_nat || (is_ring && is_int)) {
+                return self.visit_atom(d, e);
+            }
+            // The instance must be the structure's `nsmul`/`zsmul`; compare the canonicalized prefix.
+            let k_ring = kind_is_ring(&kind);
+            let f = self.norm(d, |n| match (k_ring, is_nat) {
+                (true, true) => get_nat_smul_fn(n),
+                (true, false) => get_int_smul_fn(n),
+                (false, _) => get_nat_smul_fn_p(n),
+            })?;
+            if !self.is_inst(d, &f, &v_app_fn(&v_app_fn(e)))? {
+                return self.visit_atom(d, e);
+            }
+            let Some((fk, f, k, a)) = bin_parts(e) else {
+                unreachable!("a binary operator application")
+            };
+            // The scalar is an atom of its own type; `k • a` is then `↑k * a`, visited as such.
+            let rk = self.simp_atom(d, &k)?;
+            let r1 = congr_bin(d, e, &fk, &f, &k, &a, &rk, &rfl0())?;
+            let e1 = result_get_result_expr(e, &r1);
+            let kind2 = kind.clone();
+            let (e2, h2) = self.norm(d, |n| {
+                mk_smul_step(
+                    n,
+                    &kind2,
+                    is_nat,
+                    &e1,
+                    &v_app_arg(&v_app_fn(&e1)),
+                    &v_app_arg(&e1),
+                )
+            })?;
+            let r1 = chain_results(
+                crate::simp::simp_m::sym(d),
+                e,
+                e1,
+                &r1,
+                &SResult::step(e2.clone(), h2, false, false),
+            )?;
+            let n = self.visit(d, &e2)?;
+            return self.chain_node(d, e, e2, &r1, n);
+        }
+        if let Some([_, _, _, _, a, b]) = of(V_HDIV.get(), 6) {
+            if !is_field {
+                return self.visit_atom(d, e);
+            }
+            let div_fn = self.norm(d, v_get_div_fn)?;
+            if !self.is_inst(d, &div_fn, &v_app_fn(&v_app_fn(e)))? {
+                return self.visit_atom(d, e);
+            }
+            let (a, b) = (a.clone(), b.clone());
+            let (e2, h) = self.norm(d, |n| mk_div_step(n, e, &a, &b))?;
+            let n = self.visit(d, &e2)?;
+            return self.chain_node(d, e, e2.clone(), &SResult::step(e2, h, false, false), n);
+        }
+        if of(V_INV.get(), 3).is_some() {
+            if !is_field {
+                return self.visit_atom(d, e);
+            }
+            let inv_fn = self.norm(d, v_get_inv_fn)?;
+            if !self.is_inst(d, &inv_fn, &v_app_fn(e))? {
+                return self.visit_atom(d, e);
+            }
+            // Simplify `x` (a proper subterm), then rewrite `x'⁻¹`.
+            let ExprView::App { r#fn: f, arg: x } = e.view() else {
+                unreachable!("an application")
+            };
+            let (f, x) = (f.clone(), x.clone());
+            let rx = self.simp_atom(d, &x)?;
+            let r = mk_congr_arg(crate::simp::simp_m::sym(d), e, &f, &x, &rx)?;
+            let e1 = result_get_result_expr(e, &r);
+            let step = self.norm(d, |n| mk_inv_step_q(n, &e1, &v_app_arg(&e1)))?;
+            return match step {
+                Some((e2, h1)) => {
+                    let r = chain_results(
+                        crate::simp::simp_m::sym(d),
+                        e,
+                        e1,
+                        &r,
+                        &SResult::step(e2.clone(), h1, false, false),
+                    )?;
+                    let n = self.visit(d, &e2)?;
+                    self.chain_node(d, e, e2, &r, n)
+                }
+                None => self.mk_atom(d, e1, r, false),
+            };
+        }
+        if let Some([_, _, a]) = of(V_NAT_CAST.get(), 3) {
+            let Some(k) = crate::lit_values::get_nat_value(a) else {
+                return self.visit_atom(d, e);
+            };
+            // A cast of a numeral becomes the numeral of the carrier; with another cast instance it
+            // is an atom that `simpAtom` must not visit.
+            let kind2 = kind.clone();
+            return match self.norm(d, |n| mk_cast_lit_step_q(n, &kind2, e))? {
+                Some((e2, h)) => self.num_node(
+                    &e2.clone(),
+                    SResult::step(e2, h, false, false),
+                    Int::of_nat(&k),
+                ),
+                None => self.mk_atom(d, e.clone(), rfl0(), false),
+            };
+        }
+        if let Some([_, _, a]) = of(V_INT_CAST.get(), 3) {
+            if !is_ring {
+                return self.visit_atom(d, e);
+            }
+            let Some(k) = crate::lit_values::get_int_value(a) else {
+                return self.visit_atom(d, e);
+            };
+            let kind2 = kind.clone();
+            return match self.norm(d, |n| mk_cast_lit_step_q(n, &kind2, e))? {
+                Some((e2, h)) => self.num_node(&e2.clone(), SResult::step(e2, h, false, false), k),
+                None => self.mk_atom(d, e.clone(), rfl0(), false),
+            };
+        }
+        if let Some([_, n, _]) = of(V_OF_NAT.get(), 3) {
+            // `Sym.canon` leaves a raw literal here; anything else is an atom.
+            return match n.view() {
+                ExprView::Lit { a0: val } => match val.view() {
+                    lean_types::lean::expr::LiteralView::NatVal { val: k } => {
+                        let k = Int::of_nat(&k.clone());
+                        self.num_node(e, rfl0(), k)
+                    }
+                    _ => self.mk_atom(d, e.clone(), rfl0(), false),
+                },
+                _ => self.mk_atom(d, e.clone(), rfl0(), false),
+            };
+        }
+        if let Some([_, n]) = of(BIT_VEC_OF_NAT.get(), 2) {
+            return match n.view() {
+                ExprView::Lit { a0: val } => match val.view() {
+                    lean_types::lean::expr::LiteralView::NatVal { val: k } => {
+                        let k = Int::of_nat(&k.clone());
+                        self.num_node(e, rfl0(), k)
+                    }
+                    _ => self.visit_atom(d, e),
+                },
+                _ => self.visit_atom(d, e),
+            };
+        }
+        self.visit_atom(d, e)
+    }
+}
+
+/// `runNorm kind distrib k` (private): the visit `k` for `kind` with a fresh variable array.
+fn run_norm<R>(
+    d: &mut SimpM<'_>,
+    kind: &Kind,
+    distrib: bool,
+    disch: &lean_obj::Obj,
+    k: impl FnOnce(&mut Visit<'_>, &mut SimpM<'_>) -> Res<R>,
+) -> Res<R> {
+    let (poly_cfg, char_zero) = run_norm_m(d, kind, |n| {
+        let cfg = poly_config(n)?;
+        let cz = field_char0_q(n)?.is_some();
+        Ok((cfg, cz))
+    })?;
+    let mut v = Visit {
+        ctx: norm_context(kind, distrib, poly_cfg, char_zero),
+        st: empty_norm_state(),
+        disch,
+    };
+    k(&mut v, d)
+}
+
+/// `classifyKind? α` (private): the kind of the structure of `α`, if supported.
+fn classify_kind_q(d: &mut SimpM<'_>, alpha: &Expr) -> Res<Option<Kind>> {
+    let c = crate::arith::classify::classify_q(crate::simp::simp_m::sym(d), alpha)?;
+    Ok(match c.view() {
+        ClassifyResultView::CommRing { id } => Some(Kind::comm_ring(id.clone())),
+        ClassifyResultView::CommSemiring { id } => Some(Kind::comm_semiring(id.clone())),
+        ClassifyResultView::NonCommRing { id } => Some(Kind::ring(id.clone())),
+        ClassifyResultView::NonCommSemiring { id } => Some(Kind::semiring(id.clone())),
+        _ => None,
+    })
+}
+
+/// The `RelKind` constructors (`eq`, `le`, `lt`), passed unboxed.
+const REL_EQ: u8 = 0;
+const REL_LE: u8 = 1;
+const REL_LT: u8 = 2;
+
+/// `normalizeRel? v rel α e lhs rhs lhsOnly distrib` (private).
+#[allow(clippy::too_many_arguments)]
+fn normalize_rel_q(
+    d: &mut SimpM<'_>,
+    disch: &lean_obj::Obj,
+    rel: u8,
+    alpha: &Expr,
+    e: &Expr,
+    lhs: &Expr,
+    rhs: &Expr,
+    lhs_only: bool,
+    distrib: bool,
+) -> Res<SResult> {
+    let Some(kind) = classify_kind_q(d, alpha)? else {
+        return Ok(rfl0());
+    };
+    let order_q: Option<Order> = if rel == REL_EQ {
+        None
+    } else {
+        let Some(id) =
+            crate::arith::classify::classify_order_q(crate::simp::simp_m::sym(d), alpha)?
+        else {
+            return Ok(rfl0());
+        };
+        let st = crate::arith::types::get_arith_state(crate::simp::simp_m::sym(d))?;
+        use lean_types::lean::meta::sym::arith::types::StateApi as _;
+        let o = get_bang(st.orders(), &id, || {
+            lean_types::lean::meta::sym::arith::types::Order::from_obj(lean_obj::Obj::boxed(0))
+        });
+        if o.ordered_ring_inst_q().get().is_none() {
+            return Ok(rfl0());
+        }
+        if rel == REL_LT && o.lawful_order_lt_inst_q().get().is_none() {
+            return Ok(rfl0());
+        }
+        let f = if rel == REL_LE {
+            o.le_fn().clone()
+        } else {
+            o.lt_fn_q().get().cloned().unwrap_or_else(|| {
+                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none");
+                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+            })
+        };
+        let pre = v_app_fn(&v_app_fn(e));
+        let ok = run_norm_m(d, &kind, |n| Ok(f.ptr_eq(&canon_expr(n, pre)?)))?;
+        if !ok {
+            return Ok(rfl0());
+        }
+        Some(o)
+    };
+    run_norm(d, &kind, distrib, disch, |v, d| {
+        let nl = v.visit(d, lhs)?;
+        let nr = v.visit(d, rhs)?;
+        let Some((fa, f, a, b)) = bin_parts(e) else {
+            unreachable!("a relation application")
+        };
+        let r0 = congr_bin(d, e, &fa, &f, &a, &b, &nl.r, &nr.r)?;
+        let e1 = result_get_result_expr(e, &r0);
+        let lhs1 = v_app_arg(&v_app_fn(&e1));
+        let rhs1 = v_app_arg(&e1);
+        let rel_fn = match (rel, &order_q) {
+            (REL_LE, Some(o)) => o.le_fn().clone(),
+            (REL_LT, Some(o)) => o.lt_fn_q().get().cloned().unwrap_or_else(|| {
+                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none");
+                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+            }),
+            _ => v_app_fn(&v_app_fn(&e1)),
+        };
+        // In a field, the inverse pairs are those of `lhs - rhs`.
+        let kind2 = kind.clone();
+        let is_field = v.norm(d, |n| is_field_kind(nsym(n), &kind2))?;
+        let (ainvs, cd) = if is_field {
+            let (pl, pr) = (nl.p.clone(), nr.p.clone());
+            let pd = v.poly(d, move |s, cfg| {
+                let npr = crate::arith::safe_poly::mul_const(cfg, &Int::from_i64(-1), pr);
+                crate::arith::safe_poly::combine(s, cfg, &pl, &npr)
+            })?;
+            match pd {
+                Some(pd) => v.decide_inv_atoms(d, &pd)?,
+                None => (Vec::new(), false),
+            }
+        } else {
+            (Vec::new(), false)
+        };
+        let r: CoreResult = v.norm(d, |n| {
+            let (f, vars) = compact_vars(n, &RingExpr::add(nl.re.clone(), nr.re.clone()));
+            let ainvs: Vec<(Nat, Nat, Expr)> = ainvs
+                .iter()
+                .map(|(y, x, h)| (rename_var(&f, y), rename_var(&f, x), h.clone()))
+                .collect();
+            let comm = n.ctx().poly_cfg().commutative();
+            normalize_rel_core(
+                n,
+                rel,
+                &rel_fn,
+                order_q.as_ref(),
+                &e1,
+                &lhs1,
+                &rhs1,
+                &re_rename(&nl.re, &f),
+                &re_rename(&nr.re, &f),
+                &rename_poly(&nl.p, &f, comm),
+                &rename_poly(&nr.p, &f, comm),
+                &vars,
+                &ainvs,
+                lhs_only,
+            )
+        })?;
+        match r.view() {
+            CoreResultView::NotApplicable => Ok(if cd {
+                result_with_context_dependent(r0)
+            } else {
+                r0
+            }),
+            CoreResultView::Normal => {
+                let r = result_mark_as_done(r0);
+                Ok(if cd {
+                    result_with_context_dependent(r)
+                } else {
+                    r
+                })
+            }
+            CoreResultView::Step { e_prime, h: h2 } => match r0.view() {
+                ResultView::Rfl {
+                    context_dependent: cd0,
+                    ..
+                } => Ok(SResult::step(e_prime.clone(), h2.clone(), true, cd0 || cd)),
+                ResultView::Step {
+                    proof: h1,
+                    context_dependent: cd0,
+                    ..
+                } => mk_eq_trans_result(
+                    crate::simp::simp_m::sym(d),
+                    e,
+                    e1,
+                    h1.clone(),
+                    &SResult::step(e_prime.clone(), h2.clone(), true, cd),
+                    cd0,
+                ),
+                ResultView::_Phantom(..) => unreachable!(),
+            },
+            CoreResultView::_Phantom(..) => unreachable!(),
+        }
+    })
+}
+
+/// `normalizeTerm? v e distrib` (private): an arithmetic term in polynomial normal form.
+fn normalize_term_q(
+    d: &mut SimpM<'_>,
+    disch: &lean_obj::Obj,
+    e: &Expr,
+    distrib: bool,
+) -> Res<SResult> {
+    let Some(alpha) = get_arith_type_q(e) else {
+        return Ok(rfl0());
+    };
+    let Some(kind) = classify_kind_q(d, &alpha)? else {
+        return Ok(rfl0());
+    };
+    let is_ring = kind_is_ring(&kind);
+    let is_field = is_field_kind(crate::simp::simp_m::sym(d), &kind)?;
+    // Roots that the structure does not interpret are atoms.
+    let (head, args) = spine_m(d, e);
+    let of = |n: &Name, k: usize| crate::expr_match::safe::app_of(&head, &args, n, k);
+    if let Some([_, _, _, _, _, k]) = of(V_HPOW.get(), 6) {
+        if crate::lit_values::get_nat_value(k).is_none() {
+            return Ok(rfl0());
+        }
+    } else if of(V_HSUB.get(), 6).is_some() || of(V_NEG.get(), 3).is_some() {
+        if !is_ring {
+            return Ok(rfl0());
+        }
+    } else if of(V_HDIV.get(), 6).is_some() || of(V_INV.get(), 3).is_some() {
+        if !is_field {
+            return Ok(rfl0());
+        }
+    } else if of(V_INT_CAST.get(), 3).is_some() && !is_ring {
+        return Ok(rfl0());
+    }
+    run_norm(d, &kind, distrib, disch, |v, d| {
+        let n = v.visit(d, e)?;
+        v.normalize_node(d, e, &n)
+    })
+}
+
+/// `normalizeDvd? v e dvdFn arg k distrib` (private): `k ∣ arg` over `Int` divided by the gcd.
+fn normalize_dvd_q(
+    d: &mut SimpM<'_>,
+    disch: &lean_obj::Obj,
+    e: &Expr,
+    dvd_fn: &Expr,
+    arg: &Expr,
+    k: &Int,
+    distrib: bool,
+) -> Res<SResult> {
+    let kind = match classify_kind_q(d, &v_app_arg(&v_app_fn(dvd_fn)))? {
+        Some(kind) if matches!(kind.view(), KindView::CommRing { .. }) => kind,
+        _ => return Ok(rfl0()),
+    };
+    run_norm(d, &kind, distrib, disch, |v, d| {
+        let n = v.visit(d, arg)?;
+        let ExprView::App { r#fn: f, arg: a } = e.view() else {
+            unreachable!("an application")
+        };
+        let r0 = mk_congr_arg(crate::simp::simp_m::sym(d), e, f, a, &n.r)?;
+        let e1 = result_get_result_expr(e, &r0);
+        let r: CoreResult = v.norm(d, |nm| {
+            let (f, vars) = compact_vars(nm, &n.re);
+            let comm = nm.ctx().poly_cfg().commutative();
+            normalize_dvd_core(
+                nm,
+                &e1,
+                dvd_fn,
+                k,
+                &re_rename(&n.re, &f),
+                &rename_poly(&n.p, &f, comm),
+                &vars,
+            )
+        })?;
+        match r.view() {
+            CoreResultView::NotApplicable => Ok(r0),
+            CoreResultView::Normal => Ok(result_mark_as_done(r0)),
+            CoreResultView::Step { e_prime, h: h2 } => match r0.view() {
+                ResultView::Rfl {
+                    context_dependent: cd0,
+                    ..
+                } => Ok(SResult::step(e_prime.clone(), h2.clone(), true, cd0)),
+                ResultView::Step {
+                    proof: h1,
+                    context_dependent: cd0,
+                    ..
+                } => mk_eq_trans_result(
+                    crate::simp::simp_m::sym(d),
+                    e,
+                    e1,
+                    h1.clone(),
+                    &SResult::step(e_prime.clone(), h2.clone(), true, false),
+                    cd0,
+                ),
+                ResultView::_Phantom(..) => unreachable!(),
+            },
+            CoreResultView::_Phantom(..) => unreachable!(),
+        }
+    })
+}
+
+/// `normalize? e simp discharge? lhsOnly distrib` at `SimpM` (`simpArith`'s instance): `e` (a
+/// relation, an `Int` divisibility constraint with a nonzero numeral, or an arithmetic term) in
+/// polynomial normal form, its atoms simplified with `simp`, the side conditions `x ≠ 0` proved
+/// by the discharger `disch`.
+pub fn normalize_q(
+    d: &mut SimpM<'_>,
+    e: &Expr,
+    disch: &lean_obj::Obj,
+    lhs_only: bool,
+    distrib: bool,
+) -> Res<SResult> {
+    let (head, args) = spine_m(d, e);
+    let of = |n: &Name, k: usize| crate::expr_match::safe::app_of(&head, &args, n, k);
+    if let Some([alpha, lhs, rhs]) = of(V_EQ.get(), 3) {
+        return normalize_rel_q(d, disch, REL_EQ, alpha, e, lhs, rhs, lhs_only, distrib);
+    }
+    if let Some([alpha, _, lhs, rhs]) = of(V_LE.get(), 4) {
+        return normalize_rel_q(d, disch, REL_LE, alpha, e, lhs, rhs, lhs_only, distrib);
+    }
+    if let Some([alpha, _, lhs, rhs]) = of(V_LT.get(), 4) {
+        return normalize_rel_q(d, disch, REL_LT, alpha, e, lhs, rhs, lhs_only, distrib);
+    }
+    if let Some([alpha, _, k, arg]) = of(V_DVD.get(), 4) {
+        if matches!(alpha.view(), ExprView::Const { decl_name, .. } if decl_name == V_INT.get())
+            && let Some(kv) = crate::lit_values::get_int_value(k)
+            && kv != Int::from_i64(0)
+        {
+            return normalize_dvd_q(d, disch, e, &v_app_fn(&v_app_fn(e)), arg, &kv, distrib);
+        }
+        return normalize_term_q(d, disch, e, distrib);
+    }
+    normalize_term_q(d, disch, e, distrib)
+}
+
+/// What a `match_expr e with` `do` element (`meta := true`, the default) matches on:
+/// `instantiateMVarsIfMVarApp e`'s head and arguments.
+fn spine_m(d: &mut SimpM<'_>, e: &Expr) -> (Expr, Vec<Expr>) {
+    let meta = crate::simp::simp_m::sym(d).inner_mut();
+    let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta, e);
+    crate::expr_match::safe::spine(&e)
 }

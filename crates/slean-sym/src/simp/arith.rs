@@ -2,9 +2,8 @@
 //! its affiliates, Apache 2.0), its `Nat` relation simproc (`simpNatRel`: `a + (k+1) = 0`,
 //! `0 = a + (k+1)`, `0 ≤ a`, `a + (k+1) ≤ 0` decided)
 //!
-//! and `simpArith`, whose `Arith.normalize?` (generic over the caller's monad) is still the
-//! compiled specialization at `SimpM`. Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! and `simpArith` (over `Arith.normalize?` at `SimpM`, in arith/norm.rs). Safe code over
+//! lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::expr_match::safe::{app_of, spine};
 use crate::lit_values::get_nat_value;
@@ -55,7 +54,9 @@ fn is_nat_const(e: &Expr) -> bool {
 
 /// `simpNatRel e`.
 pub fn simp_nat_rel(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    let (f, args) = spine(&e);
+    // A `match_expr` `do` element: on `instantiateMVarsIfMVarApp e`.
+    let em = slean_meta::offset::instantiate_mvars_if_mvar_app(sym(d).inner_mut(), &e);
+    let (f, args) = spine(&em);
     if let Some([alpha, lhs, rhs]) = app_of(&f, &args, EQ.get(), 3) {
         if !is_nat_const(alpha) {
             return Ok(SResult::rfl(false, false));
@@ -117,16 +118,6 @@ use lean_types::lean::meta::sym::simp::simp_m::ResultView;
 name! {
     LT = "LT.lt",
     DVD = "Dvd.dvd",
-}
-
-mod arith_imports {
-    lean_obj::import! {
-        /// `simp` as a `Simproc` value (`simpArith`'s `simpAtom`).
-        pub pap fn simp_simproc() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simp___boxed" / 11;
-        /// `simpArith`'s side-condition prover over the discharger `d` (its `_lam_0`).
-        pub pap fn simp_arith_discharge(d: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_Sym_Simp_simpArith___lam__0___boxed" / 12;
-    }
 }
 
 /// `e.appArg!` of a relation application.
@@ -205,16 +196,7 @@ pub fn simp_arith(
     distrib: bool,
     e: Expr,
 ) -> Res<SResult> {
-    let simp_atom = arith_imports::simp_simproc().into_obj();
-    let discharge = arith_imports::simp_arith_discharge(disch).into_obj();
-    let r = lean_calls::lean::meta::sym::simp::arith::normalize_q_simp_arith(
-        d,
-        e.clone(),
-        simp_atom,
-        discharge,
-        lhs_only,
-        distrib,
-    )?;
+    let r = crate::arith::norm::normalize_q(d, &e, &disch, lhs_only, distrib)?;
     match r.view() {
         ResultView::Rfl {
             done: true,
