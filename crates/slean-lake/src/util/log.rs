@@ -780,3 +780,39 @@ pub fn logger_io_inst_monad_lift_log_io_lam_2(
         est_error_unit()
     }
 }
+
+// ----- Running logging monads with a `LogConfig` (layout: `out` and the bytes `failLv`,
+// `outLv`, `ansiMode`).
+
+/// The default `LogConfig`: fail at `error`, output at `info`, ANSI `auto`, standard error.
+pub fn default_log_config() -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(1)], 3)
+        .u8(0, 3)
+        .u8(1, 1)
+        .u8(2, 0)
+        .finish()
+}
+
+/// `Lake.LogIO.toBaseIO self cfg` as a Rust option: runs the action on an empty log, prints
+/// the log (every entry when it failed: the action failed or logged at `failLv` or above) and
+/// returns its value unless it failed.
+pub fn log_io_to_base_io_with(x: Obj, cfg: &Obj) -> std::option::Option<Obj> {
+    let r = lean_obj::closure::Closure::cast_ref(&x).apply(vec![log_empty(), Obj::boxed(0)]);
+    let c = r.ctor().expect("an EResult");
+    let a = if c.tag() == 0 {
+        Some(c.field(0).clone())
+    } else {
+        None
+    };
+    let log = c.field(1).clone();
+    let cc = cfg.ctor().expect("a LogConfig");
+    let (fail_lv, out_lv, ansi_mode) = (cc.u8(0), cc.u8(1), cc.u8(2));
+    let failed = a.is_none() || fail_lv <= log_max_lv(&log);
+    let out_lv = if failed { 0 } else { out_lv };
+    let out = out_stream_get(cc.field(0));
+    let use_ansi = ansi_mode_is_enabled(out.clone(), ansi_mode);
+    for e in entries(&log).iter() {
+        log_to_stream(e, out.clone(), out_lv, use_ansi);
+    }
+    if failed { None } else { a }
+}
