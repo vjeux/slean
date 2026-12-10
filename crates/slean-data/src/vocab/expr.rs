@@ -995,3 +995,235 @@ pub fn has_loose_bvars(e: &Expr) -> bool {
 pub fn is_arrow(e: &Expr) -> bool {
     matches!(e.view(), ExprView::ForallE { body, .. } if body.loose_bvar_range() == 0)
 }
+
+// ----- The constructors with their computed `data` (`Expr.data`, `_override`) -----
+//
+// Each builds the constructor object (`Lean.Expr.<c>._impl`: the fields, then the `data` word at
+// scalar offset 0, then a binder's `BinderInfo` or a `let`'s `nondep` byte at offset 8) with the
+// `data` of Lean/Expr.lean's computed field, as the compiled `Lean.Expr.<c>._override` does.
+// They must not call `Expr::<c>`, which is the compiled override's symbol.
+
+/// `mixHash` (`lean_uint64_mix_hash`).
+fn mix_hash(mut h: u64, mut k: u64) -> u64 {
+    const M: u64 = 0xc6a4a7935bd1e995;
+    k = k.wrapping_mul(M);
+    k ^= k >> 47;
+    k ^= M;
+    h ^= k;
+    h.wrapping_mul(M)
+}
+
+/// `UInt64.ofNat n`: `n` modulo 2^64 (its lowest limb when big).
+fn u64_of_nat(n: &Nat) -> u64 {
+    match n.to_u64() {
+        Some(v) => v,
+        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
+    }
+}
+
+/// `Expr.mkData h looseBVarRange approxDepth hasFVar hasExprMVar hasLevelMVar hasLevelParam`.
+#[allow(clippy::too_many_arguments)]
+fn mk_data(h: u64, range: Nat, depth: u32, fv: bool, em: bool, lm: bool, lp: bool) -> u64 {
+    lean_calls::lean::expr::mk_data(h, range, depth, fv, em, lm, lp)
+}
+
+fn ctor_expr<const N: usize>(tag: u8, fields: [lean_obj::Obj; N], data: u64) -> Expr {
+    Expr::from_obj(
+        lean_obj::Obj::new_ctor(tag, fields, 8)
+            .u64(0, data)
+            .finish(),
+    )
+}
+
+fn ctor_expr_byte<const N: usize>(tag: u8, fields: [lean_obj::Obj; N], data: u64, b: u8) -> Expr {
+    Expr::from_obj(
+        lean_obj::Obj::new_ctor(tag, fields, 9)
+            .u64(0, data)
+            .u8(8, b)
+            .finish(),
+    )
+}
+
+/// `hash fvarId` (the derived `instHashableFVarId`: `mixHash 0 (hash id.name)`).
+fn fvar_id_hash(id: &FVarId) -> u64 {
+    mix_hash(0, id.name().hash())
+}
+
+/// `hash mvarId` (the derived `instHashableMVarId`: `mixHash 0 (hash id.name)`).
+fn mvar_id_hash(id: &MVarId) -> u64 {
+    mix_hash(0, id.name().hash())
+}
+
+/// `Expr.bvar idx`.
+pub fn bvar_override(idx: Nat) -> Expr {
+    let h = mix_hash(7, u64_of_nat(&idx));
+    let range = Nat::add(&idx, &Nat::small(1));
+    let d = mk_data(h, range, 0, false, false, false, false);
+    ctor_expr(0, [idx.into_obj()], d)
+}
+
+/// `Expr.fvar fvarId`.
+pub fn fvar_override(id: FVarId) -> Expr {
+    let h = mix_hash(13, fvar_id_hash(&id));
+    let d = mk_data(h, Nat::small(0), 0, true, false, false, false);
+    ctor_expr(1, [id.into_obj()], d)
+}
+
+/// `Expr.mvar mvarId`.
+pub fn mvar_override(id: MVarId) -> Expr {
+    let h = mix_hash(17, mvar_id_hash(&id));
+    let d = mk_data(h, Nat::small(0), 0, false, true, false, false);
+    ctor_expr(2, [id.into_obj()], d)
+}
+
+/// `Expr.sort u`.
+pub fn sort_override(u: Level) -> Expr {
+    let h = mix_hash(11, super::level::hash(&u));
+    let d = mk_data(
+        h,
+        Nat::small(0),
+        0,
+        false,
+        false,
+        super::level::has_mvar(&u),
+        super::level::has_param(&u),
+    );
+    ctor_expr(3, [u.into_obj()], d)
+}
+
+/// `Expr.const declName us`: `hash us` is `List.foldl (mixHash · <| hash ·) 7`.
+pub fn const_override(n: Name, us: List<Level>) -> Expr {
+    let mut hl: u64 = 7;
+    let mut lm = false;
+    let mut lp = false;
+    for u in us.iter() {
+        hl = mix_hash(hl, super::level::hash(u));
+        lm = lm || super::level::has_mvar(u);
+        lp = lp || super::level::has_param(u);
+    }
+    let h = mix_hash(5, mix_hash(n.hash(), hl));
+    let d = mk_data(h, Nat::small(0), 0, false, false, lm, lp);
+    ctor_expr(4, [n.into_obj(), us.into_obj()], d)
+}
+
+/// `Expr.app f a`: `mkAppData f.data a.data`.
+pub fn app_override(f: Expr, a: Expr) -> Expr {
+    let d = lean_calls::lean::expr::mk_app_data(f.data(), a.data());
+    ctor_expr(5, [f.into_obj(), a.into_obj()], d)
+}
+
+/// The data of a binder over `t` and `b` (`mkDataForBinder`).
+fn binder_data(t: &Expr, b: &Expr) -> u64 {
+    let d = (t.approx_depth() as u32).max(b.approx_depth() as u32) + 1;
+    let h = mix_hash(d as u64, mix_hash(t.hash(), b.hash()));
+    let range = (t.loose_bvar_range() as u64).max((b.loose_bvar_range() as u64).saturating_sub(1));
+    mk_data(
+        h,
+        Nat::from_u64(range),
+        d,
+        t.has_fvar() || b.has_fvar(),
+        t.has_expr_mvar() || b.has_expr_mvar(),
+        t.has_level_mvar() || b.has_level_mvar(),
+        t.has_level_param() || b.has_level_param(),
+    )
+}
+
+/// `Expr.lam binderName binderType body binderInfo`.
+pub fn lam_override(n: Name, t: Expr, b: Expr, bi: BinderInfo) -> Expr {
+    let d = binder_data(&t, &b);
+    ctor_expr_byte(6, [n.into_obj(), t.into_obj(), b.into_obj()], d, bi as u8)
+}
+
+/// `Expr.forallE binderName binderType body binderInfo`.
+pub fn forall_e_override(n: Name, t: Expr, b: Expr, bi: BinderInfo) -> Expr {
+    let d = binder_data(&t, &b);
+    ctor_expr_byte(7, [n.into_obj(), t.into_obj(), b.into_obj()], d, bi as u8)
+}
+
+/// `Expr.letE declName type value body nondep` (`mkDataForLet`).
+pub fn let_e_override(n: Name, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr {
+    let d = (t.approx_depth() as u32)
+        .max(v.approx_depth() as u32)
+        .max(b.approx_depth() as u32)
+        + 1;
+    let h = mix_hash(d as u64, mix_hash(t.hash(), mix_hash(v.hash(), b.hash())));
+    let range = (t.loose_bvar_range() as u64)
+        .max(v.loose_bvar_range() as u64)
+        .max((b.loose_bvar_range() as u64).saturating_sub(1));
+    let data = mk_data(
+        h,
+        Nat::from_u64(range),
+        d,
+        t.has_fvar() || v.has_fvar() || b.has_fvar(),
+        t.has_expr_mvar() || v.has_expr_mvar() || b.has_expr_mvar(),
+        t.has_level_mvar() || v.has_level_mvar() || b.has_level_mvar(),
+        t.has_level_param() || v.has_level_param() || b.has_level_param(),
+    );
+    ctor_expr_byte(
+        8,
+        [n.into_obj(), t.into_obj(), v.into_obj(), b.into_obj()],
+        data,
+        nondep as u8,
+    )
+}
+
+/// `Expr.lit l`.
+pub fn lit_override(l: Literal) -> Expr {
+    let h = mix_hash(3, crate::vocab::expr_odb::literal_hash(&l));
+    let d = mk_data(h, Nat::small(0), 0, false, false, false, false);
+    ctor_expr(9, [l.into_obj()], d)
+}
+
+/// `Expr.mdata data expr`.
+pub fn mdata_override(m: KVMap, e: Expr) -> Expr {
+    let d = e.approx_depth() as u32 + 1;
+    let h = mix_hash(d as u64, e.hash());
+    let data = mk_data(
+        h,
+        Nat::from_u64(e.loose_bvar_range() as u64),
+        d,
+        e.has_fvar(),
+        e.has_expr_mvar(),
+        e.has_level_mvar(),
+        e.has_level_param(),
+    );
+    ctor_expr(10, [m.into_obj(), e.into_obj()], data)
+}
+
+/// `Expr.proj typeName idx struct`.
+pub fn proj_override(s: Name, i: Nat, e: Expr) -> Expr {
+    let d = e.approx_depth() as u32 + 1;
+    let h = mix_hash(
+        d as u64,
+        mix_hash(s.hash(), mix_hash(u64_of_nat(&i), e.hash())),
+    );
+    let data = mk_data(
+        h,
+        Nat::from_u64(e.loose_bvar_range() as u64),
+        d,
+        e.has_fvar(),
+        e.has_expr_mvar(),
+        e.has_level_mvar(),
+        e.has_level_param(),
+    );
+    ctor_expr(11, [s.into_obj(), i.into_obj(), e.into_obj()], data)
+}
+
+// ----- Sets of identifiers and the application-spine helpers -----
+
+type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
+
+/// `instSingletonFVarIdFVarIdSet`'s function: `fun fvarId => ∅.insert fvarId`.
+pub fn inst_singleton_fvar_id_fvar_id_set_lam_0(id: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_containers::TreeSetExt;
+    crate::vocab::expr_odb::fvar_id_set_insert(FVarIdSet::empty(), FVarId::from_obj(id)).into_obj()
+}
+
+/// `Expr.appFnCleanup e h`: the function of an application, without annotations.
+pub fn app_fn_cleanup(e: Expr) -> Expr {
+    match e.view() {
+        ExprView::App { r#fn, .. } => super::expr2::cleanup_annotations(r#fn.clone()),
+        // `h : e.isApp` makes this unreachable.
+        _ => unreachable!("appFnCleanup of a non-application"),
+    }
+}

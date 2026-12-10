@@ -416,3 +416,28 @@ pub fn get_proj_fn_info_for_field_q(
         None => LOption::none(),
     }
 }
+
+/// `getStructureResolutionOrder? env structName` (private): the cached resolution order.
+pub fn get_structure_resolution_order_q(
+    env: LeanEnvironment,
+    struct_name: &Name,
+) -> LOption<LArray<Name>> {
+    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi};
+    use lean_types::lean::structure::{StructureResolutionState, StructureResolutionStateApi};
+    let ext = EnvExtension::<Obj>::from_obj(
+        lean_calls::lean::structure::STRUCTURE_RESOLUTION_EXT
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let mode = ext.async_mode().clone();
+    let inst = Inhabited::mk(PersistentHashMap::<Name, LArray<Name>>::empty().into_obj());
+    let st =
+        crate::environment::get_state_unsafe(&inst, &ext, env, &mode, Name::anonymous(), false);
+    let res = StructureResolutionState::cast_ref(&st).resolutions();
+    LOption::from_option(
+        PersistentHashMap::<Name, LArray<Name>>::cast_ref(res)
+            .find(struct_name)
+            .cloned(),
+    )
+}

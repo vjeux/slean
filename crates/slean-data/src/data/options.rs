@@ -259,3 +259,27 @@ pub fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
 pub fn option_update_bool(opts: Options, name: Name, val: bool) -> Options {
     set_bool(opts, name, val)
 }
+
+/// `getEmpty ()` (private): `Options.empty`.
+pub fn get_empty(_u: Obj) -> Options {
+    empty()
+}
+
+/// `Options.mergeBy f o1 o2`: `o2`'s entries merged into `o1`'s, `f k v1 v2` for a key in both.
+pub fn merge_by(f: Obj, o1: Options, o2: Options) -> Options {
+    use lean_containers::TreeMapExt;
+    let f = lean_obj::closure::Closure::cast_ref(&f);
+    let has_trace = o1.has_trace() || o2.has_trace();
+    let merged = map(&o2).foldl(map(&o1).clone(), |acc, k, v2| {
+        let v = match acc.get(lean_containers::name::quick_cmp, k) {
+            Some(v1) => DataValue::from_obj(f.apply3(
+                k.clone().into_obj(),
+                v1.clone().into_obj(),
+                v2.clone().into_obj(),
+            )),
+            None => v2.clone(),
+        };
+        acc.insert(lean_containers::name::quick_cmp, k.clone(), v)
+    });
+    Options::mk(merged.into_obj(), has_trace)
+}

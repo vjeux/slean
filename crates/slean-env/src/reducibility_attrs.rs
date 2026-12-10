@@ -226,3 +226,22 @@ pub fn set_reducible_attribute(menv: MonadEnv<Obj>, n: Name) -> Obj {
 pub fn set_irreducible_attribute(menv: MonadEnv<Obj>, n: Name) -> Obj {
     set_status(&menv, n, ReducibilityStatus::Irreducible)
 }
+
+/// `setReducibilityStatusCore env declName status attrKind currNamespace` (private): a global
+/// status as [`set_status_global`]; a scoped or local one through `reducibilityExtraExt`.
+pub fn set_reducibility_status_core(
+    env: LeanEnvironment,
+    decl_name: Name,
+    status: ReducibilityStatus,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+    curr_namespace: Name,
+) -> LeanEnvironment {
+    use lean_types::lean::attributes::AttributeKind;
+    match attr_kind {
+        AttributeKind::Global => set_status_global(env, decl_name, status),
+        _ => {
+            let entry = Prod::<Name, Status>::new(decl_name, Status::new(status)).into_obj();
+            scoped::add_core(env, extra_ext().clone(), entry, attr_kind, curr_namespace)
+        }
+    }
+}
