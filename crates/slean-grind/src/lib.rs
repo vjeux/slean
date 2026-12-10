@@ -12,6 +12,7 @@ pub mod ac;
 pub mod action;
 pub mod anchor;
 pub mod arith;
+pub mod attr;
 pub mod beta;
 pub mod bit_vec;
 pub mod cases;
