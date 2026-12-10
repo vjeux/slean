@@ -225,3 +225,77 @@ pub fn entry_get_attr_kind_core(m: &mut CoreM<'_>, stx: Syntax) -> Res<AttrKind>
 pub fn entry_get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
     get_attr_kind_from_opt(m, stx)
 }
+
+/// `throwInvalidUsrModifier` (tactic-meta track).
+pub fn throw_invalid_usr_modifier(m: &mut CoreM<'_>) -> Res<lean_obj::Obj> {
+    throw(
+        m,
+        m!("the modifier `usr` is only relevant in parameters for `grind only`"),
+    )
+}
+
+/// `ext.getState (← getEnv)` for a `grind` attribute's extension.
+fn state(
+    m: &CoreM<'_>,
+    ext: &lean_obj::Obj,
+) -> lean_types::lean::meta::tactic::grind::extension::ExtensionState {
+    use slean_core::rt::core_m::CoreOps as _;
+    crate::main_driver::ext_state(ext, m.env())
+}
+
+/// `ext.isExtTheorem declName` (tactic-meta track).
+pub fn extension_is_ext_theorem(
+    m: &mut CoreM<'_>,
+    ext: &lean_obj::Obj,
+    decl_name: &Name,
+) -> Res<bool> {
+    use lean_containers::phash_set::PersistentHashSetExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    let s = state(m, ext);
+    Ok(
+        lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::cast_ref(
+            s.ext_thms(),
+        )
+        .contains(decl_name),
+    )
+}
+
+/// `ext.isInjectiveTheorem declName` (tactic-meta track).
+pub fn extension_is_injective_theorem(
+    m: &mut CoreM<'_>,
+    ext: &lean_obj::Obj,
+    decl_name: Name,
+) -> Res<bool> {
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginApi as _, Theorems};
+    let s = state(m, ext);
+    let inj = Theorems::<lean_obj::Obj>::from_obj(s.inj().clone().into_obj());
+    Ok(crate::theorems::contains(&inj, &Origin::decl(decl_name)))
+}
+
+/// `ext.hasFunCCAttr declName` (tactic-meta track).
+pub fn extension_has_fun_cc_attr(
+    m: &mut CoreM<'_>,
+    ext: &lean_obj::Obj,
+    decl_name: &Name,
+) -> Res<bool> {
+    use lean_containers::TreeSetExt as _;
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    let s = state(m, ext);
+    Ok(s.fun_cc()
+        .contains(lean_containers::name::quick_cmp, decl_name))
+}
+
+/// `isGlobalSplit declName` (tactic-meta track): a builtin split, or a type tagged `[grind cases]`.
+pub fn is_global_split(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
+    let s = state(
+        m,
+        lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT.get(),
+    );
+    Ok(crate::cases::cases_types_is_split(
+        s.cases_types(),
+        decl_name,
+    ))
+}

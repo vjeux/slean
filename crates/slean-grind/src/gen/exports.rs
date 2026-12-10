@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1a3d164c6298702f
+//! ports.txt fingerprint: 9bc5b68ed5e6b2ed
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8654,6 +8654,35 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkVarRename" = crate::var_rename::mk_var_rename {
         fn l_Lean_Meta_Grind_mkVarRename(x0: &lean_obj::LArray<lean_obj::Nat>) -> lean_types::lean::meta::tactic::grind::var_rename::VarRename;
         boxed l_Lean_Meta_Grind_mkVarRename___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_attr_pending;
+    port "Lean.Meta.Grind.throwInvalidUsrModifier" = crate::attr::throw_invalid_usr_modifier {
+        fn l_Lean_Meta_Grind_throwInvalidUsrModifier(x0: _ O, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Grind_throwInvalidUsrModifier___boxed;
+        red_arg l_Lean_Meta_Grind_throwInvalidUsrModifier___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Grind_throwInvalidUsrModifier___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.isExtTheorem" = crate::attr::extension_is_ext_theorem {
+        fn l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_isExtTheorem(x0: &lean_obj::Obj, x1: &lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_isExtTheorem___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_isExtTheorem___redArg(x0 borrowed, x1 borrowed, x3 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_isExtTheorem___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.isInjectiveTheorem" = crate::attr::extension_is_injective_theorem {
+        fn l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_isInjectiveTheorem(x0: &lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_isInjectiveTheorem___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_isInjectiveTheorem___redArg(x0 borrowed, x1, x3 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_isInjectiveTheorem___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.hasFunCCAttr" = crate::attr::extension_has_fun_cc_attr {
+        fn l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_hasFunCCAttr(x0: &lean_obj::Obj, x1: &lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_hasFunCCAttr___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_hasFunCCAttr___redArg(x0 borrowed, x1 borrowed, x3 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_Extension_hasFunCCAttr___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.isGlobalSplit" = crate::attr::is_global_split {
+        fn l_Lean_Meta_Grind_isGlobalSplit(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Grind_isGlobalSplit___boxed;
+        red_arg l_Lean_Meta_Grind_isGlobalSplit___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Grind_isGlobalSplit___redArg___boxed;
     }
 }
 

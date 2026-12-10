@@ -18,7 +18,10 @@ use slean_core::rt::core_m::CoreOps as _;
 type Res<T> = Result<T, Exception>;
 
 /// `ext.getState env` for one of the `grind` attributes' extensions.
-fn ext_state(ext: &Obj, env: lean_types::lean::environment::LeanEnvironment) -> ExtensionState {
+pub(crate) fn ext_state(
+    ext: &Obj,
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> ExtensionState {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
     let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
