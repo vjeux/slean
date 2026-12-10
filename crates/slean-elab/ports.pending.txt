@@ -1,0 +1,2 @@
+# Pending port entries (switched off until the next batch's gate)
+Lean.Elab.ConfigEval.makeStringMatcher = config_eval::util::entries::make_string_matcher
