@@ -3,11 +3,9 @@
 //! `shareCommonInc`) with the unfolded-reducible and folded-projection invariants, the issue
 //! tracker, and the address-keyed `isDefEqI` cache.
 //!
-//! Still Lean's (forwarded): `unfoldReducible` and `foldProjs` (`Meta.transform` with Lean
-//! closures), `SymM.run`, `runShareCommonM` and `withNewIssueContext` (they take a monadic
-//! action), the monad-generic `withoutFoldProjsCheck` and `withoutShareCommonChecks`, and the
-//! `SymExtension` registry (`registerSymExtension`, `mkInitialStates`, `modifyState`). Rust code
-//! runs the hash-consing actions directly ([`run_share_common`]).
+//! `SymM.run` and the extensions' initial states are Rust ([`sym_m_run`] runs a Rust `SymM`
+//! action from `MetaM`). Rust code runs the hash-consing actions directly
+//! ([`run_share_common`]); the other monadic combinators of the module are still compiled.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
@@ -705,4 +703,91 @@ pub fn sym_extension_state_spec() -> lean_obj::Obj {
 /// `instInhabitedSymExtensionState := SymExtensionStateSpec.snd` (`()`).
 pub fn inst_inhabited_sym_extension_state() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
+}
+
+// ----- `SymExtensions.mkInitialStates` and `SymM.run`.
+
+/// `SymExtensions.mkInitialStates`: the initial state of every registered extension, each
+/// extension's `mkInitial` run in order.
+pub fn sym_extensions_mk_initial_states()
+-> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::meta::sym::sym_m::{SymExtension, SymExtensionApi};
+    let exts: lean_obj::LArray<SymExtension<lean_obj::Obj>> =
+        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >(lean_types::init::system::st::Ref::cast_ref(
+            lean_calls::lean::meta::sym::sym_m::SYM_EXTENSIONS_REF.get(),
+        )));
+    let mut states = Vec::with_capacity(exts.len());
+    for ext in exts.iter() {
+        let mk_initial = lean_obj::closure::Closure::from_obj(ext.mk_initial().clone());
+        match lean_obj::closure::decode_est_out(mk_initial.apply1(lean_obj::Obj::boxed(0))) {
+            Ok(s) => states.push(s),
+            Err(e) => return Err(lean_types::init::system::io_error::Error::from_obj(e)),
+        }
+    }
+    Ok(lean_obj::LArray::from_vec(states))
+}
+
+/// `SymM.run x`: `x` from `MetaM`, over the pre-shared terms (`mkSharedExprs`, hash-consed into
+/// the run's fresh state), the default configuration, `sym.debug` and the extensions' initial
+/// states; the final state is dropped.
+pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> Res<R>) -> Res<R> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::sym::sym_m::{
+        CanonState, CanonStateApi, ConfigApi, Context as SymCtx, ContextApi, SymState, SymStateApi,
+    };
+    let env = m.inner().env();
+    let r = mk_shared_exprs(&ShareCtx::mk(env, false, false), empty_share_state());
+    let (shared, share) = match r.view() {
+        ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+        // The checks are disabled: hash-consing cannot fail.
+        ResultView::Error { .. } | ResultView::_Phantom(..) => {
+            unreachable!("mkSharedExprs runs with the checks disabled")
+        }
+    };
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let debug = slean_core::rt::options::get_bool(&opts, OPT_SYM_DEBUG.get(), false);
+    let extensions = match sym_extensions_mk_initial_states() {
+        Ok(exts) => exts,
+        // `MonadLift IO MetaM`: the error's text at the current reference.
+        Err(e) => {
+            let s = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_core::rt::message::of_format(slean_core::rt::message::format_text(s));
+            return Err(Exception::error(m.inner().ref_(), msg));
+        }
+    };
+    let ctx = SymCtx::mk(shared, Config::mk(true, true, true));
+    let empty = || PersistentHashMap::<ExprPtr, Expr>::empty().into_obj();
+    let canon = CanonState::mk(HashMap::empty(), HashMap::empty());
+    let st = SymState::mk(
+        share,
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        extensions,
+        lean_types::List::nil(),
+        canon,
+        empty(),
+        debug,
+    );
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |s| f(&mut s.reborrow()));
+    r
+}
+
+/// `SymM.run x` for a compiled `x`.
+pub fn entry_sym_m_run(m: &mut MetaM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    let x = lean_obj::closure::Closure::from_obj(x);
+    sym_m_run(m, |s| x.call(s, Vec::new()).map_err(Exception::from_obj))
+}
+
+/// `SymExtensions.mkInitialStates`.
+pub fn entry_sym_extensions_mk_initial_states()
+-> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
+    sym_extensions_mk_initial_states()
 }

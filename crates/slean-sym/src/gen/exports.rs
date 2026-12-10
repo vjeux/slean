@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: adc32b7cf6802d06
+//! ports.txt fingerprint: a395df44b9b7068c
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -4170,7 +4170,7 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___boxed(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.runInterruptible (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1, l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1];
+    globals [];
     scalar_globals [];
     port "Lean.Meta.Tactic.BVDecide.External.throwSatTimeout" = crate::bv_decide::external::entry_throw_sat_timeout {
         fn l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout(x0: _ O, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
@@ -5996,6 +5996,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_mkMethods___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_mkMethods___lam__0___boxed;
     }
+    port "Lean.Meta.Sym.simpGoalUsing" = crate::simp::debug::entry_simp_goal_using {
+        fn l_Lean_Meta_Sym_simpGoalUsing(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_simpGoalUsing___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -6104,6 +6108,19 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.getSymSimpVariant?" = crate::simp::variant::get_sym_simp_variant_q {
         fn l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::simp::variant::SymSimpVariant>;
         boxed l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_symm_pending;
+    port "Lean.Meta.Sym.SymM.run" = crate::sym_m::entry_sym_m_run {
+        fn l_Lean_Meta_Sym_SymM_run(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_SymM_run___boxed;
+        red_arg l_Lean_Meta_Sym_SymM_run___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_Sym_SymM_run___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.SymExtensions.mkInitialStates" = crate::sym_m::entry_sym_extensions_mk_initial_states {
+        fn l_Lean_Meta_Sym_SymExtensions_mkInitialStates(x0: void) -> eio lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Meta_Sym_SymExtensions_mkInitialStates___boxed;
     }
 }
 

@@ -14,6 +14,7 @@ use lean_types::lean::meta::sym::simp::simp_m::{
 };
 use lean_types::lean::meta::sym::simp::theorems::Theorems;
 use lean_types::monad::MetaM;
+use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
@@ -74,4 +75,32 @@ pub fn entry_mk_methods_lam_0(
     _y8: &Obj,
 ) -> Obj {
     lean_obj::closure::est_out(Ok(SResult::rfl(false, false).into_obj()))
+}
+
+/// `simpGoalUsing declNames mvarId`: in a fresh `SymM` run, the goal (after `preprocessMVar`)
+/// simplified with the declarations' theorems (`simpGoal` at the default configuration); `none`
+/// when it is closed.
+pub fn simp_goal_using(
+    m: &mut MetaM<'_>,
+    decl_names: &LArray<Name>,
+    mvar_id: lean_types::lean::expr::MVarId,
+) -> Res<Option<lean_types::lean::expr::MVarId>> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi};
+    crate::sym_m::sym_m_run(m, |s| {
+        let methods = mk_methods(s.inner_mut(), decl_names)?;
+        let mvar_id = crate::util::preprocess_mvar(s, mvar_id)?;
+        let config = Config::mk(lean_obj::Nat::from_u64(100_000), lean_obj::Nat::from_u64(2));
+        let r = lean_calls::lean::meta::sym::simp::goal::simp_goal(s, mvar_id, methods, config)?;
+        let o = crate::simp::goal::simp_goal_result_to_option(s.inner_mut().inner_mut(), &r)?;
+        Ok(o.get().cloned())
+    })
+}
+
+/// `simpGoalUsing declNames mvarId`.
+pub fn entry_simp_goal_using(
+    m: &mut MetaM<'_>,
+    decl_names: LArray<Name>,
+    mvar_id: lean_types::lean::expr::MVarId,
+) -> Res<lean_types::Option<lean_types::lean::expr::MVarId>> {
+    simp_goal_using(m, &decl_names, mvar_id).map(lean_types::Option::from_option)
 }
