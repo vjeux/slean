@@ -47,8 +47,3 @@ lean_obj::global! {
     /// `_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.grindAnnotatedExt`
     pub static GRIND_ANNOTATED_EXT: lean_obj::Obj = "l___private_Lean_Elab_Tactic_Grind_Annotated_0__Lean_Elab_Tactic_Grind_grindAnnotatedExt";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.throwError._at_._private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.elabGrindAnnotated.spec_1` (calls-aux.txt)
-    pub fn command_throw_error_annotated(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lean_Elab_Tactic_Grind_Annotated_0__Lean_Elab_Tactic_Grind_elabGrindAnnotated_spec__1"(_, msg, m..2);
-}

@@ -379,3 +379,42 @@ pub fn with_options<R>(
     let cctx = ctx.with_to_cold(cold).with_option_flags(flags);
     with_core_ctx(t, &cctx, x)
 }
+
+/// `throwError msg` at `CoreM`: the current reference and `CoreM`'s message context
+/// (`addMessageContextPartial`).
+pub fn core_throw_error<T>(
+    c: &mut lean_types::monad::CoreM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<T> {
+    use slean_core::rt::trace::TraceM;
+    let r = c.ctx().r#ref().clone();
+    let msg = c.add_message_context(msg)?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+/// `withExporting x isExporting` at `CommandElabM` (`Environment.lean`): `x` with the
+/// environment's `isExporting` set, restored after (also on error); `x` alone when the module
+/// is not a `module` or the flag already has that value (`modifyEnv` would invalidate caches).
+pub fn command_with_exporting<R>(
+    c: &mut lean_types::monad::CommandM<'_>,
+    is_exporting: bool,
+    x: impl FnOnce(&mut lean_types::monad::CommandM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::elab::command::StateApi;
+    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
+    let env = c.with_state(|s| s.env().clone());
+    let old = env.is_exporting();
+    if !lean_calls::lean::environment::header(&env).is_module() || old == is_exporting {
+        return x(c);
+    }
+    let set = |c: &mut lean_types::monad::CommandM<'_>, b: bool| {
+        c.state().update(|s| {
+            let env = s.env().clone();
+            s.with_env(lean_calls::lean::environment::set_exporting(env, b))
+        });
+    };
+    set(c, is_exporting);
+    let r = x(c);
+    set(c, old);
+    r
+}

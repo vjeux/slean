@@ -39,10 +39,7 @@ pub(crate) fn command_modify_env(
 }
 
 fn throw_error_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {
-    lean_calls::lean::elab::tactic::grind::register_sym_simp::command_throw_error_at_simp(
-        c, r, msg,
-    )?;
-    unreachable!("throwErrorAt returned")
+    slean_elab::syntax::throw_error_at_cmd(c, r, msg)
 }
 
 /// `validateOptionSimprocSyntax proc?`: the simproc elaborated (and discarded) to check it.

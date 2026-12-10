@@ -21,10 +21,7 @@ slean_sym::name! {
 }
 
 fn throw_error_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {
-    lean_calls::lean::elab::tactic::grind::register_sym_d_simp::command_throw_error_at_dsimp(
-        c, r, msg,
-    )?;
-    unreachable!("throwErrorAt returned")
+    slean_elab::syntax::throw_error_at_cmd(c, r, msg)
 }
 
 /// `validateOptionDSimprocSyntax proc?`: the dsimproc elaborated (and discarded) to check it.

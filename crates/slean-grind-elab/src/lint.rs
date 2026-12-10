@@ -129,15 +129,14 @@ pub fn check_e_match_theorem(c: &mut lean_types::monad::CoreM<'_>, decl_name: Na
         &ext,
         decl_name.clone(),
     )? {
-        return lean_calls::lean::elab::tactic::grind::lint::core_throw_error(
+        return crate::runtime::core_throw_error(
             c,
             m!(
                 "`",
                 slean_core::rt::message::of_name(&decl_name),
                 "` is not marked with the `@[grind]` attribute for theorem instantiation"
             ),
-        )
-        .map(drop);
+        );
     }
     Ok(())
 }

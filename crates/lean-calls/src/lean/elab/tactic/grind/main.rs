@@ -142,8 +142,6 @@ lean_obj::import! {
     pub fn tactic_record_extra_mod_use(m: &mut lean_types::monad::TacticM<'_>, mod_name: lean_types::init::prelude::Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUse___at___00Lean_Elab_Tactic_evalGrind_spec__0"(mod_name, is_meta, m..8);
     /// `Lean.Meta.forallTelescope._at_._private.Lean.Elab.Tactic.Grind.Main.0.Lean.Elab.Tactic.elabGrindPattern.go.spec_2` (calls-aux.txt)
     pub fn term_forall_telescope(m: &mut lean_types::monad::TermM<'_>, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj, cleanup_annotations: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forallTelescope___at___00__private_Lean_Elab_Tactic_Grind_Main_0__Lean_Elab_Tactic_elabGrindPattern_go_spec__2"(_, ty, k, cleanup_annotations, m..6);
-    /// `Lean.withExporting._at_.Lean.Elab.Tactic.elabInitGrindNorm.spec_2` (calls-aux.txt)
-    pub fn command_with_exporting(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj, is_exporting: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_withExporting___at___00Lean_Elab_Tactic_elabInitGrindNorm_spec__2"(_, x, is_exporting, m..2);
     /// `Lean.withDeclNameForAuxNaming._at_.Lean.Elab.Tactic.elabInitGrindNorm.spec_1` (calls-aux.txt)
     pub fn term_with_decl_name_for_aux_naming(m: &mut lean_types::monad::TermM<'_>, name: lean_types::init::prelude::Name, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_withDeclNameForAuxNaming___at___00Lean_Elab_Tactic_elabInitGrindNorm_spec__1"(_, name, x, m..6);
 }

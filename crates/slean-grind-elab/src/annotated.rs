@@ -56,10 +56,7 @@ pub fn elab_grind_annotated(
                 slean_tactic::calls::string_to_message_data(err.as_str()),
                 "\nExpected format: YYYY-MM-DD (e.g., \"2025-01-15\")"
             );
-            lean_calls::lean::elab::tactic::grind::annotated::command_throw_error_annotated(
-                c, msg,
-            )?;
-            unreachable!("throwError returned")
+            slean_elab::syntax::throw_error_cmd(c, msg)
         }
         _ => {
             let mod_name = slean_elab::command::get_main_module(c)?;
