@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d582cb48a97ad065
+//! ports.txt fingerprint: f45eff5bfc39623b
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9194,6 +9194,42 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Grind_congrPlaceholderProof = crate::types_misc::congr_placeholder_proof;
     global l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof = crate::types_misc::eq_congr_symm_placeholder_proof;
+    global l_Lean_Meta_Grind_instInhabitedSplitSource_default = crate::inhabited::split_source;
+    global l_Lean_Meta_Grind_instInhabitedSplitSource = crate::inhabited::split_source;
+    global l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default = crate::inhabited::ematch_diag_source;
+    global l_Lean_Meta_Grind_instInhabitedEMatchDiagSource = crate::inhabited::ematch_diag_source;
+    global l_Lean_Meta_Grind_instInhabitedSplitInfo_default = crate::inhabited::split_info;
+    global l_Lean_Meta_Grind_instInhabitedSplitInfo = crate::inhabited::split_info;
+    global l_Lean_Meta_Grind_instInhabitedSolverTerms_default = crate::inhabited::solver_terms;
+    global l_Lean_Meta_Grind_instInhabitedSolverTerms = crate::inhabited::solver_terms;
+    global l_Lean_Meta_Grind_instInhabitedCounters_default = crate::inhabited::counters;
+    global l_Lean_Meta_Grind_instInhabitedCounters = crate::inhabited::counters;
+    global l_Lean_Meta_Grind_instInhabitedEMatchDiagNode_default = crate::inhabited::ematch_diag_node;
+    global l_Lean_Meta_Grind_instInhabitedEMatchDiagNode = crate::inhabited::ematch_diag_node;
+    global l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo_default = crate::inhabited::ematch_diag_info;
+    global l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo = crate::inhabited::ematch_diag_info;
+    global l_Lean_Meta_Grind_instInhabitedNewRawFact_default = crate::inhabited::new_raw_fact;
+    global l_Lean_Meta_Grind_instInhabitedNewRawFact = crate::inhabited::new_raw_fact;
+    global l_Lean_Meta_Grind_instInhabitedCaseTrace_default = crate::inhabited::case_trace;
+    global l_Lean_Meta_Grind_instInhabitedCaseTrace = crate::inhabited::case_trace;
+    global l_Lean_Meta_Grind_instInhabitedTheoremGuard_default = crate::inhabited::theorem_guard;
+    global l_Lean_Meta_Grind_instInhabitedTheoremGuard = crate::inhabited::theorem_guard;
+    global l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance_default = crate::inhabited::delayed_theorem_instance;
+    global l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance = crate::inhabited::delayed_theorem_instance;
+    global l_Lean_Meta_Grind_instInhabitedInjectiveInfo_default = crate::inhabited::injective_info;
+    global l_Lean_Meta_Grind_instInhabitedInjectiveInfo = crate::inhabited::injective_info;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedState_default = crate::inhabited::ematch_state;
+    global l_Lean_Meta_Grind_EMatch_instInhabitedState = crate::inhabited::ematch_state;
+    global l_Lean_Meta_Grind_Split_instInhabitedState_default = crate::inhabited::split_state;
+    global l_Lean_Meta_Grind_Split_instInhabitedState = crate::inhabited::split_state;
+    global l_Lean_Meta_Grind_Clean_instInhabitedState_default = crate::inhabited::clean_state;
+    global l_Lean_Meta_Grind_Clean_instInhabitedState = crate::inhabited::clean_state;
+    global l_Lean_Meta_Grind_UnitLike_instInhabitedState_default = crate::inhabited::unit_like_state;
+    global l_Lean_Meta_Grind_UnitLike_instInhabitedState = crate::inhabited::unit_like_state;
+    global l_Lean_Meta_Grind_Injective_instInhabitedState_default = crate::inhabited::injective_state;
+    global l_Lean_Meta_Grind_Injective_instInhabitedState = crate::inhabited::injective_state;
+    global l_Lean_Meta_Grind_instInhabitedParentSet_default = crate::inhabited::parent_set;
+    global l_Lean_Meta_Grind_instInhabitedParentSet = crate::inhabited::parent_set;
 }
 
 lean_obj::export! {

@@ -1,0 +1,156 @@
+//! The `deriving Inhabited` defaults of `Types.lean`'s structures and inductives, built once
+//! (spec 002 FR16) and exported as the modules' `instInhabited…` globals.
+//!
+//! A derived instance on a structure is `{}` with each field's default and `default` for the
+//! rest; on an inductive it is the first constructor applied to `default`s
+//! (Lean/Elab/Deriving/Inhabited.lean).
+
+use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
+use lean_types::init::prelude::InhabitedApi;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::tactic::grind::types::{
+    CaseTrace, CaseTraceApi, CleanState, CleanStateApi, Counters, CountersApi,
+    DelayedTheoremInstance, DelayedTheoremInstanceApi, EMatchDiagInfo, EMatchDiagInfoApi,
+    EMatchDiagNode, EMatchDiagNodeApi, EMatchDiagSource, EMatchDiagSourceApi, EMatchState,
+    EMatchStateApi, InjectiveInfo, InjectiveInfoApi, InjectiveState, InjectiveStateApi, NewRawFact,
+    NewRawFactApi, SolverTerms, SolverTermsApi, SplitInfo, SplitInfoApi, SplitSource,
+    SplitSourceApi, SplitState, SplitStateApi, TheoremGuard, TheoremGuardApi, UnitLikeState,
+    UnitLikeStateApi,
+};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+
+fn expr_default() -> Expr {
+    lean_calls::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .default()
+        .clone()
+}
+
+fn origin_default() -> lean_types::lean::meta::tactic::grind::theorems::Origin {
+    crate::emt_misc::inst_inhabited_origin_default()
+}
+
+/// `{}` of a `PersistentHashMap` (or a `PersistentHashSet`, its one-field wrapper): the entries
+/// root of 32 nulls, whatever the key type.
+fn phashmap() -> Obj {
+    use lean_containers::PersistentHashMapExt;
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+        Nat,
+    >::empty()
+    .into_obj()
+}
+
+/// `{}` of a `PersistentArray`.
+fn parray() -> Obj {
+    use lean_containers::PersistentArrayExt;
+    lean_types::lean::data::persistent_array::PersistentArray::<Obj>::empty().into_obj()
+}
+
+/// `{}` of a `Std.HashMap`/`Std.HashSet` (`emptyWithCapacity 8`), whatever the key type.
+fn std_hash_map<T: Value>() -> T {
+    use lean_containers::HashSetExt;
+    T::from_obj(lean_types::lean_std::data::hash_set::basic::HashSet::<Nat>::empty().into_obj())
+}
+
+macro_rules! defaults {
+    ($( $(#[$doc:meta])* $name:ident: $ty:ty = $init:expr; )*) => {
+        $(
+            $(#[$doc])*
+            pub fn $name() -> $ty {
+                static V: LeanLazy<$ty> = LeanLazy::new(|| $init);
+                V.get().clone()
+            }
+        )*
+    };
+}
+
+defaults! {
+    /// `instInhabitedSplitSource.default`: `.ematch default`.
+    split_source: SplitSource = SplitSource::ematch(origin_default());
+    /// `instInhabitedEMatchDiagSource.default`: `.ematch default default`.
+    ematch_diag_source: EMatchDiagSource = EMatchDiagSource::ematch(origin_default(), expr_default());
+    /// `instInhabitedSplitInfo.default`: `.default default default`.
+    split_info: SplitInfo = SplitInfo::default(expr_default(), split_source());
+    /// `instInhabitedSolverTerms.default`: `.nil`.
+    solver_terms: SolverTerms = SolverTerms::nil();
+    /// `instInhabitedCounters.default`: four empty maps.
+    counters: Counters = Counters::mk(phashmap(), phashmap(), phashmap(), phashmap());
+    /// `instInhabitedEMatchDiagNode.default`.
+    ematch_diag_node: EMatchDiagNode = EMatchDiagNode::mk(origin_default(), expr_default());
+    /// `instInhabitedEMatchDiagInfo.default`.
+    ematch_diag_info: EMatchDiagInfo = EMatchDiagInfo::mk(
+        lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT.get().default().clone(),
+        List::nil(),
+        ematch_diag_node(),
+    );
+    /// `instInhabitedNewRawFact.default`.
+    new_raw_fact: NewRawFact = NewRawFact::mk(
+        expr_default(),
+        expr_default(),
+        Nat::small(0),
+        split_source(),
+        ematch_diag_source(),
+    );
+    /// `instInhabitedCaseTrace.default`.
+    case_trace: CaseTrace = CaseTrace::mk(expr_default(), Nat::small(0), Nat::small(0), split_source());
+    /// `instInhabitedTheoremGuard.default`.
+    theorem_guard: TheoremGuard = TheoremGuard::mk(expr_default(), false);
+    /// `instInhabitedDelayedTheoremInstance.default`.
+    delayed_theorem_instance: DelayedTheoremInstance = DelayedTheoremInstance::mk(
+        crate::emt_misc::inst_inhabited_ematch_theorem_default(),
+        expr_default(),
+        expr_default(),
+        Nat::small(0),
+        List::nil(),
+        List::nil(),
+    );
+    /// `instInhabitedInjectiveInfo.default`.
+    injective_info: InjectiveInfo = InjectiveInfo::mk(
+        List::nil(),
+        expr_default(),
+        expr_default(),
+        expr_default(),
+        LOption::none(),
+    );
+    /// `EMatch.instInhabitedState.default`.
+    ematch_state: EMatchState = EMatchState::mk(
+        LArray::<Obj>::from_vec(Vec::new()).into_obj(),
+        Nat::small(0),
+        parray(),
+        parray(),
+        Nat::small(0),
+        Nat::small(0),
+        Nat::small(0),
+        phashmap(),
+        Nat::small(0),
+        phashmap(),
+        phashmap(),
+    );
+    /// `Split.instInhabitedState.default`.
+    split_state: SplitState = SplitState::mk(
+        Nat::small(0),
+        List::nil(),
+        std_hash_map(),
+        phashmap(),
+        List::nil(),
+        List::nil(),
+        std_hash_map(),
+        phashmap(),
+    );
+    /// `Clean.instInhabitedState.default`.
+    clean_state: CleanState = CleanState::mk(phashmap(), phashmap());
+    /// `UnitLike.instInhabitedState.default`.
+    unit_like_state: UnitLikeState = UnitLikeState::mk(phashmap());
+    /// `Injective.instInhabitedState.default`.
+    injective_state: InjectiveState =
+        InjectiveState::mk(LArray::<Obj>::from_vec(Vec::new()).into_obj(), phashmap());
+}
+
+/// `instInhabitedParentSet.default`: `{ parents := [] }` (a one-field structure: the list).
+pub fn parent_set() -> lean_types::lean::meta::tactic::grind::types::ParentSet {
+    lean_types::lean::meta::tactic::grind::types::ParentSet::from_obj(
+        List::<Expr>::nil().into_obj(),
+    )
+}

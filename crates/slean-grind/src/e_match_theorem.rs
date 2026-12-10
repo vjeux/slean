@@ -281,61 +281,62 @@ pub fn dont_care() -> Expr {
     DONT_CARE_EXPR.get().clone()
 }
 
-static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> = lean_obj::LeanLazy::new(|| {
-    use lean_types::init::grind::config::{Config, ConfigApi};
-    let n = |x: u64| lean_obj::Nat::from_u64(x);
-    // `Init/Grind/Config.lean`'s defaults, in field order.
-    Config::mk(
-        false,              // trace
-        false,              // markInstances
-        false,              // lax
-        false,              // suggestions
-        false,              // locals
-        n(9),               // splits
-        n(5),               // ematch
-        n(8),               // gen
-        n(8),               // genLocal
-        n(1000),            // instances
-        true,               // matchEqs
-        true,               // splitMatch
-        true,               // splitIte
-        false,              // splitIndPred
-        false,              // splitImp
-        n(1000),            // canonHeartbeats
-        true,               // ext
-        false,              // extAll
-        true,               // etaStruct
-        true,               // funext
-        true,               // lookahead
-        true,               // verbose
-        true,               // clean
-        false,              // qlia
-        true,               // mbtc
-        true,               // zetaDelta
-        true,               // zeta
-        false,              // distrib
-        true,               // ring
-        n(100000),          // ringSteps
-        n(1024),            // ringMaxDegree
-        true,               // linarith
-        true,               // lia
-        n(10000),           // liaSteps
-        true,               // hom
-        true,               // ac
-        n(1000),            // acSteps
-        n(1 << 20),         // exp
-        true,               // abstractProof
-        true,               // inj
-        true,               // order
-        n(10),              // min
-        n(50),              // detailed
-        true,               // useSorry
-        false,              // revert
-        true,               // funCC
-        true,               // reducible
-        lean_types::Option::none(), // maxSuggestions
-    )
-});
+static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::init::grind::config::{Config, ConfigApi};
+        let n = |x: u64| lean_obj::Nat::from_u64(x);
+        // `Init/Grind/Config.lean`'s defaults, in field order.
+        Config::mk(
+            false,                      // trace
+            false,                      // markInstances
+            false,                      // lax
+            false,                      // suggestions
+            false,                      // locals
+            n(9),                       // splits
+            n(5),                       // ematch
+            n(8),                       // gen
+            n(8),                       // genLocal
+            n(1000),                    // instances
+            true,                       // matchEqs
+            true,                       // splitMatch
+            true,                       // splitIte
+            false,                      // splitIndPred
+            false,                      // splitImp
+            n(1000),                    // canonHeartbeats
+            true,                       // ext
+            false,                      // extAll
+            true,                       // etaStruct
+            true,                       // funext
+            true,                       // lookahead
+            true,                       // verbose
+            true,                       // clean
+            false,                      // qlia
+            true,                       // mbtc
+            true,                       // zetaDelta
+            true,                       // zeta
+            false,                      // distrib
+            true,                       // ring
+            n(100000),                  // ringSteps
+            n(1024),                    // ringMaxDegree
+            true,                       // linarith
+            true,                       // lia
+            n(10000),                   // liaSteps
+            true,                       // hom
+            true,                       // ac
+            n(1000),                    // acSteps
+            n(1 << 20),                 // exp
+            true,                       // abstractProof
+            true,                       // inj
+            true,                       // order
+            n(10),                      // min
+            n(50),                      // detailed
+            true,                       // useSorry
+            false,                      // revert
+            true,                       // funCC
+            true,                       // reducible
+            lean_types::Option::none(), // maxSuggestions
+        )
+    });
 
 /// `normConfig` (private): `{}`, the default `Grind.Config`, built once.
 pub fn norm_config() -> lean_types::init::grind::config::Config {

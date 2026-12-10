@@ -397,37 +397,46 @@ pub fn inst_inhabited_origin_default() -> lean_types::lean::meta::tactic::grind:
     ORIGIN_DEFAULT.get().clone()
 }
 
-static EMATCH_THEOREM_KIND_DEFAULT: lean_obj::LeanLazy<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> =
-    lean_obj::LeanLazy::new(|| {
-        use lean_types::lean::meta::tactic::grind::extension::{EMatchTheoremKind, EMatchTheoremKindApi};
-        EMatchTheoremKind::eq_lhs(false)
-    });
+static EMATCH_THEOREM_KIND_DEFAULT: lean_obj::LeanLazy<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+> = lean_obj::LeanLazy::new(|| {
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheoremKind, EMatchTheoremKindApi,
+    };
+    EMatchTheoremKind::eq_lhs(false)
+});
 
 /// `instInhabitedEMatchTheoremKind.default` (`Extension.lean`): `.eqLhs default`, built once.
-pub fn inst_inhabited_ematch_theorem_kind_default() -> lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind {
+pub fn inst_inhabited_ematch_theorem_kind_default()
+-> lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind {
     EMATCH_THEOREM_KIND_DEFAULT.get().clone()
 }
 
-static EMATCH_THEOREM_DEFAULT: lean_obj::LeanLazy<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem> =
-    lean_obj::LeanLazy::new(|| {
-        use lean_types::init::prelude::InhabitedApi;
-        use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
-        // `deriving Inhabited` on a structure: `{}` with each field's default, `default` for the
-        // rest (`Extension.lean`).
-        EMatchTheorem::mk(
-            LArray::from_vec(Vec::new()),
-            lean_calls::lean::expr::INST_INHABITED_EXPR.get().default().clone(),
-            Nat::small(0),
-            List::nil(),
-            List::nil(),
-            inst_inhabited_origin_default(),
-            inst_inhabited_ematch_theorem_kind_default(),
-            false,
-            List::nil(),
-        )
-    });
+static EMATCH_THEOREM_DEFAULT: lean_obj::LeanLazy<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
+> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::InhabitedApi;
+    use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
+    // `deriving Inhabited` on a structure: `{}` with each field's default, `default` for the
+    // rest (`Extension.lean`).
+    EMatchTheorem::mk(
+        LArray::from_vec(Vec::new()),
+        lean_calls::lean::expr::INST_INHABITED_EXPR
+            .get()
+            .default()
+            .clone(),
+        Nat::small(0),
+        List::nil(),
+        List::nil(),
+        inst_inhabited_origin_default(),
+        inst_inhabited_ematch_theorem_kind_default(),
+        false,
+        List::nil(),
+    )
+});
 
 /// `instInhabitedEMatchTheorem.default` (`Extension.lean`), built once.
-pub fn inst_inhabited_ematch_theorem_default() -> lean_types::lean::meta::tactic::grind::extension::EMatchTheorem {
+pub fn inst_inhabited_ematch_theorem_default()
+-> lean_types::lean::meta::tactic::grind::extension::EMatchTheorem {
     EMATCH_THEOREM_DEFAULT.get().clone()
 }

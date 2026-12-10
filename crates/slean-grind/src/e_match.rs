@@ -942,6 +942,7 @@ pub fn entry_assignment_to_message_data(
     LArray::from_vec(assignment_to_message_data(assignment))
 }
 
-static UNASSIGNED_EXPR: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| Expr::r#const(UNASSIGNED_NAME.get().clone(), List::nil()));
+static UNASSIGNED_EXPR: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| Expr::r#const(UNASSIGNED_NAME.get().clone(), List::nil()));
 static DELAYED_EQ_PROOF_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(DELAYED_EQ_PROOF_NAME.get().clone(), List::nil()));

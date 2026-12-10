@@ -146,8 +146,7 @@ pub fn modify_struct_with(m: &mut ACM<'_>, f: impl FnOnce(Struct) -> Struct) {
         let mut structs: Vec<Struct> = s.structs().iter().cloned().collect();
         let s = s.with_structs(LArray::new());
         if i < structs.len() {
-            let cur =
-                std::mem::replace(&mut structs[i], inst_inhabited_struct_default());
+            let cur = std::mem::replace(&mut structs[i], inst_inhabited_struct_default());
             structs[i] = f(cur);
         }
         s.with_structs(LArray::from_vec(structs))
@@ -532,9 +531,9 @@ type NameHashSet = lean_types::lean_std::data::hash_set::basic::HashSet<Name>;
 static NOT_ASSOC_SET: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(|| {
     use lean_containers::HashSetExt;
     let n = |parts: &[&str]| {
-        parts
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, lean_obj::LString::new(s)))
+        parts.iter().fold(Name::anonymous(), |p, s| {
+            Name::str(p, lean_obj::LString::new(s))
+        })
     };
     [
         n(&["Eq"]),
@@ -550,7 +549,9 @@ static NOT_ASSOC_SET: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(
         n(&["LE", "le"]),
     ]
     .into_iter()
-    .fold(<NameHashSet as HashSetExt<Name>>::empty(), |s, x| s.insert(x))
+    .fold(<NameHashSet as HashSetExt<Name>>::empty(), |s, x| {
+        s.insert(x)
+    })
 });
 
 /// `notAssoc` (private): `Std.HashSet.ofList [``Eq, ``And, ``Or, ``Iff, ``getElem, ``OfNat.ofNat,
@@ -559,23 +560,30 @@ pub fn not_assoc_set() -> NameHashSet {
     NOT_ASSOC_SET.get().clone()
 }
 
-static STRUCT_DEFAULT: lean_obj::LeanLazy<lean_types::lean::meta::tactic::grind::ac::types::Struct> =
-    lean_obj::LeanLazy::new(|| {
-        use lean_containers::{PersistentArrayExt as _, PersistentHashMapExt as _};
-        use lean_types::init::prelude::InhabitedApi;
-        use lean_types::lean::meta::tactic::grind::ac::types::{EqCnstr, Struct, StructApi};
-        let expr_default = || lean_calls::lean::expr::INST_INHABITED_EXPR.get().default().clone();
-        let parray = || lean_types::lean::data::persistent_array::PersistentArray::<Obj>::empty().into_obj();
-        let phashmap = || {
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-                lean_types::lean::meta::sym::expr_ptr::ExprPtr,
-                Nat,
-            >::empty()
-            .into_obj()
-        };
-        // `deriving Inhabited` on a structure: `{}` with each field's default, `default` for the
-        // rest (`AC/Types.lean`).
-        Struct::mk(
+static STRUCT_DEFAULT: lean_obj::LeanLazy<
+    lean_types::lean::meta::tactic::grind::ac::types::Struct,
+> = lean_obj::LeanLazy::new(|| {
+    use lean_containers::{PersistentArrayExt as _, PersistentHashMapExt as _};
+    use lean_types::init::prelude::InhabitedApi;
+    use lean_types::lean::meta::tactic::grind::ac::types::{EqCnstr, Struct, StructApi};
+    let expr_default = || {
+        lean_calls::lean::expr::INST_INHABITED_EXPR
+            .get()
+            .default()
+            .clone()
+    };
+    let parray =
+        || lean_types::lean::data::persistent_array::PersistentArray::<Obj>::empty().into_obj();
+    let phashmap = || {
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+            Nat,
+        >::empty()
+        .into_obj()
+    };
+    // `deriving Inhabited` on a structure: `{}` with each field's default, `default` for the
+    // rest (`AC/Types.lean`).
+    Struct::mk(
             Nat::small(0),
             expr_default(),
             lean_calls::lean::level::INST_INHABITED_LEVEL.get().default().clone(),
@@ -595,7 +603,7 @@ static STRUCT_DEFAULT: lean_obj::LeanLazy<lean_types::lean::meta::tactic::grind:
             parray(),
             false,
         )
-    });
+});
 
 /// `instInhabitedStruct.default` (`AC/Types.lean`), built once.
 pub fn inst_inhabited_struct_default() -> lean_types::lean::meta::tactic::grind::ac::types::Struct {

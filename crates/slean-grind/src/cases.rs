@@ -359,18 +359,25 @@ pub fn entry_is_simple_fvar(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     is_simple_fvar(m, &e)
 }
 
-type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+type NameSet =
+    lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
 
 static BUILTIN_EAGER_CASES: lean_obj::LeanLazy<NameSet> = lean_obj::LeanLazy::new(|| {
     use lean_containers::TreeSetExt;
     ["And", "Exists", "True", "False", "Unit", "Empty"]
         .iter()
-        .fold(<NameSet as TreeSetExt<lean_types::init::prelude::Name>>::empty(), |s, x| {
-            s.insert(
-                lean_containers::name::quick_cmp,
-                lean_types::init::prelude::Name::str(lean_types::init::prelude::Name::anonymous(), lean_obj::LString::new(x)),
-            )
-        })
+        .fold(
+            <NameSet as TreeSetExt<lean_types::init::prelude::Name>>::empty(),
+            |s, x| {
+                s.insert(
+                    lean_containers::name::quick_cmp,
+                    lean_types::init::prelude::Name::str(
+                        lean_types::init::prelude::Name::anonymous(),
+                        lean_obj::LString::new(x),
+                    ),
+                )
+            },
+        )
 });
 
 /// `builtinEagerCases` (private): `NameSet.ofList [``And, ``Exists, ``True, ``False, ``Unit,

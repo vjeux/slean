@@ -273,7 +273,10 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
         }
         let eqv = |a: &Expr, b: &Expr| lean_glue::instances::lean_expr_eqv(a.obj(), b.obj());
         if !eqv(&proof, &crate::types_misc::congr_placeholder_proof())
-            && !eqv(&proof, &crate::types_misc::eq_congr_symm_placeholder_proof())
+            && !eqv(
+                &proof,
+                &crate::types_misc::eq_congr_symm_placeholder_proof(),
+            )
         {
             let expected = if is_heq {
                 mk_heq(meta(g), lhs.clone(), rhs.clone())?

@@ -111,7 +111,10 @@ fn empty_struct(id: Nat) -> Struct {
 
 static STRUCT_DEFAULT: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| {
     use lean_types::lean::meta::tactic::grind::order::types::StructApi;
-    let parray = || lean_types::lean::data::persistent_array::PersistentArray::<lean_obj::Obj>::empty().into_obj();
+    let parray = || {
+        lean_types::lean::data::persistent_array::PersistentArray::<lean_obj::Obj>::empty()
+            .into_obj()
+    };
     let phashmap = || {
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
             lean_types::lean::meta::sym::expr_ptr::ExprPtr,

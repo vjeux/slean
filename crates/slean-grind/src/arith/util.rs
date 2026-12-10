@@ -297,9 +297,11 @@ pub fn split(cs: &Obj, get_coeff: Obj) -> Prod<Obj, LArray<Prod<Int, Obj>>> {
 static INT_MODULE_VIRTUAL_PARENT_EXPR: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
     use lean_types::init::prelude::Name;
     let s = |p: Name, x: &str| Name::str(p, lean_obj::LString::new(x));
-    let private = ["_private", "Lean", "Meta", "Tactic", "Grind", "Arith", "Util"]
-        .iter()
-        .fold(Name::anonymous(), |p, x| s(p, x));
+    let private = [
+        "_private", "Lean", "Meta", "Tactic", "Grind", "Arith", "Util",
+    ]
+    .iter()
+    .fold(Name::anonymous(), |p, x| s(p, x));
     let n = ["Lean", "Meta", "Grind", "Arith", "____intModuleMarker____"]
         .iter()
         .fold(Name::num(private, Nat::small(0)), |p, x| s(p, x));

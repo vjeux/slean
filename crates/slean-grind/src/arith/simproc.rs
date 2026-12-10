@@ -603,7 +603,8 @@ type NameHashSet = lean_types::lean_std::data::hash_set::basic::HashSet<Name>;
 static NOT_FIELD: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(|| {
     use lean_containers::HashSetExt;
     [
-        "Nat", "Int", "BitVec", "UInt8", "UInt16", "UInt32", "Int64", "Int8", "Int16", "Int32", "Int64",
+        "Nat", "Int", "BitVec", "UInt8", "UInt16", "UInt32", "Int64", "Int8", "Int16", "Int32",
+        "Int64",
     ]
     .iter()
     .fold(<NameHashSet as HashSetExt<Name>>::empty(), |s, x| {

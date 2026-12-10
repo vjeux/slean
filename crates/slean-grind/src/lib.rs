@@ -46,6 +46,7 @@ pub mod goal_types;
 pub mod grind_m;
 pub mod handles;
 pub mod homomorphism;
+pub mod inhabited;
 pub mod injection;
 pub mod internalize;
 pub mod internalize_thms;

@@ -432,12 +432,16 @@ pub fn entry_with_cheap_cases_only(m: &mut GrindM<'_>, k: lean_obj::Obj) -> Res<
 
 fn simple_const(s: &str) -> Expr {
     Expr::r#const(
-        lean_types::init::prelude::Name::str(lean_types::init::prelude::Name::anonymous(), lean_obj::LString::new(s)),
+        lean_types::init::prelude::Name::str(
+            lean_types::init::prelude::Name::anonymous(),
+            lean_obj::LString::new(s),
+        ),
         List::nil(),
     )
 }
 
-static CONGR_PLACEHOLDER_PROOF: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| simple_const("[congruence]"));
+static CONGR_PLACEHOLDER_PROOF: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| simple_const("[congruence]"));
 static EQ_CONGR_SYMM_PLACEHOLDER_PROOF: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| simple_const("[eq_congr_symm]"));
 
