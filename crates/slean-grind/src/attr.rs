@@ -222,6 +222,6 @@ pub fn entry_get_attr_kind_core(m: &mut CoreM<'_>, stx: Syntax) -> Res<AttrKind>
 }
 
 /// `getAttrKindFromOpt`'s C entry signature.
-pub fn entry_get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: Syntax) -> Res<AttrKind> {
-    get_attr_kind_from_opt(m, &stx)
+pub fn entry_get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
+    get_attr_kind_from_opt(m, stx)
 }

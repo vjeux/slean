@@ -435,10 +435,14 @@ pub fn mk_ematch_diag_messages(
 /// `mkEMatchDiagMessages`'s C entry signature.
 pub fn entry_mk_ematch_diag_messages(
     m: &mut MetaM<'_>,
-    trace: lean_types::lean::data::persistent_array::PersistentArray<EMatchDiagInfo>,
-    counters: Counters,
+    trace: &Obj,
+    counters: &Counters,
 ) -> Res<LOption<MessageData>> {
+    let trace =
+        lean_types::lean::data::persistent_array::PersistentArray::<EMatchDiagInfo>::cast_ref(
+            trace,
+        );
     Ok(LOption::from_option(mk_ematch_diag_messages(
-        m, &trace, &counters,
+        m, trace, counters,
     )?))
 }

@@ -436,7 +436,7 @@ pub fn entry_mk_grind_paren(
 }
 
 /// `Action.group`'s C entry signature (`kna` unused).
-pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: Obj, kp: Obj) -> Res<ActionResult> {
+pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
     group(m, goal, &kp)
 }
 
@@ -520,22 +520,22 @@ pub fn ungroup(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
 }
 
 /// `TGrindStep.getTactic`'s C entry signature.
-pub fn entry_grind_step_get_tactic(step: Syntax) -> TSyntax {
-    grind_step_get_tactic(&step)
+pub fn entry_grind_step_get_tactic(step: TSyntax) -> TSyntax {
+    grind_step_get_tactic(&Syntax::from_obj(step.into_obj()))
 }
 
 /// `Action.ungroup`'s C entry signature (`kna` unused).
-pub fn entry_ungroup(m: &mut GrindM<'_>, goal: Goal, _kna: Obj, kp: Obj) -> Res<ActionResult> {
+pub fn entry_ungroup(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
     ungroup(m, goal, &kp)
 }
 
 /// `Action.skip goal kna kp`: `kp goal`.
-pub fn entry_skip(m: &mut GrindM<'_>, goal: Goal, _kna: Obj, kp: Obj) -> Res<ActionResult> {
+pub fn entry_skip(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
     call_k(m, &kp, goal)
 }
 
 /// `Action.done goal kna kp`: `.closed []` when the goal is inconsistent, else `kna goal`.
-pub fn entry_done(m: &mut GrindM<'_>, goal: Goal, kna: Obj, _kp: Obj) -> Res<ActionResult> {
+pub fn entry_done(m: &mut GrindM<'_>, goal: Goal, kna: Obj, _kp: &Obj) -> Res<ActionResult> {
     if inconsistent(&goal) {
         Ok(ActionResult::closed(List::nil()))
     } else {
@@ -548,7 +548,7 @@ pub fn entry_not_applicable(
     m: &mut GrindM<'_>,
     goal: Goal,
     kna: Obj,
-    _kp: Obj,
+    _kp: &Obj,
 ) -> Res<ActionResult> {
     call_k(m, &kna, goal)
 }
@@ -558,7 +558,7 @@ pub fn entry_skip_if_na(
     m: &mut GrindM<'_>,
     x: Obj,
     goal: Goal,
-    _kna: Obj,
+    _kna: &Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
     let r = Closure::cast_ref(&x)
@@ -659,11 +659,11 @@ pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> R
 /// `Action.loop`'s C entry signature (`kna` unused).
 pub fn entry_loop(
     m: &mut GrindM<'_>,
-    n: Nat,
+    n: &Nat,
     x: Obj,
     goal: Goal,
-    _kna: Obj,
+    _kna: &Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
-    action_loop(m, n, x, goal, kp)
+    action_loop(m, n.clone(), x, goal, kp)
 }

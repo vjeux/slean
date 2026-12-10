@@ -195,7 +195,7 @@ pub fn entry_split_core(
     compress: bool,
     candidates: LOption<List<SplitInfo>>,
     goal: Goal,
-    _kna: Obj,
+    _kna: &Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
     split_core(

@@ -172,11 +172,12 @@ where
 
 /// `EMatchTheorems.containsWithSamePatterns s origin patterns cnstrs`.
 pub fn ematch_theorems_contains_with_same_patterns(
-    s: &Theorems<lean_obj::Obj>,
+    s: &Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
     origin: &Origin,
     patterns: &List<Expr>,
     cnstrs: &List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>,
 ) -> bool {
+    let s = Theorems::<lean_obj::Obj>::cast_ref(s.obj());
     find_thms(s, origin).iter().any(|thm| {
         list_eq(thm.patterns(), patterns, |a, b| a == b)
             && list_eq(thm.cnstrs(), cnstrs, |a, b| {
@@ -193,7 +194,10 @@ pub fn extension_state_array_contains_with_same_patterns(
     cnstrs: &List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>,
 ) -> bool {
     s.iter().any(|st| {
-        let thms = Theorems::<lean_obj::Obj>::cast_ref(st.ematch().as_obj());
+        let thms =
+            Theorems::<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>::cast_ref(
+                st.ematch().as_obj(),
+            );
         ematch_theorems_contains_with_same_patterns(thms, origin, patterns, cnstrs)
     })
 }
@@ -230,10 +234,10 @@ pub fn entry_symbol_priorities_erase(s: SymbolPriorities, decl_name: &Name) -> S
 
 /// `EMatchTheorems.getKindsFor`'s C entry signature.
 pub fn entry_ematch_theorems_get_kinds_for(
-    s: &Theorems<lean_obj::Obj>,
+    s: &Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
     origin: &Origin,
 ) -> List<EMatchTheoremKind> {
-    ematch_theorems_get_kinds_for(s, origin)
+    ematch_theorems_get_kinds_for(Theorems::<lean_obj::Obj>::cast_ref(s.obj()), origin)
 }
 
 /// `isMatchCongrEqDeclName`'s C entry signature.
@@ -329,7 +333,8 @@ pub fn ematch_theorem_kind_to_syntax(
 /// `EMatchTheoremKind.toSyntax`'s C entry signature.
 pub fn entry_ematch_theorem_kind_to_syntax(
     m: &mut CoreM<'_>,
-    kind: EMatchTheoremKind,
-) -> Res<lean_types::init::prelude::Syntax> {
-    ematch_theorem_kind_to_syntax(m, &kind)
+    kind: &EMatchTheoremKind,
+) -> Res<lean_types::init::prelude::TSyntax> {
+    let s = ematch_theorem_kind_to_syntax(m, kind)?;
+    Ok(lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
 }

@@ -165,8 +165,8 @@ pub fn mk_cases_result_seq(
 // C entry signatures.
 
 /// `isCompressibleSeq`'s C entry signature.
-pub fn entry_is_compressible_seq(seq: &List<TSyntax>) -> bool {
-    is_compressible_seq(seq)
+pub fn entry_is_compressible_seq(seq: List<TSyntax>) -> bool {
+    is_compressible_seq(&seq)
 }
 
 /// `mkAndThenSeq`'s C entry signature.
@@ -191,8 +191,8 @@ pub fn entry_is_compressible_alts(alts: &LArray<List<TSyntax>>) -> bool {
 }
 
 /// `isSorryAlt`'s C entry signature.
-pub fn entry_is_sorry_alt(alt: &List<TSyntax>) -> bool {
-    is_sorry_alt(alt)
+pub fn entry_is_sorry_alt(alt: List<TSyntax>) -> bool {
+    is_sorry_alt(&alt)
 }
 
 /// `mkCasesResultSeq`'s C entry signature.
