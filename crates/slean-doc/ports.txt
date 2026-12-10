@@ -266,3 +266,6 @@ Lean.Doc.instFromDocArgDocScope = elab::doc_string::builtin::scopes::inst_from_d
 # pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenContents = elab::doc_string::builtin::contents::given_contents
 # pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenInstanceContents = elab::doc_string::builtin::contents::given_instance_contents
 # pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents = elab::doc_string::builtin::contents::assert_term_contents
+# pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.namedParserHasAtomPrefixUnsafe = elab::doc_string::builtin::keywords::named_parser_has_atom_prefix_unsafe
+# pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrNameHasAtomsUnsafe = elab::doc_string::builtin::keywords::parser_descr_name_has_atoms_unsafe
+# pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.getHandlerUnsafe = elab::doc_string::builtin::postponed::get_handler_unsafe

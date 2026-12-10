@@ -197,10 +197,9 @@ pub fn run(
         let handler = match crate::elab::doc_string::name_map_get(&builtins, &type_name) {
             Some(r#impl) => Some(r#impl.clone()),
             None => match crate::elab::doc_string::name_map_get(&handlers, &type_name) {
-                Some(decl_name) => Some(c::get_handler_unsafe(
-                    core,
-                    Name::cast_ref(decl_name).clone(),
-                )?),
+                Some(decl_name) => {
+                    Some(get_handler_unsafe(core, Name::cast_ref(decl_name).clone())?)
+                }
                 None => None,
             },
         };
@@ -228,4 +227,35 @@ pub fn run(
         }
     }
     Ok(LArray::from_vec(failures))
+}
+
+/// `getHandlerUnsafe declName`: `evalConstCheck DeferredCheckHandler ``DeferredCheckHandler
+/// declName` in `CoreM` (an abort for a declaration with a compile error, else
+/// `Environment.evalConstCheck`'s value or its error thrown).
+pub fn get_handler_unsafe(core: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> R<Obj> {
+    use lean_types::init::prelude::{Except, ExceptView, NameApi as _};
+    use lean_types::lean::core_m::StateApi as _;
+    let type_name = ["Lean", "Doc", "DeferredCheckHandler"]
+        .iter()
+        .fold(Name::anonymous(), |p, s| {
+            Name::str(p, lean_obj::LString::new(s))
+        });
+    let env = core.with_state(|s| s.env().clone());
+    if lean_calls::lean::monad_env::has_compile_error(env.clone(), decl_name.clone()) {
+        return Err(slean_elab::exception::abort_command_exception());
+    }
+    let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+    let r = Except::<lean_obj::LString, Obj>::from_obj(
+        lean_calls::lean::environment::eval_const_check(env, &opts, type_name, decl_name),
+    );
+    let err = match r.view() {
+        ExceptView::Ok { a0 } => return Ok(a0.clone()),
+        ExceptView::Error { a0 } => a0.clone(),
+        _ => unreachable!(),
+    };
+    crate::elab::doc_string::builtin::keywords::core_throw_error(
+        core,
+        lean_calls::lean::message::string_to_message_data(err),
+    )?;
+    unreachable!("throwError returned")
 }

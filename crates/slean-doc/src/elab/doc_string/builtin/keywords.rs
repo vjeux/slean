@@ -678,11 +678,11 @@ pub fn kind_has_atoms_r(t: &mut TermM<'_>, k: Name, atoms: &List<LString>) -> R<
     } else {
         let ty = lean_calls::lean::declaration::r_type(&ci);
         if ty == Expr::r#const(PARSER_T.get().clone(), List::nil()) {
-            if c::named_parser_has_atom_prefix_unsafe(t, atoms.clone(), k)? {
+            if named_parser_has_atom_prefix_unsafe(t, atoms.clone(), k)? {
                 return Ok(true);
             }
         } else if ty == Expr::r#const(PARSER_DESCR_T.get().clone(), List::nil()) {
-            if c::parser_descr_name_has_atoms_unsafe(t, atoms.clone(), k)? {
+            if parser_descr_name_has_atoms_unsafe(t, atoms.clone(), k)? {
                 return Ok(true);
             }
         }
@@ -1386,4 +1386,103 @@ pub fn suggest_kw(
     Ok(LArray::from_vec(
         v.iter().map(|o| Value::from_obj(o.clone())).collect(),
     ))
+}
+
+/// `` ``Parser `` and `` ``ParserDescr ``.
+static PARSER_TY: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| dotted(&["Lean", "Parser", "Parser"]));
+static PARSER_DESCR_TY: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| dotted(&["Lean", "ParserDescr"]));
+
+fn dotted(parts: &[&str]) -> Name {
+    use lean_types::init::prelude::NameApi as _;
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+/// `evalConstCheck α typeName constName` in `TermElabM` (MonadEnv's): an abort for a declaration
+/// with a compile error, else `Environment.evalConstCheck`'s value or its error thrown.
+pub(crate) fn eval_const_check_term(
+    t: &mut TermM<'_>,
+    type_name: Name,
+    const_name: Name,
+) -> R<Obj> {
+    use lean_types::init::prelude::{Except, ExceptView};
+    use lean_types::lean::core_m::StateApi as _;
+    let env = t.inner().inner().with_state(|s| s.env().clone());
+    if lean_calls::lean::monad_env::has_compile_error(env.clone(), const_name.clone()) {
+        return Err(slean_elab::exception::abort_command_exception());
+    }
+    let opts = lean_calls::lean::core_m::checked_options(t.inner().inner().ctx());
+    let r = Except::<LString, Obj>::from_obj(lean_calls::lean::environment::eval_const_check(
+        env, &opts, type_name, const_name,
+    ));
+    let err = match r.view() {
+        ExceptView::Ok { a0 } => return Ok(a0.clone()),
+        ExceptView::Error { a0 } => a0.clone(),
+        _ => unreachable!(),
+    };
+    c::term_throw_error_kw(t, lean_calls::lean::message::string_to_message_data(err))?;
+    unreachable!("throwError returned")
+}
+
+/// `namedParserHasAtomPrefixUnsafe atoms parserName`: whether the named parser starts with the
+/// atoms (false when it cannot be evaluated).
+pub fn named_parser_has_atom_prefix_unsafe(
+    t: &mut TermM<'_>,
+    atoms: List<LString>,
+    parser_name: Name,
+) -> R<bool> {
+    let r = (|| -> R<bool> {
+        let p = eval_const_check_term(t, PARSER_TY.get().clone(), parser_name)?;
+        parser_has_atom_prefix(
+            t,
+            atoms,
+            lean_types::lean::parser::types::Parser::from_obj(p),
+        )
+    })();
+    match r {
+        Err(e)
+            if !lean_calls::lean::exception::is_interrupt(&e)
+                && !lean_calls::lean::core_m::is_runtime(e.clone()) =>
+        {
+            Ok(false)
+        }
+        r => r,
+    }
+}
+
+/// `parserDescrNameHasAtomsUnsafe atoms p`: whether the named parser description has the atoms
+/// (false when it cannot be evaluated).
+pub fn parser_descr_name_has_atoms_unsafe(
+    t: &mut TermM<'_>,
+    atoms: List<LString>,
+    p: Name,
+) -> R<bool> {
+    let r = (|| -> R<bool> {
+        let d = eval_const_check_term(t, PARSER_DESCR_TY.get().clone(), p)?;
+        parser_descr_has_atoms(
+            t,
+            atoms,
+            lean_types::init::prelude::ParserDescr::from_obj(d),
+        )
+    })();
+    match r {
+        Err(e)
+            if !lean_calls::lean::exception::is_interrupt(&e)
+                && !lean_calls::lean::core_m::is_runtime(e.clone()) =>
+        {
+            Ok(false)
+        }
+        r => r,
+    }
+}
+
+/// `throwError msg` in `CoreM` (its message context the environment and options).
+pub(crate) fn core_throw_error(
+    core: &mut lean_types::monad::CoreM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> R<Obj> {
+    c::core_throw_error_check_kind_exists(core, msg)
 }

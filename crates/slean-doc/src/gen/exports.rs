@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3d6f0bc5b69f359f
+//! ports.txt fingerprint: e5b3daebaa021c71
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1261,6 +1261,26 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents" = crate::elab::doc_string::builtin::contents::assert_term_contents {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assertTermContents(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_docstring_builtin_keywords_pending;
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.namedParserHasAtomPrefixUnsafe" = crate::elab::doc_string::builtin::keywords::named_parser_has_atom_prefix_unsafe {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_namedParserHasAtomPrefixUnsafe(x0: lean_types::List<lean_obj::LString>, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_namedParserHasAtomPrefixUnsafe___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrNameHasAtomsUnsafe" = crate::elab::doc_string::builtin::keywords::parser_descr_name_has_atoms_unsafe {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrNameHasAtomsUnsafe(x0: lean_types::List<lean_obj::LString>, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrNameHasAtomsUnsafe___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_docstring_builtin_postponed_pending;
+    port "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.getHandlerUnsafe" = crate::elab::doc_string::builtin::postponed::get_handler_unsafe {
+        fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_getHandlerUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_getHandlerUnsafe___boxed;
     }
 }
 
