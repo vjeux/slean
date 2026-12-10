@@ -7,6 +7,7 @@ pub mod basic;
 pub mod builtin;
 pub mod check_univs;
 pub mod coe;
+pub mod constants;
 pub mod constructor_as_variable;
 pub mod def_prop;
 pub mod deprecated;

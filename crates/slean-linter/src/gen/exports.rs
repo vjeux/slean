@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 797836a910d19191
+//! ports.txt fingerprint: 2502ad86e2bf3be2
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -922,6 +922,28 @@ lean_obj::export! {
     port "Lean.Linter.getNewDecls" = crate::util::entries::get_new_decls {
         fn l_Lean_Linter_getNewDecls(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::init::prelude::Name>;
     }
+}
+
+lean_obj::export! {
+    pending lean_linter_coe_pending;
+    global l_Lean_Linter_Coe_coercionsBannedInCore = crate::constants::coercions_banned_in_core;
+}
+
+lean_obj::export! {
+    pending lean_linter_internalmodule_pending;
+    global l_Lean_Linter_InternalModule_internalNameComponents = crate::constants::internal_name_components;
+    global l_Lean_Linter_InternalModule_internalModulePrefixes = crate::constants::internal_module_prefixes;
+    global l_Lean_Linter_InternalModule_internalDeclNamespaces = crate::constants::internal_decl_namespaces;
+}
+
+lean_obj::export! {
+    pending lean_linter_list_pending;
+    global l_Lean_Linter_List_allowedIndices = crate::constants::allowed_indices;
+    global l_Lean_Linter_List_allowedWidths = crate::constants::allowed_widths;
+    global l_Lean_Linter_List_allowedBitVecWidths = crate::constants::allowed_bit_vec_widths;
+    global l_Lean_Linter_List_allowedListNames = crate::constants::allowed_list_names;
+    global l_Lean_Linter_List_allowedArrayNames = crate::constants::allowed_array_names;
+    global l_Lean_Linter_List_allowedVectorNames = crate::constants::allowed_vector_names;
 }
 
 lean_obj::export! {

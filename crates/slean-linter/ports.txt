@@ -114,3 +114,14 @@ _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecid
 _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.isDecidableVariant = unused_decidable_in_type::entries::is_decidable_variant
 _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.unusedInstancesMsg = unused_decidable_in_type::entries::unused_instances_msg
 Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter._lam_0 = unused_decidable_in_type::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+# runtime: closed-term constants built from their definitions (spec 002 FR16), instead of the originals' globals:
+# pending (runtime, constants batch 1): Lean.Linter.List.allowedIndices = constants::allowed_indices
+# pending (runtime, constants batch 1): Lean.Linter.List.allowedWidths = constants::allowed_widths
+# pending (runtime, constants batch 1): Lean.Linter.List.allowedBitVecWidths = constants::allowed_bit_vec_widths
+# pending (runtime, constants batch 1): Lean.Linter.List.allowedListNames = constants::allowed_list_names
+# pending (runtime, constants batch 1): Lean.Linter.List.allowedArrayNames = constants::allowed_array_names
+# pending (runtime, constants batch 1): Lean.Linter.List.allowedVectorNames = constants::allowed_vector_names
+# pending (runtime, constants batch 1): Lean.Linter.InternalModule.internalNameComponents = constants::internal_name_components
+# pending (runtime, constants batch 1): Lean.Linter.InternalModule.internalModulePrefixes = constants::internal_module_prefixes
+# pending (runtime, constants batch 1): Lean.Linter.InternalModule.internalDeclNamespaces = constants::internal_decl_namespaces
+# pending (runtime, constants batch 1): Lean.Linter.Coe.coercionsBannedInCore = constants::coercions_banned_in_core
