@@ -767,3 +767,12 @@ Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
 # pending: Lean.Meta.Sym.Simp.instInhabitedResult = simp::simp_m::inst_inhabited_result
 # pending: Lean.Meta.Sym.Simp.instInhabitedMethods.default = simp::simp_m::inst_inhabited_methods_default
 # pending: Lean.Meta.Sym.Simp.instInhabitedMethods = simp::simp_m::inst_inhabited_methods
+# Globals (kernel-perf): SymM's Inhabited instances and extension-state spec built in Rust (spec 002 FR16).
+# pending: Lean.Meta.Sym.instInhabitedConfig.default = sym_m::inst_inhabited_config_default
+# pending: Lean.Meta.Sym.instInhabitedConfig = sym_m::inst_inhabited_config
+# pending: Lean.Meta.Sym.instInhabitedProofInstArgInfo.default = sym_m::inst_inhabited_proof_inst_arg_info_default
+# pending: Lean.Meta.Sym.instInhabitedProofInstArgInfo = sym_m::inst_inhabited_proof_inst_arg_info
+# pending: Lean.Meta.Sym.instInhabitedProofInstInfo.default = sym_m::inst_inhabited_proof_inst_info_default
+# pending: Lean.Meta.Sym.instInhabitedProofInstInfo = sym_m::inst_inhabited_proof_inst_info
+# pending: Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
+# pending: Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state
