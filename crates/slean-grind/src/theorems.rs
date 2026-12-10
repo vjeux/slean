@@ -219,8 +219,9 @@ pub fn array_find(s: &Obj, origin: &Origin) -> List<Obj> {
 /// definition (not originally a theorem) required to have a propositional type.
 pub fn get_proof_for_decl(
     m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: &Name,
+    decl_name: Name,
 ) -> crate::handles::Res<lean_types::lean::expr::Expr> {
+    let decl_name = &decl_name;
     use lean_types::lean::declaration::ConstantValApi;
     use lean_types::lean::expr::Expr;
     use lean_types::lean::level::Level;

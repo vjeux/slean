@@ -732,7 +732,8 @@ pub fn action_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> 
 }
 
 /// `Action.run`'s C entry signature.
-pub fn entry_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> {
+pub fn entry_run(m: &mut GrindM<'_>, goal: Goal, a: Obj) -> Res<ActionResult> {
+    let a = &a;
     action_run(m, goal, a)
 }
 
@@ -781,11 +782,13 @@ pub fn assert_all(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult>
 /// `Action.intros`'s C entry signature.
 pub fn entry_intros(
     m: &mut GrindM<'_>,
-    generation: &Nat,
+    generation: Nat,
     goal: Goal,
-    kna: &Obj,
+    kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
+    let kna = &kna;
+    let generation = &generation;
     intros(m, generation, goal, kna, &kp)
 }
 
@@ -803,7 +806,8 @@ pub fn saved_state_restore(m: &mut GrindM<'_>, b: &SavedState) -> Res<()> {
 }
 
 /// `SavedState.restore`'s C entry signature.
-pub fn entry_saved_state_restore(m: &mut GrindM<'_>, b: &SavedState) -> Res<()> {
+pub fn entry_saved_state_restore(m: &mut GrindM<'_>, b: SavedState) -> Res<()> {
+    let b = &b;
     saved_state_restore(m, b)
 }
 
@@ -842,8 +846,9 @@ pub fn action_result_to_message_data(r: &ActionResult) -> lean_types::lean::mess
 
 /// `ActionResult.toMessageData`'s C entry signature.
 pub fn entry_action_result_to_message_data(
-    r: &ActionResult,
+    r: ActionResult,
 ) -> lean_types::lean::message::MessageData {
+    let r = &r;
     action_result_to_message_data(r)
 }
 

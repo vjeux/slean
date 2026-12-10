@@ -773,26 +773,33 @@ pub fn for_each_eqc_root(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
 }
 
 /// `traverseEqc`'s C entry signature.
-pub fn entry_traverse_eqc(g: &mut GoalM<'_>, e: &Expr, f: &lean_obj::Obj) -> Res<()> {
+pub fn entry_traverse_eqc(g: &mut GoalM<'_>, e: Expr, f: lean_obj::Obj) -> Res<()> {
+    let f = &f;
+    let e = &e;
     traverse_eqc(g, e, f)
 }
 
 /// `findEqc`'s C entry signature.
-pub fn entry_find_eqc(g: &mut GoalM<'_>, e: &Expr, f: &lean_obj::Obj) -> Res<bool> {
+pub fn entry_find_eqc(g: &mut GoalM<'_>, e: Expr, f: lean_obj::Obj) -> Res<bool> {
+    let f = &f;
+    let e = &e;
     find_eqc(g, e, f)
 }
 
 /// `forEachENode`'s C entry signature.
-pub fn entry_for_each_enode(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
+pub fn entry_for_each_enode(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
+    let f = &f;
     for_each_enode(g, f)
 }
 
 /// `filterENodes`'s C entry signature.
-pub fn entry_filter_enodes(g: &mut GoalM<'_>, p: &lean_obj::Obj) -> Res<lean_obj::LArray<ENode>> {
+pub fn entry_filter_enodes(g: &mut GoalM<'_>, p: lean_obj::Obj) -> Res<lean_obj::LArray<ENode>> {
+    let p = &p;
     Ok(lean_obj::LArray::from_vec(filter_enodes(g, p)?))
 }
 
 /// `forEachEqcRoot`'s C entry signature.
-pub fn entry_for_each_eqc_root(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
+pub fn entry_for_each_eqc_root(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
+    let f = &f;
     for_each_eqc_root(g, f)
 }

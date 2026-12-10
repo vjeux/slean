@@ -302,10 +302,11 @@ pub fn entry_is_of_nat_q(m: &mut MetaM<'_>, a: Expr) -> Res<LOption<Nat>> {
 pub fn entry_propagate_nat_bin_op(
     g: &mut GoalM<'_>,
     decl_name: &Name,
-    congr_thm_name: &Name,
+    congr_thm_name: Name,
     op: lean_obj::Obj,
     e: Expr,
 ) -> Res<()> {
+    let congr_thm_name = &congr_thm_name;
     use lean_obj::Value;
     propagate_nat_bin_op(
         g,

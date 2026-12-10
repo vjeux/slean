@@ -377,7 +377,8 @@ pub fn goal_check_invariants(
 }
 
 /// `checkEqc`'s C entry signature.
-pub fn entry_check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
+pub fn entry_check_eqc(g: &mut GoalM<'_>, root: ENode) -> Res<()> {
+    let root = &root;
     check_eqc(g, root)
 }
 
@@ -387,12 +388,14 @@ pub fn entry_check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool>
 }
 
 /// `checkMatchCondParent`'s C entry signature.
-pub fn entry_check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: &Expr) -> Res<bool> {
+pub fn entry_check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: Expr) -> Res<bool> {
+    let parent = &parent;
     check_match_cond_parent(g, e, parent)
 }
 
 /// `checkParents`' C entry signature.
-pub fn entry_check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+pub fn entry_check_parents(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let e = &e;
     check_parents(g, e)
 }
 

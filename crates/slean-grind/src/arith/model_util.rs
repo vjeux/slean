@@ -290,7 +290,8 @@ pub fn is_interpreted_term(e: &Expr) -> bool {
 }
 
 /// `isInterpretedTerm`'s C entry signature.
-pub fn entry_is_interpreted_term(e: &Expr) -> bool {
+pub fn entry_is_interpreted_term(e: Expr) -> bool {
+    let e = &e;
     is_interpreted_term(e)
 }
 
@@ -325,8 +326,9 @@ pub fn trace_model(
 /// `traceModel`'s C entry signature.
 pub fn entry_trace_model(
     m: &mut lean_types::monad::MetaM<'_>,
-    trace_class: &lean_types::init::prelude::Name,
+    trace_class: lean_types::init::prelude::Name,
     model: &LArray<Prod<Expr, Rat>>,
 ) -> Res<()> {
+    let trace_class = &trace_class;
     trace_model(m, trace_class, model)
 }

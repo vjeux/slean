@@ -2162,9 +2162,11 @@ pub fn to_context_expr_core(
 /// `toContextExprCore`'s C entry signature.
 pub fn entry_to_context_expr_core(
     m: &mut lean_types::monad::MetaM<'_>,
-    vars: &LArray<Expr>,
-    ty: &Expr,
+    vars: LArray<Expr>,
+    ty: Expr,
 ) -> Res<Expr> {
+    let ty = &ty;
+    let vars = &vars;
     to_context_expr_core(m, vars, ty)
 }
 

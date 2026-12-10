@@ -418,6 +418,11 @@ pub(crate) fn normalize(m: &mut MetaM<'_>, st: &mut St<'_>, e: &Expr) -> Res<Exp
 }
 
 /// `PatternArgKind.isSupport k`: every kind but `relevant` (constructor 0).
-pub fn pattern_arg_kind_is_support(k: u8) -> bool {
-    k != 0
+pub fn pattern_arg_kind_is_support(
+    k: lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind,
+) -> bool {
+    !matches!(
+        k,
+        lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind::Relevant
+    )
 }

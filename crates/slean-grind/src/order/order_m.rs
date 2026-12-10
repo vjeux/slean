@@ -448,8 +448,9 @@ pub fn entry_cnstr_get_weight(c: &Cnstr<lean_obj::Obj>) -> Weight {
 /// `ToPropagate.pp`'s C entry signature.
 pub fn entry_to_propagate_pp(
     m: &mut OrderM<'_>,
-    todo: &lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
+    todo: lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
 ) -> Res<lean_types::lean::message::MessageData> {
+    let todo = &todo;
     to_propagate_pp(m, todo)
 }
 

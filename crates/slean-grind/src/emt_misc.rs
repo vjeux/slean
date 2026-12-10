@@ -343,9 +343,11 @@ pub fn entry_ematch_theorem_kind_to_syntax(
 /// all required present), else the not-marked-with-`[grind]` error.
 pub fn ematch_theorems_erase_decl(
     m: &mut MetaM<'_>,
-    s: &Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
-    decl_name: &Name,
+    s: Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
+    decl_name: Name,
 ) -> Res<Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>> {
+    let decl_name = &decl_name;
+    let s = &s;
     use lean_types::lean::meta::tactic::grind::theorems::Origin;
     let s = Theorems::<lean_obj::Obj>::cast_ref(s.obj()).clone();
     let back = |t: Theorems<lean_obj::Obj>| Theorems::from_obj(t.into_obj());

@@ -88,8 +88,9 @@ pub fn pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
 pub fn entry_pp_struct_q(
     m: &mut MetaM<'_>,
     goal: &Goal,
-    s: &Struct,
+    s: Struct,
 ) -> Res<lean_types::Option<MessageData>> {
+    let s = &s;
     Ok(lean_types::Option::from_option(pp_struct_q(m, goal, s)?))
 }
 

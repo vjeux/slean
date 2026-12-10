@@ -258,15 +258,17 @@ pub fn expand_offset_patterns(
 /// `detectOffsets`' C entry signature.
 pub fn entry_detect_offsets(
     m: &mut lean_types::monad::MetaM<'_>,
-    pat: &Expr,
+    pat: Expr,
 ) -> crate::handles::Res<Expr> {
+    let pat = &pat;
     detect_offsets(m, pat)
 }
 
 /// `expandOffsetPatterns`' C entry signature.
 pub fn entry_expand_offset_patterns(
     m: &mut lean_types::monad::CoreM<'_>,
-    pat: &Expr,
+    pat: Expr,
 ) -> crate::handles::Res<Expr> {
+    let pat = &pat;
     expand_offset_patterns(m, pat)
 }

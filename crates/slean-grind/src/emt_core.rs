@@ -380,9 +380,12 @@ pub fn pp_params_at(
 /// `ppParamsAt`'s C entry signature.
 pub fn entry_pp_params_at(
     m: &mut MetaM<'_>,
-    proof: &Expr,
-    num_params: &Nat,
-    param_pos: &List<Nat>,
+    proof: Expr,
+    num_params: Nat,
+    param_pos: List<Nat>,
 ) -> Res<lean_types::lean::message::MessageData> {
+    let param_pos = &param_pos;
+    let num_params = &num_params;
+    let proof = &proof;
     pp_params_at(m, proof, num_params, param_pos)
 }

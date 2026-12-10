@@ -277,8 +277,10 @@ pub fn entry_solver_extension_modify_state(
 }
 
 /// `Methods.toMethodsRef m` (`Types.lean`): the same object (`unsafeCast`).
-pub fn methods_to_methods_ref(m: lean_obj::Obj) -> lean_obj::Obj {
-    m
+pub fn methods_to_methods_ref(
+    m: &lean_types::lean::meta::tactic::grind::types::Methods,
+) -> lean_obj::Obj {
+    m.clone().into_obj()
 }
 
 /// `SolverExtension.getStateCoreImpl ext goal` (`IO`): `goal.sstates[ext.id]!` (out of range,

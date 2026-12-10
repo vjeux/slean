@@ -856,8 +856,9 @@ pub fn entry_assert_next(
 /// `Goal.lastDecl? goal`: the last declaration of the goal's local context.
 pub fn goal_last_decl_q(
     m: &mut lean_types::monad::MetaM<'_>,
-    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
 ) -> Res<lean_types::Option<lean_types::lean::local_context::LocalDecl>> {
+    let goal = &goal;
     use lean_types::lean::metavar_context::MetavarDeclApi;
     use slean_meta::basic::MetaOps;
     let d = m.get_mvar_decl(goal.mvar_id())?;

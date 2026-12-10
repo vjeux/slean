@@ -940,7 +940,8 @@ pub fn assignment_to_message_data(
 
 /// `assignmentToMessageData`'s C entry signature.
 pub fn entry_assignment_to_message_data(
-    assignment: &LArray<Expr>,
+    assignment: LArray<Expr>,
 ) -> LArray<lean_types::lean::message::MessageData> {
+    let assignment = &assignment;
     LArray::from_vec(assignment_to_message_data(assignment))
 }

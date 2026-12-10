@@ -355,7 +355,8 @@ pub fn get_unassigned_level_mvars(
 /// `getUnassignedLevelMVars`'s C entry signature.
 pub fn entry_get_unassigned_level_mvars(
     m: &mut lean_types::monad::MetaM<'_>,
-    e: &Expr,
+    e: Expr,
 ) -> Res<LArray<lean_types::lean::level::LevelMVarId>> {
+    let e = &e;
     Ok(LArray::from_vec(get_unassigned_level_mvars(m, e)?))
 }

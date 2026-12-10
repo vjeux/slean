@@ -1785,6 +1785,7 @@ pub fn to_context_expr(m: &mut LinearM<'_>, vars: &lean_obj::LArray<Expr>) -> Re
 }
 
 /// `toContextExpr`'s C entry signature.
-pub fn entry_to_context_expr(m: &mut LinearM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Expr> {
+pub fn entry_to_context_expr(m: &mut LinearM<'_>, vars: lean_obj::LArray<Expr>) -> Res<Expr> {
+    let vars = &vars;
     to_context_expr(m, vars)
 }

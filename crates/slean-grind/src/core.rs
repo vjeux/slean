@@ -1024,7 +1024,9 @@ pub fn propagate_unit_const_funs(
 }
 
 /// `propagateBeta`'s C entry signature.
-pub fn entry_propagate_beta(g: &mut GoalM<'_>, lams: &LArray<Expr>, fns: &LArray<Expr>) -> Res<()> {
+pub fn entry_propagate_beta(g: &mut GoalM<'_>, lams: LArray<Expr>, fns: LArray<Expr>) -> Res<()> {
+    let fns = &fns;
+    let lams = &lams;
     propagate_beta(g, lams, fns)
 }
 

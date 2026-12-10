@@ -390,7 +390,8 @@ pub fn entry_propagate_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr
 }
 
 /// `forEachDiseq`'s C entry signature (`k` a Lean closure in `GoalM`).
-pub fn entry_for_each_diseq(g: &mut GoalM<'_>, parents: &ParentSet, k: &lean_obj::Obj) -> Res<()> {
+pub fn entry_for_each_diseq(g: &mut GoalM<'_>, parents: &ParentSet, k: lean_obj::Obj) -> Res<()> {
+    let k = &k;
     for_each_diseq(g, parents, |g, b, c| {
         lean_obj::closure::Closure::cast_ref(k)
             .call(g, vec![b.clone().into_obj(), c.clone().into_obj()])
