@@ -838,6 +838,10 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.ComputedFields", "elab-decl"),
     ("Lean.Elab.Match", "elab-decl"),
     ("Lean.Elab.PatternVar", "elab-decl"),
+    // Handed from frontend to tactic-do (coordinator, Dec 10).
+    ("Lean.Elab.SyntheticMVars", "tactic-do"),
+    ("Lean.Elab.BuiltinNotation", "tactic-do"),
+    ("Lean.Elab.Calc", "tactic-do"),
     ("Lean.Elab", "frontend"),
     ("Lean.Language", "frontend"),
     ("Lean", "olean/db"),
