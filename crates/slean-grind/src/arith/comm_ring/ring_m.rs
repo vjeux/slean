@@ -212,21 +212,6 @@ pub fn mk_one(m: &mut RingM<'_>, u: Level, ty: Expr, semiring_inst: Expr) -> Res
     share_common(sym(m.inner_mut()), e)
 }
 
-/// `EqCnstr.compare c₁ c₂` (Types.lean): by sugar, then the polynomial's degree, then the id.
-pub fn eq_cnstr_compare(
-    c1: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
-    c2: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
-) -> std::cmp::Ordering {
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrApi;
-    c1.sugar()
-        .cmp(c2.sugar())
-        .then_with(|| {
-            slean_sym::arith::poly::poly_degree(c1.p())
-                .cmp(&slean_sym::arith::poly::poly_degree(c2.p()))
-        })
-        .then_with(|| c1.id().cmp(c2.id()))
-}
-
 /// `getNext?`: the queue's least constraint, removed, one step counted.
 pub fn get_next_q(
     m: &mut RingM<'_>,
@@ -239,7 +224,7 @@ pub fn get_next_q(
     };
     let c2 = c.clone();
     crate::arith::comm_ring::types::modify_comm_ring_state(m, move |s| {
-        let q = s.queue().clone().erase(eq_cnstr_compare, &c2);
+        let q = s.queue().clone().erase(crate::arith::comm_ring::types::eq_cnstr_compare, &c2);
         s.with_queue(q)
     });
     inc_steps(m.inner_mut(), Nat::small(1))?;
