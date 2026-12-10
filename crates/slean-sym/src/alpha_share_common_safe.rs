@@ -600,3 +600,12 @@ pub fn inst_hashable_alpha_key() -> lean_obj::Obj {
 pub fn inst_beq_alpha_key() -> lean_obj::Obj {
     lean_obj::Value::into_obj(alpha_eq_pap())
 }
+
+/// `dummy` (private): the sentinel key `{ expr := mkConst `__dummy__ }` (`AlphaKey` is its one
+/// field, unboxed).
+pub fn dummy() -> Expr {
+    lean_calls::lean::expr::mk_const(
+        lean_calls::init::prelude::mk_str1(lean_obj::LString::new("__dummy__")),
+        lean_types::List::nil(),
+    )
+}
