@@ -964,3 +964,8 @@ static UNASSIGNED_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(UNASSIGNED_NAME.get().clone(), List::nil()));
 static DELAYED_EQ_PROOF_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(DELAYED_EQ_PROOF_NAME.get().clone(), List::nil()));
+
+/// `thmInstanceKey` (private, `EMatch.lean`): `` `_grind_thm_instance ``, for its global port.
+pub fn thm_instance_key() -> lean_types::init::prelude::Name {
+    THM_INSTANCE_KEY.get().clone()
+}

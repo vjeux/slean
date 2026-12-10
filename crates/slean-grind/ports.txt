@@ -1544,3 +1544,4 @@ Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::
 # pending: Lean.Meta.Grind.Order.instDecidableLTWeight = order::order_m::inst_decidable_lt_weight
 # pending: Lean.Meta.Grind.hashEMatchTheoremPtr.unsafe_1 = emt_misc::hash_ematch_theorem_ptr_unsafe_1
 # pending: Lean.Meta.Grind.instEmptyCollectionTheorems = theorems::inst_empty_collection_theorems
+# pending: _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.thmInstanceKey = e_match::thm_instance_key
