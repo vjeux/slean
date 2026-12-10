@@ -61,10 +61,16 @@ impl TypeDb {
         }
         let mut modules: Vec<_> = by_module.into_iter().collect();
         modules.sort();
+        self.struct_search = search.to_vec();
         for (module, _) in &modules {
-            for s in module_structures(search, module) {
-                self.structures.insert(s);
+            let entries = module_structures(search, module);
+            for (s, _) in &entries {
+                self.structures.insert(s.clone());
             }
+            self.struct_fields
+                .lock()
+                .expect("struct_fields")
+                .insert(module.clone(), entries.into_iter().collect());
         }
         if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
             eprintln!("derive: {} structures", self.structures.len());
@@ -183,14 +189,44 @@ impl TypeDb {
 
     /// The parent structure a constructor field is the subobject of, if it is one: a field
     /// `to<Parent>` whose type is the one-constructor structure `Parent`.
+    /// Whether field `field` of structure `ind` is a subobject field, from its module's
+    /// `structureExt` (read on first use): `Some(Some(parent))` for a subobject field, `Some(None)`
+    /// for another field, `None` when the .olean files say nothing about `ind`.
+    fn subobject_parent(&self, ind: &Inductive, field: &str) -> Option<Option<String>> {
+        let mut cache = self.struct_fields.lock().expect("struct_fields");
+        if !cache.contains_key(&ind.module) {
+            let entries = module_structures(&self.struct_search, &ind.module);
+            cache.insert(ind.module.clone(), entries.into_iter().collect());
+        }
+        let fields = cache.get(&ind.module)?.get(&ind.name)?;
+        Some(
+            fields
+                .iter()
+                .find(|(f, _)| f == field)
+                .and_then(|(_, p)| p.clone()),
+        )
+    }
+
     fn parent_of(&self, ind: &Inductive, ctor: &str, i: usize) -> Option<Inductive> {
         let (name, head) = self.ctor_field_heads(ind, ctor).into_iter().nth(i)?;
         let head = head?;
-        let last = head.rsplit('.').next().unwrap_or(&head);
-        if name != format!("to{last}") {
-            return None;
-        }
-        let p = self.inductive(&head)?;
+        let p = match self.subobject_parent(ind, &name) {
+            // The .olean's `structureExt` says, whatever the field's name (`extends config : C`).
+            Some(parent) => {
+                let parent = parent?;
+                if std::env::var_os("SLEAN_DERIVE_DEBUG_SUBOBJ").is_some() {
+                    eprintln!("subobject: {}.{name} : {parent}", ind.name);
+                }
+                self.inductive(&parent)?
+            }
+            None => {
+                let last = head.rsplit('.').next().unwrap_or(&head);
+                if name != format!("to{last}") {
+                    return None;
+                }
+                self.inductive(&head)?
+            }
+        };
         (p.ctors.len() == 1 && p.num_params == 0).then_some(p)
     }
 
@@ -674,7 +710,10 @@ impl TypeDb {
 
 /// The structures `module` declares: its `structureExt` entries (a private name) in its .olean
 /// (`StructureInfo.structName`), what Lean's `isStructure` reads.
-fn module_structures(search: &[PathBuf], module: &str) -> Vec<String> {
+fn module_structures(
+    search: &[PathBuf],
+    module: &str,
+) -> Vec<(String, Vec<(String, Option<String>)>)> {
     let name = slean_ir::name::Name::from_dotted(module);
     let Some(olean) = slean_ir::load::find_module_file(search, &name, "olean") else {
         if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
@@ -682,7 +721,7 @@ fn module_structures(search: &[PathBuf], module: &str) -> Vec<String> {
         }
         return Vec::new();
     };
-    let read = || -> slean_olean::Result<Vec<String>> {
+    let read = || -> slean_olean::Result<Vec<(String, Vec<(String, Option<String>)>)>> {
         let img = slean_olean::image::Image::open_chain(&[&olean])?;
         let md = slean_olean::module::ModuleData::read(&img, img.root())?;
         let mut out = Vec::new();
@@ -693,7 +732,21 @@ fn module_structures(search: &[PathBuf], module: &str) -> Vec<String> {
         }
         if let Some(arr) = md.entries_of(&img, "_private.Lean.Structure.0.Lean.structureExt")? {
             for p in img.array(arr)? {
-                out.push(img.name_string(img.obj(p)?.field(0)?)?);
+                // `StructureInfo`: `structName`, `fieldNames`, `fieldInfo`, `parentInfo`.
+                let info = img.obj(p)?;
+                let mut fields = Vec::new();
+                for f in img.array(info.field(2)?)? {
+                    // `StructureFieldInfo`: `fieldName`, `projFn`, `subobject? : Option Name`, …
+                    let f = img.obj(f)?;
+                    let sub = f.field(2)?;
+                    let sub = if sub.is_scalar() {
+                        None
+                    } else {
+                        Some(img.name_string(img.obj(sub)?.field(0)?)?)
+                    };
+                    fields.push((img.name_string(f.field(0)?)?, sub));
+                }
+                out.push((img.name_string(info.field(0)?)?, fields));
             }
         }
         Ok(out)

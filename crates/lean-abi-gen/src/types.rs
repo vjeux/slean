@@ -324,6 +324,10 @@ pub struct DerivedFn {
 }
 
 /// The declarations and compiler layout data of `Init`, `Std`, `Lean` and `Lake`.
+/// A module's structures (`structureExt`): structure name -> its fields in order, each with the
+/// parent structure of a subobject field.
+pub type StructFields = FxHashMap<String, Vec<(String, Option<String>)>>;
+
 pub struct TypeDb {
     pub db: Db,
     pub modules: Vec<String>,
@@ -348,6 +352,11 @@ pub struct TypeDb {
     /// The structures (`structureExt`'s entries in the .olean files, Lean's `isStructure`), set by
     /// [`TypeDb::find_derived`].
     pub structures: FxHashSet<String>,
+    /// The .olean search path [`TypeDb::find_derived`] was given, for [`TypeDb::struct_fields`].
+    pub struct_search: Vec<std::path::PathBuf>,
+    /// Module -> its structures' fields, each with the parent structure it holds when it is a
+    /// subobject field (`StructureFieldInfo.subobject?`), read from the .olean on first use.
+    pub struct_fields: std::sync::Mutex<FxHashMap<String, StructFields>>,
     /// Type name -> the Rust expression of its derived `Inhabited` default (set by
     /// [`TypeDb::derivable`]).
     pub inhabited: std::sync::Mutex<FxHashMap<String, String>>,
@@ -624,6 +633,8 @@ impl TypeDb {
             derived: FxHashMap::default(),
             derived_fns: FxHashMap::default(),
             structures: FxHashSet::default(),
+            struct_search: Vec::new(),
+            struct_fields: Default::default(),
             inhabited: Default::default(),
             inhabited_skipped: Default::default(),
             derive_emitted: Vec::new(),
