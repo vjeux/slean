@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4a36a1862cc25ca6
+//! ports.txt fingerprint: 2b1ad2a7a5b48fe5
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2354,11 +2354,7 @@ lean_obj::export! {
         l_Lean_Parser_ParserResolution_ctorElim___redArg(O, O) -> O; // Lean.Parser.ParserResolution.ctorElim._redArg def (Object, TObject) : TObject
         l_Lean_Parser_ParserResolution_parser_elim(O, O, O, O) -> O; // Lean.Parser.ParserResolution.parser.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Parser_ParserResolution_parser_elim___redArg(O, O) -> O; // Lean.Parser.ParserResolution.parser.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Parser_evalInsideQuot(O, O) -> O; // Lean.Parser.evalInsideQuot def (TObject, Object) : Object
         l_Lean_Parser_evalParserConstUnsafe(O, O, O, O) -> O; // Lean.Parser.evalParserConstUnsafe def (TObject, TObject, Object, Object) : Object
-        l_Lean_Parser_mkParserAttributeImpl(O, O, O) -> O; // Lean.Parser.mkParserAttributeImpl def (TObject, TObject, TObject) : Object
-        l_Lean_Parser_registerBuiltinDynamicParserAttribute(O, O, O) -> O; // Lean.Parser.registerBuiltinDynamicParserAttribute def (TObject, TObject, TObject, Void) : Object
-        l_Lean_Parser_registerBuiltinDynamicParserAttribute___boxed(O, O, O, O) -> O; // Lean.Parser.registerBuiltinDynamicParserAttribute (boxed)
         l_Lean_Parser_registerBuiltinParserAttribute(O, O, u8, O) -> O; // Lean.Parser.registerBuiltinParserAttribute def (TObject, TObject, UInt8, TObject, Void) : Object
         l_Lean_Parser_registerBuiltinParserAttribute___boxed(O, O, O, O, O) -> O; // Lean.Parser.registerBuiltinParserAttribute (boxed)
     ];
@@ -2656,6 +2652,16 @@ lean_obj::export! {
     port "Lean.Parser.instCoeForallParserForallParserAliasValue._lam_0" = crate::safe::constants::lam_entries::coe_binary_lam_0 {
         fn l_Lean_Parser_instCoeForallParserForallParserAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lean.Parser.evalInsideQuot" = crate::safe::extension::eval_inside_quot {
+        fn l_Lean_Parser_evalInsideQuot(x0: lean_types::init::prelude::Name, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
+    }
+    port "Lean.Parser.mkParserAttributeImpl" = crate::safe::extension::mk_parser_attribute_impl {
+        fn l_Lean_Parser_mkParserAttributeImpl(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::lean::attributes::AttributeImpl;
+    }
+    port "Lean.Parser.registerBuiltinDynamicParserAttribute" = crate::safe::extension::register_builtin_dynamic_parser_attribute {
+        fn l_Lean_Parser_registerBuiltinDynamicParserAttribute(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: void) -> eio ();
+        boxed l_Lean_Parser_registerBuiltinDynamicParserAttribute___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2676,7 +2682,6 @@ lean_obj::export! {
         l_Lean_Parser_testParseModuleAux(O, O, O, O, O) -> O; // Lean.Parser.testParseModuleAux def (Object, Object, Object, Object, Object, Void) : Object
         l_Lean_Parser_testParseModuleAux___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.testParseModuleAux (boxed)
         l_Lean_Parser_testParseModule___boxed(O, O, O, O) -> O; // Lean.Parser.testParseModule (boxed)
-        l_Lean_Parser_topLevelCommandParserFn(O, O) -> O; // Lean.Parser.topLevelCommandParserFn def (Object, Object) : Object
     ];
     aliases [l_Lean_Parser_instInhabitedModuleParserState, l_Lean_Parser_instInhabitedModuleParserState_default];
     globals [];
@@ -2690,6 +2695,9 @@ lean_obj::export! {
     }
     port "Lean.Parser.parseCommand" = crate::safe::entries2::parse_command {
         fn l_Lean_Parser_parseCommand(x0: lean_types::lean::parser::types::InputContext, x1: lean_types::lean::parser::types::ParserModuleContext, x2: lean_types::lean::parser::module::ModuleParserState, x3: lean_types::lean::message::MessageLog) -> lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>>;
+    }
+    port "Lean.Parser.topLevelCommandParserFn" = crate::safe::extension::top_level_command_parser_fn {
+        fn l_Lean_Parser_topLevelCommandParserFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
 }
 
@@ -2738,10 +2746,8 @@ lean_obj::export! {
         l_Lean_Parser_Tactic_Doc_allTagsWithInfo(O, O, O) -> O; // Lean.Parser.Tactic.Doc.allTagsWithInfo def (Erased, Object, Object) : TObject
         l_Lean_Parser_Tactic_Doc_allTagsWithInfo___redArg(O, O) -> O; // Lean.Parser.Tactic.Doc.allTagsWithInfo._redArg def (Object, Object) : TObject
         l_Lean_Parser_Tactic_Doc_allTags___redArg(O, O) -> O; // Lean.Parser.Tactic.Doc.allTags._redArg def (Object, Object) : TObject
-        l_Lean_Parser_Tactic_Doc_alternativeOfTactic(O, O) -> O; // Lean.Parser.Tactic.Doc.alternativeOfTactic def (Object, TObject) : TObject
         l_Lean_Parser_Tactic_Doc_customTacticName(O, O, O, O) -> O; // Lean.Parser.Tactic.Doc.customTacticName def (Erased, Object, Object, TObject) : TObject
         l_Lean_Parser_Tactic_Doc_customTacticName___redArg(O, O, O) -> O; // Lean.Parser.Tactic.Doc.customTacticName._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Parser_Tactic_Doc_getTacticExtensions(O, O) -> O; // Lean.Parser.Tactic.Doc.getTacticExtensions def (Object, TObject) : Object
         l_Lean_Parser_Tactic_Doc_tagInfo(O, O, O, O) -> O; // Lean.Parser.Tactic.Doc.tagInfo def (Erased, Object, Object, TObject) : TObject
         l_Lean_Parser_Tactic_Doc_tagInfo___redArg(O, O, O) -> O; // Lean.Parser.Tactic.Doc.tagInfo._redArg def (Object, Object, TObject) : TObject
     ];
@@ -2755,6 +2761,12 @@ lean_obj::export! {
     port "Lean.Parser.Tactic.Doc.getTacticExtensionString" = crate::safe::tactic_doc::entries::get_tactic_extension_string {
         fn l_Lean_Parser_Tactic_Doc_getTacticExtensionString(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
     }
+    port "Lean.Parser.Tactic.Doc.alternativeOfTactic" = crate::safe::tactic_doc::alternative_of_tactic {
+        fn l_Lean_Parser_Tactic_Doc_alternativeOfTactic(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.Parser.Tactic.Doc.getTacticExtensions" = crate::safe::tactic_doc::get_tactic_extensions_rs {
+        fn l_Lean_Parser_Tactic_Doc_getTacticExtensions(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_obj::LString>;
+    }
 }
 
 lean_obj::export! {
@@ -2766,7 +2778,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Parser_Extension] meta [];
     forward [
         l_Lean_Parser_Term_Doc_addRecommendedSpelling(O, O, O) -> O; // Lean.Parser.Term.Doc.addRecommendedSpelling def (Object, Object, Object) : Object
-        l_Lean_Parser_Term_Doc_getRecommendedSpellingsForName(O, O) -> O; // Lean.Parser.Term.Doc.getRecommendedSpellingsForName def (Object, TObject) : Object
     ];
     aliases [];
     globals [l_Lean_Parser_Term_Doc_recommendedSpellingByNameExt, l_Lean_Parser_Term_Doc_recommendedSpellingExt];
@@ -2779,6 +2790,9 @@ lean_obj::export! {
     }
     port "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.indentLine" = crate::safe::term_doc::entries::indent_line {
         fn l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_getRecommendedSpellingString_indentLine(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "Lean.Parser.Term.Doc.getRecommendedSpellingsForName" = crate::safe::term_doc::get_recommended_spellings_for_name {
+        fn l_Lean_Parser_Term_Doc_getRecommendedSpellingsForName(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::parser::term::doc::RecommendedSpelling>;
     }
 }
 
@@ -3144,43 +3158,9 @@ lean_obj::export! {
     global l_Lean_Parser_instCoeParserParserAliasValue = crate::safe::constants::inst_coe_parser_alias_value;
     global l_Lean_Parser_instCoeForallParserParserAliasValue = crate::safe::constants::inst_coe_forall_parser_alias_value;
     global l_Lean_Parser_instCoeForallParserForallParserAliasValue = crate::safe::constants::inst_coe_forall_forall_parser_alias_value;
-    port "Lean.Parser.evalInsideQuot" = crate::safe::extension::eval_inside_quot {
-        fn l_Lean_Parser_evalInsideQuot(x0: lean_types::init::prelude::Name, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
-    }
-    port "Lean.Parser.mkParserAttributeImpl" = crate::safe::extension::mk_parser_attribute_impl {
-        fn l_Lean_Parser_mkParserAttributeImpl(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::lean::attributes::AttributeImpl;
-    }
-    port "Lean.Parser.registerBuiltinDynamicParserAttribute" = crate::safe::extension::register_builtin_dynamic_parser_attribute {
-        fn l_Lean_Parser_registerBuiltinDynamicParserAttribute(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: void) -> eio ();
-        boxed l_Lean_Parser_registerBuiltinDynamicParserAttribute___boxed;
-    }
     port "Lean.Parser.registerBuiltinParserAttribute" = crate::safe::extension::register_builtin_parser_attribute {
         fn l_Lean_Parser_registerBuiltinParserAttribute(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x3: lean_types::init::prelude::Name, x4: void) -> eio ();
         boxed l_Lean_Parser_registerBuiltinParserAttribute___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_module_pending;
-    port "Lean.Parser.topLevelCommandParserFn" = crate::safe::extension::top_level_command_parser_fn {
-        fn l_Lean_Parser_topLevelCommandParserFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_tactic_doc_pending;
-    port "Lean.Parser.Tactic.Doc.alternativeOfTactic" = crate::safe::tactic_doc::alternative_of_tactic {
-        fn l_Lean_Parser_Tactic_Doc_alternativeOfTactic(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
-    }
-    port "Lean.Parser.Tactic.Doc.getTacticExtensions" = crate::safe::tactic_doc::get_tactic_extensions_rs {
-        fn l_Lean_Parser_Tactic_Doc_getTacticExtensions(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_obj::LString>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_term_doc_pending;
-    port "Lean.Parser.Term.Doc.getRecommendedSpellingsForName" = crate::safe::term_doc::get_recommended_spellings_for_name {
-        fn l_Lean_Parser_Term_Doc_getRecommendedSpellingsForName(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::parser::term::doc::RecommendedSpelling>;
     }
 }
 

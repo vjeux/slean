@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 87655fde76eb755f
+//! ports.txt fingerprint: 988212dfeac8daf9
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -600,7 +600,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Parser_Syntax, runtime_initialize_Lean_Meta_Tactic_Simp_RegisterCommand, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
         l_Lean_Linter_MissingDocs_addHandler(O, O, O, O) -> O; // Lean.Linter.MissingDocs.addHandler def (Object, TObject, TObject, Object) : Object
-        l_Lean_Linter_MissingDocs_getHandlers(O) -> O; // Lean.Linter.MissingDocs.getHandlers def (Object) : TObject
         l_Lean_Linter_MissingDocs_mkHandlerUnsafe(O, O) -> O; // Lean.Linter.MissingDocs.mkHandlerUnsafe def (TObject, @& Object, Void) : Object
         l_Lean_Linter_MissingDocs_mkHandlerUnsafe___boxed(O, O, O) -> O; // Lean.Linter.MissingDocs.mkHandlerUnsafe (boxed)
     ];
@@ -745,6 +744,9 @@ lean_obj::export! {
         boxed l_Lean_Linter_MissingDocs_handleIn___boxed;
         red_arg l_Lean_Linter_MissingDocs_handleIn___redArg(x1 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_Linter_MissingDocs_handleIn___redArg___boxed;
     }
+    port "Lean.Linter.MissingDocs.getHandlers" = crate::missing_docs::get_handlers {
+        fn l_Lean_Linter_MissingDocs_getHandlers(x0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -836,10 +838,6 @@ lean_obj::export! {
         l_Lean_Linter_UnusedVariables_insertObjImpl___boxed(O, O, O, O) -> O; // Lean.Linter.UnusedVariables.insertObjImpl (boxed)
         l_Lean_Linter_UnusedVariables_insertObjImpl___redArg(O, O) -> O; // Lean.Linter.UnusedVariables.insertObjImpl._redArg def (@& TObject, @& TObject, Void) : Object
         l_Lean_Linter_UnusedVariables_insertObjImpl___redArg___boxed(O, O, O) -> O; // Lean.Linter.UnusedVariables.insertObjImpl._redArg (boxed)
-        l_Lean_Linter_getUnusedVariablesIgnoreFns(O, O) -> O; // Lean.Linter.getUnusedVariablesIgnoreFns def (@& Object, @& TObject, Void) : Object
-        l_Lean_Linter_getUnusedVariablesIgnoreFns___boxed(O, O, O) -> O; // Lean.Linter.getUnusedVariablesIgnoreFns (boxed)
-        l_Lean_Linter_getUnusedVariablesIgnoreFns___redArg(O) -> O; // Lean.Linter.getUnusedVariablesIgnoreFns._redArg def (@& TObject, Void) : Object
-        l_Lean_Linter_getUnusedVariablesIgnoreFns___redArg___boxed(O, O) -> O; // Lean.Linter.getUnusedVariablesIgnoreFns._redArg (boxed)
         l_Lean_Linter_mkIgnoreFnImpl(O, O) -> O; // Lean.Linter.mkIgnoreFnImpl def (TObject, @& Object, Void) : Object
         l_Lean_Linter_mkIgnoreFnImpl___boxed(O, O, O) -> O; // Lean.Linter.mkIgnoreFnImpl (boxed)
     ];
@@ -885,6 +883,11 @@ lean_obj::export! {
     port "Lean.Linter.UnusedVariables.unusedVariables._lam_0" = crate::unused_variables::run_entries::lam_0 {
         fn l_Lean_Linter_UnusedVariables_unusedVariables___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_UnusedVariables_unusedVariables___lam__0___boxed;
+    }
+    port "Lean.Linter.getUnusedVariablesIgnoreFns" = crate::unused_variables::get_unused_variables_ignore_fns {
+        fn l_Lean_Linter_getUnusedVariablesIgnoreFns(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_getUnusedVariablesIgnoreFns___boxed;
+        red_arg l_Lean_Linter_getUnusedVariablesIgnoreFns___redArg(x1 borrowed, void) boxed l_Lean_Linter_getUnusedVariablesIgnoreFns___redArg___boxed;
     }
 }
 
@@ -979,23 +982,11 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_linter_missingdocs_pending;
     global l_Lean_Linter_MissingDocs_missingDocs = crate::constants::missing_docs;
-    port "Lean.Linter.MissingDocs.getHandlers" = crate::missing_docs::get_handlers {
-        fn l_Lean_Linter_MissingDocs_getHandlers(x0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::Obj;
-    }
 }
 
 lean_obj::export! {
     pending lean_linter_unusedsimpargs_pending;
     global l_Lean_Linter_unusedSimpArgs = crate::constants::unused_simp_args;
-}
-
-lean_obj::export! {
-    pending lean_linter_unusedvariables_pending;
-    port "Lean.Linter.getUnusedVariablesIgnoreFns" = crate::unused_variables::get_unused_variables_ignore_fns {
-        fn l_Lean_Linter_getUnusedVariablesIgnoreFns(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::CommandM<'_>;
-        boxed l_Lean_Linter_getUnusedVariablesIgnoreFns___boxed;
-        red_arg l_Lean_Linter_getUnusedVariablesIgnoreFns___redArg(x1 borrowed, void) boxed l_Lean_Linter_getUnusedVariablesIgnoreFns___redArg___boxed;
-    }
 }
 
 lean_obj::export! {

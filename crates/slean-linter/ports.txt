@@ -137,5 +137,5 @@ Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter._lam_0 = unu
 # pending (init! would interpret): Lean.Linter.InternalModule.internalModuleLinter = constants::internal_module_linter
 # pending (init! would interpret): Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter = constants::unused_decidable_in_type_linter
 Lean.Linter.MissingDocs.handleIn = missing_docs::run_entries::handle_in
-# pending (runtime, reached batch 2): Lean.Linter.MissingDocs.getHandlers = missing_docs::get_handlers
-# pending (runtime, reached batch 2): Lean.Linter.getUnusedVariablesIgnoreFns = unused_variables::get_unused_variables_ignore_fns
+Lean.Linter.MissingDocs.getHandlers = missing_docs::get_handlers
+Lean.Linter.getUnusedVariablesIgnoreFns = unused_variables::get_unused_variables_ignore_fns

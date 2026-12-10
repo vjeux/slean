@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c22b12bdd7197fa6
+//! ports.txt fingerprint: 5be24b783f363d5b
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -2838,10 +2838,6 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit (boxed)
         l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit._redArg def (@& TObject, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getFolders def (@& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getFolders (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getFolders._redArg def (@& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getFolders._redArg (boxed)
         l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit (boxed)
         l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit._redArg def (@& TObject, @& TObject, Void) : Object
@@ -2895,6 +2891,11 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.Simp.ConstantFold.foldConstants" = crate::lcnf::constant_fold::entries::fold_constants {
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_foldConstants(x0: lean_types::lean::compiler::lcnf::basic::LetDecl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::CodeDecl>> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_foldConstants___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.getFolders" = crate::lcnf::constant_fold::get_folders_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_obj::Obj> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg(x1 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg___boxed;
     }
 }
 
@@ -3627,8 +3628,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PassManager] meta [];
     forward [
-        l_Lean_Compiler_LCNF_inferVisibility(u8) -> O; // Lean.Compiler.LCNF.inferVisibility def (UInt8) : Object
-        l_Lean_Compiler_LCNF_inferVisibility___boxed(O) -> O; // Lean.Compiler.LCNF.inferVisibility (boxed)
     ];
     aliases [l_Lean_Compiler_LCNF_checkTemplateVisibility];
     globals [];
@@ -3641,15 +3640,18 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_checkMeta(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Decl, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_checkMeta___boxed;
     }
+    port "Lean.Compiler.LCNF.inferVisibility" = crate::lcnf::visibility::infer_visibility {
+        fn l_Lean_Compiler_LCNF_inferVisibility(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> lean_types::lean::compiler::lcnf::pass_manager::Pass;
+        boxed l_Lean_Compiler_LCNF_inferVisibility___boxed;
+    }
+    port "Lean.Compiler.LCNF.inferVisibility._lam_0" = crate::lcnf::visibility::infer_visibility_lam_entry {
+        fn l_Lean_Compiler_LCNF_inferVisibility___lam__0(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_inferVisibility___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {
     pending lean_compiler_lcnf_simp_constantfold_pending;
-    port "Lean.Compiler.LCNF.Simp.ConstantFold.getFolders" = crate::lcnf::constant_fold::get_folders_entry {
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_obj::Obj> via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___boxed;
-        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg(x1 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg___boxed;
-    }
     port "Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance" = crate::lcnf::constant_fold::mk_uint_instance {
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>;
         red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg(x1, x2);
@@ -3678,18 +3680,6 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.ToLCNF.toLCNF" = crate::lcnf::to_lcnf::to_lcnf {
         fn l_Lean_Compiler_LCNF_ToLCNF_toLCNF(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::Code via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_ToLCNF_toLCNF___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_compiler_lcnf_visibility_pending;
-    port "Lean.Compiler.LCNF.inferVisibility" = crate::lcnf::visibility::infer_visibility {
-        fn l_Lean_Compiler_LCNF_inferVisibility(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> lean_types::lean::compiler::lcnf::pass_manager::Pass;
-        boxed l_Lean_Compiler_LCNF_inferVisibility___boxed;
-    }
-    port "Lean.Compiler.LCNF.inferVisibility._lam_0" = crate::lcnf::visibility::infer_visibility_lam_entry {
-        fn l_Lean_Compiler_LCNF_inferVisibility___lam__0(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
-        boxed l_Lean_Compiler_LCNF_inferVisibility___lam__0___boxed;
     }
 }
 
