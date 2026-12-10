@@ -1326,6 +1326,89 @@ fn mk_and_intro_n_go(m: &mut MetaM<'_>, hs: &[Expr]) -> MetaResult<(Expr, Expr)>
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    // The helpers' own entries (the module's sweep).
+
+    pub fn mk_expected_type_hint_core_e(e: Expr, expected_type: Expr, u: Level) -> Expr {
+        super::mk_expected_type_hint_core(e, expected_type, u)
+    }
+    pub fn mk_expected_prop_hint_e(proof: Expr, expected_prop: Expr) -> Expr {
+        super::mk_expected_prop_hint(proof, expected_prop)
+    }
+    pub fn infer_e(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
+        super::infer(m, &h)
+    }
+    pub fn has_type_msg_e(e: Expr, ty: Expr) -> MessageData {
+        super::has_type_msg(&e, &ty)
+    }
+    pub fn throw_app_builder_exception_obj(
+        m: &mut MetaM<'_>,
+        op: Name,
+        msg: MessageData,
+    ) -> MetaResult<lean_obj::Obj> {
+        super::throw_app_builder_exception(m, &op, msg)
+    }
+    pub fn mk_eq_trans_core_e(
+        u: Level,
+        alpha: Expr,
+        a: Expr,
+        b: Expr,
+        c: Expr,
+        h1: Expr,
+        h2: Expr,
+    ) -> Expr {
+        super::mk_eq_trans_core(u, alpha, a, b, c, h1, h2)
+    }
+    pub fn mk_eq_trans_core_prop_e(a: Expr, b: Expr, c: Expr, h1: Expr, h2: Expr) -> Expr {
+        super::mk_eq_trans_core_prop(a, b, c, h1, h2)
+    }
+    pub fn is_refl_q_e(e: &Expr) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(super::is_refl_q(e))
+    }
+    pub fn congr_arg_q_e(
+        _m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<lean_types::Prod<Expr, lean_types::Prod<Expr, Expr>>>> {
+        Ok(lean_types::Option::from_option(super::congr_arg_q(&e).map(
+            |(a, b, c)| lean_types::Prod::new(a, lean_types::Prod::new(b, c)),
+        )))
+    }
+    pub fn mk_app_m_final_e(
+        m: &mut MetaM<'_>,
+        method_name: Name,
+        f: Expr,
+        args: &LArray<Expr>,
+        inst_mvars: &LArray<MVarId>,
+    ) -> MetaResult<Expr> {
+        let args: Vec<Expr> = args.iter().cloned().collect();
+        let ids: Vec<MVarId> = inst_mvars.iter().cloned().collect();
+        super::mk_app_m_final(m, &method_name, f, &args, &ids)
+    }
+    pub fn mk_app_m_args_e(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        f_type: Expr,
+        xs: &LArray<Expr>,
+    ) -> MetaResult<Expr> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        super::mk_app_m_args(m, f, f_type, &xs)
+    }
+    pub fn mk_fun_e(
+        m: &mut MetaM<'_>,
+        const_name: Name,
+    ) -> MetaResult<lean_types::Prod<Expr, Expr>> {
+        let (f, t) = super::mk_fun(m, &const_name)?;
+        Ok(lean_types::Prod::new(f, t))
+    }
+    pub fn mk_of_eq_false_core_e(p: Expr, h: Expr) -> Expr {
+        super::mk_of_eq_false_core(p, h)
+    }
+    pub fn mk_of_eq_true_core_e(p: Expr, h: Expr) -> Expr {
+        super::mk_of_eq_true_core(p, h)
+    }
+    pub fn mk_eq_true_core_e(p: Expr, h: Expr) -> Expr {
+        super::mk_eq_true_core(p, h)
+    }
     use super::*;
     type R = MetaResult<Expr>;
 
