@@ -5,6 +5,7 @@ pub mod eqns_utils;
 pub mod fixed_params;
 pub mod main;
 pub mod mutual;
+pub mod partial_fixpoint;
 pub mod structural;
 pub mod termination_measure;
 pub mod wf;

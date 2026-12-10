@@ -1,0 +1,422 @@
+//! Port of `originalVarNames`, `mayOmitSizeOf`, `withUserNames`, `simpleMeasures`, `isNatCmp`,
+//! `GuessLexRel.toNatRel`, `mkProdElem` and `toTerminationMeasures` from Lean v4.36.0's
+//! `src/Lean/Elab/PreDefinition/WF/GuessLex.lean` (Copyright (c) 2023 Joachim Breitner, Apache
+//! 2.0): the candidate termination measures of `guessLex` and the measure it reports. The
+//! recursive-call collection, the evaluation of calls by the decreasing tactic, the search and
+//! the explanations stay compiled.
+
+use crate::elab::pre_definition::structural::b_rec_on::{lambda_telescope, mk_lambda_fvars};
+use crate::elab::pre_definition::util::{NatExt, Res, caught};
+use lean_obj::{LArray, Nat, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
+use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
+use lean_types::lean::elab::pre_definition::termination_measure::{
+    TerminationMeasure, TerminationMeasureApi,
+};
+use lean_types::lean::elab::pre_definition::wf::guess_lex::{
+    BasicMeasure, BasicMeasureApi, GuessLexRel, MutualMeasure, MutualMeasureView,
+};
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::level::Level;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_meta::basic::MetaOps;
+
+crate::name! {
+    NAT = "Nat",
+    WF_REL = "WellFoundedRelation",
+    SIZE_OF = "SizeOf",
+    SIZE_OF_FN = "sizeOf",
+    SIZE_OF_WF_REL = "sizeOfWFRel",
+    NOT = "Not",
+    LT = "LT.lt",
+    LE = "LE.le",
+    GT = "GT.gt",
+    GE = "GE.ge",
+    EQ = "Eq",
+    INST_LT_NAT = "instLTNat",
+    INST_LE_NAT = "instLENat",
+    PROD_MK = "Prod.mk",
+}
+
+fn cst(n: &Name, ls: Vec<Level>) -> Expr {
+    let l = ls
+        .into_iter()
+        .rev()
+        .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
+    Expr::r#const(n.clone(), l)
+}
+
+fn perm_bang(fpp: &FixedParamPerms, i: usize) -> LArray<lean_types::Option<Nat>> {
+    match fpp.perms().get(i) {
+        Some(p) => p.clone(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            LArray::from_vec(Vec::new())
+        }
+    }
+}
+
+fn names_bang(xss: &[LArray<Name>], i: usize) -> LArray<Name> {
+    match xss.get(i) {
+        Some(x) => x.clone(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            LArray::from_vec(Vec::new())
+        }
+    }
+}
+
+/// `originalVarNames preDef`: the names of the outermost lambdas of the value.
+pub fn original_var_names(m: &mut MetaM<'_>, pre_def: &PreDefinition) -> Res<LArray<Name>> {
+    lambda_telescope(m, pre_def.value().clone(), |m, xs, _| {
+        let mut ns = Vec::with_capacity(xs.len());
+        for x in xs {
+            ns.push(lean_calls::lean::meta::basic::get_user_name(
+                m,
+                lean_calls::lean::expr::fvar_id_bang(x),
+            )?);
+        }
+        Ok(LArray::from_vec(ns))
+    })
+}
+
+/// `mayOmitSizeOf is_mutual args x`: whether the measure of `x` can be `x` itself rather than
+/// `sizeOf x`.
+pub fn may_omit_size_of(m: &mut MetaM<'_>, is_mutual: bool, args: &[Expr], x: &Expr) -> Res<bool> {
+    let t = m.infer_type(x.clone())?;
+    if is_mutual {
+        return m.with_reducible(|m| m.is_def_eq(t, cst(NAT.get(), vec![])));
+    }
+    let r = (|| -> Res<bool> {
+        let ids: Vec<lean_types::lean::expr::FVarId> = args
+            .iter()
+            .filter_map(|a| match a.view() {
+                ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
+                _ => None,
+            })
+            .collect();
+        let p = lean_obj::closure::Closure::from_fn(1, move |a| {
+            let id = lean_types::lean::expr::FVarId::from_obj(a[0].clone());
+            let hit = ids
+                .iter()
+                .any(|f| lean_calls::init::prelude::name_beq(f.name(), id.name()));
+            lean_types::Boxed::new(hit).into_obj()
+        });
+        if lean_calls::lean::expr::has_any_f_var(t.clone(), p.into_obj()) {
+            return Ok(false);
+        }
+        let u = lean_calls::lean::meta::infer_type::get_level(m, t.clone())?;
+        let wfi = slean_meta::synth_instance::synth_instance(
+            m,
+            Expr::app(cst(WF_REL.get(), vec![u.clone()]), t.clone()),
+            None,
+        )?;
+        let soi = slean_meta::synth_instance::synth_instance(
+            m,
+            Expr::app(cst(SIZE_OF.get(), vec![u.clone()]), t.clone()),
+            None,
+        )?;
+        let rhs = Expr::app(
+            Expr::app(cst(SIZE_OF_WF_REL.get(), vec![u]), t.clone()),
+            soi,
+        );
+        m.is_def_eq(wfi, rhs)
+    })();
+    match r {
+        Ok(b) => Ok(b),
+        Err(ex) if !caught(&ex) => Err(ex),
+        Err(_) => Ok(false),
+    }
+}
+
+/// `withUserNames xs ns k`: `k` with the user names of the free variables `xs` set to `ns`.
+fn with_user_names<R>(
+    m: &mut MetaM<'_>,
+    xs: &[Expr],
+    ns: &LArray<Name>,
+    k: impl FnOnce(&mut MetaM<'_>) -> Res<R>,
+) -> Res<R> {
+    let mut lctx = m.lctx().clone();
+    for (x, n) in xs.iter().zip(ns.iter()) {
+        lctx = lean_calls::lean::local_context::local_context_set_user_name(
+            lctx,
+            lean_calls::lean::expr::fvar_id_bang(x),
+            n.clone(),
+        );
+    }
+    m.with_lctx(lctx, k)
+}
+
+/// `simpleMeasures preDefs fixedParamPerms userVarNamess`: one measure per varying parameter
+/// whose size is not a literal.
+pub fn simple_measures(
+    m: &mut MetaM<'_>,
+    pre_defs: &[PreDefinition],
+    fpp: &FixedParamPerms,
+    user_var_namess: &[LArray<Name>],
+) -> Res<Vec<Vec<BasicMeasure>>> {
+    let is_mutual = pre_defs.len() > 1;
+    let mut out = Vec::with_capacity(pre_defs.len());
+    for (fun_idx, pre_def) in pre_defs.iter().enumerate() {
+        let perm = perm_bang(fpp, fun_idx);
+        let names = names_bang(user_var_namess, fun_idx);
+        let ms = lambda_telescope(m, pre_def.value().clone(), |m, params, _| {
+            let params_arr = LArray::from_vec(params.to_vec());
+            let xs: Vec<Expr> = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(
+                &perm,
+                &params_arr,
+            )
+            .iter()
+            .cloned()
+            .collect();
+            with_user_names(m, &xs, &names, |m| {
+                let mut ret = Vec::new();
+                for x in &xs {
+                    let so = lean_calls::lean::meta::app_builder::mk_app_m(
+                        m,
+                        SIZE_OF_FN.get().clone(),
+                        LArray::from_vec(vec![x.clone()]),
+                    )?;
+                    let size_of = m.whnf_d(so)?;
+                    if matches!(size_of.view(), ExprView::Lit { .. }) {
+                        continue;
+                    }
+                    let so2 = lean_calls::lean::meta::app_builder::mk_app_m(
+                        m,
+                        SIZE_OF_FN.get().clone(),
+                        LArray::from_vec(vec![x.clone()]),
+                    )?;
+                    let nat_fn = mk_lambda_fvars(m, params, so2)?;
+                    let f = if may_omit_size_of(m, is_mutual, &xs, x)? {
+                        mk_lambda_fvars(m, params, x.clone())?
+                    } else {
+                        nat_fn.clone()
+                    };
+                    let tm = TerminationMeasure::mk(
+                        lean_types::init::prelude::Syntax::missing(),
+                        false,
+                        f,
+                    );
+                    ret.push(BasicMeasure::mk(tm, nat_fn));
+                }
+                Ok(ret)
+            })
+        })?;
+        out.push(ms);
+    }
+    Ok(out)
+}
+
+/// `isNatCmp e`: the sides of a comparison of natural numbers (`<`, `≤`, `>`, `≥`, under `¬`
+/// swapped), at reducible transparency.
+pub fn is_nat_cmp(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
+    m.with_reducible(|m| is_nat_cmp_go(m, e))
+}
+
+fn is_nat_cmp_go(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
+    use slean_meta::expr_match::safe::app_args_m;
+    if let Some(a) = app_args_m(m, e, NOT.get(), 1) {
+        return Ok(is_nat_cmp(m, &a[0])?.map(|(x, y)| (y, x)));
+    }
+    let (alpha, e1, e2) = if let Some(a) = app_args_m(m, e, LT.get(), 4) {
+        (a[0].clone(), a[2].clone(), a[3].clone())
+    } else if let Some(a) = app_args_m(m, e, LE.get(), 4) {
+        (a[0].clone(), a[2].clone(), a[3].clone())
+    } else if let Some(a) = app_args_m(m, e, GT.get(), 4) {
+        (a[0].clone(), a[3].clone(), a[2].clone())
+    } else if let Some(a) = app_args_m(m, e, GE.get(), 4) {
+        (a[0].clone(), a[3].clone(), a[2].clone())
+    } else {
+        return Ok(None);
+    };
+    if m.is_def_eq(alpha, cst(NAT.get(), vec![]))? {
+        Ok(Some((e1, e2)))
+    } else {
+        Ok(None)
+    }
+}
+
+/// `GuessLexRel.toNatRel r`: the relation on `Nat` that `r` stands for.
+pub fn to_nat_rel(r: GuessLexRel) -> Expr {
+    let nat = || cst(NAT.get(), vec![]);
+    match r as u8 {
+        0 => Expr::app(
+            Expr::app(cst(LT.get(), vec![Level::zero()]), nat()),
+            cst(INST_LT_NAT.get(), vec![]),
+        ),
+        1 => Expr::app(cst(EQ.get(), vec![Level::succ(Level::zero())]), nat()),
+        2 => Expr::app(
+            Expr::app(cst(LE.get(), vec![Level::zero()]), nat()),
+            cst(INST_LE_NAT.get(), vec![]),
+        ),
+        _ => {
+            crate::sym_m::lean_panic(
+                "PANIC at Lean.Elab.WF.GuessLex.GuessLexRel.toNatRel Lean.Elab.PreDefinition.WF.GuessLex:440:15: unreachable code has been reached",
+            );
+            crate::elab::pre_definition::util::expr_default()
+        }
+    }
+}
+
+/// `mkProdElem xs`: the right-nested tuple of `xs`.
+pub fn mk_prod_elem(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<Expr> {
+    match xs.len() {
+        0 => Ok(crate::elab::pre_definition::util::expr_default()),
+        1 => Ok(xs[0].clone()),
+        n => {
+            let mut p = xs[n - 1].clone();
+            for x in xs[..n - 1].iter().rev() {
+                p = lean_calls::lean::meta::app_builder::mk_app_m(
+                    m,
+                    PROD_MK.get().clone(),
+                    LArray::from_vec(vec![x.clone(), p]),
+                )?;
+            }
+            Ok(p)
+        }
+    }
+}
+
+/// `toTerminationMeasures preDefs fixedParamPerms userVarNamess measuress solution`: the found
+/// lexicographic measure of each function.
+pub fn to_termination_measures(
+    m: &mut MetaM<'_>,
+    pre_defs: &[PreDefinition],
+    fpp: &FixedParamPerms,
+    user_var_namess: &[LArray<Name>],
+    measuress: &[LArray<BasicMeasure>],
+    solution: &[MutualMeasure],
+) -> Res<LArray<TerminationMeasure>> {
+    let mut out = Vec::with_capacity(pre_defs.len());
+    for (fun_idx, pre_def) in pre_defs.iter().enumerate() {
+        let measures = match measuress.get(fun_idx) {
+            Some(x) => x.clone(),
+            None => {
+                crate::sym_m::lean_panic("Error: index out of bounds");
+                LArray::from_vec(Vec::new())
+            }
+        };
+        let perm = perm_bang(fpp, fun_idx);
+        let names = names_bang(user_var_namess, fun_idx);
+        let tm = lambda_telescope(m, pre_def.value().clone(), |m, params, _| {
+            let params_arr = LArray::from_vec(params.to_vec());
+            let xs: Vec<Expr> = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(
+                &perm,
+                &params_arr,
+            )
+            .iter()
+            .cloned()
+            .collect();
+            with_user_names(m, &xs, &names, |m| {
+                let mut args = Vec::with_capacity(solution.len());
+                for s in solution {
+                    args.push(match s.view() {
+                        MutualMeasureView::Args { a0: tm_idxs } => {
+                            let j = match tm_idxs.get(fun_idx) {
+                                Some(j) => j.to_usize().unwrap_or(usize::MAX),
+                                None => {
+                                    crate::sym_m::lean_panic("Error: index out of bounds");
+                                    0
+                                }
+                            };
+                            let f = match measures.get(j) {
+                                Some(bm) => bm.to_termination_measure().r#fn().clone(),
+                                None => {
+                                    crate::sym_m::lean_panic("Error: index out of bounds");
+                                    lean_calls::lean::elab::pre_definition::wf::guess_lex::INST_INHABITED_BASIC_MEASURE.get().default().to_termination_measure().r#fn().clone()
+                                }
+                            };
+                            lean_calls::lean::expr::beta(f, params_arr.clone())
+                        }
+                        MutualMeasureView::Func { a0: f_idx } => {
+                            let one = f_idx.to_usize() == Some(fun_idx);
+                            lean_calls::lean::expr::mk_nat_lit(Nat::small(if one { 1 } else { 0 }))
+                        }
+                        MutualMeasureView::_Phantom(..) => unreachable!(),
+                    });
+                }
+                let body = mk_prod_elem(m, &args)?;
+                let f = mk_lambda_fvars(m, params, body)?;
+                Ok(TerminationMeasure::mk(
+                    lean_types::init::prelude::Syntax::missing(),
+                    false,
+                    f,
+                ))
+            })
+        })?;
+        out.push(tm);
+    }
+    Ok(LArray::from_vec(out))
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `originalVarNames preDef`.
+pub fn entry_original_var_names(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Res<LArray<Name>> {
+    original_var_names(m, &pre_def)
+}
+
+/// `mayOmitSizeOf is_mutual args x`.
+pub fn entry_may_omit_size_of(
+    m: &mut MetaM<'_>,
+    is_mutual: bool,
+    args: &LArray<Expr>,
+    x: Expr,
+) -> Res<bool> {
+    let a: Vec<Expr> = args.iter().cloned().collect();
+    may_omit_size_of(m, is_mutual, &a, &x)
+}
+
+/// `simpleMeasures preDefs fixedParamPerms userVarNamess`.
+pub fn entry_simple_measures(
+    m: &mut MetaM<'_>,
+    pre_defs: LArray<PreDefinition>,
+    fpp: FixedParamPerms,
+    user_var_namess: LArray<LArray<Name>>,
+) -> Res<LArray<LArray<BasicMeasure>>> {
+    let p: Vec<PreDefinition> = pre_defs.iter().cloned().collect();
+    let u: Vec<LArray<Name>> = user_var_namess.iter().cloned().collect();
+    let r = simple_measures(m, &p, &fpp, &u)?;
+    Ok(LArray::from_vec(
+        r.into_iter().map(LArray::from_vec).collect(),
+    ))
+}
+
+/// `isNatCmp e`.
+pub fn entry_is_nat_cmp(
+    m: &mut MetaM<'_>,
+    e: Expr,
+) -> Res<lean_types::Option<lean_types::Prod<Expr, Expr>>> {
+    Ok(lean_types::Option::from_option(
+        is_nat_cmp(m, &e)?.map(|(a, b)| lean_types::Prod::new(a, b)),
+    ))
+}
+
+/// `GuessLexRel.toNatRel r`.
+pub fn entry_to_nat_rel(r: GuessLexRel) -> Expr {
+    to_nat_rel(r)
+}
+
+/// `mkProdElem xs`.
+pub fn entry_mk_prod_elem(m: &mut MetaM<'_>, xs: LArray<Expr>) -> Res<Expr> {
+    let v: Vec<Expr> = xs.iter().cloned().collect();
+    mk_prod_elem(m, &v)
+}
+
+/// `toTerminationMeasures preDefs fixedParamPerms userVarNamess measuress solution`.
+pub fn entry_to_termination_measures(
+    m: &mut MetaM<'_>,
+    pre_defs: LArray<PreDefinition>,
+    fpp: FixedParamPerms,
+    user_var_namess: LArray<LArray<Name>>,
+    measuress: &LArray<LArray<BasicMeasure>>,
+    solution: LArray<MutualMeasure>,
+) -> Res<LArray<TerminationMeasure>> {
+    let p: Vec<PreDefinition> = pre_defs.iter().cloned().collect();
+    let u: Vec<LArray<Name>> = user_var_namess.iter().cloned().collect();
+    let ms: Vec<LArray<BasicMeasure>> = measuress.iter().cloned().collect();
+    let s: Vec<MutualMeasure> = solution.iter().cloned().collect();
+    to_termination_measures(m, &p, &fpp, &u, &ms, &s)
+}

@@ -653,3 +653,7 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn = elab::pre_
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expand = elab::pre_definition::eqns::entry_expand
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expandRHS? = elab::pre_definition::eqns::entry_expand_rhs_q
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.removeUnusedEqnHypotheses = elab::pre_definition::eqns::entry_remove_unused_eqn_hypotheses
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.rwFixEq = elab::pre_definition::wf::unfold::entry_rw_fix_eq
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.isForallMotive = elab::pre_definition::wf::unfold::entry_is_forall_motive
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.splitMatchOrCasesOn = elab::pre_definition::wf::unfold::entry_split_match_or_cases_on
+Lean.Elab.WF.checkCodomains = elab::pre_definition::wf::rel::entry_check_codomains

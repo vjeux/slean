@@ -512,6 +512,11 @@ Lean.Elab.PreDefinition.EqnsUtils
 Lean.Meta.Tactic.Replace
 Lean.Elab.PreDefinition.WF.PackMutual
 Lean.Elab.PreDefinition.Eqns
+Lean.Elab.PreDefinition.WF.Unfold
+Lean.Elab.PreDefinition.WF.Rel
+Lean.Elab.PreDefinition.PartialFixpoint.Induction
+Lean.Elab.PreDefinition.PartialFixpoint.Eqns
+Lean.Elab.PreDefinition.WF.GuessLex
 # olean/db: Lean.Data.JsonRpc (instFromJsonMessage for parseMessageMetaData)
 Lean.Data.JsonRpc
 Lean.Elab.PreDefinition.Basic
