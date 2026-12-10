@@ -1141,3 +1141,730 @@ pub fn build_file_unless_up_to_date_prime(
     })();
     m.finish(r)
 }
+
+// ----- Resolving artifacts in the Lake cache (downloading them from their cache service).
+
+/// `resolveArtifact descr service? scope? exe` within a running `JobM` port. An `Artifact` holds
+/// its `descr`, `path`, `name` (the path's string by default) and `mtime`.
+fn resolve_artifact_in(
+    m: &mut JobM<'_>,
+    descr: Obj,
+    service_q: &LOption<Obj>,
+    scope_q: &LOption<Obj>,
+    exe: bool,
+) -> Result<Obj, Failed> {
+    let ws = m.ctx.ctor().expect("a BuildContext").field(1).clone();
+    let cache = ws.ctor().expect("a Workspace").field(2).clone();
+    let rel = crate::config::artifact::rel_path(&descr);
+    let p = path(&crate::config::module::join(
+        &path_string(&crate::config::cache::artifact_dir(cache)),
+        &path_string(&rel),
+    ));
+    let art = |mtime: Obj| {
+        let name = p.to_string().clone();
+        Obj::new_ctor(
+            0,
+            [descr.clone(), p.clone().into_obj(), name.into_obj(), mtime],
+            0,
+        )
+        .finish()
+    };
+    match trace::get_file_m_time(&p) {
+        Ok(mtime) => Ok(art(mtime.into_obj())),
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => {
+            let ini = m.log.pos();
+            let r = (|| {
+                let Some(service) = service_q.get() else {
+                    return Err(m.log.error(&format!(
+                        "artifact not found in cache:\n  {}",
+                        path_string(&p)
+                    )));
+                };
+                m.update_action(crate::build::job_m::FETCH);
+                let name = crate::config::cache::cache_service_name_to_string(service);
+                let Some(svc) =
+                    crate::config::config_target::find_cache_service_q(&ws, name.clone())
+                        .get()
+                        .cloned()
+                else {
+                    return Err(m.log.error(&format!(
+                        "artifact cache service is not configured: {}",
+                        name.as_str()
+                    )));
+                };
+                let Some(scope) = scope_q.get() else {
+                    return Err(m
+                        .log
+                        .error("artifact with associated cache service but no scope"));
+                };
+                let hash = descr.ctor().expect("an ArtifactDescr").u64(0);
+                let url = crate::config::cache::artifact_url(hash, svc, scope.clone());
+                m.log.push(
+                    TRACE,
+                    &format!(
+                        "downloaded artifact {}\n  local path: {}\n  remote URL: {}",
+                        trace::to_string_port(hash).as_str(),
+                        path_string(&p),
+                        url.as_str()
+                    ),
+                );
+                let r = crate::config::cache::download_artifact_core(
+                    hash,
+                    url,
+                    p.clone(),
+                    m.log.take(),
+                );
+                let c = r.ctor().expect("an EResult");
+                m.log = Log::of(c.field(1).clone());
+                if c.tag() != 0 {
+                    let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
+                    return Err(Failed(pos));
+                }
+                if let Err(e) = set_read_only(&p, exe) {
+                    let e = lean_calls::init::system::io_error::to_string(e);
+                    m.log.push(
+                        2, // warning
+                        &format!(
+                            "could not mark downloaded artifact read-only: {}",
+                            e.as_str()
+                        ),
+                    );
+                }
+                match trace::get_file_m_time(&p) {
+                    Ok(mtime) => Ok(art(mtime.into_obj())),
+                    Err(e) => {
+                        let e = lean_calls::init::system::io_error::to_string(e);
+                        Err(m.log.error(&format!(
+                            "download succeeded, but artifact failed to resolve: {}",
+                            e.as_str()
+                        )))
+                    }
+                }
+            })();
+            // `withLogErrorPos`: a failure fails at the position before the block.
+            r.map_err(|_| Failed(ini))
+        }
+        Err(e) => {
+            let e = lean_calls::init::system::io_error::to_string(e);
+            Err(m.log.error(&format!(
+                "failed to retrieve artifact from cache: {}",
+                e.as_str()
+            )))
+        }
+    }
+}
+
+/// `Lake.resolveArtifact descr service? scope? exe`: the artifact's file in the Lake cache; when
+/// it is missing and has a cache service, it is downloaded (the action becomes `fetch`) and
+/// marked read-only.
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_artifact(
+    descr: Obj,
+    service_q: LOption<Obj>,
+    scope_q: LOption<Obj>,
+    exe: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
+    let r = resolve_artifact_in(&mut m, descr, &service_q, &scope_q, exe);
+    m.finish(r)
+}
+
+/// `Lake.resolveArtifactOutput out exe`: the output's artifact description (its JSON data),
+/// resolved with its service and scope. A `CacheOutput` holds its `data`, `service?` and
+/// `scope?`.
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_artifact_output(
+    out: Obj,
+    exe: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
+    let c = out.ctor().expect("a CacheOutput");
+    let data = Json::cast_ref(c.field(0)).clone();
+    let r = match crate::config::artifact::artifact_descr_from_json_q(data.clone()).view() {
+        ExceptView::Ok { a0 } => {
+            let service = LOption::<Obj>::cast_ref(c.field(1)).clone();
+            let scope = LOption::<Obj>::cast_ref(c.field(2)).clone();
+            resolve_artifact_in(&mut m, a0.clone(), &service, &scope, exe)
+        }
+        ExceptView::Error { a0 } => {
+            let fmt = lean_calls::lean::data::json::printer::render(data);
+            let text = lean_calls::init::data::format::basic::pretty(
+                fmt,
+                &Nat::from_u64(80),
+                Nat::from_u64(2),
+                Nat::from_u64(0),
+            );
+            Err(m.log.error(&format!(
+                "ill-formed artifact output:\n{}\n{}",
+                text.as_str(),
+                a0.as_str()
+            )))
+        }
+    };
+    m.finish(r)
+}
+
+/// `pkg.isArtifactCacheWritable`/`isArtifactCacheReadable` (`dflt`): the package's
+/// `enableArtifactCache?`, else the workspace's, else `dflt`.
+fn artifact_cache_enabled(m: &JobM<'_>, pkg: &Obj, dflt: bool) -> bool {
+    use lean_types::containers::BoxedApi;
+    let ws = m.ctx.ctor().expect("a BuildContext").field(1).clone();
+    let p = crate::config::package::enable_artifact_cache_q(pkg);
+    let w = crate::config::workspace::enable_artifact_cache_q(&ws);
+    p.get().or(w.get()).map_or(dflt, |b| b.get())
+}
+
+/// `ResolveOutputs.resolveOutputs out` (the instance's function) run in the port, its failure
+/// position given back.
+fn resolve_outputs_in(m: &mut JobM<'_>, inst: &Obj, out: Obj) -> Result<Obj, Failed> {
+    let act = lean_obj::closure::Closure::cast_ref(inst).apply1(out);
+    m.run(&act)
+}
+
+/// `getArtifactsUsingTrace? inputHash savedTrace pkg` within a running port.
+fn get_artifacts_using_trace_in(
+    m: &mut JobM<'_>,
+    inst: &Obj,
+    input_hash: u64,
+    saved: &Obj,
+    pkg: &Obj,
+) -> Result<Option<Obj>, Failed> {
+    let Some(c) = saved.ctor().filter(|c| c.tag() == 2) else {
+        return Ok(None);
+    };
+    let data = c.field(0).ctor().expect("a BuildMetadata");
+    if data.u64(0) != input_hash {
+        return Ok(None);
+    }
+    let Some(out) = LOption::<Json>::cast_ref(data.field(1)).get().cloned() else {
+        return Ok(None);
+    };
+    let output =
+        Obj::new_ctor(0, [out.clone().into_obj(), Obj::boxed(0), Obj::boxed(0)], 0).finish();
+    match resolve_outputs_in(m, inst, output) {
+        Ok(arts) => {
+            if artifact_cache_enabled(m, pkg, false) {
+                let cache = m.lake_cache();
+                let scope = crate::config::package::cache_scope(pkg.clone());
+                if let Err(e) = crate::config::cache::write_outputs_core(
+                    cache,
+                    scope,
+                    input_hash,
+                    out,
+                    LOption::none(),
+                    LOption::none(),
+                    false,
+                ) {
+                    let e = lean_calls::init::system::io_error::to_string(e);
+                    m.log.push(
+                        2,
+                        &format!("could not write outputs to cache: {}", e.as_str()),
+                    );
+                }
+            }
+            Ok(Some(arts))
+        }
+        Err(Failed(e)) => {
+            // `dropLogFrom e`.
+            let log = m.log.take();
+            m.log = Log::of(crate::util::log::log_drop_from(
+                log,
+                &Nat::from_u64(e as u64).into_obj(),
+            ));
+            Ok(None)
+        }
+    }
+}
+
+/// `Lake.getArtifactsUsingTrace? inputHash savedTrace pkg`: the outputs the saved trace (of the
+/// same input hash) records, resolved; written to the package's cache mapping when the cache is
+/// writable. A failure to resolve them drops its log and gives nothing.
+#[allow(clippy::too_many_arguments)]
+pub fn get_artifacts_using_trace_q(
+    inst: Obj,
+    input_hash: u64,
+    saved: Obj,
+    pkg: Obj,
+    fetch: Obj,
+    pkg_q: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(&fetch, pkg_q, stack, store, ctx, state);
+    let r = get_artifacts_using_trace_in(&mut m, &inst, input_hash, &saved, &pkg)
+        .map(|a| LOption::from_option(a).into_obj());
+    m.finish(r)
+}
+
+/// `getArtifactsUsingCache? inputHash pkg` within a running port: the package's cached outputs
+/// of the input hash, resolved; on a failure, its log (as one verbose entry listing the issues)
+/// and nothing.
+fn get_artifacts_using_cache_in(
+    m: &mut JobM<'_>,
+    inst: &Obj,
+    input_hash: u64,
+    pkg: &Obj,
+) -> Result<Option<Obj>, Failed> {
+    let ini_failure = |m: &mut JobM<'_>, e: usize| {
+        // `takeLogFrom e`.
+        let log = m.log.take();
+        let pos = Nat::from_u64(e as u64).into_obj();
+        let taken = crate::util::log::log_take_from(&log, pos.clone());
+        m.log = Log::of(crate::util::log::log_drop_from(log, &pos));
+        let hash = trace::to_string_port(input_hash);
+        let short: String = hash.as_str().chars().take(7).collect();
+        let mut msg = format!(
+            "input '{short}' found in package artifact cache, but some output(s) have issues:"
+        );
+        for entry in LArray::<Obj>::cast_ref(&taken).iter() {
+            let message = LString::cast_ref(entry.ctor().expect("a LogEntry").field(0));
+            msg.push_str(&format!("\n- {}", message.as_str()));
+        }
+        m.log.push(TRACE, &msg);
+    };
+    let cache = m.lake_cache();
+    let scope = crate::config::package::cache_scope(pkg.clone());
+    let r = crate::config::cache::read_outputs_q(cache, scope, input_hash, m.log.take());
+    let c = r.ctor().expect("an EResult");
+    m.log = Log::of(c.field(1).clone());
+    if c.tag() != 0 {
+        let e = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
+        ini_failure(m, e);
+        return Ok(None);
+    }
+    let Some(out) = LOption::<Obj>::cast_ref(c.field(0)).get().cloned() else {
+        return Ok(None);
+    };
+    match resolve_outputs_in(m, inst, out) {
+        Ok(a) => Ok(Some(a)),
+        Err(Failed(e)) => {
+            ini_failure(m, e);
+            Ok(None)
+        }
+    }
+}
+
+/// `_private.Lake.Build.Common.0.Lake.getArtifactsUsingCache? inputHash pkg`.
+#[allow(clippy::too_many_arguments)]
+pub fn get_artifacts_using_cache_q(
+    inst: Obj,
+    input_hash: u64,
+    pkg: Obj,
+    fetch: Obj,
+    pkg_q: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(&fetch, pkg_q, stack, store, ctx, state);
+    let r = get_artifacts_using_cache_in(&mut m, &inst, input_hash, &pkg)
+        .map(|a| LOption::from_option(a).into_obj());
+    m.finish(r)
+}
+
+/// `Lake.getArtifacts? inputHash savedTrace pkg`: from the saved trace, else from the cache.
+#[allow(clippy::too_many_arguments)]
+pub fn get_artifacts_q(
+    inst: Obj,
+    input_hash: u64,
+    saved: Obj,
+    pkg: Obj,
+    fetch: Obj,
+    pkg_q: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(&fetch, pkg_q, stack, store, ctx, state);
+    let r = (|| {
+        if let Some(a) = get_artifacts_using_trace_in(&mut m, &inst, input_hash, &saved, &pkg)? {
+            return Ok(Some(a));
+        }
+        get_artifacts_using_cache_in(&mut m, &inst, input_hash, &pkg)
+    })()
+    .map(|a| LOption::from_option(a).into_obj());
+    m.finish(r)
+}
+
+// ----- `buildArtifactUnlessUpToDate`.
+
+/// `computeArtifact path ext text` within a running port.
+fn compute_artifact_in(
+    m: &mut JobM<'_>,
+    p: &FilePath,
+    ext: &LString,
+    text: bool,
+) -> Result<Obj, Failed> {
+    let hash = fetch_hash_in(m, p, text)?;
+    let mtime = trace::get_file_m_time(p).map_or_else(|_| trace::mtime_zero(), Value::into_obj);
+    let descr = crate::config::artifact::artifact_with_ext(hash, ext.clone());
+    Ok(artifact(descr, p.clone(), p.to_string().clone(), mtime))
+}
+
+/// A `LogIO` result (`EResult`) adopted into the port's log.
+fn adopt_log(m: &mut JobM<'_>, r: Obj) -> Result<Obj, Failed> {
+    let c = r.ctor().expect("an EResult");
+    m.log = Log::of(c.field(1).clone());
+    if c.tag() == 0 {
+        Ok(c.field(0).clone())
+    } else {
+        Err(Failed(
+            Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize
+        ))
+    }
+}
+
+/// `savedTrace.replayCachedIfUpToDate inputHash` within a running port.
+fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -> bool {
+    if let Some(c) = saved.ctor().filter(|c| c.tag() == 2) {
+        let data = c.field(0).ctor().expect("a BuildMetadata");
+        if data.u64(0) == input_hash {
+            let entries = LArray::<Obj>::cast_ref(data.field(2));
+            if data.u8(8) != 0 && entries.is_empty() {
+                m.update_action(REUSE);
+            } else {
+                m.update_action(REPLAY);
+                for e in entries.iter() {
+                    m.log.push_entry(e.clone());
+                }
+            }
+            return true;
+        }
+    }
+    m.update_action(REUSE);
+    false
+}
+
+/// A file's `CheckExists` (`pathExists`) and `GetMTime` (`getFileMTime`) instances.
+fn file_instances() -> (Obj, Obj) {
+    let ce = Closure::from_fn(2, |args| {
+        let p = FilePath::cast_ref(&args[0]);
+        Obj::boxed(usize::from(lean_calls::init::system::io::path_exists(p)))
+    })
+    .into_obj();
+    let gm = Closure::from_fn(2, |args| {
+        let p = FilePath::cast_ref(&args[0]);
+        lean_obj::closure::est_out(
+            trace::get_file_m_time(p)
+                .map(|t| t.into_obj())
+                .map_err(|e| e.into_obj()),
+        )
+    })
+    .into_obj();
+    (ce, gm)
+}
+
+/// `Lake.buildArtifactUnlessUpToDate file build text ext restore exe platformIndependent`: the
+/// file's artifact, from Lake's artifact cache when the job's input hash has one (restored to
+/// `file` when asked), else built by `build` (unless up to date with its trace file) and saved
+/// to the cache when it is writable. The artifact's trace becomes the job's.
+#[allow(clippy::too_many_arguments)]
+pub fn build_artifact_unless_up_to_date(
+    file: FilePath,
+    build: Obj,
+    text: bool,
+    ext: LString,
+    restore: bool,
+    exe: bool,
+    platform_independent: bool,
+    fetch: Obj,
+    pkg_q: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    use lean_types::init::system::io::SystemTime;
+    let mut m = JobM::of(&fetch, pkg_q, stack, store, ctx, state);
+    let r = build_artifact_in(
+        &mut m,
+        &file,
+        &build,
+        text,
+        &ext,
+        restore,
+        exe,
+        platform_independent,
+        pkg_q,
+    );
+    let _ = SystemTime::cast_ref;
+    m.finish(r)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_artifact_in(
+    m: &mut JobM<'_>,
+    file: &FilePath,
+    build: &Obj,
+    text: bool,
+    ext: &LString,
+    restore: bool,
+    exe: bool,
+    platform_independent: bool,
+    pkg_q: &LOption<Obj>,
+) -> Result<Obj, Failed> {
+    use lean_types::init::system::io::SystemTime;
+    let dep_trace = m.trace().clone();
+    let trace_file = path(&format!("{}.trace", path_string(file)));
+    let saved = {
+        let r = read_trace_file(trace_file.clone(), m.log.take());
+        adopt_log(m, r)?
+    };
+    let old = SystemTime::cast_ref(trace::fields(&dep_trace).2).clone();
+    let (ce, gm) = file_instances();
+    let file_obj = file.clone().into_obj();
+    // `doBuild`: the build action that removes the file, builds it, clears its cached hash and
+    // trace file, then computes its artifact.
+    let do_build = |m: &mut JobM<'_>| -> Result<Obj, Failed> {
+        let f = lean_obj::Shared::new(file.clone());
+        let b = lean_obj::Shared::new(build.clone());
+        let tf = lean_obj::Shared::new(trace_file.clone());
+        let e = lean_obj::Shared::new(ext.clone());
+        let body = Closure::from_fn(7, move |args| {
+            let pkg = LOption::<Obj>::cast_ref(&args[1]);
+            let store = Store::cast_ref(&args[3]);
+            let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
+            let r = (|| {
+                m.log.io(crate::util::io::remove_file_if_exists(f.get()))?;
+                m.run(b.get())?;
+                m.log.io(clear_file_hash(f.get().clone()))?;
+                m.log.io(crate::util::io::remove_file_if_exists(tf.get()))?;
+                compute_artifact_in(&mut m, f.get(), e.get(), text)
+            })();
+            m.finish(r)
+        })
+        .into_obj();
+        let descr_json =
+            |a: &Obj| crate::config::artifact::artifact_descr_to_json(field(a, 0).clone());
+        build_action_in(m, &descr_json, &dep_trace, &trace_file, &body, BUILD)
+    };
+    // `setMTime art traceFile`: the trace file's modification time, if it exists.
+    let set_m_time = |m: &mut JobM<'_>, art: Obj| -> Result<Obj, Failed> {
+        match trace::get_file_m_time(&trace_file) {
+            Ok(mtime) => {
+                let mut a = art;
+                a.make_mut().expect("an Artifact").set(3, mtime.into_obj());
+                Ok(a)
+            }
+            Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(art),
+            Err(e) => {
+                let e = lean_calls::init::system::io_error::to_string(e);
+                Err(m.log.error(&format!(
+                    "failed to retrieve artifact modification time: {}",
+                    e.as_str()
+                )))
+            }
+        }
+    };
+    let Some(pkg) = pkg_q.get().cloned() else {
+        let s = replay_if_in(m, &ce, &gm, &file_obj, &dep_trace, &saved, &old);
+        let art = if is_up_to_date(s) {
+            compute_artifact_in(m, file, ext, text)?
+        } else {
+            do_build(m)?
+        };
+        m.set_trace(crate::config::artifact::artifact_trace(&art));
+        return set_m_time(m, art);
+    };
+    let input_hash = trace::fields(&dep_trace).3;
+    // `fetchArt? restore`: the cached artifact of the input hash (`XArtifact exe` resolves
+    // outputs with `resolveArtifactOutput`), its trace written when not already up to date.
+    let fetch_art = |m: &mut JobM<'_>, restore: bool| -> Result<Option<Obj>, Failed> {
+        let inst = Closure::from_fn(8, move |args| {
+            let pkg = LOption::<Obj>::cast_ref(&args[2]);
+            let store = Store::cast_ref(&args[4]);
+            resolve_artifact_output(
+                args[0].clone(),
+                exe,
+                args[1].clone(),
+                pkg,
+                &args[3],
+                store,
+                &args[5],
+                args[6].clone(),
+            )
+        })
+        .into_obj();
+        let art = match get_artifacts_using_trace_in(m, &inst, input_hash, &saved, &pkg)? {
+            Some(a) => Some(a),
+            None => get_artifacts_using_cache_in(m, &inst, input_hash, &pkg)?,
+        };
+        let Some(art) = art else {
+            return Ok(None);
+        };
+        if !replay_cached_in(m, input_hash, &saved) {
+            m.log.io(crate::util::io::remove_file_if_exists(file))?;
+            let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
+            m.log
+                .io(write_fetch_trace(trace_file.clone(), input_hash, descr))?;
+        }
+        if restore {
+            let r = restore_artifact(file.clone(), art, exe, m.log.take());
+            Ok(Some(adopt_log(m, r)?))
+        } else {
+            Ok(Some(art))
+        }
+    };
+    let art = if artifact_cache_enabled(m, &pkg, false) {
+        use lean_types::containers::BoxedApi;
+        let ws = m.ctx.ctor().expect("a BuildContext").field(1).clone();
+        let restore_all = crate::config::package::restore_all_artifacts_q(&pkg)
+            .get()
+            .or(crate::config::workspace::restore_all_artifacts_q(&ws).get())
+            .is_some_and(|b| b.get());
+        if let Some(art) = fetch_art(m, restore || restore_all)? {
+            art
+        } else {
+            let s = replay_if_in(m, &ce, &gm, &file_obj, &dep_trace, &saved, &old);
+            if !is_up_to_date(s) {
+                do_build(m)?;
+            }
+            if is_cacheable(s) {
+                let cache = m.lake_cache();
+                let art = m.log.io(save_artifact_in(
+                    cache.clone(),
+                    file,
+                    ext.clone(),
+                    text,
+                    exe,
+                    restore || restore_all,
+                ))?;
+                let scope = crate::config::package::cache_scope(pkg.clone());
+                let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
+                m.log.io(crate::config::cache::write_outputs_core(
+                    cache,
+                    scope,
+                    input_hash,
+                    descr,
+                    LOption::none(),
+                    LOption::none(),
+                    true,
+                ))?;
+                art
+            } else {
+                compute_artifact_in(m, file, ext, text)?
+            }
+        }
+    } else if is_up_to_date(replay_if_in(
+        m, &ce, &gm, &file_obj, &dep_trace, &saved, &old,
+    )) {
+        compute_artifact_in(m, file, ext, text)?
+    } else {
+        let fetched = if artifact_cache_enabled(m, &pkg, true) {
+            fetch_art(m, true)?
+        } else {
+            None
+        };
+        match fetched {
+            Some(art) => art,
+            None => do_build(m)?,
+        }
+    };
+    // `Internal.getOutputsRef? pkg`: the tracked outputs (`BuildContext.outputsRef?`, field 5)
+    // when the package is the tracked one (`BuildConfig.outputsIdx`, field 2).
+    let ctx = m.ctx.ctor().expect("a BuildContext");
+    let outputs_idx = Nat::cast_ref(field(ctx.field(0), 2)).clone();
+    let ws_idx = Nat::cast_ref(field(&pkg, 0)).clone();
+    if ws_idx == outputs_idx {
+        if let Some(r) = LOption::<Obj>::cast_ref(ctx.field(5)).get() {
+            // `ref.insert inputHash art.descr platformIndependent`.
+            let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
+            let map = st_ref_take_c(r);
+            let map = crate::config::cache::cache_map_insert_core(
+                input_hash,
+                descr,
+                lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(map),
+                platform_independent,
+            );
+            let _ = st_ref_put_c(r, map.into_obj());
+        }
+    }
+    m.set_trace(crate::config::artifact::artifact_trace(&art));
+    set_m_time(m, art)
+}
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.take`.
+    fn st_ref_take_c(r: &Obj) -> Obj = "lean_st_ref_take";
+    /// `ST.Prim.Ref.set` (the runtime's `lean_st_ref_put`).
+    fn st_ref_put_c(r: &Obj, a: Obj) -> Obj = "lean_st_ref_put";
+}
+
+lean_obj::global! {
+    pub static DATA_KIND_FILE_PATH_C: Obj = "l_Lake_instDataKindFilePath";
+}
+
+/// `Lake.buildFileAfterDep file dep build extraDepTrace text`: once `dep` has finished, the
+/// extra trace added to the job's, then the file's artifact built from the dependency's value
+/// (`buildArtifactUnlessUpToDate`), giving its path.
+#[allow(clippy::too_many_arguments)]
+pub fn build_file_after_dep(
+    file: FilePath,
+    dep: Obj,
+    build: Obj,
+    extra_dep_trace: Obj,
+    text: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let file_s = lean_obj::Shared::new(file);
+    let build_s = lean_obj::Shared::new(build);
+    let extra = lean_obj::Shared::new(extra_dep_trace);
+    let f = Closure::from_fn(8, move |args| {
+        let pkg_q = LOption::<Obj>::cast_ref(&args[2]).clone();
+        let store = Store::cast_ref(&args[4]);
+        let mut m = JobM::of(&args[1], &pkg_q, &args[3], store, &args[5], args[6].clone());
+        let r = (|| {
+            let t = m.run(extra.get())?;
+            m.add_trace(t);
+            let build = Closure::cast_ref(build_s.get()).apply1(args[0].clone());
+            let art = build_artifact_in(
+                &mut m,
+                file_s.get(),
+                &build,
+                text,
+                &LString::new("art"),
+                false,
+                false,
+                false,
+                &pkg_q,
+            )?;
+            Ok(field(&art, 1).clone())
+        })();
+        m.finish(r)
+    })
+    .into_obj();
+    crate::build::job_monad::map_m(
+        DATA_KIND_FILE_PATH_C.get().clone(),
+        dep,
+        f,
+        Nat::from_u64(0),
+        false,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}

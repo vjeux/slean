@@ -24,6 +24,7 @@ pub(crate) type Store = lean_types::init::system::st::Ref<
 pub(crate) const REUSE: u8 = 1;
 pub(crate) const REPLAY: u8 = 2;
 pub(crate) const BUILD: u8 = 5;
+pub(crate) const FETCH: u8 = 4;
 
 /// A running `JobM` port: its context arguments and job state.
 pub(crate) struct JobM<'a> {

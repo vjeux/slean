@@ -107,3 +107,11 @@ pub fn artifact_descr_from_json_q(
         )),
     }
 }
+
+/// `ToJson ArtifactDescr`: its relative path, as a JSON string (`Json.str`, constructor 3).
+pub fn artifact_descr_to_json(d: Obj) -> lean_types::lean::data::json::basic::Json {
+    let p = rel_path(&d);
+    lean_types::lean::data::json::basic::Json::from_obj(
+        Obj::new_ctor(3, [p.to_string().clone().into_obj()], 0).finish(),
+    )
+}
