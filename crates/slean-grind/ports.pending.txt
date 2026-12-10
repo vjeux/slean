@@ -21,3 +21,5 @@ Lean.Meta.Grind.Result.toMessageData = main_result::entry_result_to_message_data
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.countersToMessageData = main_result::entry_counters_to_message_data
 Lean.Meta.Grind.processHypotheses = main_hyps::entry_process_hypotheses
 Lean.Meta.Grind.assertExtra = main_hyps::assert_extra
+Lean.Meta.Grind.getSplitCandidateAnchors = split_anchor::entry_get_split_candidate_anchors
+Lean.Meta.Grind.mkSplitAnchorRefInfo = split_anchor::entry_mk_split_anchor_ref_info
