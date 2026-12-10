@@ -358,9 +358,11 @@ pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Exp
 }
 
 lean_obj::import! {
-    fn float_of_nat(n: Nat) -> f64 = "l_Float_ofNat";
+    /// `Float.ofNat` (`@[export lean_float_of_nat]`).
+    fn float_of_nat(n: Nat) -> f64 = "lean_float_of_nat";
     fn float_of_scientific(m: Nat, s: u8, e: Nat) -> f64 = "l_Float_ofScientific";
-    fn float32_of_nat(n: Nat) -> f32 = "l_Float32_ofNat";
+    /// `Float32.ofNat` (`@[export lean_float32_of_nat]`).
+    fn float32_of_nat(n: Nat) -> f32 = "lean_float32_of_nat";
     fn float32_of_scientific(m: Nat, s: u8, e: Nat) -> f32 = "l_Float32_ofScientific";
 }
 
