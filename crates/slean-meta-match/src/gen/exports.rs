@@ -1083,7 +1083,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1, l___private_Lean_Shell_0__Lean_ShellOptions_process_liftIO___redArg___boxed__const__1, l___private_Lean_Shell_0__Lean_featuresString, l___private_Lean_Shell_0__Lean_maxMemory, l___private_Lean_Shell_0__Lean_shortVersionString, l___private_Lean_Shell_0__Lean_timeout, l___private_Lean_Shell_0__Lean_verbose, l___private_Lean_Shell_0__Lean_versionHeader];
+    globals [l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1, l___private_Lean_Shell_0__Lean_featuresString, l___private_Lean_Shell_0__Lean_maxMemory, l___private_Lean_Shell_0__Lean_shortVersionString, l___private_Lean_Shell_0__Lean_timeout, l___private_Lean_Shell_0__Lean_verbose, l___private_Lean_Shell_0__Lean_versionHeader];
     scalar_globals [l___private_Lean_Shell_0__Lean_defaultNumThreads: u32, l___private_Lean_Shell_0__Lean_defaultTrustLevel: u32];
     port "_private.Lean.Shell.0.Lean.mkShellOptions" = crate::shell::mk_shell_options {
         fn lean_shell_options_mk(x0: lean_obj::Obj) -> lean_types::lean::shell::ShellOptions;
