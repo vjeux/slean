@@ -355,10 +355,7 @@ pub(crate) fn map_hyps(
     for hyp in hyps.iter() {
         let new_hyp = f(m, hyp)?;
         if lean_calls::lean::expr::is_false(new_hyp.r#type().clone()) {
-            lean_calls::lean::meta::tactic::bv_decide::normalize::basic::close_target(
-                m,
-                new_hyp.value().clone(),
-            )?;
+            close_target(m, new_hyp.value().clone())?;
             return Ok(true);
         }
         if !lean_calls::lean::expr::eqv(hyp.r#type(), new_hyp.r#type()) {
@@ -422,7 +419,7 @@ pub fn fixpoint_pipeline(
     passes: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>,
 ) -> Res<bool> {
     let res = fixpoint_go(m, passes)?;
-    lean_calls::lean::meta::tactic::bv_decide::normalize::basic::drop_pass_caches(m)?;
+    drop_pass_caches(m)?;
     Ok(res)
 }
 
@@ -684,4 +681,89 @@ pub fn flat_map_hyps(
     let arr = LArray::from_vec(out);
     m.state().update(|s| s.with_hypotheses(arr));
     Ok(())
+}
+
+// ----- The target and the caches (`PreProcessM.closeTarget`, `PreProcessM.dropPassCaches`)
+
+/// `GoalM.run goal x` (`Lean/Meta/Tactic/Grind/Types.lean`): `x` from the goal, under the goal's
+/// local context and instances.
+pub(crate) fn goal_m_run<R>(
+    g: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    x: impl FnOnce(&mut lean_types::monad::GoalM<'_>) -> Res<R>,
+) -> Res<(R, lean_types::lean::meta::tactic::grind::types::Goal)> {
+    use lean_obj::monad::{MonadHandle, StateLayer};
+    use lean_types::lean::meta::basic::ContextApi;
+    use lean_types::lean::meta::tactic::grind::types::GoalApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let mvar_id = goal.mvar_id().clone();
+    let meta = g.inner_mut().inner_mut().inner_mut();
+    let decl = slean_meta::imports::mvar_id_get_decl(meta, mvar_id)?;
+    let meta_ctx = slean_core::rt::core_m::copy_of(meta.ctx())
+        .with_lctx(decl.lctx().clone())
+        .with_local_instances(decl.local_instances().clone());
+    let mut g2 = g.map_inner(|gl| gl.map_inner(|s| s.map_inner(|meta| meta.rebind(&meta_ctx))));
+    let (r, goal) = StateLayer::run(goal, g2.reborrow(), |sl| x(&mut sl.reborrow()));
+    r.map(|a| (a, goal))
+}
+
+/// `PreProcessM.withGrindGoal x` (inlined into its callers): `x` on a grind target's goal, the
+/// updated goal written back; `none` for an `MVarId` target.
+pub(crate) fn with_grind_goal<R>(
+    m: &mut PreProcessM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::GoalM<'_>) -> Res<R>,
+) -> Res<Option<R>> {
+    let target = m.with_state(|s| s.target().clone());
+    let TargetView::GrindTarget { goal } = target.view() else {
+        return Ok(None);
+    };
+    let (res, goal) = goal_m_run(m.inner_mut(), goal.clone(), x)?;
+    let target = Target::grind_target(goal);
+    m.state().update(|s| s.with_target(target));
+    Ok(Some(res))
+}
+
+/// `PreProcessM.closeTarget falseProof`: the target closed with a proof of `False` (a grind goal
+/// is also marked inconsistent).
+pub fn close_target(m: &mut PreProcessM<'_>, false_proof: Expr) -> Res<()> {
+    let target = m.with_state(|s| s.target().clone());
+    match target.view() {
+        TargetView::MvarIdTarget { mvar } => {
+            lean_calls::lean::meta::tactic::grind::types::assign_false_proof(
+                sym(m).inner_mut(),
+                mvar.clone(),
+                false_proof,
+            )?;
+        }
+        TargetView::GrindTarget { .. } => {
+            with_grind_goal(m, move |g| {
+                lean_calls::lean::meta::tactic::grind::types::close_goal(g, false_proof)
+            })?;
+        }
+        TargetView::_Phantom(..) => unreachable!(),
+    }
+    Ok(())
+}
+
+/// `({} : Grind.BVDecide.Caches)`.
+pub(crate) fn empty_caches() -> Caches {
+    Caches::mk(empty_phash(), empty_phash(), empty_phash(), empty_phash())
+}
+
+/// `PreProcessM.dropPassCaches`: the passes' caches dropped, unless the context keeps them.
+pub fn drop_pass_caches(m: &mut PreProcessM<'_>) -> Res<()> {
+    if !m.ctx().keep_caches() {
+        set_caches(m, empty_caches());
+    }
+    Ok(())
+}
+
+/// `PreProcessM.closeTarget`.
+pub fn entry_close_target(m: &mut PreProcessM<'_>, false_proof: Expr) -> Res<()> {
+    close_target(m, false_proof)
+}
+
+/// `PreProcessM.dropPassCaches`.
+pub fn entry_drop_pass_caches(m: &mut PreProcessM<'_>) -> Res<()> {
+    drop_pass_caches(m)
 }

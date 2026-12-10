@@ -935,3 +935,5 @@ Lean.Meta.Sym.DSimp.Decls.ofNames = d_simp::rewrite::entry_decls_of_names
 Lean.Meta.Sym.DSimp.Decls.toDSimproc = d_simp::rewrite::entry_decls_to_dsimproc
 # Batch T (kernel-perf): Sym.SynthInstance's builtinInsts.
 _private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts = synth_instance::builtin_insts
+# pending (bv batch 1): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.closeTarget = bv_decide::normalize::basic::entry_close_target
+# pending (bv batch 1): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dropPassCaches = bv_decide::normalize::basic::entry_drop_pass_caches
