@@ -400,6 +400,54 @@ pub fn entry_for_each_diseq(g: &mut GoalM<'_>, parents: &ParentSet, k: lean_obj:
     })
 }
 
+lean_obj::import! {
+    /// `Action.andAlso x y`.
+    pap fn and_also(x: Obj, y: Obj) -> Closure = "l_Lean_Meta_Grind_Action_andAlso___boxed" / 15;
+    /// `Action.notApplicable`.
+    pap fn not_applicable() -> Closure = "l_Lean_Meta_Grind_Action_notApplicable___boxed" / 13;
+    /// `Solvers.mkActionCore.go exts i acc`.
+    pap fn mk_action_core_go(exts: Obj, i: Obj, acc: Obj) -> Closure = "l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_Solvers_mkActionCore_go___boxed" / 16;
+}
+
+/// `Solvers.mkActionCore.go exts i acc` (an action): `acc.andAlso exts[i].action`, then the next
+/// extension's, up to the last; the combined action runs on the goal.
+pub fn entry_mk_action_core_go(
+    m: &mut lean_types::monad::GrindM<'_>,
+    exts: &LArray<SolverExtension<Obj>>,
+    i: Nat,
+    acc: Obj,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
+    let mut acc = acc;
+    let mut i = i.to_u64().map_or(usize::MAX, |v| v as usize);
+    while let Some(ext) = exts.get(i) {
+        acc = and_also(acc, ext.action().clone()).into_obj();
+        i += 1;
+    }
+    let r = Closure::cast_ref(&acc)
+        .call(m, vec![goal.into_obj(), kna, kp])
+        .map_err(Exception::from_obj)?;
+    Ok(lean_types::lean::meta::tactic::grind::types::ActionResult::from_obj(r))
+}
+
+/// `Solvers.mkActionCore`: the registered solvers' actions combined by `Action.andAlso`
+/// (`Action.notApplicable` without solvers).
+pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    let exts = extensions();
+    match exts.get(0) {
+        None => Ok(not_applicable().into_obj()),
+        Some(e) => {
+            let action = e.action().clone();
+            Ok(
+                mk_action_core_go(exts.clone().into_obj(), Nat::small(1).into_obj(), action)
+                    .into_obj(),
+            )
+        }
+    }
+}
+
 /// `Solvers.mkInitialStates` (tactic-meta track): each registered solver's initial state, its
 /// `mkInitial : IO SolverExtensionState` run in order.
 pub fn solvers_mk_initial_states() -> Result<LArray<Obj>, lean_types::init::system::io_error::Error>

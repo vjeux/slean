@@ -100,7 +100,7 @@ pub fn entry_lam_5(
 /// splitNext <|> mbtc).loop maxIterations`, the closures built as Lean's compiled code builds
 /// them.
 pub fn mk_finish(max_iterations: Nat) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    let solvers = lean_calls::lean::meta::tactic::grind::intro::mk_action()?;
+    let solvers = solvers_mk_action()?;
     let split_or_mbtc = lam_0(mbtc().into_obj()).into_obj();
     let rest = lam_1(split_or_mbtc).into_obj();
     let step = lam_2(solvers, rest).into_obj();
@@ -144,4 +144,37 @@ pub fn entry_mk_finish(
     max_iterations: Nat,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     mk_finish(max_iterations)
+}
+
+lean_obj::import! {
+    pap fn mk_action_lam_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Solvers_mkAction___lam__0___boxed" / 13;
+    pap fn mk_action_lam_1(a: Obj, f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Solvers_mkAction___lam__1___boxed" / 15;
+}
+
+/// `Solvers.mkAction`'s `_lam_0`: `Action.assertAll`.
+pub fn entry_mk_action_lam_0(
+    m: &mut GrindM<'_>,
+    goal: Obj,
+    _kna: &Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    crate::action::assert_all(m, Goal::from_obj(goal), &kp)
+}
+
+/// `Solvers.mkAction`'s `_lam_1`: `a >> f`.
+pub fn entry_mk_action_lam_1(
+    m: &mut GrindM<'_>,
+    a: Obj,
+    f: Obj,
+    goal: Obj,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    entry_and_then(m, a, f, Goal::from_obj(goal), kna, kp)
+}
+
+/// `Solvers.mkAction` (`Intro.lean`): `(← Solvers.mkActionCore) >> Action.assertAll`.
+pub fn solvers_mk_action() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    let core = crate::types_solvers::mk_action_core()?;
+    Ok(mk_action_lam_1(core, mk_action_lam_0().into_obj()).into_obj())
 }

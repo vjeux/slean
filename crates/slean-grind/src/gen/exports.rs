@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6f48b0d4fa1b9e07
+//! ports.txt fingerprint: 415a4a6c82651374
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9460,6 +9460,22 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_intro_pending;
+    port "Lean.Meta.Grind.Solvers.mkAction" = crate::finish::solvers_mk_action {
+        fn l_Lean_Meta_Grind_Solvers_mkAction(x0: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Solvers_mkAction___boxed;
+    }
+    port "Lean.Meta.Grind.Solvers.mkAction._lam_0" = crate::finish::entry_mk_action_lam_0 {
+        fn l_Lean_Meta_Grind_Solvers_mkAction___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Solvers_mkAction___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.Solvers.mkAction._lam_1" = crate::finish::entry_mk_action_lam_1 {
+        fn l_Lean_Meta_Grind_Solvers_mkAction___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Solvers_mkAction___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_main_pending;
     port "Lean.Meta.Grind.main" = crate::main_run::main {
         fn l_Lean_Meta_Grind_main(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::grind::main::Params, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::grind::main::Result via lean_types::monad::MetaM<'_>;
@@ -9489,6 +9505,22 @@ lean_obj::export! {
     port "Lean.Meta.Grind.solve" = crate::finish::solve {
         fn l_Lean_Meta_Grind_solve(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::grind::types::Goal> via lean_types::monad::GrindM<'_>;
         boxed l_Lean_Meta_Grind_solve___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_types_pending;
+    port "Lean.Meta.Grind.Solvers.mkActionCore" = crate::types_solvers::mk_action_core {
+        fn l_Lean_Meta_Grind_Solvers_mkActionCore(x0: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Solvers_mkActionCore___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.Solvers.mkActionCore.go" = crate::types_solvers::entry_mk_action_core_go {
+        fn l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_Solvers_mkActionCore_go(x0: &lean_obj::LArray<lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_obj::Obj>>, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: lean_types::lean::meta::tactic::grind::types::Goal, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::lean::meta::tactic::grind::types::ActionResult via lean_types::monad::GrindM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_Solvers_mkActionCore_go___boxed;
+    }
+    port "Lean.Meta.Grind.Solvers.mkInitialStates" = crate::types_solvers::mk_initial_states {
+        fn l_Lean_Meta_Grind_Solvers_mkInitialStates(x0: void) -> eio lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Meta_Grind_Solvers_mkInitialStates___boxed;
     }
 }
 
