@@ -855,6 +855,108 @@ pub fn result_add_foralls(m: &mut MetaM<'_>, r: &SimpResult, xs: &[Expr]) -> R<S
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    // The module's sweep: helpers and accessors.
+
+    use lean_types::init::meta_types::{SimpConfig, SimpConfigApi as _};
+    use lean_types::lean::meta::tactic::simp::types::{Context, ContextApi as _};
+    use lean_types::lean::meta::transform::{
+        TransformStep, TransformStepApi as _, TransformStepView,
+    };
+
+    pub fn result_mk_eq_symm_e(m: &mut MetaM<'_>, e: Expr, r: SimpResult) -> Res {
+        super::result_mk_eq_symm(m, e, r)
+    }
+    pub fn transform_step_to_step_e(s: TransformStep) -> Step {
+        super::transform_step_to_step(&s)
+    }
+    pub fn result_mk_cast_e(m: &mut MetaM<'_>, r: SimpResult, e: Expr) -> R<Expr> {
+        super::result_mk_cast(m, &r, e)
+    }
+    pub fn result_mk_eq_mpr_e(m: &mut MetaM<'_>, r: SimpResult, e: Expr) -> R<Expr> {
+        super::result_mk_eq_mpr(m, &r, e)
+    }
+    pub fn result_mk_eq_mp_e(m: &mut MetaM<'_>, r: SimpResult, e: Expr) -> R<Expr> {
+        super::result_mk_eq_mp(m, &r, e)
+    }
+    pub fn is_dummy_eq_rec_e(e: &Expr) -> bool {
+        super::is_dummy_eq_rec(e)
+    }
+    pub fn elim_dummy_eq_rec_e(e: Expr) -> Expr {
+        super::elim_dummy_eq_rec(&e)
+    }
+    pub fn mk_congr_fun_prime_e(m: &mut MetaM<'_>, e: Expr, r: SimpResult, a: Expr) -> Res {
+        super::mk_congr_fun_prime(m, &e, &r, a)
+    }
+    pub fn mk_congr_prefix_e(m: &mut MetaM<'_>, decl_name: Name, e: Expr) -> R<Expr> {
+        super::mk_congr_prefix(m, &decl_name, &e)
+    }
+    pub fn mk_congr_arg_prime_e(m: &mut MetaM<'_>, e: Expr, f: Expr, r: SimpResult) -> Res {
+        super::mk_congr_arg_prime(m, &e, f, &r)
+    }
+    pub fn mk_congr_prime_e(m: &mut MetaM<'_>, e: Expr, r1: SimpResult, r2: SimpResult) -> Res {
+        super::mk_congr_prime(m, &e, &r1, &r2)
+    }
+    pub fn get_context(m: &mut SimpM<'_>) -> R<Context> {
+        Ok(m.simp_ctx().clone())
+    }
+    pub fn get_config(m: &mut SimpM<'_>) -> R<SimpConfig> {
+        Ok(m.simp_ctx().config().clone())
+    }
+    pub fn get_simp_theorems(
+        m: &mut SimpM<'_>,
+    ) -> R<LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>> {
+        Ok(m.simp_ctx().simp_theorems().clone())
+    }
+    pub fn get_simp_congr_theorems(
+        m: &mut SimpM<'_>,
+    ) -> R<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems> {
+        Ok(m.simp_ctx().congr_theorems().clone())
+    }
+    pub fn in_dsimp(m: &mut SimpM<'_>) -> R<bool> {
+        Ok(m.simp_ctx().in_d_simp())
+    }
+    pub fn context_set_simp_theorems(
+        c: Context,
+        simp_theorems: LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>,
+    ) -> Context {
+        c.with_simp_theorems(simp_theorems)
+    }
+    pub fn context_set_auto_unfold(c: Context) -> Context {
+        let cfg = c.config().clone().with_auto_unfold(true);
+        c.with_config(cfg)
+    }
+    pub fn context_set_fail_if_unchanged(c: Context, flag: bool) -> Context {
+        let cfg = c.config().clone().with_fail_if_unchanged(flag);
+        c.with_config(cfg)
+    }
+    pub fn context_set_memoize(c: Context, flag: bool) -> Context {
+        let cfg = c.config().clone().with_memoize(flag);
+        c.with_config(cfg)
+    }
+    /// `ctx.simpTheorems.isDeclToUnfold declName`: any of the sets.
+    pub fn context_is_decl_to_unfold(ctx: &Context, decl_name: &Name) -> bool {
+        ctx.simp_theorems()
+            .iter()
+            .any(|d| crate::simp_theorems::is_decl_to_unfold(d, decl_name))
+    }
+    /// `DStep.addExtraArgs s extraArgs`.
+    pub fn dstep_add_extra_args(s: TransformStep, extra_args: &LArray<Expr>) -> TransformStep {
+        let app = |e: &Expr| {
+            extra_args
+                .iter()
+                .fold(e.clone(), |f, a| Expr::app(f, a.clone()))
+        };
+        match s.view() {
+            TransformStepView::Visit { e } => TransformStep::visit(app(e)),
+            TransformStepView::Done { e } => TransformStep::done(app(e)),
+            TransformStepView::Continue { e_q } => match e_q.get() {
+                None => TransformStep::r#continue(lean_types::Option::from_option(None)),
+                Some(e) => TransformStep::r#continue(lean_types::Option::from_option(Some(app(e)))),
+            },
+            _ => unreachable!(),
+        }
+    }
     use super::*;
     type Res = R<SimpResult>;
 
