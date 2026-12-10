@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a02017c697f04ff8
+//! ports.txt fingerprint: 4406f61767e9710a
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5244,6 +5244,14 @@ lean_obj::export! {
     pending lean_parser_term_pending;
     port "Lean.Parser.Command.versoCommentBodyFn" = ::slean_parser::safe::term_comments::verso_comment_body_fn_entry {
         fn l_Lean_Parser_Command_versoCommentBodyFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_term_basic_pending;
+    port "Lean.Parser.Term.binderDefault.parenthesizer" = crate::pp_hand::binder_default_parenthesizer {
+        fn l_Lean_Parser_Term_binderDefault_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Term_binderDefault_parenthesizer___boxed;
     }
 }
 

@@ -113,3 +113,29 @@ pub fn sep_by_indent_formatter(
     }
     Ok(())
 }
+
+/// Whether `stx` is a node of kind `k` (dotted) with `n` arguments (a quotation pattern's check).
+fn is_node(stx: &lean_types::init::prelude::Syntax, k: &str, n: usize) -> bool {
+    let kind = k
+        .split('.')
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+    slean_parser::safe::basic::node_args(stx).len() == n
+        && slean_parser::safe::basic::is_of_kind(stx, &kind)
+}
+
+/// `Lean.Parser.Term.binderDefault.parenthesizer` (src/Lean/Parser/Term/Basic.lean): the default
+/// value parenthesized at `maxPrec` when it is a `by` block (`(binderDefaultM| := by $_)`), to tell
+/// it from `binderTactic`, else at 0.
+pub fn binder_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Obj, Exception> {
+    use slean_pp::parenthesizer as p;
+    let cur = p::get_cur(m);
+    let is_by = is_node(&cur, "Lean.Parser.Term.binderDefault", 2)
+        && slean_parser::safe::basic::node_args(&cur)
+            .get(1)
+            .is_some_and(|v| is_node(v, "Lean.Parser.Term.byTactic", 2));
+    let prec = lean_obj::Nat::small(if is_by { 1024 } else { 0 });
+    p::visit_args_with(m, |m| {
+        p::term_parenthesizer(m, &prec)?;
+        p::visit_token(m)
+    })
+}
