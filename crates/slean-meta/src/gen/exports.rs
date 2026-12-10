@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c55047662a2cdf6b
+//! ports.txt fingerprint: 93299dd846716bc9
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6035,6 +6035,19 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_recursorinfo_pending;
     global l_Lean_Meta_instToStringRecursorUnivLevelPos = crate::inst_globals::inst_to_string_recursor_univ_level_pos;
+}
+
+lean_obj::export! {
+    pending lean_meta_reduceeval_pending;
+    global l_Lean_Meta_instReduceEvalNat = crate::reduce_eval::inst_reduce_eval_nat;
+    global l_Lean_Meta_instReduceEvalString = crate::reduce_eval::inst_reduce_eval_string;
+    global l_Lean_Meta_instReduceEvalName = crate::reduce_eval::inst_reduce_eval_name;
+    global l_Lean_Meta_instReduceEvalBool = crate::reduce_eval::inst_reduce_eval_bool;
+    global l_Lean_Meta_instReduceEvalBinderInfo = crate::reduce_eval::inst_reduce_eval_binder_info;
+    global l_Lean_Meta_instReduceEvalLiteral = crate::reduce_eval::inst_reduce_eval_literal;
+    global l_Lean_Meta_instReduceEvalMVarId = crate::reduce_eval::inst_reduce_eval_mvar_id;
+    global l_Lean_Meta_instReduceEvalLevelMVarId = crate::reduce_eval::inst_reduce_eval_level_mvar_id;
+    global l_Lean_Meta_instReduceEvalFVarId = crate::reduce_eval::inst_reduce_eval_fvar_id;
 }
 
 lean_obj::export! {
