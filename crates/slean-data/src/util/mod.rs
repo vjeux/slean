@@ -15,6 +15,7 @@ pub mod heartbeats;
 pub mod importing_flag;
 pub mod lean_options;
 pub mod misc;
+pub mod monad_backtrack;
 pub mod num_objs;
 pub mod path;
 pub mod profiler;
