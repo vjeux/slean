@@ -693,3 +693,339 @@ pub fn get_syntax(v: TextCommentsView) -> Syntax {
         .collect();
     lean_calls::init::prelude::mk_null_node(LArray::from_vec(args))
 }
+
+// ## The views, monad-generic (PORTING.md: plain Rust over the caller's `Monad` and `MonadError`
+// dictionaries; `Elab.throwUnsupportedSyntax` through its `MonadExceptOf Exception`)
+
+use crate::data::html_elab::{arg, args, kind_is, num_args};
+use lean_types::lean::data::html::syntax as hs;
+
+/// The dictionaries a view runs over.
+struct ViewM {
+    d: std::rc::Rc<crate::monad::Dict>,
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+}
+
+impl ViewM {
+    fn new(
+        inst_monad: lean_types::init::prelude::Monad<Obj>,
+        inst_error: lean_types::lean::exception::MonadError<Obj>,
+    ) -> ViewM {
+        ViewM {
+            d: std::rc::Rc::new(crate::monad::Dict::new(&inst_monad)),
+            inst_monad,
+            inst_error,
+        }
+    }
+
+    fn pure(&self, v: impl Value) -> Obj {
+        self.d.pure(v.into_obj())
+    }
+
+    /// `Elab.throwUnsupportedSyntax`.
+    fn unsupported(&self) -> Obj {
+        use lean_types::lean::exception::MonadErrorApi as _;
+        lean_calls::lean::elab::exception::throw_unsupported_syntax(
+            self.inst_error.to_monad_except_of().clone(),
+        )
+    }
+}
+
+fn tsyntax(stx: Syntax) -> TSyntax {
+    TSyntax::from_obj(stx.into_obj())
+}
+
+fn interp_kind(is_many: bool) -> Name {
+    html_kind(if is_many { "interpMany" } else { "interp" })
+}
+
+/// `viewNodeAtom`: the single atom of a token node.
+fn view_node_atom(m: &ViewM, stx: &Syntax) -> Obj {
+    use lean_types::init::prelude::SyntaxView;
+    if let SyntaxView::Node { args, .. } = stx.view()
+        && args.len() == 1
+        && let SyntaxView::Atom { val, .. } = args.get(0).unwrap().view()
+    {
+        return m.pure(val.clone());
+    }
+    m.unsupported()
+}
+
+/// `Lean.Html.Syntax.Interp.view` (and its alias `InterpView.of`).
+pub fn interp_view(
+    is_many: bool,
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: Obj,
+) -> Obj {
+    use lean_types::lean::data::html::syntax::InterpViewApi as _;
+    let m = ViewM::new(inst_monad, inst_error);
+    let stx = Syntax::from_obj(stx);
+    if kind_is(&stx, &interp_kind(is_many)) {
+        m.pure(hs::InterpView::mk(
+            arg(&stx, 0),
+            tsyntax(arg(&stx, 1)),
+            arg(&stx, 2),
+        ))
+    } else {
+        m.unsupported()
+    }
+}
+
+/// `Lean.Html.Syntax.Comment.view`: the comment's text without `<!--` and `-->`.
+pub fn comment_view(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: TSyntax,
+) -> Obj {
+    use lean_types::init::prelude::SyntaxView;
+    let m = ViewM::new(inst_monad, inst_error);
+    let stx = Syntax::from_obj(stx.into_obj());
+    if let SyntaxView::Node { args, .. } = stx.view()
+        && args.len() == 1
+        && let SyntaxView::Atom { val, .. } = args.get(0).unwrap().view()
+    {
+        // `s.drop 4 |>.dropEnd 3 |>.toString` (code points).
+        let chars: Vec<char> = val.as_str().chars().skip(4).collect();
+        let keep = chars.len().saturating_sub(3);
+        return m.pure(LString::new(&chars[..keep].iter().collect::<String>()));
+    }
+    m.unsupported()
+}
+
+/// `Lean.Html.Syntax.TagName.view`.
+pub fn tag_name_view(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: &TSyntax,
+) -> Obj {
+    view_node_atom(
+        &ViewM::new(inst_monad, inst_error),
+        Syntax::cast_ref(stx.as_obj()),
+    )
+}
+
+/// `Lean.Html.Syntax.AttrName.view`.
+pub fn attr_name_view(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: &TSyntax,
+) -> Obj {
+    view_node_atom(
+        &ViewM::new(inst_monad, inst_error),
+        Syntax::cast_ref(stx.as_obj()),
+    )
+}
+
+/// `Lean.Html.Syntax.AttrVal.view` (and its alias `AttrValView.of`).
+pub fn attr_val_view(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: &TSyntax,
+) -> Obj {
+    use lean_types::lean::data::html::syntax::AttrValViewApi as _;
+    let m = ViewM::new(inst_monad, inst_error);
+    let c = arg(Syntax::cast_ref(stx.as_obj()), 0);
+    if kind_is(&c, &name(&["str"])) {
+        m.pure(hs::AttrValView::str(tsyntax(c)))
+    } else if kind_is(&c, &interp_kind(false)) {
+        m.pure(hs::AttrValView::interp(c.into_obj()))
+    } else {
+        m.unsupported()
+    }
+}
+
+/// `Lean.Html.Syntax.Attr.view` (and its alias `AttrView.of`).
+pub fn attr_view(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: &TSyntax,
+) -> Obj {
+    use lean_types::lean::data::html::syntax::{AttrViewApi as _, ValAttrViewApi as _};
+    let m = ViewM::new(inst_monad, inst_error);
+    let stx = Syntax::cast_ref(stx.as_obj());
+    let c = arg(stx, 0);
+    if kind_is(&c, &html_kind("attrName")) {
+        let val_q = arg(stx, 1);
+        if num_args(&val_q) == 0 {
+            m.pure(hs::AttrView::bool(tsyntax(c)))
+        } else {
+            m.pure(hs::AttrView::val(hs::ValAttrView::mk(
+                tsyntax(c),
+                arg(&val_q, 0),
+                tsyntax(arg(&val_q, 1)),
+            )))
+        }
+    } else if kind_is(&c, &interp_kind(true)) {
+        m.pure(hs::AttrView::interp(true, c.into_obj()))
+    } else if kind_is(&c, &interp_kind(false)) {
+        m.pure(hs::AttrView::interp(false, c.into_obj()))
+    } else {
+        m.unsupported()
+    }
+}
+
+/// `Lean.Html.Syntax.Element.view` (and its alias `ElementView.of`): the start tag, and the
+/// children and end tag of a non-self-closing element.
+pub fn element_view(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: TSyntax,
+) -> Obj {
+    use lean_types::lean::data::html::syntax::{ElementViewApi as _, TagViewApi as _};
+    let m = ViewM::new(inst_monad, inst_error);
+    let stx = Syntax::from_obj(stx.into_obj());
+    if !kind_is(&stx, &html_kind("element")) {
+        return m.unsupported();
+    }
+    let attrs = LArray::from_vec(args(&arg(&stx, 2)).into_iter().map(tsyntax).collect());
+    let start_tag = hs::TagView::mk(arg(&stx, 0), tsyntax(arg(&stx, 1)), attrs, arg(&stx, 3));
+    if num_args(&stx) == 4 {
+        return m.pure(hs::ElementView::mk(
+            start_tag,
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+        ));
+    }
+    let end_tag = hs::TagView::mk(
+        arg(&stx, 5),
+        tsyntax(arg(&stx, 6)),
+        LArray::new(),
+        arg(&stx, 7),
+    );
+    m.pure(hs::ElementView::mk(
+        start_tag,
+        lean_types::Option::some(tsyntax(arg(&stx, 4))),
+        lean_types::Option::some(end_tag),
+    ))
+}
+
+/// `Lean.Html.Syntax.Content.view`: the content's items, runs of text and comments merged into
+/// one item (pushed, possibly empty, before each element or interpolation).
+pub fn content_view(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    c: &TSyntax,
+) -> Obj {
+    use lean_types::init::core::{Sum, SumApi as _};
+    use lean_types::lean::data::html::syntax::{ContentItemViewApi as _, TextCommentsViewApi as _};
+    let m = std::rc::Rc::new(ViewM::new(inst_monad, inst_error));
+    let items_stx: Vec<Syntax> = args(Syntax::cast_ref(c.as_obj()));
+    type Tcs = Vec<Sum<TSyntax, TSyntax>>;
+    // The loop, threading `items` and `tcs` through the monad at each `viewItem`.
+    fn go(
+        m: std::rc::Rc<ViewM>,
+        stxs: std::rc::Rc<Vec<Syntax>>,
+        i: usize,
+        mut items: Vec<hs::ContentItemView>,
+        mut tcs: Tcs,
+    ) -> Obj {
+        let tc = |tcs: &Tcs| {
+            hs::ContentItemView::text_comments(hs::TextCommentsView::mk(LArray::from_vec(
+                tcs.clone(),
+            )))
+        };
+        while i < stxs.len() {
+            let stx = &stxs[i];
+            if kind_is(stx, &html_kind("text")) {
+                tcs.push(Sum::inl(tsyntax(stx.clone())));
+            } else if kind_is(stx, &html_kind("comment")) {
+                tcs.push(Sum::inr(tsyntax(stx.clone())));
+            } else {
+                items.push(tc(&tcs));
+                let item = view_item(&m, stx.clone());
+                let (m2, stxs2) = (m.clone(), stxs.clone());
+                return m.d.bind(item, move |item| {
+                    let mut items = items.clone();
+                    items.push(hs::ContentItemView::from_obj(item));
+                    go(m2.clone(), stxs2.clone(), i + 1, items, Vec::new())
+                });
+            }
+            return go(m, stxs, i + 1, items, tcs);
+        }
+        if !tcs.is_empty() {
+            items.push(tc(&tcs));
+        }
+        m.pure(LArray::from_vec(items))
+    }
+    go(m, std::rc::Rc::new(items_stx), 0, Vec::new(), Vec::new())
+}
+
+/// `Content.view.viewItem stx`: an interpolation or an element, under `withRef stx`.
+fn view_item(m: &ViewM, stx: Syntax) -> Obj {
+    use lean_types::lean::data::html::syntax::ContentItemViewApi as _;
+    use lean_types::lean::exception::MonadErrorApi as _;
+    let x = if kind_is(&stx, &interp_kind(false)) {
+        m.pure(hs::ContentItemView::interp(false, stx.clone().into_obj()))
+    } else if kind_is(&stx, &interp_kind(true)) {
+        m.pure(hs::ContentItemView::interp(true, stx.clone().into_obj()))
+    } else if kind_is(&stx, &html_kind("element")) {
+        m.pure(hs::ContentItemView::element(tsyntax(stx.clone())))
+    } else {
+        m.unsupported()
+    };
+    lean_calls::init::prelude::with_ref(
+        m.inst_monad.clone(),
+        m.inst_error.to_monad_ref().clone(),
+        stx,
+        x,
+    )
+}
+
+// The compiler's `_redArg` forms of the views without an automatic `red_arg` entry (raw objects).
+
+/// `Lean.Html.Syntax.TagName.view._redArg`.
+pub fn tag_name_view_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj {
+    tag_name_view(
+        Value::from_obj(inst_monad),
+        Value::from_obj(inst_error),
+        TSyntax::cast_ref(stx),
+    )
+}
+
+/// `Lean.Html.Syntax.AttrName.view._redArg`.
+pub fn attr_name_view_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj {
+    attr_name_view(
+        Value::from_obj(inst_monad),
+        Value::from_obj(inst_error),
+        TSyntax::cast_ref(stx),
+    )
+}
+
+/// `Lean.Html.Syntax.InterpView.of._redArg`.
+pub fn interp_view_of_red_arg(is_many: u8, inst_monad: Obj, inst_error: Obj, stx: Obj) -> Obj {
+    interp_view(
+        is_many != 0,
+        Value::from_obj(inst_monad),
+        Value::from_obj(inst_error),
+        stx,
+    )
+}
+
+/// `Lean.Html.Syntax.AttrValView.of._redArg`.
+pub fn attr_val_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj {
+    attr_val_view(
+        Value::from_obj(inst_monad),
+        Value::from_obj(inst_error),
+        TSyntax::cast_ref(stx),
+    )
+}
+
+/// `Lean.Html.Syntax.AttrView.of._redArg`.
+pub fn attr_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj {
+    attr_view(
+        Value::from_obj(inst_monad),
+        Value::from_obj(inst_error),
+        TSyntax::cast_ref(stx),
+    )
+}
+
+/// `Lean.Html.Syntax.ElementView.of._redArg`.
+pub fn element_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: Obj) -> Obj {
+    element_view(
+        Value::from_obj(inst_monad),
+        Value::from_obj(inst_error),
+        TSyntax::from_obj(stx),
+    )
+}
