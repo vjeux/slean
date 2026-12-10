@@ -63,6 +63,8 @@ pub mod level_params;
 pub mod lit_values;
 pub mod match_util;
 pub mod meta_basic;
+pub mod method_specs;
+pub mod mk_iff;
 pub mod native;
 pub mod offset;
 pub mod order;
