@@ -26,6 +26,7 @@ pub mod ctor_idx;
 pub mod diseq;
 pub mod e_match;
 pub mod e_match_add;
+pub mod e_match_diagnostics;
 pub mod e_match_inst;
 pub mod e_match_theorem;
 pub mod ematch_round;

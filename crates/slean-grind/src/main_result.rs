@@ -29,7 +29,7 @@ name! {
     CLS_GRIND = "grind",
 }
 
-fn trace_node(cls: &Name, msg: MessageData, children: Vec<MessageData>) -> MessageData {
+pub(crate) fn trace_node(cls: &Name, msg: MessageData, children: Vec<MessageData>) -> MessageData {
     let data = TraceData::mk(
         cls.clone(),
         LOption::none(),
@@ -42,7 +42,7 @@ fn trace_node(cls: &Name, msg: MessageData, children: Vec<MessageData>) -> Messa
 }
 
 /// `Array.qsort` (`Init/Data/Array/QSort/Basic.lean`): the same comparisons and swaps.
-fn lean_qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
+pub(crate) fn lean_qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
     fn sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
         if lo < hi {
             let mid = (lo + hi) / 2;

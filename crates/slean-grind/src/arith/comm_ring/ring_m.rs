@@ -224,7 +224,10 @@ pub fn get_next_q(
     };
     let c2 = c.clone();
     crate::arith::comm_ring::types::modify_comm_ring_state(m, move |s| {
-        let q = s.queue().clone().erase(crate::arith::comm_ring::types::eq_cnstr_compare, &c2);
+        let q = s
+            .queue()
+            .clone()
+            .erase(crate::arith::comm_ring::types::eq_cnstr_compare, &c2);
         s.with_queue(q)
     });
     inc_steps(m.inner_mut(), Nat::small(1))?;
