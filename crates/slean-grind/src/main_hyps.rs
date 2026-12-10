@@ -99,3 +99,43 @@ pub fn process_hypotheses(m: &mut GrindM<'_>, goal: Goal, num: Option<Nat>) -> R
 pub fn entry_process_hypotheses(m: &mut GrindM<'_>, goal: Goal, num: LOption<Nat>) -> Res<Goal> {
     process_hypotheses(m, goal, num.get().cloned())
 }
+
+/// `assertExtra params`: the parameters' extra facts asserted, and their extra E-matching and
+/// injectivity theorems activated (generation 0).
+pub fn assert_extra(
+    g: &mut GoalM<'_>,
+    params: &lean_types::lean::meta::tactic::grind::main::Params,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, InjectiveTheorem};
+    use lean_types::lean::meta::tactic::grind::main::ParamsApi;
+    use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, SplitSource};
+    fn items<T: Clone>(o: &lean_obj::Obj) -> Vec<T>
+    where
+        T: lean_obj::Value,
+    {
+        use lean_obj::Value;
+        let a = PersistentArray::<T>::cast_ref(o);
+        (0..PersistentArrayExt::size(a))
+            .filter_map(|i| a.get(i).cloned())
+            .collect()
+    }
+    for proof in items::<Expr>(params.extra_facts()) {
+        let prop =
+            lean_calls::lean::meta::basic::infer_type(crate::handles::meta(g), proof.clone())?;
+        crate::goal_limits::add_new_raw_fact(
+            g,
+            proof,
+            prop,
+            Nat::small(0),
+            SplitSource::input(),
+            EMatchDiagSource::other(),
+        )?;
+    }
+    for thm in items::<EMatchTheorem>(params.extra()) {
+        crate::internalize_thms::activate_theorem(g, thm, Nat::small(0))?;
+    }
+    for thm in items::<InjectiveTheorem>(params.extra_inj()) {
+        crate::internalize_thms::activate_injective_theorem(g, thm, Nat::small(0))?;
+    }
+    Ok(())
+}
