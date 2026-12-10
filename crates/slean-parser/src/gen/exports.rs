@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9bceae44ca27c339
+//! ports.txt fingerprint: 4a36a1862cc25ca6
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3153,6 +3153,10 @@ lean_obj::export! {
     port "Lean.Parser.registerBuiltinDynamicParserAttribute" = crate::safe::extension::register_builtin_dynamic_parser_attribute {
         fn l_Lean_Parser_registerBuiltinDynamicParserAttribute(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: void) -> eio ();
         boxed l_Lean_Parser_registerBuiltinDynamicParserAttribute___boxed;
+    }
+    port "Lean.Parser.registerBuiltinParserAttribute" = crate::safe::extension::register_builtin_parser_attribute {
+        fn l_Lean_Parser_registerBuiltinParserAttribute(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x3: lean_types::init::prelude::Name, x4: void) -> eio ();
+        boxed l_Lean_Parser_registerBuiltinParserAttribute___boxed;
     }
 }
 

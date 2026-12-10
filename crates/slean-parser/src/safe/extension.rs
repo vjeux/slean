@@ -2415,3 +2415,58 @@ static TOP_LEVEL_COMMAND_PARSER: lean_obj::LeanLazy<Parser> =
 pub fn top_level_command_parser_fn(c: ParserContext, s: ParserState) -> ParserState {
     super::types::run(&b::pfn(TOP_LEVEL_COMMAND_PARSER.get()), &c, s)
 }
+
+lean_obj::import! {
+    pap fn builtin_parser_attr_add(attr_name: Name, cat_name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_registerBuiltinParserAttribute___lam__1___boxed" / 8;
+}
+
+/// `s` when `n` is `Lean.Parser.Category.s`.
+fn category_suffix(n: &Name) -> Option<LString> {
+    use lean_types::init::prelude::NameView;
+    let str_of = |n: &Name| match n.view() {
+        NameView::Str { pre, str } => Some((pre.clone(), str.clone())),
+        _ => None,
+    };
+    let (p3, s) = str_of(n)?;
+    let (p2, c) = str_of(&p3)?;
+    let (p1, pa) = str_of(&p2)?;
+    let (p0, l) = str_of(&p1)?;
+    let anonymous = matches!(p0.view(), NameView::Anonymous);
+    (anonymous && l.as_str() == "Lean" && pa.as_str() == "Parser" && c.as_str() == "Category")
+        .then_some(s)
+}
+
+/// `registerBuiltinParserAttribute attrName declName behavior ref`
+/// (src/Lean/Parser/Extension.lean): the builtin parser category named by
+/// `declName = Lean.Parser.Category.c` and its builtin attribute `attrName`.
+pub fn register_builtin_parser_attribute(
+    attr_name: Name,
+    decl_name: Name,
+    behavior: lean_types::lean::parser::basic::LeadingIdentBehavior,
+    r#ref: Name,
+) -> IoResult<()> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let Some(s) = category_suffix(&decl_name) else {
+        return Err(user_error(
+            "`declName` should be in Lean.Parser.Category".into(),
+        ));
+    };
+    let cat_name = Name::str(Name::anonymous(), s);
+    add_builtin_parser_category(cat_name.clone(), decl_name, behavior)?;
+    let core = AttributeImplCore::mk(
+        r#ref,
+        attr_name.clone(),
+        LString::new("Builtin parser"),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    let attr = AttributeImpl::mk(
+        core,
+        builtin_parser_attr_add(attr_name.clone(), cat_name).into_obj(),
+        parser_attr_erase(attr_name).into_obj(),
+    );
+    lean_calls::lean::attributes::register_builtin_attribute(attr).map(|_| ())
+}
