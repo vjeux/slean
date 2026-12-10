@@ -3721,12 +3721,7 @@ pub fn reference_data_modify_references_m(
 
 /// The `forIn` of `RequestQueueMap.instForIn…`: `map.queue.forIn (fun _ a b => f a b) init`, the
 /// queue's entries in key order until `f` answers `.done`.
-fn request_queue_map_for_in(
-    d: std::rc::Rc<slean_data::monad::Dict>,
-    map: Obj,
-    init: Obj,
-    f: Obj,
-) -> Obj {
+fn request_queue_map_for_in(d: &slean_data::monad::Dict, map: Obj, init: Obj, f: Obj) -> Obj {
     use lean_types::lean::server::watchdog::{RequestQueueMap, RequestQueueMapApi as _};
     let entries: Vec<Obj> =
         RequestQueueMap::from_obj(map)
@@ -3735,30 +3730,35 @@ fn request_queue_map_for_in(
                 acc.push(a.clone().into_obj());
                 acc
             });
+    // The continuation's Lean values (the instance, the entries, `f`) are its captures.
     fn go(
-        d: std::rc::Rc<slean_data::monad::Dict>,
-        entries: std::rc::Rc<Vec<Obj>>,
+        d: &slean_data::monad::Dict,
+        entries: &lean_obj::LArray<Obj>,
         i: usize,
         b: Obj,
-        f: Obj,
+        f: &Obj,
     ) -> Obj {
-        if i >= entries.len() {
+        let Some(e) = entries.get(i) else {
             return d.pure(b);
-        }
-        let step = lean_obj::closure::Closure::cast_ref(&f).apply2(entries[i].clone(), b);
-        let d2 = d.clone();
-        d.bind(
-            step,
-            move |step| match lean_types::init::core::ForInStep::<Obj>::cast_ref(&step).view() {
-                lean_types::init::core::ForInStepView::Done { a0 } => d2.pure(a0.clone()),
-                lean_types::init::core::ForInStepView::Yield { a0 } => {
-                    go(d2.clone(), entries.clone(), i + 1, a0.clone(), f.clone())
-                }
+        };
+        let step = lean_obj::closure::Closure::cast_ref(f).apply2(e.clone(), b);
+        let caps = vec![d.inst(), entries.clone().into_obj(), f.clone()];
+        d.bind_with(step, caps, move |c, step| {
+            let d = slean_data::monad::Dict::of(&c[0]);
+            match lean_types::init::core::ForInStep::<Obj>::cast_ref(&step).view() {
+                lean_types::init::core::ForInStepView::Done { a0 } => d.pure(a0.clone()),
+                lean_types::init::core::ForInStepView::Yield { a0 } => go(
+                    &d,
+                    lean_obj::LArray::<Obj>::cast_ref(&c[1]),
+                    i + 1,
+                    a0.clone(),
+                    &c[2],
+                ),
                 _ => unreachable!(),
-            },
-        )
+            }
+        })
     }
-    go(d, std::rc::Rc::new(entries), 0, init, f)
+    go(d, &lean_obj::LArray::from_vec(entries), 0, init, &f)
 }
 
 /// `Lean.Server.Watchdog.RequestQueueMap.instForInProdRequestIDRequestJsonOfMonad`: `forIn` over
@@ -3771,8 +3771,8 @@ pub fn request_queue_map_inst_for_in(
     let f = crate::support::closure_fn(4, move |args| {
         let mut a = args.into_iter().skip(1);
         let (map, init, f) = (a.next().unwrap(), a.next().unwrap(), a.next().unwrap());
-        let d = std::rc::Rc::new(slean_data::monad::Dict::new(inst.get()));
-        request_queue_map_for_in(d, map, init, f)
+        let d = slean_data::monad::Dict::new(inst.get());
+        request_queue_map_for_in(&d, map, init, f)
     });
     Value::from_obj(f.into_obj())
 }

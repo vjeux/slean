@@ -1754,12 +1754,12 @@ pub fn inst_from_json_text_document_content_change_event() -> lean_obj::Obj {
 pub fn inst_for_in_module_refs(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
 ) -> lean_obj::Obj {
-    use lean_obj::Obj;
-    use std::rc::Rc;
+    use crate::monad::Dict;
+    use lean_obj::{LArray, Obj};
     let inst = lean_obj::Shared::new(inst);
     crate::data::lsp::closure_fn(4, move |a| {
-        let d = Rc::new(crate::monad::Dict::new(inst.get()));
-        let entries: Rc<Vec<Obj>> = Rc::new(lean_containers::tree_map::raw::foldl(
+        let d = Dict::new(inst.get());
+        let entries: LArray<Obj> = LArray::from_vec(lean_containers::tree_map::raw::foldl(
             &a[1],
             Vec::new(),
             |mut v, k, x| {
@@ -1767,34 +1767,28 @@ pub fn inst_for_in_module_refs(
                 v
             },
         ));
-        let f = lean_obj::closure::Closure::from_obj(a[3].clone());
-        // `ForInStep.done b` is constructor 0, `.yield b` constructor 1.
-        fn step(
-            d: Rc<crate::monad::Dict>,
-            f: lean_obj::closure::Closure,
-            es: Rc<Vec<Obj>>,
-            i: usize,
-            acc: Obj,
-        ) -> Obj {
-            if i == es.len() {
+        // `ForInStep.done b` is constructor 0, `.yield b` constructor 1. A continuation's Lean
+        // values (the instance, `f`, the entries) are its captures.
+        fn step(d: &Dict, f: &Obj, es: &LArray<Obj>, i: usize, acc: Obj) -> Obj {
+            let Some(e) = es.get(i) else {
                 return d.pure(Obj::new_ctor(1, [acc], 0).finish());
-            }
-            let r = f.apply2(es[i].clone(), acc);
-            let d2 = d.clone();
-            d.bind(r, move |s| {
-                let c = s.ctor().expect("ForInStep");
-                let (tag, field) = (c.tag(), c.field(0).clone());
+            };
+            let r = lean_obj::closure::Closure::cast_ref(f).apply2(e.clone(), acc);
+            let caps = vec![d.inst(), f.clone(), es.clone().into_obj()];
+            d.bind_with(r, caps, move |c, s| {
+                let d = Dict::of(&c[0]);
+                let ctor = s.ctor().expect("ForInStep");
+                let (tag, field) = (ctor.tag(), ctor.field(0).clone());
                 if tag == 0 {
-                    d2.pure(Obj::new_ctor(0, [field], 0).finish())
+                    d.pure(Obj::new_ctor(0, [field], 0).finish())
                 } else {
-                    step(d2.clone(), f.clone(), es.clone(), i + 1, field)
+                    step(&d, &c[1], LArray::<Obj>::cast_ref(&c[2]), i + 1, field)
                 }
             })
         }
-        let r = step(d.clone(), f, entries, 0, a[2].clone());
-        let d2 = d.clone();
-        d.bind(r, move |s| {
-            d2.pure(s.ctor().expect("ForInStep").field(0).clone())
+        let r = step(&d, &a[3], &entries, 0, a[2].clone());
+        d.bind_with(r, vec![d.inst()], |c, s| {
+            Dict::of(&c[0]).pure(s.ctor().expect("ForInStep").field(0).clone())
         })
     })
     .into_obj()
