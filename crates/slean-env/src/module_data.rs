@@ -1040,3 +1040,96 @@ pub fn finalize_import(
     );
     Ok(env.with_import_realization_ctx_q(LOption::some(ctx)))
 }
+
+// ----- `importModules` (Lean source: src/Lean/Environment.lean) -----
+
+/// `importModules imports opts trustLevel plugins leakEnv loadExts level arts`: the import closure
+/// (`importModulesCore`) under `withImporting`, then `finalizeImport`. With plugins to load or the
+/// profiler on (`profileitIO "import"`), the original.
+#[allow(clippy::too_many_arguments)]
+pub fn import_modules(
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    plugins: LArray<lean_types::lean::setup::Plugin>,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    arts: Obj,
+) -> Result<LeanEnvironment, IoError> {
+    let profiler = {
+        use lean_types::init::prelude::NameApi;
+        let n = Name::str(Name::anonymous(), lean_obj::LString::new("profiler"));
+        slean_data::data::options::get_bool(&opts, &n, false)
+    };
+    if profiler || !plugins.is_empty() {
+        return orig::import_modules(
+            imports,
+            opts,
+            trust_level,
+            plugins,
+            leak_env,
+            load_exts,
+            level as u8,
+            arts,
+        );
+    }
+    for imp in imports.iter() {
+        if matches!(
+            imp.module().view(),
+            lean_types::init::prelude::NameView::Anonymous
+        ) {
+            return Err(user_error(
+                "import failed, trying to import module with anonymous name",
+            ));
+        }
+    }
+    // `withImporting x`: `try importingRef.set true; x finally importingRef.set false;
+    // runInitializersRef.set false`
+    let importing = LeanRef::<Obj>::new(
+        lean_calls::lean::importing_flag::IMPORTING_REF
+            .get()
+            .clone(),
+    )
+    .expect("importingRef: an IO.Ref");
+    let run_init = LeanRef::<Obj>::new(
+        lean_calls::lean::importing_flag::RUN_INITIALIZERS_REF
+            .get()
+            .clone(),
+    )
+    .expect("runInitializersRef: an IO.Ref");
+    importing.set(Obj::boxed(1));
+    let r = (|| {
+        let st = fi_mk_ref(
+            lean_types::lean::environment::ImportState::mk(
+                lean_containers::HashMapExt::empty(),
+                LArray::new(),
+            )
+            .into_obj(),
+        );
+        let st_ref = Ref::<Obj, ImportState>::from_obj(st);
+        import_modules_core(
+            &imports,
+            level,
+            arts,
+            (level as u8) < (OLeanLevel::Private as u8),
+            false,
+            &st_ref,
+        )?;
+        let s = ImportState::from_obj(lean_calls::init::system::st::r_ref_get_(&st_ref).into_obj());
+        finalize_import(
+            &s,
+            imports.clone(),
+            opts,
+            trust_level,
+            leak_env,
+            load_exts,
+            level,
+            level != OLeanLevel::Private,
+            false,
+        )
+    })();
+    importing.set(Obj::boxed(0));
+    run_init.set(Obj::boxed(0));
+    r
+}
