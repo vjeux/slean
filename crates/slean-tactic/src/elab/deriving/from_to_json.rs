@@ -992,7 +992,8 @@ fn aux_def(
 fn with_elab_target<R: Value>(
     t: &mut TermM<'_>,
     header: &Header,
-    k: impl Fn(&mut TermM<'_>, Expr) -> MetaResult<R> + 'static,
+    caps: Vec<lean_obj::Obj>,
+    k: impl Fn(&mut TermM<'_>, &[lean_obj::Obj], Expr) -> MetaResult<R> + Send + Sync + 'static,
 ) -> MetaResult<R> {
     let binders: LArray<Syntax> = LArray::from_vec(
         header
@@ -1001,17 +1002,18 @@ fn with_elab_target<R: Value>(
             .map(|b| Syntax::from_obj(b.clone().into_obj()))
             .collect(),
     );
-    let target_type = Syntax::from_obj(header.target_type().clone().into_obj());
-    let cont = Closure::from_monadic_fn::<TermFamily>(1, move |t, _| {
+    let mut all = vec![header.target_type().clone().into_obj()];
+    all.extend(caps);
+    let cont = Closure::from_monadic_fn_with::<TermFamily>(all, 1, move |t, c, _| {
         let r = (|| -> MetaResult<R> {
             let ty = lean_calls::lean::elab::term::term_elab_m::elab_term(
                 t,
-                target_type.clone(),
+                Syntax::from_obj(c[0].clone()),
                 lean_types::Option::none(),
                 true,
                 true,
             )?;
-            k(t, ty)
+            k(t, &c[1..], ty)
         })();
         r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
     });
@@ -1038,8 +1040,14 @@ pub fn mk_to_json_aux_function(t: &mut TermM<'_>, ctx: &Context, i: usize) -> Me
         .cloned()
         .expect("a mutual type of the context");
     let header = mk_to_json_header(t.inner_mut(), &ind_val)?;
-    let (ctx2, header2) = (ctx.clone(), header.clone());
-    with_elab_target(t, &header, move |t, ty| {
+    let caps = vec![
+        ctx.clone().into_obj(),
+        header.clone().into_obj(),
+        aux_fun_name.into_obj(),
+    ];
+    with_elab_target(t, &header, caps, |t, c, ty| {
+        let (ctx2, header2) = (Context::cast_ref(&c[0]), Header::cast_ref(&c[1]));
+        let aux_fun_name = Name::cast_ref(&c[2]);
         let m: &mut MetaM<'_> = t.inner_mut();
         let mut body = mk_to_json_body(m, &ctx2, &header2, &ty)?;
         let binders = header_binders(&header2);
@@ -1070,8 +1078,16 @@ pub fn mk_from_json_aux_function(t: &mut TermM<'_>, ctx: &Context, i: usize) -> 
         .cloned()
         .expect("a mutual type of the context");
     let header = mk_from_json_header(t.inner_mut(), &ind_val)?;
-    let (ctx2, header2, ind_val2) = (ctx.clone(), header.clone(), ind_val.clone());
-    with_elab_target(t, &header, move |t, ty| {
+    let caps = vec![
+        ctx.clone().into_obj(),
+        header.clone().into_obj(),
+        ind_val.clone().into_obj(),
+        aux_fun_name.into_obj(),
+    ];
+    with_elab_target(t, &header, caps, |t, c, ty| {
+        let (ctx2, header2) = (Context::cast_ref(&c[0]), Header::cast_ref(&c[1]));
+        let ind_val2 = lean_types::lean::declaration::InductiveVal::cast_ref(&c[2]);
+        let aux_fun_name = Name::cast_ref(&c[3]);
         let m: &mut MetaM<'_> = t.inner_mut();
         let mut body = mk_from_json_body(m, &ctx2, &ty)?;
         let binders = header_binders(&header2);
@@ -1180,8 +1196,9 @@ fn json_handler(
         return Ok(false);
     }
     for n in decl_names {
-        let n2 = n.clone();
-        let cmds = super::util::cmd::lift_term(c, move |t| Ok(LArray::from_vec(mk(t, &n2)?)))?;
+        let cmds = super::util::cmd::lift_term(c, vec![n.clone().into_obj()], move |t, caps| {
+            Ok(LArray::from_vec(mk(t, Name::cast_ref(&caps[0]))?))
+        })?;
         super::util::cmd::elab_commands(c, &cmds)?;
     }
     Ok(true)

@@ -104,6 +104,9 @@ pub fn init_ports() {
         elab::deriving::to_expr::init();
         elab::deriving::inhabited::init();
         elab::tactic::discr_tree_key::init();
+        elab::tactic::doc::init();
+        elab::tactic::r#match::init();
+        elab::tactic::cbv::init();
         elab::deriving::ord::init();
         elab::deriving::repr::init();
         elab::deriving::beq::init();

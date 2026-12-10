@@ -49,6 +49,27 @@ pub struct Dicts {
     pub mctx: MonadMCtx<Obj>,
 }
 
+impl Dicts {
+    /// The dictionaries as a continuation's first four captures, and back.
+    fn caps(&self) -> Vec<Obj> {
+        vec![
+            self.monad.0.clone().into_obj(),
+            self.except.clone().into_obj(),
+            self.backtrack.clone().into_obj(),
+            self.mctx.clone().into_obj(),
+        ]
+    }
+
+    fn of_caps(c: &[Obj]) -> Dicts {
+        Dicts {
+            monad: Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone())),
+            except: MonadExcept::from_obj(c[1].clone()),
+            backtrack: MonadBacktrack::from_obj(c[2].clone()),
+            mctx: MonadMCtx::from_obj(c[3].clone()),
+        }
+    }
+}
+
 /// `g.isAssigned : m Bool`.
 fn is_assigned(d: &Dicts, g: &MVarId) -> Obj {
     mvar_is_assigned::<Obj>(d.monad.0.clone(), d.mctx.clone(), g.clone())
@@ -101,17 +122,25 @@ fn go(
         }
     };
     let assigned = is_assigned(&d, &g);
-    let d2 = d.clone();
-    d.monad.bind(assigned, move |assigned| {
-        let (d, f, n, goals, stk, acc, g) = (
-            d2.clone(),
-            f.clone(),
-            n.clone(),
-            goals.clone(),
-            stk.clone(),
-            acc.clone(),
-            g.clone(),
-        );
+    let st = GoState {
+        d: d.clone(),
+        f,
+        n,
+        goals,
+        stk,
+        acc,
+        g,
+    };
+    d.monad.bind_with(assigned, st.caps(), move |c, assigned| {
+        let GoState {
+            d,
+            f,
+            n,
+            goals,
+            stk,
+            acc,
+            g,
+        } = GoState::of_caps(c);
         if is_true(&assigned) {
             return go(d, f, n, p, goals, stk, acc);
         }
@@ -125,23 +154,69 @@ fn go(
             &d,
             Closure::from_obj(f.clone()).apply(vec![g.clone().into_obj()]),
         );
-        let d2 = d.clone();
-        d.monad.bind(attempt, move |r| {
-            let (d, f, n, goals, stk, acc, g) = (
-                d2.clone(),
-                f.clone(),
-                n.clone(),
-                goals.clone(),
-                stk.clone(),
-                acc.clone(),
-                g.clone(),
-            );
+        let st = GoState {
+            d: d.clone(),
+            f,
+            n,
+            goals,
+            stk,
+            acc,
+            g,
+        };
+        d.monad.bind_with(attempt, st.caps(), move |c, r| {
+            let GoState {
+                d,
+                f,
+                n,
+                goals,
+                stk,
+                acc,
+                g,
+            } = GoState::of_caps(c);
             match LOption::<List<MVarId>>::from_obj(r).get() {
                 None => go(d, f, n, p, goals, stk, acc.push(g)),
                 Some(goals2) => go(d, f, n, true, goals2.clone(), List::cons(goals, stk), acc),
             }
         })
     })
+}
+
+/// `go`'s state between its binds, as the continuations' captures.
+struct GoState {
+    d: Dicts,
+    f: Obj,
+    n: Nat,
+    goals: List<MVarId>,
+    stk: List<List<MVarId>>,
+    acc: LArray<MVarId>,
+    g: MVarId,
+}
+
+impl GoState {
+    fn caps(self) -> Vec<Obj> {
+        let mut c = self.d.caps();
+        c.extend([
+            self.f,
+            self.n.into_obj(),
+            self.goals.into_obj(),
+            self.stk.into_obj(),
+            self.acc.into_obj(),
+            self.g.into_obj(),
+        ]);
+        c
+    }
+
+    fn of_caps(c: &[Obj]) -> GoState {
+        GoState {
+            d: Dicts::of_caps(c),
+            f: c[4].clone(),
+            n: Nat::from_obj(c[5].clone()),
+            goals: List::from_obj(c[6].clone()),
+            stk: List::from_obj(c[7].clone()),
+            acc: LArray::from_obj(c[8].clone()),
+            g: MVarId::from_obj(c[9].clone()),
+        }
+    }
 }
 
 /// `acc.filterM fun g => not <$> g.isAssigned`, with the binds `Array.filterM` runs: its
@@ -152,21 +227,25 @@ fn filter_unassigned(d: Dicts, acc: LArray<MVarId>, i: usize, out: LArray<MVarId
     let Some(g) = acc.get(i).cloned() else {
         return d.monad.pure(out.into_obj());
     };
-    let unassigned = d
-        .monad
-        .map(is_assigned(&d, &g), |b| boxed_bool(!is_true(&b)));
-    let d2 = d.clone();
-    let step = d.monad.bind(unassigned, move |keep| {
-        let out = if is_true(&keep) {
-            out.clone().push(g.clone())
-        } else {
-            out.clone()
-        };
-        d2.monad.pure(out.into_obj())
+    let unassigned = d.monad.map_with(is_assigned(&d, &g), Vec::new(), |_, b| {
+        boxed_bool(!is_true(&b))
     });
-    let d3 = d.clone();
-    d.monad.bind(step, move |out| {
-        filter_unassigned(d3.clone(), acc.clone(), i + 1, LArray::from_obj(out))
+    let mut caps = d.caps();
+    caps.extend([out.into_obj(), g.into_obj()]);
+    let step = d.monad.bind_with(unassigned, caps, |c, keep| {
+        let (out, g) = (LArray::<MVarId>::cast_ref(&c[4]).clone(), &c[5]);
+        let out = if is_true(&keep) {
+            out.push(MVarId::cast_ref(g).clone())
+        } else {
+            out
+        };
+        Dicts::of_caps(c).monad.pure(out.into_obj())
+    });
+    let mut caps = d.caps();
+    caps.push(acc.into_obj());
+    d.monad.bind_with(step, caps, move |c, out| {
+        let acc = LArray::<MVarId>::cast_ref(&c[4]).clone();
+        filter_unassigned(Dicts::of_caps(c), acc, i + 1, LArray::from_obj(out))
     })
 }
 
@@ -181,16 +260,19 @@ pub fn repeat_core_generic(d: Dicts, f: Obj, goals: List<MVarId>, max_iters: Nat
         List::nil(),
         LArray::new(),
     );
-    let d2 = d.clone();
-    d.monad.bind(run, move |r| {
+    d.monad.bind_with(run, d.caps(), |c, r| {
         let r = Prod::<Obj, LArray<MVarId>>::from_obj(r);
         let progress = r.fst().clone();
-        let filtered = filter_unassigned(d2.clone(), r.snd().clone(), 0, LArray::new());
-        let d3 = d2.clone();
-        d2.monad.bind(filtered, move |l| {
+        let d = Dicts::of_caps(c);
+        let filtered = filter_unassigned(d.clone(), r.snd().clone(), 0, LArray::new());
+        let mut caps = d.caps();
+        caps.push(progress);
+        d.monad.bind_with(filtered, caps, |c, l| {
             let l = LArray::<MVarId>::from_obj(l);
             let list = List::from_vec(l.iter().cloned().collect());
-            d3.monad.pure(pair(progress.clone(), list.into_obj()))
+            Dicts::of_caps(c)
+                .monad
+                .pure(pair(c[4].clone(), list.into_obj()))
         })
     })
 }
@@ -198,8 +280,9 @@ pub fn repeat_core_generic(d: Dicts, f: Obj, goals: List<MVarId>, max_iters: Nat
 /// `repeat' f goals maxIters = repeat'Core f goals maxIters <&> (·.2)`.
 pub fn repeat_generic(d: Dicts, f: Obj, goals: List<MVarId>, max_iters: Nat) -> Obj {
     let core = repeat_core_generic(d.clone(), f, goals, max_iters);
-    d.monad
-        .map(core, |r| Prod::<Obj, Obj>::from_obj(r).snd().clone())
+    d.monad.map_with(core, Vec::new(), |_, r| {
+        Prod::<Obj, Obj>::from_obj(r).snd().clone()
+    })
 }
 
 /// `repeat1' f goals maxIters`: `repeat'Core`, failing with "`repeat1'` made no progress" when
@@ -212,13 +295,16 @@ pub fn repeat1_generic(
     max_iters: Nat,
 ) -> Obj {
     let core = repeat_core_generic(d.clone(), f, goals, max_iters);
-    let d2 = d.clone();
-    d.monad.bind(core, move |r| {
+    let mut caps = d.caps();
+    caps.push(error.into_obj());
+    d.monad.bind_with(core, caps, |c, r| {
         let r = Prod::<Obj, Obj>::from_obj(r);
+        let d = Dicts::of_caps(c);
         if is_true(r.fst()) {
-            d2.monad.pure(r.snd().clone())
+            d.monad.pure(r.snd().clone())
         } else {
-            throw_error::<Obj>(d2.monad.0.clone(), error.clone(), NO_PROGRESS.get().clone())
+            let error = MonadError::<Obj>::cast_ref(&c[4]).clone();
+            throw_error::<Obj>(d.monad.0.clone(), error, NO_PROGRESS.get().clone())
         }
     })
 }

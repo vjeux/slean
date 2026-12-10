@@ -330,24 +330,25 @@ fn mk_same_ctor_rhs(m: &mut MetaM<'_>, todo: &[Todo]) -> MetaResult<Syntax> {
 
 /// `occursOrInType lctx e t` (Lean/Meta/SameCtorUtils.lean).
 fn occurs_or_in_type(m: &MetaM<'_>, e: &Expr, t: &Expr) -> bool {
-    let lctx = m.lctx().clone();
-    let e = e.clone();
-    let pred = Closure::from_fn(1, move |mut args| {
+    let caps = vec![m.lctx().clone().into_obj(), e.clone().into_obj()];
+    let pred = Closure::from_fn_with(caps, 1, |c, mut args| {
+        let lctx = lean_types::lean::local_context::LocalContext::cast_ref(&c[0]);
+        let e = Expr::cast_ref(&c[1]);
         let s = Expr::from_obj(args.pop().unwrap());
         let r = match s.view() {
             ExprView::Fvar { fvar_id } => {
                 match lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
                     Some(decl) => {
-                        crate::calls::expr_eqv(&s, &e)
+                        crate::calls::expr_eqv(&s, e)
                             || lean_calls::lean::util::find_expr::occurs(
                                 e.clone(),
                                 &lean_calls::lean::local_context::r_type(decl),
                             )
                     }
-                    None => crate::calls::expr_eqv(&s, &e),
+                    None => crate::calls::expr_eqv(&s, e),
                 }
             }
-            _ => crate::calls::expr_eqv(&s, &e),
+            _ => crate::calls::expr_eqv(&s, e),
         };
         Obj::boxed(r as usize)
     });
@@ -1020,15 +1021,19 @@ fn with_enable_info_tree<R>(
 /// `mkDecEq declName`: `false` for a nested inductive type, else the commands of `mkDecEqCmds`,
 /// elaborated without info trees.
 pub fn mk_dec_eq(c: &mut lean_types::monad::CommandM<'_>, decl_name: &Name) -> MetaResult<bool> {
-    let n = decl_name.clone();
     let ind_val: InductiveVal =
-        super::util::cmd::lift_term(c, move |t| u::get_const_info_induct(t.inner_mut(), &n))?;
+        super::util::cmd::lift_term(c, vec![decl_name.clone().into_obj()], |t, caps| {
+            u::get_const_info_induct(t.inner_mut(), Name::cast_ref(&caps[0]))
+        })?;
     if crate::calls::nat_to_usize(ind_val.num_nested()) != 0 {
         return Ok(false);
     }
-    let iv = ind_val.clone();
-    let cmds =
-        super::util::cmd::lift_term(c, move |t| Ok(LArray::from_vec(mk_dec_eq_cmds(t, &iv)?)))?;
+    let cmds = super::util::cmd::lift_term(c, vec![ind_val.clone().into_obj()], |t, caps| {
+        Ok(LArray::from_vec(mk_dec_eq_cmds(
+            t,
+            InductiveVal::cast_ref(&caps[0]),
+        )?))
+    })?;
     with_enable_info_tree(c, false, |c| super::util::cmd::elab_commands(c, &cmds))?;
     Ok(true)
 }
@@ -1036,25 +1041,26 @@ pub fn mk_dec_eq(c: &mut lean_types::monad::CommandM<'_>, decl_name: &Name) -> M
 /// `mkDecEqEnum declName`: `T.ofNat`, `T.ofNat_ctorIdx`, and an instance deciding through
 /// `ctorIdx`.
 pub fn mk_dec_eq_enum(c: &mut lean_types::monad::CommandM<'_>, decl_name: &Name) -> MetaResult<()> {
-    let n = decl_name.clone();
-    let cmd: Syntax = super::util::cmd::lift_term(c, move |t| {
-        let m: &mut MetaM<'_> = t.inner_mut();
-        mk_enum_of_nat(m, &n)?;
-        mk_enum_of_nat_thm(m, &n)?;
-        let of_nat_ident = mk_ident(&mk_str(&n, "ofNat"));
-        let aux_thm_ident = mk_ident(&mk_str(&n, "ofNat_ctorIdx"));
-        Ok(dec_eq_enum_instance(
-            &mkq(m),
-            &n,
-            &of_nat_ident,
-            &aux_thm_ident,
-        ))
-    })?;
+    let cmd: Syntax =
+        super::util::cmd::lift_term(c, vec![decl_name.clone().into_obj()], |t, caps| {
+            let n = Name::cast_ref(&caps[0]);
+            let m: &mut MetaM<'_> = t.inner_mut();
+            mk_enum_of_nat(m, n)?;
+            mk_enum_of_nat_thm(m, n)?;
+            let of_nat_ident = mk_ident(&mk_str(n, "ofNat"));
+            let aux_thm_ident = mk_ident(&mk_str(n, "ofNat_ctorIdx"));
+            Ok(dec_eq_enum_instance(
+                &mkq(m),
+                n,
+                &of_nat_ident,
+                &aux_thm_ident,
+            ))
+        })?;
     let c2: &mut lean_types::monad::CommandM<'_> = c;
-    let cmd2 = cmd.clone();
-    super::util::cmd::lift_term(c2, move |t| {
+    super::util::cmd::lift_term(c2, vec![cmd.clone().into_obj()], |t, caps| {
+        let cmd2 = Syntax::cast_ref(&caps[0]);
         slean_core::rt::trace::trace(t.inner_mut(), N_TRACE_DEC_EQ.get(), || {
-            slean_core::m!("\n", slean_core::rt::message::of_syntax(&cmd2))
+            slean_core::m!("\n", slean_core::rt::message::of_syntax(cmd2))
         })?;
         Ok(super::util::cmd::unit())
     })?;

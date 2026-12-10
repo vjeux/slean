@@ -684,13 +684,14 @@ pub(crate) mod cmd {
             .all(|n| lean_calls::lean::monad_env::is_inductive_core(env.clone(), n.clone()))
     }
 
-    /// `liftTermElabM x`.
+    /// `liftTermElabM x`: `x` gets the Lean values `caps` (the closure's captures, spec 003 FR13).
     pub fn lift_term<R: Value>(
         c: &mut CommandM<'_>,
-        x: impl Fn(&mut TermM<'_>) -> MetaResult<R> + 'static,
+        caps: Vec<lean_obj::Obj>,
+        x: impl Fn(&mut TermM<'_>, &[lean_obj::Obj]) -> MetaResult<R> + Send + Sync + 'static,
     ) -> MetaResult<R> {
-        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
-            x(t).map(|r| r.into_obj()).map_err(|e| e.into_obj())
+        let k = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, move |t, c, _| {
+            x(t, c).map(|r| r.into_obj()).map_err(|e| e.into_obj())
         });
         lean_calls::lean::elab::command::lift_term_elab_m::<R>(c, k.into_obj())
     }
@@ -849,8 +850,9 @@ pub(crate) mod cmd {
     ) -> MetaResult<()> {
         let n = decl_name.clone();
         without_expose_from_ctors(c, decl_name, move |c| {
-            let n2 = n.clone();
-            let cmds = lift_term(c, move |t| Ok(LArray::from_vec(mk(t, &n2)?)))?;
+            let cmds = lift_term(c, vec![n.clone().into_obj()], move |t, caps| {
+                Ok(LArray::from_vec(mk(t, Name::cast_ref(&caps[0]))?))
+            })?;
             elab_commands(c, &cmds)?;
             Ok(unit())
         })

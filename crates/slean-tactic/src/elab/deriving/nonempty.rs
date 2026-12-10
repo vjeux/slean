@@ -8,6 +8,7 @@ use super::util::{K_DECL_VAL_SIMPLE, K_EXPLICIT, K_IMPLICIT_BINDER, K_INST_BINDE
 use super::util::{K_TERMINATION_SUFFIX, K_TYPE_SPEC};
 use crate::quote::{Q, decl, mk_c_ident, mk_ident};
 use lean_obj::LeanStatic;
+use lean_obj::Value as _;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
 use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
 use lean_types::lean::expr::ExprView;
@@ -262,8 +263,9 @@ pub fn mk_nonempty_instance_handler(
     for n in decl_names {
         let n1 = n.clone();
         super::util::cmd::without_expose_from_ctors(c, n, move |c| {
-            let n2 = n1.clone();
-            let cmd = super::util::cmd::lift_term(c, move |t| mk_nonempty_instance(t, &n2))?;
+            let cmd = super::util::cmd::lift_term(c, vec![n1.clone().into_obj()], |t, caps| {
+                mk_nonempty_instance(t, Name::cast_ref(&caps[0]))
+            })?;
             lean_calls::lean::elab::command::elab_command(c, cmd)?;
             Ok(super::util::cmd::unit())
         })?;

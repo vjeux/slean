@@ -509,12 +509,24 @@ pub fn insert_constraint(p: Problem, f: Fact) -> Problem {
         // `explanation? := Thunk.mk fun _ => j.toString`.
         let j = f.justification().clone();
         let assumptions = p.assumptions().clone();
-        let (s2, x2, j2) = (s.clone(), x.clone(), j.clone());
-        let prove = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
-            to_result(prove_false(m, &s2, &x2, &j2, &assumptions))
+        let caps = vec![s.into_obj(), x.into_obj(), j.into_obj()];
+        let mut prove_caps = caps.clone();
+        prove_caps.push(assumptions.into_obj());
+        let prove = Closure::from_monadic_fn_with::<OmegaFamily>(prove_caps, 0, |m, caps, _| {
+            let (s, x, j) = (
+                Constraint::cast_ref(&caps[0]),
+                Coeffs::cast_ref(&caps[1]),
+                Justification::cast_ref(&caps[2]),
+            );
+            to_result(prove_false(m, s, x, j, LArray::<Obj>::cast_ref(&caps[3])))
         });
-        let explain = Closure::from_fn(1, move |_| {
-            lean_obj::LString::new(&justification_to_string(&s, &x, &j)).into_obj()
+        let explain = Closure::from_fn_with(caps, 1, |caps, _| {
+            let (s, x, j) = (
+                Constraint::cast_ref(&caps[0]),
+                Coeffs::cast_ref(&caps[1]),
+                Justification::cast_ref(&caps[2]),
+            );
+            lean_obj::LString::new(&justification_to_string(s, x, j)).into_obj()
         });
         let thunk = lean_types::Thunk::<lean_obj::LString>::from_obj(thunk_mk_boxed(
             Obj::boxed(0),
@@ -805,12 +817,17 @@ fn add_assumption(
 ) -> Problem {
     let prf = prf.unwrap_or_else(sorry_proof);
     let i = Nat::small(p.assumptions().len());
-    let (c1, x1) = (r_const.clone(), coeffs.clone());
-    let proof = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
+    let caps = vec![r_const.clone().into_obj(), coeffs.clone().into_obj(), prf];
+    let proof = Closure::from_monadic_fn_with::<OmegaFamily>(caps, 0, move |m, caps, _| {
+        let (c, x, prf) = (
+            Int::cast_ref(&caps[0]),
+            Coeffs::cast_ref(&caps[1]),
+            &caps[2],
+        );
         to_result(if equality {
-            add_equality_proof(m, &c1, &x1, &prf)
+            add_equality_proof(m, c, x, prf)
         } else {
-            add_inequality_proof(m, &c1, &x1, &prf)
+            add_inequality_proof(m, c, x, prf)
         })
     });
     let assumptions = p.assumptions().clone().push(proof.into_obj());

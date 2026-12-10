@@ -89,15 +89,20 @@ pub fn elab_change(
     p: &Syntax,
     err: DefeqError,
 ) -> TacticResult<Expr> {
-    elab_change_with(t, e, p, move |_, p, e| Ok(err.message(p, e)))
+    elab_change_with(t, e, p, Vec::new(), move |_, _, p, e| Ok(err.message(p, e)))
 }
 
-/// `elabChange e p mkDefeqError` with any `mkDefeqError`.
+/// `elabChange e p mkDefeqError` with any `mkDefeqError`: `err` gets the Lean values `extra` (the
+/// lazy message closure's captures) and the pattern and target with their differences exposed.
 pub fn elab_change_with(
     t: &mut TacticM<'_>,
     e: &Expr,
     p: &Syntax,
-    err: impl Fn(&mut MetaM<'_>, &Expr, &Expr) -> MetaResult<MessageData> + 'static,
+    extra: Vec<lean_obj::Obj>,
+    err: impl Fn(&mut MetaM<'_>, &[lean_obj::Obj], &Expr, &Expr) -> MetaResult<MessageData>
+    + Send
+    + Sync
+    + 'static,
 ) -> TacticResult<Expr> {
     let e2 = e.clone();
     let p_stx = p.clone();
@@ -126,16 +131,21 @@ pub fn elab_change_with(
     )?;
     calls::with_assignable_synthetic_opaque(meta(t), |m| -> MetaResult<Expr> {
         if !m.is_def_eq(p.clone(), e.clone())? {
-            let config = calls::meta_config(m);
-            let (p2, e3) = (p.clone(), e.clone());
-            let lazy = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-                let r = calls::with_meta_config(m, &config, |m| {
+            let mut caps = vec![
+                calls::meta_config(m).into_obj(),
+                p.clone().into_obj(),
+                e.clone().into_obj(),
+            ];
+            caps.extend(extra);
+            let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, move |m, c, _| {
+                let config = lean_types::lean::meta::basic::Config::cast_ref(&c[0]);
+                let r = calls::with_meta_config(m, config, |m| {
                     let pair = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
                         m,
-                        p2.clone(),
-                        e3.clone(),
+                        Expr::cast_ref(&c[1]).clone(),
+                        Expr::cast_ref(&c[2]).clone(),
                     )?;
-                    err(m, pair.fst(), pair.snd())
+                    err(m, &c[3..], pair.fst(), pair.snd())
                 });
                 r.map(|msg: MessageData| msg.into_obj())
                     .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
@@ -219,9 +229,9 @@ pub mod exports {
     ) -> TacticResult<Expr> {
         crate::init_ports();
         let p = Syntax::from_obj(p.into_obj());
-        let k = Closure::from_obj(mk_defeq_error);
-        super::elab_change_with(t, &e, &p, move |m, a, b| {
-            k.call(m, vec![a.clone().into_obj(), b.clone().into_obj()])
+        super::elab_change_with(t, &e, &p, vec![mk_defeq_error], |m, extra, a, b| {
+            Closure::from_obj(extra[0].clone())
+                .call(m, vec![a.clone().into_obj(), b.clone().into_obj()])
                 .map(MessageData::from_obj)
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })

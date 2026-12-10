@@ -457,20 +457,25 @@ pub fn add_int_equality(
             " = 0"
         )
     })?;
-    let proof = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
-        let pr = run_proof(m, &prf)?;
-        let meta = m
-            .inner_mut()
-            .inner_mut()
-            .inner_mut()
-            .inner_mut()
-            .inner_mut();
-        let symm =
-            lean_calls::lean::meta::app_builder::mk_eq_symm(meta, pr).map_err(|e| e.into_obj())?;
-        lean_calls::lean::meta::app_builder::mk_eq_trans(meta, symm, h.clone())
+    let proof =
+        Closure::from_monadic_fn_with::<OmegaFamily>(vec![prf, h.into_obj()], 0, |m, c, _| {
+            let pr = run_proof(m, &c[0])?;
+            let meta = m
+                .inner_mut()
+                .inner_mut()
+                .inner_mut()
+                .inner_mut()
+                .inner_mut();
+            let symm = lean_calls::lean::meta::app_builder::mk_eq_symm(meta, pr)
+                .map_err(|e| e.into_obj())?;
+            lean_calls::lean::meta::app_builder::mk_eq_trans(
+                meta,
+                symm,
+                Expr::cast_ref(&c[1]).clone(),
+            )
             .map(|e| e.into_obj())
             .map_err(|e| e.into_obj())
-    });
+        });
     let problem = super::core::add_equality(
         p.problem().clone(),
         lc.r#const().clone(),
@@ -502,18 +507,23 @@ pub fn add_int_inequality(
             " ≥ 0"
         )
     })?;
-    let proof = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
-        let pr = run_proof(m, &prf)?;
-        let meta = m
-            .inner_mut()
-            .inner_mut()
-            .inner_mut()
-            .inner_mut()
-            .inner_mut();
-        calls::mk_app_m(meta, N_LE_OF_LE_OF_EQ.get(), &[h.clone(), pr])
+    let proof =
+        Closure::from_monadic_fn_with::<OmegaFamily>(vec![prf, h.into_obj()], 0, |m, c, _| {
+            let pr = run_proof(m, &c[0])?;
+            let meta = m
+                .inner_mut()
+                .inner_mut()
+                .inner_mut()
+                .inner_mut()
+                .inner_mut();
+            calls::mk_app_m(
+                meta,
+                N_LE_OF_LE_OF_EQ.get(),
+                &[Expr::cast_ref(&c[1]).clone(), pr],
+            )
             .map(|e| e.into_obj())
             .map_err(|e| e.into_obj())
-    });
+        });
     let problem = super::core::add_inequality(
         p.problem().clone(),
         lc.r#const().clone(),
@@ -799,9 +809,16 @@ fn nat_to_expr(n: &Nat) -> Expr {
     )
 }
 
-/// An `OmegaM Expr` closure running `f`.
-fn proof_fn(f: impl Fn(&mut OmegaM<'_>) -> Result<Expr, Obj> + 'static) -> Obj {
-    Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| f(m).map(|e| e.into_obj())).into_obj()
+/// An `OmegaM Expr` closure running `f` over the Lean values `caps` (the closure's own fixed
+/// arguments, spec 003 FR13).
+fn proof_fn_with(
+    caps: Vec<Obj>,
+    f: impl Fn(&mut OmegaM<'_>, &[Obj]) -> Result<Expr, Obj> + Send + Sync + 'static,
+) -> Obj {
+    Closure::from_monadic_fn_with::<OmegaFamily>(caps, 0, move |m, caps, _| {
+        f(m, caps).map(|e| e.into_obj())
+    })
+    .into_obj()
 }
 
 fn meta_err<T>(r: MetaResult<T>) -> Result<T, Obj> {
@@ -887,15 +904,25 @@ pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> Met
 fn mk_atom_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
     let (n, facts) = super::omega_m::lookup(m, e.clone())?;
     let lc = lean_calls::init::omega::linear_combo::coordinate(&n);
-    let e2 = e.clone();
-    let prf = proof_fn(move |m| meta_err(mk_coordinate_eval_atoms_eq(m, &e2, &n)));
+    let prf = proof_fn_with(vec![e.clone().into_obj(), n.into_obj()], |m, c| {
+        meta_err(mk_coordinate_eval_atoms_eq(
+            m,
+            Expr::cast_ref(&c[0]),
+            Nat::cast_ref(&c[1]),
+        ))
+    });
     Ok((lc, prf, facts.unwrap_or_default()))
 }
 
 /// `mkEvalRflProof e lc`, as a closure.
 fn eval_rfl_proof(e: &Expr, lc: &Lc) -> Obj {
-    let (e, lc) = (e.clone(), lc.clone());
-    proof_fn(move |m| meta_err(mk_eval_rfl_proof(m, &e, &lc)))
+    proof_fn_with(vec![e.clone().into_obj(), lc.clone().into_obj()], |m, c| {
+        meta_err(mk_eval_rfl_proof(
+            m,
+            Expr::cast_ref(&c[0]),
+            Lc::cast_ref(&c[1]),
+        ))
+    })
 }
 
 fn omega_cache(m: &mut OmegaM<'_>) -> Obj {
@@ -913,8 +940,8 @@ pub fn as_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
         })?;
         let (lc, prf) = (hit.fst().clone(), hit.snd().clone());
         // The cached `OmegaM' Expr`, lifted to `OmegaM`.
-        let lifted = proof_fn(move |m| {
-            Closure::from_obj(prf.clone())
+        let lifted = proof_fn_with(vec![prf], |m, c| {
+            Closure::from_obj(c[0].clone())
                 .call(m.inner_mut(), Vec::new())
                 .map(Expr::from_obj)
         });
@@ -923,16 +950,18 @@ pub fn as_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
     let (lc, proof, facts) = as_linear_combo_impl(m, e)?;
     // `proof.run' cache`: the proof run with the cache as it is now.
     let cache_now = omega_cache(m);
-    let p2 = proof.clone();
-    let run_prime =
-        Closure::from_monadic_fn::<lean_types::monad::OmegaPrimeFamily>(0, move |m, _| {
+    let run_prime = Closure::from_monadic_fn_with::<lean_types::monad::OmegaPrimeFamily>(
+        vec![cache_now.into_obj(), proof.clone()],
+        0,
+        |m, c, _| {
             let (r, _) = lean_obj::monad::StateLayer::run(
-                cache_now.clone(),
+                CacheMap::from_obj(c[0].clone()),
                 lean_obj::monad::MonadHandle::reborrow(m),
-                |om| Closure::from_obj(p2.clone()).call(om, Vec::new()),
+                |om| Closure::from_obj(c[1].clone()).call(om, Vec::new()),
             );
             r
-        });
+        },
+    );
     let mut st = m.state();
     let (k, lc2) = (e.clone(), lc.clone());
     st.update(|c| {
@@ -969,13 +998,13 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
         panic!("Invalid rewrite rule in `asLinearCombo`");
     };
     let (lc, prf, facts) = as_linear_combo(m, &rhs)?;
-    let prf2 = proof_fn(move |m| {
-        let p = Closure::from_obj(prf.clone())
+    let prf2 = proof_fn_with(vec![prf, rw.into_obj()], |m, c| {
+        let p = Closure::from_obj(c[0].clone())
             .call(m, Vec::new())
             .map(Expr::from_obj)?;
         meta_err(lean_calls::lean::meta::app_builder::mk_eq_trans(
             meta(m),
-            rw.clone(),
+            Expr::cast_ref(&c[1]).clone(),
             p,
         ))
     });
@@ -1039,12 +1068,13 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
     if is(&f, &N_HADD) && n == 6 {
         let (l1, p1, f1) = as_linear_combo(m, &args[4])?;
         let (l2, p2, f2) = as_linear_combo(m, &args[5])?;
-        let (a, b) = (l1.clone(), l2.clone());
-        let prf = proof_fn(move |m| {
-            let eval = [lc_to_expr(&a), lc_to_expr(&b), atoms_coeffs_err(m)?]
+        let caps = vec![l1.clone().into_obj(), l2.clone().into_obj(), p1, p2];
+        let prf = proof_fn_with(caps, |m, c| {
+            let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
+            let eval = [lc_to_expr(a), lc_to_expr(b), atoms_coeffs_err(m)?]
                 .into_iter()
                 .fold(cnst(&N_LC_ADD_EVAL, vec![]), Expr::app);
-            congr_proof(m, &N_INT_ADD_CONGR, &[p1.clone(), p2.clone()], eval)
+            congr_proof(m, &N_INT_ADD_CONGR, &[c[2].clone(), c[3].clone()], eval)
         });
         let mut facts = f1;
         facts.extend(f2);
@@ -1053,12 +1083,13 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
     if is(&f, &N_HSUB) && n == 6 {
         let (l1, p1, f1) = as_linear_combo(m, &args[4])?;
         let (l2, p2, f2) = as_linear_combo(m, &args[5])?;
-        let (a, b) = (l1.clone(), l2.clone());
-        let prf = proof_fn(move |m| {
-            let eval = [lc_to_expr(&a), lc_to_expr(&b), atoms_coeffs_err(m)?]
+        let caps = vec![l1.clone().into_obj(), l2.clone().into_obj(), p1, p2];
+        let prf = proof_fn_with(caps, |m, c| {
+            let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
+            let eval = [lc_to_expr(a), lc_to_expr(b), atoms_coeffs_err(m)?]
                 .into_iter()
                 .fold(cnst(&N_LC_SUB_EVAL, vec![]), Expr::app);
-            congr_proof(m, &N_INT_SUB_CONGR, &[p1.clone(), p2.clone()], eval)
+            congr_proof(m, &N_INT_SUB_CONGR, &[c[2].clone(), c[3].clone()], eval)
         });
         let mut facts = f1;
         facts.extend(f2);
@@ -1066,12 +1097,12 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
     }
     if is(&f, &N_NEG_NEG) && n == 3 {
         let (l, p, facts) = as_linear_combo(m, &args[2])?;
-        let a = l.clone();
-        let prf = proof_fn(move |m| {
-            let eval = [lc_to_expr(&a), atoms_coeffs_err(m)?]
+        let prf = proof_fn_with(vec![l.clone().into_obj(), p], |m, c| {
+            let a = Lc::cast_ref(&c[0]);
+            let eval = [lc_to_expr(a), atoms_coeffs_err(m)?]
                 .into_iter()
                 .fold(cnst(&N_LC_NEG_EVAL, vec![]), Expr::app);
-            congr_proof(m, &N_INT_NEG_CONGR, &[p.clone()], eval)
+            congr_proof(m, &N_INT_NEG_CONGR, &[c[1].clone()], eval)
         });
         return Ok((lcf::neg(l), prf, facts));
     }
@@ -1083,8 +1114,10 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
         let (yl, yp, yf) = as_linear_combo(m, &args[5])?;
         let zero = |c: &List<Int>| c.iter().all(|x| x == &Int::from_i64(0));
         if zero(xl.coeffs()) || zero(yl.coeffs()) {
-            let (a, b) = (xl.clone(), yl.clone());
-            let prf = proof_fn(move |m| {
+            let caps = vec![xl.clone().into_obj(), yl.clone().into_obj(), xp, yp];
+            let prf = proof_fn_with(caps, |m, c| {
+                let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
+                let (xp, yp) = (&c[2], &c[3]);
                 let is_zero =
                     |c: &List<Int>| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), coeffs_to_expr(c));
                 let or = app(&N_OR, vec![is_zero(a.coeffs()), is_zero(b.coeffs())]);
@@ -1092,7 +1125,7 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
                     meta(m),
                     or,
                 ))?;
-                let eval = [lc_to_expr(&a), lc_to_expr(&b), atoms_coeffs_err(m)?, h]
+                let eval = [lc_to_expr(a), lc_to_expr(b), atoms_coeffs_err(m)?, h]
                     .into_iter()
                     .fold(cnst(&N_LC_MUL_EVAL, vec![]), Expr::app);
                 congr_proof(m, &N_INT_MUL_CONGR, &[xp.clone(), yp.clone()], eval)
@@ -1554,27 +1587,35 @@ pub fn format_error_message(
     }
     let atoms = lean_obj::LArray::from_vec(super::omega_m::atoms(m));
     let constraints = p.constraints().clone();
-    let atoms2 = atoms.clone();
-    let lazy = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        let atoms: Vec<Expr> = atoms2.iter().cloned().collect();
-        let mask = mentioned(atoms.len(), &constraints);
-        let mask_arr = lean_obj::LArray::from_vec(
-            mask.iter()
-                .map(|b| lean_types::Boxed::<bool>::new(*b))
-                .collect(),
-        );
-        let names = orig::var_names(m, &mask_arr).map_err(|e| e.into_obj())?;
-        let names: Vec<String> = names.iter().map(|s| s.as_str().to_string()).collect();
-        let msg = slean_core::m!(
-            calls::string_to_message_data(
-                "a possible counterexample may satisfy the constraints\n"
-            ),
-            calls::string_to_message_data(&pretty_constraints(&names, &constraints)),
-            "\nwhere\n",
-            pretty_atoms(&names, &atoms, &mask)
-        );
-        Ok(msg.into_obj())
-    });
+    let caps = vec![atoms.clone().into_obj(), constraints.into_obj()];
+    let lazy =
+        Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 0, |m, c, _| {
+            let constraints = lean_types::lean_std::data::hash_map::basic::HashMap::<
+                List<Int>,
+                lean_types::lean::elab::tactic::omega::core::Fact,
+            >::cast_ref(&c[1]);
+            let atoms: Vec<Expr> = lean_obj::LArray::<Expr>::cast_ref(&c[0])
+                .iter()
+                .cloned()
+                .collect();
+            let mask = mentioned(atoms.len(), constraints);
+            let mask_arr = lean_obj::LArray::from_vec(
+                mask.iter()
+                    .map(|b| lean_types::Boxed::<bool>::new(*b))
+                    .collect(),
+            );
+            let names = orig::var_names(m, &mask_arr).map_err(|e| e.into_obj())?;
+            let names: Vec<String> = names.iter().map(|s| s.as_str().to_string()).collect();
+            let msg = slean_core::m!(
+                calls::string_to_message_data(
+                    "a possible counterexample may satisfy the constraints\n"
+                ),
+                calls::string_to_message_data(&pretty_constraints(&names, constraints)),
+                "\nwhere\n",
+                pretty_atoms(&names, &atoms, &mask)
+            );
+            Ok(msg.into_obj())
+        });
     Ok(lean_calls::lean::meta::basic::of_lazy_m(
         lazy.into_obj(),
         atoms,
@@ -1902,24 +1943,33 @@ pub fn eval_omega(
     let tk = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
     let unit =
         |r: crate::runtime::TacticResult<()>| r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj());
-    let first = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
-        unit(
-            t.with_transparency_tactic(slean_meta::basic::TransparencyMode::Instances, |t| {
-                lean_calls::lean::elab::tactic::builtin_tactic::eval_assumption(t, &tk).map(drop)
-            }),
-        )
-    });
-    let second = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(1, move |t, _| {
-        unit((|| {
-            let c = lean_calls::lean::elab::tactic::omega::frontend::elab_omega_config(
-                t,
-                cfg.clone(),
-                default_omega_config(),
-                true,
-            )?;
-            omega_tactic(t, c)
-        })())
-    });
+    let first = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+        vec![tk.into_obj()],
+        0,
+        move |t, c, _| {
+            let tk = lean_types::init::prelude::Syntax::cast_ref(&c[0]);
+            unit(
+                t.with_transparency_tactic(slean_meta::basic::TransparencyMode::Instances, |t| {
+                    lean_calls::lean::elab::tactic::builtin_tactic::eval_assumption(t, tk).map(drop)
+                }),
+            )
+        },
+    );
+    let second = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+        vec![cfg.into_obj()],
+        1,
+        move |t, caps, _| {
+            unit((|| {
+                let c = lean_calls::lean::elab::tactic::omega::frontend::elab_omega_config(
+                    t,
+                    lean_types::init::prelude::Syntax::cast_ref(&caps[0]).clone(),
+                    default_omega_config(),
+                    true,
+                )?;
+                omega_tactic(t, c)
+            })())
+        },
+    );
     lean_calls::lean::elab::tactic::basic::or_else::<Obj>(t, first.into_obj(), second.into_obj())?;
     Ok(())
 }

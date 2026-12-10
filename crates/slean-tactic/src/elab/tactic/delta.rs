@@ -31,9 +31,10 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 
 /// `deltaExpand e (declNames.contains ·)`.
 fn delta_expand(m: &mut MetaM<'_>, e: Expr, decl_names: &[Name]) -> TacticResult<Expr> {
-    let names: std::rc::Rc<Vec<Name>> = std::rc::Rc::new(decl_names.to_vec());
-    let p = Closure::from_fn(1, move |mut args| {
+    let names = lean_obj::LArray::from_vec(decl_names.to_vec());
+    let p = Closure::from_fn_with(vec![names.into_obj()], 1, |c, mut args| {
         let n = Name::from_obj(args.pop().expect("one argument"));
+        let names = lean_obj::LArray::<Name>::cast_ref(&c[0]);
         Obj::boxed(names.iter().any(|x| calls::name_beq(x, &n)) as usize)
     });
     lean_calls::lean::meta::tactic::delta::delta_expand(m.inner_mut(), e, p.into_obj(), false)

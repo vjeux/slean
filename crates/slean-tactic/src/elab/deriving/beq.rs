@@ -231,24 +231,25 @@ fn match_alt(m: &MetaM<'_>, patterns: Vec<Syntax>, rhs: Syntax) -> Syntax {
 /// `occursOrInType lctx e t` (Lean/Meta/SameCtorUtils.lean): `e` occurs in `t`, or in the type of
 /// a free variable of `t`.
 fn occurs_or_in_type(m: &MetaM<'_>, e: &Expr, t: &Expr) -> bool {
-    let lctx = m.lctx().clone();
-    let e = e.clone();
-    let pred = Closure::from_fn(1, move |mut args| {
+    let caps = vec![m.lctx().clone().into_obj(), e.clone().into_obj()];
+    let pred = Closure::from_fn_with(caps, 1, |c, mut args| {
+        let lctx = lean_types::lean::local_context::LocalContext::cast_ref(&c[0]);
+        let e = Expr::cast_ref(&c[1]);
         let s = Expr::from_obj(args.pop().unwrap());
         let r = match s.view() {
             ExprView::Fvar { fvar_id } => {
                 match lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
                     Some(decl) => {
-                        crate::calls::expr_eqv(&s, &e)
+                        crate::calls::expr_eqv(&s, e)
                             || lean_calls::lean::util::find_expr::occurs(
                                 e.clone(),
                                 &lean_calls::lean::local_context::r_type(decl),
                             )
                     }
-                    None => crate::calls::expr_eqv(&s, &e),
+                    None => crate::calls::expr_eqv(&s, e),
                 }
             }
-            _ => crate::calls::expr_eqv(&s, &e),
+            _ => crate::calls::expr_eqv(&s, e),
         };
         Obj::boxed(r as usize)
     });
@@ -857,18 +858,19 @@ pub fn mk_beq_instance(
 ) -> MetaResult<()> {
     let n = decl_name.clone();
     super::util::cmd::without_expose_from_ctors(c, decl_name, move |c| {
-        let n2 = n.clone();
-        let ctx: Context = super::util::cmd::lift_term(c, move |t| {
-            u::mk_context(t, N_BEQ_CLASS.get(), "beq", &n2, true)
-        })?;
+        let ctx: Context =
+            super::util::cmd::lift_term(c, vec![n.clone().into_obj()], |t, caps| {
+                u::mk_context(t, N_BEQ_CLASS.get(), "beq", Name::cast_ref(&caps[0]), true)
+            })?;
         let is_enum = super::util::cmd::is_enum_type(c, &n);
-        let (ctx2, n3) = (ctx.clone(), n.clone());
-        let cmds = super::util::cmd::lift_term(c, move |t| {
+        let caps = vec![ctx.clone().into_obj(), n.clone().into_obj()];
+        let cmds = super::util::cmd::lift_term(c, caps, move |t, caps| {
+            let (ctx2, n3) = (Context::cast_ref(&caps[0]), Name::cast_ref(&caps[1]));
             let m: &mut MetaM<'_> = t.inner_mut();
             Ok(LArray::from_vec(if is_enum {
-                mk_beq_enum_cmd(m, &ctx2, &n3)?
+                mk_beq_enum_cmd(m, ctx2, n3)?
             } else {
-                mk_beq_instance_cmds(m, &ctx2, &n3)?
+                mk_beq_instance_cmds(m, ctx2, n3)?
             }))
         })?;
         super::util::cmd::elab_commands(c, &cmds)?;

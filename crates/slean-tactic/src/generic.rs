@@ -34,22 +34,48 @@ impl Monad {
         closure(self.0.to_applicative().to_pure().pure()).apply(vec![erased(), a])
     }
 
-    /// `f <$> x`, through the dictionary's `Functor.map`.
-    pub fn map(&self, x: Obj, f: impl Fn(Obj) -> Obj + 'static) -> Obj {
+    /// `f <$> x`, through the dictionary's `Functor.map`: `f` gets the Lean values `caps` (the
+    /// continuation's captures) and the value.
+    pub fn map_with(
+        &self,
+        x: Obj,
+        caps: Vec<Obj>,
+        f: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+    ) -> Obj {
         let map = closure(self.0.to_applicative().to_functor().map());
-        map.apply(vec![erased(), erased(), continuation(f).into_obj(), x])
+        map.apply(vec![
+            erased(),
+            erased(),
+            continuation(caps, f).into_obj(),
+            x,
+        ])
     }
 
-    /// `x >>= k`: `k` gets the value of `x` and returns the next monadic value.
-    pub fn bind(&self, x: Obj, k: impl Fn(Obj) -> Obj + 'static) -> Obj {
+    /// `x >>= k`: `k` gets the Lean values `caps` and the value of `x`, and returns the next
+    /// monadic value.
+    pub fn bind_with(
+        &self,
+        x: Obj,
+        caps: Vec<Obj>,
+        k: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+    ) -> Obj {
         let bind = closure(self.0.to_bind().bind());
-        bind.apply(vec![erased(), erased(), x, continuation(k).into_obj()])
+        bind.apply(vec![
+            erased(),
+            erased(),
+            x,
+            continuation(caps, k).into_obj(),
+        ])
     }
 }
 
-/// A Rust continuation as a Lean closure of one argument.
-pub fn continuation(k: impl Fn(Obj) -> Obj + 'static) -> Closure {
-    Closure::from_fn(1, move |mut args: Vec<Obj>| {
-        k(args.pop().expect("a continuation takes one argument"))
+/// A Rust continuation as a Lean closure of one argument over the Lean values `caps` (its fixed
+/// arguments, spec 003 FR13).
+pub fn continuation(
+    caps: Vec<Obj>,
+    k: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+) -> Closure {
+    Closure::from_fn_with(caps, 1, move |c, mut args: Vec<Obj>| {
+        k(c, args.pop().expect("a continuation takes one argument"))
     })
 }

@@ -125,17 +125,23 @@ pub fn rename_inaccessibles(
         Nat::small(0),
     );
     let new_id = lean_calls::lean::expr::mvar_id_bang(&mvar_new);
-    let ctx_id = new_id.clone();
-    let x = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+    // The info pairs as Lean arrays (the closure's captures).
+    let fvars = LArray::from_vec(info.iter().map(|(f, _)| f.clone()).collect::<Vec<_>>());
+    let stxs = LArray::from_vec(info.into_iter().map(|(_, s)| s).collect::<Vec<Syntax>>());
+    let caps = vec![new_id.clone().into_obj(), fvars.into_obj(), stxs.into_obj()];
+    let x = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, |t, c, _| {
+        let ctx_id = MVarId::cast_ref(&c[0]);
+        let fvars = LArray::<lean_types::lean::expr::FVarId>::cast_ref(&c[1]);
+        let stxs = LArray::<Syntax>::cast_ref(&c[2]);
         let r = (|| -> MetaResult<()> {
-            let decl = meta(t).get_mvar_decl(&ctx_id)?;
+            let decl = meta(t).get_mvar_decl(ctx_id)?;
             let mctx = slean_core::rt::core_m::copy_of(meta(t).ctx())
                 .with_lctx(decl.lctx().clone())
                 .with_local_instances(decl.local_instances().clone());
             t.with_inner(
                 |m| m.rebind(&mctx),
                 |t| -> MetaResult<()> {
-                    for (fvar_id, stx) in &info {
+                    for (fvar_id, stx) in fvars.iter().zip(stxs.iter()) {
                         lean_calls::lean::elab::binders::add_local_var_info(
                             t,
                             stx.clone(),

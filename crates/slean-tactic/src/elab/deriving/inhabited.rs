@@ -125,6 +125,23 @@ struct Using {
 }
 
 impl Using {
+    /// The Lean values of `self` as a closure's captures, and back (`add_hypotheses` travels
+    /// as a plain `bool`).
+    fn caps(&self) -> Vec<Obj> {
+        vec![
+            self.inductive_type_name.clone().into_obj(),
+            self.ctor_name.clone().into_obj(),
+        ]
+    }
+
+    fn of_caps(c: &[Obj], add_hypotheses: bool) -> Using {
+        Using {
+            inductive_type_name: Name::cast_ref(&c[0]).clone(),
+            ctor_name: Name::cast_ref(&c[1]).clone(),
+            add_hypotheses,
+        }
+    }
+
     /// `addLocalInstancesForParamsAux k xs i insts map`: a local `Inhabited x` instance for each
     /// parameter that has one (a parameter whose instance fails, here or in the rest of the
     /// computation, is retried without it).
@@ -472,9 +489,10 @@ impl Using {
     /// `none` when no default value could be built.
     fn mk_instance_cmd_q(&self, t: &mut TermM<'_>) -> MetaResult<Option<Syntax>> {
         let is_exporting = !lean_calls::lean::private_name::is_private_name(&self.ctor_name);
-        let this = self.clone();
-        let x = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
-            this.mk_instance_cmd_q_body(t)
+        let add = self.add_hypotheses;
+        let x = Closure::from_monadic_fn_with::<TermFamily>(self.caps(), 0, move |t, c, _| {
+            Using::of_caps(c, add)
+                .mk_instance_cmd_q_body(t)
                 .map(|o| lean_types::Option::from_option(o).into_obj())
                 .map_err(|e| e.into_obj())
         });
@@ -512,10 +530,13 @@ impl Using {
         };
         let aux_fun_name = lean_calls::init::prelude::name_append(curr_ns, aux0);
         let ind_val = get_const_info_induct(meta(t), &self.inductive_type_name)?;
-        let this = self.clone();
-        let ind_val2 = ind_val.clone();
-        let body = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
-            this.mk_default_value(t, &ind_val2)
+        let add = self.add_hypotheses;
+        let mut caps = self.caps();
+        caps.push(ind_val.clone().into_obj());
+        let body = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, move |t, c, _| {
+            let ind_val2 = lean_types::lean::declaration::InductiveVal::cast_ref(&c[2]);
+            Using::of_caps(c, add)
+                .mk_default_value(t, ind_val2)
                 .map(|(a, b, used)| {
                     let used: Vec<Nat> = used.into_iter().map(Nat::small).collect();
                     lean_types::Prod::new(a, lean_types::Prod::new(b, LArray::from_vec(used)))
@@ -752,8 +773,10 @@ pub fn mk_inhabited_instance_using(
         ctor_name: ctor_name.clone(),
         add_hypotheses,
     };
-    let cmd = super::util::cmd::lift_term(c, move |t| {
-        u.mk_instance_cmd_q(t).map(lean_types::Option::from_option)
+    let cmd = super::util::cmd::lift_term(c, u.caps(), move |t, caps| {
+        Using::of_caps(caps, add_hypotheses)
+            .mk_instance_cmd_q(t)
+            .map(lean_types::Option::from_option)
     })?;
     match cmd.get() {
         Some(cmd) => {

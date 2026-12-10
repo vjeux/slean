@@ -3,6 +3,7 @@
 //! automatically).
 
 use lean_obj::LArray;
+use lean_obj::Value as _;
 use lean_types::init::prelude::Name;
 use lean_types::monad::CommandM;
 use slean_meta::imports::MetaResult;
@@ -15,9 +16,11 @@ pub fn mk_size_of_handler(c: &mut CommandM<'_>, decl_names: &[Name]) -> MetaResu
     for n in decl_names {
         let n1 = n.clone();
         super::util::cmd::without_expose_from_ctors(c, n, move |c| {
-            let n2 = n1.clone();
-            super::util::cmd::lift_term(c, move |t| {
-                lean_calls::lean::meta::size_of::mk_size_of_instances(t.inner_mut(), n2.clone())
+            super::util::cmd::lift_term(c, vec![n1.clone().into_obj()], |t, caps| {
+                lean_calls::lean::meta::size_of::mk_size_of_instances(
+                    t.inner_mut(),
+                    Name::cast_ref(&caps[0]).clone(),
+                )
             })
         })?;
     }

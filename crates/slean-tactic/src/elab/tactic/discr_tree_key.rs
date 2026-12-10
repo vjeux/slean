@@ -30,20 +30,21 @@ pub fn mk_key(m: &mut MetaM<'_>, e: &Expr, simp: bool) -> MetaResult<LArray<Key>
     if !simp {
         return mk_path(m, ty);
     }
-    let x = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+    let x = Closure::from_monadic_fn_with::<MetaFamily>(vec![ty.into_obj()], 0, |m, c, _| {
+        let ty = Expr::cast_ref(&c[0]);
         let r = (|| -> MetaResult<LArray<Key>> {
-            if let Some(p) = lean_calls::lean::util::recognizers::eq_q(&ty).get() {
+            if let Some(p) = lean_calls::lean::util::recognizers::eq_q(ty).get() {
                 return mk_path(m, p.snd().fst().clone());
             }
-            if let Some(p) = lean_calls::lean::util::recognizers::iff_q(&ty).get() {
+            if let Some(p) = lean_calls::lean::util::recognizers::iff_q(ty).get() {
                 return mk_path(m, p.fst().clone());
             }
-            if let Some(p) = lean_calls::lean::util::recognizers::ne_q(&ty).get() {
+            if let Some(p) = lean_calls::lean::util::recognizers::ne_q(ty).get() {
                 let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
                 let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, rhs)?;
                 return mk_path(m, eq);
             }
-            if let Some(p) = lean_calls::lean::util::recognizers::not_q(&ty).get() {
+            if let Some(p) = lean_calls::lean::util::recognizers::not_q(ty).get() {
                 return mk_path(m, p.clone());
             }
             mk_path(m, ty.clone())
@@ -98,12 +99,12 @@ fn eval_key_cmd(
     kind: &'static LeanStatic<Name>,
     simp: bool,
 ) -> MetaResult<()> {
-    let stx = stx.clone();
-    crate::elab::deriving::util::cmd::lift_term(c, move |t| {
-        if !syntax::is_node_of(&stx, kind.get(), 2) {
+    crate::elab::deriving::util::cmd::lift_term(c, vec![stx.clone().into_obj()], move |t, caps| {
+        let stx = Syntax::cast_ref(&caps[0]);
+        if !syntax::is_node_of(stx, kind.get(), 2) {
             return crate::elab::tactic::elab_term::throw_unsupported_syntax();
         }
-        let ty = get_type(t, &syntax::arg(&stx, 1))?;
+        let ty = get_type(t, &syntax::arg(stx, 1))?;
         let keys = mk_key(t.inner_mut(), &ty, simp)?;
         let msg = lean_calls::lean::meta::discr_tree::basic::keys_as_pattern(
             t.inner_mut().inner_mut(),

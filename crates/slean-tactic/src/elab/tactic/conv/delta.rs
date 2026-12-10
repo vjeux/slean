@@ -26,9 +26,10 @@ pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         }
         let lhs = get_lhs(t)?;
         let lhs = t.inner_mut().inner_mut().instantiate_mvars(lhs);
-        let names = std::rc::Rc::new(decl_names);
-        let p = Closure::from_fn(1, move |mut args| {
+        let names = lean_obj::LArray::from_vec(decl_names);
+        let p = Closure::from_fn_with(vec![names.into_obj()], 1, |c, mut args| {
             let n = Name::from_obj(args.pop().expect("one argument"));
+            let names = lean_obj::LArray::<Name>::cast_ref(&c[0]);
             Obj::boxed(names.iter().any(|x| calls::name_beq(x, &n)) as usize)
         });
         let lhs_new = lean_calls::lean::meta::tactic::delta::delta_expand(

@@ -846,20 +846,16 @@ pub mod exports {
         mvar_ids: LArray<MVarId>,
     ) -> Obj {
         crate::init_ports();
-        let (inst_mctx, inst_monad, mvar_ids) = (
-            inst_mctx.into_obj(),
-            inst_monad.into_obj(),
-            mvar_ids.into_obj(),
-        );
+        let (inst_mctx, inst_monad) = (inst_mctx.into_obj(), inst_monad.into_obj());
         let get_mctx = dict_field(&inst_mctx, 0);
-        let im = inst_monad.clone();
-        let f = Closure::from_fn(1, move |args| {
+        let caps = vec![inst_monad.clone(), mvar_ids.into_obj()];
+        let f = Closure::from_fn_with(caps, 1, |c, args| {
             let mctx = lean_types::lean::metavar_context::MetavarContext::from_obj(args[0].clone());
-            let ids: Vec<MVarId> = LArray::<MVarId>::from_obj(mvar_ids.clone())
-                .iter()
-                .cloned()
-                .collect();
-            monad_pure(&im, LArray::from_vec(sort_with_mctx(&mctx, ids)).into_obj())
+            let ids: Vec<MVarId> = LArray::<MVarId>::cast_ref(&c[1]).iter().cloned().collect();
+            monad_pure(
+                &c[0],
+                LArray::from_vec(sort_with_mctx(&mctx, ids)).into_obj(),
+            )
         });
         monad_bind(&inst_monad, get_mctx, f)
     }
@@ -873,11 +869,15 @@ pub mod exports {
         // `return (← sortMVarIdArrayByIndex mvarIds)`
         let im = inst_monad.clone().into_obj();
         let x = sort_mvar_id_array_by_index(inst_mctx, inst_monad, mvar_ids);
-        monad_bind(
-            &im.clone(),
-            x,
-            Closure::from_fn(1, move |args| monad_pure(&im, args[0].clone())),
-        )
+        let pure = Closure::from_fn_with(vec![im.clone()], 1, |c, args| {
+            monad_pure(&c[0], args[0].clone())
+        });
+        monad_bind(&im, x, pure)
+    }
+
+    /// `liftMetaM a`: `MonadLiftT.monadLift` (a one-field class) applied to the `MetaM` action.
+    fn lift_meta(inst_lift: &Obj, a: Closure) -> Obj {
+        Closure::from_obj(inst_lift.clone()).apply(vec![Obj::boxed(0), a.into_obj()])
     }
 
     pub fn collect_fresh_mvars(
@@ -887,46 +887,45 @@ pub mod exports {
     ) -> Obj {
         crate::init_ports();
         let (inst_monad, inst_lift) = (inst_monad.into_obj(), inst_lift.into_obj());
-        // `liftMetaM`: `MonadLiftT.monadLift` (a one-field class).
-        let lift = move |a: Closure| -> Obj {
-            Closure::from_obj(inst_lift.clone()).apply(vec![Obj::boxed(0), a.into_obj()])
-        };
         let get_mctx = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, |m, _| {
             Ok(m.with_state(|s| s.mctx().clone()).into_obj())
         });
-        let (im, lift2) = (inst_monad.clone(), lift.clone());
-        let f = Closure::from_fn(1, move |args| {
+        // Each continuation's Lean values are its captures: the instances, `k`, then what the
+        // earlier steps produced.
+        let caps = vec![inst_monad.clone(), inst_lift.clone(), k];
+        let f = Closure::from_fn_with(caps, 1, |c, args| {
             use lean_types::lean::metavar_context::MetavarContextApi;
             let saved =
                 lean_types::lean::metavar_context::MetavarContext::from_obj(args[0].clone())
                     .mvar_counter()
                     .clone();
-            let (im2, lift3) = (im.clone(), lift2.clone());
-            let g = Closure::from_fn(1, move |args| {
-                let val = Expr::from_obj(args[0].clone());
-                let saved = saved.clone();
-                let v2 = val.clone();
-                let action =
-                    Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+            let caps = vec![c[0].clone(), c[1].clone(), saved.into_obj()];
+            let g = Closure::from_fn_with(caps, 1, |c, args| {
+                let val = args[0].clone();
+                let action = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+                    vec![val.clone(), c[2].clone()],
+                    0,
+                    |m, c, _| {
                         let ids = lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(
                             m,
-                            v2.clone(),
+                            Expr::cast_ref(&c[0]).clone(),
                         )
                         .map_err(|e| e.into_obj())?;
                         let ids: Vec<MVarId> = ids.iter().cloned().collect();
-                        let ids = super::filter_old_mvars(m, &ids, &saved);
+                        let ids = super::filter_old_mvars(m, &ids, Nat::cast_ref(&c[1]));
                         Ok(LArray::from_vec(super::sort_mvar_ids_by_index(m, ids)).into_obj())
-                    });
-                let im3 = im2.clone();
-                let h = Closure::from_fn(1, move |args| {
+                    },
+                );
+                let h = Closure::from_fn_with(vec![c[0].clone(), val], 1, |c, args| {
                     let ids = LArray::<MVarId>::from_obj(args[0].clone());
-                    monad_pure(&im3, lean_types::Prod::new(val.clone(), ids).into_obj())
+                    let val = Expr::cast_ref(&c[1]).clone();
+                    monad_pure(&c[0], lean_types::Prod::new(val, ids).into_obj())
                 });
-                monad_bind(&im2, lift3(action), h)
+                monad_bind(&c[0], lift_meta(&c[1], action), h)
             });
-            monad_bind(&im, k.clone(), g)
+            monad_bind(&c[0], c[2].clone(), g)
         });
-        monad_bind(&inst_monad, lift(get_mctx), f)
+        monad_bind(&inst_monad, lift_meta(&inst_lift, get_mctx), f)
     }
 
     pub fn with_collecting_new_goals_from(

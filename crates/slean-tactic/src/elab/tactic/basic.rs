@@ -648,21 +648,26 @@ fn profileit_tactic(
     category: &str,
     opts: &lean_types::lean::data::options::Options,
     decl: Name,
-    x: impl Fn(&mut TacticM<'_>) -> TacticResult<()> + 'static,
+    caps: Vec<lean_obj::Obj>,
+    x: fn(&mut TacticM<'_>, &[lean_obj::Obj]) -> TacticResult<()>,
 ) -> TacticResult<()> {
+    use lean_obj::Value;
     use lean_obj::closure::Closure;
     if !lean_calls::lean::util::profile::get_profiler(opts.clone()) {
-        return x(t);
+        return x(t, &caps);
     }
-    let action =
-        Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| match x(t) {
+    let action = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+        caps,
+        0,
+        move |t, c, _| match x(t, c) {
             Ok(()) => Ok(lean_obj::Obj::boxed(0)),
             Err(e) => Err(e.into_obj()),
-        });
+        },
+    );
     let n = <TacticM<'static> as lean_obj::monad::MonadHandle>::ARGS;
-    let bind = Closure::from_fn(n + 1, move |mut args| {
+    let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |c, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(action.apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&c[0]).apply(args)))
     });
     let eio = bind
         .call(t, Vec::new())
@@ -705,13 +710,21 @@ fn with_ref_rec_depth_fresh_scope<R>(
 /// `evalTactic stx`: runs the tactic `stx` (a sequence, the elaborators of its kind, or its
 /// macros), backtracking between alternatives and reporting the last failure.
 pub fn eval_tactic_impl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_obj::Value;
     lean_calls::lean::core_m::check_system(core(t), lean_obj::LString::new("tactic execution"))?;
     let opts = lean_calls::lean::core_m::checked_options(core(t).ctx());
     let decl = lean_calls::init::prelude::get_kind(stx.clone());
-    let stx = stx.clone();
-    profileit_tactic(t, "tactic execution", &opts, decl, move |t| {
-        with_ref_rec_depth_fresh_scope(t, &stx, |t| eval_tactic_body(t, &stx))
-    })
+    profileit_tactic(
+        t,
+        "tactic execution",
+        &opts,
+        decl,
+        vec![stx.clone().into_obj()],
+        |t, c| {
+            let stx = Syntax::cast_ref(&c[0]);
+            with_ref_rec_depth_fresh_scope(t, stx, |t| eval_tactic_body(t, stx))
+        },
+    )
 }
 
 fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
@@ -986,11 +999,11 @@ fn promise_result_d(
         lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
             .get()
             .clone();
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+    let f = lean_obj::closure::Closure::from_fn_with(vec![dflt.into_obj()], 1, |c, mut args| {
         let o = lean_types::Option::<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>::from_obj(args.remove(0));
         match o.get() {
             Some(v) => v.clone().into_obj(),
-            None => dflt.clone().into_obj(),
+            None => c[0].clone(),
         }
     });
     let p = promise.clone().into_obj();
@@ -1437,11 +1450,11 @@ pub fn promise_result_d_with<T: lean_obj::Value + Clone + 'static>(
     dflt: T,
 ) -> lean_obj::Obj {
     use lean_obj::Value;
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+    let f = lean_obj::closure::Closure::from_fn_with(vec![dflt.into_obj()], 1, |c, mut args| {
         let o = lean_types::Option::<T>::from_obj(args.remove(0));
         match o.get() {
             Some(v) => v.clone().into_obj(),
-            None => dflt.clone().into_obj(),
+            None => c[0].clone(),
         }
     });
     let p = promise.clone().into_obj();
@@ -1516,10 +1529,13 @@ pub fn with_save_info_context_in<'b, H, R>(
     );
     let assignment = st.assignment().clone();
     use lean_obj::Value;
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+    let caps = vec![assignment.into_obj(), info.into_obj()];
+    let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
         let tree = InfoTree::from_obj(args.remove(0));
-        let tree = lean_calls::lean::elab::info_tree::basic::substitute(tree, &assignment);
-        InfoTree::context(PartialContextInfo::command_ctx(info.clone()), tree).into_obj()
+        let assignment = lean_obj::Value::cast_ref(&c[0]);
+        let tree = lean_calls::lean::elab::info_tree::basic::substitute(tree, assignment);
+        let info = CommandContextInfo::cast_ref(&c[1]).clone();
+        InfoTree::context(PartialContextInfo::command_ctx(info), tree).into_obj()
     });
     let trees = lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
     let merged = lean_calls::lean::data::persistent_array::append(trees_saved, &trees);
@@ -1657,10 +1673,11 @@ pub mod exports {
         let r = crate::syntax::mk_null_node(vec![arrow, body]);
         let get_ref = field(&inst_ref, 0);
         let with_ref = field(&inst_ref, 1);
-        let f = Closure::from_fn(1, move |args| {
+        let caps = vec![r.into_obj(), with_ref, x];
+        let f = Closure::from_fn_with(caps, 1, |c, args| {
             let old = Syntax::from_obj(args[0].clone());
-            let r = crate::syntax::replace_ref(&r, &old);
-            Closure::from_obj(with_ref.clone()).apply(vec![Obj::boxed(0), r.into_obj(), x.clone()])
+            let r = crate::syntax::replace_ref(Syntax::cast_ref(&c[0]), &old);
+            Closure::from_obj(c[1].clone()).apply(vec![Obj::boxed(0), r.into_obj(), c[2].clone()])
         });
         Closure::from_obj(field(&inst_monad, 1)).apply(vec![
             Obj::boxed(0),

@@ -512,20 +512,9 @@ fn with_narrowed_arg_tactic_reuse(
 
 /// `evalWithAnnotateState`: `with_annotate_state stx tac`.
 pub fn eval_with_annotate_state(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value};
-    let stx2 = stx.clone();
-    let x = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
-        with_narrowed_arg_tactic_reuse(t, 2, eval_tactic_closure(), &stx2)
-            .map(|()| Obj::boxed(0))
-            .map_err(|e| e.into_obj())
-    });
-    lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
-        t,
-        syntax::arg(stx, 1),
-        x.into_obj(),
-    )
-    .map(drop)
+    crate::elab::tactic::basic::with_tactic_info_context(t, &syntax::arg(stx, 1), |t| {
+        with_narrowed_arg_tactic_reuse(t, 2, eval_tactic_closure(), stx)
+    })
 }
 
 /// `evalSeq1`: `evalSepTactics stx[0]`.
@@ -582,15 +571,7 @@ fn with_tactic_info_context(
     stx: Syntax,
     x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()> + 'static,
 ) -> TacticResult<()> {
-    use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value};
-    let x = std::cell::RefCell::new(Some(x));
-    let act = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
-        let x = x.borrow_mut().take().expect("run once");
-        x(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
-    });
-    lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(t, stx, act.into_obj())
-        .map(drop)
+    crate::elab::tactic::basic::with_tactic_info_context(t, &stx, x)
 }
 
 /// `closeUsingOrAdmit tac` with a Rust `tac`.
@@ -598,14 +579,7 @@ fn close_using_or_admit(
     t: &mut TacticM<'_>,
     tac: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()> + 'static,
 ) -> TacticResult<()> {
-    use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value};
-    let tac = std::cell::RefCell::new(Some(tac));
-    let act = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
-        let tac = tac.borrow_mut().take().expect("run once");
-        tac(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
-    });
-    lean_calls::lean::elab::tactic::basic::close_using_or_admit(t, act.into_obj()).map(drop)
+    crate::elab::tactic::basic::close_using_or_admit(t, tac)
 }
 
 /// The `tag hs*` alternatives of a `case` tactic.
@@ -1112,16 +1086,11 @@ fn intro_match_expand(
     match_alts: &Syntax,
 ) -> TacticResult<Syntax> {
     use lean_obj::Value;
-    let (r, alts) = (stx.clone(), match_alts.clone());
-    let x = lean_obj::closure::Closure::from_fn(2, move |mut args| {
+    let caps = vec![stx.clone().into_obj(), match_alts.clone().into_obj()];
+    let x = lean_obj::closure::Closure::from_fn_with(caps, 2, |c, mut args| {
         let st = args.pop().expect("two arguments");
         let ctx = args.pop().expect("two arguments");
-        expand_match_alts_into_match_tactic_boxed(
-            r.clone().into_obj(),
-            alts.clone().into_obj(),
-            ctx,
-            st,
-        )
+        expand_match_alts_into_match_tactic_boxed(c[0].clone(), c[1].clone(), ctx, st)
     });
     lift_macro_m_intro_match(t, lean_obj::Obj::boxed(0), x.into_obj())
 }
@@ -1470,12 +1439,19 @@ fn sep_go_even_body(
         meta(t).inner_mut().state().update(|s| {
             let st = s.info_state().clone();
             let assignment = st.assignment().clone();
-            let tr = trailing.clone();
-            let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+            let caps = vec![assignment.into_obj(), trailing.clone().into_obj()];
+            let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
                 let tree =
                     lean_types::lean::elab::info_tree::types::InfoTree::from_obj(args.remove(0));
-                let tree = lean_calls::lean::elab::info_tree::basic::substitute(tree, &assignment);
-                lean_calls::lean::elab::info_tree::basic::add_trailing(tr.clone(), tree).into_obj()
+                let tree = lean_calls::lean::elab::info_tree::basic::substitute(
+                    tree,
+                    lean_obj::Value::cast_ref(&c[0]),
+                );
+                lean_calls::lean::elab::info_tree::basic::add_trailing(
+                    lean_obj::Value::from_obj(c[1].clone()),
+                    tree,
+                )
+                .into_obj()
             });
             let trees2 =
                 lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());

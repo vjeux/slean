@@ -122,30 +122,34 @@ fn type_check_note(m: &mut MetaM<'_>, e: &Expr, ex: Exception) -> MetaResult<Exc
             let ExceptionView::Error { r#ref, msg } = ex.view() else {
                 return Ok(ex);
             };
-            let e2 = e.clone();
-            let lazy = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-                let r: MetaResult<MessageData> = lean_obj::except::try_catch(
-                    m,
-                    |m| {
-                        lean_calls::lean::meta::check::meta_check(
-                            m,
-                            e2.clone(),
-                            lean_types::init::meta_types::TransparencyMode::Implicit as u8,
-                        )?;
-                        Ok(lean_calls::lean::message::NIL.get().clone())
-                    },
-                    |_, ex: Exception| {
-                        let full = calls::exception_to_message_data(&ex);
-                        let note = m!(
-                            "The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.\nFull error:",
-                            slean_core::rt::message::indent_d(full)
-                        );
-                        Ok(lean_calls::lean::message::note(note))
-                    },
-                );
-                r.map(|msg| msg.into_obj())
-                    .map_err(|e: Exception| e.into_obj())
-            });
+            let lazy = Closure::from_monadic_fn_with::<MetaFamily>(
+                vec![e.clone().into_obj()],
+                0,
+                |m, c, _| {
+                    let e2 = Expr::cast_ref(&c[0]);
+                    let r: MetaResult<MessageData> = lean_obj::except::try_catch(
+                        m,
+                        |m| {
+                            lean_calls::lean::meta::check::meta_check(
+                                m,
+                                e2.clone(),
+                                lean_types::init::meta_types::TransparencyMode::Implicit as u8,
+                            )?;
+                            Ok(lean_calls::lean::message::NIL.get().clone())
+                        },
+                        |_, ex: Exception| {
+                            let full = calls::exception_to_message_data(&ex);
+                            let note = m!(
+                                "The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.\nFull error:",
+                                slean_core::rt::message::indent_d(full)
+                            );
+                            Ok(lean_calls::lean::message::note(note))
+                        },
+                    );
+                    r.map(|msg| msg.into_obj())
+                        .map_err(|e: Exception| e.into_obj())
+                },
+            );
             let note = lean_calls::lean::meta::basic::of_lazy_m(
                 lazy.into_obj(),
                 LArray::from_vec(vec![e.clone()]),

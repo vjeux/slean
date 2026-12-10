@@ -12,6 +12,7 @@ use crate::names;
 use crate::runtime::TacticResult;
 use crate::syntax;
 use lean_obj::LeanStatic;
+use lean_obj::Value as _;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalDeclView;
@@ -327,44 +328,47 @@ pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> 
     if !syntax::is_node_of(stx, KIND_GUARD_CMD.get(), 2) {
         return crate::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let e = syntax::arg(stx, 1);
-    crate::elab::deriving::util::cmd::lift_term(c, move |t| {
-        let bool_c = Expr::r#const(dotted(&["Bool"]), lean_types::List::nil());
-        let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
-            t,
-            e.clone(),
-            lean_types::Option::some(bool_c.clone()),
-            true,
-            true,
-            lean_types::Option::none(),
-        )?;
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
-            t, false,
-        )?;
-        let e = t.inner_mut().instantiate_mvars(e);
-        let mvars = slean_meta::collect_mvars::get_mvars(t.inner_mut(), &e)?;
-        if mvars.is_empty() {
-            // `DefinitionSafety.safe`
-            let v = eval_expr(t.inner_mut(), bool_c, e.clone(), 1, false)?;
-            if v.unbox() != Some(1) {
-                return crate::meta::tactic::util::throw_error(
-                    t.inner_mut(),
-                    m!(
-                        "Expression",
-                        slean_core::rt::message::indent_expr(&e),
-                        "\ndid not evaluate to `true`"
-                    ),
-                );
-            }
-        } else {
-            lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+    crate::elab::deriving::util::cmd::lift_term(
+        c,
+        vec![syntax::arg(stx, 1).into_obj()],
+        |t, caps| {
+            let bool_c = Expr::r#const(dotted(&["Bool"]), lean_types::List::nil());
+            let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
                 t,
-                &lean_obj::LArray::from_vec(mvars),
+                Syntax::cast_ref(&caps[0]).clone(),
+                lean_types::Option::some(bool_c.clone()),
+                true,
+                true,
                 lean_types::Option::none(),
             )?;
-        }
-        Ok(crate::elab::deriving::util::cmd::unit())
-    })
+            lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
+                t, false,
+            )?;
+            let e = t.inner_mut().instantiate_mvars(e);
+            let mvars = slean_meta::collect_mvars::get_mvars(t.inner_mut(), &e)?;
+            if mvars.is_empty() {
+                // `DefinitionSafety.safe`
+                let v = eval_expr(t.inner_mut(), bool_c, e.clone(), 1, false)?;
+                if v.unbox() != Some(1) {
+                    return crate::meta::tactic::util::throw_error(
+                        t.inner_mut(),
+                        m!(
+                            "Expression",
+                            slean_core::rt::message::indent_expr(&e),
+                            "\ndid not evaluate to `true`"
+                        ),
+                    );
+                }
+            } else {
+                lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+                    t,
+                    &lean_obj::LArray::from_vec(mvars),
+                    lean_types::Option::none(),
+                )?;
+            }
+            Ok(crate::elab::deriving::util::cmd::unit())
+        },
+    )
     .map(drop)
 }
 
@@ -383,21 +387,27 @@ pub fn eval_guard_expr_cmd(
         syntax::arg(stx, 2),
         syntax::arg(stx, 3),
     );
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |t, _| {
+    let caps = vec![r.into_obj(), eq.into_obj(), p.into_obj()];
+    let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(caps, 1, |t, c, _| {
+        let (r, eq, p) = (
+            Syntax::cast_ref(&c[0]),
+            Syntax::cast_ref(&c[1]),
+            Syntax::cast_ref(&c[2]),
+        );
         let run = |t: &mut TermM<'_>| -> MetaResult<()> {
-            let Some(mk) = to_match_kind(&eq, "equal") else {
+            let Some(mk) = to_match_kind(eq, "equal") else {
                 return crate::elab::tactic::elab_term::throw_unsupported_syntax();
             };
-            if !elab_and_eval_match_kind(t, mk, &r, &p)? {
+            if !elab_and_eval_match_kind(t, mk, r, p)? {
                 return crate::meta::tactic::util::throw_error(
                     t.inner_mut(),
                     m!(
                         "Failed: `",
-                        slean_core::rt::message::of_syntax(&r),
+                        slean_core::rt::message::of_syntax(r),
                         "` is not ",
                         match_kind_descr(mk),
                         " `",
-                        slean_core::rt::message::of_syntax(&p),
+                        slean_core::rt::message::of_syntax(p),
                         "`"
                     ),
                 );

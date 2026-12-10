@@ -241,13 +241,16 @@ pub fn erase_macro_scopes(n: &Name) -> Name {
     init_prelude::erase_macro_scopes(n)
 }
 
-/// `n.modifyBase f`.
-pub fn modify_base(n: &Name, f: impl Fn(&Name) -> Name + 'static) -> Name {
-    let f = Closure::from_fn(1, move |mut args: Vec<Obj>| {
-        let n = Name::from_obj(args.pop().expect("one argument"));
-        f(&n).into_obj()
-    });
-    init_meta_defs::modify_base(n.clone(), f.into_obj())
+/// `n.modifyBase f` (Init/Meta/Defs.lean): `f` on the name under its macro scopes.
+pub fn modify_base(n: &Name, f: impl Fn(&Name) -> Name) -> Name {
+    use lean_types::init::prelude::MacroScopesViewApi;
+    if init_prelude::has_macro_scopes(n) {
+        let view = init_prelude::extract_macro_scopes(n.clone());
+        let base = f(view.name());
+        init_prelude::review(view.with_name(base))
+    } else {
+        f(n)
+    }
 }
 
 /// `a ++ b` for names (`Name.append`, macro scopes included).
@@ -477,15 +480,15 @@ pub fn metavar_context_revert(
     id: &MVarId,
     preserve_order: bool,
 ) -> MetaResult<(Expr, Vec<Expr>)> {
-    let xs = larray(to_revert);
-    let id = id.clone();
+    let caps = vec![larray(to_revert).into_obj(), id.clone().into_obj()];
     // The `MkBindingM` action: applied by `liftMkBindingM` to its context and state.
-    let x = Closure::from_fn(2, move |mut args: Vec<Obj>| {
+    let x = Closure::from_fn_with(caps, 2, move |c, mut args: Vec<Obj>| {
         let st = args.pop().expect("two arguments");
         let ctx = args.pop().expect("two arguments");
         let ctx = lean_types::lean::metavar_context::MkBindingMContext::from_obj(ctx);
         let st = lean_types::lean::metavar_context::MkBindingState::from_obj(st);
-        mctx_calls::metavar_context_revert(&xs, id.clone(), preserve_order, &ctx, st).into_obj()
+        let (xs, id) = (LArray::<Expr>::cast_ref(&c[0]), MVarId::cast_ref(&c[1]));
+        mctx_calls::metavar_context_revert(xs, id.clone(), preserve_order, &ctx, st).into_obj()
     });
     let r: Prod<Expr, LArray<Expr>> = meta_basic::lift_mk_binding_m(m, x.into_obj())?;
     Ok((r.fst().clone(), r.snd().iter().cloned().collect()))
@@ -521,7 +524,7 @@ pub fn modify_lctx(m: &mut MetaM<'_>, id: &MVarId, f: impl FnOnce(LocalContext) 
         return;
     };
     let new = f(decl.lctx().clone());
-    let set = Closure::from_fn(1, move |_| new.clone().into_obj());
+    let set = Closure::from_fn_with(vec![new.into_obj()], 1, |c, _| c[0].clone());
     m.modify_mctx(|mctx| mctx_calls::modify_expr_m_var_l_ctx(mctx, id.clone(), set.into_obj()));
 }
 
@@ -1051,10 +1054,12 @@ pub fn depends_on_fvar_set(
     e: &Expr,
     set: &std::collections::HashSet<FVarId>,
 ) -> MetaResult<bool> {
-    let set = std::rc::Rc::new(set.clone());
-    let pf = Closure::from_fn(1, move |mut args| {
+    // The set as a Lean array (the closure's capture): a linear scan, the sets being small.
+    let arr = LArray::from_vec(set.iter().cloned().collect::<Vec<FVarId>>());
+    let pf = Closure::from_fn_with(vec![arr.into_obj()], 1, |c, mut args| {
         let f = FVarId::from_obj(args.pop().expect("one argument"));
-        Obj::boxed(set.contains(&f) as usize)
+        let found = LArray::<FVarId>::cast_ref(&c[0]).iter().any(|g| g == &f);
+        Obj::boxed(found as usize)
     });
     let pm = Closure::from_fn(1, |_| Obj::boxed(0));
     let (monad, mctx) = meta_instances();
@@ -1108,10 +1113,11 @@ pub fn find_local_decl_depends_on(
             pf(&f).then_some(f)
         })
         .collect();
-    let answers = std::rc::Rc::new(answers);
-    let pf_obj = Closure::from_fn(1, move |mut args| {
+    let arr = LArray::from_vec(answers.into_iter().collect::<Vec<FVarId>>());
+    let pf_obj = Closure::from_fn_with(vec![arr.into_obj()], 1, |c, mut args| {
         let f = FVarId::from_obj(args.pop().expect("one argument"));
-        Obj::boxed(answers.contains(&f) as usize)
+        let found = LArray::<FVarId>::cast_ref(&c[0]).iter().any(|g| g == &f);
+        Obj::boxed(found as usize)
     });
     let pm = Closure::from_fn(1, |_| Obj::boxed(0));
     let (monad, mctx) = meta_instances();
@@ -1353,11 +1359,11 @@ pub fn find_local_decl_depends_on_any(
     d: &LocalDecl,
     fvar_ids: &[FVarId],
 ) -> MetaResult<bool> {
-    let set: std::collections::HashSet<FVarId> = fvar_ids.iter().cloned().collect();
-    let set = std::rc::Rc::new(set);
-    let pf_obj = Closure::from_fn(1, move |mut args| {
+    let arr = LArray::from_vec(fvar_ids.to_vec());
+    let pf_obj = Closure::from_fn_with(vec![arr.into_obj()], 1, |c, mut args| {
         let f = FVarId::from_obj(args.pop().expect("one argument"));
-        Obj::boxed(set.contains(&f) as usize)
+        let found = LArray::<FVarId>::cast_ref(&c[0]).iter().any(|g| g == &f);
+        Obj::boxed(found as usize)
     });
     let pm = Closure::from_fn(1, |_| Obj::boxed(0));
     let (monad, mctx) = meta_instances();
