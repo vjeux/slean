@@ -995,3 +995,6 @@ Lean.Meta.withRestoreOrSaveFull = basic_state::exports::with_restore_or_save_ful
 # pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.setAllDiagRanges = realize::exports::set_all_diag_ranges
 # pending (batch off until the landing gate): Lean.Meta.realizeValue = realize::exports::realize_value
 # pending (batch off until the landing gate): Lean.Meta.realizeConst = realize::exports::realize_const
+# pending (batch off until the landing gate): Lean.Meta.whnfEasyCases = whnf::exports::whnf_easy_cases_e
+# pending (batch off until the landing gate): Lean.Meta.withNatValue = whnf::exports::with_nat_value_e
+# pending (batch off until the landing gate): Lean.Meta.reduceUnaryNatOp = whnf::exports::reduce_unary_nat_op_e

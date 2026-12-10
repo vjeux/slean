@@ -1803,6 +1803,46 @@ fn nat_str(n: &Nat) -> String {
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `whnfEasyCases e k` with `k` a Lean function `Expr → MetaM Expr`.
+    pub fn whnf_easy_cases_e(m: &mut MetaM<'_>, e: Expr, k: lean_obj::Obj) -> MetaResult<Expr> {
+        let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
+        super::whnf_easy_cases(m, e, &mut |m, e| {
+            k.call(m, vec![lean_obj::Value::into_obj(e)])
+                .map(<Expr as lean_obj::Value>::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+    /// `withNatValue a k` with `k` a Lean function `Nat → MetaM (Option α)`.
+    pub fn with_nat_value_e(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        k: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        let Some(n) = super::nat_value(m, &a)? else {
+            return Ok(lean_obj::Value::into_obj(
+                lean_types::Option::<lean_obj::Obj>::from_option(None),
+            ));
+        };
+        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k)
+            .call(m, vec![lean_obj::Value::into_obj(n)])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+    /// `reduceUnaryNatOp f a` with `f` a Lean function `Nat → Nat`.
+    pub fn reduce_unary_nat_op_e(
+        m: &mut MetaM<'_>,
+        f: lean_obj::Obj,
+        a: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let Some(n) = super::nat_value(m, &a)? else {
+            return Ok(lean_types::Option::from_option(None));
+        };
+        let r = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f)
+            .apply1(lean_obj::Value::into_obj(n));
+        Ok(lean_types::Option::from_option(Some(
+            lc::expr::mk_raw_nat_lit(<Nat as lean_obj::Value>::from_obj(r)),
+        )))
+    }
+
     // The helpers' own entries (the module's sweep).
 
     pub fn get_const_info_q_e(
