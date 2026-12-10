@@ -433,3 +433,14 @@ pub struct GrindTacticFamily;
 impl lean_obj::closure::MonadFamily for GrindTacticFamily {
     type Handle<'a> = GrindTacticM<'a>;
 }
+/// `Lean.Doc.DocM := ReaderT Doc.Context (StateRefT Doc.InternalState (StateRefT Doc.State
+/// TermElabM))` (`Lean/Elab/DocString.lean`; docstring track): `Doc.Context` is a structure of one
+/// `SuggestionMode`, an enumeration passed unboxed (`u8`).
+pub type DocM<'a> = lean_obj::monad::ScalarReaderLayer<
+    u8,
+    StateLayer<
+        'a,
+        elab::doc_string::InternalState,
+        StateLayer<'a, elab::doc_string::State, TermM<'a>>,
+    >,
+>;

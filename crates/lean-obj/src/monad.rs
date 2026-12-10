@@ -693,6 +693,21 @@ impl<'a, T: ScalarArg, I: FromArgs<'a>> FromArgs<'a> for ScalarReaderLayer<T, I>
 }
 
 impl<T: ScalarArg, I: MonadHandle> ScalarReaderLayer<T, I> {
+    /// A scalar reader layer of value `val` over `inner` (`ReaderT.run x val` for an `x` of the
+    /// outer monad, run from the inner one).
+    pub fn new(val: T, inner: I) -> Self {
+        ScalarReaderLayer { val, inner }
+    }
+    /// This handle with its inner layer replaced by `f`'s (as [`Layer::map_inner`]).
+    pub fn map_inner<'b, J: MonadHandle>(
+        &'b mut self,
+        f: impl FnOnce(&'b mut I) -> J,
+    ) -> ScalarReaderLayer<T, J> {
+        ScalarReaderLayer {
+            val: self.val,
+            inner: f(&mut self.inner),
+        }
+    }
     /// The context.
     pub fn val(&self) -> T {
         self.val
@@ -729,5 +744,19 @@ mod tests {
             a.push(std::ptr::null_mut());
         }
         assert_eq!(a.as_slice().len(), 13);
+    }
+
+    /// spec 016 FR25: a scalar reader passes its value as the raw word and marks its slot in
+    /// `SCALARS`, so that a closure application (`Closure::call`) boxes it exactly once.
+    #[test]
+    fn a_scalar_readers_value_is_a_raw_word_boxed_once_in_closures() {
+        let m = ScalarReaderLayer::new(1u8, Io(PhantomData));
+        let mut direct = AbiArgs::new();
+        m.push_args(&mut direct);
+        assert_eq!(direct.as_slice(), &[1usize as *mut lean_object]);
+        assert_eq!(
+            <ScalarReaderLayer<u8, Io<'static>> as MonadHandle>::SCALARS,
+            1
+        );
     }
 }
