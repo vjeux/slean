@@ -1218,3 +1218,4 @@ Lean.Elab.Term.withSynthesize._redArg._lam_0 = synthetic_m_vars::with_synthesize
 Lean.Elab.Term.withSynthesizeLight._redArg._lam_0 = synthetic_m_vars::with_synthesize_light_lam_0 (via Lean.Elab.Term.TermElabM)
 Lean.Elab.Term.withSynthesize = synthetic_m_vars::with_synthesize_entry
 Lean.Elab.Term.withSynthesizeLight = synthetic_m_vars::with_synthesize_light_entry
+# pending (runtime, reached batch 5): Lean.Elab.ConfigEval.runConfigElab = config_eval::basic::run_config_elab

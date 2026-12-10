@@ -946,3 +946,41 @@ fn unsupported_syntax_id() -> usize {
         .to_small()
         .expect("exception id")
 }
+
+lean_obj::import! {
+    /// `withSaveInfoContext x` at `TermElabM`, as `runConfigElab` specializes it.
+    fn with_save_info_context_at(m: &mut TermM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> =
+        "l_Lean_Elab_withSaveInfoContext___at___00Lean_Elab_ConfigEval_runConfigElab_spec__0___redArg"(x, m..6);
+}
+
+/// `runConfigElab mx : CoreM α` (src/Lean/Elab/ConfigEval/Basic.lean): `MetaM.run' <|
+/// TermElabM.run' <| withSaveInfoContext mx`, on fresh meta and term contexts and states.
+pub fn run_config_elab(
+    m: &mut lean_types::monad::CoreM<'_>,
+    mx: lean_obj::Obj,
+) -> R<lean_obj::Obj> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
+        let mut mm = m2.reborrow();
+        let inner = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+            0,
+            move |tm, _| with_save_info_context_at(tm, mx.clone()).map_err(|e| e.into_obj()),
+        );
+        let tst = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            .get()
+            .clone();
+        lean_calls::lean::elab::term::term_elab_m::run_prime::<lean_obj::Obj>(
+            &mut mm,
+            inner.into_obj(),
+            crate::port_util::default_term_context(),
+            tst,
+        )
+    });
+    r
+}
