@@ -816,4 +816,6 @@ lean_obj::import! {
     pub fn throw_error_at_throw_error_if_errors(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0___redArg"(msg, m..6);
     /// `List.mapTR.loop._at_.Lean.Elab.Term.instToStringLVal.levelsToString.spec_0` (calls-aux.txt)
     pub fn level_strings_at_levels_to_string(levels: lean_types::List<lean_types::lean::level::Level>, acc: lean_types::List<lean_obj::LString>) -> lean_types::List<lean_obj::LString> = "l_List_mapTR_loop___at___00Lean_Elab_Term_instToStringLVal_levelsToString_spec__0"(levels, acc);
+    /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Tactic.TacticFinishedSnapshot.transform.spec_0` (calls-aux.txt)
+    pub fn more_snaps_transform(trans: lean_obj::Obj, sz: usize, i: usize, snaps: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_Tactic_TacticFinishedSnapshot_transform_spec__0"(trans, sz, i, snaps);
 }

@@ -1432,3 +1432,7 @@ Lean.Language.instToSnapshotTreeDynamicSnapshot = language::basic::inst_to_snaps
 Lean.Language.instToSnapshotTreeSnapshotTree = language::basic::inst_to_snapshot_tree_snapshot_tree
 Lean.Language.instMonadLiftProcessingMProcessingTIO = language::basic::inst_monad_lift_processing_m_processing_t_io
 Lean.Elab.instToFormatCustomInfo = info_tree::main::inst_to_format_custom_info
+Lean.Elab.Tactic.TacticFinishedSnapshot.transform = term::term_elab_m::tactic_finished_snapshot_transform
+Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform._lam_0 = term::term_elab_m::tactic_parsed_snapshot_apply_transform_finished
+Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform._lam_1 = term::term_elab_m::tactic_parsed_snapshot_apply_transform_inner
+Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform = term::term_elab_m::tactic_parsed_snapshot_apply_transform

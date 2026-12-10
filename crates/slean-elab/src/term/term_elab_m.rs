@@ -5215,3 +5215,94 @@ pub fn term_elab_m_to_io(
         lean_types::Prod::new(s_core, lean_types::Prod::new(s_meta, s)),
     ))
 }
+
+/// `TacticFinishedSnapshot.transform s trans`: `s` with each further snapshot task's tree mapped
+/// through `trans` (the task maps stay compiled: their closures run on the tasks' threads).
+pub fn tactic_finished_snapshot_transform(
+    s: lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
+    trans: lean_types::lean::language::basic::SnapshotTreeTransform,
+) -> lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot {
+    use lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshotApi as _;
+    let more = s.more_snaps().clone();
+    let n = more.len();
+    let more = lean_calls::lean::elab::term::term_elab_m::more_snaps_transform(
+        trans.into_obj(),
+        n,
+        0,
+        more.into_obj(),
+    );
+    s.with_more_snaps(Value::from_obj(more))
+}
+
+/// `applyTransform`'s map of the finished task (its `_lam_0`).
+pub fn tactic_parsed_snapshot_apply_transform_finished(transform: Obj, x: Obj) -> Obj {
+    tactic_finished_snapshot_transform(Value::from_obj(x), Value::from_obj(transform)).into_obj()
+}
+
+/// `applyTransform`'s map of the inner task (its `_lam_1`): the inner snapshot under the composed
+/// transformation, without subsequent steps.
+pub fn tactic_parsed_snapshot_apply_transform_inner(transform: Obj, x: Obj) -> Obj {
+    use lean_types::lean::elab::term::term_elab_m::{
+        TacticParsedSnapshot, TacticParsedSnapshotApi as _,
+    };
+    let snap = TacticParsedSnapshot::from_obj(x);
+    let transformed = crate::language::basic::transformed_snap_compose(
+        Value::from_obj(transform),
+        Value::from_obj(snap.transformed().clone().into_obj()),
+    );
+    TacticParsedSnapshot::mk(Value::from_obj(transformed.into_obj()), LArray::new()).into_obj()
+}
+
+mod apply_transform_paps {
+    lean_obj::import! {
+        pub pap fn finished(transform: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_TacticParsedSnapshot_applyTransform___lam__0" / 2;
+        pub pap fn inner(transform: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_TacticParsedSnapshot_applyTransform___lam__1" / 2;
+    }
+}
+
+/// `TacticParsedSnapshot.applyTransform s`: the transformation pushed one level in (the snapshot
+/// and syntax transformed, the tasks mapped through it; the maps' closures are `import!` paps of
+/// exported Rust functions, as they run on the tasks' threads).
+pub fn tactic_parsed_snapshot_apply_transform(
+    s: lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+) -> Obj {
+    use lean_types::lean::elab::term::term_elab_m::{
+        TacticParsedSnapshotApi as _, TacticParsedSnapshotInner, TacticParsedSnapshotInnerApi as _,
+    };
+    use lean_types::lean::language::basic::{SnapshotTaskApi as _, TransformedSnapApi as _};
+    let transformed = s.transformed();
+    let raw: TacticParsedSnapshotInner<Obj> = Value::from_obj(transformed.raw().clone().into_obj());
+    let transform = transformed.transform().clone();
+    let snap = crate::language::basic::snapshot_transform(raw.to_snapshot().clone(), &transform);
+    let stx = crate::language::basic::transform_syntax(transform.clone(), raw.stx().clone());
+    let inner = match raw.inner_q().get() {
+        None => LOption::none(),
+        Some(t) => {
+            let f = apply_transform_paps::inner(transform.clone().into_obj());
+            LOption::some(crate::language::basic::snapshot_task_map(
+                t.clone(),
+                f.into_obj(),
+                t.stx_q().clone(),
+                t.reporting_range().clone(),
+                true,
+            ))
+        }
+    };
+    let fin: lean_types::lean::language::basic::SnapshotTask<Obj> =
+        Value::from_obj(raw.finished().clone().into_obj());
+    let f = apply_transform_paps::finished(transform.into_obj());
+    let finished = crate::language::basic::snapshot_task_map(
+        fin.clone(),
+        f.into_obj(),
+        fin.stx_q().clone(),
+        fin.reporting_range().clone(),
+        true,
+    );
+    TacticParsedSnapshotInner::<Obj>::mk(
+        Value::from_obj(snap),
+        stx,
+        inner,
+        Value::from_obj(finished.into_obj()),
+    )
+    .into_obj()
+}
