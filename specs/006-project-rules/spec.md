@@ -48,4 +48,4 @@ Posts to upstream projects speak for the project and its owner, and upstream pro
 
 ### DEC-4 — Twenty agents, each on its own machine
 
-Up to 20 agents port and check slean, each on its own machine, sub-agents included in the count. vjeux, Dec 9: "Can you increase to 20 workers for the conversion?" The new agents take separable parts of the largest remaining shares, named in PLAN.md's owners list. Dec 9, 2026.
+Up to 20 agents port and check slean, each on its own machine, sub-agents included in the count. vjeux, Dec 9: "Can you increase to 20 workers for the conversion?" The new agents take separable parts of the largest remaining shares, named in PLAN.md's owners list. Every agent runs at maximum reasoning effort (vjeux, Dec 9: "quality is so important, max effort is required"). Dec 9, 2026.
