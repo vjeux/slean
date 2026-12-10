@@ -1,6 +1,7 @@
 //! Port of part of Lean v4.36.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: the state helpers of `MetaM` (the cache and its parts,
-//! the diagnostics counters, the postponed universe constraints) and the cache keys.
+//! the diagnostics counters, the postponed universe constraints), the cache keys and the
+//! configuration keys.
 
 #![forbid(unsafe_code)]
 
@@ -166,8 +167,121 @@ pub fn mk_info_cache_key(
     InfoCacheKey::mk(config_key(m), expr, nargs_q)
 }
 
+// ---------------------------------------------------------------------------------------------
+// Configuration keys
+
+use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
+use lean_types::lean::meta::basic::{Config, ConfigWithKey, ProjReductionKind};
+
+/// `Config.toKey c`: the configuration's flags packed into a `UInt64`.
+pub fn config_to_key(c: &Config) -> u64 {
+    let b = |v: bool| v as u64;
+    (c.transparency() as u64)
+        | (b(c.fo_approx()) << 3)
+        | (b(c.ctx_approx()) << 4)
+        | (b(c.quasi_pattern_approx()) << 5)
+        | (b(c.const_approx()) << 6)
+        | (b(c.is_def_eq_stuck_ex()) << 7)
+        | (b(c.unification_hints()) << 8)
+        | (b(c.proof_irrelevance()) << 9)
+        | (b(c.assign_synthetic_opaque()) << 10)
+        | (b(c.offset_cnstrs()) << 11)
+        | (b(c.iota()) << 12)
+        | (b(c.beta()) << 13)
+        | (b(c.zeta()) << 14)
+        | (b(c.zeta_delta()) << 15)
+        | (b(c.univ_approx()) << 16)
+        | ((c.eta_struct() as u64) << 17)
+        | ((c.proj() as u64) << 19)
+        | (b(c.zeta_have()) << 21)
+        | (b(c.zeta_unused()) << 22)
+        | (b(c.can_unfold_predicate_config()) << 23)
+}
+
+/// `c.setTransparency transparency` on a keyed configuration: the low three bits of the key.
+pub fn config_with_key_set_transparency(
+    transparency: TransparencyMode,
+    c: &ConfigWithKey,
+) -> ConfigWithKey {
+    ConfigWithKey::mk(
+        c.config().clone().with_transparency(transparency),
+        ((c.key() >> 3) << 3) | transparency as u64,
+    )
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn transparency_mode_to_u64(t: TransparencyMode) -> u64 {
+        t as u64
+    }
+    pub fn eta_struct_mode_to_u64(e: EtaStructMode) -> u64 {
+        e as u64
+    }
+    pub fn proj_reduction_kind_to_u64(p: ProjReductionKind) -> u64 {
+        p as u64
+    }
+    pub fn config_to_key(c: &Config) -> u64 {
+        super::config_to_key(c)
+    }
+    /// `{ config := c }`, the key its default `c.toKey`.
+    pub fn config_to_config_with_key(c: Config) -> ConfigWithKey {
+        let k = super::config_to_key(&c);
+        ConfigWithKey::mk(c, k)
+    }
+    pub fn config_with_key_with_can_unfold_at_matcher_pred(c: ConfigWithKey) -> ConfigWithKey {
+        crate::imports::config_with_key_with_can_unfold_at_matcher_pred(&c)
+    }
+    pub fn config_with_key_set_transparency(
+        transparency: TransparencyMode,
+        c: ConfigWithKey,
+    ) -> ConfigWithKey {
+        super::config_with_key_set_transparency(transparency, &c)
+    }
+    pub fn context_config(c: &lean_types::lean::meta::basic::Context) -> Config {
+        c.keyed_config().config().clone()
+    }
+    pub fn context_config_key(c: &lean_types::lean::meta::basic::Context) -> u64 {
+        c.keyed_config().key()
+    }
+    pub fn context_set_transparency(
+        c: lean_types::lean::meta::basic::Context,
+        transparency: TransparencyMode,
+    ) -> lean_types::lean::meta::basic::Context {
+        let kc = super::config_with_key_set_transparency(transparency, c.keyed_config());
+        c.with_keyed_config(kc)
+    }
+    pub fn param_info_is_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        p.binder_info() == lean_types::lean::expr::BinderInfo::Implicit
+    }
+    pub fn param_info_is_inst_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        p.binder_info() == lean_types::lean::expr::BinderInfo::InstImplicit
+    }
+    pub fn param_info_is_strict_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        p.binder_info() == lean_types::lean::expr::BinderInfo::StrictImplicit
+    }
+    pub fn param_info_is_explicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        p.binder_info() == lean_types::lean::expr::BinderInfo::Default
+    }
+    pub fn abstract_mvars_result_num_mvars(
+        r: &lean_types::lean::meta::basic::AbstractMVarsResult,
+    ) -> Nat {
+        use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
+        Nat::from_u64(r.mvars().len() as u64)
+    }
+    pub fn fvars_size_lt_max_fvars(
+        fvars: &lean_obj::LArray<Expr>,
+        max_fvars_q: &lean_types::Option<Nat>,
+    ) -> bool {
+        match max_fvars_q.get() {
+            Some(n) => Nat::from_u64(fvars.len() as u64) < *n,
+            None => true,
+        }
+    }
     use super::*;
 
     fn apply(f: &Obj, x: Obj) -> Obj {
