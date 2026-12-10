@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8608b693cacaec2b
+//! ports.txt fingerprint: 00fefe288af120a8
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -662,8 +662,6 @@ lean_obj::export! {
         l_Lean_mkMapDeclarationExtension___boxed(O, O, O, O, O, O) -> O; // Lean.mkMapDeclarationExtension (boxed)
         l_Lean_mkMapDeclarationExtension___redArg(O, O, u8, O) -> O; // Lean.mkMapDeclarationExtension._redArg def (TObject, TObject, UInt8, Object, Void) : Object
         l_Lean_mkMapDeclarationExtension___redArg___boxed(O, O, O, O, O) -> O; // Lean.mkMapDeclarationExtension._redArg (boxed)
-        l_Lean_mkTagDeclarationExtension(O, O, u8) -> O; // Lean.mkTagDeclarationExtension def (TObject, TObject, UInt8, Void) : Object
-        l_Lean_mkTagDeclarationExtension___boxed(O, O, O, O) -> O; // Lean.mkTagDeclarationExtension (boxed)
     ];
     aliases [];
     globals [l_Lean_TagDeclarationExtension_instInhabited, l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam, l_Lean_TagDeclarationExtension_instInhabited___aux__1, l_Lean_mkMapDeclarationExtension___auto__3, l_Lean_mkTagDeclarationExtension___auto__1];
@@ -742,6 +740,21 @@ lean_obj::export! {
         fn l_Lean_registerSimplePersistentEnvExtension(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x3: lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr<lean_obj::Obj, lean_obj::Obj>, x4: void) -> eio lean_obj::Obj;
         boxed l_Lean_registerSimplePersistentEnvExtension___boxed;
         red_arg l_Lean_registerSimplePersistentEnvExtension___redArg(x3, void) boxed l_Lean_registerSimplePersistentEnvExtension___redArg___boxed;
+    }
+    port "Lean.mkTagDeclarationExtension._lam_0" = crate::env_extension::mtde_add_imported_lam {
+        fn l_Lean_mkTagDeclarationExtension___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_mkTagDeclarationExtension___lam__0___boxed;
+    }
+    port "Lean.mkTagDeclarationExtension._lam_1" = crate::env_extension::mtde_to_array_lam {
+        fn l_Lean_mkTagDeclarationExtension___lam__1(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.mkTagDeclarationExtension._lam_2" = crate::env_extension::mtde_not_contains_lam {
+        fn l_Lean_mkTagDeclarationExtension___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_mkTagDeclarationExtension___lam__2___boxed;
+    }
+    port "Lean.mkTagDeclarationExtension" = crate::env_extension::mk_tag_declaration_extension {
+        fn l_Lean_mkTagDeclarationExtension(x0: lean_types::init::prelude::Name, x1: lean_types::lean::environment::AsyncMode, x2: bool, x3: void) -> eio lean_obj::Obj;
+        boxed l_Lean_mkTagDeclarationExtension___boxed;
     }
 }
 

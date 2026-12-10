@@ -638,3 +638,65 @@ pub fn register_simple_persistent_env_extension(
     );
     crate::environment::register_persistent_env_extension_unsafe(inst, d)
 }
+
+// ----- `mkTagDeclarationExtension` (its closures paps of its exported lambdas) -----
+
+/// `mkTagDeclarationExtension`'s `addImportedFn` (`_lam_0`): `fun _ => {}`.
+pub fn mtde_add_imported_lam(_as: &Obj) -> Obj {
+    TreeSet::<Name>::empty().into_obj()
+}
+
+/// `mkTagDeclarationExtension`'s `toArrayFn` (`_lam_1`): `fun es => es.toArray.qsort
+/// Name.quickLt` (equal names are the same value, so any sort by `quickLt` is `qsort`'s order).
+pub fn mtde_to_array_lam(es: Obj) -> Obj {
+    let mut v: Vec<Name> = List::<Name>::from_obj(es).iter().cloned().collect();
+    v.sort_by(|a, b| quick_cmp(a, b));
+    LArray::from_vec(v).into_obj()
+}
+
+/// `mkTagDeclarationExtension`'s replay filter (`_lam_2`): `fun s n => !s.contains n`.
+pub fn mtde_not_contains_lam(s: &Obj, n: &Obj) -> u8 {
+    let s = TreeSet::<Name>::cast_ref(s);
+    (!s.contains(quick_cmp, Name::cast_ref(n))) as u8
+}
+
+lean_obj::import! {
+    pap fn name_set_insert_pap() -> Closure = "l_Lean_NameSet_insert" / 2;
+    pap fn mtde_add_imported_lam_pap() -> Closure = "l_Lean_mkTagDeclarationExtension___lam__0___boxed" / 1;
+    pap fn mtde_to_array_lam_pap() -> Closure = "l_Lean_mkTagDeclarationExtension___lam__1" / 1;
+    pap fn mtde_not_contains_lam_pap() -> Closure = "l_Lean_mkTagDeclarationExtension___lam__2___boxed" / 2;
+    pap fn replay_of_filter_pap(a: Obj, b: Obj, p: Obj, f: Obj) -> Closure =
+        "l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed" / 7;
+}
+
+/// `mkTagDeclarationExtension name asyncMode logWrites`: a simple persistent extension of the
+/// tagged declarations' names.
+pub fn mk_tag_declaration_extension(
+    name: Name,
+    async_mode: lean_types::lean::environment::AsyncMode,
+    log_writes: bool,
+) -> Result<
+    lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi,
+    };
+    let replay = replay_of_filter_pap(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        mtde_not_contains_lam_pap().into_obj(),
+        name_set_insert_pap().into_obj(),
+    );
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        name,
+        name_set_insert_pap().into_obj(),
+        mtde_add_imported_lam_pap().into_obj(),
+        mtde_to_array_lam_pap().into_obj(),
+        lean_types::Option::none(),
+        async_mode,
+        lean_types::Option::some(replay.into_obj()),
+        log_writes,
+    );
+    register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)
+}
