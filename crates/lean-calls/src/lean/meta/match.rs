@@ -5,3 +5,4 @@ pub mod match_eqs_ext;
 pub mod match_pattern_attr;
 pub mod matcher_app;
 pub mod matcher_info;
+pub mod rewrite;

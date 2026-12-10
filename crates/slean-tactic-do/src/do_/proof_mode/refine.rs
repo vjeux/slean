@@ -1,0 +1,247 @@
+//! `Lean.Elab.Tactic.Do.ProofMode.Refine` (`Lean/Elab/Tactic/Do/ProofMode/Refine.lean`): the
+//! `mrefine` patterns (`mRefineCore`).
+//!
+//! Stays compiled: `elabMRefine` (it parses the pattern with `MRefinePat.parse` through
+//! `liftMacroM`; it calls the ported `mRefineCore`) and `elabMExists` (syntax quotations).
+
+use crate::do_::proof_mode::assumption::mgoal_assumption;
+use crate::do_::proof_mode::exact::{mgoal_exact, mgoal_exact_pure};
+use crate::name;
+use crate::util::{app_c1, beta, binder_ident_ident, get_app_args, meta, mk_app_n, mk_const2};
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{MGoal, MGoalApi};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean_std::tactic::r#do::syntax::{MRefinePat, MRefinePatApi, MRefinePatView};
+use lean_types::monad::TacticM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::trace::trace;
+use slean_meta::basic::MetaOps;
+use slean_tactic::calls;
+use slean_tactic::elab::tactic::elab_term::{elab_term, throw_unsupported_syntax};
+use slean_tactic::meta::tactic::util::throw_error;
+use slean_tactic::runtime::{TacticOps, TacticResult};
+
+name! {
+    SPRED_AND = "Std.Do.SPred.and",
+    SPRED_EXISTS = "Std.Do.SPred.exists",
+    SPRED_AND_INTRO = "Std.Do.SPred.and_intro",
+    SPRED_EXISTS_INTRO = "Std.Do.SPred.exists_intro'",
+    IDENT = "ident",
+    TRACE_META_DEBUG = "Meta.debug",
+}
+
+/// The continuation of `mRefineCore`: the proof of a hole's goal.
+pub type RefineK<'k> = dyn FnMut(&mut TacticM<'_>, MGoal, Syntax) -> TacticResult<Expr> + 'k;
+
+fn raw(s: &TSyntax) -> Syntax {
+    s.raw().clone()
+}
+
+/// `patAsTerm pat expected`: the term a pattern denotes (`⌜t⌝`, or an identifier), elaborated.
+pub fn pat_as_term(
+    t: &mut TacticM<'_>,
+    pat: &MRefinePat,
+    expected: Option<Expr>,
+) -> TacticResult<Option<Expr>> {
+    match pat.view() {
+        MRefinePatView::Pure { h } => Ok(Some(elab_term(t, &raw(h), expected, false)?)),
+        MRefinePatView::One { name } => match binder_ident_ident(&raw(name)) {
+            // `elabTerm (← `($name)) expected`: the quotation is the identifier itself.
+            Some(name) => Ok(Some(elab_term(t, &name, expected, false)?)),
+            None => Ok(None),
+        },
+        _ => Ok(None),
+    }
+}
+
+/// `mRefineCore goal pat k`: the proof of `goal` the pattern `pat` describes; `k` proves the holes.
+pub fn m_refine_core(
+    t: &mut TacticM<'_>,
+    goal: &MGoal,
+    pat: &MRefinePat,
+    k: &mut RefineK<'_>,
+) -> TacticResult<Expr> {
+    match pat.view() {
+        MRefinePatView::Stateful { h: name } => {
+            let m = meta(t);
+            match binder_ident_ident(&raw(name)) {
+                Some(name) => {
+                    let Some(prf) = mgoal_exact(m, goal, &name)? else {
+                        let r = lean_calls::init::meta::defs::inst_repr_t_syntax_repr(
+                            &List::cons(IDENT.get().clone(), List::nil()),
+                            TSyntax::mk(name.clone()),
+                            &lean_obj::Nat::small(0),
+                        );
+                        return throw_error(
+                            m,
+                            m!(
+                                "unknown hypothesis `",
+                                slean_core::rt::message::of_format(r),
+                                "`"
+                            ),
+                        );
+                    };
+                    Ok(prf)
+                }
+                None => {
+                    let Some(prf) = mgoal_assumption(m, goal)? else {
+                        return throw_error(
+                            m,
+                            m!("could not solve ", goal.target(), " by assumption"),
+                        );
+                    };
+                    Ok(prf)
+                }
+            }
+        }
+        MRefinePatView::Pure { h } => mgoal_exact_pure(t, goal, &raw(h)),
+        MRefinePatView::One { name } => {
+            let name = name.clone();
+            if binder_ident_ident(&raw(&name)).is_some() {
+                let k = std::cell::RefCell::new(k);
+                t.or_else(
+                    |t| {
+                        let pat = MRefinePat::pure(TSyntax::mk(raw(&name)));
+                        m_refine_core(t, goal, &pat, &mut **k.borrow_mut())
+                    },
+                    |t| {
+                        let pat = MRefinePat::stateful(name.clone());
+                        m_refine_core(t, goal, &pat, &mut **k.borrow_mut())
+                    },
+                )
+            } else {
+                m_refine_core(t, goal, &MRefinePat::stateful(name), k)
+            }
+        }
+        MRefinePatView::Hole { name } => k(t, goal.clone(), raw(name)),
+        MRefinePatView::Tuple { args } => {
+            let ps: Vec<MRefinePat> = args.iter().cloned().collect();
+            match ps.as_slice() {
+                [] => throw_unsupported_syntax(),
+                [p] => m_refine_core(t, goal, p, k),
+                [p, rest @ ..] => {
+                    let tt = meta(t).whnf_r(goal.target().clone())?;
+                    let f = get_app_fn_prime(&tt);
+                    let args = get_app_args(&tt);
+                    trace(meta(t), TRACE_META_DEBUG.get(), || {
+                        m!(
+                            "f: ",
+                            &f,
+                            ", args: ",
+                            slean_core::rt::message::of_array_expr(&lean_obj::LArray::from_vec(
+                                args.clone()
+                            ))
+                        )
+                    })?;
+                    let tuple_rest = MRefinePat::tuple(List::from_vec(rest.to_vec()));
+                    if crate::util::is_const_of(&f, SPRED_AND.get()) && args.len() >= 3 {
+                        let t1 = beta(args[1].clone(), &args[3..]);
+                        let t2 = beta(args[2].clone(), &args[3..]);
+                        let prf1 = m_refine_core(t, &goal.clone().with_target(t1.clone()), p, k)?;
+                        let prf2 = m_refine_core(
+                            t,
+                            &goal.clone().with_target(t2.clone()),
+                            &tuple_rest,
+                            k,
+                        )?;
+                        Ok(app_c1(
+                            SPRED_AND_INTRO.get(),
+                            goal.u(),
+                            &[
+                                goal.u3c3s().clone(),
+                                goal.hyps().clone(),
+                                t1,
+                                t2,
+                                prf1,
+                                prf2,
+                            ],
+                        ))
+                    } else if crate::util::is_const_of(&f, SPRED_EXISTS.get()) && args.len() >= 3 {
+                        let α = args[0].clone();
+                        let ψ = args[2].clone();
+                        let Some(witness) = pat_as_term(t, p, Some(α.clone()))? else {
+                            return throw_error(
+                                meta(t),
+                                m!("pattern does not elaborate to a term to instantiate ψ"),
+                            );
+                        };
+                        let mut bargs = vec![witness.clone()];
+                        bargs.extend_from_slice(&args[3..]);
+                        let target = beta(ψ.clone(), &bargs);
+                        let prf =
+                            m_refine_core(t, &goal.clone().with_target(target), &tuple_rest, k)?;
+                        let u = calls::get_level(meta(t), α.clone())?;
+                        Ok(mk_app_n(
+                            mk_const2(SPRED_EXISTS_INTRO.get(), &u, goal.u()),
+                            &[
+                                α,
+                                goal.u3c3s().clone(),
+                                goal.hyps().clone(),
+                                ψ,
+                                witness,
+                                prf,
+                            ],
+                        ))
+                    } else {
+                        throw_error(
+                            meta(t),
+                            m!("Neither a conjunction nor an existential quantifier ", &tt),
+                        )
+                    }
+                }
+            }
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `e.getAppFn'`: the head, looking through `mdata`.
+fn get_app_fn_prime(e: &Expr) -> Expr {
+    let mut e = e;
+    loop {
+        match e.view() {
+            ExprView::App { r#fn, .. } => e = r#fn,
+            ExprView::Mdata { expr, .. } => e = expr,
+            _ => return e.clone(),
+        }
+    }
+}
+
+/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+pub mod exports {
+    use super::*;
+    use lean_types::Option as LOption;
+
+    pub fn pat_as_term(
+        t: &mut TacticM<'_>,
+        pat: MRefinePat,
+        expected: LOption<Expr>,
+    ) -> TacticResult<LOption<Expr>> {
+        crate::util::init();
+        Ok(LOption::from_option(super::pat_as_term(
+            t,
+            &pat,
+            expected.get().cloned(),
+        )?))
+    }
+
+    pub fn m_refine_core(
+        t: &mut TacticM<'_>,
+        goal: MGoal,
+        pat: MRefinePat,
+        k: Obj,
+    ) -> TacticResult<Expr> {
+        crate::util::init();
+        let k = Closure::from_obj(k);
+        super::m_refine_core(t, &goal, &pat, &mut |t, g, name| {
+            k.call(t, vec![g.into_obj(), name.into_obj()])
+                .map(Expr::from_obj)
+                .map_err(Exception::from_obj)
+        })
+    }
+}

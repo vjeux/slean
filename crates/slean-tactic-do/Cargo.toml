@@ -1,0 +1,21 @@
+[package]
+name = "slean-tactic-do"
+description = "Lean's mvcgen/vcgen tactics and their proof mode (Lean.Elab.Tactic.Do, Lean.Elab.Tactic.VCGen) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; tactic-do track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-core = { path = "../slean-core" }
+slean-data = { path = "../slean-data" }
+slean-meta = { path = "../slean-meta" }
+slean-elab = { path = "../slean-elab" }
+slean-tactic = { path = "../slean-tactic" }
+slean-sym = { path = "../slean-sym" }

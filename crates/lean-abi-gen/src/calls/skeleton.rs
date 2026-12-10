@@ -580,6 +580,8 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ),
     // `ReaderT MethodsRef $ ReaderT Simp.Context $ StateRefT Simp.State MetaM`.
     ("Lean.Meta.Simp.SimpM", "MetaSimpM", 7, "--c-c-c"),
+    // The legacy `mvcgen`'s `ReaderT Context (StateRefT State MetaM)` (tactic-do).
+    ("Lean.Elab.Tactic.Do.VCGenM", "DoVCGenM", 6, "-c-c-c"),
     ("Lean.Meta.Sym.SymM", "SymM", 6, "-r-c-c"),
     // Sym's simplifiers, `ReaderT MethodsRef (ReaderT Context (StateRefT State SymM))`: the
     // state's cache is keyed by pointer, so it is restored rather than compared.
@@ -632,6 +634,9 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ),
     ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
     ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),
+    // `vcgen`'s `ReaderT Context (StateRefT State GrindM)`: its rule caches are keyed by pointer
+    // and its VCs are grind goals, so the state is restored (tactic-do).
+    ("Lean.Elab.Tactic.VCGen.VCGenM", "VCGenM", 11, "-r--r-r-c-c"),
     // `ReaderT RingM.Context GoalM`.
     (
         "Lean.Meta.Grind.Arith.CommRing.RingM",

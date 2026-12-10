@@ -299,6 +299,12 @@ Init.Data.Format.Basic
 Lean.Meta.Tactic.Contradiction
 Lean.Meta.Tactic.Refl
 Lean.Meta.Tactic.Subst
+# tactic-do: callees of Lean.Elab.Tactic.Do.* and Lean.Elab.Tactic.VCGen.*
+Lean.Meta.RecExt
+Lean.Meta.Match.Rewrite
+Lean.Elab.Tactic.Do.Attr
+Lean.Elab.Tactic.Do.Spec
+Lean.Elab.Tactic.Do.VCGen.Basic
 Lean.Elab.Binders
 Lean.Meta.CtorRecognizer
 Lean.Meta.Offset

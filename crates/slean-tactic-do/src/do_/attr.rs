@@ -1,0 +1,849 @@
+//! `Lean.Elab.Tactic.Do.Attr` (`Lean/Elab/Tactic/Do/Attr.lean`): the `@[spec]` databases of the
+//! legacy `mvcgen` (`Lean.Elab.Tactic.Do.SpecAttr`) and of `vcgen`
+//! (`Lean.Elab.Tactic.VCGen.SpecAttr`): spec proofs, their instantiation, and the spec theorems
+//! built from `Triple`s, `pre ⊑ wp …` entailments and equations.
+//!
+//! Stays compiled: the module's initializers (the `mvcgen_simp` simp set, the extensions and the
+//! `spec`/`spec_invariant_type` attributes), the derived and hand-written instances, the
+//! closed-term constants (`simpSPredConfig`, the priorities, `mkSpecExt`), the functions over the
+//! extensions' state and the discrimination tree (`SpecTheorems.insert`/`erase`/`isErased`,
+//! `getTheorems`, `getSpecTheorems`, `getSpecSimpTheorems`, `SpecExtension.add*`,
+//! `isSpecInvariantType`), and the legacy `mkSpecTheorem` family with
+//! `computeMVarBetaPotentialForSPred` (simp with `simpSPredConfig`).
+
+use crate::do_::conjunctive_pre::{is_conjunctive_in_posts, match_expr};
+use crate::name;
+use crate::util::{get_app_args, get_app_fn, is_app_of_arity, is_const_of, mk_app_n, name_eq};
+use lean_obj::{LArray, Nat};
+use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::lean::declaration::ConstantValApi;
+use lean_types::lean::elab::tactic::r#do::attr::{
+    DoSpecAttrSpecProof, DoSpecAttrSpecProofApi, DoSpecAttrSpecProofView, SpecTheoremKind,
+    SpecTheoremKindApi, VCGenSpecAttrSpecProof, VCGenSpecAttrSpecProofApi,
+    VCGenSpecAttrSpecProofView, VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheoremApi,
+};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, FVarIdApi};
+use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::meta::sym::pattern::{Pattern, PatternApi};
+use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfoApi, ProofInstInfo, ProofInstInfoApi};
+use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginView};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use lean_types::{Boxed, List, Option as LOption};
+use slean_core::m;
+use slean_core::rt::trace::trace;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+use slean_tactic::calls;
+use slean_tactic::meta::tactic::util::throw_error;
+
+name! {
+    TRIPLE = "Std.WP.Triple",
+    TRIPLE_LE_WP = "Std.WP.Triple.le_wp",
+    WP = "Std.WP.wp",
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
+    EQ = "Eq",
+    X = "x",
+    SYM_PRUNE = "_sym_prune",
+    TRACE_SPEC_ATTR = "Elab.Tactic.Do.specAttr",
+}
+
+// ---------------------------------------------------------------------------------------------
+// `Lean.Elab.Tactic.Do.SpecAttr`
+
+/// `SpecProof.key proof` (`Lean.Elab.Tactic.Do.SpecAttr`): a unique identifier of the origin.
+pub fn do_spec_proof_key(p: &DoSpecAttrSpecProof) -> Name {
+    match p.view() {
+        DoSpecAttrSpecProofView::Global { decl_name } => decl_name.clone(),
+        DoSpecAttrSpecProofView::Local { fvar_id } => fvar_id.name().clone(),
+        DoSpecAttrSpecProofView::Stx { id, .. } => id.clone(),
+        _ => unreachable!(),
+    }
+}
+
+/// `SpecProof.ofOrigin o` (`Lean.Elab.Tactic.Do.SpecAttr`).
+pub fn do_spec_proof_of_origin(o: &Origin) -> Option<DoSpecAttrSpecProof> {
+    match o.view() {
+        OriginView::Decl { decl_name, .. } => Some(DoSpecAttrSpecProof::global(decl_name.clone())),
+        OriginView::Fvar { fvar_id } => Some(DoSpecAttrSpecProof::local(fvar_id.clone())),
+        _ => None,
+    }
+}
+
+/// `(← getAsyncConstInfo declName).toConstantVal`.
+pub fn async_constant_val(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> MetaResult<lean_types::lean::declaration::ConstantVal> {
+    let info = lean_calls::lean::environment::find_async_q(m.env(), decl_name.clone(), false);
+    match info.get() {
+        Some(c) => Ok(lean_calls::lean::environment::to_constant_val(c.clone())),
+        None => {
+            // `throwUnknownConstant declName`
+            lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
+                m.inner_mut(),
+                decl_name.clone(),
+            )
+            .map(|_| unreachable!())
+        }
+    }
+}
+
+/// `mkConst declName (levelParams.map mkLevelParam)`.
+fn mk_const_level_params(decl_name: &Name, level_params: &List<Name>) -> Expr {
+    let us: Vec<Level> = level_params
+        .iter()
+        .map(|n| Level::param(n.clone()))
+        .collect();
+    Expr::r#const(decl_name.clone(), List::from_vec(us))
+}
+
+/// `SpecProof.getProof proof` (`Lean.Elab.Tactic.Do.SpecAttr`): the proof's level parameters
+/// and the proof term.
+pub fn do_spec_proof_get_proof(
+    m: &mut MetaM<'_>,
+    p: &DoSpecAttrSpecProof,
+) -> MetaResult<(List<Name>, Expr)> {
+    match p.view() {
+        DoSpecAttrSpecProofView::Stx { proof, .. } => Ok((List::nil(), proof.clone())),
+        DoSpecAttrSpecProofView::Local { fvar_id } => {
+            Ok((List::nil(), Expr::fvar(fvar_id.clone())))
+        }
+        DoSpecAttrSpecProofView::Global { decl_name } => {
+            let info = async_constant_val(m, decl_name)?;
+            let lps = info.level_params().clone();
+            let e = mk_const_level_params(decl_name, &lps);
+            Ok((lps, e))
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// What `SpecProof.instantiate` returns: the new metavariables, their binder infos, the
+/// instantiated proof and its type.
+pub type Instantiated = (Vec<Expr>, Vec<BinderInfo>, Expr, Expr);
+
+/// The shared body of both `SpecProof.instantiate`s, from the proof term.
+fn instantiate_proof(m: &mut MetaM<'_>, prf: Expr) -> MetaResult<Instantiated> {
+    let ty = m.infer_type(prf.clone())?;
+    let ty = m.instantiate_mvars(ty);
+    let (xs, bs, ty) = calls::forall_meta_telescope(m, ty)?;
+    let prf = crate::util::beta(prf, &xs);
+    Ok((xs, bs, prf, ty))
+}
+
+/// `SpecProof.instantiate proof` (`Lean.Elab.Tactic.Do.SpecAttr`).
+pub fn do_spec_proof_instantiate(
+    m: &mut MetaM<'_>,
+    p: &DoSpecAttrSpecProof,
+) -> MetaResult<Instantiated> {
+    let prf = match p.view() {
+        DoSpecAttrSpecProofView::Global { decl_name } => {
+            calls::mk_const_with_fresh_mvar_levels(m, decl_name.clone())?
+        }
+        DoSpecAttrSpecProofView::Local { fvar_id } => Expr::fvar(fvar_id.clone()),
+        DoSpecAttrSpecProofView::Stx { proof, .. } => proof.clone(),
+        _ => unreachable!(),
+    };
+    // We instantiate here deeply specifically for local hypotheses, the type of which
+    // may contain MVars at multiple levels.
+    instantiate_proof(m, prf)
+}
+
+/// `countBVarDependentMVars xs e`: the equations whose one side is an `xs` metavariable
+/// application and whose other side has loose bound variables.
+pub fn count_bvar_dependent_mvars(m: &mut MetaM<'_>, xs: &[Expr], e: &Expr) -> MetaResult<usize> {
+    count_bvar_dependent_mvars_go(m, xs, e)
+}
+
+/// `countBVarDependentMVars.go e`.
+fn count_bvar_dependent_mvars_go(m: &mut MetaM<'_>, xs: &[Expr], e: &Expr) -> MetaResult<usize> {
+    use lean_types::prelude::*;
+    if !e.has_expr_mvar() {
+        return Ok(0);
+    }
+    match e.view() {
+        ExprView::App { r#fn, arg } => {
+            if let Some((_, lhs, rhs)) = calls::eq_q(e) {
+                let l = get_app_fn_prime(&lhs);
+                let r = get_app_fn_prime(&rhs);
+                let contains = |x: &Expr| xs.iter().any(|y| calls::expr_eqv(x, y));
+                if matches!(l.view(), ExprView::Mvar { .. })
+                    && slean_data::vocab::expr::has_loose_bvars(&rhs)
+                    && contains(&l)
+                {
+                    return Ok(1);
+                }
+                if matches!(r.view(), ExprView::Mvar { .. })
+                    && slean_data::vocab::expr::has_loose_bvars(&lhs)
+                    && contains(&r)
+                {
+                    return Ok(1);
+                }
+                return Ok(count_bvar_dependent_mvars_go(m, xs, &lhs)?
+                    + count_bvar_dependent_mvars_go(m, xs, &rhs)?);
+            }
+            Ok(count_bvar_dependent_mvars_go(m, xs, r#fn)?
+                + count_bvar_dependent_mvars_go(m, xs, arg)?)
+        }
+        ExprView::Mdata { expr, .. } => count_bvar_dependent_mvars_go(m, xs, expr),
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => Ok(count_bvar_dependent_mvars_go(m, xs, binder_type)?
+            + count_bvar_dependent_mvars_go(m, xs, body)?),
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => Ok(count_bvar_dependent_mvars_go(m, xs, r#type)?
+            + count_bvar_dependent_mvars_go(m, xs, value)?
+            + count_bvar_dependent_mvars_go(m, xs, body)?),
+        ExprView::Proj { r#struct, .. } => count_bvar_dependent_mvars_go(m, xs, r#struct),
+        _ => Ok(0),
+    }
+}
+
+/// `e.getAppFn'`: the head, looking through `mdata`.
+fn get_app_fn_prime(e: &Expr) -> Expr {
+    let mut e = e;
+    loop {
+        match e.view() {
+            ExprView::App { r#fn, .. } => e = r#fn,
+            ExprView::Mdata { expr, .. } => e = expr,
+            _ => return e.clone(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// `Lean.Elab.Tactic.VCGen.SpecAttr`
+
+/// `SpecProof.key proof` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
+pub fn spec_proof_key(p: &VCGenSpecAttrSpecProof) -> Name {
+    match p.view() {
+        VCGenSpecAttrSpecProofView::Global { decl_name } => decl_name.clone(),
+        VCGenSpecAttrSpecProofView::Local { fvar_id } => fvar_id.name().clone(),
+        VCGenSpecAttrSpecProofView::Stx { id, .. } => id.clone(),
+        _ => unreachable!(),
+    }
+}
+
+/// `SpecProof.ofOrigin o` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
+pub fn spec_proof_of_origin(o: &Origin) -> Option<VCGenSpecAttrSpecProof> {
+    match o.view() {
+        OriginView::Decl { decl_name, .. } => {
+            Some(VCGenSpecAttrSpecProof::global(decl_name.clone()))
+        }
+        OriginView::Fvar { fvar_id } => Some(VCGenSpecAttrSpecProof::local(fvar_id.clone())),
+        _ => None,
+    }
+}
+
+/// `SpecProof.getProof proof` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
+pub fn spec_proof_get_proof(
+    m: &mut MetaM<'_>,
+    p: &VCGenSpecAttrSpecProof,
+) -> MetaResult<(List<Name>, Expr)> {
+    match p.view() {
+        VCGenSpecAttrSpecProofView::Stx { proof, .. } => Ok((List::nil(), proof.clone())),
+        VCGenSpecAttrSpecProofView::Local { fvar_id } => {
+            Ok((List::nil(), Expr::fvar(fvar_id.clone())))
+        }
+        VCGenSpecAttrSpecProofView::Global { decl_name } => {
+            let info = async_constant_val(m, decl_name)?;
+            let lps = info.level_params().clone();
+            let e = mk_const_level_params(decl_name, &lps);
+            Ok((lps, e))
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `tripleToWpProof? proof type`: the proof normalized to a `pre ⊑ wp …` conclusion, with its
+/// type; `none` when `type` is neither a `Triple` nor such an entailment.
+pub fn triple_to_wp_proof_q(
+    m: &mut MetaM<'_>,
+    proof: &Expr,
+    ty: &Expr,
+) -> MetaResult<Option<(Expr, Expr)>> {
+    let ty = m.whnf_r(ty.clone())?;
+    if is_app_of_arity(&ty, TRIPLE.get(), 11) {
+        let lvls = crate::util::const_levels(get_app_fn(&ty));
+        let mut args = get_app_args(&ty);
+        args.push(proof.clone());
+        let proof = mk_app_n(Expr::r#const(TRIPLE_LE_WP.get().clone(), lvls), &args);
+        let ty = m.infer_type(proof.clone())?;
+        let ty = m.instantiate_mvars(ty);
+        Ok(Some((proof, ty)))
+    } else if is_app_of_arity(&ty, PARTIAL_ORDER_REL.get(), 4) {
+        Ok(Some((proof.clone(), ty)))
+    } else {
+        Ok(None)
+    }
+}
+
+/// `SpecProof.instantiate proof` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
+pub fn spec_proof_instantiate(
+    m: &mut MetaM<'_>,
+    p: &VCGenSpecAttrSpecProof,
+) -> MetaResult<Instantiated> {
+    let prf = match p.view() {
+        VCGenSpecAttrSpecProofView::Global { decl_name } => {
+            calls::mk_const_with_fresh_mvar_levels(m, decl_name.clone())?
+        }
+        VCGenSpecAttrSpecProofView::Local { fvar_id } => Expr::fvar(fvar_id.clone()),
+        VCGenSpecAttrSpecProofView::Stx { proof, .. } => proof.clone(),
+        _ => unreachable!(),
+    };
+    instantiate_proof(m, prf)
+}
+
+/// `eraseUnusedVarsFromPattern p`: the pattern without the variables its expression does not
+/// depend on (transitively through the kept variables' types), renumbered.
+pub fn erase_unused_vars_from_pattern(p: &Pattern) -> Pattern {
+    let var_types: Vec<Expr> = p.var_types().iter().cloned().collect();
+    let n = var_types.len();
+    let pattern = p.pattern();
+    let mut used = vec![false; n];
+    for (j, u) in used.iter_mut().enumerate() {
+        if calls::has_loose_bvar(pattern, n - 1 - j) {
+            *u = true;
+        }
+    }
+    // A variable's type may reference earlier variables, so propagate top-down: when a kept
+    // variable is reached, mark every variable occurring in its type as kept too.
+    for j in 0..n {
+        let i = n - 1 - j;
+        if used[i] {
+            for k in 0..i {
+                if calls::has_loose_bvar(&var_types[i], i - 1 - k) {
+                    used[k] = true;
+                }
+            }
+        }
+    }
+    if used.iter().all(|u| *u) {
+        return p.clone();
+    }
+    let kept: Vec<usize> = (0..n).filter(|i| used[*i]).collect();
+    // Rebuild the telescope via fvar placeholders to avoid manual de Bruijn arithmetic.
+    let fvars: Vec<Expr> = (0..n)
+        .map(|i| {
+            Expr::fvar(FVarId::mk(Name::num(
+                SYM_PRUNE.get().clone(),
+                Nat::small(i),
+            )))
+        })
+        .collect();
+    let kept_fvars: Vec<Expr> = kept.iter().map(|i| fvars[*i].clone()).collect();
+    let new_pattern = calls::abstract_(
+        &lean_calls::lean::expr::instantiate_rev(pattern, &LArray::from_vec(fvars.clone())),
+        &kept_fvars,
+    );
+    let new_var_types: Vec<Expr> = kept
+        .iter()
+        .enumerate()
+        .map(|(k, i)| {
+            calls::abstract_(
+                &lean_calls::lean::expr::instantiate_rev(
+                    &var_types[*i],
+                    &LArray::from_vec(fvars[..*i].to_vec()),
+                ),
+                &kept_fvars[..k],
+            )
+        })
+        .collect();
+    // `varInfos?`/`checkTypeMask?` are parallel to `varTypes`.
+    let new_var_infos = p.var_infos_q().get().and_then(|infos| {
+        let args_info = infos.args_info();
+        let kept_info: Vec<_> = kept
+            .iter()
+            .map(|i| args_info.get(*i).cloned().expect("argsInfo[i]!"))
+            .collect();
+        kept_info
+            .iter()
+            .any(|a| a.is_proof() || a.is_instance())
+            .then(|| ProofInstInfo::mk(LArray::from_vec(kept_info.clone())))
+    });
+    let new_check_type_mask = p.check_type_mask_q().get().and_then(|mask| {
+        let new_mask: Vec<Boxed<bool>> = kept
+            .iter()
+            .map(|i| mask.get(*i).cloned().expect("mask[i]!"))
+            .collect();
+        if new_mask.iter().all(|b| !b.get()) {
+            None
+        } else {
+            Some(LArray::from_vec(new_mask))
+        }
+    });
+    p.clone()
+        .with_var_types(LArray::from_vec(new_var_types))
+        .with_pattern(new_pattern)
+        .with_var_infos_q(LOption::from_option(new_var_infos))
+        .with_check_type_mask_q(LOption::from_option(new_check_type_mask))
+}
+
+/// `progArgIdx? declName`: the index of the parameter `x` (the program) in `declName`'s
+/// signature.
+pub fn prog_arg_idx_q(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Option<usize>> {
+    let ty = async_constant_val(m, decl_name)?.r#type().clone();
+    m.forall_telescope(ty, false, |m, xs, _| {
+        for (i, x) in xs.iter().enumerate() {
+            let d = m.get_fvar_local_decl(x)?;
+            if name_eq(local_decl_user_name(&d), X.get()) {
+                return Ok(Some(i));
+            }
+        }
+        Ok(None)
+    })
+}
+
+fn local_decl_user_name(d: &lean_types::lean::local_context::LocalDecl) -> &Name {
+    use lean_types::lean::local_context::LocalDeclView;
+    match d.view() {
+        LocalDeclView::Cdecl { user_name, .. } | LocalDeclView::Ldecl { user_name, .. } => {
+            user_name
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `match_expr` in a `do` block: `e` with its head metavariable instantiated, then matched.
+fn match_expr_meta(m: &mut MetaM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
+    let e = slean_meta::offset::instantiate_mvars_if_mvar_app(m, e);
+    match_expr(&e, c, n)
+}
+
+/// `selectProg type`: the program a spec conclusion is keyed on, or `none` for a non-spec shape.
+pub fn select_prog(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<Expr>> {
+    if is_const_of(get_app_fn(ty), TRIPLE.get()) {
+        let Some(idx) = prog_arg_idx_q(m, TRIPLE.get())? else {
+            return Ok(None);
+        };
+        return Ok(get_app_args(ty).get(idx).cloned());
+    }
+    if let Some(args) = match_expr_meta(m, ty, PARTIAL_ORDER_REL.get(), 4) {
+        let rhs = &args[3];
+        if is_const_of(get_app_fn(rhs), WP.get()) {
+            let Some(idx) = prog_arg_idx_q(m, WP.get())? else {
+                return Ok(None);
+            };
+            return Ok(get_app_args(rhs).get(idx).cloned());
+        }
+        return Ok(None);
+    }
+    Ok(None)
+}
+
+/// `mkSpecPatternFromExpr expr levelParams`: the pattern keyed on the program `selectProg`
+/// picks, its unused variables erased.
+pub fn mk_spec_pattern_from_expr(
+    m: &mut MetaM<'_>,
+    expr: &Expr,
+    level_params: &List<Name>,
+) -> MetaResult<Pattern> {
+    let (pattern, ()) = slean_sym::pattern::mk_pattern_from_expr_with_key(
+        m,
+        expr,
+        level_params,
+        |m, ty| {
+            let Some(prog) = select_prog(m, ty)? else {
+                return throw_error(
+                    m,
+                    m!(
+                        "unexpected kind of spec theorem; expected `Triple` or `⊑ wp`",
+                        slean_core::rt::message::indent_expr(ty)
+                    ),
+                );
+            };
+            Ok((prog, ()))
+        },
+        false,
+    )?;
+    Ok(erase_unused_vars_from_pattern(&pattern))
+}
+
+/// `mkSpecTheorem type proof prio`: the spec theorem of a `Triple` or `⊑ wp` proof, or `none`.
+fn mk_spec_theorem(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    proof: VCGenSpecAttrSpecProof,
+    prio: &Nat,
+) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+    let (level_params, expr) = spec_proof_get_proof(m, &proof)?;
+    let ty = m.instantiate_mvars(ty.clone());
+    let (binders, _, ty) = calls::forall_meta_telescope(m, ty)?;
+    // Reduce reducible abbreviations so a proof whose type is an abbreviation like
+    // `abbrev s := ⦃P⦄ prog ⦃Q⦄` is recognized as a triple spec.
+    let ty = m.whnf_r(ty)?;
+    if select_prog(m, &ty)?.is_none() {
+        return Ok(None);
+    }
+    let pattern = mk_spec_pattern_from_expr(m, &expr, &level_params)?;
+    let conjunctive_pre = is_conjunctive_in_posts(m, &ty, &binders)?;
+    Ok(Some(VCGenSpecAttrSpecTheorem::mk(
+        pattern,
+        proof,
+        SpecTheoremKind::triple(),
+        conjunctive_pre,
+        prio.clone(),
+    )))
+}
+
+/// `mkSpecTheoremFromConst declName prio`.
+pub fn mk_spec_theorem_from_const(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    prio: &Nat,
+) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+    let info = async_constant_val(m, decl_name)?;
+    let ty = info.r#type().clone();
+    mk_spec_theorem(
+        m,
+        &ty,
+        VCGenSpecAttrSpecProof::global(decl_name.clone()),
+        prio,
+    )
+}
+
+/// `mkSpecTheoremFromLocal fvar prio`.
+pub fn mk_spec_theorem_from_local(
+    m: &mut MetaM<'_>,
+    fvar: &FVarId,
+    prio: &Nat,
+) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+    let decl = lean_calls::lean::local_context::find_q(m.lctx().clone(), fvar.clone());
+    let Some(decl) = decl.get().cloned() else {
+        return throw_error(
+            m,
+            m!(
+                "invalid 'spec', local declaration ",
+                fvar.name(),
+                " not found"
+            ),
+        );
+    };
+    let ty = slean_meta::basic::LocalDeclExt::type_(&decl).clone();
+    mk_spec_theorem(m, &ty, VCGenSpecAttrSpecProof::local(fvar.clone()), prio)
+}
+
+/// `mkSpecTheoremFromStx ref proof prio`.
+pub fn mk_spec_theorem_from_stx(
+    m: &mut MetaM<'_>,
+    r: &Syntax,
+    proof: &Expr,
+    prio: &Nat,
+) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+    let ty = m.infer_type(proof.clone())?;
+    let id = m.mk_fresh_id();
+    mk_spec_theorem(
+        m,
+        &ty,
+        VCGenSpecAttrSpecProof::stx(id, r.clone(), proof.clone()),
+        prio,
+    )
+}
+
+/// `etaExpandEqPattern pattern eqTy`: a function-level equation's pattern applied to the
+/// leading `∀` domains of `eqTy`, and their number.
+fn eta_expand_eq_pattern(pattern: &Pattern, eq_ty: &Expr) -> (Pattern, usize) {
+    if !matches!(eq_ty.view(), ExprView::ForallE { .. }) {
+        return (pattern.clone(), 0);
+    }
+    let extra_domains = collect_domains(eq_ty, Vec::new());
+    let k = extra_domains.len();
+    let lifted = lean_calls::lean::expr::lift_loose_b_vars(
+        pattern.pattern(),
+        &Nat::small(0),
+        &Nat::small(k),
+    );
+    let new_bvars: Vec<Expr> = (0..k).map(|i| Expr::bvar(Nat::small(k - 1 - i))).collect();
+    let new_pattern_expr = mk_app_n(lifted, &new_bvars);
+    let mut var_types: Vec<Expr> = pattern.var_types().iter().cloned().collect();
+    var_types.extend(extra_domains);
+    let new_pattern = pattern
+        .clone()
+        .with_var_types(LArray::from_vec(var_types))
+        .with_pattern(new_pattern_expr)
+        .with_var_infos_q(LOption::none())
+        .with_check_type_mask_q(LOption::none());
+    (new_pattern, k)
+}
+
+/// `etaExpandEqPattern.collectDomains ty acc`.
+fn collect_domains(ty: &Expr, mut acc: Vec<Expr>) -> Vec<Expr> {
+    let mut ty = ty;
+    while let ExprView::ForallE {
+        binder_type, body, ..
+    } = ty.view()
+    {
+        acc.push(binder_type.clone());
+        ty = body;
+    }
+    acc
+}
+
+/// `hasOverlapHypothesis e`: whether some hypothesis of the equation type is an overlap
+/// hypothesis.
+fn has_overlap_hypothesis(e: &Expr) -> bool {
+    match e.view() {
+        ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
+                binder_type.clone(),
+            ) || has_overlap_hypothesis(body)
+        }
+        _ => false,
+    }
+}
+
+/// The key of an equation: its left-hand side, with the equation's type and right-hand side.
+fn eq_key(m: &mut MetaM<'_>, body: &Expr) -> MetaResult<(Expr, (Expr, Expr))> {
+    let Some(args) = match_expr_meta(m, body, EQ.get(), 3) else {
+        return throw_error(
+            m,
+            m!(
+                "conclusion is not an equality",
+                slean_core::rt::message::indent_expr(body)
+            ),
+        );
+    };
+    Ok((args[1].clone(), (args[0].clone(), args[2].clone())))
+}
+
+/// `mkSpecTheoremFromSimpDecl? declName prio`: the simp spec of an equation, keyed on its
+/// left-hand side; `none` for a no-op equation.
+pub fn mk_spec_theorem_from_simp_decl_q(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    prio: &Nat,
+) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+    let (pattern, (eq_ty, rhs)) =
+        slean_sym::pattern::mk_pattern_from_decl_with_key(m, decl_name, eq_key, false)?;
+    // Skip no-op equations whose preprocessed LHS key is syntactically the RHS.
+    if calls::expr_eqv(pattern.pattern(), &rhs) {
+        return Ok(None);
+    }
+    let (pattern, eta_args) = eta_expand_eq_pattern(&pattern, &eq_ty);
+    Ok(Some(VCGenSpecAttrSpecTheorem::mk(
+        pattern,
+        VCGenSpecAttrSpecProof::global(decl_name.clone()),
+        SpecTheoremKind::simp(Nat::small(eta_args)),
+        true,
+        prio.clone(),
+    )))
+}
+
+/// `mkSpecTheoremFromSimpExpr? ref proof levelParams prio`.
+pub fn mk_spec_theorem_from_simp_expr_q(
+    m: &mut MetaM<'_>,
+    r: &Syntax,
+    proof: &Expr,
+    level_params: &List<Name>,
+    prio: &Nat,
+) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+    let (pattern, (eq_ty, rhs)) =
+        slean_sym::pattern::mk_pattern_from_expr_with_key(m, proof, level_params, eq_key, false)?;
+    if calls::expr_eqv(pattern.pattern(), &rhs) {
+        return Ok(None);
+    }
+    let (pattern, eta_args) = eta_expand_eq_pattern(&pattern, &eq_ty);
+    let id = m.mk_fresh_id();
+    Ok(Some(VCGenSpecAttrSpecTheorem::mk(
+        pattern,
+        VCGenSpecAttrSpecProof::stx(id, r.clone(), proof.clone()),
+        SpecTheoremKind::simp(Nat::small(eta_args)),
+        true,
+        prio.clone(),
+    )))
+}
+
+/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+pub mod exports {
+    use super::*;
+    use lean_types::Prod;
+
+    fn inst(
+        r: Instantiated,
+    ) -> Prod<LArray<Expr>, Prod<LArray<Boxed<BinderInfo>>, Prod<Expr, Expr>>> {
+        let (xs, bs, p, t) = r;
+        Prod::new(
+            LArray::from_vec(xs),
+            Prod::new(
+                LArray::from_vec(bs.into_iter().map(Boxed::new).collect()),
+                Prod::new(p, t),
+            ),
+        )
+    }
+
+    pub fn do_spec_proof_key(p: &DoSpecAttrSpecProof) -> Name {
+        super::do_spec_proof_key(p)
+    }
+
+    pub fn do_spec_proof_of_origin(o: Origin) -> LOption<DoSpecAttrSpecProof> {
+        LOption::from_option(super::do_spec_proof_of_origin(&o))
+    }
+
+    pub fn do_spec_proof_get_proof(
+        m: &mut MetaM<'_>,
+        p: DoSpecAttrSpecProof,
+    ) -> MetaResult<Prod<List<Name>, Expr>> {
+        let (a, b) = super::do_spec_proof_get_proof(m, &p)?;
+        Ok(Prod::new(a, b))
+    }
+
+    pub fn do_spec_proof_instantiate(
+        m: &mut MetaM<'_>,
+        p: DoSpecAttrSpecProof,
+    ) -> MetaResult<Prod<LArray<Expr>, Prod<LArray<Boxed<BinderInfo>>, Prod<Expr, Expr>>>> {
+        Ok(inst(super::do_spec_proof_instantiate(m, &p)?))
+    }
+
+    pub fn count_bvar_dependent_mvars(
+        m: &mut MetaM<'_>,
+        xs: &LArray<Expr>,
+        e: &Expr,
+    ) -> MetaResult<Nat> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        Ok(Nat::small(super::count_bvar_dependent_mvars(m, &xs, e)?))
+    }
+
+    pub fn eta_expand_eq_pattern(pattern: Pattern, eq_ty: Expr) -> Prod<Pattern, Nat> {
+        let (p, k) = super::eta_expand_eq_pattern(&pattern, &eq_ty);
+        Prod::new(p, Nat::small(k))
+    }
+
+    pub fn has_overlap_hypothesis(e: Expr) -> bool {
+        super::has_overlap_hypothesis(&e)
+    }
+
+    pub fn mk_spec_theorem(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        proof: VCGenSpecAttrSpecProof,
+        prio: Nat,
+    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+        Ok(LOption::from_option(super::mk_spec_theorem(
+            m, &ty, proof, &prio,
+        )?))
+    }
+
+    pub fn spec_proof_key(p: &VCGenSpecAttrSpecProof) -> Name {
+        super::spec_proof_key(p)
+    }
+
+    pub fn spec_proof_of_origin(o: Origin) -> LOption<VCGenSpecAttrSpecProof> {
+        LOption::from_option(super::spec_proof_of_origin(&o))
+    }
+
+    pub fn spec_proof_get_proof(
+        m: &mut MetaM<'_>,
+        p: VCGenSpecAttrSpecProof,
+    ) -> MetaResult<Prod<List<Name>, Expr>> {
+        let (a, b) = super::spec_proof_get_proof(m, &p)?;
+        Ok(Prod::new(a, b))
+    }
+
+    pub fn triple_to_wp_proof_q(
+        m: &mut MetaM<'_>,
+        proof: Expr,
+        ty: Expr,
+    ) -> MetaResult<LOption<Prod<Expr, Expr>>> {
+        Ok(LOption::from_option(
+            super::triple_to_wp_proof_q(m, &proof, &ty)?.map(|(a, b)| Prod::new(a, b)),
+        ))
+    }
+
+    pub fn spec_proof_instantiate(
+        m: &mut MetaM<'_>,
+        p: VCGenSpecAttrSpecProof,
+    ) -> MetaResult<Prod<LArray<Expr>, Prod<LArray<Boxed<BinderInfo>>, Prod<Expr, Expr>>>> {
+        Ok(inst(super::spec_proof_instantiate(m, &p)?))
+    }
+
+    pub fn erase_unused_vars_from_pattern(p: Pattern) -> Pattern {
+        super::erase_unused_vars_from_pattern(&p)
+    }
+
+    pub fn prog_arg_idx_q(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<LOption<Nat>> {
+        Ok(LOption::from_option(
+            super::prog_arg_idx_q(m, &decl_name)?.map(Nat::small),
+        ))
+    }
+
+    pub fn select_prog(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<LOption<Expr>> {
+        Ok(LOption::from_option(super::select_prog(m, &ty)?))
+    }
+
+    pub fn mk_spec_pattern_from_expr(
+        m: &mut MetaM<'_>,
+        expr: Expr,
+        level_params: List<Name>,
+    ) -> MetaResult<Pattern> {
+        super::mk_spec_pattern_from_expr(m, &expr, &level_params)
+    }
+
+    pub fn mk_spec_theorem_from_const(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        prio: Nat,
+    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+        Ok(LOption::from_option(super::mk_spec_theorem_from_const(
+            m, &decl_name, &prio,
+        )?))
+    }
+
+    pub fn mk_spec_theorem_from_local(
+        m: &mut MetaM<'_>,
+        fvar: FVarId,
+        prio: Nat,
+    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+        Ok(LOption::from_option(super::mk_spec_theorem_from_local(
+            m, &fvar, &prio,
+        )?))
+    }
+
+    pub fn mk_spec_theorem_from_stx(
+        m: &mut MetaM<'_>,
+        r: Syntax,
+        proof: Expr,
+        prio: Nat,
+    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+        Ok(LOption::from_option(super::mk_spec_theorem_from_stx(
+            m, &r, &proof, &prio,
+        )?))
+    }
+
+    pub fn mk_spec_theorem_from_simp_decl_q(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        prio: Nat,
+    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+        Ok(LOption::from_option(
+            super::mk_spec_theorem_from_simp_decl_q(m, &decl_name, &prio)?,
+        ))
+    }
+
+    pub fn mk_spec_theorem_from_simp_expr_q(
+        m: &mut MetaM<'_>,
+        r: Syntax,
+        proof: Expr,
+        level_params: List<Name>,
+        prio: Nat,
+    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+        Ok(LOption::from_option(
+            super::mk_spec_theorem_from_simp_expr_q(m, &r, &proof, &level_params, &prio)?,
+        ))
+    }
+}
+
+#[allow(dead_code)]
+fn _trace_used(m: &mut MetaM<'_>) -> MetaResult<()> {
+    trace(m, TRACE_SPEC_ATTR.get(), || m!(""))?;
+    Ok(())
+}

@@ -105,6 +105,20 @@ pub type DelabM<'a> = Layer<
     MetaM<'a>,
 >;
 
+/// `Lean.Elab.Tactic.Do.VCGenM := ReaderT Context (StateRefT State MetaM)`
+/// (`Lean/Elab/Tactic/Do/VCGen/Basic.lean`, the legacy `mvcgen`'s monad).
+pub type DoVCGenM<'a> = Layer<
+    'a,
+    crate::lean::elab::tactic::r#do::vc_gen::basic::Context,
+    crate::lean::elab::tactic::r#do::vc_gen::basic::State,
+    MetaM<'a>,
+>;
+/// [`DoVCGenM`]'s family.
+pub struct DoVCGenFamily;
+impl lean_obj::closure::MonadFamily for DoVCGenFamily {
+    type Handle<'a> = DoVCGenM<'a>;
+}
+
 /// `Lean.Meta.Simp.SimpM := ReaderT MethodsRef $ ReaderT Simp.Context $ StateRefT Simp.State
 /// MetaM` (`Lean/Meta/Tactic/Simp/Types.lean`; `SimpM` here is Sym's). The `MethodsRef` is the `Methods` object itself
 /// (`MethodsRef.toMethods` is an `unsafeCast`).
@@ -134,6 +148,19 @@ pub type GrindM<'a> = ReaderLayer<
         SymM<'a>,
     >,
 >;
+/// `Lean.Elab.Tactic.VCGen.VCGenM := ReaderT Context (StateRefT State Grind.GrindM)`
+/// (`Lean/Elab/Tactic/VCGen/Context.lean`, `vcgen`'s monad).
+pub type VCGenM<'a> = Layer<
+    'a,
+    crate::lean::elab::tactic::vc_gen::context::Context,
+    crate::lean::elab::tactic::vc_gen::context::State,
+    GrindM<'a>,
+>;
+/// [`VCGenM`]'s family.
+pub struct VCGenFamily;
+impl lean_obj::closure::MonadFamily for VCGenFamily {
+    type Handle<'a> = VCGenM<'a>;
+}
 /// `GoalM := StateRefT Goal GrindM`.
 pub type GoalM<'a> = StateLayer<'a, meta::tactic::grind::types::Goal, GrindM<'a>>;
 /// `RingM := ReaderT RingM.Context GoalM` (`Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean`).
