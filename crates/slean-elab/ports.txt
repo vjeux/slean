@@ -1085,3 +1085,4 @@ Lean.Elab.Term.expandTuple = builtin_notation::expand_tuple
 Lean.Elab.Term.expandUnreachable = builtin_notation::expand_unreachable
 Lean.Elab.Term.expandDbgTrace = builtin_notation::expand_dbg_trace
 Lean.Elab.Term.expandAssert = builtin_notation::expand_assert
+Lean.Elab.Term.expandSuffices = builtin_notation::expand_suffices

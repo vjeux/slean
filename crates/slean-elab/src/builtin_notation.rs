@@ -1944,3 +1944,81 @@ pub fn expand_assert(
     })();
     m.finish(r)
 }
+
+/// `expandSuffices`: `suffices h : t from e; b` (or `by tac`) is `have h : t := b; e` (the
+/// `by` block keeping its position as a `byTactic`).
+pub fn expand_suffices(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    use crate::quot::{arg, is_of_kind, name};
+    let m = MacroM::new(ctx, st);
+    let r: MResult<Syntax> = (|| {
+        if !is_of_kind(&stx, &term_kind("suffices")) {
+            return m.throw_unsupported();
+        }
+        let decl = arg(&stx, 1);
+        if !is_of_kind(&decl, &term_kind("sufficesDecl")) {
+            return m.throw_unsupported();
+        }
+        let tk = arg(&stx, 0);
+        let (binder, ty, rhs) = (arg(&decl, 0), arg(&decl, 1), arg(&decl, 2));
+        let q = m.quot();
+        let let_id_arg = if is_of_kind(&binder, &name(&["group"])) {
+            let bi = arg(&binder, 0);
+            if is_of_kind(&bi, &name(&["ident"])) {
+                bi
+            } else if is_of_kind(&bi, &term_kind("hole")) {
+                // `_%$x`: the `_` keeps `x`'s position.
+                let us = Syntax::atom(
+                    lean_calls::init::prelude::from_ref(&arg(&bi, 0), true),
+                    LString::new("_"),
+                );
+                q.node(term_kind("hole"), vec![us])
+            } else {
+                return m.throw_unsupported();
+            }
+        } else if is_of_kind(&binder, &name(&["hygieneInfo"])) {
+            binder
+        } else {
+            return m.throw_unsupported();
+        };
+        let last = if is_of_kind(&rhs, &term_kind("fromTerm")) {
+            arg(&rhs, 1)
+        } else if is_of_kind(&rhs, &term_kind("byTactic'")) {
+            lean_calls::init::prelude::set_kind(rhs, term_kind("byTactic"))
+        } else {
+            return m.throw_unsupported();
+        };
+        let body = arg(&stx, 3);
+        let have_tk = Syntax::atom(
+            lean_calls::init::prelude::from_ref(&tk, true),
+            LString::new("have"),
+        );
+        let let_config = q.node(term_kind("letConfig"), vec![q.null(vec![])]);
+        let let_id = q.node(term_kind("letId"), vec![let_id_arg]);
+        let type_spec = q.node(term_kind("typeSpec"), vec![q.atom(":"), ty]);
+        let let_id_decl = q.node(
+            term_kind("letIdDecl"),
+            vec![
+                let_id,
+                q.null(vec![]),
+                q.null(vec![type_spec]),
+                q.atom(":="),
+                body,
+            ],
+        );
+        let let_decl = q.node(term_kind("letDecl"), vec![let_id_decl]);
+        Ok(q.node(
+            term_kind("have"),
+            vec![have_tk, let_config, let_decl, q.atom(";"), last],
+        ))
+    })();
+    m.finish(r)
+}
