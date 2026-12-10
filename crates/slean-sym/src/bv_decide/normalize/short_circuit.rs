@@ -35,6 +35,6 @@ pub fn short_circuit_run(m: &mut PreProcessM<'_>, post: Obj) -> Res<bool> {
 }
 
 /// `shortCircuitPass._lam_1 f`.
-pub fn entry_short_circuit_run(m: &mut PreProcessM<'_>, post: Obj) -> Res<bool> {
-    short_circuit_run(m, post)
+pub fn entry_short_circuit_run(m: &mut PreProcessM<'_>, post: Obj) -> Res<Obj> {
+    Ok(Obj::boxed(short_circuit_run(m, post)? as usize))
 }

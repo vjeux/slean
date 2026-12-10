@@ -122,6 +122,6 @@ pub fn and_flattening_run(m: &mut PreProcessM<'_>) -> Res<bool> {
 }
 
 /// `andFlatteningPass.run'` (`andFlatteningPass._lam_0`).
-pub fn entry_and_flattening_run(m: &mut PreProcessM<'_>) -> Res<bool> {
-    and_flattening_run(m)
+pub fn entry_and_flattening_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
+    Ok(lean_obj::Obj::boxed(and_flattening_run(m)? as usize))
 }

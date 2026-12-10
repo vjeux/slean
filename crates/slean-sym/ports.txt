@@ -719,3 +719,7 @@ Lean.Elab.WF.GuessLex.BasicMeasure.toString = elab::pre_definition::wf::guess_le
 Lean.Elab.WF.GuessLex.generateCombinations? = elab::pre_definition::wf::guess_lex::entry_generate_combinations_q
 Lean.Elab.WF.GuessLex.generateMeasures = elab::pre_definition::wf::guess_lex::entry_generate_measures
 Lean.Elab.WF.GuessLex.RecCallCache.mk = elab::pre_definition::wf::guess_lex::entry_rec_call_cache_mk
+# Batch R (kernel-perf): bv_decide pass bodies (PreProcessM withContext via basic::with_mvar_context).
+# pending: Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass._lam_0 = bv_decide::normalize::and_flatten::entry_and_flattening_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+# pending: Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_1 = bv_decide::normalize::short_circuit::entry_short_circuit_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+# pending: Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_1 = bv_decide::normalize::int_to_bit_vec::entry_int_to_bit_vec_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)

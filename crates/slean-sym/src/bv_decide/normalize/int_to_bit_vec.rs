@@ -30,6 +30,6 @@ pub fn int_to_bit_vec_run(m: &mut PreProcessM<'_>, rfl: Obj) -> Res<bool> {
 }
 
 /// `intToBitVecPass._lam_1 f`.
-pub fn entry_int_to_bit_vec_run(m: &mut PreProcessM<'_>, rfl: Obj) -> Res<bool> {
-    int_to_bit_vec_run(m, rfl)
+pub fn entry_int_to_bit_vec_run(m: &mut PreProcessM<'_>, rfl: Obj) -> Res<Obj> {
+    Ok(Obj::boxed(int_to_bit_vec_run(m, rfl)? as usize))
 }
