@@ -793,6 +793,34 @@ pub fn mk_assumption_set(
 pub mod exports {
     use super::*;
 
+    /// `solveByElim.run lemmas ctx cfg goals` (the `where` function, its captured lemmas and
+    /// context first).
+    pub fn solve_by_elim_run(
+        m: &mut MetaM<'_>,
+        lemmas: List<Obj>,
+        ctx: Obj,
+        cfg: SolveByElimConfig,
+        goals: List<MVarId>,
+    ) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::run(m, &cfg, &lemmas, &ctx, goals)
+    }
+
+    /// `mkAssumptionSet.elab' t`: `Term.elabTerm t none`.
+    pub fn mk_assumption_set_elab_prime(
+        m: &mut lean_types::monad::TermM<'_>,
+        t: lean_types::init::prelude::TSyntax,
+    ) -> MetaResult<Expr> {
+        crate::init_ports();
+        lean_calls::lean::elab::term::term_elab_m::elab_term(
+            m,
+            t.raw().clone(),
+            lean_types::Option::none(),
+            true,
+            true,
+        )
+    }
+
     pub fn mk_assumption_set(
         m: &mut MetaM<'_>,
         no_defaults: bool,
