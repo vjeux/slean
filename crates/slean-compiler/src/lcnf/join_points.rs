@@ -1048,3 +1048,87 @@ pub fn simp_auto() -> lean_types::init::prelude::Syntax {
         ]),
     ))
 }
+
+/// `JoinPoints.lean`'s remaining definitions at Lean's ABI (spec 002 FR9) that need no
+/// pass-internal monad: the passes and the per-declaration drivers. `JoinPointFinder`'s,
+/// `JoinPointContextExtender`'s and `JoinPointCommonArgs`' monadic helpers wait for their monads'
+/// handles.
+pub mod entries {
+    use super::*;
+    use lean_types::lean::compiler::lcnf::pass_manager::Pass;
+
+    mod paps {
+        lean_obj::import! {
+            /// `Decl.findJoinPoints` as a closure over its exported entry.
+            pub pap fn decl_find_join_points() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_Decl_findJoinPoints___boxed" / 6;
+            /// `Decl.extendJoinPointContext` as a closure over its exported entry.
+            pub pap fn decl_extend_join_point_context() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_Decl_extendJoinPointContext___boxed" / 6;
+            /// `extendJoinPointContext`'s `fun h => .mkPerDeclaration …` (exported below).
+            pub pap fn extend_lam(phase: lean_obj::Obj, decl_fn: lean_obj::Obj, occurrence: lean_obj::Obj) -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_extendJoinPointContext___redArg___lam__0___boxed" / 4;
+        }
+    }
+
+    fn name1(s: &str) -> Name {
+        Name::str(Name::anonymous(), lean_obj::LString::new(s))
+    }
+
+    /// `findJoinPoints occurrence`: `.mkPerDeclaration `findJoinPoints .base Decl.findJoinPoints`.
+    pub fn find_join_points(occurrence: Nat) -> Pass {
+        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            crate::closed!(Name, name1("findJoinPoints")),
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::Base as u8,
+            crate::closed!(lean_obj::Obj, paps::decl_find_join_points().into_obj()),
+            occurrence,
+        )
+    }
+
+    /// `extendJoinPointContext occurrence phase _`: `phase.withPurityCheck .pure fun h =>
+    /// .mkPerDeclaration `extendJoinPointContext phase (h ▸ Decl.extendJoinPointContext) occurrence`.
+    pub fn extend_join_point_context(
+        occurrence: Nat,
+        phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+    ) -> Pass {
+        let k = paps::extend_lam(
+            lean_obj::Obj::boxed(phase as usize),
+            crate::closed!(
+                lean_obj::Obj,
+                paps::decl_extend_join_point_context().into_obj()
+            ),
+            occurrence.into_obj(),
+        );
+        lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
+            lean_calls::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            phase as u8,
+            Purity::Pure as u8,
+            k.into_obj(),
+        )
+    }
+
+    /// `extendJoinPointContext._lam_0 phase declFn occurrence _`.
+    pub fn extend_lam_0(
+        phase: u8,
+        decl_fn: lean_obj::Obj,
+        occurrence: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            crate::closed!(Name, name1("extendJoinPointContext")),
+            phase,
+            decl_fn,
+            Nat::from_obj(occurrence),
+        )
+        .into_obj()
+    }
+
+    /// `JoinPointContextExtender.extend decl`.
+    pub fn extend(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+        decl_extend_join_point_context(m, decl)
+    }
+
+    /// `JoinPointCommonArgs.reduce decl`.
+    pub fn reduce(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+        decl_common_join_point_args(m, decl)
+    }
+}

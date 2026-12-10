@@ -234,55 +234,57 @@ fn merge(env: &LeanEnvironment, v1: &Value, v2: &Value) -> Value {
 /// `truncate`: a recursive type's constructors occur once per path, and values deeper than
 /// `maxValueDepth` become `top`.
 fn truncate(env: &LeanEnvironment, v: &Value) -> Value {
-    fn go(
-        env: &LeanEnvironment,
-        v: &Value,
-        forbidden: &FxHashSet<FKeyName>,
-        remaining: usize,
-    ) -> Value {
-        if remaining == 0 {
-            return top();
-        }
-        let remaining = remaining - 1;
-        match v.view() {
-            ValueView::Ctor { i, vs } => {
-                let induct = induct_val_of_ctor(i, env);
-                if forbidden.contains(&FKeyName(induct.name.clone())) {
-                    return top();
-                }
-                let mut extended;
-                let forbidden2 = if induct.is_rec {
-                    extended = forbidden.clone();
-                    extended.insert(FKeyName(induct.name.clone()));
-                    &extended
-                } else {
-                    forbidden
-                };
-                // `vs.map`: an empty array is returned itself.
-                let vs2 = if vs.is_empty() {
-                    vs.clone()
-                } else {
-                    vs.iter()
-                        .map(|x| go(env, x, forbidden2, remaining))
-                        .collect()
-                };
-                Value::ctor(i.clone(), vs2)
-            }
-            ValueView::Choice { vs } => {
-                let vs2: Vec<Value> = vs
-                    .iter()
-                    .map(|x| go(env, x, forbidden, remaining))
-                    .collect();
-                if vs2.iter().any(|x| beq(x, &top())) {
-                    top()
-                } else {
-                    Value::choice(List::from_vec(vs2))
-                }
-            }
-            _ => v.clone(),
-        }
+    truncate_go(env, v, &FxHashSet::default(), MAX_VALUE_DEPTH)
+}
+
+/// `truncate.go v forbiddenTypes remainingDepth`.
+fn truncate_go(
+    env: &LeanEnvironment,
+    v: &Value,
+    forbidden: &FxHashSet<FKeyName>,
+    remaining: usize,
+) -> Value {
+    if remaining == 0 {
+        return top();
     }
-    go(env, v, &FxHashSet::default(), MAX_VALUE_DEPTH)
+    let remaining = remaining - 1;
+    match v.view() {
+        ValueView::Ctor { i, vs } => {
+            let induct = induct_val_of_ctor(i, env);
+            if forbidden.contains(&FKeyName(induct.name.clone())) {
+                return top();
+            }
+            let mut extended;
+            let forbidden2 = if induct.is_rec {
+                extended = forbidden.clone();
+                extended.insert(FKeyName(induct.name.clone()));
+                &extended
+            } else {
+                forbidden
+            };
+            // `vs.map`: an empty array is returned itself.
+            let vs2 = if vs.is_empty() {
+                vs.clone()
+            } else {
+                vs.iter()
+                    .map(|x| truncate_go(env, x, forbidden2, remaining))
+                    .collect()
+            };
+            Value::ctor(i.clone(), vs2)
+        }
+        ValueView::Choice { vs } => {
+            let vs2: Vec<Value> = vs
+                .iter()
+                .map(|x| truncate_go(env, x, forbidden, remaining))
+                .collect();
+            if vs2.iter().any(|x| beq(x, &top())) {
+                top()
+            } else {
+                Value::choice(List::from_vec(vs2))
+            }
+        }
+        _ => v.clone(),
+    }
 }
 
 /// A `Name` keyed by Lean's equality, for the forbidden-types set.
@@ -982,4 +984,307 @@ pub fn elim_dead_branches() -> lean_types::lean::compiler::lcnf::pass_manager::P
         Name::str(Name::anonymous(), LString::new("elimDeadBranches")),
         lean_obj::Value::into_obj(decl_elim_dead_branches_closure()),
     )
+}
+
+/// `ElimDeadBranches.lean`'s `Value` operations and summary extension at Lean's ABI (spec 002
+/// FR9). The abstract interpreter's `InterpM` functions need a monad handle first; `elimDead`
+/// stays the original's (its traced path is what this module's Rust `elim_dead` falls back to).
+pub mod entries {
+    use super::*;
+    use lean_containers::phash_map::PersistentHashMapExt;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_obj::Obj;
+    use lean_obj::Value as _;
+    use lean_types::init::data::format::basic::Format;
+    use lean_types::lean::declaration::InductiveVal;
+    use lean_types::lean::environment::PersistentEnvExtension;
+    use lean_types::{Option as LOption, Prod};
+
+    type Summaries = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Value>;
+
+    mod paps {
+        lean_obj::import! {
+            /// `findAtSorted?` (exported below), for `findExtEntry?`.
+            pub pap fn find_at_sorted() -> lean_obj::closure::Closure =
+                "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_findAtSorted_x3f___boxed" / 2;
+        }
+    }
+
+    /// `Value.beq`.
+    pub fn value_beq(a: &Value, b: &Value) -> bool {
+        beq(a, b)
+    }
+
+    /// `Value.toFormat`.
+    pub fn value_to_format(v: Value) -> Format {
+        use lean_calls::init::data::format::basic as fmt;
+        match v.view() {
+            ValueView::Bot => crate::closed!(Format, Format::text(LString::new("⊥"))),
+            ValueView::Top => crate::closed!(Format, Format::text(LString::new("⊤"))),
+            ValueView::Ctor { i, vs } => {
+                let name = name_format(i);
+                if vs.is_empty() {
+                    name
+                } else {
+                    let space = || crate::closed!(Format, Format::text(LString::new(" ")));
+                    let parts: Vec<Format> = vs
+                        .iter()
+                        .map(|x| Format::append(space(), value_to_format(x.clone())))
+                        .collect();
+                    fmt::paren(Format::append(name, fmt::join(List::from_vec(parts))))
+                }
+            }
+            ValueView::Choice { vs } => {
+                // `.joinSep (vs.map Value.toFormat) " | "`.
+                let sep = crate::closed!(Format, Format::text(LString::new(" | ")));
+                let mut it = vs.iter().map(|x| value_to_format(x.clone()));
+                let joined = match it.next() {
+                    None => Format::nil(),
+                    Some(first) => it.fold(first, |r, x| {
+                        Format::append(Format::append(r, sep.clone()), x)
+                    }),
+                };
+                fmt::paren(joined)
+            }
+        }
+    }
+
+    /// `format i` (`Name`'s `ToFormat` instance).
+    fn name_format(n: &Name) -> Format {
+        use lean_types::init::data::format::basic::ToFormatApi;
+        let inst = lean_calls::lean::data::format::INST_TO_FORMAT_NAME_LEAN.get();
+        Format::from_obj(
+            lean_obj::closure::Closure::cast_ref(inst.format()).apply1(n.clone().into_obj()),
+        )
+    }
+
+    /// `Value.inductValOfCtor ctorName env`.
+    pub fn induct_val_of_ctor(ctor_name: Name, env: LeanEnvironment) -> InductiveVal {
+        let Some(c) = find(&env, &ctor_name) else {
+            unreachable!("inductValOfCtor: not a constant")
+        };
+        let ConstantInfoView::CtorInfo { val } = c.view() else {
+            unreachable!("inductValOfCtor: not a constructor")
+        };
+        let Some(i) = find(&env, val.induct()) else {
+            unreachable!("inductValOfCtor: no inductive")
+        };
+        let ConstantInfoView::InductInfo { val } = i.view() else {
+            unreachable!("inductValOfCtor: not an inductive")
+        };
+        val.clone()
+    }
+
+    /// `Value.addChoice env vs v`.
+    pub fn add_choice(env: LeanEnvironment, vs: List<Value>, v: Value) -> List<Value> {
+        super::add_choice(&env, &vs, &v)
+    }
+
+    /// `Value.merge env v1 v2`.
+    pub fn merge(env: LeanEnvironment, v1: Value, v2: Value) -> Value {
+        super::merge(&env, &v1, &v2)
+    }
+
+    /// `Value.merge.cleanup env vs`.
+    pub fn merge_cleanup(env: LeanEnvironment, vs: List<Value>) -> Value {
+        if vs.iter().all(eligible) {
+            let Some((head, _)) = uncons(&vs) else {
+                unreachable!("merge.cleanup: an empty choice")
+            };
+            let ValueView::Ctor { i, .. } = head.view() else {
+                unreachable!("merge.cleanup: not a constructor")
+            };
+            if super::induct_val_of_ctor(i, &env).num_ctors == vs.len() {
+                return top();
+            }
+        }
+        Value::choice(vs)
+    }
+
+    /// `Value.merge.eligible value`.
+    pub fn merge_eligible(v: Value) -> bool {
+        eligible(&v)
+    }
+
+    /// `Value.merge.inductHasNumCtors ctorName env n`.
+    pub fn merge_induct_has_num_ctors(ctor_name: Name, env: LeanEnvironment, n: &Nat) -> bool {
+        n.to_u64() == Some(super::induct_val_of_ctor(&ctor_name, &env).num_ctors as u64)
+    }
+
+    /// `Value.truncate env v`.
+    pub fn truncate(env: LeanEnvironment, v: Value) -> Value {
+        super::truncate(&env, &v)
+    }
+
+    /// `Value.truncate.go env v forbiddenTypes remainingDepth`.
+    pub fn truncate_go(
+        env: LeanEnvironment,
+        v: Value,
+        forbidden: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        remaining: &Nat,
+    ) -> Value {
+        let set: FxHashSet<FKeyName> = forbidden.foldl(FxHashSet::default(), |mut acc, n| {
+            acc.insert(FKeyName(n.clone()));
+            acc
+        });
+        super::truncate_go(&env, &v, &set, nat(remaining))
+    }
+
+    /// `Value.widening env v1 v2`.
+    pub fn widening(env: LeanEnvironment, v1: Value, v2: Value) -> Value {
+        super::widening(&env, &v1, &v2)
+    }
+
+    /// `Value.containsCtor v j`.
+    pub fn contains_ctor(v: &Value, j: &Name) -> bool {
+        super::contains_ctor(v, j)
+    }
+
+    /// `Value.getCtorArgs v j`.
+    pub fn get_ctor_args(v: &Value, j: &Name) -> LOption<LArray<Value>> {
+        LOption::from_option(super::get_ctor_args(v, j))
+    }
+
+    /// `Value.ofNat n`.
+    pub fn of_nat(n: &Nat) -> Value {
+        super::of_nat(n)
+    }
+
+    /// `Value.ofNat.goSmall n` (`Nat.zero` and `Nat.succ` as `ofNat`'s closed terms).
+    pub fn of_nat_go_small(n: &Nat) -> Value {
+        let mut v = crate::closed!(Value, Value::ctor(nat_name("zero"), LArray::new()));
+        let mut k = n.clone();
+        while k.to_u64() != Some(0) {
+            let succ = crate::closed!(Name, nat_name("succ"));
+            v = Value::ctor(succ, LArray::from_vec(vec![v]));
+            k = Nat::sub(&k, &Nat::from_u64(1));
+        }
+        v
+    }
+
+    /// `Value.ofLCNFLit l`.
+    pub fn of_lcnf_lit(l: &LitValue) -> Value {
+        super::of_lcnf_lit(l)
+    }
+
+    /// `Value.proj env v i`.
+    pub fn proj(env: LeanEnvironment, v: &Value, i: &Nat) -> Value {
+        super::proj(&env, v, nat(i))
+    }
+
+    /// `Value.isLiteral v`.
+    pub fn is_literal(v: &Value) -> bool {
+        super::is_literal(v)
+    }
+
+    /// `Value.getLiteral v`.
+    pub fn get_literal(
+        m: &mut CompilerM<'_>,
+        v: Value,
+    ) -> Res<LOption<Prod<LArray<CodeDecl>, FVarId>>> {
+        if !super::is_literal(&v) {
+            return Ok(LOption::none());
+        }
+        let (decls, f) = get_literal_go(m, &v)?;
+        Ok(LOption::some(Prod::new(LArray::from_vec(decls), f)))
+    }
+
+    /// `Value.getLiteral.getNatConstant v`.
+    pub fn get_literal_get_nat_constant(v: &Value) -> Nat {
+        Nat::from_u64(get_nat_constant(v))
+    }
+
+    /// `Value.getLiteral.go v`.
+    pub fn get_literal_go_entry(
+        m: &mut CompilerM<'_>,
+        v: Value,
+    ) -> Res<Prod<LArray<CodeDecl>, FVarId>> {
+        let (decls, f) = get_literal_go(m, &v)?;
+        Ok(Prod::new(LArray::from_vec(decls), f))
+    }
+
+    /// `decLt a b`: `Name.quickLt` on the function names.
+    pub fn dec_lt(a: &Prod<Name, Value>, b: &Prod<Name, Value>) -> bool {
+        lean_containers::name::quick_cmp(a.fst(), b.fst()) == std::cmp::Ordering::Less
+    }
+
+    /// `findAtSorted? entries fid`: `entries.binSearch (fid, default) decLt |>.map Prod.snd`.
+    pub fn find_at_sorted_q(entries: &LArray<Prod<Name, Value>>, fid: Name) -> LOption<Value> {
+        use std::cmp::Ordering::Less;
+        let n = entries.len();
+        if n == 0 {
+            return LOption::none();
+        }
+        let (mut lo, mut hi) = (0usize, n - 1);
+        loop {
+            let m = (lo + hi) / 2;
+            let a = entries.get(m).expect("in range");
+            if lean_containers::name::quick_cmp(a.fst(), &fid) == Less {
+                if m < hi {
+                    lo = m + 1;
+                } else {
+                    return LOption::none();
+                }
+            } else if lean_containers::name::quick_cmp(&fid, a.fst()) == Less {
+                if m == 0 || m - 1 < lo {
+                    return LOption::none();
+                }
+                hi = m - 1;
+            } else {
+                return LOption::some(a.snd().clone());
+            }
+        }
+    }
+
+    fn summaries_ext() -> PersistentEnvExtension<Obj, Prod<Name, Value>, Obj> {
+        <PersistentEnvExtension<Obj, Prod<Name, Value>, Obj> as lean_obj::Value>::cast_ref(
+            lean_edb::FUNCTION_SUMMARIES_EXT.get(),
+        )
+        .clone()
+    }
+
+    /// `addFunctionSummary env fid v`: `functionSummariesExt.addEntry env (fid, v)`.
+    pub fn add_function_summary(env: LeanEnvironment, fid: Name, v: Value) -> LeanEnvironment {
+        use lean_types::lean::environment::{
+            EnvExtensionApi, PersistentEnvExtensionApi, WriteLogApi,
+        };
+        let ext = summaries_ext();
+        let async_mode = ext.to_env_extension().async_mode().clone();
+        lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            Prod::new(fid, v),
+            &async_mode,
+            Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        )
+    }
+
+    /// `getFunctionSummary? env fid`: `findExtEntry? env functionSummariesExt fid findAtSorted?
+    /// (·.2.find?)`.
+    pub fn get_function_summary_q(env: LeanEnvironment, fid: Name) -> LOption<Value> {
+        let ext = summaries_ext();
+        // `Inhabited (List (Name × Value) × FunctionSummaries)`: its default, `([], {})`.
+        let dflt = Prod::new(List::<Obj>::nil().into_obj(), Summaries::empty().into_obj());
+        let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(dflt.into_obj());
+        // The transient `(·.2.find?)`: its Lean values arrive as arguments.
+        let find_in_state = lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, mut args| {
+            let n = Name::from_obj(args.pop().expect("a name"));
+            let st = Prod::<Obj, Summaries>::from_obj(args.pop().expect("a state"));
+            LOption::from_option(st.snd().find(&n).cloned()).into_obj()
+        });
+        lean_calls::lean::compiler::lcnf::basic::find_ext_entry_q::<
+            Obj,
+            Obj,
+            Prod<Name, Value>,
+            Value,
+        >(
+            inst,
+            env,
+            &ext,
+            fid,
+            paps::find_at_sorted().into_obj(),
+            find_in_state.into_obj(),
+        )
+    }
 }

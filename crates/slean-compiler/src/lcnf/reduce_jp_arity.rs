@@ -124,3 +124,52 @@ pub fn decl_reduce_jp_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     };
     Ok(decl.with_value(value))
 }
+
+/// `ReduceJpArity.lean`'s pass at Lean's ABI (spec 002 FR9); `reduce` waits for `ReduceM`'s
+/// handle.
+pub mod entries {
+    use super::*;
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::pass_manager::Pass;
+
+    mod paps {
+        lean_obj::import! {
+            /// `Decl.reduceJpArity` as a closure over its exported entry.
+            pub pap fn decl_reduce_jp_arity() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_Decl_reduceJpArity___boxed" / 6;
+            /// `reduceJpArity`'s `fun h => .mkPerDeclaration …` (exported below).
+            pub pap fn reduce_lam(phase: lean_obj::Obj) -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_reduceJpArity___lam__0___boxed" / 2;
+        }
+    }
+
+    /// `reduceJpArity phase`: `phase.withPurityCheck .pure fun h =>
+    /// .mkPerDeclaration `reduceJpArity phase (h ▸ Decl.reduceJpArity)`.
+    pub fn reduce_jp_arity(phase: lean_types::lean::compiler::lcnf::compiler_m::Phase) -> Pass {
+        let k = paps::reduce_lam(lean_obj::Obj::boxed(phase as usize));
+        lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
+            lean_calls::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            phase as u8,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8,
+            k.into_obj(),
+        )
+    }
+
+    /// `reduceJpArity._lam_0 phase _`.
+    pub fn reduce_lam_0(phase: u8) -> lean_obj::Obj {
+        let name = crate::closed!(
+            lean_types::init::prelude::Name,
+            lean_types::init::prelude::Name::str(
+                lean_types::init::prelude::Name::anonymous(),
+                lean_obj::LString::new("reduceJpArity")
+            )
+        );
+        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            name,
+            phase,
+            crate::closed!(lean_obj::Obj, paps::decl_reduce_jp_arity().into_obj()),
+            lean_obj::Nat::small(0),
+        )
+        .into_obj()
+    }
+}

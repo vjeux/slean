@@ -375,3 +375,74 @@ pub fn decl_float_let_in(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     };
     Ok(decl.with_value(value))
 }
+
+/// `FloatLetIn.lean`'s remaining definitions at Lean's ABI (spec 002 FR9) that need no
+/// `BaseFloatM`/`FloatM` handle: the pass, its driver and `Decision.ofAlt`.
+pub mod entries {
+    use super::*;
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::pass_manager::Pass;
+
+    mod paps {
+        lean_obj::import! {
+            /// `FloatLetIn.floatLetIn` as a closure over its exported entry.
+            pub pap fn float_let_in() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_FloatLetIn_floatLetIn___boxed" / 6;
+            /// `floatLetIn`'s `fun h => .mkPerDeclaration …` (exported below).
+            pub pap fn float_lam(phase: lean_obj::Obj, decl_fn: lean_obj::Obj, occurrence: lean_obj::Obj) -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_floatLetIn___lam__0___boxed" / 4;
+        }
+    }
+
+    /// `Decision.ofAlt alt`.
+    pub fn decision_of_alt(alt: &Alt) -> LeanDecision {
+        match alt.view() {
+            AltView::Alt { ctor_name, .. } => LeanDecision::arm(ctor_name.clone()),
+            AltView::Default { .. } => LeanDecision::default(),
+            _ => unreachable!("Decision.ofAlt: an impure alternative"),
+        }
+    }
+
+    /// `Decl.floatLetIn decl`.
+    pub fn decl_float_let_in_entry(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+        decl_float_let_in(m, decl)
+    }
+
+    /// `floatLetIn phase occurrence`: `phase.withPurityCheck .pure fun h =>
+    /// .mkPerDeclaration `floatLetIn phase (h ▸ Decl.floatLetIn) occurrence`.
+    pub fn float_let_in_pass(
+        phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+        occurrence: Nat,
+    ) -> Pass {
+        let k = paps::float_lam(
+            lean_obj::Obj::boxed(phase as usize),
+            crate::closed!(lean_obj::Obj, paps::float_let_in().into_obj()),
+            occurrence.into_obj(),
+        );
+        lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
+            lean_calls::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            phase as u8,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8,
+            k.into_obj(),
+        )
+    }
+
+    /// `floatLetIn._lam_0 phase declFn occurrence _`.
+    pub fn float_lam_0(
+        phase: u8,
+        decl_fn: lean_obj::Obj,
+        occurrence: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        let name = crate::closed!(
+            Name,
+            Name::str(Name::anonymous(), lean_obj::LString::new("floatLetIn"))
+        );
+        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            name,
+            phase,
+            decl_fn,
+            Nat::from_obj(occurrence),
+        )
+        .into_obj()
+    }
+}
