@@ -1,8 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/Widget/UserWidget.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API, first part: the widget module registry and panel widgets
 //! (`addBuiltinModule`, `evalPanelWidgets`, `WidgetInstance.ofHash`, `savePanelWidgetInfo`,
-//! `widgetInfosAt?`) and the `getWidgetSource` RPC procedure. The attributes, the derived JSON
-//! and RPC instances, the monad-generic panel widget helpers and `getWidgets` stay compiled.
+//! `widgetInfosAt?`), the `getWidgetSource` RPC procedure and the derived JSON instances of
+//! `WidgetSource`, `GetWidgetSourceParams` and `UserWidgetDefinition`. The attributes, the RPC
+//! instances, the monad-generic panel widget helpers and `getWidgets` stay compiled.
 
 #![forbid(unsafe_code)]
 
@@ -262,8 +263,138 @@ pub fn get_widget_source(
     requests::request_m_with_wait_find_snap(doc, p, not_found, x, rc)
 }
 
+// ---------------------------------------------------------------------------------------------
+// `deriving ToJson, FromJson` (Lean/Elab/Deriving/FromToJson.lean's structure bodies)
+
+use crate::server::code_actions::handlers::derived_field;
+use lean_calls::lean::data::json::from_to_json::basic as fj;
+use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::widget::user_widget::{
+    GetWidgetSourceParams, UserWidgetDefinition, WidgetSource,
+};
+
+fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
+    let l = List::from_vec(
+        fields
+            .into_iter()
+            .map(|(k, v)| Prod::new(LString::new(k), v))
+            .collect(),
+    );
+    lean_calls::lean::data::json::basic::mk_obj(&l)
+}
+
+/// `instToJsonWidgetSource.toJson`.
+pub fn widget_source_to_json(x: &WidgetSource) -> Json {
+    mk_obj(vec![("sourcetext", Json::str(x.sourcetext().clone()))])
+}
+
+/// `instFromJsonWidgetSource.fromJson`.
+pub fn widget_source_from_json(json: &Json) -> Result<WidgetSource, LString> {
+    let s = derived_field(
+        json,
+        fj::INST_FROM_JSON_STRING.get().clone(),
+        "Lean.Widget.WidgetSource",
+        "sourcetext",
+        "sourcetext",
+    )?;
+    Ok(WidgetSource::mk(s))
+}
+
+/// `instToJsonGetWidgetSourceParams.toJson`: the hash as `bignumToJson`.
+pub fn get_widget_source_params_to_json(x: &GetWidgetSourceParams) -> Json {
+    mk_obj(vec![
+        ("hash", fj::bignum_to_json(Nat::from_u64(x.hash()))),
+        (
+            "pos",
+            lean_calls::lean::data::lsp::basic_aux::inst_to_json_position_to_json(x.pos().clone()),
+        ),
+    ])
+}
+
+/// `instFromJsonGetWidgetSourceParams.fromJson`.
+pub fn get_widget_source_params_from_json(json: &Json) -> Result<GetWidgetSourceParams, LString> {
+    const IND: &str = "Lean.Widget.GetWidgetSourceParams";
+    let hash = derived_field(
+        json,
+        fj::INST_FROM_JSON_U_INT64.get().clone(),
+        IND,
+        "hash",
+        "hash",
+    )?;
+    let pos = derived_field(
+        json,
+        lean_calls::lean::data::lsp::basic_aux::INST_FROM_JSON_POSITION
+            .get()
+            .clone(),
+        IND,
+        "pos",
+        "pos",
+    )?;
+    Ok(GetWidgetSourceParams::mk(hash.get(), pos))
+}
+
+/// `instToJsonUserWidgetDefinition.toJson`.
+pub fn user_widget_definition_to_json(x: &UserWidgetDefinition) -> Json {
+    mk_obj(vec![
+        ("name", Json::str(x.name().clone())),
+        ("javascript", Json::str(x.javascript().clone())),
+    ])
+}
+
+/// `instFromJsonUserWidgetDefinition.fromJson`.
+pub fn user_widget_definition_from_json(json: &Json) -> Result<UserWidgetDefinition, LString> {
+    const IND: &str = "Lean.Widget.UserWidgetDefinition";
+    let name = derived_field(
+        json,
+        fj::INST_FROM_JSON_STRING.get().clone(),
+        IND,
+        "name",
+        "name",
+    )?;
+    let javascript = derived_field(
+        json,
+        fj::INST_FROM_JSON_STRING.get().clone(),
+        IND,
+        "javascript",
+        "javascript",
+    )?;
+    Ok(UserWidgetDefinition::mk(name, javascript))
+}
+
+fn except<T: Value>(r: Result<T, LString>) -> lean_types::init::prelude::Except<LString, T> {
+    match r {
+        Ok(v) => lean_types::init::prelude::Except::ok(v),
+        Err(e) => lean_types::init::prelude::Except::error(e),
+    }
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn widget_source_to_json(x: WidgetSource) -> Json {
+        super::widget_source_to_json(&x)
+    }
+    pub fn widget_source_from_json(
+        json: Json,
+    ) -> lean_types::init::prelude::Except<LString, WidgetSource> {
+        except(super::widget_source_from_json(&json))
+    }
+    pub fn get_widget_source_params_to_json(x: GetWidgetSourceParams) -> Json {
+        super::get_widget_source_params_to_json(&x)
+    }
+    pub fn get_widget_source_params_from_json(
+        json: Json,
+    ) -> lean_types::init::prelude::Except<LString, GetWidgetSourceParams> {
+        except(super::get_widget_source_params_from_json(&json))
+    }
+    pub fn user_widget_definition_to_json(x: UserWidgetDefinition) -> Json {
+        super::user_widget_definition_to_json(&x)
+    }
+    pub fn user_widget_definition_from_json(
+        json: Json,
+    ) -> lean_types::init::prelude::Except<LString, UserWidgetDefinition> {
+        except(super::user_widget_definition_from_json(&json))
+    }
 
     pub fn get_widget_source(
         args: lean_types::lean::widget::user_widget::GetWidgetSourceParams,
