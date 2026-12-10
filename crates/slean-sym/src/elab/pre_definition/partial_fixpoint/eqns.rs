@@ -412,3 +412,27 @@ pub fn entry_get_unfold_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_ty
         m, &decl_name,
     )?))
 }
+
+/// `eqnInfoExt.find? env declName`.
+pub(crate) fn eqn_info_find(
+    env: lean_types::lean::environment::LeanEnvironment,
+    n: &Name,
+) -> Option<PfEqnInfo> {
+    use lean_types::lean::env_extension::MapDeclarationExtensionApi;
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    let ext = lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
+        .get()
+        .clone();
+    let inst =
+        lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::INST_INHABITED_EQN_INFO
+            .get()
+            .clone();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    lean_calls::lean::env_extension::find_q(inst, &ext, env, n.clone(), &mode, 0)
+        .get()
+        .cloned()
+}

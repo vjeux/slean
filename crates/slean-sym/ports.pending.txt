@@ -37,3 +37,7 @@ _private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getStruc
 # Batch Q (kernel-perf): PartialFixpoint.Eqns' registration and unfold lookup.
 Lean.Elab.PartialFixpoint.registerEqnsInfo = elab::pre_definition::partial_fixpoint::eqns::entry_register_eqns_info
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.getUnfoldFor? = elab::pre_definition::partial_fixpoint::eqns::entry_get_unfold_for_q
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.getInductionPrinciplePostfix = elab::pre_definition::partial_fixpoint::induction::entry_get_induction_principle_postfix
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isInductName = elab::pre_definition::partial_fixpoint::induction::entry_is_induct_name
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isOptionFixpoint = elab::pre_definition::partial_fixpoint::induction::entry_is_option_fixpoint
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isPartialCorrectnessName = elab::pre_definition::partial_fixpoint::induction::entry_is_partial_correctness_name

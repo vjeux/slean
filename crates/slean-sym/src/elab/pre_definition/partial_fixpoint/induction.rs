@@ -441,3 +441,276 @@ pub fn entry_mk_is_meet_proof(
 pub fn entry_mk_option_adm(m: &mut MetaM<'_>, motive: Expr) -> Res<Expr> {
     mk_option_adm(m, &motive)
 }
+
+crate::name! {
+    FIXPOINT_INDUCT = "fixpoint_induct",
+    INDUCT = "induct",
+    COINDUCT = "coinduct",
+    STRONG_INDUCT = "strong_induct",
+    STRONG_COINDUCT = "strong_coinduct",
+    MUTUAL_FIXPOINT_INDUCT = "mutual_fixpoint_induct",
+    MUTUAL_INDUCT = "mutual_induct",
+    STRONG_MUTUAL_INDUCT = "strong_mutual_induct",
+}
+
+/// `getInductionPrinciplePostfix name isMutual strong`: the suffix of the induction principle.
+pub fn get_induction_principle_postfix(
+    m: &mut MetaM<'_>,
+    name: &Name,
+    is_mutual: bool,
+    strong: bool,
+) -> Res<Name> {
+    use lean_containers::Key;
+    use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    let Some(info) = crate::elab::pre_definition::partial_fixpoint::eqns::eqn_info_find(env, name)
+    else {
+        return throw(
+            m,
+            c(
+                slean_core::rt::message::of_name(name),
+                of_str(
+                    " is not defined by partial_fixpoint, inductive_fixpoint, nor coinductive_fixpoint",
+                ),
+            ),
+        );
+    };
+    let idx = info
+        .decl_names()
+        .iter()
+        .position(|n| n.key_eq(name))
+        .unwrap_or(info.decl_names().len());
+    let Some(ty) = info.fixpoint_type().get(idx).map(|b| b.get() as u8) else {
+        return throw(
+            m,
+            c(
+                of_str("Cannot get fixpoint type for "),
+                slean_core::rt::message::of_name(name),
+            ),
+        );
+    };
+    // `PartialFixpointType`: 0 = partialFixpoint, 1 = coinductiveFixpoint, 2 = inductiveFixpoint.
+    let n = match (ty, is_mutual, strong) {
+        (0, _, true) => {
+            return throw(
+                m,
+                of_str(
+                    "There is no strong induction principle for functions defined by partial_fixpoint",
+                ),
+            );
+        }
+        (0, false, false) => FIXPOINT_INDUCT.get(),
+        (2, false, false) => INDUCT.get(),
+        (1, false, false) => COINDUCT.get(),
+        (2, false, true) => STRONG_INDUCT.get(),
+        (1, false, true) => STRONG_COINDUCT.get(),
+        (0, true, false) => MUTUAL_FIXPOINT_INDUCT.get(),
+        (_, true, false) => MUTUAL_INDUCT.get(),
+        (_, true, true) => STRONG_MUTUAL_INDUCT.get(),
+        _ => unreachable!("PartialFixpointType has three constructors"),
+    };
+    Ok(n.clone())
+}
+
+/// `getInductionPrinciplePostfix name isMutual strong`.
+pub fn entry_get_induction_principle_postfix(
+    m: &mut MetaM<'_>,
+    name: Name,
+    is_mutual: bool,
+    strong: bool,
+) -> Res<Name> {
+    get_induction_principle_postfix(m, &name, is_mutual, strong)
+}
+
+/// `eqnInfo.fixpointType[idx]!` (`PartialFixpointType`: 0 = partial, 1 = coinductive, 2 = inductive).
+fn fixpoint_type_at(
+    info: &lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
+    idx: usize,
+) -> u8 {
+    use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
+    match info.fixpoint_type().get(idx) {
+        Some(b) => b.get() as u8,
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            0
+        }
+    }
+}
+
+/// `eqnInfo.declNames[0]!`.
+fn first_decl_name(
+    info: &lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
+) -> Name {
+    use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
+    match info.decl_names().get(0) {
+        Some(n) => n.clone(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            Name::anonymous()
+        }
+    }
+}
+
+/// `isInductName env name`: a reserved name of a (co)induction principle of a fixpoint.
+pub fn is_induct_name(env: &lean_types::lean::environment::LeanEnvironment, name: &Name) -> bool {
+    use lean_containers::Key;
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
+    let NameView::Str { pre: p, str: s } = name.view() else {
+        return false;
+    };
+    let find =
+        || crate::elab::pre_definition::partial_fixpoint::eqns::eqn_info_find(env.clone(), p);
+    let idx_of =
+        |info: &lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo| {
+            info.decl_names()
+                .iter()
+                .position(|n| n.key_eq(p))
+                .unwrap_or(info.decl_names().len())
+        };
+    let all =
+        |info: &lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
+         f: &dyn Fn(u8) -> bool| { info.fixpoint_type().iter().all(|b| f(b.get() as u8)) };
+    match s.as_str() {
+        "fixpoint_induct" => find().is_some_and(|i| all(&i, &|t| t == 0)),
+        "coinduct" | "strong_coinduct" => {
+            find().is_some_and(|i| fixpoint_type_at(&i, idx_of(&i)) == 1)
+        }
+        "induct" | "strong_induct" => find().is_some_and(|i| fixpoint_type_at(&i, idx_of(&i)) == 2),
+        "mutual_induct" | "strong_mutual_induct" => find().is_some_and(|i| {
+            first_decl_name(&i).key_eq(p)
+                && i.decl_names().len() > 1
+                && all(&i, &|t| t == 1 || t == 2)
+        }),
+        "mutual_fixpoint_induct" => find().is_some_and(|i| {
+            first_decl_name(&i).key_eq(p) && i.decl_names().len() > 1 && all(&i, &|t| t == 0)
+        }),
+        _ => false,
+    }
+}
+
+/// `isInductName env name`.
+pub fn entry_is_induct_name(
+    env: lean_types::lean::environment::LeanEnvironment,
+    name: Name,
+) -> bool {
+    is_induct_name(&env, &name)
+}
+
+crate::name! {
+    LEAN_ORDER_FIX = "Lean.Order.fix",
+    INST_CCPO_PI = "Lean.Order.instCCPOPi",
+    INST_CCPO_OPTION = "Lean.Order.instCCPOOption",
+}
+
+const IS_OPTION_FIXPOINT: &str = "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isOptionFixpoint";
+
+/// `isOptionFixpoint env name`: `name` is the first of its group, defined by `partial_fixpoint`
+/// with `Option`'s `CCPO` instance for every function.
+pub fn is_option_fixpoint(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    name: &Name,
+) -> bool {
+    use lean_containers::Key;
+    use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
+    let Some(info) =
+        crate::elab::pre_definition::partial_fixpoint::eqns::eqn_info_find(env.clone(), name)
+    else {
+        return false;
+    };
+    if !name.key_eq(&first_decl_name(&info)) {
+        return false;
+    }
+    let Some(defn) = lean_calls::lean::environment::environment_find_q_(
+        env.clone(),
+        info.decl_name_non_rec().clone(),
+        false,
+    )
+    .get()
+    .cloned() else {
+        return false;
+    };
+    if !lean_calls::lean::declaration::has_value(&defn, false) {
+        crate::sym_m::lean_panic(&format!(
+            "PANIC at {IS_OPTION_FIXPOINT} Lean.Elab.PreDefinition.PartialFixpoint.Induction:430:2: assertion violation: defnInfo.hasValue\n  "
+        ));
+        return false;
+    }
+    let mut value = lean_calls::lean::declaration::value_bang(&defn, false);
+    while let ExprView::Lam { body, .. } = value.view() {
+        let b = body.clone();
+        value = b;
+    }
+    let (h, xs) = crate::expr_match::safe::spine(&value);
+    let Some(a) =
+        crate::expr_match::safe::app_of(&h, &xs, LEAN_ORDER_FIX.get(), 4).map(|a| a.to_vec())
+    else {
+        let s = lean_calls::lean::expr::dbg_to_string(&value);
+        crate::sym_m::lean_panic(&format!(
+            "PANIC at {IS_OPTION_FIXPOINT} Lean.Elab.PreDefinition.PartialFixpoint.Induction:433:48: isOptionFixpoint: unexpected value {}",
+            s.as_str()
+        ));
+        return false;
+    };
+    let insts = ccpo_prod_projs(&Nat::from_u64(info.decl_names().len() as u64), &a[1]);
+    for inst in insts.iter() {
+        let mut inst = inst.clone();
+        while lean_calls::lean::expr::is_app_of_arity(&inst, INST_CCPO_PI.get(), Nat::small(3)) {
+            let arg = lean_calls::lean::expr::app_arg_bang(&inst);
+            let ExprView::Lam { body, .. } = arg.view() else {
+                return false;
+            };
+            let b = body.clone();
+            inst = b;
+        }
+        if !lean_calls::lean::expr::is_app_of_arity(&inst, INST_CCPO_OPTION.get(), Nat::small(1)) {
+            return false;
+        }
+    }
+    true
+}
+
+/// `isPartialCorrectnessName env name`: a reserved name of a partial-correctness theorem.
+pub fn is_partial_correctness_name(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    name: &Name,
+) -> bool {
+    use lean_containers::Key;
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
+    let NameView::Str { pre: p, str: s } = name.view() else {
+        return false;
+    };
+    match s.as_str() {
+        "partial_correctness" => is_option_fixpoint(env, p),
+        "mutual_partial_correctness" => {
+            match crate::elab::pre_definition::partial_fixpoint::eqns::eqn_info_find(env.clone(), p)
+            {
+                Some(info) => {
+                    first_decl_name(&info).key_eq(p)
+                        && is_option_fixpoint(env, p)
+                        && info.decl_names().len() > 1
+                }
+                None => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+/// `isOptionFixpoint env name`.
+pub fn entry_is_option_fixpoint(
+    env: lean_types::lean::environment::LeanEnvironment,
+    name: Name,
+) -> bool {
+    is_option_fixpoint(&env, &name)
+}
+
+/// `isPartialCorrectnessName env name`.
+pub fn entry_is_partial_correctness_name(
+    env: lean_types::lean::environment::LeanEnvironment,
+    name: Name,
+) -> bool {
+    is_partial_correctness_name(&env, &name)
+}
