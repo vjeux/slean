@@ -421,8 +421,95 @@ pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResu
     Ok(false)
 }
 
+/// `MessageData.ofLazyM f es`: `MessageData.lazy` over Lean's three lambdas, built as the
+/// compiled code builds them (`pap`s of the lambdas' boxed forms, which are this module's
+/// entries): the message runs `f` in the pretty-printing context, `es` decides
+/// `hasSyntheticSorry`, and a missing context gives a fixed message.
+pub fn message_data_of_lazy_m(
+    f: lean_obj::Obj,
+    es: lean_obj::LArray<Expr>,
+) -> lean_types::lean::message::MessageData {
+    lean_obj::import! {
+        pap fn lam_0(f: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_MessageData_ofLazyM___lam__0___boxed" / 3;
+        pap fn lam_1(es: lean_obj::LArray<Expr>) -> lean_obj::closure::Closure =
+            "l_Lean_MessageData_ofLazyM___lam__1___boxed" / 2;
+        pap fn lam_2() -> lean_obj::closure::Closure =
+            "l_Lean_MessageData_ofLazyM___lam__2___boxed" / 2;
+    }
+    use lean_obj::Value as _;
+    slean_data::vocab::message_format::message_lazy(
+        lam_0(f).into_obj(),
+        lam_1(es).into_obj(),
+        lam_2().into_obj(),
+    )
+}
+
+/// `MessageData.ofLazyM._lam_0 f ppctx`: `f` run by `PPContext.runMetaM`; an error becomes
+/// `[Error pretty printing: <error>]`.
+pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let ppctx = lean_types::lean::data::pp_context::PPContext::from_obj(ppctx);
+    match lean_calls::lean::meta::basic::run_meta_m::<MessageData>(ppctx, f) {
+        Ok(msg) => msg.into_obj(),
+        Err(ex) => {
+            let s = lean_calls::init::system::io_error::to_string(ex);
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new("[Error pretty printing: "),
+                    ),
+                    slean_data::vocab::message::message_of_format(Format::text(s)),
+                ),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("]"),
+                ),
+            );
+            msg.into_obj()
+        }
+    }
+}
+
+/// `MessageData.ofLazyM._lam_1 es mctx`: does an expression of `es`, instantiated in `mctx`,
+/// have a synthetic sorry.
+pub fn of_lazy_m_lam_1(es: &lean_obj::Obj, mctx: lean_obj::Obj) -> u8 {
+    use lean_obj::Value as _;
+    let es = lean_obj::LArray::<Expr>::cast_ref(es);
+    let mctx = lean_types::lean::metavar_context::MetavarContext::from_obj(mctx);
+    es.iter().any(|a| {
+        let r = crate::imports::instantiate_mvars_core(mctx.clone(), a.clone());
+        slean_data::util::sorry::has_synthetic_sorry(r.fst())
+    }) as u8
+}
+
+/// `MessageData.ofLazyM._lam_2 ()`: `MessageData.lazy`'s message for a missing context.
+pub fn of_lazy_m_lam_2(_unit: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(
+        "(invalid MessageData.lazy, missing context)",
+    )))
+    .into_obj()
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn message_data_of_lazy_m(
+        f: lean_obj::Obj,
+        es: lean_obj::LArray<Expr>,
+    ) -> lean_types::lean::message::MessageData {
+        super::message_data_of_lazy_m(f, es)
+    }
+    pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj {
+        super::of_lazy_m_lam_0(f, ppctx)
+    }
+    pub fn of_lazy_m_lam_1(es: &lean_obj::Obj, mctx: lean_obj::Obj) -> u8 {
+        super::of_lazy_m_lam_1(es, mctx)
+    }
+    pub fn of_lazy_m_lam_2(unit: lean_obj::Obj) -> lean_obj::Obj {
+        super::of_lazy_m_lam_2(unit)
+    }
 
     pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<bool> {
         super::fvar_id_has_forward_deps(m, &fvar_id)

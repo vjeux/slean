@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 011ee1953c3e4535
+//! ports.txt fingerprint: abe28306bbc465c8
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6103,6 +6103,21 @@ lean_obj::export! {
     pending lean_meta_basic_pending;
     port "Lean.Meta.SynthInstanceCache.rollBack" = crate::basic_state::exports::synth_instance_cache_roll_back {
         fn l_Lean_Meta_SynthInstanceCache_rollBack(x0: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>, x1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>;
+    }
+    port "Lean.MessageData.ofLazyM" = crate::basic_misc::exports::message_data_of_lazy_m {
+        fn l_Lean_MessageData_ofLazyM(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MessageData.ofLazyM._lam_0" = crate::basic_misc::exports::of_lazy_m_lam_0 {
+        fn l_Lean_MessageData_ofLazyM___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_MessageData_ofLazyM___lam__0___boxed;
+    }
+    port "Lean.MessageData.ofLazyM._lam_1" = crate::basic_misc::exports::of_lazy_m_lam_1 {
+        fn l_Lean_MessageData_ofLazyM___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l_Lean_MessageData_ofLazyM___lam__1___boxed;
+    }
+    port "Lean.MessageData.ofLazyM._lam_2" = crate::basic_misc::exports::of_lazy_m_lam_2 {
+        fn l_Lean_MessageData_ofLazyM___lam__2(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_MessageData_ofLazyM___lam__2___boxed;
     }
 }
 
