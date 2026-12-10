@@ -1393,3 +1393,6 @@ Lean.Meta.Grind.Action.loop = action::entry_loop
 # pending: Lean.Meta.Grind.withoutModifyingState = types_misc::entry_without_modifying_state
 # pending: Lean.Meta.Grind.withCheapCasesOnly = types_misc::entry_with_cheap_cases_only
 # pending: Lean.Meta.Grind.foldEqc = goal_types::entry_fold_eqc
+# pending: Lean.Meta.Grind.GoalM.runCore = action::entry_goal_m_run_core
+# pending: Lean.Meta.Grind.GoalM.run = action::entry_goal_m_run
+# pending: Lean.Meta.Grind.GoalM.run' = action::entry_goal_m_run_prime

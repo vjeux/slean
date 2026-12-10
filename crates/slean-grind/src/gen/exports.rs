@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b49d41d271b7a349
+//! ports.txt fingerprint: 08337367f2243f08
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9199,6 +9199,18 @@ lean_obj::export! {
     port "Lean.Meta.Grind.foldEqc" = crate::goal_types::entry_fold_eqc {
         fn l_Lean_Meta_Grind_foldEqc(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_foldEqc___boxed;
+    }
+    port "Lean.Meta.Grind.GoalM.runCore" = crate::action::entry_goal_m_run_core {
+        fn l_Lean_Meta_Grind_GoalM_runCore(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::Goal, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::Goal> via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_GoalM_runCore___boxed;
+    }
+    port "Lean.Meta.Grind.GoalM.run" = crate::action::entry_goal_m_run {
+        fn l_Lean_Meta_Grind_GoalM_run(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::Goal, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::Goal> via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_GoalM_run___boxed;
+    }
+    port "Lean.Meta.Grind.GoalM.run'" = crate::action::entry_goal_m_run_prime {
+        fn l_Lean_Meta_Grind_GoalM_run_x27(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::tactic::grind::types::Goal via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_GoalM_run_x27___boxed;
     }
 }
 

@@ -891,3 +891,44 @@ pub fn eval_tactic(m: &mut GrindM<'_>, goal: Goal, stx: TSyntax) -> Res<List<Goa
         .map_err(Exception::from_obj)?;
     Ok(List::from_obj(r))
 }
+
+fn call_goal_m(g: &mut GoalM<'_>, x: &Obj) -> Res<Obj> {
+    Closure::cast_ref(x)
+        .call(g, vec![])
+        .map_err(Exception::from_obj)
+}
+
+/// `GoalM.runCore goal x` (`Types.lean`): `x` run with `goal` as its state (no local context
+/// switch).
+pub fn entry_goal_m_run_core(
+    m: &mut GrindM<'_>,
+    goal: Goal,
+    x: Obj,
+) -> Res<lean_types::Prod<Obj, Goal>> {
+    let (r, g) = StateLayer::run(goal, m.reborrow(), |sl| {
+        let mut g = sl.reborrow();
+        call_goal_m(&mut g, &x)
+    });
+    Ok(<lean_types::Prod<Obj, Goal> as lean_types::ProdApi<
+        Obj,
+        Goal,
+    >>::new(r?, g))
+}
+
+/// `GoalM.run goal x` (`Types.lean`): `x` run in `goal`'s local context with `goal` as its state.
+pub fn entry_goal_m_run(
+    m: &mut GrindM<'_>,
+    goal: Goal,
+    x: Obj,
+) -> Res<lean_types::Prod<Obj, Goal>> {
+    let (r, g) = goal_m_run(m, goal, |g| call_goal_m(g, &x))?;
+    Ok(<lean_types::Prod<Obj, Goal> as lean_types::ProdApi<
+        Obj,
+        Goal,
+    >>::new(r, g))
+}
+
+/// `GoalM.run' goal x` (`Types.lean`): the goal after running `x` in its local context.
+pub fn entry_goal_m_run_prime(m: &mut GrindM<'_>, goal: Goal, x: Obj) -> Res<Goal> {
+    Ok(goal_m_run(m, goal, |g| call_goal_m(g, &x))?.1)
+}
