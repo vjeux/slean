@@ -4,3 +4,4 @@ pub mod internal;
 pub mod sat;
 pub mod sync;
 pub mod tactic;
+pub mod time;
