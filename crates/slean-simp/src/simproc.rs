@@ -1082,3 +1082,198 @@ pub fn entry_get_simproc_decl_keys_q(
 pub fn entry_get_simproc_extension_q(n: Name) -> IoRes<lean_types::Option<SimprocExtension>> {
     get_simproc_extension_q(&n)
 }
+
+slean_core::static_name! {
+    N_SIMP_POST = "Lean.Parser.Tactic.simpPost";
+}
+
+/// `SimprocDecl.lt decl₁ decl₂`: `Name.quickLt` on their names.
+pub fn simproc_decl_lt(
+    d1: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl,
+    d2: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl,
+) -> bool {
+    use lean_types::lean::meta::tactic::simp::simproc::SimprocDeclApi;
+    lc::data::name::quick_lt(d1.decl_name(), d2.decl_name())
+}
+
+/// `toSimprocEntry e` (`ImportM`): the entry with its declaration's procedure.
+pub fn to_simproc_entry(
+    e: lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry,
+    ctx: &lean_types::lean::environment::Context,
+) -> IoRes<SimprocEntry> {
+    use lean_types::lean::environment::ContextApi;
+    let proc = get_simproc_from_decl_impl(ctx.env(), ctx.opts(), e.decl_name())?;
+    Ok(SimprocEntry::mk(e, proc))
+}
+
+/// `ext.getState env` with the extension's own asynchronous mode.
+fn ext_state(
+    ext: &SimprocExtension,
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> Simprocs {
+    let e = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        ext.as_obj(),
+    );
+    let mode = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        e.ext().as_obj(),
+    )
+    .to_env_extension()
+    .async_mode()
+    .clone();
+    let inst = lean_types::init::prelude::Inhabited::mk(simprocs_empty().into_obj());
+    Value::from_obj(slean_env::scoped_env_extension::get_state(
+        &inst,
+        e,
+        env.clone(),
+        &mode,
+        false,
+    ))
+}
+
+/// `Simprocs.erase s declName`.
+fn simprocs_erase(s: Simprocs, decl_name: &Name) -> Simprocs {
+    let erased = PersistentHashSet::<Name>::from_obj(s.erased().clone().into_obj())
+        .insert(decl_name.clone());
+    let names =
+        PersistentHashSet::<Name>::from_obj(s.simproc_names().clone().into_obj()).erase(decl_name);
+    s.with_erased(Value::from_obj(erased.into_obj()))
+        .with_simproc_names(Value::from_obj(names.into_obj()))
+}
+
+/// `eraseSimprocAttr ext declName` (`AttrM`).
+pub fn erase_simproc_attr(
+    c: &mut lean_types::monad::CoreM<'_>,
+    ext: SimprocExtension,
+    decl_name: Name,
+) -> R<()> {
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = c.env().clone();
+    let s = ext_state(&ext, &env);
+    if !PersistentHashSet::<Name>::from_obj(s.simproc_names().clone().into_obj())
+        .contains(&decl_name)
+    {
+        return core_throw_error(
+            c,
+            m!(
+                "`",
+                lc::message::of_const_name(decl_name.clone(), false),
+                "` does not have a [simproc] attribute"
+            ),
+        );
+    }
+    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+        simprocs_erase(
+            Simprocs::from_obj(args.pop().expect("the state")),
+            &decl_name,
+        )
+        .into_obj()
+    })
+    .into_obj();
+    let e = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
+        ext.into_obj(),
+    );
+    c.modify_env(|env| slean_env::scoped_env_extension::modify_state(e, env, f));
+    Ok(())
+}
+
+/// `addSimprocAttrCore ext declName kind post` (`CoreM`).
+pub fn add_simproc_attr_core(
+    c: &mut lean_types::monad::CoreM<'_>,
+    ext: SimprocExtension,
+    decl_name: Name,
+    kind: lean_types::lean::attributes::AttributeKind,
+    post: bool,
+) -> R<()> {
+    use lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry;
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = c.env().clone();
+    let opts = c.ctx().to_cold().options().clone();
+    let proc = match get_simproc_from_decl_impl(&env, &opts, &decl_name) {
+        Ok(p) => p,
+        Err(err) => {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            let r = c.ctx().r#ref().clone();
+            let msg = lc::message::of_format(Format::text(
+                lean_calls::init::system::io_error::to_string(err),
+            ));
+            return Err(lean_types::lean::exception::Exception::error(r, msg));
+        }
+    };
+    let Some(keys) = get_simproc_decl_keys_q(c, &decl_name)?.get().cloned() else {
+        return core_throw_error(
+            c,
+            m!(
+                "Invalid `[simproc]` attribute: `",
+                lc::message::of_const_name(decl_name.clone(), false),
+                "` is not a simproc"
+            ),
+        );
+    };
+    let entry = SimprocEntry::mk(SimprocOLeanEntry::mk(decl_name, post, keys), proc);
+    // `ext.add entry kind`: under the current namespace.
+    let ns = c.ctx().to_cold().curr_namespace().clone();
+    let e = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
+        ext.into_obj(),
+    );
+    c.modify_env(|env| {
+        slean_env::scoped_env_extension::add_core(env, e, entry.into_obj(), kind, ns)
+    });
+    Ok(())
+}
+
+/// `addSimprocAttr attrName ext declName stx attrKind` (`AttrM`): a `meta` declaration's simproc
+/// entry, `post` unless the syntax says `↓`.
+pub fn add_simproc_attr(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr_name: Name,
+    ext: SimprocExtension,
+    decl_name: Name,
+    stx: &lean_types::init::prelude::Syntax,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> R<()> {
+    lc::attributes::ensure_attr_decl_is_meta(c, attr_name, decl_name.clone(), attr_kind as u8)?;
+    let s1 = stx_arg(stx, 1);
+    let post = if stx_is_none(&s1) {
+        true
+    } else {
+        stx_kind(&stx_arg(&s1, 0)) == *N_SIMP_POST.get()
+    };
+    add_simproc_attr_core(c, ext, decl_name, attr_kind, post)
+}
+
+slean_core::static_name! {
+    N_NULL_KIND = "null";
+    N_IDENT_KIND = "ident";
+    N_MISSING_KIND = "missing";
+}
+
+/// `stx[i]`: a node's argument, `Syntax.missing` past the end or off a node.
+fn stx_arg(stx: &lean_types::init::prelude::Syntax, i: usize) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{Syntax, SyntaxApi, SyntaxView};
+    match stx.view() {
+        SyntaxView::Node { args, .. } => args.get(i).cloned().unwrap_or_else(Syntax::missing),
+        _ => Syntax::missing(),
+    }
+}
+
+/// `stx.isNone`: an empty null node, or missing.
+fn stx_is_none(stx: &lean_types::init::prelude::Syntax) -> bool {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } => kind == N_NULL_KIND.get() && args.is_empty(),
+        SyntaxView::Missing => true,
+        _ => false,
+    }
+}
+
+/// `stx.getKind`.
+fn stx_kind(stx: &lean_types::init::prelude::Syntax) -> Name {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { kind, .. } => kind.clone(),
+        SyntaxView::Missing => N_MISSING_KIND.get().clone(),
+        SyntaxView::Atom { val, .. } => Name::str(Name::anonymous(), val.clone()),
+        SyntaxView::Ident { .. } => N_IDENT_KIND.get().clone(),
+        _ => unreachable!("a syntax view"),
+    }
+}
