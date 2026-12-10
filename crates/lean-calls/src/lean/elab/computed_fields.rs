@@ -81,4 +81,8 @@ lean_obj::import! {
     pub fn get_const_info_induct_at_get_computed_field_value(m: &mut lean_types::monad::MetaM<'_>, ind: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::InductiveVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoInduct___at___00Lean_Elab_ComputedFields_getComputedFieldValue_spec__3"(ind, m..4);
     /// `Lean.Meta.whnfHeadPred._at_.Lean.Elab.ComputedFields.getComputedFieldValue.spec_0` (calls-aux.txt)
     pub fn whnf_head_pred_at_get_computed_field_value(m: &mut lean_types::monad::MetaM<'_>, pred: lean_obj::Obj, e: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_whnfHeadPred___at___00Lean_Elab_ComputedFields_getComputedFieldValue_spec__0"(pred, e, m..4);
+    /// `Lean.getConstInfoDefn._at_.Lean.Elab.ComputedFields.overrideCasesOn.spec_0` (calls-aux.txt)
+    pub fn get_const_info_defn_at_override_cases_on(m: &mut lean_types::monad::ComputedFieldsM<'_>, const_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::DefinitionVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoDefn___at___00Lean_Elab_ComputedFields_overrideCasesOn_spec__0"(const_name, m..5);
+    /// `Lean.logError._at_.Lean.Elab.ComputedFields.setComputedFields.spec_2` (calls-aux.txt)
+    pub fn log_error_at_set_computed_fields(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_Elab_ComputedFields_setComputedFields_spec__2"(msg, m..4);
 }

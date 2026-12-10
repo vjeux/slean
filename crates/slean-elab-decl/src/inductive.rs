@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Inductive.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `inductive` command's helpers on the safe API (inductive families, binder names,
 //! constructor argument reordering).
-//! Stay compiled: `inductiveSyntaxToView` (it builds a `by` term with a quotation), `elabCtors`
-//! with its helpers, `mkInductiveElabDescr` and the `@[builtin_inductive_elab]` descriptors.
+//! Stay compiled: `mkInductiveElabDescr` and the `@[builtin_inductive_elab]` descriptors (their
+//! closures are registered by the compiled initializers).
 
 use crate::term;
 use crate::util::*;
@@ -204,13 +204,11 @@ fn elab_ctor(
 ) -> R<lean_types::lean::declaration::Constructor> {
     use lean_types::ProdApi;
     use lean_types::lean::elab::mutual_inductive::CtorViewApi;
-    let maybe_param =
-        Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, |_, _| Ok(Obj::boxed(1)));
-    let p = lean_calls::lean::elab::inductive::elab_param_info_updates_at_elab_ctors(
+    let p = crate::mutual_inductive::elab_param_info_updates_obj(
         m,
         params.clone(),
         args(ctor_view.binders()),
-        maybe_param.into_obj(),
+        &|_, _| Ok(true),
     )?;
     let (binders, overrides) = (p.fst().clone(), p.snd().clone());
     let (cv, ps, fvs, fv) = (
@@ -281,12 +279,7 @@ fn elab_ctor_body(
                 })?;
                 lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 0, false)?;
                 let ty = term::instantiate_mvars(m.inner_mut(), ty);
-                let ty = lean_calls::lean::elab::inductive::check_param_occs(
-                    m.inner_mut(),
-                    ind_f_vars.clone(),
-                    params.clone(),
-                    ty,
-                )?;
+                let ty = check_param_occs(m.inner_mut(), ind_f_vars.clone(), params.clone(), ty)?;
                 let (dn, t2) = (decl_name.clone(), ty.clone());
                 trace(m, ELAB_INDUCTIVE.get(), move || {
                     slean_core::m!("checkParamOccs ", dn, " : ", t2)
@@ -298,7 +291,7 @@ fn elab_ctor_body(
                         &lean_calls::lean::expr::get_app_fn(&resulting_type),
                         ind_f_var,
                     ) {
-                        lean_calls::lean::elab::inductive::throw_unexpected_resulting_type_mismatch(
+                        throw_unexpected_resulting_type_mismatch(
                             m,
                             resulting_type.clone(),
                             ind_f_var.clone(),
@@ -310,7 +303,7 @@ fn elab_ctor_body(
                         m.inner_mut(),
                         resulting_type.clone(),
                     )? {
-                        lean_calls::lean::elab::inductive::throw_unexpected_resulting_type_not_type(
+                        throw_unexpected_resulting_type_not_type(
                             m,
                             resulting_type,
                             decl_name.clone(),
@@ -410,4 +403,540 @@ fn elab_ctor_body(
         })?;
         Ok(Constructor::mk(decl_name, ty))
     })
+}
+
+static_names! {
+    PARSER_COMMAND_CLASS_INDUCTIVE = "Lean.Parser.Command.classInductive";
+    PARSER_TERM_BY_TACTIC = "Lean.Parser.Term.byTactic";
+    CLASS_ATTR_NAME = "class";
+}
+
+/// A coerced string literal as a message (`MessageData.ofFormat (.text s)`).
+fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)))
+}
+
+/// `inductiveSyntaxToView modifiers decl isCoinductive`: the view of an `inductive` (or
+/// `class inductive`, coinductive predicate) declaration: header, constructors, computed fields,
+/// deriving clauses and `monotonicity_by`.
+pub fn inductive_syntax_to_view(
+    m: &mut TermM<'_>,
+    modifiers: lean_types::lean::elab::decl_modifiers::Modifiers,
+    decl: lean_types::init::prelude::Syntax,
+    is_coinductive: bool,
+) -> R<lean_types::lean::elab::mutual_inductive::InductiveView> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::elab::attributes::{Attribute, AttributeApi};
+    use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
+    use lean_types::lean::elab::mutual_inductive::{InductiveView, InductiveViewApi};
+    let is_class = is_of_kind(&decl, PARSER_COMMAND_CLASS_INDUCTIVE.get());
+    let modifiers = if is_class {
+        lean_calls::lean::elab::decl_modifiers::add_first_attr(
+            modifiers,
+            Attribute::mk(
+                lean_types::lean::attributes::AttributeKind::Global,
+                CLASS_ATTR_NAME.get().clone(),
+                lean_types::init::prelude::Syntax::missing(),
+            ),
+        )
+    } else {
+        modifiers
+    };
+    let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&decl, 2));
+    let (binders, type_q) = (p.fst().clone(), p.snd().clone());
+    let decl_id = arg(&decl, 1);
+    let ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
+    let level_names = lean_calls::lean::elab::term::term_elab_m::get_level_names(m)?;
+    let r = lean_calls::lean::elab::term::expand_decl_id(m, ns, level_names, &decl_id, &modifiers)?;
+    let (name, decl_name, level_names, doc_string_q) = (
+        r.short_name().clone(),
+        r.decl_name().clone(),
+        r.level_names().clone(),
+        r.doc_string_q().clone(),
+    );
+    let is_exporting = !lean_calls::lean::private_name::is_private_name(&decl_name);
+    term::with_exporting(m, is_exporting, move |m| -> R<InductiveView> {
+        let (modifiers, decl, decl_id) = (modifiers.clone(), decl.clone(), decl_id.clone());
+        let (binders, type_q) = (binders.clone(), type_q.clone());
+        let (name, decl_name, level_names, doc_string_q) = (
+            name.clone(),
+            decl_name.clone(),
+            level_names.clone(),
+            doc_string_q.clone(),
+        );
+        let is_meta = lean_calls::lean::elab::decl_modifiers::is_meta(&modifiers);
+        if is_meta {
+            let dn = decl_name.clone();
+            term::meta_modify_env(m.inner_mut(), move |env| {
+                lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
+            });
+        }
+        lean_calls::lean::elab::structure::add_declaration_ranges_for_builtin_at_structure_syntax_to_view(
+            m,
+            decl_name.clone(),
+            modifiers.stx().clone(),
+            decl.clone(),
+        )?;
+        if lean_calls::init::prelude::has_macro_scopes(&decl_name) && is_coinductive {
+            return throw_error(
+                m,
+                text("Coinductive predicates are not allowed inside of macro scopes"),
+            );
+        }
+        let mut ctors = Vec::new();
+        for ctor in args(&arg(&decl, 4)).iter() {
+            let (c, mods, dn) = (ctor.clone(), modifiers.clone(), decl_name.clone());
+            let v = term::with_ref(m, ctor, move |m| {
+                inductive_ctor_view(m, c, &mods, &dn, is_coinductive, is_meta)
+            })?;
+            ctors.push(v);
+        }
+        let cf_args: Vec<lean_types::init::prelude::Syntax> =
+            match lean_calls::init::prelude::get_optional_q(&arg(&decl, 5)).get() {
+                Some(s) => args(&arg(s, 1)).iter().cloned().collect(),
+                None => Vec::new(),
+            };
+        let mut computed_fields = Vec::new();
+        for cf in cf_args {
+            use lean_types::lean::elab::mutual_inductive::{
+                ComputedFieldView, ComputedFieldViewApi,
+            };
+            let c = cf.clone();
+            let v = term::with_ref(m, &cf, move |_| -> R<ComputedFieldView> {
+                Ok(ComputedFieldView::mk(
+                    c.clone(),
+                    arg(&c, 0),
+                    get_id(&arg(&c, 1)),
+                    lean_types::init::prelude::TSyntax::mk(arg(&c, 3)),
+                    lean_types::init::prelude::TSyntax::mk(arg(&c, 4)),
+                ))
+            })?;
+            computed_fields.push(v);
+        }
+        let classes = lean_calls::lean::elab::deriving::basic::get_opt_deriving_classes(
+            m.inner_mut().inner_mut(),
+            arg(&decl, 6),
+        )?;
+        let monotonicity_q = match lean_calls::init::prelude::get_optional_q(&arg(&decl, 7))
+            .get()
+            .cloned()
+        {
+            None => lean_types::Option::none(),
+            Some(stx) => {
+                let s2 = stx.clone();
+                let t =
+                    term::with_ref(m, &stx, move |m| -> R<lean_types::init::prelude::Syntax> {
+                        let rf = m.inner().inner().ctx().r#ref().clone();
+                        let info = lean_calls::init::prelude::from_ref(&rf, false);
+                        Ok(lean_calls::init::prelude::node2(
+                            info.clone(),
+                            PARSER_TERM_BY_TACTIC.get().clone(),
+                            lean_types::init::prelude::Syntax::atom(
+                                info,
+                                lean_obj::LString::new("by"),
+                            ),
+                            arg(&s2, 1),
+                        ))
+                    })?;
+                lean_types::Option::some(lean_types::init::prelude::TSyntax::mk(t))
+            }
+        };
+        if is_token(&arg(&arg(&decl, 3), 0), ":=") {
+            let tk = arg(&decl, 3);
+            term::with_ref(m, &arg(&decl, 0), move |m| {
+                lean_calls::lean::elab::structure::log_lint_if_at_expand_fields(
+                    m,
+                    lean_calls::lean::linter::deprecated::DEPRECATED
+                        .get()
+                        .clone(),
+                    tk,
+                    fmt_msg(
+                        "`inductive ... :=` has been deprecated in favor of `inductive ... where`",
+                    ),
+                )?;
+                Ok(())
+            })?;
+        }
+        Ok(InductiveView::mk(
+            decl.clone(),
+            decl_id,
+            modifiers,
+            is_class,
+            true,
+            true,
+            name,
+            decl_name,
+            level_names,
+            binders,
+            type_q,
+            LArray::from_vec(ctors),
+            LArray::from_vec(computed_fields),
+            classes,
+            doc_string_q,
+            is_coinductive,
+            monotonicity_q,
+        ))
+    })
+}
+
+/// One constructor of `inductiveSyntaxToView`.
+fn inductive_ctor_view(
+    m: &mut TermM<'_>,
+    ctor: lean_types::init::prelude::Syntax,
+    modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+    decl_name: &Name,
+    is_coinductive: bool,
+    is_meta: bool,
+) -> R<lean_types::lean::elab::mutual_inductive::CtorView> {
+    use lean_types::lean::elab::decl_modifiers::ModifiersApi;
+    use lean_types::lean::elab::mutual_inductive::{CtorView, CtorViewApi};
+    let modifiers_stx = arg(&ctor, 2);
+    let mut ctor_modifiers = lean_calls::lean::elab::structure::elab_modifiers_at_expand_ctor(
+        m,
+        lean_types::init::prelude::TSyntax::mk(modifiers_stx.clone()),
+        false,
+    )?;
+    if let Some(leading) = lean_calls::init::prelude::get_optional_q(&arg(&ctor, 0))
+        .get()
+        .cloned()
+    {
+        if ctor_modifiers.doc_string_q().get().is_some() {
+            lean_calls::lean::elab::structure::log_error_at_structure_syntax_to_view(
+                m,
+                &leading,
+                fmt_msg("Duplicate doc string"),
+            )?;
+        }
+        ctor_modifiers = ctor_modifiers.with_doc_string_q(lean_types::Option::some(
+            lean_types::init::prelude::TSyntax::mk(leading),
+        ));
+    }
+    let ctor_private = slean_elab::decl_modifiers::modifiers_is_private(&ctor_modifiers);
+    let struct_private = slean_elab::decl_modifiers::modifiers_is_private(modifiers);
+    if ctor_private && struct_private {
+        let hint = private_ctor_hint(m, &ctor, &modifiers_stx)?;
+        let msg = cat(
+            text(
+                "Constructor cannot be marked `private` because it is already in a `private` inductive datatype",
+            ),
+            hint,
+        );
+        return throw_error(m, msg);
+    }
+    if ctor_modifiers.is_protected() && struct_private {
+        return throw_error(
+            m,
+            text(
+                "Constructor cannot be `protected` because it is in a `private` inductive datatype",
+            ),
+        );
+    }
+    if lean_calls::lean::elab::decl_modifiers::is_noncomputable(&ctor_modifiers) {
+        return throw_error(
+            m,
+            text("Invalid modifier: Constructors cannot be marked as `noncomputable`"),
+        );
+    }
+    if lean_calls::lean::elab::decl_modifiers::is_partial(&ctor_modifiers) {
+        return throw_error(
+            m,
+            text("Invalid modifier: Constructors cannot be marked as `partial`"),
+        );
+    }
+    if ctor_modifiers.is_unsafe() {
+        return throw_error(
+            m,
+            text("Invalid modifier: Constructors cannot be marked as `unsafe`"),
+        );
+    }
+    let ctor_name = lean_calls::lean::syntax::syntax_get_id_at(&ctor, &Nat::from_u64(3));
+    if lean_calls::init::prelude::has_macro_scopes(&ctor_name) && is_coinductive {
+        return throw_error(
+            m,
+            text("Coinductive predicates are not allowed inside of macro scopes"),
+        );
+    }
+    let ctor_name = lean_calls::init::prelude::name_append(decl_name.clone(), ctor_name);
+    let cm = ctor_modifiers.clone();
+    let ctor_name = term::with_ref(m, &arg(&ctor, 3), move |m| {
+        lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(m, &cm, ctor_name)
+    })?;
+    let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&ctor, 4));
+    let (binders, type_q) = (p.fst().clone(), p.snd().clone());
+    lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
+        m,
+        ctor_name.clone(),
+        &ctor,
+        &arg(&ctor, 3),
+    )?;
+    if is_meta {
+        let dn = ctor_name.clone();
+        term::meta_modify_env(m.inner_mut(), move |env| {
+            lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
+        });
+    }
+    Ok(CtorView::mk(
+        ctor.clone(),
+        ctor_modifiers,
+        ctor_name,
+        arg(&ctor, 3),
+        binders,
+        type_q,
+    ))
+}
+
+/// The hint of `inductiveSyntaxToView` deleting a constructor's `private` modifier.
+fn private_ctor_hint(
+    m: &mut TermM<'_>,
+    ctor: &lean_types::init::prelude::Syntax,
+    modifiers_stx: &lean_types::init::prelude::Syntax,
+) -> R<lean_types::lean::message::MessageData> {
+    use lean_types::init::prelude::{SourceInfoView, Syntax};
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
+    use lean_types::lean::meta::try_this::{
+        Suggestion as TrySuggestion, SuggestionApi as TrySuggestionApi, SuggestionText,
+        SuggestionTextApi,
+    };
+    if !matches!(
+        lean_calls::init::prelude::get_head_info(modifiers_stx).view(),
+        SourceInfoView::Original { .. }
+    ) {
+        return Ok(lean_calls::lean::message::NIL.get().clone());
+    }
+    let Some(range) =
+        lean_calls::lean::syntax::syntax_get_range_with_trailing_q(&arg(modifiers_stx, 2), false)
+            .get()
+            .cloned()
+    else {
+        return Ok(lean_calls::lean::message::NIL.get().clone());
+    };
+    // `ctor.modifyArgs (·[2...4].toArray.modify 0 (·.modifyArgs (·[1...*])))`
+    let f = Closure::from_fn(1, |a| {
+        let xs = LArray::<Syntax>::from_obj(a.into_iter().next().expect("the arguments"));
+        let mut v: Vec<Syntax> = xs.iter().skip(2).take(2).cloned().collect();
+        if let Some(first) = v.first().cloned() {
+            let g = Closure::from_fn(1, |b| {
+                let ys = LArray::<Syntax>::from_obj(b.into_iter().next().expect("the arguments"));
+                LArray::from_vec(ys.iter().skip(1).cloned().collect::<Vec<_>>()).into_obj()
+            });
+            v[0] = lean_calls::lean::syntax::syntax_modify_args(first, g.into_obj());
+        }
+        LArray::from_vec(v).into_obj()
+    });
+    let preview = lean_calls::lean::syntax::syntax_modify_args(ctor.clone(), f.into_obj());
+    let title = Closure::from_fn(1, |_| {
+        lean_obj::LString::new("Delete `private` modifier").into_obj()
+    });
+    let s = Suggestion::mk(
+        TrySuggestion::mk(
+            SuggestionText::string(lean_obj::LString::new("")),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::some(title.into_obj()),
+        ),
+        lean_types::Option::some(lean_calls::lean::syntax::of_range(range, true)),
+        lean_types::Option::some(preview),
+        DiffGranularity::Auto,
+    );
+    lean_calls::lean::meta::hint::hint(
+        m.inner_mut().inner_mut(),
+        fmt_msg("Remove `private` modifier from constructor"),
+        &LArray::from_vec(vec![s]),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        false,
+    )
+}
+
+static_names! {
+    ERR_INDUCTIVE_PARAM_MISMATCH = "lean.inductiveParamMismatch";
+    ERR_INDUCTIVE_PARAM_MISSING = "lean.inductiveParamMissing";
+}
+
+/// `elabCtors.checkParamOccs indFVars params ctorType`: each occurrence of a type being defined in
+/// `ctorType` gets the declaration's parameters as its leading arguments (a mismatch or a missing
+/// parameter is an error).
+pub fn check_param_occs(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ind_f_vars: LArray<Expr>,
+    params: LArray<Expr>,
+    ctor_type: Expr,
+) -> R<Expr> {
+    use slean_meta::transform::{Step, transform};
+    // The `StateT (List Expr)` state: the containing expressions, innermost last.
+    let stack = std::cell::RefCell::new(vec![ctor_type.clone()]);
+    let mut pre = |m: &mut lean_types::monad::MetaM<'_>, e: &Expr| -> R<Step> {
+        let f = lean_calls::lean::expr::get_app_fn(e);
+        if !ind_f_vars
+            .iter()
+            .any(|x| lean_calls::lean::expr::eqv(x, &f))
+        {
+            stack.borrow_mut().push(e.clone());
+            return Ok(Step::Continue(None));
+        }
+        let mut args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+            .iter()
+            .cloned()
+            .collect();
+        for i in 0..args.len().min(params.len()) {
+            let param = params.get(i).cloned().expect("a parameter");
+            let arg = args[i].clone();
+            if !lean_calls::lean::meta::basic::is_expr_def_eq(m, param.clone(), arg.clone())? {
+                let p =
+                    lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(m, arg, param)?;
+                let (arg, param) = (p.fst().clone(), p.snd().clone());
+                let msg = slean_core::m!(
+                    "Mismatched inductive type parameter in",
+                    lean_calls::lean::message::indent_expr(e.clone()),
+                    "\nThe provided argument",
+                    lean_calls::lean::message::indent_expr(arg),
+                    "\nis not definitionally equal to the expected parameter",
+                    lean_calls::lean::message::indent_expr(param.clone())
+                );
+                let note = slean_core::m!(
+                    "The value of parameter `",
+                    param,
+                    "` must be fixed throughout the inductive declaration. Consider making this parameter an index if it must vary."
+                );
+                let msg = cat(msg, lean_calls::lean::message::note(note));
+                return throw_error(
+                    m,
+                    lean_calls::lean::message::tag_with_error_name(
+                        msg,
+                        ERR_INDUCTIVE_PARAM_MISMATCH.get().clone(),
+                    ),
+                );
+            }
+            args[i] = param;
+        }
+        if args.len() < params.len() {
+            let expected = lean_calls::lean::expr::mk_app_n(f.clone(), &params);
+            let containing = match stack.borrow().last() {
+                Some(c) => lean_calls::lean::message::of_expr(c.clone()),
+                None => text("<missing>"),
+            };
+            let msg = slean_core::m!(
+                "Missing parameter(s) in occurrence of inductive type: In the expression",
+                lean_calls::lean::message::indent_d(containing),
+                "\nfound",
+                lean_calls::lean::message::indent_expr(e.clone()),
+                "\nbut expected all parameters to be specified:",
+                lean_calls::lean::message::indent_expr(expected)
+            );
+            let note = text(
+                "All occurrences of an inductive type in the types of its constructors must specify its fixed parameters. Only indices can be omitted in a partial application of the type constructor.",
+            );
+            let msg = cat(msg, lean_calls::lean::message::note(note));
+            return throw_error(
+                m,
+                lean_calls::lean::message::tag_with_error_name(
+                    msg,
+                    ERR_INDUCTIVE_PARAM_MISSING.get().clone(),
+                ),
+            );
+        }
+        Ok(Step::Done(lean_calls::lean::expr::mk_app_n(
+            f,
+            &LArray::from_vec(args),
+        )))
+    };
+    let mut post = |_m: &mut lean_types::monad::MetaM<'_>, e: &Expr| -> R<Step> {
+        let mut s = stack.borrow_mut();
+        if !s.is_empty() {
+            s.pop();
+        }
+        Ok(Step::Done(e.clone()))
+    };
+    transform(m, &ctor_type, &mut pre, &mut post, false, false)
+}
+
+static_names! {
+    ERR_CTOR_RESULTING_TYPE_MISMATCH = "lean.ctorResultingTypeMismatch";
+}
+
+/// `throwNamedErrorAt ref name msg` in `TermElabM`.
+fn throw_named_error_at<T>(
+    m: &mut TermM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    name: &Name,
+    msg: lean_types::lean::message::MessageData,
+) -> R<T> {
+    let tagged = lean_calls::lean::message::tag_with_error_name(msg, name.clone());
+    throw_error_at(m, r, tagged)
+}
+
+/// `elabCtors.throwUnexpectedResultingTypeMismatch resultingType indFVar declName ctorType`.
+pub fn throw_unexpected_resulting_type_mismatch(
+    m: &mut TermM<'_>,
+    resulting_type: Expr,
+    ind_f_var: Expr,
+    decl_name: Name,
+    ctor_type: &lean_types::init::prelude::Syntax,
+) -> R<()> {
+    let fv = ind_f_var.clone();
+    let lazy = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        0,
+        move |m, _| {
+            let r = (|| -> R<lean_types::lean::message::MessageData> {
+                if let ExprView::Fvar { fvar_id } = fv.view() {
+                    let lctx = m.ctx().lctx().clone();
+                    if let Some(decl) =
+                        lean_calls::lean::local_context::find_q(lctx, fvar_id.clone()).get()
+                    {
+                        let t = lean_calls::lean::meta::basic::whnf_d(
+                            m,
+                            lean_calls::lean::local_context::r_type(decl),
+                        )?;
+                        if matches!(t.view(), ExprView::ForallE { .. }) {
+                            return Ok(text(" an application of"));
+                        }
+                    }
+                }
+                Ok(text(""))
+            })();
+            r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
+        },
+    );
+    let lazy_app_msg = lean_calls::lean::meta::basic::of_lazy_m(lazy.into_obj(), LArray::new());
+    let msg = slean_core::m!(
+        "Unexpected resulting type for constructor `",
+        decl_name,
+        "`: Expected",
+        lazy_app_msg,
+        lean_calls::lean::message::indent_expr(ind_f_var),
+        "\nbut found",
+        lean_calls::lean::message::indent_expr(resulting_type)
+    );
+    throw_named_error_at(m, &ctor_type, ERR_CTOR_RESULTING_TYPE_MISMATCH.get(), msg)
+}
+
+/// `elabCtors.throwUnexpectedResultingTypeNotType resultingType declName ctorType`.
+pub fn throw_unexpected_resulting_type_not_type(
+    m: &mut TermM<'_>,
+    resulting_type: Expr,
+    decl_name: Name,
+    ctor_type: &lean_types::init::prelude::Syntax,
+) -> R<()> {
+    let rt = resulting_type.clone();
+    let lazy = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        0,
+        move |m, _| {
+            lean_calls::lean::meta::basic::infer_type(m, rt.clone())
+                .map(|t| lean_calls::lean::message::indent_expr(t).into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let lazy_msg = lean_calls::lean::meta::basic::of_lazy_m(lazy.into_obj(), LArray::new());
+    let msg = slean_core::m!(
+        "Unexpected resulting type for constructor `",
+        decl_name,
+        "`: Expected a type, but found",
+        lean_calls::lean::message::indent_expr(resulting_type),
+        "\nof type",
+        lazy_msg
+    );
+    throw_named_error_at(m, &ctor_type, ERR_CTOR_RESULTING_TYPE_MISMATCH.get(), msg)
 }

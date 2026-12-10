@@ -1108,6 +1108,7 @@ dependencies = [
  "slean-core",
  "slean-elab",
  "slean-leanobj",
+ "slean-meta",
  "slean-rt",
 ]
 

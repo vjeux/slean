@@ -1,9 +1,12 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Structure.lean` (Copyright Microsoft Corporation, Apache
-//! 2.0): the `structure` command's helpers that run in `TermElabM`, `MetaM` or none (field kinds,
-//! messages, projection names, universe checks, registration).
-//! Stay compiled for now: the `StructElabM` (`StateT State TermElabM`) definitions, whose
-//! value-passed state the generated glue has no handle for, the view construction from syntax
-//! (quotations and hints), and the `@[builtin_inductive_elab]` descriptor.
+//! 2.0): the `structure` command: its syntax and views, parents and fields (copied or as
+//! subobjects), field types and defaults, the constructor, projections, default-value
+//! declarations, coercions to parents, and registration.
+//! The `StructElabM` (`StateT State TermElabM`) definitions take and return the state by value;
+//! they stay switched off until the generated glue passes value state, as do the
+//! `StateRefT` ones (`collectUsedFVars`, `collectExtraHeaderLMVars`). Stay compiled: the
+//! `@[builtin_inductive_elab]` descriptor `elabStructureCommand` (its closures are registered by
+//! the compiled initializer) and the options.
 
 use crate::term;
 use crate::util::*;
@@ -786,18 +789,14 @@ pub fn elab_param_info_updates_for_field(
 ) -> StructR<Prod<LArray<Syntax>, lean_obj::Obj>> {
     use lean_containers::tree_map::TreeMapExt;
     let fvars = fvar_map(s.fvar_id_field_idx());
-    let maybe_param =
-        Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |_, args| {
-            let id = lean_types::lean::expr::FVarId::from_obj(
-                args.into_iter().next().expect("a free variable"),
-            );
-            Ok(lean_obj::Obj::boxed(!fvars.contains(fvar_qc, &id) as usize))
-        });
-    let r = lean_calls::lean::elab::inductive::elab_param_info_updates_at_elab_ctors(
+    let maybe_param = move |_: &mut TermM<'_>, id: lean_types::lean::expr::FVarId| -> R<bool> {
+        Ok(!fvars.contains(fvar_qc, &id))
+    };
+    let r = crate::mutual_inductive::elab_param_info_updates_obj(
         m,
         struct_params,
         binders,
-        maybe_param.into_obj(),
+        &maybe_param,
     )?;
     Ok(Prod::new(r, s))
 }
@@ -1341,14 +1340,11 @@ fn mk_ctor_core(
     use lean_types::lean::elab::mutual_inductive::{CtorViewApi, ElabHeaderResultApi};
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     let ctor = struct_view_ctor(view);
-    let always = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, |_, _| {
-        Ok(lean_obj::Obj::boxed(1))
-    });
-    let p = lean_calls::lean::elab::inductive::elab_param_info_updates_at_elab_ctors(
+    let p = crate::mutual_inductive::elab_param_info_updates_obj(
         m,
         params.clone(),
         args(ctor.binders()),
-        always.into_obj(),
+        &|_, _| Ok(true),
     )?;
     let (binders, overrides) = (p.fst().clone(), p.snd().clone());
     if !binders.is_empty() {
@@ -1870,7 +1866,7 @@ fn add_default(
 pub fn mk_coercion_to_copied_parent(
     m: &mut MetaM<'_>,
     level_params: lean_types::List<Name>,
-    params: LArray<Expr>,
+    params: &LArray<Expr>,
     view: lean_types::lean::elab::structure::StructView,
     source: Expr,
     parent: lean_types::lean::elab::structure::StructParentInfo,
@@ -2147,7 +2143,7 @@ pub fn mk_remaining_projections(
                     let info = mk_coercion_to_copied_parent(
                         m.inner_mut(),
                         level_params.clone(),
-                        params.clone(),
+                        &params,
                         view.clone(),
                         source.clone(),
                         parent.clone(),
@@ -2377,4 +2373,2496 @@ pub fn to_modifiers(
         false,
         LArray::new(),
     ))
+}
+
+/// `dropLeadingDeclModifiersDocstring stx`: the syntax without the doc comment of its leading
+/// `declModifiers` (for hint preview spans).
+pub fn drop_leading_decl_modifiers_docstring(stx: Syntax) -> Syntax {
+    let f = Closure::from_fn(1, |args| {
+        let xs = LArray::<Syntax>::from_obj(args.into_iter().next().expect("the arguments"));
+        let mut v: Vec<Syntax> = xs.iter().cloned().collect();
+        if let Some(a0) = v.first().cloned() {
+            v[0] = lean_calls::init::syntax::set_arg(
+                a0,
+                &lean_obj::Nat::from_u64(0),
+                mk_null_node(LArray::new()),
+            );
+        }
+        LArray::from_vec(v).into_obj()
+    });
+    lean_calls::lean::syntax::syntax_modify_args(stx, f.into_obj())
+}
+
+/// A `Hint.Suggestion` with the given text, spans and code action title (other fields default).
+fn hint_suggestion(
+    text: lean_types::lean::meta::try_this::SuggestionText,
+    span: lean_types::Option<Syntax>,
+    preview: lean_types::Option<Syntax>,
+    title: Option<&'static str>,
+) -> lean_types::lean::meta::hint::Suggestion {
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
+    use lean_types::lean::meta::try_this::{
+        Suggestion as TrySuggestion, SuggestionApi as TrySuggestionApi,
+    };
+    let title = title.map(|t| Closure::from_fn(1, move |_| LString::new(t).into_obj()).into_obj());
+    let s = TrySuggestion::mk(
+        text,
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        match title {
+            Some(t) => lean_types::Option::some(t),
+            None => lean_types::Option::none(),
+        },
+    );
+    Suggestion::mk(s, span, preview, DiffGranularity::Auto)
+}
+
+/// `mkDeletePrivateFieldHint stx fullSpan fieldKindDescr`: a hint deleting the `private` modifier
+/// of `stx` (empty when the syntax is not original or has no such modifier).
+pub fn mk_delete_private_field_hint(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: &lean_types::init::prelude::TSyntax,
+    full_span: Syntax,
+    field_kind_descr: LString,
+) -> R<MessageData> {
+    use lean_types::init::prelude::{SourceInfoView, TSyntaxApi};
+    use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
+    let raw = stx.raw().clone();
+    if !matches!(
+        lean_calls::init::prelude::get_head_info(&raw).view(),
+        SourceInfoView::Original { .. }
+    ) {
+        return Ok(lean_calls::lean::message::NIL.get().clone());
+    }
+    let Some(range) =
+        lean_calls::lean::syntax::syntax_get_range_with_trailing_q(&arg(&raw, 2), false)
+            .get()
+            .cloned()
+    else {
+        return Ok(lean_calls::lean::message::NIL.get().clone());
+    };
+    let preview = drop_leading_decl_modifiers_docstring(full_span);
+    let msg = cat(
+        text("Remove `private` modifier from "),
+        lean_calls::lean::message::string_to_message_data(field_kind_descr),
+    );
+    let s = hint_suggestion(
+        SuggestionText::string(LString::new("")),
+        lean_types::Option::some(lean_calls::lean::syntax::of_range(range, true)),
+        lean_types::Option::some(preview),
+        Some("Delete `private` modifier"),
+    );
+    lean_calls::lean::meta::hint::hint(
+        m,
+        msg,
+        &LArray::from_vec(vec![s]),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        false,
+    )
+}
+
+static_names! {
+    DEFAULT_CTOR_NAME = "mk";
+}
+
+/// `checkValidCtorModifier modifiers` in `TermElabM`.
+fn check_valid_ctor_modifier(
+    m: &mut TermM<'_>,
+    modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+) -> R<()> {
+    use lean_types::lean::elab::decl_modifiers::ModifiersApi;
+    if lean_calls::lean::elab::decl_modifiers::is_noncomputable(modifiers) {
+        return throw_error(
+            m,
+            text("Invalid modifier: Constructors cannot be marked as `noncomputable`"),
+        );
+    }
+    if lean_calls::lean::elab::decl_modifiers::is_partial(modifiers) {
+        return throw_error(
+            m,
+            text("Invalid modifier: Constructors cannot be marked as `partial`"),
+        );
+    }
+    if modifiers.is_unsafe() {
+        return throw_error(
+            m,
+            text("Invalid modifier: Constructors cannot be marked as `unsafe`"),
+        );
+    }
+    Ok(())
+}
+
+/// `expandCtor structStx structModifiers structDeclName forcePrivate`: the constructor's view
+/// (the default `mk` when the syntax names none).
+pub fn expand_ctor(
+    m: &mut TermM<'_>,
+    struct_stx: &Syntax,
+    struct_modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+    struct_decl_name: Name,
+    force_private: bool,
+) -> R<lean_types::lean::elab::mutual_inductive::CtorView> {
+    use lean_types::lean::elab::decl_modifiers::{ModifiersApi, Visibility};
+    use lean_types::lean::elab::mutual_inductive::{CtorView, CtorViewApi};
+    let mark_meta = |m: &mut TermM<'_>, decl_name: &Name| {
+        if lean_calls::lean::elab::decl_modifiers::is_meta(&struct_modifiers) {
+            let dn = decl_name.clone();
+            term::meta_modify_env(m.inner_mut(), move |env| {
+                lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
+            });
+        }
+    };
+    let use_default = |m: &mut TermM<'_>| -> R<CtorView> {
+        let visibility = if force_private {
+            Visibility::Private
+        } else {
+            Visibility::Regular
+        };
+        let modifiers = lean_calls::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS_DEFAULT
+            .get()
+            .clone()
+            .with_visibility(visibility);
+        let decl_name = lean_calls::init::prelude::name_append(
+            struct_decl_name.clone(),
+            DEFAULT_CTOR_NAME.get().clone(),
+        );
+        let decl_name = lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(
+            m, &modifiers, decl_name,
+        )?;
+        let rf = lean_calls::init::meta::defs::mk_synthetic(arg(&struct_stx, 1));
+        lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
+            m,
+            decl_name.clone(),
+            &rf,
+            &Syntax::missing(),
+        )?;
+        mark_meta(m, &decl_name);
+        Ok(CtorView::mk(
+            rf.clone(),
+            modifiers,
+            decl_name,
+            rf,
+            Syntax::missing(),
+            lean_types::Option::none(),
+        ))
+    };
+    let opt = arg(&struct_stx, 4);
+    if is_none(&opt) {
+        return use_default(m);
+    }
+    let opt_ctor = arg(&opt, 1);
+    if is_none(&opt_ctor) {
+        return use_default(m);
+    }
+    let ctor = arg(&opt_ctor, 0);
+    let c2 = ctor.clone();
+    let sm = struct_modifiers.clone();
+    term::with_ref(m, &ctor, move |m| {
+        let ctor = c2;
+        let modifiers_stx = arg(&ctor, 0);
+        let tstx = lean_types::init::prelude::TSyntax::mk(modifiers_stx.clone());
+        let ctor_modifiers = lean_calls::lean::elab::structure::elab_modifiers_at_expand_ctor(
+            m,
+            tstx.clone(),
+            false,
+        )?;
+        check_valid_ctor_modifier(m, &ctor_modifiers)?;
+        let ctor_private = slean_elab::decl_modifiers::modifiers_is_private(&ctor_modifiers);
+        let struct_private = slean_elab::decl_modifiers::modifiers_is_private(&sm);
+        if ctor_private && struct_private {
+            let hint = mk_delete_private_field_hint(
+                m.inner_mut().inner_mut(),
+                &tstx,
+                ctor.clone(),
+                LString::new("constructor"),
+            )?;
+            let msg = cat(
+                text(
+                    "Constructor cannot be marked `private` because it is already in a `private` structure",
+                ),
+                hint,
+            );
+            return throw_error(m, msg);
+        }
+        if ctor_modifiers.is_protected() && struct_private {
+            return throw_error(
+                m,
+                text("Constructor cannot be `protected` because this structure is `private`"),
+            );
+        }
+        if !ctor_private && force_private {
+            let hint = mark_ctor_private_hint(m, &ctor, &modifiers_stx)?;
+            let msg = cat(
+                text(
+                    "Constructor must be `private` because one or more of this structure's fields are `private`",
+                ),
+                hint,
+            );
+            return throw_error(m, msg);
+        }
+        let name = get_id(&arg(&ctor, 1));
+        let decl_name = lean_calls::init::prelude::name_append(struct_decl_name.clone(), name);
+        let decl_name = lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(
+            m,
+            &ctor_modifiers,
+            decl_name,
+        )?;
+        let binders = arg(&ctor, 2);
+        let id = arg(&ctor, 1);
+        lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
+            m,
+            decl_name.clone(),
+            &id,
+            &Syntax::missing(),
+        )?;
+        mark_meta(m, &decl_name);
+        Ok(CtorView::mk(
+            id.clone(),
+            ctor_modifiers,
+            decl_name,
+            id,
+            binders,
+            lean_types::Option::none(),
+        ))
+    })
+}
+
+/// The hint of `expandCtor` marking the constructor `private`.
+fn mark_ctor_private_hint(
+    m: &mut TermM<'_>,
+    ctor: &Syntax,
+    modifiers_stx: &Syntax,
+) -> R<MessageData> {
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
+    use lean_types::lean::syntax::{Range, RangeApi};
+    if !matches!(
+        lean_calls::init::prelude::get_head_info(ctor).view(),
+        SourceInfoView::Original { .. }
+    ) {
+        return Ok(lean_calls::lean::message::NIL.get().clone());
+    }
+    let vis = arg(modifiers_stx, 2);
+    let span_suggestion: Option<(Syntax, &str)> =
+        if lean_calls::lean::syntax::syntax_get_range_q(&vis, false)
+            .get()
+            .is_some()
+        {
+            Some((vis, "private"))
+        } else {
+            let pos = lean_calls::init::meta::defs::get_trailing_tail_pos_q(
+                &arg(modifiers_stx, 0),
+                false,
+            )
+            .get()
+            .cloned()
+            .or_else(|| {
+                lean_calls::init::prelude::syntax_get_pos_q(modifiers_stx, false)
+                    .get()
+                    .cloned()
+            })
+            .or_else(|| {
+                lean_calls::init::prelude::syntax_get_pos_q(&arg(ctor, 1), false)
+                    .get()
+                    .cloned()
+            });
+            pos.map(|p| {
+                (
+                    lean_calls::lean::syntax::of_range(Range::mk(p.clone(), p), true),
+                    "private ",
+                )
+            })
+        };
+    let Some((span, suggestion)) = span_suggestion else {
+        return Ok(lean_calls::lean::message::NIL.get().clone());
+    };
+    let preview = drop_leading_decl_modifiers_docstring(ctor.clone());
+    let s = hint_suggestion(
+        SuggestionText::string(LString::new(suggestion)),
+        lean_types::Option::some(span),
+        lean_types::Option::some(preview),
+        Some("Mark constructor private"),
+    );
+    lean_calls::lean::meta::hint::hint(
+        m.inner_mut().inner_mut(),
+        text("Mark constructor as `private`"),
+        &LArray::from_vec(vec![s]),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        false,
+    )
+}
+
+/// `expandParents optExtendsStx`: the views of the `extends` clause's parents.
+pub fn expand_parents(
+    m: &mut TermM<'_>,
+    opt_extends_stx: &Syntax,
+) -> R<LArray<lean_types::lean::elab::structure::StructParentView>> {
+    use lean_types::lean::elab::structure::{StructParentView, StructParentViewApi};
+    let parent_decls: Vec<Syntax> = if is_none(&opt_extends_stx) {
+        Vec::new()
+    } else {
+        lean_calls::init::meta::defs::get_sep_args(&arg(&arg(&opt_extends_stx, 0), 1))
+            .iter()
+            .cloned()
+            .collect()
+    };
+    let mut out = Vec::new();
+    for parent_decl in parent_decls {
+        let pd = parent_decl.clone();
+        let v = term::with_ref(m, &parent_decl, move |m| -> R<StructParentView> {
+            let mut proj_ref = pd.clone();
+            let mut raw_name_q = lean_types::Option::none();
+            let mut name_q = lean_types::Option::none();
+            if !is_none(&arg(&pd, 0)) {
+                let ident = arg(&arg(&pd, 0), 0);
+                let raw_name = get_id(&ident);
+                let name = lean_calls::init::prelude::erase_macro_scopes(&raw_name);
+                if !lean_calls::lean::data::name::is_atomic(&name) {
+                    let msg = slean_core::m!(
+                        "Invalid parent projection name `",
+                        name,
+                        "`: Name must be atomic"
+                    );
+                    return throw_error_at(m, &ident, msg);
+                }
+                proj_ref = ident;
+                raw_name_q = lean_types::Option::some(raw_name);
+                name_q = lean_types::Option::some(name);
+            }
+            let ty = arg(&pd, 1);
+            Ok(StructParentView::mk(
+                pd.clone(),
+                proj_ref,
+                name_q,
+                raw_name_q,
+                ty,
+            ))
+        })?;
+        out.push(v);
+    }
+    Ok(LArray::from_vec(out))
+}
+
+static_names! {
+    PARSER_COMMAND_CLASS_TK = "Lean.Parser.Command.classTk";
+    PARSER_COMMAND_STRUCT_SIMPLE_BINDER = "Lean.Parser.Command.structSimpleBinder";
+    PARSER_COMMAND_STRUCT_EXPLICIT_BINDER = "Lean.Parser.Command.structExplicitBinder";
+    PARSER_COMMAND_STRUCT_IMPLICIT_BINDER = "Lean.Parser.Command.structImplicitBinder";
+    PARSER_COMMAND_STRUCT_INST_BINDER = "Lean.Parser.Command.structInstBinder";
+    PARSER_TERM_BINDER_TACTIC = "Lean.Parser.Term.binderTactic";
+}
+
+/// `expandFields structStx structModifiers structDeclName`: the views of the fields the structure
+/// declares (one per identifier of each binder).
+pub fn expand_fields(
+    m: &mut TermM<'_>,
+    struct_stx: &Syntax,
+    struct_modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+    struct_decl_name: Name,
+) -> R<LArray<lean_types::lean::elab::structure::StructFieldView>> {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    if is_token(&arg(&arg(&struct_stx, 4), 0), ":=") {
+        let cmd = if name_eq(&kind(&arg(&struct_stx, 0)), PARSER_COMMAND_CLASS_TK.get()) {
+            "class"
+        } else {
+            "structure"
+        };
+        let msg = lean_calls::lean::message::of_format(Format::text(LString::new(&format!(
+            "`{cmd} ... :=` has been deprecated in favor of `{cmd} ... where`."
+        ))));
+        let tk = arg(&arg(&struct_stx, 4), 0);
+        term::with_ref(m, &arg(&struct_stx, 0), move |m| {
+            lean_calls::lean::elab::structure::log_lint_if_at_expand_fields(
+                m,
+                lean_calls::lean::linter::deprecated::DEPRECATED
+                    .get()
+                    .clone(),
+                tk,
+                msg,
+            )?;
+            Ok(())
+        })?;
+    }
+    let field_binders: Vec<Syntax> = if is_none(&arg(&struct_stx, 4)) {
+        Vec::new()
+    } else {
+        args(&arg(&arg(&arg(&struct_stx, 4), 2), 0))
+            .iter()
+            .cloned()
+            .collect()
+    };
+    let mut views: Vec<lean_types::lean::elab::structure::StructFieldView> = Vec::new();
+    for field_binder in field_binders {
+        let (fb, sm, sdn, acc) = (
+            field_binder.clone(),
+            struct_modifiers.clone(),
+            struct_decl_name.clone(),
+            std::mem::take(&mut views),
+        );
+        views = term::with_ref(m, &field_binder, move |m| {
+            expand_field_binder(m, fb, &sm, &sdn, acc)
+        })?;
+    }
+    Ok(LArray::from_vec(views))
+}
+
+/// One binder of `expandFields`.
+fn expand_field_binder(
+    m: &mut TermM<'_>,
+    field_binder: Syntax,
+    struct_modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+    struct_decl_name: &Name,
+    mut views: Vec<lean_types::lean::elab::structure::StructFieldView>,
+) -> R<Vec<lean_types::lean::elab::structure::StructFieldView>> {
+    use lean_types::lean::elab::decl_modifiers::ModifiersApi;
+    use lean_types::lean::elab::structure::{
+        StructFieldView, StructFieldViewApi, StructFieldViewDefault, StructFieldViewDefaultApi,
+    };
+    use lean_types::lean::expr::BinderInfo;
+    let mut field_binder = field_binder;
+    if name_eq(
+        &kind(&field_binder),
+        PARSER_COMMAND_STRUCT_SIMPLE_BINDER.get(),
+    ) {
+        let fb = field_binder.clone();
+        field_binder = mk_node(
+            PARSER_COMMAND_STRUCT_EXPLICIT_BINDER.get(),
+            LArray::from_vec(vec![
+                arg(&fb, 0),
+                lean_calls::init::prelude::mk_atom_from(&fb, LString::new("("), false),
+                mk_null_node(LArray::from_vec(vec![arg(&fb, 1)])),
+                arg(&fb, 2),
+                arg(&fb, 3),
+                arg(&fb, 4),
+                lean_calls::init::prelude::mk_atom_from(&fb, LString::new(")"), false),
+            ]),
+        );
+    }
+    let k = kind(&field_binder);
+    let binfo = if name_eq(&k, PARSER_COMMAND_STRUCT_EXPLICIT_BINDER.get()) {
+        BinderInfo::Default
+    } else if name_eq(&k, PARSER_COMMAND_STRUCT_IMPLICIT_BINDER.get()) {
+        BinderInfo::Implicit
+    } else if name_eq(&k, PARSER_COMMAND_STRUCT_INST_BINDER.get()) {
+        BinderInfo::InstImplicit
+    } else {
+        let msg = cat(
+            text("Found an unexpected binder type for field"),
+            lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+                field_binder.clone(),
+            )),
+        );
+        return throw_error(m, msg);
+    };
+    let mods_stx = lean_types::init::prelude::TSyntax::mk(arg(&field_binder, 0));
+    let field_modifiers = lean_calls::lean::elab::structure::elab_modifiers_at_expand_ctor(
+        m,
+        mods_stx.clone(),
+        false,
+    )?;
+    check_valid_field_modifier(m, &field_modifiers)?;
+    let field_private = slean_elab::decl_modifiers::modifiers_is_private(&field_modifiers);
+    let struct_private = slean_elab::decl_modifiers::modifiers_is_private(struct_modifiers);
+    if field_private && struct_private {
+        let hint = mk_delete_private_field_hint(
+            m.inner_mut().inner_mut(),
+            &mods_stx,
+            field_binder.clone(),
+            LString::new("field"),
+        )?;
+        let msg = cat(
+            text("Field cannot be marked `private` because it is already in a `private` structure"),
+            hint,
+        );
+        return throw_error(m, msg);
+    }
+    if field_modifiers.is_protected() && struct_private {
+        return throw_error(
+            m,
+            text("Field cannot be marked `protected` because this structure is `private`"),
+        );
+    }
+    let (binders, type_q, default_q) = if binfo as u8 == BinderInfo::Default as u8 {
+        let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&field_binder, 3));
+        let (binders, type_q) = (p.fst().clone(), p.snd().clone());
+        let opt = arg(&field_binder, 4);
+        if is_none(&opt) {
+            (binders, type_q, lean_types::Option::none())
+        } else if !name_eq(&kind(&arg(&opt, 0)), PARSER_TERM_BINDER_TACTIC.get()) {
+            let value = arg(&arg(&opt, 0), 1);
+            (
+                binders,
+                type_q,
+                lean_types::Option::some(StructFieldViewDefault::opt_param(value)),
+            )
+        } else {
+            let tac = arg(&arg(&opt, 0), 2);
+            (
+                binders,
+                type_q,
+                lean_types::Option::some(StructFieldViewDefault::auto_param(tac)),
+            )
+        }
+    } else {
+        let p = lean_calls::lean::elab::decl_util::expand_decl_sig(&arg(&field_binder, 3));
+        (
+            p.fst().clone(),
+            lean_types::Option::some(p.snd().clone()),
+            lean_types::Option::none(),
+        )
+    };
+    for ident in args(&arg(&field_binder, 2)).iter() {
+        let (id, fm, b, t, d, sdn) = (
+            ident.clone(),
+            field_modifiers.clone(),
+            binders.clone(),
+            type_q.clone(),
+            default_q.clone(),
+            struct_decl_name.clone(),
+        );
+        let view = term::with_ref(m, ident, move |m| -> R<StructFieldView> {
+            let raw_name = get_id(&id);
+            let name = lean_calls::init::prelude::erase_macro_scopes(&raw_name);
+            if !lean_calls::lean::data::name::is_atomic(&name) {
+                let msg = slean_core::m!(
+                    "Invalid field name `",
+                    lean_calls::init::prelude::erase_macro_scopes(&name),
+                    "`: Field names must be atomic"
+                );
+                return throw_error_at(m, &id, msg);
+            }
+            let decl_name = lean_calls::init::prelude::name_append(sdn, name.clone());
+            let decl_name = lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(
+                m, &fm, decl_name,
+            )?;
+            Ok(StructFieldView::mk(
+                id.clone(),
+                fm,
+                binfo,
+                decl_name,
+                id,
+                name,
+                raw_name,
+                b,
+                t,
+                d,
+            ))
+        })?;
+        views.push(view);
+    }
+    Ok(views)
+}
+
+static_names! {
+    CLASS_ATTR = "class";
+}
+
+/// `structureSyntaxToView modifiers stx`: the view of a `structure`/`class` declaration (header,
+/// parents, fields and constructor), with its declaration ranges recorded.
+pub fn structure_syntax_to_view(
+    m: &mut TermM<'_>,
+    modifiers: lean_types::lean::elab::decl_modifiers::Modifiers,
+    stx: Syntax,
+) -> R<lean_types::lean::elab::structure::StructView> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::elab::attributes::{Attribute, AttributeApi};
+    use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
+    use lean_types::lean::elab::mutual_inductive::InductiveView;
+    use lean_types::lean::elab::structure::StructView;
+    if lean_calls::lean::elab::decl_modifiers::is_noncomputable(&modifiers) {
+        return throw_error(
+            m,
+            text("Invalid modifier: Inductive declarations cannot be marked as `noncomputable`"),
+        );
+    }
+    if lean_calls::lean::elab::decl_modifiers::is_partial(&modifiers) {
+        return throw_error(
+            m,
+            text("Invalid modifier: Inductive declarations cannot be marked as `partial`"),
+        );
+    }
+    let is_class = name_eq(&kind(&arg(&stx, 0)), PARSER_COMMAND_CLASS_TK.get());
+    let modifiers = if is_class {
+        lean_calls::lean::elab::decl_modifiers::add_first_attr(
+            modifiers,
+            Attribute::mk(
+                lean_types::lean::attributes::AttributeKind::Global,
+                CLASS_ATTR.get().clone(),
+                Syntax::missing(),
+            ),
+        )
+    } else {
+        modifiers
+    };
+    let decl_id = arg(&stx, 1);
+    let ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
+    let level_names = lean_calls::lean::elab::term::term_elab_m::get_level_names(m)?;
+    let r = lean_calls::lean::elab::term::expand_decl_id(m, ns, level_names, &decl_id, &modifiers)?;
+    let (name, decl_name, level_names, doc_string_q) = (
+        r.short_name().clone(),
+        r.decl_name().clone(),
+        r.level_names().clone(),
+        r.doc_string_q().clone(),
+    );
+    let is_exporting = !lean_calls::lean::private_name::is_private_name(&decl_name);
+    term::with_exporting(m, is_exporting, move |m| {
+        let (modifiers, stx, decl_id) = (modifiers.clone(), stx.clone(), decl_id.clone());
+        let (name, decl_name, level_names, doc_string_q) = (
+            name.clone(),
+            decl_name.clone(),
+            level_names.clone(),
+            doc_string_q.clone(),
+        );
+        if lean_calls::lean::elab::decl_modifiers::is_meta(&modifiers) {
+            let dn = decl_name.clone();
+            term::meta_modify_env(m.inner_mut(), move |env| {
+                lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
+            });
+        }
+        lean_calls::lean::elab::structure::add_declaration_ranges_for_builtin_at_structure_syntax_to_view(
+            m,
+            decl_name.clone(),
+            modifiers.stx().clone(),
+            stx.clone(),
+        )?;
+        let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&stx, 2));
+        let (binders, type_q) = (p.fst().clone(), p.snd().clone());
+        let exts = arg(&stx, 3);
+        let note = || {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            lean_calls::lean::message::note(lean_calls::lean::message::of_format(Format::text(
+                LString::new(
+                    "The purpose of this change is to accommodate `structure S extends toP : P` syntax for naming parent projections.",
+                ),
+            )))
+        };
+        let fmt = |s: &str| {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+        };
+        let ext_type = || arg(&arg(&exts, 0), 2);
+        let type_q = if type_q.get().is_none() && !is_none(&exts) && !is_none(&ext_type()) {
+            let msg = cat(
+                fmt(
+                    "The syntax is now `structure S : Type extends P` rather than `structure S extends P : Type`",
+                ),
+                note(),
+            );
+            lean_calls::lean::elab::structure::log_warning_at_structure_syntax_to_view(
+                m,
+                &arg(&ext_type(), 0),
+                msg,
+            )?;
+            lean_types::Option::some(arg(&arg(&ext_type(), 0), 1))
+        } else {
+            if !is_none(&exts) && !is_none(&ext_type()) {
+                let msg = cat(
+                    fmt(
+                        "Unexpected additional resulting type. The syntax is now `structure S : Type extends P` rather than `structure S extends P : Type`.",
+                    ),
+                    note(),
+                );
+                lean_calls::lean::elab::structure::log_error_at_structure_syntax_to_view(
+                    m,
+                    &arg(&ext_type(), 0),
+                    msg,
+                )?;
+            }
+            type_q
+        };
+        let parents = lean_calls::lean::elab::structure::expand_parents(m, &exts)?;
+        let deriving_classes = lean_calls::lean::elab::deriving::basic::get_opt_deriving_classes(
+            m.inner_mut().inner_mut(),
+            arg(&stx, 5),
+        )?;
+        let fields = lean_calls::lean::elab::structure::expand_fields(
+            m,
+            &stx,
+            &modifiers,
+            decl_name.clone(),
+        )?;
+        let is_module = {
+            use lean_types::lean::environment::EnvironmentHeaderApi;
+            use slean_core::rt::CoreOps;
+            let env = m.inner().inner().env();
+            lean_calls::lean::environment::header(&env).is_module()
+        };
+        let force_private = is_module
+            && fields
+                .iter()
+                .any(|f| slean_elab::decl_modifiers::modifiers_is_private(f.modifiers()));
+        let ctor = lean_calls::lean::elab::structure::expand_ctor(
+            m,
+            &stx,
+            &modifiers,
+            decl_name.clone(),
+            force_private,
+        )?;
+        for field in fields.iter() {
+            use lean_types::lean::elab::mutual_inductive::CtorViewApi;
+            if lean_calls::init::prelude::name_beq(field.decl_name(), ctor.decl_name()) {
+                let msg = slean_core::m!(
+                    "Invalid field name `",
+                    field.name().clone(),
+                    "`: This is the name of the structure constructor"
+                );
+                return throw_error_at(m, field.r#ref(), msg);
+            }
+            lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
+                m,
+                field.decl_name().clone(),
+                field.r#ref(),
+                &Syntax::missing(),
+            )?;
+        }
+        let iv = <InductiveView as lean_types::lean::elab::mutual_inductive::InductiveViewApi>::mk(
+            stx.clone(),
+            decl_id,
+            modifiers,
+            is_class,
+            false,
+            false,
+            name,
+            decl_name,
+            level_names,
+            binders,
+            type_q,
+            LArray::from_vec(vec![ctor]),
+            LArray::new(),
+            deriving_classes,
+            doc_string_q,
+            false,
+            lean_types::Option::none(),
+        );
+        Ok(
+            <StructView as lean_types::lean::elab::structure::StructViewApi>::mk(
+                iv, parents, fields,
+            ),
+        )
+    })
+}
+
+/// A `StructElabM` continuation (`x → StructElabM α`, the state passed by value).
+type StructK<X> = std::rc::Rc<dyn Fn(&mut TermM<'_>, X, StructState) -> StructR<Obj>>;
+
+/// A Lean continuation closure `x → StructElabM α` as a [`StructK`].
+fn struct_k_of_obj<X: Value + 'static>(k: Obj) -> StructK<X> {
+    std::rc::Rc::new(move |m: &mut TermM<'_>, x: X, s: StructState| {
+        let r = Closure::from_obj(k.clone())
+            .call(m, vec![x.into_obj(), s.into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+        Ok(Prod::<Obj, StructState>::from_obj(r))
+    })
+}
+
+use lean_obj::Obj;
+
+/// `withStructField view sourceStructNames inSubobject? structName params fieldName fieldType k`:
+/// adds the field `fieldName` of the parent `structName` (a subobject field brings its own
+/// fields; a field seen before is checked for compatibility).
+#[allow(clippy::too_many_arguments)]
+pub fn with_struct_field(
+    m: &mut TermM<'_>,
+    view: lean_types::lean::elab::structure::StructView,
+    source_struct_names: lean_types::List<Name>,
+    in_subobject_q: lean_types::Option<Expr>,
+    struct_name: Name,
+    params: LArray<Expr>,
+    field_name: Name,
+    field_type: Expr,
+    k: Obj,
+    s: StructState,
+) -> StructR<Obj> {
+    with_struct_field_k(
+        m,
+        &view,
+        &source_struct_names,
+        &in_subobject_q,
+        &struct_name,
+        &params,
+        &field_name,
+        field_type,
+        struct_k_of_obj(k),
+        s,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn with_struct_field_k(
+    m: &mut TermM<'_>,
+    view: &lean_types::lean::elab::structure::StructView,
+    source_struct_names: &lean_types::List<Name>,
+    in_subobject_q: &lean_types::Option<Expr>,
+    struct_name: &Name,
+    params: &LArray<Expr>,
+    field_name: &Name,
+    field_type: Expr,
+    k: StructK<Expr>,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::data::options::OptionApi as LeanOptionApi;
+    use lean_types::lean::elab::mutual_inductive::InductiveViewApi;
+    use lean_types::lean::elab::structure::{
+        StructFieldInfo as Sfi, StructFieldInfoApi, StructFieldKind, StructFieldKindApi,
+        StructViewApi,
+    };
+    use lean_types::lean::structure::StructureFieldInfoApi;
+    use slean_core::rt::CoreOps;
+    let (sn, fname) = (struct_name.clone(), field_name.clone());
+    trace(m, ELAB_STRUCTURE.get(), move || {
+        slean_core::m!(
+            "withStructField '",
+            lean_calls::lean::message::of_const_name(sn, false),
+            "', field '",
+            fname,
+            "'"
+        )
+    })?;
+    let field_type = term::instantiate_mvars(m.inner_mut(), field_type);
+    let field_type = lean_calls::lean::expr::consume_type_annotations(field_type);
+    let env = m.inner().inner().env();
+    let Some(field_info) =
+        lean_calls::lean::structure::get_field_info_q(env, struct_name.clone(), field_name.clone())
+            .get()
+            .cloned()
+    else {
+        let msg = slean_core::m!(
+            "Internal error in withStructField: No such field `",
+            field_name.clone(),
+            "` of `",
+            lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+            "`"
+        );
+        return throw_error(m, msg);
+    };
+    let names2 = lean_types::ListApi::cons(struct_name.clone(), source_struct_names.clone());
+    if field_info.subobject_q().get().is_some() {
+        let k2 = k.clone();
+        let kk: StructK<Sfi> =
+            std::rc::Rc::new(move |m, info: Sfi, s| k2(m, info.fvar().clone(), s));
+        return with_struct_k(
+            m,
+            view,
+            &names2,
+            field_info.binder_info(),
+            field_name,
+            field_type,
+            in_subobject_q,
+            kk,
+            field_name,
+            &Syntax::missing(),
+            s,
+        );
+    }
+    let existing = name_map(s.field_idx())
+        .get(qc, field_name)
+        .map(|idx| field_at(&s, idx));
+    if let Some(existing) = existing {
+        let opts = m.inner().inner().options();
+        let opt = lean_calls::lean::elab::structure::STRUCTURE_DIAMOND_WARNING.get();
+        if lean_calls::lean::data::options::option_get_bool(
+            opts.clone(),
+            opt.name().clone(),
+            opt.def_value().get(),
+        ) {
+            let msg = slean_core::m!(
+                "Field `",
+                field_name.clone(),
+                "` from `",
+                lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                "` has already been declared"
+            );
+            lean_calls::lean::elab::structure::log_warning_at_check_resolution_order(m, msg)?;
+        }
+        let existing_type =
+            lean_calls::lean::meta::basic::infer_type(m.inner_mut(), existing.fvar().clone())?;
+        if !lean_calls::lean::meta::basic::is_expr_def_eq(
+            m.inner_mut(),
+            field_type.clone(),
+            existing_type.clone(),
+        )? {
+            let detail = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                m.inner_mut(),
+                field_type,
+                existing_type,
+                lean_types::Option::none(),
+                &LArray::new(),
+            )?;
+            let msg = slean_core::m!(
+                "Field type mismatch: Field `",
+                field_name.clone(),
+                "` from parent `",
+                lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                "` ",
+                detail
+            );
+            return throw_error(m, msg);
+        }
+        let r = get_field_default_q(
+            m,
+            struct_name.clone(),
+            params.clone(),
+            field_name.clone(),
+            s,
+        )?;
+        let (d, s) = (r.fst().clone(), r.snd().clone());
+        let s = match d.get().cloned() {
+            Some(d) => {
+                add_field_inherited_default(m, field_name.clone(), struct_name.clone(), d, s)?
+                    .snd()
+                    .clone()
+            }
+            None => s,
+        };
+        return k(m, existing.fvar().clone(), s);
+    }
+    let mut decl_name = lean_calls::init::prelude::name_append(
+        view.to_inductive_view().decl_name().clone(),
+        field_name.clone(),
+    );
+    let mut s = s;
+    if in_subobject_q.get().is_none() {
+        let mods = to_modifiers(m.inner_mut().inner_mut(), field_info.clone())?;
+        decl_name = lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(
+            m, &mods, decl_name,
+        )?;
+        let r = lean_calls::lean::elab::structure::add_inherited_doc_string_at_with_struct_field(
+            m,
+            decl_name.clone(),
+            field_info.proj_fn().clone(),
+            s,
+        )?;
+        s = r.snd().clone();
+        let rf = m.inner().inner().ctx().r#ref().clone();
+        lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
+            m,
+            decl_name.clone(),
+            &rf,
+            &Syntax::missing(),
+        )?;
+    }
+    lean_calls::lean::elab::structure::check_not_already_declared_at_expand_ctor(
+        m,
+        decl_name.clone(),
+    )?;
+    let r = reduce_field_projs(m, field_type, true, s)?;
+    let (reduced, s) = (r.fst().clone(), r.snd().clone());
+    let (fname, binfo, isub, sname, params2, proj_fn) = (
+        field_name.clone(),
+        field_info.binder_info(),
+        in_subobject_q.clone(),
+        struct_name.clone(),
+        params.clone(),
+        field_info.proj_fn().clone(),
+    );
+    let cell = std::cell::RefCell::new(Some(s));
+    let out = term::with_local_decl(
+        m,
+        field_name.clone(),
+        binfo as u8,
+        reduced,
+        0,
+        |m, field_fvar| {
+            let s = cell.borrow_mut().take().expect("the state");
+            let proj_expr_q = match isub.get() {
+                Some(sub) => {
+                    lean_types::Option::some(lean_calls::lean::meta::app_builder::mk_projection(
+                        m.inner_mut(),
+                        sub.clone(),
+                        fname.clone(),
+                    )?)
+                }
+                None => lean_types::Option::none(),
+            };
+            let rf = m.inner().inner().ctx().r#ref().clone();
+            let kind = if isub.get().is_some() {
+                StructFieldKind::from_subobject()
+            } else {
+                StructFieldKind::copied_field()
+            };
+            let info = Sfi::mk(
+                rf,
+                fname.clone(),
+                kind,
+                decl_name.clone(),
+                binfo,
+                {
+                    use lean_containers::hash_map::HashMapExt;
+                    lean_types::lean_std::data::hash_map::basic::HashMap::<Expr, Obj>::empty()
+                        .into_obj()
+                },
+                lean_obj::Nat::from_u64(0),
+                names2.clone(),
+                field_fvar.clone(),
+                proj_expr_q,
+                lean_types::Option::none(),
+                lean_types::Option::some(proj_fn.clone()),
+                LArray::new(),
+                lean_types::Option::none(),
+            );
+            let s = add_field_info(m, info, s)?.snd().clone();
+            let r = get_field_default_q(m, sname.clone(), params2.clone(), fname.clone(), s)?;
+            let (d, s) = (r.fst().clone(), r.snd().clone());
+            let s = match d.get().cloned() {
+                Some(d) => add_field_inherited_default(m, fname.clone(), sname.clone(), d, s)?
+                    .snd()
+                    .clone(),
+                None => s,
+            };
+            k(m, field_fvar, s)
+        },
+    )?;
+    Ok(out)
+}
+
+/// `mvarId.assign val` in `MetaM`.
+fn assign_mvar(m: &mut MetaM<'_>, mvar_id: lean_types::lean::expr::MVarId, val: Expr) {
+    use lean_types::lean::meta::basic::StateApi as MetaStateApi;
+    m.state().update(|st| {
+        let mctx = st.mctx().clone();
+        st.with_mctx(lean_calls::lean::metavar_context::assign_exp(
+            mctx, mvar_id, val,
+        ))
+    });
+}
+
+/// `.hint' "The \`toParent : P\` syntax ..."` of `withStruct`.
+fn to_parent_hint() -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::hint_prime(lean_calls::lean::message::of_format(Format::text(
+        LString::new(
+            "The `toParent : P` syntax can be used to adjust the name for the parent projection",
+        ),
+    )))
+}
+
+/// `withStruct view sourceStructNames binfo structFieldName structType inSubobject? k
+/// rawStructFieldName projRef`: adds the parent `structType` (a subobject, or its fields copied)
+/// and runs `k` with the parent's field info.
+#[allow(clippy::too_many_arguments)]
+pub fn with_struct(
+    m: &mut TermM<'_>,
+    view: lean_types::lean::elab::structure::StructView,
+    source_struct_names: lean_types::List<Name>,
+    binfo: lean_types::lean::expr::BinderInfo,
+    struct_field_name: Name,
+    struct_type: Expr,
+    in_subobject_q: lean_types::Option<Expr>,
+    k: Obj,
+    raw_struct_field_name: Name,
+    proj_ref: Syntax,
+    s: StructState,
+) -> StructR<Obj> {
+    with_struct_k(
+        m,
+        &view,
+        &source_struct_names,
+        binfo,
+        &struct_field_name,
+        struct_type,
+        &in_subobject_q,
+        struct_k_of_obj(k),
+        &raw_struct_field_name,
+        &proj_ref,
+        s,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn with_struct_k(
+    m: &mut TermM<'_>,
+    view: &lean_types::lean::elab::structure::StructView,
+    source_struct_names: &lean_types::List<Name>,
+    binfo: lean_types::lean::expr::BinderInfo,
+    struct_field_name: &Name,
+    struct_type: Expr,
+    in_subobject_q: &lean_types::Option<Expr>,
+    k: StructK<StructFieldInfo>,
+    raw_struct_field_name: &Name,
+    proj_ref: &Syntax,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::elab::mutual_inductive::InductiveViewApi;
+    use lean_types::lean::elab::structure::{
+        StructFieldInfoApi, StructFieldKind, StructFieldKindApi, StructViewApi,
+    };
+    use slean_core::rt::CoreOps;
+    let env = m.inner().inner().env();
+    let w = lean_calls::lean::meta::basic::whnf(m.inner_mut(), struct_type)?;
+    let r = reduce_field_projs(m, w, true, s)?;
+    let (struct_type, s) = (r.fst().clone(), r.snd().clone());
+    let struct_name =
+        lean_calls::lean::meta::structure::get_structure_name(m.inner_mut(), &struct_type)?;
+    let params = lean_calls::lean::expr::get_app_args(struct_type.clone());
+    let (sn, sfn) = (struct_name.clone(), struct_field_name.clone());
+    trace(m, ELAB_STRUCTURE.get(), move || {
+        slean_core::m!(
+            "withStructField '",
+            lean_calls::lean::message::of_const_name(sn, false),
+            "', using parent field '",
+            sfn,
+            "'"
+        )
+    })?;
+    if let Some(info) = name_map(s.field_idx())
+        .get(qc, struct_field_name)
+        .map(|idx| field_at(&s, idx))
+    {
+        if struct_field_kind_is_parent(info.kind()) {
+            let info_type =
+                lean_calls::lean::meta::basic::infer_type(m.inner_mut(), info.fvar().clone())?;
+            if lean_calls::lean::meta::basic::is_expr_def_eq(
+                m.inner_mut(),
+                info_type.clone(),
+                struct_type.clone(),
+            )? {
+                return k(m, info, s);
+            }
+            let detail = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                m.inner_mut(),
+                struct_type,
+                info_type,
+                lean_types::Option::none(),
+                &LArray::new(),
+            )?;
+            return throw_error(m, slean_core::m!("Parent type mismatch: ", detail));
+        }
+        let msg = cat(
+            slean_core::m!(
+                field_from_msg(info),
+                " has a name conflict with parent projection for `",
+                lean_calls::lean::message::of_const_name(struct_name, false),
+                "`"
+            ),
+            to_parent_hint(),
+        );
+        return throw_error_at(m, proj_ref, msg);
+    }
+    if let Some(idx) = name_map(s.ancestor_field_idx())
+        .get(qc, &struct_name)
+        .cloned()
+    {
+        let info = field_at(&s, &idx);
+        if lean_calls::init::prelude::name_beq(struct_field_name, info.name()) {
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Lean.Elab.Structure"),
+                &LString::new(
+                    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStruct",
+                ),
+                lean_obj::Nat::from_u64(776),
+                lean_obj::Nat::from_u64(4),
+                &LString::new("assertion violation: structFieldName != info.name\n    "),
+            );
+            lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+        }
+        let msg = cat(
+            slean_core::m!(
+                "Expected `",
+                struct_field_name.clone(),
+                "` to match ",
+                field_from_msg(info),
+                " for parent `",
+                lean_calls::lean::message::of_const_name(struct_name, false),
+                "`"
+            ),
+            to_parent_hint(),
+        );
+        return throw_error_at(m, proj_ref, msg);
+    }
+    let proj_decl_name = lean_calls::init::prelude::name_append(
+        view.to_inductive_view().decl_name().clone(),
+        struct_field_name.clone(),
+    );
+    let pdn = proj_decl_name.clone();
+    term::with_ref(m, proj_ref, move |m| {
+        lean_calls::lean::elab::structure::check_not_already_declared_at_expand_ctor(m, pdn)?;
+        Ok(())
+    })?;
+    let all_fields = lean_calls::lean::structure::get_structure_fields_flattened(
+        env,
+        struct_name.clone(),
+        false,
+    );
+    // `withStructFields' kind inSubobject? k`
+    let with_struct_fields2 = |m: &mut TermM<'_>,
+                               kind: lean_types::lean::elab::structure::StructFieldKind,
+                               in_sub: lean_types::Option<Expr>,
+                               k: StructK<StructFieldInfo>,
+                               s: StructState|
+     -> StructR<Obj> {
+        let (sfn, pref, all, sname, ps, st, raw, pdn, names, view2) = (
+            struct_field_name.clone(),
+            proj_ref.clone(),
+            all_fields.clone(),
+            struct_name.clone(),
+            params.clone(),
+            struct_type.clone(),
+            raw_struct_field_name.clone(),
+            proj_decl_name.clone(),
+            source_struct_names.clone(),
+            view.clone(),
+        );
+        let _ = &view2;
+        let kv: StructK<Expr> = std::rc::Rc::new(move |m, struct_val: Expr, s: StructState| {
+            if name_map(s.field_idx()).get(qc, &sfn).is_some() {
+                let msg = cat(
+                    slean_core::m!("Field `", sfn.clone(), "` has already been declared"),
+                    to_parent_hint(),
+                );
+                return throw_error_at(m, &pref, msg);
+            }
+            let mut s = s;
+            for field_name in all.iter() {
+                let r = get_field_default_q(m, sname.clone(), ps.clone(), field_name.clone(), s)?;
+                let (d, s2) = (r.fst().clone(), r.snd().clone());
+                s = match d.get().cloned() {
+                    Some(d) => {
+                        add_field_inherited_default(m, field_name.clone(), sname.clone(), d, s2)?
+                            .snd()
+                            .clone()
+                    }
+                    None => s2,
+                };
+            }
+            let (ctx, struct_fvar) =
+                term::let_decl_ctx(m.inner_mut(), raw.clone(), st.clone(), struct_val, false, 0)?;
+            let (k, kind, sfn, pdn, names) = (
+                k.clone(),
+                kind.clone(),
+                sfn.clone(),
+                pdn.clone(),
+                names.clone(),
+            );
+            term::with_meta_ctx(m, &ctx, move |m| {
+                let rf = m.inner().inner().ctx().r#ref().clone();
+                let info = StructFieldInfo::mk(
+                    rf,
+                    sfn,
+                    kind,
+                    pdn,
+                    binfo,
+                    {
+                        use lean_containers::hash_map::HashMapExt;
+                        lean_types::lean_std::data::hash_map::basic::HashMap::<Expr, Obj>::empty()
+                            .into_obj()
+                    },
+                    lean_obj::Nat::from_u64(0),
+                    names,
+                    struct_fvar,
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    LArray::new(),
+                    lean_types::Option::none(),
+                );
+                let s = add_field_info(m, info.clone(), s)?.snd().clone();
+                k(m, info, s)
+            })
+        });
+        with_struct_fields_k(
+            m,
+            view,
+            source_struct_names,
+            struct_type.clone(),
+            &in_sub,
+            kv,
+            s,
+        )
+    };
+    if in_subobject_q.get().is_some() {
+        return with_struct_fields2(
+            m,
+            StructFieldKind::other_parent(struct_name.clone()),
+            in_subobject_q.clone(),
+            k,
+            s,
+        );
+    }
+    let elide_parent = all_fields.is_empty()
+        && s.fields()
+            .iter()
+            .any(|f| struct_field_kind_is_in_ctor(f.kind()));
+    let any_has = all_fields
+        .iter()
+        .any(|f| name_map(s.field_idx()).contains(qc, f));
+    if elide_parent || any_has {
+        return with_struct_fields2(
+            m,
+            StructFieldKind::other_parent(struct_name.clone()),
+            lean_types::Option::none(),
+            k,
+            s,
+        );
+    }
+    let in_subobject = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m.inner_mut(),
+        lean_types::Option::some(struct_type.clone()),
+        0,
+        Name::anonymous(),
+    )?;
+    let (sub, k2) = (in_subobject.clone(), k.clone());
+    let kk: StructK<StructFieldInfo> = std::rc::Rc::new(move |m, info: StructFieldInfo, s| {
+        assign_mvar(
+            m.inner_mut(),
+            lean_calls::lean::expr::mvar_id_bang(&sub),
+            info.fvar().clone(),
+        );
+        k2(m, info, s)
+    });
+    with_struct_fields2(
+        m,
+        StructFieldKind::subobject(struct_name.clone()),
+        lean_types::Option::some(in_subobject),
+        kk,
+        s,
+    )
+}
+
+/// `withStructFields view sourceStructNames structType inSubobject? k`: the fields of the parent
+/// `structType`, then its non-subobject parents, and `k` with the constructor application.
+pub fn with_struct_fields(
+    m: &mut TermM<'_>,
+    view: lean_types::lean::elab::structure::StructView,
+    source_struct_names: lean_types::List<Name>,
+    struct_type: Expr,
+    in_subobject_q: lean_types::Option<Expr>,
+    k: Obj,
+    s: StructState,
+) -> StructR<Obj> {
+    with_struct_fields_k(
+        m,
+        &view,
+        &source_struct_names,
+        struct_type,
+        &in_subobject_q,
+        struct_k_of_obj(k),
+        s,
+    )
+}
+
+fn with_struct_fields_k(
+    m: &mut TermM<'_>,
+    view: &lean_types::lean::elab::structure::StructView,
+    source_struct_names: &lean_types::List<Name>,
+    struct_type: Expr,
+    in_subobject_q: &lean_types::Option<Expr>,
+    k: StructK<Expr>,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
+    use slean_core::rt::CoreOps;
+    let struct_name =
+        lean_calls::lean::meta::structure::get_structure_name(m.inner_mut(), &struct_type)?;
+    let head = lean_calls::lean::expr::get_app_fn(&struct_type);
+    let ExprView::Const { us, .. } = head.view() else {
+        let msg = unreachable_msg(
+            "Lean.Elab.Structure",
+            "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructFields",
+            703,
+            43,
+        );
+        lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+        return k(m, struct_type, s);
+    };
+    let us = us.clone();
+    let params = lean_calls::lean::expr::get_app_args(struct_type.clone());
+    let sn = struct_name.clone();
+    trace(m, ELAB_STRUCTURE.get(), move || {
+        slean_core::m!(
+            "withStructFields '",
+            lean_calls::lean::message::of_const_name(sn, false),
+            "'"
+        )
+    })?;
+    let env = m.inner().inner().env();
+    let fields =
+        lean_calls::lean::structure::get_structure_fields(env.clone(), struct_name.clone());
+    let parent_infos =
+        lean_calls::lean::structure::get_structure_parent_info(env.clone(), struct_name.clone());
+    let ctor_val = lean_calls::lean::structure::get_structure_ctor(env, struct_name.clone());
+    let ctor = lean_calls::lean::expr::mk_app_n(
+        lean_calls::lean::expr::mk_const(ctor_val.to_constant_val().name().clone(), us.clone()),
+        &params,
+    );
+    let ctor_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), ctor.clone())?;
+    let tele = lean_calls::lean::meta::basic::forall_meta_telescope(m.inner_mut(), ctor_ty, 0)?;
+    let field_mvars: LArray<Expr> = tele.fst().clone();
+    if field_mvars.len() != fields.len() {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Lean.Elab.Structure"),
+            &LString::new(
+                "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructFields",
+            ),
+            lean_obj::Nat::from_u64(715),
+            lean_obj::Nat::from_u64(2),
+            &LString::new("assertion violation: fieldMVars.size == fields.size\n  "),
+        );
+        lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+    }
+    let ctx = std::rc::Rc::new(WithStructFieldsCtx {
+        view: view.clone(),
+        source_struct_names: source_struct_names.clone(),
+        in_subobject_q: in_subobject_q.clone(),
+        struct_name,
+        us,
+        params,
+        fields,
+        parent_infos,
+        ctor,
+        field_mvars,
+        k,
+    });
+    with_struct_fields_go_fields(m, ctx, 0, s)
+}
+
+struct WithStructFieldsCtx {
+    view: lean_types::lean::elab::structure::StructView,
+    source_struct_names: lean_types::List<Name>,
+    in_subobject_q: lean_types::Option<Expr>,
+    struct_name: Name,
+    us: lean_types::List<lean_types::lean::level::Level>,
+    params: LArray<Expr>,
+    fields: LArray<Name>,
+    parent_infos: LArray<lean_types::lean::structure::StructureParentInfo>,
+    ctor: Expr,
+    field_mvars: LArray<Expr>,
+    k: StructK<Expr>,
+}
+
+/// `withStructFields.goFields i`.
+fn with_struct_fields_go_fields(
+    m: &mut TermM<'_>,
+    c: std::rc::Rc<WithStructFieldsCtx>,
+    i: usize,
+    s: StructState,
+) -> StructR<Obj> {
+    let Some(field_name) = c.fields.get(i).cloned() else {
+        let app = lean_calls::lean::expr::mk_app_n(c.ctor.clone(), &c.field_mvars);
+        let sv = term::instantiate_mvars(m.inner_mut(), app);
+        return with_struct_fields_go_parents(m, c, sv, 0, s);
+    };
+    let field_mvar = get_bang(&c.field_mvars, i, || {
+        use lean_types::init::prelude::InhabitedApi;
+        lean_calls::lean::expr::INST_INHABITED_EXPR
+            .get()
+            .default()
+            .clone()
+    });
+    let field_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), field_mvar.clone())?;
+    let c2 = c.clone();
+    let kk: StructK<Expr> = std::rc::Rc::new(move |m, field_fvar: Expr, s| {
+        assign_mvar(
+            m.inner_mut(),
+            lean_calls::lean::expr::mvar_id_bang(&field_mvar),
+            field_fvar,
+        );
+        with_struct_fields_go_fields(m, c2.clone(), i + 1, s)
+    });
+    with_struct_field_k(
+        m,
+        &c.view,
+        &c.source_struct_names,
+        &c.in_subobject_q,
+        &c.struct_name,
+        &c.params,
+        &field_name,
+        field_type,
+        kk,
+        s,
+    )
+}
+
+/// `withStructFields.goParents s i`.
+fn with_struct_fields_go_parents(
+    m: &mut TermM<'_>,
+    c: std::rc::Rc<WithStructFieldsCtx>,
+    sv: Expr,
+    i: usize,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_types::lean::structure::StructureParentInfoApi;
+    let Some(parent_info) = c.parent_infos.get(i).cloned() else {
+        return (c.k)(m, sv, s);
+    };
+    if parent_info.subobject() {
+        return with_struct_fields_go_parents(m, c, sv, i + 1, s);
+    }
+    let field_name = lean_calls::init::prelude::mk_simple(
+        lean_calls::lean::data::name::get_string_bang(parent_info.proj_fn()),
+    );
+    let proj = lean_calls::lean::expr::mk_app(
+        lean_calls::lean::expr::mk_app_n(
+            lean_calls::lean::expr::mk_const(parent_info.proj_fn().clone(), c.us.clone()),
+            &c.params,
+        ),
+        sv.clone(),
+    );
+    let field_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), proj)?;
+    let names = lean_types::ListApi::cons(c.struct_name.clone(), c.source_struct_names.clone());
+    let (c2, sv2) = (c.clone(), sv.clone());
+    let kk: StructK<StructFieldInfo> = std::rc::Rc::new(move |m, _info, s| {
+        with_struct_fields_go_parents(m, c2.clone(), sv2.clone(), i + 1, s)
+    });
+    with_struct_k(
+        m,
+        &c.view,
+        &names,
+        lean_types::lean::expr::BinderInfo::Default,
+        &field_name,
+        field_type,
+        &c.in_subobject_q,
+        kk,
+        &field_name,
+        &Syntax::missing(),
+        s,
+    )
+}
+
+/// `withParent view projRef rawStructFieldName structFieldName structType k`: a parent from the
+/// `extends` clause (instance-implicit for a class parent of a class).
+#[allow(clippy::too_many_arguments)]
+pub fn with_parent(
+    m: &mut TermM<'_>,
+    view: lean_types::lean::elab::structure::StructView,
+    proj_ref: Syntax,
+    raw_struct_field_name: Name,
+    struct_field_name: Name,
+    struct_type: Expr,
+    k: Obj,
+    s: StructState,
+) -> StructR<Obj> {
+    with_parent_k(
+        m,
+        &view,
+        &proj_ref,
+        &raw_struct_field_name,
+        &struct_field_name,
+        struct_type,
+        struct_k_of_obj(k),
+        s,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn with_parent_k(
+    m: &mut TermM<'_>,
+    view: &lean_types::lean::elab::structure::StructView,
+    proj_ref: &Syntax,
+    raw_struct_field_name: &Name,
+    struct_field_name: &Name,
+    struct_type: Expr,
+    k: StructK<StructFieldInfo>,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_types::lean::elab::mutual_inductive::InductiveViewApi;
+    use lean_types::lean::elab::structure::StructViewApi;
+    use slean_core::rt::CoreOps;
+    let env = m.inner().inner().env();
+    let struct_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), struct_type)?;
+    let struct_name =
+        lean_calls::lean::meta::structure::get_structure_name(m.inner_mut(), &struct_type)?;
+    let binfo = if view.to_inductive_view().is_class()
+        && lean_calls::lean::class::is_class(env, &struct_name)
+    {
+        lean_types::lean::expr::BinderInfo::InstImplicit
+    } else {
+        lean_types::lean::expr::BinderInfo::Default
+    };
+    let sfn = struct_field_name.clone();
+    trace(m, ELAB_STRUCTURE.get(), move || {
+        slean_core::m!(
+            "binfo for ",
+            sfn,
+            " is ",
+            lean_calls::lean::message::of_format(
+                lean_calls::lean::expr::inst_repr_binder_info_repr(
+                    binfo as u8,
+                    &lean_obj::Nat::from_u64(0),
+                )
+            )
+        )
+    })?;
+    with_struct_k(
+        m,
+        view,
+        &lean_types::ListApi::from_vec(Vec::new()),
+        binfo,
+        struct_field_name,
+        struct_type,
+        &lean_types::Option::none(),
+        k,
+        raw_struct_field_name,
+        proj_ref,
+        s,
+    )
+}
+
+/// `withParents view rs indFVar k`: the parents of the `extends` clause, each elaborated and added
+/// (duplicates skipped), then `k`.
+pub fn with_parents(
+    m: &mut TermM<'_>,
+    view: lean_types::lean::elab::structure::StructView,
+    rs: LArray<lean_types::lean::elab::mutual_inductive::ElabHeaderResult>,
+    ind_fvar: Expr,
+    k: Obj,
+    s: StructState,
+) -> StructR<Obj> {
+    let kk: StructK<Obj> = {
+        let k = k.clone();
+        std::rc::Rc::new(move |m: &mut TermM<'_>, _unit: Obj, s: StructState| {
+            let r = Closure::from_obj(k.clone())
+                .call(m, vec![s.into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            Ok(Prod::<Obj, StructState>::from_obj(r))
+        })
+    };
+    let c = std::rc::Rc::new((view, rs, ind_fvar, kk));
+    with_parents_go(m, c, 0, s)
+}
+
+type WithParentsCtx = (
+    lean_types::lean::elab::structure::StructView,
+    LArray<lean_types::lean::elab::mutual_inductive::ElabHeaderResult>,
+    Expr,
+    StructK<Obj>,
+);
+
+/// `withParents.go i`.
+fn with_parents_go(
+    m: &mut TermM<'_>,
+    c: std::rc::Rc<WithParentsCtx>,
+    i: usize,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_types::lean::elab::mutual_inductive::ElabHeaderResultApi;
+    use lean_types::lean::elab::structure::{
+        StructFieldInfoApi, StructParentInfoApi, StructParentViewApi, StructViewApi,
+    };
+    let (view, k) = (&c.0, &c.3);
+    let Some(parent_view) = view.parents().get(i).cloned() else {
+        return k(m, unit(), s);
+    };
+    let rf = parent_view.r#ref().clone();
+    let c2 = c.clone();
+    let cell = std::cell::RefCell::new(Some(s));
+    term::with_ref(m, &rf, move |m| -> StructR<Obj> {
+        let s = cell.borrow_mut().take().expect("the state");
+        let (view, rs, ind_fvar) = (&c2.0, &c2.1, &c2.2);
+        let ty_stx = parent_view.r#type().clone();
+        let ts = ty_stx.clone();
+        let elab = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            lean_calls::lean::elab::term::term_elab_m::elab_type(m, ts.clone())
+                .map(|e| e.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        let parent_type: Expr =
+            lean_calls::lean::elab::term::term_elab_m::without_auto_bound_implicit(
+                m,
+                elab.into_obj(),
+            )?;
+        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
+            m, false,
+        )?;
+        let parent_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), parent_type)?;
+        let head = lean_calls::lean::expr::get_app_fn(&parent_type);
+        if lean_calls::lean::expr::eqv(&head, ind_fvar) {
+            let msg = {
+                use lean_types::init::data::format::basic::{Format, FormatApi};
+                lean_calls::lean::message::of_format(Format::text(LString::new(
+                    "Structure extends itself; skipping",
+                )))
+            };
+            lean_calls::lean::elab::structure::log_warning_at_check_resolution_order(m, msg)?;
+            return with_parents_go(m, c2.clone(), i + 1, s);
+        }
+        if rs
+            .iter()
+            .any(|r| lean_calls::lean::expr::eqv(r.ind_f_var(), &head))
+        {
+            return throw_error(
+                m,
+                text("Structure cannot extend types defined in the same mutual block"),
+            );
+        }
+        let parent_struct_name = match lean_calls::lean::meta::structure::get_structure_name(
+            m.inner_mut(),
+            &parent_type,
+        ) {
+            Ok(n) => n,
+            Err(ex) => {
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex);
+                }
+                use lean_types::init::data::format::basic::{Format, FormatApi};
+                let hint = lean_calls::lean::message::hint_prime(
+                    lean_calls::lean::message::of_format(Format::text(LString::new(
+                        "This error is possibly due to a change in the `structure` syntax. Now the syntax is `structure S : Type extends P` rather than `structure S extends P : Type`.\n\nThe purpose of the change is to accommodate `structure S extends toP : P` syntax for naming parent projections.",
+                    ))),
+                );
+                let msg = cat(lean_calls::lean::exception::to_message_data(ex), hint);
+                return throw_error_at(m, &ty_stx, msg);
+            }
+        };
+        let p = struct_parent_view_mk_to_parent_names(&parent_view, &parent_struct_name);
+        let (raw_to_parent_name, to_parent_name) = (p.fst().clone(), p.snd().clone());
+        if s.parents()
+            .iter()
+            .any(|q| lean_calls::init::prelude::name_beq(q.struct_name(), &parent_struct_name))
+        {
+            let msg = slean_core::m!(
+                "Duplicate parent structure `",
+                lean_calls::lean::message::of_const_name(parent_struct_name, false),
+                "`; skipping"
+            );
+            lean_calls::lean::elab::structure::log_warning_at_check_resolution_order(m, msg)?;
+            return with_parents_go(m, c2.clone(), i + 1, s);
+        }
+        if s.parents()
+            .iter()
+            .any(|q| lean_calls::init::prelude::name_beq(q.name(), &to_parent_name))
+        {
+            let msg = cat(
+                slean_core::m!("Field `", to_parent_name, "` has already been declared"),
+                to_parent_hint(),
+            );
+            return throw_error(m, msg);
+        }
+        let (pv, psn, tpn, c3) = (
+            parent_view.clone(),
+            parent_struct_name.clone(),
+            to_parent_name.clone(),
+            c2.clone(),
+        );
+        let kk: StructK<StructFieldInfo> = std::rc::Rc::new(move |m, info: StructFieldInfo, s| {
+            let parent = lean_types::lean::elab::structure::StructParentInfo::mk(
+                pv.proj_ref().clone(),
+                pv.name_q().get().is_some(),
+                info.fvar().clone(),
+                psn.clone(),
+                tpn.clone(),
+                info.decl_name().clone(),
+                struct_field_kind_is_subobject(info.kind()),
+            );
+            let s = add_parent_info(m, parent, s)?.snd().clone();
+            with_parents_go(m, c3.clone(), i + 1, s)
+        });
+        with_parent_k(
+            m,
+            view,
+            parent_view.proj_ref(),
+            &raw_to_parent_name,
+            &to_parent_name,
+            parent_type,
+            kk,
+            s,
+        )
+    })
+}
+
+/// `withFields structParams views k`: the types of the declared fields elaborated and each added
+/// as a local (redeclared inherited fields only set defaults), then `k`.
+pub fn with_fields(
+    m: &mut TermM<'_>,
+    struct_params: LArray<Expr>,
+    views: LArray<lean_types::lean::elab::structure::StructFieldView>,
+    k: Obj,
+    s: StructState,
+) -> StructR<Obj> {
+    let kk: StructK<Obj> =
+        std::rc::Rc::new(move |m: &mut TermM<'_>, _unit: Obj, s: StructState| {
+            let r = Closure::from_obj(k.clone())
+                .call(m, vec![s.into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            Ok(Prod::<Obj, StructState>::from_obj(r))
+        });
+    let c = std::rc::Rc::new((struct_params, views, kk));
+    with_fields_go(m, c, 0, s)
+}
+
+type WithFieldsCtx = (
+    LArray<Expr>,
+    LArray<lean_types::lean::elab::structure::StructFieldView>,
+    StructK<Obj>,
+);
+
+/// `withFields.go i`.
+fn with_fields_go(
+    m: &mut TermM<'_>,
+    c: std::rc::Rc<WithFieldsCtx>,
+    i: usize,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_types::lean::elab::structure::StructFieldViewApi;
+    use lean_types::lean::environment::LeanEnvironmentApi;
+    use slean_core::rt::CoreOps;
+    let Some(view) = c.1.get(i).cloned() else {
+        return (c.2)(m, unit(), s);
+    };
+    let was_exporting = m.inner().inner().env().is_exporting();
+    let private = lean_calls::lean::private_name::is_private_name(view.decl_name());
+    let c2 = c.clone();
+    let cell = std::rc::Rc::new(std::cell::RefCell::new(Some(s)));
+    let r: Prod<Obj, StructState> = term::without_exporting_when(m, private, move |m| {
+        let (view, c3, cell) = (view.clone(), c2.clone(), cell.clone());
+        let rf = view.r#ref().clone();
+        term::with_ref(m, &rf, move |m| {
+            let s = cell.borrow_mut().take().expect("the state");
+            with_fields_step(m, &view, c3.clone(), i, was_exporting, s)
+        })
+    })?;
+    Ok(r)
+}
+
+fn with_fields_step(
+    m: &mut TermM<'_>,
+    view: &lean_types::lean::elab::structure::StructFieldView,
+    c: std::rc::Rc<WithFieldsCtx>,
+    i: usize,
+    was_exporting: bool,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::elab::structure::{
+        StructFieldInfoApi, StructFieldKind, StructFieldKindApi, StructFieldKindView,
+        StructFieldViewApi, StructFieldViewDefaultView, StructParentInfoApi,
+    };
+    let c_next = c.clone();
+    let go_next = move |m: &mut TermM<'_>, s: StructState| -> StructR<Obj> {
+        let (c, cell) = (
+            c_next.clone(),
+            std::rc::Rc::new(std::cell::RefCell::new(Some(s))),
+        );
+        term::with_exporting(m, was_exporting, move |m| {
+            let s = cell.borrow_mut().take().expect("the state");
+            with_fields_go(m, c.clone(), i + 1, s)
+        })
+    };
+    if let Some(parent) = s
+        .parents()
+        .iter()
+        .find(|p| lean_calls::init::prelude::name_beq(p.name(), view.name()))
+    {
+        let msg = slean_core::m!(
+            "Field `",
+            view.name().clone(),
+            "` has already been declared as a projection for parent `",
+            lean_calls::lean::message::of_const_name(parent.struct_name().clone(), false),
+            "`"
+        );
+        return throw_error(m, msg);
+    }
+    let info = name_map(s.field_idx())
+        .get(qc, view.name())
+        .map(|idx| field_at(&s, idx));
+    let Some(info) = info else {
+        let r = elab_field_type(m, c.0.clone(), view.clone(), s)?;
+        let (p, s) = (r.fst().clone(), r.snd().clone());
+        let (ty, overrides, num_binders) = (
+            p.fst().clone(),
+            p.snd().fst().clone(),
+            p.snd().snd().clone(),
+        );
+        let v2 = view.clone();
+        let cell = std::cell::RefCell::new(Some(s));
+        return term::with_local_decl(
+            m,
+            view.raw_name().clone(),
+            view.binder_info() as u8,
+            ty,
+            0,
+            move |m, field_fvar| {
+                let s = cell.borrow_mut().take().expect("the state");
+                let info = StructFieldInfo::mk(
+                    v2.name_id().clone(),
+                    v2.name().clone(),
+                    StructFieldKind::new_field(),
+                    v2.decl_name().clone(),
+                    v2.binder_info(),
+                    overrides.clone(),
+                    num_binders.clone(),
+                    lean_types::ListApi::from_vec(Vec::new()),
+                    field_fvar.clone(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    LArray::new(),
+                    lean_types::Option::none(),
+                );
+                let s = add_field_info(m, info, s)?.snd().clone();
+                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                    m,
+                    v2.name_id().clone(),
+                    field_fvar,
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    Name::anonymous(),
+                    true,
+                    false,
+                )?;
+                go_next(m, s)
+            },
+        );
+    };
+    match info.kind().view() {
+        StructFieldKindView::NewField => {
+            let msg = slean_core::m!(
+                "Field `",
+                view.name().clone(),
+                "` has already been declared"
+            );
+            throw_error(m, msg)
+        }
+        StructFieldKindView::Subobject { struct_name: n }
+        | StructFieldKindView::OtherParent { struct_name: n } => {
+            let parent_msgs: Vec<MessageData> = s
+                .parents()
+                .iter()
+                .map(|p| {
+                    slean_core::m!(
+                        "`",
+                        lean_calls::lean::message::of_const_name(p.struct_name().clone(), false),
+                        "`"
+                    )
+                })
+                .collect();
+            let inheritance = if parent_msgs.len() == 1 {
+                slean_core::m!("this structure's immediate parent ", parent_msgs[0].clone())
+            } else {
+                slean_core::m!(
+                    "one of this structure's immediate parents ",
+                    lean_calls::lean::message::or_list(lean_types::ListApi::from_vec(parent_msgs))
+                )
+            };
+            let msg = cat(
+                slean_core::m!(
+                    "Field `",
+                    view.name().clone(),
+                    "` has already been declared as a projection for an indirect parent structure `",
+                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                    "`"
+                ),
+                lean_calls::lean::message::note(slean_core::m!(
+                    "This projection was inherited from ",
+                    inheritance
+                )),
+            );
+            throw_error(m, msg)
+        }
+        StructFieldKindView::CopiedField | StructFieldKindView::FromSubobject => {
+            let Some(default) = view.default_q().get().cloned() else {
+                let msg = slean_core::m!(
+                    "Field `",
+                    view.name().clone(),
+                    "` has already been declared in a parent structure"
+                );
+                return throw_error(m, msg);
+            };
+            if let Some(proj_fn) = info.proj_fn_q().get() {
+                let c = lean_calls::lean::elab::mutual_inductive::mk_const_with_level_params_at_add_term_info_views(
+                    m,
+                    proj_fn.clone(),
+                )?;
+                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                    m,
+                    view.r#ref().clone(),
+                    c,
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    Name::anonymous(),
+                    false,
+                    false,
+                )?;
+            }
+            {
+                use lean_types::lean::elab::info_tree::types::{FieldRedeclInfo, Info, InfoApi};
+                let leaf = Info::of_field_redecl_info(FieldRedeclInfo::from_obj(
+                    view.r#ref().clone().into_obj(),
+                ));
+                slean_elab::info_tree::main::push_info_leaf(m, leaf);
+            }
+            match default.view() {
+                StructFieldViewDefaultView::OptParam { .. } => {
+                    let r =
+                        elab_param_info_updates_for_field(m, c.0.clone(), args(view.binders()), s)?;
+                    let (p, s) = (r.fst().clone(), r.snd().clone());
+                    let overrides = lean_types::lean_std::data::hash_map::basic::HashMap::<
+                        Expr,
+                        Prod<Syntax, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>,
+                    >::from_obj(p.snd().clone());
+                    let n = {
+                        use lean_containers::hash_map::HashMapExt;
+                        overrides.size()
+                    };
+                    if n != 0 {
+                        let list = lean_calls::lean_std::data::hash_map::basic::to_list(
+                            lean_calls::lean::expr::EXPR_INST_B_EQ.get(),
+                            lean_calls::lean::expr::EXPR_INST_HASHABLE.get(),
+                            overrides,
+                        );
+                        let items: Vec<MessageData> = list
+                            .iter()
+                            .map(|e| lean_calls::lean::message::of_expr(e.fst().clone()))
+                            .collect();
+                        let params = lean_calls::lean::message::join_sep(
+                            lean_types::ListApi::from_vec(items),
+                            {
+                                use lean_types::init::data::format::basic::{Format, FormatApi};
+                                lean_calls::lean::message::of_format(Format::text(LString::new(
+                                    ", ",
+                                )))
+                            },
+                        );
+                        let msg = slean_core::m!(
+                            "Cannot override structure parameter binder kinds when overriding the default value: ",
+                            params
+                        );
+                        return throw_error(m, msg);
+                    }
+                    go_next(m, s)
+                }
+                StructFieldViewDefaultView::AutoParam { .. } => {
+                    if let Some(ty) = view.type_q().get() {
+                        let msg = slean_core::m!(
+                            "Invalid field: Unexpected type for field `",
+                            view.name().clone(),
+                            "` when setting auto-param tactic for inherited field"
+                        );
+                        return throw_error_at(m, ty, msg);
+                    }
+                    if !args(view.binders()).is_empty() {
+                        let msg = slean_core::m!(
+                            "Invalid field: Unexpected binders for field `",
+                            view.name().clone(),
+                            "` when setting auto-param tactic for inherited field"
+                        );
+                        return throw_error_at(m, view.binders(), msg);
+                    }
+                    go_next(m, s)
+                }
+                _ => unreachable!(),
+            }
+        }
+        _ => unreachable!(),
+    }
+}
+
+static_names! {
+    PARSER_TERM_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription";
+    PARSER_TERM_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen";
+    PARSER_TERM_HYGIENE_INFO = "Lean.Parser.Term.hygieneInfo";
+    PARSER_TERM_FUN = "Lean.Parser.Term.fun";
+    PARSER_TERM_BASIC_FUN = "Lean.Parser.Term.basicFun";
+    NS_COMMAND_STRUCTURE = "Lean.Elab.Command.Structure";
+    NS_TSYNTAX_COMPAT = "Lean.TSyntax.Compat";
+    NS_META = "Lean.Meta";
+}
+
+/// `(($valStx:term : $fieldType:term))` as the quotation in `elabStructFieldDefaults` builds it
+/// (its `hygieneInfo` identifier carries the file's open namespaces).
+fn quote_type_ascription(m: &TermM<'_>, val_stx: Syntax, field_type: Syntax) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
+    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    let rf = m.inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&rf, false);
+    let cold = CoreContextApi::to_cold(m.inner().inner().ctx());
+    let val = lean_calls::init::prelude::lean_add_macro_scope(
+        cold.quot_context().clone(),
+        Name::anonymous(),
+        cold.curr_macro_scope().clone(),
+    );
+    let preresolved: lean_types::List<Preresolved> = lean_types::ListApi::from_vec(vec![
+        Preresolved::namespace(NS_COMMAND_STRUCTURE.get().clone()),
+        Preresolved::namespace(NS_TSYNTAX_COMPAT.get().clone()),
+        Preresolved::namespace(NS_META.get().clone()),
+    ]);
+    let ident = <Syntax as SyntaxApi>::ident(
+        info.clone(),
+        lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
+        val,
+        preresolved,
+    );
+    let hygiene = lean_calls::init::prelude::node1(
+        info.clone(),
+        PARSER_TERM_HYGIENE_INFO.get().clone(),
+        ident,
+    );
+    let lparen = lean_calls::init::prelude::node2(
+        info.clone(),
+        PARSER_TERM_HYGIENIC_LPAREN.get().clone(),
+        Syntax::atom(info.clone(), LString::new("(")),
+        hygiene,
+    );
+    let ty = lean_calls::init::prelude::node1(info.clone(), name_of("null"), field_type);
+    lean_calls::init::prelude::node5(
+        info.clone(),
+        PARSER_TERM_TYPE_ASCRIPTION.get().clone(),
+        lparen,
+        val_stx,
+        Syntax::atom(info.clone(), LString::new(":")),
+        ty,
+        Syntax::atom(info, LString::new(")")),
+    )
+}
+
+/// `(fun $binders* => $valStx:term)` as the quotation in `elabStructFieldDefaults` builds it.
+fn quote_fun(m: &TermM<'_>, binders: LArray<Syntax>, val_stx: Syntax) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    let rf = m.inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&rf, false);
+    let null =
+        |args: LArray<Syntax>| <Syntax as SyntaxApi>::node(info.clone(), name_of("null"), args);
+    let basic = lean_calls::init::prelude::node4(
+        info.clone(),
+        PARSER_TERM_BASIC_FUN.get().clone(),
+        null(binders),
+        null(LArray::new()),
+        Syntax::atom(info.clone(), LString::new("=>")),
+        val_stx,
+    );
+    lean_calls::init::prelude::node2(
+        info.clone(),
+        PARSER_TERM_FUN.get().clone(),
+        Syntax::atom(info.clone(), LString::new("fun")),
+        basic,
+    )
+}
+
+/// `elabStructFieldDefaults views`: the default values (and `autoParam` tactics) of the declared
+/// fields, elaborated with all the fields in scope (but not the field itself or what depends on it).
+pub fn elab_struct_field_defaults(
+    m: &mut TermM<'_>,
+    views: LArray<lean_types::lean::elab::structure::StructFieldView>,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_types::lean::elab::structure::StructFieldViewApi;
+    let mut s = s;
+    for view in views.iter() {
+        if view.default_q().get().is_none() {
+            continue;
+        }
+        let private = lean_calls::lean::private_name::is_private_name(view.decl_name());
+        let (v2, cell) = (
+            view.clone(),
+            std::rc::Rc::new(std::cell::RefCell::new(Some(s))),
+        );
+        let r: Prod<Obj, StructState> = term::without_exporting_when(m, private, move |m| {
+            let (view, cell) = (v2.clone(), cell.clone());
+            let rf = view.r#ref().clone();
+            term::with_ref(m, &rf, move |m| {
+                let s = cell.borrow_mut().take().expect("the state");
+                elab_struct_field_default(m, &view, s)
+            })
+        })?;
+        s = r.snd().clone();
+    }
+    Ok(Prod::new(unit(), s))
+}
+
+fn elab_struct_field_default(
+    m: &mut TermM<'_>,
+    view: &lean_types::lean::elab::structure::StructFieldView,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::elab::structure::{
+        StructFieldDefault, StructFieldDefaultApi, StructFieldInfoApi, StructFieldViewApi,
+        StructFieldViewDefaultView,
+    };
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    let Some(info) = name_map(s.field_idx())
+        .get(qc, view.name())
+        .map(|idx| field_at(&s, idx))
+    else {
+        let msg = unreachable_msg(
+            "Lean.Elab.Structure",
+            "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructFieldDefaults",
+            1094,
+            51,
+        );
+        lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+        return Ok(Prod::new(unit(), s));
+    };
+    if info.default_q().get().is_some() {
+        return throw_existing_default_value(m, info.name().clone(), s);
+    }
+    let default = view.default_q().get().cloned().expect("a default");
+    match default.view() {
+        StructFieldViewDefaultView::OptParam { value: val_stx } => {
+            let val_stx = val_stx.clone();
+            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), info.fvar().clone())?;
+            let deps = lean_calls::lean::meta::basic::collect_forward_deps(
+                m.inner_mut(),
+                LArray::from_vec(vec![info.fvar().clone()]),
+                false,
+                true,
+            )?;
+            // `withErasedFVars (fieldDeps.map (·.fvarId!))`
+            let ids: Vec<lean_types::lean::expr::FVarId> = deps
+                .iter()
+                .map(lean_calls::lean::expr::fvar_id_bang)
+                .collect();
+            let mut lctx = m.inner().ctx().lctx().clone();
+            for id in ids.iter() {
+                lctx = lean_calls::lean::local_context::erase(lctx, id);
+            }
+            let insts: Vec<lean_types::lean::metavar_context::LocalInstance> = {
+                use lean_types::lean::metavar_context::LocalInstanceApi;
+                m.inner()
+                    .ctx()
+                    .local_instances()
+                    .iter()
+                    .filter(|li| {
+                        let fid = lean_calls::lean::expr::fvar_id_bang(li.fvar());
+                        !ids.iter().any(|id| fvar_id_eq(id, &fid))
+                    })
+                    .cloned()
+                    .collect()
+            };
+            let ctx = MetaContextApi::with_local_instances(
+                MetaContextApi::with_lctx(m.inner().ctx().clone(), lctx),
+                LArray::from_vec(insts),
+            );
+            let (view2, info2, vs2) = (view.clone(), info.clone(), val_stx.clone());
+            let value = term::with_meta_ctx(m, &ctx, move |m| -> R<Expr> {
+                if struct_field_kind_is_from_subobject(info2.kind()) {
+                    let mut stx = vs2.clone();
+                    if let Some(field_type) = view2.type_q().get() {
+                        stx = quote_type_ascription(m, stx, field_type.clone());
+                    }
+                    let binders = args(view2.binders());
+                    if !binders.is_empty() {
+                        stx = quote_fun(m, binders, stx);
+                    }
+                    lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+                        m,
+                        stx,
+                        lean_types::Option::some(ty),
+                        true,
+                        true,
+                        lean_types::Option::none(),
+                    )
+                } else {
+                    let (tctx, xs, body) = term::forall_bounded_telescope_ctx(
+                        m.inner_mut(),
+                        ty,
+                        info2.num_binders().to_u64().map(|n| n as usize),
+                        false,
+                        false,
+                    )?;
+                    let vs3 = vs2.clone();
+                    term::with_meta_ctx(m, &tctx, move |m| {
+                        let value =
+                            lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+                                m,
+                                vs3,
+                                lean_types::Option::some(body),
+                                true,
+                                true,
+                                lean_types::Option::none(),
+                            )?;
+                        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                            m.inner_mut(),
+                            &xs,
+                            value,
+                            false,
+                            true,
+                            false,
+                            true,
+                            lean_types::lean::expr::BinderInfo::Implicit as u8,
+                        )
+                    })
+                }
+            })?;
+            let s = solve_parent_m_vars(m, value.clone(), s)?.snd().clone();
+            register_failed_to_infer_default_value(m, view.name().clone(), value.clone(), val_stx)?;
+            let info = info.with_default_q(lean_types::Option::some(
+                StructFieldDefault::opt_param(value),
+            ));
+            replace_field_info(m, info, s)
+        }
+        StructFieldViewDefaultView::AutoParam { tactic } => {
+            let name =
+                lean_calls::lean::structure::mk_auto_param_fn_of_proj_fn(view.decl_name().clone());
+            lean_calls::lean::elab::binders::declare_tactic_syntax(
+                m,
+                tactic.clone(),
+                lean_types::Option::some(name.clone()),
+            )?;
+            let c =
+                lean_calls::lean::expr::mk_const(name, lean_types::ListApi::from_vec(Vec::new()));
+            let info =
+                info.with_default_q(lean_types::Option::some(StructFieldDefault::auto_param(c)));
+            replace_field_info(m, info, s)
+        }
+        _ => unreachable!(),
+    }
+}
+
+fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
+    use lean_types::lean::expr::FVarIdApi;
+    lean_calls::init::prelude::name_beq(a.name(), b.name())
+}
+
+/// `resolveFieldDefaults structName`: each field's default (its own, else the inherited one of the
+/// earliest structure in the resolution order).
+pub fn resolve_field_defaults(
+    m: &mut TermM<'_>,
+    struct_name: Name,
+    s: StructState,
+) -> StructR<Obj> {
+    use lean_types::lean::elab::structure::{StructFieldInfoApi, StructParentInfoApi};
+    use lean_types::lean::structure::StructureResolutionOrderResultApi;
+    let parents: Vec<Name> = s
+        .parents()
+        .iter()
+        .map(|p| p.struct_name().clone())
+        .collect();
+    let r = lean_calls::lean::elab::structure::merge_structure_resolution_orders_at_resolve_field_defaults(
+        m,
+        struct_name,
+        LArray::from_vec(parents),
+        true,
+        s,
+    )?;
+    let (res, mut s) = (r.fst().clone(), r.snd().clone());
+    let order: Vec<Name> = res.resolution_order().iter().cloned().collect();
+    // `resOrderMap : NameMap Nat` (`insert` keeps the last index of a name).
+    let index_of = |n: &Name| -> u64 {
+        match order
+            .iter()
+            .rposition(|x| lean_calls::init::prelude::name_beq(x, n))
+        {
+            Some(i) => i as u64,
+            None => {
+                let msg = LString::new("PANIC: NameMap.get! key not found");
+                panic_with(msg, lean_obj::Nat::from_u64(0))
+                    .to_u64()
+                    .unwrap_or(0)
+            }
+        }
+    };
+    let fields: Vec<StructFieldInfo> = s.fields().iter().cloned().collect();
+    for field_info in fields {
+        if field_info.default_q().get().is_some() {
+            let d = field_info.default_q().clone();
+            s = replace_field_info(m, field_info.with_resolved_default_q(d), s)?
+                .snd()
+                .clone();
+        } else if !field_info.inherited_defaults().is_empty() {
+            let mut v: Vec<Prod<Name, lean_types::lean::elab::structure::StructFieldDefault>> =
+                field_info.inherited_defaults().iter().cloned().collect();
+            // `Array.insertionSort`: each element swapped back while it is less than its predecessor.
+            for i in 1..v.len() {
+                let mut j = i;
+                while j > 0 && index_of(v[j].fst()) < index_of(v[j - 1].fst()) {
+                    v.swap(j, j - 1);
+                    j -= 1;
+                }
+            }
+            let inherited = LArray::from_vec(v);
+            let (n2, inh2) = (field_info.name().clone(), inherited.clone());
+            trace(m, ELAB_STRUCTURE.get(), move || {
+                slean_core::m!(
+                    "inherited defaults for '",
+                    n2,
+                    "' are ",
+                    lean_calls::lean::message::of_format(
+                        lean_calls::lean::elab::structure::array_repr_at_resolve_field_defaults(
+                            inh2
+                        )
+                    )
+                )
+            })?;
+            let resolved = match inherited.get(0) {
+                Some(p) => lean_types::Option::some(p.snd().clone()),
+                None => lean_types::Option::none(),
+            };
+            let info = field_info
+                .with_inherited_defaults(inherited)
+                .with_resolved_default_q(resolved);
+            s = replace_field_info(m, info, s)?.snd().clone();
+        }
+    }
+    Ok(Prod::new(unit(), s))
+}
+
+/// `runStructElabM k init`: `k` run from the state `init`, its final state dropped.
+pub fn run_struct_elab_m(m: &mut TermM<'_>, k: Obj, init: StructState) -> R<Obj> {
+    let r = Closure::from_obj(k)
+        .call(m, vec![init.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    Ok(Prod::<Obj, StructState>::from_obj(r).fst().clone())
+}
+
+/// `Expr.collectFVars e` on the `StateRefT CollectFVars.State MetaM` state `r`.
+fn collect_fvars_ref(m: &mut MetaM<'_>, r: &Obj, e: Expr) {
+    let e = term::instantiate_mvars(m, e);
+    let cell =
+        lean_obj::monad::LeanRef::<lean_types::lean::util::collect_f_vars::State>::new(r.clone())
+            .expect("a StateRefT state");
+    let used = cell.get();
+    cell.set(lean_calls::lean::util::collect_f_vars::collect_f_vars(
+        used, e,
+    ));
+}
+
+/// `collectUsedFVars lctx localInsts fieldInfos` (`StateRefT CollectFVars.State MetaM`, state
+/// `r`): the free variables of the fields' types and default values.
+pub fn collect_used_f_vars(
+    m: &mut MetaM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    local_insts: LArray<lean_types::lean::metavar_context::LocalInstance>,
+    field_infos: LArray<StructFieldInfo>,
+    r: Obj,
+) -> R<()> {
+    use lean_types::lean::elab::structure::{StructFieldDefaultView, StructFieldInfoApi};
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    let ctx = MetaContextApi::with_local_instances(
+        MetaContextApi::with_lctx(m.ctx().clone(), lctx),
+        local_insts,
+    );
+    m.with_ctx(&ctx, move |m| {
+        for info in field_infos.iter() {
+            let ty = lean_calls::lean::meta::basic::infer_type(m, info.fvar().clone())?;
+            collect_fvars_ref(m, &r, ty);
+            if let Some(StructFieldDefaultView::OptParam { value }) =
+                info.default_q().get().map(|d| d.view())
+            {
+                collect_fvars_ref(m, &r, value.clone());
+            }
+        }
+        Ok(())
+    })
+}
+
+/// `collectExtraHeaderLMVars fieldInfos` (`StateRefT CollectLevelMVars.State MetaM`, state `r`):
+/// the level metavariables of the parents' types.
+pub fn collect_extra_header_l_m_vars(
+    m: &mut MetaM<'_>,
+    field_infos: LArray<StructFieldInfo>,
+    r: Obj,
+) -> R<()> {
+    use lean_types::lean::elab::structure::StructFieldInfoApi;
+    for info in field_infos.iter() {
+        if struct_field_kind_is_parent(info.kind()) {
+            let ty = lean_calls::lean::meta::basic::infer_type(m, info.fvar().clone())?;
+            let parent_type = term::instantiate_mvars(m, ty);
+            let cell = lean_obj::monad::LeanRef::<
+                lean_types::lean::util::collect_level_m_vars::State,
+            >::new(r.clone())
+            .expect("a StateRefT state");
+            let st = cell.get();
+            cell.set(
+                lean_calls::lean::util::collect_level_m_vars::collect_level_m_vars(st, parent_type),
+            );
+        }
+    }
+    Ok(())
 }
