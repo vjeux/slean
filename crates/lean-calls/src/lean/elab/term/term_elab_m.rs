@@ -794,4 +794,8 @@ lean_obj::import! {
     pub fn with_save_parent_decl_info_context_at_with_decl_name(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_withSaveParentDeclInfoContext___at___00Lean_Elab_Term_withDeclName_spec__1___redArg"(x, m..6);
     /// `Lean.Meta.forallBoundedTelescope._at_.Lean.Elab.Term.addAutoBoundImplicits'.spec_1._redArg` (calls-aux.txt)
     pub fn forall_bounded_telescope_at_add_auto_bound_implicits_prime(m: &mut lean_types::monad::TermM<'_>, e: lean_types::lean::expr::Expr, max_fvars_q: lean_types::Option<lean_obj::Nat>, k: lean_obj::Obj, cleanup_annotations: bool, whnf_type: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forallBoundedTelescope___at___00Lean_Elab_Term_addAutoBoundImplicits_x27_spec__1___redArg"(e, max_fvars_q, k, cleanup_annotations, whnf_type, m..6);
+    /// `Lean.Expr.setOption._at_.Lean.Elab.Term.exposeLevelMVars.spec_1` (calls-aux.txt)
+    pub fn set_option_at_expose_level_mvars(e: lean_types::lean::expr::Expr, name: lean_types::init::prelude::Name, val: bool) -> lean_types::lean::expr::Expr = "l_Lean_Expr_setOption___at___00Lean_Elab_Term_exposeLevelMVars_spec__1"(e, name, val);
+    /// `Lean.Core.transform._at_.Lean.Elab.Term.exposeLevelMVars.spec_2` (calls-aux.txt)
+    pub fn core_transform_at_expose_level_mvars(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr, pre: lean_obj::Obj, post: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_transform___at___00Lean_Elab_Term_exposeLevelMVars_spec__2"(e, pre, post, m..4);
 }

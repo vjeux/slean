@@ -978,3 +978,7 @@ Lean.Elab.Command.elabExport = builtin_command::elab_export
 Lean.Elab.Command.elabCheck = builtin_command::elab_check
 Lean.Elab.Command.elabSynth = builtin_command::elab_synth
 Lean.Elab.Command.elabCheckCore = builtin_command::elab_check_core
+Lean.Elab.Term.elabSubst = builtin_notation::elab_subst
+Lean.Elab.Term.exposeLevelMVars = term::term_elab_m::expose_level_mvars
+_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclIdName = declaration::set_decl_id_name
+_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclName = declaration::set_decl_name

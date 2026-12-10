@@ -187,3 +187,69 @@ pub fn find_common_prefix(ns: List<Name>) -> Name {
         Some((first, rest)) => find_common_prefix_go(first.clone(), List::from_vec(rest.to_vec())),
     }
 }
+
+/// The `assert!` failure of `setDeclIdName`/`setDeclName`: Lean's panic message (printed) and the
+/// default syntax as the result.
+fn assertion_panic(decl: &str, line: u64, col: u64, msg: &str) -> Syntax {
+    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        &lean_obj::LString::new("Lean.Elab.Declaration"),
+        &lean_obj::LString::new(decl),
+        Nat::from_u64(line),
+        Nat::from_u64(col),
+        &lean_obj::LString::new(msg),
+    );
+    lean_calls::lean::elab::declaration::panic_at_set_decl_id_name(msg)
+}
+
+/// `setDeclIdName declId nameNew`: the declaration identifier with its name replaced (keeping the
+/// head position and any universe parameters).
+pub fn set_decl_id_name(decl_id: Syntax, name_new: Name) -> Syntax {
+    use lean_types::ProdApi;
+    let id = crate::decl_modifiers::expand_decl_id_core(&decl_id)
+        .fst()
+        .clone();
+    if lean_calls::lean::data::name::is_prefix_of(&name_of(&["_root_"]), &id) {
+        return assertion_panic(
+            "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclIdName",
+            30,
+            2,
+            "assertion violation: !(`_root_).isPrefixOf id\n  ",
+        );
+    }
+    let ident = Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(name_new).into_obj());
+    let id_stx = lean_calls::init::meta::defs::set_info(
+        lean_calls::init::prelude::get_head_info(&decl_id),
+        ident,
+    );
+    if lean_calls::init::prelude::is_ident(&decl_id) {
+        id_stx
+    } else {
+        lean_calls::init::syntax::set_arg(decl_id, &Nat::from_u64(0), id_stx)
+    }
+}
+
+/// `setDeclName stx name`: the declaration with its name replaced (nameless instances unchanged).
+pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
+    use lean_calls::init::syntax::set_arg;
+    let n = |i: u64| Nat::from_u64(i);
+    if is_named_decl(stx.clone()) {
+        let s1 = get_arg(&stx, &n(1));
+        let id = set_decl_id_name(get_arg(&s1, &n(1)), name);
+        set_arg(stx, &n(1), set_arg(s1, &n(1), id))
+    } else if is_instance_decl(stx.clone()) {
+        let s1 = get_arg(&stx, &n(1));
+        let s13 = get_arg(&s1, &n(3));
+        if lean_calls::init::meta::defs::is_none(&s13) {
+            return assertion_panic(
+                "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclName",
+                81,
+                4,
+                "assertion violation: !stx[1][3].isNone\n    ",
+            );
+        }
+        let id = set_decl_id_name(get_arg(&s13, &n(0)), name);
+        set_arg(stx, &n(1), set_arg(s1, &n(3), set_arg(s13, &n(0), id)))
+    } else {
+        stx
+    }
+}

@@ -901,3 +901,320 @@ pub fn elab_unsafe(
         &args,
     ))
 }
+
+/// `elabSubst.mkMotive lhs typeWithLooseBVar` (with `α` the equality's type):
+/// `fun (x : α) (h : lhs = x) => typeWithLooseBVar[x]`.
+fn elab_subst_mk_motive(
+    m: &mut TermM<'_>,
+    alpha: &Expr,
+    lhs: Expr,
+    type_with_loose_bvar: Expr,
+) -> TermResult<Expr> {
+    let x_name =
+        lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["x"]))?;
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, args| {
+            let x = Expr::from_obj(args[0].clone());
+            (|| -> TermResult<Expr> {
+            let h_name = lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["h"]))?;
+            let eq = lean_calls::lean::meta::app_builder::mk_eq(m.inner_mut(), lhs.clone(), x.clone())?;
+            let (x2, t2) = (x.clone(), type_with_loose_bvar.clone());
+            let k2 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+                let h = Expr::from_obj(args[0].clone());
+                let body = lean_calls::lean::expr::instantiate1(&t2, &x2);
+                lean_calls::lean::meta::basic::mk_lambda_f_vars(m.inner_mut(), &LArray::from_vec(vec![x2.clone(), h]), body, false, true, false, true, 1)
+                    .map(Value::into_obj)
+                    .map_err(|e| e.into_obj())
+            });
+            let r = lean_calls::lean::elab::builtin_notation::with_local_decl_d_at_with_local_ident_for(m, h_name, eq, k2.into_obj())?;
+            Ok(Expr::from_obj(r))
+        })()
+        .map(Value::into_obj)
+        .map_err(|e| e.into_obj())
+        },
+    );
+    let r = lean_calls::lean::elab::builtin_notation::with_local_decl_d_at_with_local_ident_for(
+        m,
+        x_name,
+        alpha.clone(),
+        k.into_obj(),
+    )?;
+    Ok(Expr::from_obj(r))
+}
+
+/// The `by subst $heqStx; exact $hStx` syntax of `elabSubst`.
+fn elab_subst_by_subst(m: &TermM<'_>, heq_stx: Syntax, h_stx: Syntax) -> Syntax {
+    use lean_calls::init::prelude::{node1, node2, node3};
+    use lean_types::init::prelude::SyntaxApi;
+    use lean_types::lean::core_m::ContextApi as _;
+    let r#ref = m.inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let tactic = |s: &str| name_of(&["Lean", "Parser", "Tactic", s]);
+    let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
+    let null = name_of(&["null"]);
+    let subst = node2(
+        info.clone(),
+        tactic("subst"),
+        atom("subst"),
+        node1(info.clone(), null.clone(), heq_stx),
+    );
+    let exact = node2(info.clone(), tactic("exact"), atom("exact"), h_stx);
+    let seq = node3(info.clone(), null, subst, atom(";"), exact);
+    let seq1 = node1(info.clone(), tactic("tacticSeq1Indented"), seq);
+    let tseq = node1(info.clone(), tactic("tacticSeq"), seq1);
+    let by = atom("by");
+    node2(
+        info.clone(),
+        name_of(&["Lean", "Parser", "Term", "byTactic"]),
+        by,
+        tseq,
+    )
+}
+
+/// `elabSubst`: `heq ▸ h`: `h` rewritten with the equality `heq` (`Eq.rec` with a computed
+/// motive, falling back to `by subst heq; exact h`).
+pub fn elab_subst(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use lean_calls::init::prelude::{get_arg, is_of_kind};
+    use lean_calls::lean::meta::app_builder::{mk_eq_rec, mk_eq_symm};
+    use lean_calls::lean::meta::k_abstract::kabstract;
+    use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
+    use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
+    use lean_types::{OptionApi, ProdApi};
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let cat = |parts: Vec<MessageData>| {
+        parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("nonempty")
+    };
+    let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<Expr> {
+        term_throw_error(m, msg)?;
+        unreachable!("throwError returns no value")
+    };
+    let expected_type_q =
+        crate::term::term_elab_m::try_postpone_if_has_mvars_q(m, expected_type_q)?;
+    if !is_of_kind(stx.clone(), &name_of(&["Lean", "Parser", "Term", "subst"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let heq_stx = get_arg(&stx, &Nat::from_u64(0));
+    let h_stx = get_arg(&stx, &Nat::from_u64(2));
+    crate::synthetic_m_vars::synthesize_synthetic_mvars(m, PostponeBehavior::Yes, false)?;
+    let hs = heq_stx.clone();
+    let elab_heq = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            elab_term(m, hs.clone(), LOption::none(), true, true)
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let mut heq = Expr::from_obj(crate::synthetic_m_vars::with_synthesize_imp(
+        m,
+        elab_heq.into_obj(),
+        PostponeBehavior::No,
+    )?);
+    let heq_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), heq.clone())?;
+    let heq_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, heq_type)?;
+    let Some(eq) = lean_calls::lean::meta::match_util::match_eq_q(m.inner_mut(), heq_type.clone())?
+        .get()
+        .cloned()
+    else {
+        let hint = lean_calls::lean::identifier_suggestion::hint_auto_implicit_failure(
+            m,
+            &heq,
+            LString::new("an equality"),
+        )?;
+        return throw(
+            m,
+            cat(vec![
+                text("invalid `▸` notation, argument"),
+                indent_expr(heq),
+                text("\nhas type"),
+                indent_expr(heq_type),
+                text("\nequality expected"),
+                hint,
+            ]),
+        );
+    };
+    let alpha = eq.fst().clone();
+    let mut lhs = eq.snd().fst().clone();
+    let mut rhs = eq.snd().snd().clone();
+    let all = || Occurrences::all();
+    let has_loose = |e: &Expr| lean_calls::lean::expr::has_loose_b_vars(e);
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        let h = elab_term(m, h_stx, LOption::none(), true, true)?;
+        let h_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), h.clone())?;
+        let mut h_type_abst = kabstract(m.inner_mut(), h_type.clone(), lhs.clone(), all())?;
+        if !has_loose(&h_type_abst) {
+            h_type_abst = kabstract(m.inner_mut(), h_type.clone(), rhs.clone(), all())?;
+            if !has_loose(&h_type_abst) {
+                return throw(
+                    m,
+                    cat(vec![
+                        text("invalid `▸` notation, the equality"),
+                        indent_expr(heq),
+                        text("\nhas type "),
+                        indent_expr(heq_type),
+                        text("\nbut neither side of the equality is mentioned in the type"),
+                        indent_expr(h_type),
+                    ]),
+                );
+            }
+            heq = mk_eq_symm(m.inner_mut(), heq)?;
+            std::mem::swap(&mut lhs, &mut rhs);
+        }
+        let motive = elab_subst_mk_motive(m, &alpha, lhs, h_type_abst)?;
+        if !lean_calls::lean::meta::check::is_type_correct(m.inner_mut(), motive.clone())? {
+            return throw(
+                m,
+                text("invalid `▸` notation, failed to compute motive for the substitution"),
+            );
+        }
+        return mk_eq_rec(m.inner_mut(), motive, h, heq);
+    };
+    let mut expected_abst = kabstract(m.inner_mut(), expected_type.clone(), rhs.clone(), all())?;
+    if !has_loose(&expected_abst) {
+        expected_abst = kabstract(m.inner_mut(), expected_type.clone(), lhs.clone(), all())?;
+        if !has_loose(&expected_abst) {
+            return throw(
+                m,
+                cat(vec![
+                    text("invalid `▸` notation, expected result type of cast is "),
+                    indent_expr(expected_type),
+                    text("\nhowever, the equality "),
+                    indent_expr(heq),
+                    text("\nof type "),
+                    indent_expr(heq_type),
+                    text(
+                        "\ndoes not contain the expected result type on either the left or the right hand side",
+                    ),
+                ]),
+            );
+        }
+        heq = mk_eq_symm(m.inner_mut(), heq)?;
+        std::mem::swap(&mut lhs, &mut rhs);
+    }
+    let h_expected_type = lean_calls::lean::expr::instantiate1(&expected_abst, &lhs);
+    let (hs2, het, lhs2, rhs2, heq2, alpha2) = (
+        h_stx.clone(),
+        h_expected_type.clone(),
+        lhs.clone(),
+        rhs.clone(),
+        heq.clone(),
+        alpha.clone(),
+    );
+    let (h, bad_motive) = crate::term::term_elab_m::with_ref(
+        m,
+        &h_stx.clone(),
+        move |m| -> TermResult<(Expr, Option<Expr>)> {
+            let h = elab_term(m, hs2.clone(), LOption::some(het.clone()), true, true)?;
+            match lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                m,
+                LOption::some(het.clone()),
+                h.clone(),
+                LOption::none(),
+                LOption::none(),
+            ) {
+                Ok(h2) => Ok((h2, None)),
+                Err(ex)
+                    if lean_calls::lean::exception::is_interrupt(&ex)
+                        || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+                {
+                    Err(ex)
+                }
+                Err(ex) => {
+                    let h_type =
+                        lean_calls::lean::meta::basic::infer_type(m.inner_mut(), h.clone())?;
+                    let h_type_abst = kabstract(m.inner_mut(), h_type, rhs2.clone(), all())?;
+                    if !has_loose(&h_type_abst) {
+                        return Err(ex);
+                    }
+                    let h_type_new = lean_calls::lean::expr::instantiate1(&h_type_abst, &lhs2);
+                    if !lean_calls::lean::meta::basic::is_expr_def_eq(
+                        m.inner_mut(),
+                        het.clone(),
+                        h_type_new,
+                    )? {
+                        return Err(ex);
+                    }
+                    let motive = elab_subst_mk_motive(m, &alpha2, rhs2.clone(), h_type_abst)?;
+                    if !lean_calls::lean::meta::check::is_type_correct(
+                        m.inner_mut(),
+                        motive.clone(),
+                    )? {
+                        Ok((h, Some(motive)))
+                    } else {
+                        let symm = mk_eq_symm(m.inner_mut(), heq2.clone())?;
+                        Ok((mk_eq_rec(m.inner_mut(), motive, h, symm)?, None))
+                    }
+                }
+            }
+        },
+    )?;
+    let motive = elab_subst_mk_motive(m, &alpha, lhs.clone(), expected_abst)?;
+    if bad_motive.is_none()
+        && lean_calls::lean::meta::check::is_type_correct(m.inner_mut(), motive.clone())?
+    {
+        return mk_eq_rec(m.inner_mut(), motive, h, heq);
+    }
+    let candidate = is_subst_candidate(m.inner_mut(), &lhs, rhs.clone())?
+        || is_subst_candidate(m.inner_mut(), &rhs, lhs.clone())?;
+    if !candidate {
+        return throw(
+            m,
+            text("invalid `▸` notation, failed to compute motive for the substitution"),
+        );
+    }
+    let (stx2, hs3, et2) = (stx.clone(), h_stx.clone(), expected_type.clone());
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, args| {
+            let heq_stx_new = Syntax::from_obj(args[0].clone());
+            (|| -> TermResult<Expr> {
+            let h = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, h.clone())?;
+            let elab_new = |m: &mut TermM<'_>, h_stx: Syntax| -> TermResult<Expr> {
+                let stx_new = elab_subst_by_subst(m, heq_stx_new.clone(), h_stx);
+                let (s2, e2) = (stx_new.clone(), et2.clone());
+                let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+                    elab_term(m, s2.clone(), LOption::some(e2.clone()), true, true).map(Value::into_obj).map_err(|e| e.into_obj())
+                });
+                let r = lean_calls::lean::elab::builtin_notation::with_macro_expansion_at_elab_anonymous_ctor(m, stx2.clone(), stx_new, k.into_obj())?;
+                Ok(Expr::from_obj(r))
+            };
+            if lean_calls::lean::expr::has_m_var(&h) {
+                elab_new(m, hs3.clone())
+            } else {
+                let (heq_new, s3, e3) = (heq_stx_new.clone(), stx2.clone(), et2.clone());
+                let k2 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+                    let h_stx_new = Syntax::from_obj(args[0].clone());
+                    (|| -> TermResult<Expr> {
+                        let stx_new = elab_subst_by_subst(m, heq_new.clone(), h_stx_new);
+                        let (s4, e4) = (stx_new.clone(), e3.clone());
+                        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+                            elab_term(m, s4.clone(), LOption::some(e4.clone()), true, true).map(Value::into_obj).map_err(|e| e.into_obj())
+                        });
+                        let r = lean_calls::lean::elab::builtin_notation::with_macro_expansion_at_elab_anonymous_ctor(m, s3.clone(), stx_new, k.into_obj())?;
+                        Ok(Expr::from_obj(r))
+                    })()
+                    .map(Value::into_obj)
+                    .map_err(|e| e.into_obj())
+                });
+                with_local_ident_for(m, lean_types::init::prelude::TSyntax::from_obj(hs3.clone().into_obj()), h, k2.into_obj())
+            }
+        })()
+        .map(Value::into_obj)
+        .map_err(|e| e.into_obj())
+        },
+    );
+    with_local_ident_for(
+        m,
+        lean_types::init::prelude::TSyntax::from_obj(heq_stx.into_obj()),
+        heq,
+        k.into_obj(),
+    )
+}

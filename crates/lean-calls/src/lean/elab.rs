@@ -14,6 +14,7 @@ pub mod computed_fields;
 pub mod decl_modifiers;
 pub mod decl_name_gen;
 pub mod decl_util;
+pub mod declaration;
 pub mod declaration_range;
 pub mod def_view;
 pub mod deriving;
