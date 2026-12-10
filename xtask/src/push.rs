@@ -652,9 +652,12 @@ pub fn push_until_landed(
                 && let Some(why) = retry_builds(dir, &checked_on, &base)
             {
                 outside += 1;
-                // spec 004 FR13: reserve the lock so the pushes arriving meanwhile wait behind
-                // this one instead of landing first and forcing the rebuild again.
-                if reserved.3.borrow().is_none()
+                // spec 004 FR13: a retry that regenerates or rebuilds everything (a generator's
+                // sources on both sides, a global file) reserves the lock, so the pushes arriving
+                // meanwhile wait behind it instead of landing first and forcing it again; a
+                // retry checking related crates (minutes) does not.
+                if reserves(&why)
+                    && reserved.3.borrow().is_none()
                     && let Ok(Some(sha)) = reserve(dir, remote, auth, &holder, unix_now())
                 {
                     eprintln!(
@@ -772,6 +775,13 @@ fn generated_drift(dir: &Path) -> Option<Vec<String>> {
         })
         .collect();
     generated_only(&crate::gen_check::generators(dir), &heads).map(|_| files)
+}
+
+/// Whether a retry that builds for `why` (a [`retry_builds`] reason) reserves the lock: a
+/// regeneration (both sides change a generator's sources) or a global file (Cargo.lock, the
+/// toolchain): the slow retries (Dec 10: meta-match's 11-minute `abi-gen --exports --force`).
+pub fn reserves(why: &str) -> bool {
+    why.ends_with(" changed") || why.contains("generator's sources")
 }
 
 /// Why a retry after a rebase from `old` to `new` builds (the reasons of
@@ -1435,6 +1445,19 @@ mod tests {
     }
 
     /// spec 004 FR13: a push whose retry rebuilds reserves the lock: a push arriving meanwhile
+    /// spec 004 FR13: only a regenerating or global retry reserves the lock; one checking related
+    /// crates does not.
+    #[test]
+    fn only_slow_retries_reserve_the_lock() {
+        assert!(reserves("Cargo.lock changed"));
+        assert!(reserves(
+            "both sides change the abi-gen generator's sources"
+        ));
+        assert!(!reserves(
+            "crates/lean-calls (incoming) and xtask (pushed) are related"
+        ));
+    }
+
     /// lands after it, not before (positive control: with the reservation deleted, it lands
     /// first).
     #[test]
