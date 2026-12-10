@@ -66,11 +66,118 @@ pub fn split_while_forbidden(pat: &Expr) -> Vec<Expr> {
     vec![pat.clone()]
 }
 
+/// `preprocessMatchCongrEqType type` (private): in a `match` congruence equation, each
+/// discriminant `a` with a hypothesis `h : a = v` (or `HEq a v`) becomes the generalization gadget
+/// `Grind.genPattern h a v` (or `genHEqPattern`) in the equation's left-hand side.
+fn preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    use slean_meta::expr_match::safe::app_args_m;
+    let ty0 = ty.clone();
+    m.forall_telescope_reducing(ty, false, false, |m, hs, result_type| {
+        let lhs = if let Some(a) = app_args_m(m, &result_type, EQ.get(), 3) {
+            a[1].clone()
+        } else if let Some(a) = app_args_m(m, &result_type, HEQ.get(), 4) {
+            a[1].clone()
+        } else {
+            return Ok(ty0);
+        };
+        let (lhs_fn, mut args) = app_fn_args(&lhs);
+        let decl_name = match lhs_fn.view() {
+            lean_types::lean::expr::ExprView::Const { decl_name, .. } => decl_name.clone(),
+            _ => return Ok(ty0),
+        };
+        let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut()).clone();
+        let Some(info) = slean_meta::imports::get_matcher_info_q(&env, &decl_name) else {
+            return Ok(ty0);
+        };
+        // `MatcherInfo.getDiscrRange`: after the parameters and the motive.
+        let start = info
+            .num_params()
+            .to_small()
+            .unwrap_or(usize::MAX)
+            .saturating_add(1);
+        let stop = start.saturating_add(info.num_discrs().to_small().unwrap_or(0));
+        for h in hs {
+            let h_ty = m.infer_type(h.clone())?;
+            let (f, h_args) = spine(&slean_meta::offset::instantiate_mvars_if_mvar_app(m, &h_ty));
+            if let Some(a) = app_of(&f, &h_args, EQ.get(), 3) {
+                let (alpha, l, r) = (a[0].clone(), a[1].clone(), a[2].clone());
+                for i in start..stop {
+                    if args
+                        .get(i)
+                        .is_some_and(|x| lean_calls::lean::expr::eqv(&l, x))
+                    {
+                        let us = const_levels(&f);
+                        args[i] =
+                            crate::e_match_theorem::mk_gen_pattern(us, alpha, h.clone(), l, r);
+                        break;
+                    }
+                }
+            } else if let Some(a) = app_of(&f, &h_args, HEQ.get(), 4) {
+                let (alpha, l, beta, r) = (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
+                for i in start..stop {
+                    if args
+                        .get(i)
+                        .is_some_and(|x| lean_calls::lean::expr::eqv(&l, x))
+                    {
+                        let us = const_levels(&f);
+                        args[i] = crate::e_match_theorem::mk_gen_heq_pattern(
+                            us,
+                            alpha,
+                            beta,
+                            h.clone(),
+                            l,
+                            r,
+                        );
+                        break;
+                    }
+                }
+            }
+        }
+        let lhs_new = args.into_iter().fold(lhs_fn, Expr::app);
+        let (result_fn, mut result_args) = app_fn_args(&result_type);
+        if result_args.len() > 1 {
+            result_args[1] = lhs_new;
+        }
+        let result_type = result_args.into_iter().fold(result_fn, Expr::app);
+        slean_meta::binding::mk_forall_fvars(
+            m,
+            &LArray::from_vec(hs.to_vec()),
+            result_type,
+            false,
+            true,
+            true,
+            lean_types::lean::expr::BinderInfo::Implicit,
+        )
+    })
+}
+
+/// `e.getAppFn` and `e.getAppArgs` (no annotation cleanup).
+fn app_fn_args(e: &Expr) -> (Expr, Vec<Expr>) {
+    let mut f = e.clone();
+    let mut args = Vec::new();
+    while let lean_types::lean::expr::ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        let next = r#fn.clone();
+        f = next;
+    }
+    args.reverse();
+    (f, args)
+}
+
+/// `f.constLevels!` (`[]` for a non-constant, after Lean's panic).
+fn const_levels(f: &Expr) -> List<Level> {
+    match f.view() {
+        lean_types::lean::expr::ExprView::Const { us, .. } => us.clone(),
+        _ => List::nil(),
+    }
+}
+
 /// `inferEMatchProofType proof gen` (private).
 fn infer_ematch_proof_type(m: &mut MetaM<'_>, proof: &Expr, r#gen: bool) -> Res<Expr> {
     let ty = lean_calls::lean::meta::basic::infer_type(m, proof.clone())?;
     if emt::is_match_congr_eq_const(m.inner_mut(), proof.clone())? {
-        emt::preprocess_match_congr_eq_type(m, ty)
+        preprocess_match_congr_eq_type(m, ty)
     } else if r#gen {
         emt::detect_generalized_patterns_q(m, ty)
     } else {
@@ -454,4 +561,9 @@ pub fn entry_infer_ematch_proof_type(m: &mut MetaM<'_>, proof: Expr, r#gen: bool
 /// `getProofFor`'s C entry signature.
 pub fn entry_get_proof_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
     get_proof_for(m, &decl_name)
+}
+
+/// `preprocessMatchCongrEqType`'s C entry signature.
+pub fn entry_preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
+    preprocess_match_congr_eq_type(m, ty)
 }
