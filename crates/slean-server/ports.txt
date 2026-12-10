@@ -971,3 +971,5 @@ Lean.Server.FileWorker.setupImports = server::file_worker::setup::setup_imports
 # pending (batch off until the landing gate): Lean.Server.FileWorker.computeQueries = server::code_actions::unknown_identifier::exports::compute_queries
 # pending (batch off until the landing gate): Lean.Server.FileWorker.mkUnknownIdentifierCodeActionData = server::code_actions::unknown_identifier::exports::mk_unknown_identifier_code_action_data
 # pending (batch off until the landing gate): Lean.Server.FileWorker.importAllUnknownIdentifiersCodeAction = server::code_actions::unknown_identifier::exports::import_all_unknown_identifiers_code_action
+# pending (batch off until the landing gate): Lean.Server.FileWorker.waitUnknownIdentifierRanges = server::code_actions::unknown_identifier::exports::wait_unknown_identifier_ranges
+# pending (batch off until the landing gate): Lean.Server.FileWorker.waitAllUnknownIdentifierMessageRanges = server::code_actions::unknown_identifier::exports::wait_all_unknown_identifier_message_ranges

@@ -370,8 +370,202 @@ pub fn import_all_unknown_identifiers_code_action(
     )
 }
 
+// ---------------------------------------------------------------------------------------------
+// The unknown identifier ranges (`BaseIO`: values returned directly)
+
+lean_obj::import! {
+    /// `toSnapshotTree parsedSnap.elabSnap` (`waitUnknownIdentifierRanges`' specialization).
+    fn to_snapshot_tree_elab(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree = "l_Lean_Language_toSnapshotTree___at___00Lean_Server_FileWorker_waitUnknownIdentifierRanges_spec__0";
+    /// `SnapshotTree.foldInfosInRange tree requestedRange init f`.
+    fn fold_infos_in_range(tree: lean_types::lean::language::basic::SnapshotTree, requested_range: Range, init: lean_obj::Obj, f: lean_obj::Obj) -> lean_types::Task<lean_obj::Obj> = "l_Lean_Language_SnapshotTree_foldInfosInRange___redArg";
+    /// `toSnapshotTree doc.initSnap` (`waitAllUnknownIdentifierMessageRanges`' specialization).
+    fn to_snapshot_tree_header(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree = "l_Lean_Language_toSnapshotTree___at___00Lean_Server_FileWorker_waitAllUnknownIdentifierMessageRanges_spec__2";
+}
+
+type RangeSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Range>;
+
+/// The auto-bound implicit usages an info fold collects: `fun ctx i acc => …` (a term info whose
+/// expression is one of the context's auto-bound implicits, by its canonical range).
+fn add_auto_implicit_usage(
+    ctx: &ContextInfo,
+    i: &lean_types::lean::elab::info_tree::types::Info,
+    acc: RangeSet,
+) -> RangeSet {
+    use lean_containers::TreeSetExt as _;
+    use lean_types::lean::elab::info_tree::types::{ElabInfoApi as _, InfoView, TermInfoApi as _};
+    let InfoView::OfTermInfo { i: ti } = i.view() else {
+        return acc;
+    };
+    let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(ti.to_elab_info().stx(), true)
+        .get()
+        .cloned()
+    else {
+        return acc;
+    };
+    if !lean_calls::lean::expr::is_f_var(ti.expr()) {
+        return acc;
+    }
+    if !ctx
+        .auto_implicits()
+        .iter()
+        .any(|e| lean_calls::lean::expr::eqv(e, ti.expr()))
+    {
+        return acc;
+    }
+    acc.insert(compare_ranges, r)
+}
+
+fn range_set_to_vec(s: &RangeSet) -> Vec<Range> {
+    use lean_containers::TreeSetExt as _;
+    s.foldl(Vec::new(), |mut v, r| {
+        v.push(r.clone());
+        v
+    })
+}
+
+/// Whether `msg` carries `unknownIdentifierMessageTag`, and its range: `⟨text.ofPosition msg.pos,
+/// text.ofPosition (msg.endPos.getD msg.pos)⟩`.
+fn unknown_identifier_range(
+    text: &lean_types::lean::data::position::FileMap,
+    msg: &lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
+) -> Option<Range> {
+    use lean_types::lean::message::BaseMessageApi as _;
+    let tag = lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+        .get()
+        .clone();
+    let p = Closure::from_fn(1, move |mut a| {
+        let n = Name::from_obj(a.remove(0));
+        lean_obj::Obj::boxed((n == tag) as usize)
+    });
+    if !lean_calls::lean::message::has_tag(p.into_obj(), msg.data().clone()) {
+        return None;
+    }
+    let start = lean_calls::lean::data::position::of_position(text, msg.pos().clone());
+    let end_pos = msg
+        .end_pos()
+        .get()
+        .cloned()
+        .unwrap_or_else(|| msg.pos().clone());
+    Some(Range::mk(
+        start,
+        lean_calls::lean::data::position::of_position(text, end_pos),
+    ))
+}
+
+/// `waitUnknownIdentifierRanges doc requestedRange`.
+pub fn wait_unknown_identifier_ranges(
+    doc: &EditableDocument,
+    requested_range: &Range,
+) -> (Vec<Range>, bool) {
+    use lean_containers::PersistentArrayExt as _;
+    use lean_types::lean::language::lean::types::CommandParsedSnapshotApi as _;
+    use lean_types::lean::message::MessageLogApi as _;
+    let core = doc.to_editable_document_core();
+    let text = core.meta().text().clone();
+    let found = lean_calls::lean::language::lean::util::find_cmd_parsed_snap(
+        core.init_snap().clone(),
+        text.clone(),
+        requested_range.start().clone(),
+    );
+    let Some(parsed_snap) = found.get().get().cloned() else {
+        return (Vec::new(), false);
+    };
+    let tree = to_snapshot_tree_elab(parsed_snap.elab_snap().clone().into_obj());
+    let msg_log = lean_calls::lean::language::lean::util::collect_messages_in_range(
+        tree.clone(),
+        requested_range.clone(),
+    )
+    .get()
+    .clone();
+    let mut ranges = msg_log.unreported().foldl(Vec::new(), |mut v, msg| {
+        if let Some(r) = unknown_identifier_range(&text, msg) {
+            if lean_calls::lean::syntax::overlaps(&r, requested_range, true, true) {
+                v.push(r);
+            }
+        }
+        v
+    });
+    let any = !ranges.is_empty();
+    let f = Closure::from_fn(3, |mut a| {
+        let acc = RangeSet::from_obj(a.remove(2));
+        let i = lean_types::lean::elab::info_tree::types::Info::from_obj(a.remove(1));
+        let ctx = ContextInfo::from_obj(a.remove(0));
+        add_auto_implicit_usage(&ctx, &i, acc).into_obj()
+    });
+    use lean_containers::TreeSetExt as _;
+    let usages = fold_infos_in_range(
+        tree,
+        requested_range.clone(),
+        RangeSet::empty().into_obj(),
+        f.into_obj(),
+    );
+    ranges.extend(range_set_to_vec(&RangeSet::from_obj(usages.get().clone())));
+    (ranges, any)
+}
+
+/// `waitAllUnknownIdentifierMessageRanges doc`.
+pub fn wait_all_unknown_identifier_message_ranges(doc: &EditableDocument) -> Vec<Range> {
+    use lean_containers::{PersistentArrayExt as _, TreeSetExt as _};
+    use lean_types::lean::language::basic::SnapshotApi as _;
+    use lean_types::lean::message::MessageLogApi as _;
+    let core = doc.to_editable_document_core();
+    let text = core.meta().text().clone();
+    let tree = to_snapshot_tree_header(core.init_snap().clone().into_obj());
+    let snaps = lean_calls::lean::language::basic::get_all(tree);
+    // `snaps.map (·.diagnostics.msgLog) |>.foldl (· ++ ·) {}`.
+    let mut ranges = Vec::new();
+    for snap in snaps.iter() {
+        use lean_types::lean::language::basic::DiagnosticsApi as _;
+        let log = snap.diagnostics().msg_log().clone();
+        log.unreported().foldl((), |(), msg| {
+            if let Some(r) = unknown_identifier_range(&text, msg) {
+                ranges.push(r);
+            }
+        });
+    }
+    let cmd_snaps = lean_calls::lean::server::async_list::wait_all(core.cmd_snaps().clone());
+    let (cmd_snaps, _) = {
+        let p =
+            crate::server::server_task::get(lean_types::lean::server::server_task::ServerTask::<
+                lean_obj::Obj,
+            >::from_obj(cmd_snaps.into_obj()));
+        let p: lean_types::Prod<
+            lean_types::List<lean_types::lean::server::snapshots::Snapshot>,
+            lean_obj::Obj,
+        > = Value::from_obj(p);
+        (p.fst().clone(), ())
+    };
+    for snap in cmd_snaps.iter() {
+        let f = Closure::from_fn(3, |mut a| {
+            let acc = RangeSet::from_obj(a.remove(2));
+            let i = lean_types::lean::elab::info_tree::types::Info::from_obj(a.remove(1));
+            let ctx = ContextInfo::from_obj(a.remove(0));
+            add_auto_implicit_usage(&ctx, &i, acc).into_obj()
+        });
+        let tree = lean_calls::lean::server::snapshots::info_tree(snap.clone());
+        let usages: RangeSet = lean_calls::lean::elab::info_tree::util::fold_info(
+            f.into_obj(),
+            RangeSet::empty(),
+            tree,
+        );
+        ranges.extend(range_set_to_vec(&usages));
+    }
+    ranges
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn wait_unknown_identifier_ranges(
+        doc: EditableDocument,
+        requested_range: Range,
+    ) -> lean_types::Prod<LArray<Range>, lean_types::Boxed<bool>> {
+        let (r, any) = super::wait_unknown_identifier_ranges(&doc, &requested_range);
+        lean_types::Prod::new(LArray::from_vec(r), lean_types::Boxed::new(any))
+    }
+    pub fn wait_all_unknown_identifier_message_ranges(doc: EditableDocument) -> LArray<Range> {
+        LArray::from_vec(super::wait_all_unknown_identifier_message_ranges(&doc))
+    }
 
     pub fn compute_dot_query_q(
         doc: EditableDocument,
