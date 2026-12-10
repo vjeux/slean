@@ -157,3 +157,7 @@ Lean.Compiler.LCNF.mkFixedParamsMap = lcnf::fixed_params::entries::mk_fixed_para
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.toDecl = lcnf::to_decl::entries::to_decl
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.shouldGenerateCode = lcnf::main_decls::entries::should_generate_code
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.isValidMainType = lcnf::main_decls::entries::is_valid_main_type
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.ppCode = lcnf::pretty_printer::entries::pp_code
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.ppLetValue = lcnf::pretty_printer::entries::pp_let_value
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.ppDecl = lcnf::pretty_printer::entries::pp_decl
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.ppFunDecl = lcnf::pretty_printer::entries::pp_fun_decl

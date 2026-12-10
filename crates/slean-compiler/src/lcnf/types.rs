@@ -824,7 +824,7 @@ fn with_options_meta<T>(
 
 /// Whether `try … catch` handlers see `ex` (`Core.tryCatch` rethrows interrupts and runtime
 /// exceptions untouched).
-fn caught(ex: &Exception) -> bool {
+pub(crate) fn caught(ex: &Exception) -> bool {
     use lean_obj::except::LeanException;
     !(ex.is_interrupt() || ex.is_runtime())
 }
@@ -845,4 +845,34 @@ pub mod meta_entries {
     pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
         super::to_lcnf_type(m, ty)
     }
+}
+
+/// `withOptions f k` in `CompilerM` (the Core context's options, option flags, `maxRecDepth` and
+/// the kernel's diagnostics flag, as `Core.withOptions` sets them).
+pub(crate) fn with_options_compiler<T>(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    k: impl FnOnce(&mut lean_types::monad::CompilerM<'_>) -> T,
+) -> T {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::imports as lean;
+    let options = f(m.inner().options().clone());
+    let flags = lean::option_flags_of_options(&options);
+    let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    if lean::kernel_is_diagnostics_enabled(&m.inner().env()) != diag {
+        m.inner_mut()
+            .modify_env(|env| lean::kernel_enable_diag(env, diag));
+    }
+    let (n, default) = lean::max_rec_depth_option();
+    let max_rec_depth = slean_core::rt::options::get_nat(&options, &n, default);
+    let ctx = m.inner().ctx().clone();
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_options(options)
+        .with_max_rec_depth(Nat::small(max_rec_depth));
+    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
+    k(&mut m2)
 }
