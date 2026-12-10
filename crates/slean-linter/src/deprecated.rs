@@ -164,7 +164,7 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                                 s(old_root.as_str()),
                                 s("` to `"),
                                 of_const_name(&new_name, false),
-                                s("` x)"),
+                                s(" x`)"),
                             ]),
                             _ => lean_calls::lean::message::NIL.get().clone(),
                         };
