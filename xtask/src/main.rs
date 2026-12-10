@@ -28,6 +28,7 @@ mod nightly;
 mod oracle;
 mod perf;
 mod perf_bisect;
+mod port_context;
 mod port_reach;
 mod port_skeleton;
 mod porting;
@@ -72,6 +73,7 @@ fn usage() -> String {
         ra::USAGE,
         push::USAGE,
         merge_queue::USAGE,
+        port_context::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
         grammar_gen::USAGE,
@@ -134,6 +136,7 @@ fn main() {
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
         Some("merge-queue") => merge_queue::run(args),
+        Some("port-context") => port_context::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("gen-check") => gen_check::run(args),
