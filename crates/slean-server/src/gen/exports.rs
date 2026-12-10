@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8672d104b3f6a3fa
+//! ports.txt fingerprint: 7144020a81366776
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -83,6 +83,45 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_server_codeactions_attr = "Lean.Server.CodeActions.Attr";
+    initializers runtime_initialize_Lean_Server_CodeActions_Attr, meta_initialize_Lean_Server_CodeActions_Attr, initialize_Lean_Server_CodeActions_Attr;
+    imports [
+        Lean_Server_CodeActions_Basic: runtime_initialize_Lean_Server_CodeActions_Basic, initialize_Lean_Server_CodeActions_Basic;
+        Lean_Compiler_IR_CompilerM: runtime_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_CodeActions_Basic, runtime_initialize_Lean_Compiler_IR_CompilerM] meta [];
+    forward [
+    ];
+    aliases [l_Lean_CodeAction_instInhabitedCommandCodeActionEntry, l_Lean_CodeAction_instInhabitedCommandCodeActionEntry_default, l_Lean_CodeAction_instInhabitedCommandCodeActions, l_Lean_CodeAction_instInhabitedCommandCodeActions_default];
+    globals [l_Lean_CodeAction_builtinCmdCodeActions, l_Lean_CodeAction_cmdCodeActionExt, l_Lean_CodeAction_holeCodeActionExt];
+    scalar_globals [];
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkHoleCodeAction.unsafe_1" = crate::server::code_actions::attr::exports::mk_hole_code_action_unsafe_1 {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkHoleCodeAction_unsafe__1(x0: lean_types::init::prelude::Name, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::lean::data::options::Options) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkHoleCodeAction_unsafe__1___boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkCommandCodeAction.unsafe_1" = crate::server::code_actions::attr::exports::mk_command_code_action_unsafe_1 {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkCommandCodeAction_unsafe__1(x0: lean_types::init::prelude::Name, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::lean::data::options::Options) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkCommandCodeAction_unsafe__1___boxed;
+    }
+    port "Lean.CodeAction.mkHoleCodeAction" = crate::server::code_actions::attr::exports::mk_hole_code_action {
+        fn l_Lean_CodeAction_mkHoleCodeAction(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_CodeAction_mkHoleCodeAction___boxed;
+    }
+    port "Lean.CodeAction.mkCommandCodeAction" = crate::server::code_actions::attr::exports::mk_command_code_action {
+        fn l_Lean_CodeAction_mkCommandCodeAction(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_CodeAction_mkCommandCodeAction___boxed;
+    }
+    port "Lean.CodeAction.CommandCodeActions.insert" = crate::server::code_actions::attr::exports::insert {
+        fn l_Lean_CodeAction_CommandCodeActions_insert(x0: lean_types::lean::server::code_actions::attr::CommandCodeActions, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: lean_obj::Obj) -> lean_types::lean::server::code_actions::attr::CommandCodeActions;
+        boxed l_Lean_CodeAction_CommandCodeActions_insert___boxed;
+    }
+    port "Lean.CodeAction.insertBuiltin" = crate::server::code_actions::attr::exports::insert_builtin {
+        fn l_Lean_CodeAction_insertBuiltin(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_obj::Obj, x2: void) -> eio ();
+        boxed l_Lean_CodeAction_insertBuiltin___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_server_codeactions_basic = "Lean.Server.CodeActions.Basic";
     initializers runtime_initialize_Lean_Server_CodeActions_Basic, meta_initialize_Lean_Server_CodeActions_Basic, initialize_Lean_Server_CodeActions_Basic;
     imports [
@@ -90,10 +129,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Requests] meta [];
     forward [
-        l_Lean_Server_handleCodeAction(O, O) -> O; // Lean.Server.handleCodeAction def (Object, @& Object, Void) : Object
-        l_Lean_Server_handleCodeActionResolve(O, O) -> O; // Lean.Server.handleCodeActionResolve def (Object, @& Object, Void) : Object
-        l_Lean_Server_handleCodeActionResolve___boxed(O, O, O) -> O; // Lean.Server.handleCodeActionResolve (boxed)
-        l_Lean_Server_handleCodeAction___boxed(O, O, O) -> O; // Lean.Server.handleCodeAction (boxed)
         l_Lean_Server_instFromJsonCodeActionResolveData_fromJson(O) -> O; // Lean.Server.instFromJsonCodeActionResolveData.fromJson def (TObject) : Object
         l_Lean_Server_instToJsonCodeActionResolveData_toJson(O) -> O; // Lean.Server.instToJsonCodeActionResolveData.toJson def (Object) : TObject
     ];
@@ -109,6 +144,306 @@ lean_obj::export! {
     }
     global l_Lean_Server_instCoeCodeActionLazyCodeAction = crate::server::code_actions::basic::inst_coe_code_action_lazy_code_action;
     global l_Lean_Server_instFileSourceCodeAction = crate::server::code_actions::basic::inst_file_source_code_action;
+    port "Lean.Server.handleCodeAction" = crate::server::code_actions::handlers::exports::handle_code_action {
+        fn l_Lean_Server_handleCodeAction(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_handleCodeAction___boxed;
+    }
+    port "Lean.Server.handleCodeActionResolve" = crate::server::code_actions::handlers::exports::handle_code_action_resolve {
+        fn l_Lean_Server_handleCodeActionResolve(x0: lean_types::lean::data::lsp::code_actions::CodeAction, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_handleCodeActionResolve___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_codeactions_provider = "Lean.Server.CodeActions.Provider";
+    initializers runtime_initialize_Lean_Server_CodeActions_Provider, meta_initialize_Lean_Server_CodeActions_Provider, initialize_Lean_Server_CodeActions_Provider;
+    imports [
+        Std_Data_Iterators_Producers_Range: runtime_initialize_Std_Data_Iterators_Producers_Range, initialize_Std_Data_Iterators_Producers_Range;
+        Std_Data_Iterators_Combinators_StepSize: runtime_initialize_Std_Data_Iterators_Combinators_StepSize, initialize_Std_Data_Iterators_Combinators_StepSize;
+        Lean_Elab_BuiltinTerm: runtime_initialize_Lean_Elab_BuiltinTerm, initialize_Lean_Elab_BuiltinTerm;
+        Lean_Elab_BuiltinNotation: runtime_initialize_Lean_Elab_BuiltinNotation, initialize_Lean_Elab_BuiltinNotation;
+        Lean_Server_CodeActions_Attr: runtime_initialize_Lean_Server_CodeActions_Attr, initialize_Lean_Server_CodeActions_Attr;
+    ];
+    phases runtime [runtime_initialize_Std_Data_Iterators_Producers_Range, runtime_initialize_Std_Data_Iterators_Combinators_StepSize, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Lean_Elab_BuiltinNotation, runtime_initialize_Lean_Server_CodeActions_Attr] meta [];
+    forward [
+        l_Lean_CodeAction_FindTacticResult_ctorElim(O, O, O, O, O) -> O; // Lean.CodeAction.FindTacticResult.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_CodeAction_FindTacticResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.CodeAction.FindTacticResult.ctorElim (boxed)
+        l_Lean_CodeAction_FindTacticResult_ctorElim___redArg(O, O) -> O; // Lean.CodeAction.FindTacticResult.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_CodeAction_FindTacticResult_tacticSeq_elim(O, O, O, O) -> O; // Lean.CodeAction.FindTacticResult.tacticSeq.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_CodeAction_FindTacticResult_tacticSeq_elim___redArg(O, O) -> O; // Lean.CodeAction.FindTacticResult.tacticSeq.elim._redArg def (Object, TObject) : TObject
+        l_Lean_CodeAction_FindTacticResult_tactic_elim(O, O, O, O) -> O; // Lean.CodeAction.FindTacticResult.tactic.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_CodeAction_FindTacticResult_tactic_elim___redArg(O, O) -> O; // Lean.CodeAction.FindTacticResult.tactic.elim._redArg def (Object, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.visit" = crate::server::code_actions::provider::exports::visit {
+        fn l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_visit(x0: &lean_types::lean::syntax::Range, x1: &lean_types::init::prelude::Syntax, x2: lean_types::Option<lean_types::init::prelude::PosRaw>) -> lean_types::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_visit___boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.merge" = crate::server::code_actions::provider::exports::merge {
+        fn l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_merge(x0: &lean_types::Option<lean_types::lean::server::code_actions::provider::FindTacticResult>, x1: &lean_types::lean::server::code_actions::provider::FindTacticResult) -> lean_types::lean::server::code_actions::provider::FindTacticResult;
+        boxed l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_merge___boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.go" = crate::server::code_actions::provider::exports::go {
+        fn l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_go(x0: lean_obj::Obj, x1: lean_types::lean::syntax::Range, x2: lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_obj::Nat>>, x3: lean_types::init::prelude::Syntax, x4: lean_types::Option<lean_types::init::prelude::PosRaw>) -> lean_types::Option<lean_types::Option<lean_types::lean::server::code_actions::provider::FindTacticResult>>;
+    }
+    port "Lean.CodeAction.findTactic?" = crate::server::code_actions::provider::exports::find_tactic_q {
+        fn l_Lean_CodeAction_findTactic_x3f(x0: lean_obj::Obj, x1: lean_types::lean::syntax::Range, x2: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::lean::server::code_actions::provider::FindTacticResult>;
+    }
+    port "Lean.CodeAction.findInfoTree?" = crate::server::code_actions::provider::exports::find_info_tree_q {
+        fn l_Lean_CodeAction_findInfoTree_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_types::lean::syntax::Range, x2: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, x3: lean_types::lean::elab::info_tree::types::InfoTree, x4: lean_obj::Obj, x5: bool) -> lean_types::Option<lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::elab::info_tree::types::InfoTree>>;
+        boxed l_Lean_CodeAction_findInfoTree_x3f___boxed;
+    }
+    port "Lean.CodeAction.holeCodeActionProvider" = crate::server::code_actions::provider::exports::hole_code_action_provider {
+        fn l_Lean_CodeAction_holeCodeActionProvider(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: lean_types::lean::server::snapshots::Snapshot, x2: &lean_types::lean::server::requests::RequestContext, x3: void) -> eio lean_obj::LArray<lean_types::lean::server::code_actions::basic::LazyCodeAction>;
+        boxed l_Lean_CodeAction_holeCodeActionProvider___boxed;
+    }
+    port "Lean.CodeAction.cmdCodeActionProvider" = crate::server::code_actions::provider::exports::cmd_code_action_provider {
+        fn l_Lean_CodeAction_cmdCodeActionProvider(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: lean_types::lean::server::snapshots::Snapshot, x2: &lean_types::lean::server::requests::RequestContext, x3: void) -> eio lean_obj::LArray<lean_types::lean::server::code_actions::basic::LazyCodeAction>;
+        boxed l_Lean_CodeAction_cmdCodeActionProvider___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_codeactions_unknownidentifier = "Lean.Server.CodeActions.UnknownIdentifier";
+    initializers runtime_initialize_Lean_Server_CodeActions_UnknownIdentifier, meta_initialize_Lean_Server_CodeActions_UnknownIdentifier, initialize_Lean_Server_CodeActions_UnknownIdentifier;
+    imports [
+        Lean_Server_Completion_CompletionInfoSelection: runtime_initialize_Lean_Server_Completion_CompletionInfoSelection, initialize_Lean_Server_Completion_CompletionInfoSelection;
+        Lean_Server_CodeActions_Basic: runtime_initialize_Lean_Server_CodeActions_Basic, initialize_Lean_Server_CodeActions_Basic;
+        Lean_Language_Lean_Util: runtime_initialize_Lean_Language_Lean_Util, initialize_Lean_Language_Lean_Util;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_Completion_CompletionInfoSelection, runtime_initialize_Lean_Server_CodeActions_Basic, runtime_initialize_Lean_Language_Lean_Util] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Server_FileWorker_importAllUnknownIdentifiersProvider, l_Lean_Server_FileWorker_importUnknownIdentifiersProvider];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.compareRanges" = crate::server::code_actions::unknown_identifier::exports::compare_ranges {
+        fn l___private_Lean_Server_CodeActions_UnknownIdentifier_0__Lean_Server_FileWorker_compareRanges(x0: &lean_types::lean::syntax::Range, x1: &lean_types::lean::syntax::Range) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l___private_Lean_Server_CodeActions_UnknownIdentifier_0__Lean_Server_FileWorker_compareRanges___boxed;
+    }
+    port "Lean.Server.FileWorker.collectOpenNamespaces" = crate::server::code_actions::unknown_identifier::exports::collect_open_namespaces {
+        fn l_Lean_Server_FileWorker_collectOpenNamespaces(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>) -> lean_obj::LArray<lean_types::lean::data::lsp::internal::OpenNamespace>;
+    }
+    port "Lean.Server.FileWorker.computeIdQuery?" = crate::server::code_actions::unknown_identifier::exports::compute_id_query_q {
+        fn l_Lean_Server_FileWorker_computeIdQuery_x3f(x0: lean_types::lean::server::file_worker::utils::EditableDocument, x1: lean_types::lean::elab::info_tree::types::ContextInfo, x2: &lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::server::code_actions::unknown_identifier::Query>;
+        boxed l_Lean_Server_FileWorker_computeIdQuery_x3f___boxed;
+    }
+    port "Lean.Server.FileWorker.computeDotQuery?" = crate::server::code_actions::unknown_identifier::exports::compute_dot_query_q {
+        fn l_Lean_Server_FileWorker_computeDotQuery_x3f(x0: lean_types::lean::server::file_worker::utils::EditableDocument, x1: lean_types::lean::elab::info_tree::types::ContextInfo, x2: lean_types::lean::elab::info_tree::types::TermInfo, x3: void) -> eio lean_types::Option<lean_types::lean::server::code_actions::unknown_identifier::Query>;
+        boxed l_Lean_Server_FileWorker_computeDotQuery_x3f___boxed;
+    }
+    port "Lean.Server.FileWorker.computeDotIdQuery?" = crate::server::code_actions::unknown_identifier::exports::compute_dot_id_query_q {
+        fn l_Lean_Server_FileWorker_computeDotIdQuery_x3f(x0: lean_types::lean::server::file_worker::utils::EditableDocument, x1: lean_types::lean::elab::info_tree::types::ContextInfo, x2: &lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Name, x4: lean_types::lean::local_context::LocalContext, x5: lean_types::Option<lean_types::lean::expr::Expr>, x6: void) -> eio lean_types::Option<lean_types::lean::server::code_actions::unknown_identifier::Query>;
+        boxed l_Lean_Server_FileWorker_computeDotIdQuery_x3f___boxed;
+    }
+    port "Lean.Server.FileWorker.computeQueries" = crate::server::code_actions::unknown_identifier::exports::compute_queries {
+        fn l_Lean_Server_FileWorker_computeQueries(x0: lean_types::lean::server::file_worker::utils::EditableDocument, x1: lean_types::init::prelude::PosRaw, x2: &lean_types::lean::server::requests::RequestContext, x3: void) -> eio lean_obj::LArray<lean_types::lean::server::code_actions::unknown_identifier::Query>;
+        boxed l_Lean_Server_FileWorker_computeQueries___boxed;
+    }
+    port "Lean.Server.FileWorker.mkUnknownIdentifierCodeActionData" = crate::server::code_actions::unknown_identifier::exports::mk_unknown_identifier_code_action_data {
+        fn l_Lean_Server_FileWorker_mkUnknownIdentifierCodeActionData(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: lean_types::init::prelude::Name) -> lean_types::lean::server::code_actions::basic::CodeActionResolveData;
+    }
+    port "Lean.Server.FileWorker.importAllUnknownIdentifiersCodeAction" = crate::server::code_actions::unknown_identifier::exports::import_all_unknown_identifiers_code_action {
+        fn l_Lean_Server_FileWorker_importAllUnknownIdentifiersCodeAction(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: lean_obj::LString) -> lean_types::lean::data::lsp::code_actions::CodeAction;
+    }
+    port "Lean.Server.FileWorker.waitUnknownIdentifierRanges" = crate::server::code_actions::unknown_identifier::exports::wait_unknown_identifier_ranges {
+        fn l_Lean_Server_FileWorker_waitUnknownIdentifierRanges(x0: lean_types::lean::server::file_worker::utils::EditableDocument, x1: lean_types::lean::syntax::Range, x2: void) -> lean_types::Prod<lean_obj::LArray<lean_types::lean::syntax::Range>, lean_types::Boxed<bool>>;
+        boxed l_Lean_Server_FileWorker_waitUnknownIdentifierRanges___boxed;
+    }
+    port "Lean.Server.FileWorker.waitAllUnknownIdentifierMessageRanges" = crate::server::code_actions::unknown_identifier::exports::wait_all_unknown_identifier_message_ranges {
+        fn l_Lean_Server_FileWorker_waitAllUnknownIdentifierMessageRanges(x0: lean_types::lean::server::file_worker::utils::EditableDocument, x1: void) -> lean_obj::LArray<lean_types::lean::syntax::Range>;
+        boxed l_Lean_Server_FileWorker_waitAllUnknownIdentifierMessageRanges___boxed;
+    }
+    port "_private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.mkImportText" = crate::server::code_actions::unknown_identifier::exports::mk_import_text {
+        fn l___private_Lean_Server_CodeActions_UnknownIdentifier_0__Lean_Server_FileWorker_mkImportText(x0: lean_types::lean::elab::info_tree::types::ContextInfo, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
+    }
+    port "Lean.Server.FileWorker.handleUnknownIdentifierCodeAction" = crate::server::code_actions::unknown_identifier::exports::handle_unknown_identifier_code_action {
+        fn l_Lean_Server_FileWorker_handleUnknownIdentifierCodeAction(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::data::lsp::code_actions::CodeActionParams, x2: lean_types::lean::syntax::Range, x3: lean_obj::LString, x4: &lean_types::lean::server::requests::RequestContext, x5: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::code_actions::CodeAction>;
+        boxed l_Lean_Server_FileWorker_handleUnknownIdentifierCodeAction___boxed;
+    }
+    port "Lean.Server.FileWorker.handleResolveImportAllUnknownIdentifiersCodeAction?" = crate::server::code_actions::unknown_identifier::exports::handle_resolve_import_all_unknown_identifiers_code_action_q {
+        fn l_Lean_Server_FileWorker_handleResolveImportAllUnknownIdentifiersCodeAction_x3f(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::data::lsp::code_actions::CodeAction, x2: &lean_obj::LArray<lean_types::lean::syntax::Range>, x3: &lean_types::lean::server::requests::RequestContext, x4: void) -> eio lean_types::Option<lean_types::lean::data::lsp::code_actions::CodeAction>;
+        boxed l_Lean_Server_FileWorker_handleResolveImportAllUnknownIdentifiersCodeAction_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_completion = "Lean.Server.Completion";
+    initializers runtime_initialize_Lean_Server_Completion, meta_initialize_Lean_Server_Completion, initialize_Lean_Server_Completion;
+    imports [
+        Lean_Server_Completion_CompletionCollectors: runtime_initialize_Lean_Server_Completion_CompletionCollectors, initialize_Lean_Server_Completion_CompletionCollectors;
+        Std_Data_HashMap: runtime_initialize_Std_Data_HashMap, initialize_Std_Data_HashMap;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_Completion_CompletionCollectors, runtime_initialize_Std_Data_HashMap] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Server.Completion.0.Lean.Server.Completion.filterDuplicateCompletionItems" = crate::server::completion::exports::filter_duplicate_completion_items {
+        fn l___private_Lean_Server_Completion_0__Lean_Server_Completion_filterDuplicateCompletionItems(x0: &lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>) -> lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>;
+        boxed l___private_Lean_Server_Completion_0__Lean_Server_Completion_filterDuplicateCompletionItems___boxed;
+    }
+    port "Lean.Server.Completion.find?" = crate::server::completion::exports::find_q {
+        fn l_Lean_Server_Completion_find_x3f(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_types::lean::data::position::FileMap, x3: lean_types::init::prelude::PosRaw, x4: lean_types::init::prelude::Syntax, x5: lean_types::lean::elab::info_tree::types::InfoTree, x6: lean_types::lean::data::lsp::capabilities::ClientCapabilities, x7: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x8: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_types::lean::data::lsp::language_features::ResolvableCompletionList>;
+        boxed l_Lean_Server_Completion_find_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_completion_completioncollectors = "Lean.Server.Completion.CompletionCollectors";
+    initializers runtime_initialize_Lean_Server_Completion_CompletionCollectors, meta_initialize_Lean_Server_Completion_CompletionCollectors, initialize_Lean_Server_Completion_CompletionCollectors;
+    imports [
+        Lean_Data_FuzzyMatching: runtime_initialize_Lean_Data_FuzzyMatching, initialize_Lean_Data_FuzzyMatching;
+        Lean_Elab_Tactic_Doc: runtime_initialize_Lean_Elab_Tactic_Doc, initialize_Lean_Elab_Tactic_Doc;
+        Lean_Server_Completion_CompletionResolution: runtime_initialize_Lean_Server_Completion_CompletionResolution, initialize_Lean_Server_Completion_CompletionResolution;
+        Lean_Server_Completion_EligibleHeaderDecls: runtime_initialize_Lean_Server_Completion_EligibleHeaderDecls, initialize_Lean_Server_Completion_EligibleHeaderDecls;
+        Lean_Server_RequestCancellation: runtime_initialize_Lean_Server_RequestCancellation, initialize_Lean_Server_RequestCancellation;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_FuzzyMatching, runtime_initialize_Lean_Elab_Tactic_Doc, runtime_initialize_Lean_Server_Completion_CompletionResolution, runtime_initialize_Lean_Server_Completion_EligibleHeaderDecls, runtime_initialize_Lean_Server_RequestCancellation] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.normPrivateName?" = crate::server::completion::completion_collectors::exports::norm_private_name_q {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_normPrivateName_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_normPrivateName_x3f___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_normPrivateName_x3f___redArg(x0, x4 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_normPrivateName_x3f___redArg___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.matchDecl?" = crate::server::completion::completion_collectors::exports::match_decl_q {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchDecl_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: bool, x3: lean_types::init::prelude::Name, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchDecl_x3f___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchDecl_x3f___redArg(x0 borrowed, x1 borrowed, x2, x3, x7 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchDecl_x3f___redArg___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.matchAtomic" = crate::server::completion::completion_collectors::exports::match_atomic {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchAtomic(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: bool) -> bool;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchAtomic___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate" = crate::server::completion::completion_collectors::exports::truncate {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_truncate(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat) -> lean_types::init::prelude::Name;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.stripPrivatePrefix" = crate::server::completion::completion_collectors::exports::strip_private_prefix {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_stripPrivatePrefix(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_stripPrivatePrefix___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.cmpModPrivate" = crate::server::completion::completion_collectors::exports::cmp_mod_private {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_cmpModPrivate(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_cmpModPrivate___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.NameSetModPrivate.ofArray" = crate::server::completion::completion_collectors::exports::name_set_mod_private_of_array {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_NameSetModPrivate_ofArray(x0: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_NameSetModPrivate_ofArray___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.getDotCompletionTypeNameSet" = crate::server::completion::completion_collectors::exports::get_dot_completion_type_name_set {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_getDotCompletionTypeNameSet(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_getDotCompletionTypeNameSet___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDefEqToAppOf" = crate::server::completion::completion_collectors::exports::is_def_eq_to_app_of {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDefEqToAppOf(x0: lean_types::lean::expr::Expr, x1: &lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDefEqToAppOf___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotCompletionMethod" = crate::server::completion::completion_collectors::exports::is_dot_completion_method {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotCompletionMethod(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::declaration::ConstantInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotCompletionMethod___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotIdCompletionMethod.visit" = crate::server::completion::completion_collectors::exports::is_dot_id_completion_method_visit {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotIdCompletionMethod_visit(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotIdCompletionMethod_visit___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotIdCompletionMethod" = crate::server::completion::completion_collectors::exports::is_dot_id_completion_method {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotIdCompletionMethod(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: &lean_types::lean::declaration::ConstantInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotIdCompletionMethod___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.findEndSectionCompletionCandidates" = crate::server::completion::completion_collectors::exports::find_end_section_completion_candidates {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_findEndSectionCompletionCandidates(x0: &lean_obj::LArray<lean_obj::LString>, x1: lean_obj::LArray<lean_obj::LString>) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_findEndSectionCompletionCandidates___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.findEndSectionCompletionCandidates.mkCandidate" = crate::server::completion::completion_collectors::exports::mk_candidate {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_findEndSectionCompletionCandidates_mkCandidate(x0: lean_obj::LArray<lean_obj::LString>, x1: lean_obj::Nat) -> lean_obj::LString;
+    }
+    port "Lean.Server.Completion.endSectionCompletion" = crate::server::completion::completion_collectors::exports::end_section_completion {
+        fn l_Lean_Server_Completion_endSectionCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::Option<lean_types::init::prelude::Name>, x4: bool, x5: lean_types::List<lean_obj::LString>, x6: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>;
+        boxed l_Lean_Server_Completion_endSectionCompletion___boxed;
+    }
+    port "Lean.Server.Completion.tacticCompletion" = crate::server::completion::completion_collectors::exports::tactic_completion {
+        fn l_Lean_Server_Completion_tacticCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>;
+        boxed l_Lean_Server_Completion_tacticCompletion___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addItem" = crate::server::completion::completion_collectors::exports::add_item {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addItem(x0: lean_types::lean::data::lsp::language_features::CompletionItem, x1: lean_types::Option<lean_types::lean::data::lsp::language_features::CompletionIdentifier>, x2: slot, x3: slot cell, x4: slot, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addItem___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addItem___redArg(x0, x1, x2 borrowed, x3 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addItem___redArg___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addUnresolvedCompletionItem" = crate::server::completion::completion_collectors::exports::add_unresolved_completion_item {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addUnresolvedCompletionItem(x0: lean_types::init::prelude::Name, x1: lean_types::lean::data::lsp::language_features::CompletionIdentifier, x2: u8 as lean_types::lean::data::lsp::language_features::CompletionItemKind, x3: lean_obj::LArray<lean_types::lean::data::lsp::language_features::CompletionItemTag>, x4: slot, x5: slot cell, x6: slot, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addUnresolvedCompletionItem___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addUnresolvedCompletionItem___redArg(x0, x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addUnresolvedCompletionItem___redArg___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addUnresolvedCompletionItemForDecl" = crate::server::completion::completion_collectors::exports::add_unresolved_completion_item_for_decl {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addUnresolvedCompletionItemForDecl(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addUnresolvedCompletionItemForDecl___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addUnresolvedCompletionItemForDecl___redArg(x0, x1, x2 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addUnresolvedCompletionItemForDecl___redArg___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addKeywordCompletionItem" = crate::server::completion::completion_collectors::exports::add_keyword_completion_item {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addKeywordCompletionItem(x0: lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addKeywordCompletionItem___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addKeywordCompletionItem___redArg(x0, x1 borrowed, x2 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addKeywordCompletionItem___redArg___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addNamespaceCompletionItem" = crate::server::completion::completion_collectors::exports::add_namespace_completion_item {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addNamespaceCompletionItem(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addNamespaceCompletionItem___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addNamespaceCompletionItem___redArg(x0, x1 borrowed, x2 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_addNamespaceCompletionItem___redArg___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.bestLabelForDecl?" = crate::server::completion::completion_collectors::exports::best_label_for_decl_q {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_bestLabelForDecl_x3f(x0: lean_types::lean::elab::info_tree::types::ContextInfo, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_types::Option<lean_types::init::prelude::Name>> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_bestLabelForDecl_x3f___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.runM" = crate::server::completion::completion_collectors::exports::run_m {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_runM(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: lean_types::lean::local_context::LocalContext, x5: lean_obj::Obj, x6: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x7: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_runM___boxed;
+    }
+    port "Lean.Server.Completion.fieldIdCompletion" = crate::server::completion::completion_collectors::exports::field_id_completion {
+        fn l_Lean_Server_Completion_fieldIdCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: lean_types::lean::local_context::LocalContext, x5: lean_types::Option<lean_types::init::prelude::Name>, x6: lean_types::init::prelude::Name, x7: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x8: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>>;
+        boxed l_Lean_Server_Completion_fieldIdCompletion___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.idCompletionCore" = crate::server::completion::completion_collectors::exports::id_completion_core {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_idCompletionCore(x0: lean_types::lean::elab::info_tree::types::ContextInfo, x1: &lean_types::init::prelude::Syntax, x2: lean_types::init::prelude::Name, x3: lean_types::lean::server::completion::completion_utils::HoverInfo, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_idCompletionCore___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.idCompletionCore.searchAlias" = crate::server::completion::completion_collectors::exports::search_alias {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_idCompletionCore_searchAlias(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: lean_types::List<lean_types::init::prelude::Name>, x4: lean_types::init::prelude::Name, x5: slot, x6: slot cell, x7: slot, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_idCompletionCore_searchAlias___boxed;
+    }
+    port "Lean.Server.Completion.dotCompletion" = crate::server::completion::completion_collectors::exports::dot_completion {
+        fn l_Lean_Server_Completion_dotCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: lean_types::lean::elab::info_tree::types::TermInfo, x5: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x6: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>>;
+        boxed l_Lean_Server_Completion_dotCompletion___boxed;
+    }
+    port "Lean.Server.Completion.dotIdCompletion" = crate::server::completion::completion_collectors::exports::dot_id_completion {
+        fn l_Lean_Server_Completion_dotIdCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: lean_types::lean::local_context::LocalContext, x5: lean_types::init::prelude::Name, x6: lean_types::Option<lean_types::lean::expr::Expr>, x7: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x8: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>>;
+        boxed l_Lean_Server_Completion_dotIdCompletion___boxed;
+    }
+    port "Lean.Server.Completion.optionCompletion" = crate::server::completion::completion_collectors::exports::option_completion {
+        fn l_Lean_Server_Completion_optionCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: lean_types::init::prelude::Syntax, x5: lean_types::lean::data::lsp::capabilities::ClientCapabilities, x6: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>;
+        boxed l_Lean_Server_Completion_optionCompletion___boxed;
+    }
+    port "Lean.Server.Completion.errorNameCompletion" = crate::server::completion::completion_collectors::exports::error_name_completion {
+        fn l_Lean_Server_Completion_errorNameCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: lean_types::init::prelude::Syntax, x5: lean_types::lean::data::lsp::capabilities::ClientCapabilities, x6: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>;
+        boxed l_Lean_Server_Completion_errorNameCompletion___boxed;
+    }
+    port "Lean.Server.Completion.idCompletion" = crate::server::completion::completion_collectors::exports::id_completion {
+        fn l_Lean_Server_Completion_idCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: lean_types::lean::local_context::LocalContext, x5: lean_types::init::prelude::Syntax, x6: lean_types::init::prelude::Name, x7: lean_types::lean::server::completion::completion_utils::HoverInfo, x8: bool, x9: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x10: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>>;
+        boxed l_Lean_Server_Completion_idCompletion___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate.go" = crate::server::completion::completion_collectors::exports::truncate_go {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_truncate_go(x0: lean_obj::Nat, x1: lean_types::init::prelude::Name) -> lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Nat>;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.completeNamespaces" = crate::server::completion::completion_collectors::exports::complete_namespaces {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_completeNamespaces(x0: lean_types::lean::elab::info_tree::types::ContextInfo, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj> via lean_types::monad::CompletionM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_completeNamespaces___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -305,6 +640,127 @@ lean_obj::export! {
     port "Lean.Lsp.ImportCompletion.computeCompletions" = crate::server::completion::import_completion::compute_completions {
         fn l_Lean_Lsp_ImportCompletion_computeCompletions(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: &lean_types::lean::data::position::FileMap, x3: lean_types::init::prelude::TSyntax, x4: void) -> eio lean_types::lean::data::lsp::language_features::CompletionList;
         boxed l_Lean_Lsp_ImportCompletion_computeCompletions___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_completion_syntheticcompletion = "Lean.Server.Completion.SyntheticCompletion";
+    initializers runtime_initialize_Lean_Server_Completion_SyntheticCompletion, meta_initialize_Lean_Server_Completion_SyntheticCompletion, initialize_Lean_Server_Completion_SyntheticCompletion;
+    imports [
+        Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
+        Lean_Server_Completion_CompletionUtils: runtime_initialize_Lean_Server_Completion_CompletionUtils, initialize_Lean_Server_Completion_CompletionUtils;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Server_Completion_CompletionUtils] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findClosestInfoWithLocalContextAt?" = crate::server::completion::synthetic_completion::exports::find_closest_info_with_local_context_at_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findClosestInfoWithLocalContextAt_x3f(x0: lean_types::init::prelude::PosRaw, x1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::elab::info_tree::types::Info>>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticIdentifierCompletion?" = crate::server::completion::synthetic_completion::exports::find_synthetic_identifier_completion_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findSyntheticIdentifierCompletion_x3f(x0: lean_types::init::prelude::PosRaw, x1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion" = crate::server::completion::synthetic_completion::exports::is_synthetic_tactic_completion {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findOutermostContextInfo?" = crate::server::completion::synthetic_completion::exports::find_outermost_context_info_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findOutermostContextInfo_x3f(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticTacticCompletion?" = crate::server::completion::synthetic_completion::exports::find_synthetic_tactic_completion_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findSyntheticTacticCompletion_x3f(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findSyntheticTacticCompletion_x3f___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findExpectedTypeAt" = crate::server::completion::synthetic_completion::exports::find_expected_type_at {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findExpectedTypeAt(x0: lean_types::lean::elab::info_tree::types::InfoTree, x1: lean_types::init::prelude::PosRaw) -> lean_types::Option<lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::expr::Expr>>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticStructFieldCompletion" = crate::server::completion::synthetic_completion::exports::is_synthetic_struct_field_completion {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticStructFieldCompletion(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticStructFieldCompletion___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticFieldCompletion?" = crate::server::completion::synthetic_completion::exports::find_synthetic_field_completion_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findSyntheticFieldCompletion_x3f(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
+    }
+    port "Lean.Server.Completion.findSyntheticCompletions" = crate::server::completion::synthetic_completion::exports::find_synthetic_completions {
+        fn l_Lean_Server_Completion_findSyntheticCompletions(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_obj::LArray<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest?" = crate::server::completion::synthetic_completion::exports::find_best_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findBest_x3f(x0: _ O, x1: lean_types::lean::elab::info_tree::types::InfoTree, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        red_arg l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findBest_x3f___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest?.choose" = crate::server::completion::synthetic_completion::exports::find_best_choose {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findBest_x3f_choose(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: lean_types::lean::elab::info_tree::types::Info, x5: lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::elab::info_tree::types::InfoTree>, x6: lean_types::List<lean_types::Option<lean_types::Option<lean_obj::Obj>>>) -> lean_types::Option<lean_obj::Obj>;
+        red_arg l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findBest_x3f_choose___redArg(x1, x2, x3, x4, x5, x6);
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest?.isBetter" = crate::server::completion::synthetic_completion::exports::find_best_is_better {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findBest_x3f_isBetter(x0: _ O, x1: lean_obj::Obj, x2: lean_types::Option<lean_obj::Obj>, x3: lean_types::Option<lean_obj::Obj>) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findBest_x3f_isBetter___boxed;
+        red_arg l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findBest_x3f_isBetter___redArg(x1, x2, x3) boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findBest_x3f_isBetter___redArg___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findClosestInfoWithLocalContextAt?.isBetter" = crate::server::completion::synthetic_completion::exports::closest_is_better {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findClosestInfoWithLocalContextAt_x3f_isBetter(x0: &lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::elab::info_tree::types::Info>, x1: &lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::elab::info_tree::types::Info>) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findClosestInfoWithLocalContextAt_x3f_isBetter___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isCursorOnWhitespace" = crate::server::completion::synthetic_completion::exports::is_cursor_on_whitespace {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isCursorOnWhitespace(x0: &lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isCursorOnWhitespace___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isCursorInProperWhitespace" = crate::server::completion::synthetic_completion::exports::is_cursor_in_proper_whitespace {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isCursorInProperWhitespace(x0: &lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isCursorInProperWhitespace___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.countLeadingSpaces" = crate::server::completion::synthetic_completion::exports::count_leading_spaces {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_countLeadingSpaces(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw) -> lean_obj::Nat;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_countLeadingSpaces___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.getTacticsNode?" = crate::server::completion::synthetic_completion::exports::get_tactics_node_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_getTacticsNode_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.go" = crate::server::completion::synthetic_completion::exports::tactic_go {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_go(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::lean::data::position::Position, x3: lean_types::init::prelude::Syntax, x4: lean_obj::Nat, x5: lean_types::Option<lean_types::init::prelude::PosRaw>) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_go___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isAtExpectedTacticIndentation" = crate::server::completion::synthetic_completion::exports::is_at_expected_tactic_indentation {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isAtExpectedTacticIndentation(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::Option<lean_types::init::prelude::PosRaw>) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isAtExpectedTacticIndentation___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionAfterSemicolon" = crate::server::completion::synthetic_completion::exports::is_completion_after_semicolon {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isCompletionAfterSemicolon(x0: &lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isCompletionAfterSemicolon___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionInEmptyTacticBlock" = crate::server::completion::synthetic_completion::exports::is_completion_in_empty_tactic_block {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isCompletionInEmptyTacticBlock(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax, x3: &lean_types::Option<lean_types::init::prelude::PosRaw>) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isCompletionInEmptyTacticBlock___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionOnTacticBlockIndentation" = crate::server::completion::synthetic_completion::exports::is_completion_on_tactic_block_indentation {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isCompletionOnTacticBlockIndentation(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::lean::data::position::Position, x3: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isCompletionOnTacticBlockIndentation___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isEmpty" = crate::server::completion::synthetic_completion::exports::is_empty {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isEmpty(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isEmpty___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isEmptyTacticBlock" = crate::server::completion::synthetic_completion::exports::is_empty_tactic_block {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isEmptyTacticBlock(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion_isEmptyTacticBlock___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findOutermostContextInfo?.go" = crate::server::completion::synthetic_completion::exports::find_outermost_context_info_go {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findOutermostContextInfo_x3f_go(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.foldWithLeadingToken" = crate::server::completion::synthetic_completion::exports::fold_with_leading_token {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_foldWithLeadingToken(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_foldWithLeadingToken___boxed;
+        red_arg l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_foldWithLeadingToken___redArg(x2, x3, x4);
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.foldWithLeadingToken.go" = crate::server::completion::synthetic_completion::exports::fold_with_leading_token_go_export {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_foldWithLeadingToken_go(x0: _ O, x1: lean_obj::Obj, x2: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x3: lean_types::Option<lean_types::init::prelude::Syntax>, x4: lean_obj::Obj, x5: lean_types::init::prelude::Syntax) -> lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_obj::Obj>;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_foldWithLeadingToken_go___boxed;
+        red_arg l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_foldWithLeadingToken_go___redArg(x1, x3, x4, x5);
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findWithLeadingToken?" = crate::server::completion::synthetic_completion::exports::find_with_leading_token_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findWithLeadingToken_x3f(x0: lean_obj::Obj, x1: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
     }
 }
 
@@ -3675,79 +4131,145 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_server_codeactions_attr_pending;
-    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkHoleCodeAction.unsafe_1" = crate::server::code_actions::attr::exports::mk_hole_code_action_unsafe_1 {
-        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkHoleCodeAction_unsafe__1(x0: lean_types::init::prelude::Name, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::lean::data::options::Options) -> lean_obj::Obj;
-        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkHoleCodeAction_unsafe__1___boxed;
+    module lean_widget_userwidget = "Lean.Widget.UserWidget";
+    initializers runtime_initialize_Lean_Widget_UserWidget, meta_initialize_Lean_Widget_UserWidget, initialize_Lean_Widget_UserWidget;
+    imports [
+        Lean_Elab_Eval: runtime_initialize_Lean_Elab_Eval, initialize_Lean_Elab_Eval;
+        Lean_Server_Rpc_RequestHandling: runtime_initialize_Lean_Server_Rpc_RequestHandling, initialize_Lean_Server_Rpc_RequestHandling;
+        Lean_Language_Lean_Util: runtime_initialize_Lean_Language_Lean_Util, initialize_Lean_Language_Lean_Util;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Server_Rpc_RequestHandling, runtime_initialize_Lean_Language_Lean_Util] meta [];
+    forward [
+        l_Lean_Widget_PanelWidgetsExtEntry_ctorElim(O, O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Widget_PanelWidgetsExtEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.ctorElim (boxed)
+        l_Lean_Widget_PanelWidgetsExtEntry_ctorElim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_PanelWidgetsExtEntry_global_elim(O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.global.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_PanelWidgetsExtEntry_global_elim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.global.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_PanelWidgetsExtEntry_local_elim(O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.local.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_PanelWidgetsExtEntry_local_elim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.local.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_addPanelWidgetGlobal(O, O, O, O, u64, O) -> O; // Lean.Widget.addPanelWidgetGlobal def (Erased, Object, Object, Object, UInt64, TObject) : TObject
+        l_Lean_Widget_addPanelWidgetGlobal___boxed(O, O, O, O, O, O) -> O; // Lean.Widget.addPanelWidgetGlobal (boxed)
+        l_Lean_Widget_addPanelWidgetGlobal___redArg(O, O, O, u64, O) -> O; // Lean.Widget.addPanelWidgetGlobal._redArg def (Object, Object, Object, UInt64, TObject) : TObject
+        l_Lean_Widget_addPanelWidgetGlobal___redArg___boxed(O, O, O, O, O) -> O; // Lean.Widget.addPanelWidgetGlobal._redArg (boxed)
+        l_Lean_Widget_addPanelWidgetLocal(O, O, O, O) -> O; // Lean.Widget.addPanelWidgetLocal def (Erased, @& Object, Object, Object) : TObject
+        l_Lean_Widget_addPanelWidgetLocal___boxed(O, O, O, O) -> O; // Lean.Widget.addPanelWidgetLocal (boxed)
+        l_Lean_Widget_addPanelWidgetLocal___redArg(O, O) -> O; // Lean.Widget.addPanelWidgetLocal._redArg def (Object, Object) : TObject
+        l_Lean_Widget_addPanelWidgetScoped(O, O, O, O, u64, O) -> O; // Lean.Widget.addPanelWidgetScoped def (Erased, Object, Object, Object, UInt64, TObject) : TObject
+        l_Lean_Widget_addPanelWidgetScoped___boxed(O, O, O, O, O, O) -> O; // Lean.Widget.addPanelWidgetScoped (boxed)
+        l_Lean_Widget_addPanelWidgetScoped___redArg(O, O, O, u64, O) -> O; // Lean.Widget.addPanelWidgetScoped._redArg def (Object, Object, Object, UInt64, TObject) : TObject
+        l_Lean_Widget_addPanelWidgetScoped___redArg___boxed(O, O, O, O, O) -> O; // Lean.Widget.addPanelWidgetScoped._redArg (boxed)
+        l_Lean_Widget_erasePanelWidget(O, O, O, u64) -> O; // Lean.Widget.erasePanelWidget def (Erased, @& Object, Object, UInt64) : TObject
+        l_Lean_Widget_erasePanelWidget___boxed(O, O, O, O) -> O; // Lean.Widget.erasePanelWidget (boxed)
+        l_Lean_Widget_erasePanelWidget___redArg(O, u64) -> O; // Lean.Widget.erasePanelWidget._redArg def (Object, UInt64) : TObject
+        l_Lean_Widget_erasePanelWidget___redArg___boxed(O, O) -> O; // Lean.Widget.erasePanelWidget._redArg (boxed)
+        l_Lean_Widget_instFromJsonGetWidgetSourceParams_fromJson(O) -> O; // Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson def (TObject) : Object
+        l_Lean_Widget_instFromJsonUserWidgetDefinition_fromJson(O) -> O; // Lean.Widget.instFromJsonUserWidgetDefinition.fromJson def (TObject) : Object
+        l_Lean_Widget_instFromJsonWidgetSource_fromJson(O) -> O; // Lean.Widget.instFromJsonWidgetSource.fromJson def (TObject) : Object
+        l_Lean_Widget_instToJsonGetWidgetSourceParams_toJson(O) -> O; // Lean.Widget.instToJsonGetWidgetSourceParams.toJson def (Object) : TObject
+        l_Lean_Widget_instToJsonUserWidgetDefinition_toJson(O) -> O; // Lean.Widget.instToJsonUserWidgetDefinition.toJson def (Object) : TObject
+        l_Lean_Widget_instToJsonWidgetSource_toJson(O) -> O; // Lean.Widget.instToJsonWidgetSource.toJson def (Object) : TObject
+        l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalModuleUnsafe(O, O, O, O, O) -> O; // _private.Lean.Widget.UserWidget.0.Lean.Widget.evalModuleUnsafe def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalModuleUnsafe___boxed(O, O, O, O, O, O) -> O; // _private.Lean.Widget.UserWidget.0.Lean.Widget.evalModuleUnsafe (boxed)
+        l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe(O, O, O, O, O) -> O; // _private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe___boxed(O, O, O, O, O, O) -> O; // _private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe (boxed)
+    ];
+    aliases [l_Lean_Widget_instFromJsonGetWidgetSourceParams, l_Lean_Widget_instFromJsonUserWidgetDefinition, l_Lean_Widget_instFromJsonWidgetSource, l_Lean_Widget_instInhabitedUserWidgetDefinition, l_Lean_Widget_instInhabitedUserWidgetDefinition_default, l_Lean_Widget_instInhabitedWidgetSource, l_Lean_Widget_instInhabitedWidgetSource_default, l_Lean_Widget_instRpcEncodableGetWidgetsResponse, l_Lean_Widget_instRpcEncodablePanelWidgetInstance, l_Lean_Widget_instToJsonGetWidgetSourceParams, l_Lean_Widget_instToJsonUserWidgetDefinition, l_Lean_Widget_instToJsonWidgetSource, l_Lean_Widget_instToModuleModule, l_Lean_Widget_instToModuleUserWidgetDefinition];
+    globals [l_Lean_Widget_widgetModuleAttrImpl, l___private_Lean_Widget_UserWidget_0__Lean_Widget_panelWidgetsExt, l___private_Lean_Widget_UserWidget_0__Lean_Widget_builtinModulesRef, l___private_Lean_Widget_UserWidget_0__Lean_Widget_moduleRegistry];
+    scalar_globals [];
+    port "Lean.Widget.addBuiltinModule" = crate::widget::user_widget::exports::add_builtin_module {
+        fn l_Lean_Widget_addBuiltinModule(x0: lean_types::init::prelude::Name, x1: lean_types::lean::widget::types::Module, x2: void) -> eio ();
+        boxed l_Lean_Widget_addBuiltinModule___boxed;
     }
-    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkCommandCodeAction.unsafe_1" = crate::server::code_actions::attr::exports::mk_command_code_action_unsafe_1 {
-        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkCommandCodeAction_unsafe__1(x0: lean_types::init::prelude::Name, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::lean::data::options::Options) -> lean_obj::Obj;
-        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkCommandCodeAction_unsafe__1___boxed;
+    port "Lean.Widget.evalPanelWidgets" = crate::widget::user_widget::exports::eval_panel_widgets {
+        fn l_Lean_Widget_evalPanelWidgets(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::widget::types::WidgetInstance> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Widget_evalPanelWidgets___boxed;
     }
-    port "Lean.CodeAction.mkHoleCodeAction" = crate::server::code_actions::attr::exports::mk_hole_code_action {
-        fn l_Lean_CodeAction_mkHoleCodeAction(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
-        boxed l_Lean_CodeAction_mkHoleCodeAction___boxed;
+    port "Lean.Widget.WidgetInstance.ofHash" = crate::widget::user_widget::exports::of_hash {
+        fn l_Lean_Widget_WidgetInstance_ofHash(x0: u64, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::widget::types::WidgetInstance via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Widget_WidgetInstance_ofHash___boxed;
     }
-    port "Lean.CodeAction.mkCommandCodeAction" = crate::server::code_actions::attr::exports::mk_command_code_action {
-        fn l_Lean_CodeAction_mkCommandCodeAction(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
-        boxed l_Lean_CodeAction_mkCommandCodeAction___boxed;
+    port "Lean.Widget.savePanelWidgetInfo" = crate::widget::user_widget::exports::save_panel_widget_info {
+        fn l_Lean_Widget_savePanelWidgetInfo(x0: u64, x1: lean_obj::Obj, x2: lean_types::init::prelude::Syntax, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Widget_savePanelWidgetInfo___boxed;
     }
-    port "Lean.CodeAction.CommandCodeActions.insert" = crate::server::code_actions::attr::exports::insert {
-        fn l_Lean_CodeAction_CommandCodeActions_insert(x0: lean_types::lean::server::code_actions::attr::CommandCodeActions, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: lean_obj::Obj) -> lean_types::lean::server::code_actions::attr::CommandCodeActions;
-        boxed l_Lean_CodeAction_CommandCodeActions_insert___boxed;
+    port "Lean.Widget.widgetInfosAt?" = crate::widget::user_widget::exports::widget_infos_at_q {
+        fn l_Lean_Widget_widgetInfosAt_x3f(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::elab::info_tree::types::InfoTree, x2: lean_obj::Nat) -> lean_types::List<lean_types::lean::elab::info_tree::types::UserWidgetInfo>;
     }
-    port "Lean.CodeAction.insertBuiltin" = crate::server::code_actions::attr::exports::insert_builtin {
-        fn l_Lean_CodeAction_insertBuiltin(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_obj::Obj, x2: void) -> eio ();
-        boxed l_Lean_CodeAction_insertBuiltin___boxed;
+    port "Lean.Widget.getWidgetSource" = crate::widget::user_widget::exports::get_widget_source {
+        fn l_Lean_Widget_getWidgetSource(x0: lean_types::lean::widget::user_widget::GetWidgetSourceParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Widget_getWidgetSource___boxed;
+    }
+    port "Lean.Widget.getWidgets" = crate::widget::user_widget::exports::get_widgets {
+        fn l_Lean_Widget_getWidgets(x0: lean_types::lean::data::lsp::basic_aux::Position, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Widget_getWidgets___boxed;
     }
 }
 
 lean_obj::export! {
-    pending lean_server_codeactions_provider_pending;
-    port "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.visit" = crate::server::code_actions::provider::exports::visit {
-        fn l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_visit(x0: &lean_types::lean::syntax::Range, x1: &lean_types::init::prelude::Syntax, x2: lean_types::Option<lean_types::init::prelude::PosRaw>) -> lean_types::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_visit___boxed;
+    pending lean_server_completion_completioncollectors_pending;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.normPrivateName?" = crate::server::completion::completion_collectors::exports::norm_private_name_q {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_normPrivateName_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_normPrivateName_x3f___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_normPrivateName_x3f___redArg(x0, x4 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_normPrivateName_x3f___redArg___boxed;
     }
-    port "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.merge" = crate::server::code_actions::provider::exports::merge {
-        fn l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_merge(x0: &lean_types::Option<lean_types::lean::server::code_actions::provider::FindTacticResult>, x1: &lean_types::lean::server::code_actions::provider::FindTacticResult) -> lean_types::lean::server::code_actions::provider::FindTacticResult;
-        boxed l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_merge___boxed;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.matchDecl?" = crate::server::completion::completion_collectors::exports::match_decl_q {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchDecl_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: bool, x3: lean_types::init::prelude::Name, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchDecl_x3f___boxed;
+        red_arg l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchDecl_x3f___redArg(x0 borrowed, x1 borrowed, x2, x3, x7 borrowed, void) boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchDecl_x3f___redArg___boxed;
     }
-    port "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.go" = crate::server::code_actions::provider::exports::go {
-        fn l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_go(x0: lean_obj::Obj, x1: lean_types::lean::syntax::Range, x2: lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_obj::Nat>>, x3: lean_types::init::prelude::Syntax, x4: lean_types::Option<lean_types::init::prelude::PosRaw>) -> lean_types::Option<lean_types::Option<lean_types::lean::server::code_actions::provider::FindTacticResult>>;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.matchAtomic" = crate::server::completion::completion_collectors::exports::match_atomic {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchAtomic(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: bool) -> bool;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_matchAtomic___boxed;
     }
-    port "Lean.CodeAction.findTactic?" = crate::server::code_actions::provider::exports::find_tactic_q {
-        fn l_Lean_CodeAction_findTactic_x3f(x0: lean_obj::Obj, x1: lean_types::lean::syntax::Range, x2: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::lean::server::code_actions::provider::FindTacticResult>;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate" = crate::server::completion::completion_collectors::exports::truncate {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_truncate(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat) -> lean_types::init::prelude::Name;
     }
-    port "Lean.CodeAction.findInfoTree?" = crate::server::code_actions::provider::exports::find_info_tree_q {
-        fn l_Lean_CodeAction_findInfoTree_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_types::lean::syntax::Range, x2: lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>, x3: lean_types::lean::elab::info_tree::types::InfoTree, x4: lean_obj::Obj, x5: bool) -> lean_types::Option<lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::elab::info_tree::types::InfoTree>>;
-        boxed l_Lean_CodeAction_findInfoTree_x3f___boxed;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.stripPrivatePrefix" = crate::server::completion::completion_collectors::exports::strip_private_prefix {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_stripPrivatePrefix(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_stripPrivatePrefix___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_server_codeactions_unknownidentifier_pending;
-    port "_private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.compareRanges" = crate::server::code_actions::unknown_identifier::exports::compare_ranges {
-        fn l___private_Lean_Server_CodeActions_UnknownIdentifier_0__Lean_Server_FileWorker_compareRanges(x0: &lean_types::lean::syntax::Range, x1: &lean_types::lean::syntax::Range) -> u8 as lean_types::init::data::ord::basic::Ordering;
-        boxed l___private_Lean_Server_CodeActions_UnknownIdentifier_0__Lean_Server_FileWorker_compareRanges___boxed;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.cmpModPrivate" = crate::server::completion::completion_collectors::exports::cmp_mod_private {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_cmpModPrivate(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_cmpModPrivate___boxed;
     }
-    port "Lean.Server.FileWorker.collectOpenNamespaces" = crate::server::code_actions::unknown_identifier::exports::collect_open_namespaces {
-        fn l_Lean_Server_FileWorker_collectOpenNamespaces(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>) -> lean_obj::LArray<lean_types::lean::data::lsp::internal::OpenNamespace>;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.NameSetModPrivate.ofArray" = crate::server::completion::completion_collectors::exports::name_set_mod_private_of_array {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_NameSetModPrivate_ofArray(x0: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_NameSetModPrivate_ofArray___boxed;
     }
-    port "Lean.Server.FileWorker.computeIdQuery?" = crate::server::code_actions::unknown_identifier::exports::compute_id_query_q {
-        fn l_Lean_Server_FileWorker_computeIdQuery_x3f(x0: lean_types::lean::server::file_worker::utils::EditableDocument, x1: lean_types::lean::elab::info_tree::types::ContextInfo, x2: &lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::server::code_actions::unknown_identifier::Query>;
-        boxed l_Lean_Server_FileWorker_computeIdQuery_x3f___boxed;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.getDotCompletionTypeNameSet" = crate::server::completion::completion_collectors::exports::get_dot_completion_type_name_set {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_getDotCompletionTypeNameSet(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_getDotCompletionTypeNameSet___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_server_completion_pending;
-    port "_private.Lean.Server.Completion.0.Lean.Server.Completion.filterDuplicateCompletionItems" = crate::server::completion::exports::filter_duplicate_completion_items {
-        fn l___private_Lean_Server_Completion_0__Lean_Server_Completion_filterDuplicateCompletionItems(x0: &lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>) -> lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>;
-        boxed l___private_Lean_Server_Completion_0__Lean_Server_Completion_filterDuplicateCompletionItems___boxed;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDefEqToAppOf" = crate::server::completion::completion_collectors::exports::is_def_eq_to_app_of {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDefEqToAppOf(x0: lean_types::lean::expr::Expr, x1: &lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDefEqToAppOf___boxed;
     }
-    port "Lean.Server.Completion.find?" = crate::server::completion::exports::find_q {
-        fn l_Lean_Server_Completion_find_x3f(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_types::lean::data::position::FileMap, x3: lean_types::init::prelude::PosRaw, x4: lean_types::init::prelude::Syntax, x5: lean_types::lean::elab::info_tree::types::InfoTree, x6: lean_types::lean::data::lsp::capabilities::ClientCapabilities, x7: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x8: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_types::lean::data::lsp::language_features::ResolvableCompletionList>;
-        boxed l_Lean_Server_Completion_find_x3f___boxed;
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotCompletionMethod" = crate::server::completion::completion_collectors::exports::is_dot_completion_method {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotCompletionMethod(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::declaration::ConstantInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotCompletionMethod___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotIdCompletionMethod.visit" = crate::server::completion::completion_collectors::exports::is_dot_id_completion_method_visit {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotIdCompletionMethod_visit(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotIdCompletionMethod_visit___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotIdCompletionMethod" = crate::server::completion::completion_collectors::exports::is_dot_id_completion_method {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotIdCompletionMethod(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: &lean_types::lean::declaration::ConstantInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_isDotIdCompletionMethod___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.findEndSectionCompletionCandidates" = crate::server::completion::completion_collectors::exports::find_end_section_completion_candidates {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_findEndSectionCompletionCandidates(x0: &lean_obj::LArray<lean_obj::LString>, x1: lean_obj::LArray<lean_obj::LString>) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_findEndSectionCompletionCandidates___boxed;
+    }
+    port "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.findEndSectionCompletionCandidates.mkCandidate" = crate::server::completion::completion_collectors::exports::mk_candidate {
+        fn l___private_Lean_Server_Completion_CompletionCollectors_0__Lean_Server_Completion_findEndSectionCompletionCandidates_mkCandidate(x0: lean_obj::LArray<lean_obj::LString>, x1: lean_obj::Nat) -> lean_obj::LString;
+    }
+    port "Lean.Server.Completion.endSectionCompletion" = crate::server::completion::completion_collectors::exports::end_section_completion {
+        fn l_Lean_Server_Completion_endSectionCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::Option<lean_types::init::prelude::Name>, x4: bool, x5: lean_types::List<lean_obj::LString>, x6: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>;
+        boxed l_Lean_Server_Completion_endSectionCompletion___boxed;
+    }
+    port "Lean.Server.Completion.tacticCompletion" = crate::server::completion::completion_collectors::exports::tactic_completion {
+        fn l_Lean_Server_Completion_tacticCompletion(x0: lean_obj::LString, x1: lean_types::lean::data::lsp::basic_aux::Position, x2: lean_obj::Nat, x3: lean_types::lean::elab::info_tree::types::ContextInfo, x4: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::language_features::ResolvableCompletionItem>;
+        boxed l_Lean_Server_Completion_tacticCompletion___boxed;
     }
 }
 
@@ -3844,6 +4366,40 @@ lean_obj::export! {
     port "Lean.Server.Completion.getDotIdCompletionTypeNames" = crate::server::completion::completion_utils::get_dot_id_completion_type_names {
         fn l_Lean_Server_Completion_getDotIdCompletionTypeNames(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Server_Completion_getDotIdCompletionTypeNames___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_server_completion_syntheticcompletion_pending;
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findClosestInfoWithLocalContextAt?" = crate::server::completion::synthetic_completion::exports::find_closest_info_with_local_context_at_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findClosestInfoWithLocalContextAt_x3f(x0: lean_types::init::prelude::PosRaw, x1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::elab::info_tree::types::Info>>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticIdentifierCompletion?" = crate::server::completion::synthetic_completion::exports::find_synthetic_identifier_completion_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findSyntheticIdentifierCompletion_x3f(x0: lean_types::init::prelude::PosRaw, x1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion" = crate::server::completion::synthetic_completion::exports::is_synthetic_tactic_completion {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticTacticCompletion___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findOutermostContextInfo?" = crate::server::completion::synthetic_completion::exports::find_outermost_context_info_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findOutermostContextInfo_x3f(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ContextInfo>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticTacticCompletion?" = crate::server::completion::synthetic_completion::exports::find_synthetic_tactic_completion_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findSyntheticTacticCompletion_x3f(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findSyntheticTacticCompletion_x3f___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findExpectedTypeAt" = crate::server::completion::synthetic_completion::exports::find_expected_type_at {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findExpectedTypeAt(x0: lean_types::lean::elab::info_tree::types::InfoTree, x1: lean_types::init::prelude::PosRaw) -> lean_types::Option<lean_types::Prod<lean_types::lean::elab::info_tree::types::ContextInfo, lean_types::lean::expr::Expr>>;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticStructFieldCompletion" = crate::server::completion::synthetic_completion::exports::is_synthetic_struct_field_completion {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticStructFieldCompletion(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_isSyntheticStructFieldCompletion___boxed;
+    }
+    port "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticFieldCompletion?" = crate::server::completion::synthetic_completion::exports::find_synthetic_field_completion_q {
+        fn l___private_Lean_Server_Completion_SyntheticCompletion_0__Lean_Server_Completion_findSyntheticFieldCompletion_x3f(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::Option<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
+    }
+    port "Lean.Server.Completion.findSyntheticCompletions" = crate::server::completion::synthetic_completion::exports::find_synthetic_completions {
+        fn l_Lean_Server_Completion_findSyntheticCompletions(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_obj::LArray<lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo>;
     }
 }
 
@@ -4500,5 +5056,28 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_server_asynclist, lean_server_codeactions_basic, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext];
+    pending lean_widget_userwidget_pending;
+    port "Lean.Widget.addBuiltinModule" = crate::widget::user_widget::exports::add_builtin_module {
+        fn l_Lean_Widget_addBuiltinModule(x0: lean_types::init::prelude::Name, x1: lean_types::lean::widget::types::Module, x2: void) -> eio ();
+        boxed l_Lean_Widget_addBuiltinModule___boxed;
+    }
+    port "Lean.Widget.evalPanelWidgets" = crate::widget::user_widget::exports::eval_panel_widgets {
+        fn l_Lean_Widget_evalPanelWidgets(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::widget::types::WidgetInstance> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Widget_evalPanelWidgets___boxed;
+    }
+    port "Lean.Widget.WidgetInstance.ofHash" = crate::widget::user_widget::exports::of_hash {
+        fn l_Lean_Widget_WidgetInstance_ofHash(x0: u64, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::widget::types::WidgetInstance via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Widget_WidgetInstance_ofHash___boxed;
+    }
+    port "Lean.Widget.savePanelWidgetInfo" = crate::widget::user_widget::exports::save_panel_widget_info {
+        fn l_Lean_Widget_savePanelWidgetInfo(x0: u64, x1: lean_obj::Obj, x2: lean_types::init::prelude::Syntax, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Widget_savePanelWidgetInfo___boxed;
+    }
+    port "Lean.Widget.widgetInfosAt?" = crate::widget::user_widget::exports::widget_infos_at_q {
+        fn l_Lean_Widget_widgetInfosAt_x3f(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::elab::info_tree::types::InfoTree, x2: lean_obj::Nat) -> lean_types::List<lean_types::lean::elab::info_tree::types::UserWidgetInfo>;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
 }

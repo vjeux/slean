@@ -1567,10 +1567,4 @@ Lean.SubExpr.instToJsonGoalsLocation.toJson = derived::lean_sub_expr_inst_to_jso
 Lean.instBEqTraceResult.beq = derived::lean_inst_beq_trace_result_beq
 Lean.instReprTraceResult.repr = derived::lean_inst_repr_trace_result_repr
 Lean.Util.ParamMinimizer.instReprStatus.repr = derived::lean_util_param_minimizer_inst_repr_status_repr
-Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson = derived::lean_widget_inst_from_json_get_widget_source_params_from_json
-Lean.Widget.instToJsonGetWidgetSourceParams.toJson = derived::lean_widget_inst_to_json_get_widget_source_params_to_json
-Lean.Widget.instFromJsonUserWidgetDefinition.fromJson = derived::lean_widget_inst_from_json_user_widget_definition_from_json
-Lean.Widget.instToJsonUserWidgetDefinition.toJson = derived::lean_widget_inst_to_json_user_widget_definition_to_json
-_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq = derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_beq
-_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash = derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash
 # ---- end of derived instances ----
