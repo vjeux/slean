@@ -212,3 +212,74 @@ pub fn syntax_node_kind_of_attr_param(
     lean_calls::lean::elab::util::throw_error_at_syntax_node_kind(m, msg)?;
     unreachable!("throwError returns no value")
 }
+
+/// `expandMacroImpl? env stx`: the first macro registered for `stx`'s kind that does not throw
+/// `unsupportedSyntax`, with its expansion (under a fresh macro scope) or the exception it threw;
+/// a non-builtin macro that expands is recorded in `expandedMacroDecls`.
+pub fn expand_macro_impl_q(
+    env: lean_types::lean::environment::LeanEnvironment,
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResult<
+    lean_types::Option<
+        lean_types::Prod<
+            Name,
+            lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>,
+        >,
+    >,
+> {
+    use lean_types::ProdApi as _;
+    use lean_types::init::prelude::{
+        ContextApi as _, ExceptApi as _, ResultApi as _, StateApi as _,
+    };
+    use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi as _, OLeanEntryApi as _};
+    type Ex = lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>;
+    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let entries = lean_calls::lean::keyed_decls_attribute::get_entries(
+        lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
+        env,
+        &kind,
+    );
+    let mut st = st;
+    for e in entries.iter() {
+        let decl_name = e.to_o_lean_entry().decl_name().clone();
+        let fresh = st.macro_scope().clone();
+        let st1 = st
+            .clone()
+            .with_macro_scope(fresh.add(&lean_obj::Nat::from_u64(1)));
+        let ctx1 = ctx.clone().with_curr_macro_scope(fresh);
+        let r = lean_obj::closure::Closure::cast_ref(e.value()).apply3(
+            stx.clone().into_obj(),
+            ctx1.into_obj(),
+            st1.into_obj(),
+        );
+        let c = r.ctor().expect("EStateM.Result: a constructor object");
+        let (ok, a, s) = (
+            c.tag() == 0,
+            c.field(0).clone(),
+            lean_types::init::prelude::State::from_obj(c.field(1).clone()),
+        );
+        if ok {
+            let s = if e.is_builtin() {
+                s
+            } else {
+                let decls = s.expanded_macro_decls().clone();
+                s.with_expanded_macro_decls(List::cons(decl_name.clone(), decls))
+            };
+            let res = lean_types::Prod::new(decl_name, Ex::ok(Syntax::from_obj(a)));
+            return MacroResult::ok(lean_types::Option::some(res), s);
+        }
+        // `Macro.Exception.unsupportedSyntax` (the boxed constructor 1): try the next macro.
+        if a.unbox() == Some(1) {
+            st = s;
+            continue;
+        }
+        let res = lean_types::Prod::new(
+            decl_name,
+            Ex::error(lean_types::init::prelude::Exception::from_obj(a)),
+        );
+        return MacroResult::ok(lean_types::Option::some(res), s);
+    }
+    MacroResult::ok(lean_types::Option::none(), st)
+}
