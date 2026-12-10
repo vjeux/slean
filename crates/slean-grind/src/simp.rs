@@ -28,9 +28,14 @@ name! {
     EQ_MP = "Eq.mp",
 }
 
-/// `isLegacyNormalizer`: the `backward.grind.normalizer` option.
+/// `isLegacyNormalizer`: the `backward.grind.normalizer` option (default `true`).
 pub fn is_legacy_normalizer(m: &mut CoreM<'_>) -> Res<bool> {
-    lean_simp::is_legacy_normalizer(m)
+    let opts = slean_core::rt::core_m::CoreOps::options(m);
+    Ok(slean_core::rt::options::get_bool(
+        &opts,
+        OPT_BACKWARD_GRIND_NORMALIZER.get(),
+        true,
+    ))
 }
 
 /// `simpCore e`: the legacy or the `Sym` normalizer.
@@ -135,4 +140,8 @@ pub fn norm_legacy(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
     let ex = crate::util::erase_irrelevant_mdata(core, r.expr().clone())?;
     Ok(r.with_expr(ex))
+}
+
+slean_sym::name! {
+    OPT_BACKWARD_GRIND_NORMALIZER = "backward.grind.normalizer",
 }

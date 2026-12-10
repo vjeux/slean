@@ -243,3 +243,40 @@ pub fn solver_extension_get_state(
         }
     }
 }
+
+/// `SolverExtension.modifyState ext f` (`modifyStateImpl`): the solver's state in the goal updated
+/// (`Array.modify`: unchanged out of range).
+pub fn solver_extension_modify_state(
+    g: &mut GoalM<'_>,
+    ext: &SolverExtension<lean_obj::Obj>,
+    f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
+) {
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi, SolverExtensionApi};
+    let i = ext.id().to_small().unwrap_or(usize::MAX);
+    g.state().update(move |goal| {
+        let gs = goal.to_goal_state().clone();
+        let mut v: Vec<lean_obj::Obj> = gs.sstates().iter().cloned().collect();
+        if let Some(x) = v.get_mut(i) {
+            *x = f(x.clone());
+        }
+        goal.with_to_goal_state(gs.with_sstates(lean_obj::LArray::from_vec(v)))
+    });
+}
+
+/// `SolverExtension.modifyStateImpl`'s C entry signature (`f` a Lean function).
+pub fn entry_solver_extension_modify_state(
+    g: &mut GoalM<'_>,
+    ext: &SolverExtension<lean_obj::Obj>,
+    f: lean_obj::Obj,
+) -> Res<()> {
+    use lean_obj::Value;
+    solver_extension_modify_state(g, ext, move |s| {
+        lean_obj::closure::Closure::cast_ref(&f).apply1(s)
+    });
+    Ok(())
+}
+
+/// `Methods.toMethodsRef m` (`Types.lean`): the same object (`unsafeCast`).
+pub fn methods_to_methods_ref(m: lean_obj::Obj) -> lean_obj::Obj {
+    m
+}

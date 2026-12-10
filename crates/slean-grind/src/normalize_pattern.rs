@@ -416,3 +416,8 @@ pub fn entry_main(
 pub(crate) fn normalize(m: &mut MetaM<'_>, st: &mut St<'_>, e: &Expr) -> Res<Expr> {
     go(m, st, e, false, true)
 }
+
+/// `PatternArgKind.isSupport k`: every kind but `relevant` (constructor 0).
+pub fn pattern_arg_kind_is_support(k: u8) -> bool {
+    k != 0
+}
