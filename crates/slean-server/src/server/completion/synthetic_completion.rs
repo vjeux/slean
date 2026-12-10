@@ -11,8 +11,9 @@ use lean_calls::lean::data::position as position_calls;
 use lean_calls::lean::elab::info_tree::basic as info_calls;
 use lean_calls::lean::elab::info_tree::util as util_calls;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Nat, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax, SyntaxView};
+use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::position::{FileMap, FileMapApi as _, Position, PositionApi as _};
 use lean_types::lean::elab::info_tree::types::{
     CommandContextInfoApi as _, CompletionInfo, CompletionInfoApi as _, ContextInfo,
@@ -140,7 +141,7 @@ fn is_better<T>(gt: &dyn Fn(&T, &T) -> bool, a: &Option<T>, b: &Option<T>) -> bo
 /// `infoTree.visitM (postNode := findBest?.choose gt f)` from context `ctx?`: `None` for a hole.
 fn find_best_visit<T: Clone>(
     gt: &dyn Fn(&T, &T) -> bool,
-    f: &dyn Fn(&ContextInfo, &Info) -> Option<T>,
+    f: &dyn Fn(&ContextInfo, &Info, &PersistentArray<InfoTree>) -> Option<T>,
     ctx: Option<ContextInfo>,
     t: &InfoTree,
 ) -> Option<Option<T>> {
@@ -179,7 +180,7 @@ fn find_best_visit<T: Clone>(
                         None,
                         |acc: Option<T>, v| if is_better(gt, &acc, &v) { acc } else { v },
                     );
-            Some(match f(&c, i) {
+            Some(match f(&c, i, children) {
                 Some(v) => {
                     let v = Some(v);
                     if is_better(gt, &v, &best_child) {
@@ -199,9 +200,23 @@ fn find_best_visit<T: Clone>(
 fn find_best_q<T: Clone>(
     info_tree: &InfoTree,
     gt: &dyn Fn(&T, &T) -> bool,
-    f: &dyn Fn(&ContextInfo, &Info) -> Option<T>,
+    f: &dyn Fn(&ContextInfo, &Info, &PersistentArray<InfoTree>) -> Option<T>,
 ) -> Option<T> {
     find_best_visit(gt, f, None, info_tree).flatten()
+}
+
+/// `findClosestInfoWithLocalContextAt?.isBetter (_, ia) (_, ib)`.
+fn closest_is_better(ia: &Info, ib: &Info) -> bool {
+    let ea = lean_calls::lean::local_context::is_empty(&util_calls::lctx(ia));
+    let eb = lean_calls::lean::local_context::is_empty(&util_calls::lctx(ib));
+    if !ea && eb {
+        true
+    } else if ea && !eb {
+        false
+    } else {
+        // `ib.isSmaller ia` and the fallback both answer `false`.
+        util_calls::is_smaller(ia, ib)
+    }
 }
 
 /// `findClosestInfoWithLocalContextAt? hoverPos infoTree`.
@@ -210,19 +225,12 @@ pub fn find_closest_info_with_local_context_at_q(
     info_tree: &InfoTree,
 ) -> Option<(ContextInfo, Info)> {
     let gt = |a: &(ContextInfo, Info), b: &(ContextInfo, Info)| -> bool {
-        let (ia, ib) = (&a.1, &b.1);
-        let ea = lean_calls::lean::local_context::is_empty(&util_calls::lctx(ia));
-        let eb = lean_calls::lean::local_context::is_empty(&util_calls::lctx(ib));
-        if !ea && eb {
-            true
-        } else if ea && !eb {
-            false
-        } else {
-            // `ib.isSmaller ia` and the fallback both answer `false`.
-            util_calls::is_smaller(ia, ib)
-        }
+        closest_is_better(&a.1, &b.1)
     };
-    let f = |ctx: &ContextInfo, info: &Info| -> Option<(ContextInfo, Info)> {
+    let f = |ctx: &ContextInfo,
+             info: &Info,
+             _: &PersistentArray<InfoTree>|
+     -> Option<(ContextInfo, Info)> {
         if util_calls::occurs_in_or_on_boundary(info, hover_pos) {
             Some((ctx.clone(), info.clone()))
         } else {
@@ -325,8 +333,18 @@ pub fn find_synthetic_identifier_completion_q(
 
 struct TacticCompletion<'a> {
     file_map: &'a FileMap,
-    source: String,
+    source: &'a str,
     hover: u64,
+}
+
+impl<'a> TacticCompletion<'a> {
+    fn new(file_map: &'a FileMap, hover_pos: &PosRaw) -> Self {
+        TacticCompletion {
+            file_map,
+            source: file_map.source().as_str(),
+            hover: idx(hover_pos),
+        }
+    }
 }
 
 impl TacticCompletion<'_> {
@@ -378,7 +396,7 @@ impl TacticCompletion<'_> {
             .column()
             .clone();
         let in_block = *hover_file_pos.column() == first_tactic_column;
-        is_cursor_in_proper_whitespace(&self.source, self.hover) && in_block
+        is_cursor_in_proper_whitespace(self.source, self.hover) && in_block
     }
 
     fn is_completion_after_semicolon(&self, stx: &Syntax) -> bool {
@@ -386,7 +404,7 @@ impl TacticCompletion<'_> {
             return false;
         };
         let tactics = args(&tactics_node);
-        is_cursor_on_whitespace(&self.source, self.hover)
+        is_cursor_on_whitespace(self.source, self.hover)
             && tactics.iter().any(|tactic| {
                 let Some(tail_pos) = get_tail_pos(tactic, false) else {
                     return false;
@@ -402,7 +420,7 @@ impl TacticCompletion<'_> {
         stx: &Syntax,
         leading_token_tail_pos: Option<u64>,
     ) -> bool {
-        if !is_cursor_in_proper_whitespace(&self.source, self.hover) {
+        if !is_cursor_in_proper_whitespace(self.source, self.hover) {
             return false;
         }
         if !is_empty_tactic_block(stx) {
@@ -437,8 +455,8 @@ impl TacticCompletion<'_> {
     fn count_leading_spaces(&self, p: u64) -> u64 {
         let mut p = p;
         let mut n = 0;
-        while !at_end(&self.source, p) {
-            let c = get_char(&self.source, p);
+        while !at_end(self.source, p) {
+            let c = get_char(self.source, p);
             if c != ' ' {
                 break;
             }
@@ -484,11 +502,7 @@ pub fn is_synthetic_tactic_completion(
     hover_pos: &PosRaw,
     cmd_stx: &Syntax,
 ) -> bool {
-    let tc = TacticCompletion {
-        file_map,
-        source: file_map.source().as_str().to_string(),
-        hover: idx(hover_pos),
-    };
+    let tc = TacticCompletion::new(file_map, hover_pos);
     let hover_file_pos = to_position(file_map, hover_pos);
     tc.go(&hover_file_pos, cmd_stx, 0, None)
 }
@@ -610,6 +624,37 @@ fn find_with_leading_token_q(
     go(p, None, None, stx).1
 }
 
+/// `foldWithLeadingToken.go f leadingToken? acc stx` over a Lean folding function
+/// (`α → Option Syntax → Syntax → α`).
+fn fold_with_leading_token_go(
+    f: &Closure,
+    leading: Option<Syntax>,
+    acc: Obj,
+    stx: &Syntax,
+) -> (Option<Syntax>, Obj) {
+    let acc = f.apply(vec![
+        acc,
+        LOption::from_option(leading.clone()).into_obj(),
+        stx.clone().into_obj(),
+    ]);
+    match stx.view() {
+        SyntaxView::Missing => (None, acc),
+        SyntaxView::Atom { .. } | SyntaxView::Ident { .. } => (Some(stx.clone()), acc),
+        SyntaxView::Node { args, .. } => {
+            let mut acc = acc;
+            let mut last: Option<Syntax> = None;
+            for a in args.iter() {
+                let (last2, acc2) =
+                    fold_with_leading_token_go(f, last.clone().or_else(|| leading.clone()), acc, a);
+                last = last2.or(last);
+                acc = acc2;
+            }
+            (last, acc)
+        }
+        _ => unreachable!(),
+    }
+}
+
 /// `isSyntheticStructFieldCompletion fileMap hoverPos cmdStx`.
 pub fn is_synthetic_struct_field_completion(
     file_map: &FileMap,
@@ -725,6 +770,175 @@ pub fn find_synthetic_completions(
 
 /// The compiled entries.
 pub mod exports {
+
+    fn lean_bool(o: Obj) -> bool {
+        o.unbox().expect("a Bool is a boxed scalar") != 0
+    }
+    pub fn is_cursor_on_whitespace(file_map: &FileMap, hover_pos: &PosRaw) -> bool {
+        super::is_cursor_on_whitespace(file_map.source().as_str(), idx(hover_pos))
+    }
+    pub fn is_cursor_in_proper_whitespace(file_map: &FileMap, hover_pos: &PosRaw) -> bool {
+        super::is_cursor_in_proper_whitespace(file_map.source().as_str(), idx(hover_pos))
+    }
+    pub fn closest_is_better(a: &Prod<ContextInfo, Info>, b: &Prod<ContextInfo, Info>) -> bool {
+        super::closest_is_better(a.snd(), b.snd())
+    }
+    /// `findBest?.isBetter gt a b`.
+    pub fn find_best_is_better(gt: Obj, a: LOption<Obj>, b: LOption<Obj>) -> bool {
+        let gt = Closure::from_obj(gt);
+        let gt = |x: &Obj, y: &Obj| lean_bool(gt.apply(vec![x.clone(), y.clone()]));
+        super::is_better(&gt, &a.get().cloned(), &b.get().cloned())
+    }
+    /// `findBest?.choose gt f ctx info cs childValues`.
+    pub fn find_best_choose(
+        gt: Obj,
+        f: Obj,
+        ctx: ContextInfo,
+        info: Info,
+        cs: PersistentArray<InfoTree>,
+        child_values: List<LOption<LOption<Obj>>>,
+    ) -> LOption<Obj> {
+        let gt = Closure::from_obj(gt);
+        let gt = |x: &Obj, y: &Obj| lean_bool(gt.apply(vec![x.clone(), y.clone()]));
+        let best_child = child_values
+            .iter()
+            .map(|v| v.get().and_then(|v| v.get().cloned()))
+            .fold(None, |acc: Option<Obj>, v| {
+                if super::is_better(&gt, &acc, &v) {
+                    acc
+                } else {
+                    v
+                }
+            });
+        let fv: LOption<Obj> = Value::from_obj(Closure::from_obj(f).apply(vec![
+            ctx.into_obj(),
+            info.into_obj(),
+            cs.into_obj(),
+        ]));
+        LOption::from_option(match fv.get().cloned() {
+            Some(v) => {
+                let v = Some(v);
+                if super::is_better(&gt, &v, &best_child) {
+                    v
+                } else {
+                    best_child
+                }
+            }
+            None => best_child,
+        })
+    }
+    /// `findBest? infoTree gt f`.
+    pub fn find_best_q(info_tree: InfoTree, gt: Obj, f: Obj) -> LOption<Obj> {
+        let gt = Closure::from_obj(gt);
+        let gt = |x: &Obj, y: &Obj| lean_bool(gt.apply(vec![x.clone(), y.clone()]));
+        let f = Closure::from_obj(f);
+        let f = |c: &ContextInfo, i: &Info, cs: &PersistentArray<InfoTree>| -> Option<Obj> {
+            let r: LOption<Obj> = Value::from_obj(f.apply(vec![
+                c.clone().into_obj(),
+                i.clone().into_obj(),
+                cs.clone().into_obj(),
+            ]));
+            r.get().cloned()
+        };
+        LOption::from_option(super::find_best_q(&info_tree, &gt, &f))
+    }
+    pub fn count_leading_spaces(file_map: &FileMap, p: PosRaw) -> Nat {
+        Nat::from_u64(
+            TacticCompletion::new(file_map, &PosRaw::mk(Nat::small(0)))
+                .count_leading_spaces(idx(&p)),
+        )
+    }
+    pub fn get_tactics_node_q(stx: Syntax) -> LOption<Syntax> {
+        LOption::from_option(super::get_tactics_node(&stx))
+    }
+    pub fn tactic_go(
+        file_map: FileMap,
+        hover_pos: &PosRaw,
+        hover_file_pos: &Position,
+        stx: Syntax,
+        depth: Nat,
+        leading: LOption<PosRaw>,
+    ) -> bool {
+        let tc = TacticCompletion::new(&file_map, hover_pos);
+        tc.go(
+            hover_file_pos,
+            &stx,
+            nat_u64(&depth),
+            leading.get().map(idx),
+        )
+    }
+    pub fn is_at_expected_tactic_indentation(
+        file_map: FileMap,
+        hover_pos: &PosRaw,
+        leading: &LOption<PosRaw>,
+    ) -> bool {
+        TacticCompletion::new(&file_map, hover_pos)
+            .is_at_expected_tactic_indentation(leading.get().map(idx))
+    }
+    pub fn is_completion_after_semicolon(
+        file_map: &FileMap,
+        hover_pos: &PosRaw,
+        stx: Syntax,
+    ) -> bool {
+        TacticCompletion::new(file_map, hover_pos).is_completion_after_semicolon(&stx)
+    }
+    pub fn is_completion_in_empty_tactic_block(
+        file_map: FileMap,
+        hover_pos: &PosRaw,
+        stx: Syntax,
+        leading: &LOption<PosRaw>,
+    ) -> bool {
+        TacticCompletion::new(&file_map, hover_pos)
+            .is_completion_in_empty_tactic_block(&stx, leading.get().map(idx))
+    }
+    pub fn is_completion_on_tactic_block_indentation(
+        file_map: FileMap,
+        hover_pos: &PosRaw,
+        hover_file_pos: &Position,
+        stx: Syntax,
+    ) -> bool {
+        TacticCompletion::new(&file_map, hover_pos)
+            .is_completion_on_tactic_block_indentation(hover_file_pos, &stx)
+    }
+    pub fn is_empty(stx: &Syntax) -> bool {
+        super::is_empty(stx)
+    }
+    pub fn is_empty_tactic_block(stx: Syntax) -> bool {
+        super::is_empty_tactic_block(&stx)
+    }
+    pub fn find_outermost_context_info_go(i: InfoTree) -> LOption<ContextInfo> {
+        LOption::from_option(super::find_outermost_context_info_q(&i))
+    }
+    /// `foldWithLeadingToken f init stx` (`[Inhabited α]` unused: the fold has no partial cases).
+    pub fn fold_with_leading_token(
+        _inh: &lean_types::init::prelude::Inhabited<Obj>,
+        f: Obj,
+        init: Obj,
+        stx: Syntax,
+    ) -> Obj {
+        fold_with_leading_token_go(&Closure::from_obj(f), None, init, &stx).1
+    }
+    pub fn fold_with_leading_token_go_export(
+        f: Obj,
+        _inh: &lean_types::init::prelude::Inhabited<Obj>,
+        leading: LOption<Syntax>,
+        acc: Obj,
+        stx: Syntax,
+    ) -> Prod<LOption<Syntax>, Obj> {
+        let (l, a) =
+            fold_with_leading_token_go(&Closure::from_obj(f), leading.get().cloned(), acc, &stx);
+        Prod::new(LOption::from_option(l), a)
+    }
+    pub fn find_with_leading_token_q(p: Obj, stx: Syntax) -> LOption<Syntax> {
+        let p = Closure::from_obj(p);
+        let p = |l: Option<&Syntax>, s: &Syntax| {
+            lean_bool(p.apply(vec![
+                LOption::from_option(l.cloned()).into_obj(),
+                s.clone().into_obj(),
+            ]))
+        };
+        LOption::from_option(super::find_with_leading_token_q(&p, &stx))
+    }
     use super::*;
 
     pub fn find_closest_info_with_local_context_at_q(
