@@ -296,7 +296,7 @@ fn declare(m: &mut LinearProofM<'_>, d: Decls, a: &lean_obj::Obj) -> Res<Expr> {
 }
 
 /// `mkPolyDecl p`.
-fn mk_poly_decl(
+pub fn mk_poly_decl(
     m: &mut LinearProofM<'_>,
     p: &lean_types::init::grind::ordered::linarith::Poly,
 ) -> Res<Expr> {
@@ -304,17 +304,17 @@ fn mk_poly_decl(
 }
 
 /// `mkExprDecl e`.
-fn mk_expr_decl(m: &mut LinearProofM<'_>, e: &LinExpr) -> Res<Expr> {
+pub fn mk_expr_decl(m: &mut LinearProofM<'_>, e: &LinExpr) -> Res<Expr> {
     declare(m, Decls::Expr, e.obj())
 }
 
 /// `mkVarDecl x`.
-fn mk_var_decl(m: &mut LinearProofM<'_>, x: &Nat) -> Res<Expr> {
+pub fn mk_var_decl(m: &mut LinearProofM<'_>, x: &Nat) -> Res<Expr> {
     declare(m, Decls::Var, &x.clone().into_obj())
 }
 
 /// `mkRingPolyDecl p`.
-fn mk_ring_poly_decl(
+pub fn mk_ring_poly_decl(
     m: &mut LinearProofM<'_>,
     p: &lean_types::init::grind::ring::comm_solver::Poly,
 ) -> Res<Expr> {
@@ -322,7 +322,7 @@ fn mk_ring_poly_decl(
 }
 
 /// `mkRingExprDecl e`.
-fn mk_ring_expr_decl(
+pub fn mk_ring_expr_decl(
     m: &mut LinearProofM<'_>,
     e: &lean_types::init::grind::ring::comm_solver::Expr,
 ) -> Res<Expr> {
@@ -330,7 +330,7 @@ fn mk_ring_expr_decl(
 }
 
 /// `mkRingVarDecl x`.
-fn mk_ring_var_decl(m: &mut LinearProofM<'_>, x: &Nat) -> Res<Expr> {
+pub fn mk_ring_var_decl(m: &mut LinearProofM<'_>, x: &Nat) -> Res<Expr> {
     declare(m, Decls::RingVar, &x.clone().into_obj())
 }
 
@@ -1788,4 +1788,43 @@ pub fn to_context_expr(m: &mut LinearM<'_>, vars: &lean_obj::LArray<Expr>) -> Re
 pub fn entry_to_context_expr(m: &mut LinearM<'_>, vars: lean_obj::LArray<Expr>) -> Res<Expr> {
     let vars = &vars;
     to_context_expr(m, vars)
+}
+
+/// `mkVarDecl`'s C entry signature.
+pub fn entry_mk_var_decl(m: &mut LinearProofM<'_>, x: Nat) -> Res<Expr> {
+    mk_var_decl(m, &x)
+}
+
+/// `mkPolyDecl`'s C entry signature.
+pub fn entry_mk_poly_decl(
+    m: &mut LinearProofM<'_>,
+    p: lean_types::init::grind::ordered::linarith::Poly,
+) -> Res<Expr> {
+    mk_poly_decl(m, &p)
+}
+
+/// `mkExprDecl`'s C entry signature.
+pub fn entry_mk_expr_decl(m: &mut LinearProofM<'_>, e: LinExpr) -> Res<Expr> {
+    mk_expr_decl(m, &e)
+}
+
+/// `mkRingPolyDecl`'s C entry signature.
+pub fn entry_mk_ring_poly_decl(
+    m: &mut LinearProofM<'_>,
+    p: lean_types::init::grind::ring::comm_solver::Poly,
+) -> Res<Expr> {
+    mk_ring_poly_decl(m, &p)
+}
+
+/// `mkRingExprDecl`'s C entry signature.
+pub fn entry_mk_ring_expr_decl(
+    m: &mut LinearProofM<'_>,
+    e: lean_types::init::grind::ring::comm_solver::Expr,
+) -> Res<Expr> {
+    mk_ring_expr_decl(m, &e)
+}
+
+/// `mkRingVarDecl`'s C entry signature.
+pub fn entry_mk_ring_var_decl(m: &mut LinearProofM<'_>, x: Nat) -> Res<Expr> {
+    mk_ring_var_decl(m, &x)
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 855620ed316a7250
+//! ports.txt fingerprint: d545d3b42bac866d
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8845,6 +8845,30 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Arith.Linear.toContextExpr" = crate::arith::linear::proof::entry_to_context_expr {
         fn l_Lean_Meta_Grind_Arith_Linear_toContextExpr(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearM<'_>;
         boxed l_Lean_Meta_Grind_Arith_Linear_toContextExpr___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.mkVarDecl" = crate::arith::linear::proof::entry_mk_var_decl {
+        fn l_Lean_Meta_Grind_Arith_Linear_mkVarDecl(x0: lean_obj::Nat, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearProofM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_mkVarDecl___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.mkPolyDecl" = crate::arith::linear::proof::entry_mk_poly_decl {
+        fn l_Lean_Meta_Grind_Arith_Linear_mkPolyDecl(x0: lean_types::init::grind::ordered::linarith::Poly, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearProofM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_mkPolyDecl___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.mkExprDecl" = crate::arith::linear::proof::entry_mk_expr_decl {
+        fn l_Lean_Meta_Grind_Arith_Linear_mkExprDecl(x0: lean_types::init::grind::ordered::linarith::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearProofM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_mkExprDecl___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.mkRingPolyDecl" = crate::arith::linear::proof::entry_mk_ring_poly_decl {
+        fn l_Lean_Meta_Grind_Arith_Linear_mkRingPolyDecl(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearProofM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_mkRingPolyDecl___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.mkRingExprDecl" = crate::arith::linear::proof::entry_mk_ring_expr_decl {
+        fn l_Lean_Meta_Grind_Arith_Linear_mkRingExprDecl(x0: lean_types::init::grind::ring::comm_solver::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearProofM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_mkRingExprDecl___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.mkRingVarDecl" = crate::arith::linear::proof::entry_mk_ring_var_decl {
+        fn l_Lean_Meta_Grind_Arith_Linear_mkRingVarDecl(x0: lean_obj::Nat, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::LinearProofM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_mkRingVarDecl___boxed;
     }
 }
 
