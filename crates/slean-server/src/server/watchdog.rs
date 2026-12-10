@@ -2765,3 +2765,343 @@ pub fn start_loading_references(
     });
     Ok(Obj::boxed(0))
 }
+
+// ---------------------------------------------------------------------------------------------
+// Requests handled by the watchdog.
+
+/// A `α → ReaderT ReferenceRequestContext IO β` handler closure of a Rust function.
+fn ref_handler(f: fn(Obj, &ReferenceRequestContext) -> Result<Obj, IoError>) -> Obj {
+    Closure::from_fn(3, move |args| {
+        let mut a = args.into_iter();
+        let p = a.next().unwrap();
+        let rctx = ReferenceRequestContext::from_obj(a.next().unwrap());
+        lean_obj::closure::est_out(f(p, &rctx).map_err(Value::into_obj))
+    })
+    .into_obj()
+}
+
+/// `toString id` of a request id.
+fn request_id_string(id: &RequestID) -> String {
+    use lean_types::lean::data::json_rpc::RequestIDView;
+    match id.view() {
+        RequestIDView::Str { s } => format!("\"{}\"", s.as_str()),
+        RequestIDView::Num { n } => lean_calls::lean::data::json::basic::to_string(n.clone())
+            .as_str()
+            .to_string(),
+        _ => "null".to_string(),
+    }
+}
+
+/// `Lean.Server.Watchdog.handleReferenceRequest α β id params handler` (ServerM): the handler
+/// run on the current references in its own task, its result or error written.
+pub fn handle_reference_request(
+    from_json: FromJson<Obj>,
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    id: RequestID,
+    params: Json,
+    handler: Obj,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let file_worker_mods = file_workers_ref(ctx)
+        .get()
+        .foldl(TreeMap::empty(), |m: TreeMap<LString, Name>, k, fw| {
+            m.insert(cmp_str, k.clone(), fw.doc().r#mod().clone())
+        });
+    let references = get_references(ctx)?;
+    let (ctx, from_json, to_json) = (
+        lean_obj::Shared::new(ctx.clone()),
+        lean_obj::Shared::new(from_json),
+        lean_obj::Shared::new(to_json),
+    );
+    let (id, params, handler) = (
+        lean_obj::Shared::new(id),
+        lean_obj::Shared::new(params),
+        lean_obj::Shared::new(handler),
+    );
+    let (file_worker_mods, references) = (
+        lean_obj::Shared::new(file_worker_mods),
+        lean_obj::Shared::new(references),
+    );
+    let act = Closure::from_fn(1, move |_| {
+        let (ctx, from_json, to_json) = (ctx.get(), from_json.get(), to_json.get());
+        let (id, params, handler) = (id.get(), params.get(), handler.get());
+        let (file_worker_mods, references) = (file_worker_mods.get(), references.get());
+        let r: Result<(), IoError> = (|| {
+            let p = parse_params(from_json.clone(), params.clone())?;
+            let rctx = ReferenceRequestContext::mk(file_worker_mods.clone(), references.clone());
+            let result = crate::support::run_io(handler, vec![p, rctx.into_obj()])
+                .map_err(IoError::from_obj)?;
+            let j = to_json_at(to_json.clone().into_obj(), result);
+            write_message(Message::response(id.clone(), j), ctx)
+        })();
+        let r = match r {
+            Ok(()) => Ok(Obj::boxed(0)),
+            Err(e) => {
+                let e_s = lean_calls::init::system::io_error::to_string(e);
+                write_message(
+                    response_error(
+                        id.clone(),
+                        ErrorCode::InternalError,
+                        LString::new(&format!(
+                            "Failed to process request {}: {}",
+                            request_id_string(id),
+                            e_s.as_str()
+                        )),
+                    ),
+                    ctx,
+                )
+                .map(|_| Obj::boxed(0))
+            }
+        };
+        lean_obj::closure::est_out(r.map_err(Value::into_obj))
+    });
+    let _ = crate::server::server_task::io_as_task(act.into_obj());
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.handleRequest id method params` (ServerM): reference requests answered
+/// here, `$/lean/waitForILeans` answered once the worker's .ilean data is final, everything else
+/// forwarded to the document's worker.
+pub fn handle_request(
+    id: RequestID,
+    method: LString,
+    params: Json,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    use lean_calls::lean::data::json::from_to_json::basic::{
+        inst_to_json_array, inst_to_json_option,
+    };
+    use lean_calls::lean::data::lsp as lsp_calls;
+    use lean_calls::lean::server::watchdog as wd_calls;
+    use lean_types::lean::data::json::from_to_json::basic::ToJson;
+    let fj = |inst: Obj| FromJson::<Obj>::from_obj(inst);
+    let arr = |inst: Obj| {
+        ToJson::<Obj>::from_obj(inst_to_json_array::<Obj>(ToJson::from_obj(inst)).into_obj())
+    };
+    let opt = |inst: Obj| {
+        ToJson::<Obj>::from_obj(inst_to_json_option::<Obj>(ToJson::from_obj(inst)).into_obj())
+    };
+    let handle = |from_json: FromJson<Obj>, to_json: ToJson<Obj>, handler: Obj| {
+        handle_reference_request(from_json, to_json, id.clone(), params.clone(), handler, ctx)
+    };
+    match method.as_str() {
+        "textDocument/references" => handle(
+            fj(
+                lsp_calls::language_features::INST_FROM_JSON_REFERENCE_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            arr(lsp_calls::basic::INST_TO_JSON_LOCATION
+                .get()
+                .clone()
+                .into_obj()),
+            ref_handler(|p, c| handle_reference(&Value::from_obj(p), c).map(Value::into_obj)),
+        ),
+        "workspace/symbol" => handle(
+            fj(
+                lsp_calls::language_features::INST_FROM_JSON_WORKSPACE_SYMBOL_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            arr(
+                lsp_calls::language_features::INST_TO_JSON_SYMBOL_INFORMATION
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            ref_handler(|p, c| handle_workspace_symbol(Value::from_obj(p), c).map(Value::into_obj)),
+        ),
+        "textDocument/prepareCallHierarchy" => handle(
+            fj(
+                lsp_calls::language_features::INST_FROM_JSON_CALL_HIERARCHY_PREPARE_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            arr(
+                lsp_calls::language_features::INST_TO_JSON_CALL_HIERARCHY_ITEM
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            ref_handler(|p, c| {
+                handle_prepare_call_hierarchy(&Value::from_obj(p), c).map(Value::into_obj)
+            }),
+        ),
+        "callHierarchy/incomingCalls" => handle(
+            fj(
+                lsp_calls::language_features::INST_FROM_JSON_CALL_HIERARCHY_INCOMING_CALLS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            arr(
+                lsp_calls::language_features::INST_TO_JSON_CALL_HIERARCHY_INCOMING_CALL
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            ref_handler(|p, c| {
+                wd_calls::handle_call_hierarchy_incoming_calls(Value::from_obj(p), c)
+                    .map(Value::into_obj)
+            }),
+        ),
+        "callHierarchy/outgoingCalls" => handle(
+            fj(
+                lsp_calls::language_features::INST_FROM_JSON_CALL_HIERARCHY_OUTGOING_CALLS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            arr(
+                lsp_calls::language_features::INST_TO_JSON_CALL_HIERARCHY_OUTGOING_CALL
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            ref_handler(|p, c| {
+                wd_calls::handle_call_hierarchy_outgoing_calls(Value::from_obj(p), c)
+                    .map(Value::into_obj)
+            }),
+        ),
+        "$/lean/prepareModuleHierarchy" => handle(
+            fj(
+                lsp_calls::extra::INST_FROM_JSON_LEAN_PREPARE_MODULE_HIERARCHY_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            opt(lsp_calls::extra::INST_TO_JSON_LEAN_MODULE
+                .get()
+                .clone()
+                .into_obj()),
+            ref_handler(|p, c| {
+                handle_prepare_module_hierarchy(Value::from_obj(p), c).map(Value::into_obj)
+            }),
+        ),
+        "$/lean/moduleHierarchy/imports" => handle(
+            fj(
+                lsp_calls::extra::INST_FROM_JSON_LEAN_MODULE_HIERARCHY_IMPORTS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            arr(lsp_calls::extra::INST_TO_JSON_LEAN_IMPORT
+                .get()
+                .clone()
+                .into_obj()),
+            ref_handler(|p, c| {
+                wd_calls::handle_module_hierarchy_imports(Value::from_obj(p), c)
+                    .map(Value::into_obj)
+            }),
+        ),
+        "$/lean/moduleHierarchy/importedBy" => handle(
+            fj(
+                lsp_calls::extra::INST_FROM_JSON_LEAN_MODULE_HIERARCHY_IMPORTED_BY_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            arr(lsp_calls::extra::INST_TO_JSON_LEAN_IMPORT
+                .get()
+                .clone()
+                .into_obj()),
+            ref_handler(|p, c| {
+                handle_module_hierarchy_imported_by(Value::from_obj(p), c).map(Value::into_obj)
+            }),
+        ),
+        "textDocument/prepareRename" => handle(
+            fj(
+                lsp_calls::language_features::INST_FROM_JSON_PREPARE_RENAME_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            opt(lsp_calls::basic_aux::INST_TO_JSON_RANGE
+                .get()
+                .clone()
+                .into_obj()),
+            ref_handler(|p, c| handle_prepare_rename(&Value::from_obj(p), c).map(Value::into_obj)),
+        ),
+        "textDocument/rename" => handle(
+            fj(lsp_calls::language_features::INST_FROM_JSON_RENAME_PARAMS
+                .get()
+                .clone()
+                .into_obj()),
+            ToJson::from_obj(
+                lsp_calls::basic::INST_TO_JSON_WORKSPACE_EDIT
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            ref_handler(|p, c| wd_calls::handle_rename(Value::from_obj(p), c).map(Value::into_obj)),
+        ),
+        "$/lean/waitForILeans" => {
+            let rd = atomically(ctx.reference_data(), |r| r.get());
+            let _ = crate::server::server_task::wait(rd.loading_task().clone());
+            let p = parse_params(
+                fj(lsp_calls::extra::INST_FROM_JSON_WAIT_FOR_I_LEANS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj()),
+                params,
+            )?;
+            let p = lean_types::lean::data::lsp::extra::WaitForILeansParams::from_obj(p);
+            let wait_response = |ctx: &ServerContext| {
+                let to_json = lsp_calls::extra::INST_TO_JSON_WAIT_FOR_I_LEANS
+                    .get()
+                    .clone();
+                let j = to_json_at(to_json.into_obj(), Obj::boxed(0));
+                write_message(Message::response(id.clone(), j), ctx)
+            };
+            let (Some(uri), Some(version)) =
+                (p.uri_q().get().cloned(), p.version_q().get().cloned())
+            else {
+                wait_response(ctx)?;
+                return Ok(Obj::boxed(0));
+            };
+            if get_file_worker_q(&uri, ctx)?.get().is_none() {
+                write_message(
+                    response_error(
+                        id.clone(),
+                        ErrorCode::ContentModified,
+                        LString::new(&format!(
+                            "Cannot process '$/lean/waitForILeans' request to closed file '{}'",
+                            uri.as_str()
+                        )),
+                    ),
+                    ctx,
+                )?;
+                return Ok(Obj::boxed(0));
+            }
+            atomically(ctx.reference_data(), |r| {
+                let defer_response = || {
+                    r.modify(|rd| {
+                        let pending = rd.pending_wait_for_i_lean_requests().clone().push(
+                            WaitForILeanRequest::mk(uri.clone(), id.clone(), version.clone()),
+                        );
+                        rd.with_pending_wait_for_i_lean_requests(pending)
+                    })
+                };
+                let Some(last) = r
+                    .get()
+                    .finalized_worker_i_lean_versions()
+                    .get(cmp_str, &uri)
+                    .cloned()
+                else {
+                    defer_response();
+                    return Ok(Obj::boxed(0));
+                };
+                if last < version {
+                    defer_response();
+                    return Ok(Obj::boxed(0));
+                }
+                wait_response(ctx)?;
+                Ok(Obj::boxed(0))
+            })
+        }
+        _ => forward_request_to_worker(id, method, params, ctx),
+    }
+}
