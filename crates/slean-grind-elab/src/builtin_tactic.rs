@@ -16,6 +16,7 @@ use crate::basic::{
     saved_state_restore, set_goals, throw_no_goals_to_be_solved, try_catch_grind,
     try_catch_restore, with_tactic_info_context, without_recover,
 };
+use crate::runtime::stx_is_of_kind as is_of_kind;
 use crate::runtime::{
     Res, add_raw_trace, get_message_log, log_exception, meta, set_message_log, term,
     throw_abort_tactic, throw_error, with_info_context, with_ref, with_term_ctx,
@@ -34,10 +35,10 @@ use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal, GoalApi, 
 use lean_types::monad::{GoalM, GrindFamily, GrindM, GrindTacticM, SymM};
 use lean_types::prelude::*;
 use slean_core::m;
-use slean_core::rt::message::{indent_d, of_name, of_syntax, of_text_string};
+use slean_core::rt::message::{indent_d, of_name, of_syntax};
 use slean_meta::basic::MetaOps;
 use slean_sym::name;
-use slean_tactic::syntax::{arg, args, is_of_kind, num_args};
+use slean_tactic::syntax::{arg, args, num_args};
 
 name! {
     GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
@@ -144,7 +145,7 @@ pub fn eval_done(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
 /// `evalSorry`: the main goal admitted.
 pub fn eval_sorry(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let goal = get_main_goal(t)?;
-    slean_tactic::meta::tactic::util::admit(meta(t), goal.mvar_id(), true)?;
+    lean_calls::lean::meta::tactic::util::admit(meta(t), goal.mvar_id().clone(), true)?;
     replace_main_goal(t, List::nil())
 }
 
@@ -625,7 +626,9 @@ pub fn eval_fail(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             let s = lean_calls::init::meta::defs::get_string(
                 &lean_types::init::prelude::TSyntax::from_obj(msg.into_obj()),
             );
-            throw_error(t, m!(of_text_string(s), "\n", goals_msg))
+            // `{msg.getString}`: a `String` interpolated through `stringToMessageData`.
+            let s = lean_calls::lean::message::string_to_message_data(s);
+            throw_error(t, m!(s, "\n", goals_msg))
         }
         _ => throw_unsupported_syntax(),
     }

@@ -270,3 +270,79 @@ pub fn get_message_log(t: &GrindTacticM<'_>) -> lean_types::lean::message::Messa
 pub fn set_message_log(t: &mut GrindTacticM<'_>, log: lean_types::lean::message::MessageLog) {
     core(t).state().update(|s| s.with_messages(log));
 }
+
+/// `Term.withoutTacticIncrementality cond act` at `GrindTacticM`: `tacSnap?` dropped when `cond`
+/// (with `trace.Elab.reuse`'s debug line when an old snapshot is dropped).
+pub fn without_tactic_incrementality<R>(
+    t: &mut GrindTacticM<'_>,
+    cond: bool,
+    act: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
+    use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
+    let term_ctx: TermContext = t.inner().ctx().clone();
+    let Some(s) = term_ctx.tac_snap_q().get().cloned() else {
+        // `none.filter p = none`: the same context.
+        return act(t);
+    };
+    if !cond {
+        return act(t);
+    }
+    if let Some(old) = s.old_q().get() {
+        let opts = core_ctx(t).to_cold().options().clone();
+        if slean_core::rt::options::get_bool(&opts, TRACE_ELAB_REUSE.get(), false) {
+            let f = lean_calls::init::data::format::syntax::format_stx(
+                old.stx().clone(),
+                lean_types::Option::none(),
+                false,
+            );
+            let s = lean_calls::init::data::format::basic::pretty(
+                f,
+                &lean_obj::Nat::small(120),
+                lean_obj::Nat::small(0),
+                lean_obj::Nat::small(0),
+            );
+            eprintln!("reuse stopped: guard failed at {}", s.as_str());
+        }
+    }
+    let ctx = term_ctx.with_tac_snap_q(lean_types::Option::none());
+    with_term_ctx(t, &ctx, act)
+}
+
+slean_sym::name! {
+    TRACE_ELAB_REUSE = "trace.Elab.reuse",
+}
+
+slean_sym::name! {
+    MISSING_KIND = "missing",
+    IDENT_KIND = "ident",
+    NULL_KIND = "null",
+}
+
+/// `stx.getKind`: a node's kind, or the pseudo-kinds `` `missing ``, the atom's text and `ident`
+/// (built here: slean-tactic's helpers read closed terms its own entries initialize).
+pub fn stx_kind(stx: &Syntax) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::{Name, SyntaxView};
+    match stx.view() {
+        SyntaxView::Node { kind, .. } => kind.clone(),
+        SyntaxView::Missing => MISSING_KIND.get().clone(),
+        SyntaxView::Atom { val, .. } => Name::str(Name::anonymous(), val.clone()),
+        SyntaxView::Ident { .. } => IDENT_KIND.get().clone(),
+        _ => unreachable!("a syntax view"),
+    }
+}
+
+/// `stx.isOfKind k`.
+pub fn stx_is_of_kind(stx: &Syntax, k: &lean_types::init::prelude::Name) -> bool {
+    &stx_kind(stx) == k
+}
+
+/// `stx.isNone`: an empty null node, or `missing`.
+pub fn stx_is_none(stx: &Syntax) -> bool {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
+        SyntaxView::Missing => true,
+        _ => false,
+    }
+}
