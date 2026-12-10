@@ -65,10 +65,14 @@ pub mod pre_definition {
         pub mod preprocess;
     }
 }
+pub mod macro_arg_util;
 pub mod macro_m;
+pub mod mixfix;
+pub mod notation;
 pub mod quot;
 pub mod rec_app_syntax;
 pub mod struct_inst;
+pub mod syntax;
 pub mod util;
 pub mod term {
     pub mod term_elab_m;
