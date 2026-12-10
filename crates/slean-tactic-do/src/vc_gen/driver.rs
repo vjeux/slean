@@ -1,19 +1,19 @@
 //! `Lean.Elab.Tactic.VCGen.Driver` (`Lean/Elab/Tactic/VCGen/Driver.lean`): the worklist driver of
 //! `vcgen`: `solve` over a queue of pending goals, VCs emitted for the goals it cannot decompose.
 //!
-//! Stays compiled: `elabInvariant` (built from syntax quotations), `handleInvariantSubgoals` (over
-//! the state's `Std.HashSet`) and `run` (sets up `VCGenM`'s state from `GrindM`).
+//! Stays compiled: `elabInvariant` (it runs the alternative through `Lean.Elab.runTactic` with
+//! default term contexts) and `run` (sets up `VCGenM`'s state from `GrindM`).
 
 use super::entails::elim_top_pre;
 use super::handles::{grind_v, meta_v, sym_v};
 use super::util::cleanup_vc;
-use lean_obj::LArray;
 use lean_types::lean::elab::tactic::vc_gen::context::{Scope, StateApi};
 use lean_types::lean::elab::tactic::vc_gen::solve::SolveResultView;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi, GoalStateApi};
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::VCGenM;
+use lean_types::prelude::*;
 use slean_meta::imports::MetaResult;
 use slean_tactic::calls;
 
@@ -42,6 +42,50 @@ pub fn emit_vc(v: &mut VCGenM<'_>, goal: &Goal) -> MetaResult<()> {
     Ok(())
 }
 
+/// `handleInvariantSubgoals subgoals`: the invariant subgoals registered in `State.invariants`
+/// (1-based stable index) and elaborated from their matching user alternative when there is one;
+/// the other subgoals are returned for `work` to enqueue.
+pub fn handle_invariant_subgoals(
+    v: &mut VCGenM<'_>,
+    subgoals: &[MVarId],
+) -> MetaResult<Vec<MVarId>> {
+    use lean_containers::hash_set::HashSetExt;
+    use lean_types::lean::elab::tactic::vc_gen::context::ContextApi;
+    let env = slean_meta::basic::MetaOps::env(meta_v(v));
+    let mut others = Vec::new();
+    for sg in subgoals {
+        let ty = slean_tactic::meta::tactic::util::get_type(meta_v(v), sg)?;
+        if crate::do_::attr::is_spec_invariant_type(&env, &ty) {
+            let n = v.state().invariants().len() + 1;
+            v.state().update(|s| {
+                let invs = s.invariants().clone().push(sg.clone());
+                s.with_invariants(invs)
+            });
+            let alts = v.ctx().invariant_alts().clone();
+            let handled = lean_calls::lean::elab::tactic::vc_gen::driver::elab_invariant(
+                sym_v(v),
+                &alts,
+                &lean_obj::Nat::small(n),
+                sg.clone(),
+            )?;
+            if handled {
+                v.state().update(|s| {
+                    let set = s
+                        .inline_handled_invariants()
+                        .clone()
+                        .insert(lean_obj::Nat::small(n));
+                    s.with_inline_handled_invariants(set)
+                });
+            } else {
+                calls::set_kind(meta_v(v), sg, MetavarKind::SyntheticOpaque);
+            }
+        } else {
+            others.push(sg.clone());
+        }
+    }
+    Ok(others)
+}
+
 /// `work scope goal`: `solve` run over the worklist starting at `goal`.
 pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
     let mvar_id = slean_sym::util::preprocess_mvar(sym_v(v), goal.mvar_id().clone())?;
@@ -61,12 +105,9 @@ pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
             SolveResultView::Goals { scope, subgoals } => {
                 // Handle invariant subgoals eagerly, so that VC subgoals popped from the worklist
                 // later see the invariant metavariable already assigned.
-                let others: LArray<MVarId> =
-                    lean_calls::lean::elab::tactic::vc_gen::driver::handle_invariant_subgoals(
-                        v, subgoals,
-                    )?;
+                let subgoals: Vec<MVarId> = subgoals.iter().cloned().collect();
+                let others = handle_invariant_subgoals(v, &subgoals)?;
                 let scope = scope.clone();
-                let others: Vec<MVarId> = others.iter().cloned().collect();
                 for mv in others.iter().rev() {
                     worklist.push((g.clone().with_mvar_id(mv.clone()), scope.clone()));
                 }
@@ -90,5 +131,14 @@ pub mod exports {
     pub fn work(v: &mut VCGenM<'_>, scope: Scope, goal: Goal) -> MetaResult<()> {
         crate::util::init();
         super::work(v, &scope, &goal)
+    }
+
+    pub fn handle_invariant_subgoals(
+        v: &mut VCGenM<'_>,
+        subgoals: &lean_types::List<MVarId>,
+    ) -> MetaResult<lean_obj::LArray<MVarId>> {
+        crate::util::init();
+        let subgoals: Vec<MVarId> = subgoals.iter().cloned().collect();
+        super::handle_invariant_subgoals(v, &subgoals).map(lean_obj::LArray::from_vec)
     }
 }

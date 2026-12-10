@@ -2,7 +2,7 @@
 //! `mrefine` patterns (`mRefineCore`).
 //!
 //! Stays compiled: `elabMRefine` (it parses the pattern with `MRefinePat.parse` through
-//! `liftMacroM`; it calls the ported `mRefineCore`) and `elabMExists` (syntax quotations).
+//! `liftMacroM`; it calls the ported `mRefineCore`).
 
 use crate::do_::proof_mode::assumption::mgoal_assumption;
 use crate::do_::proof_mode::exact::{mgoal_exact, mgoal_exact_pure};
@@ -213,9 +213,121 @@ fn get_app_fn_prime(e: &Expr) -> Expr {
 }
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// `Lean.Parser.Tactic.«mrefinePat⟨_⟩»`, `«mrefinePat⌜_⌝»` and the other kinds `elabMExists`'s
+/// quotations build.
+fn kind(last: &str) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::{Name, NameApi};
+    let mut n = Name::anonymous();
+    for c in ["Lean", "Parser", "Tactic", last] {
+        n = Name::str(n, lean_obj::LString::new(c));
+    }
+    n
+}
+
+/// `elabMExists`: `mexists t₁, …, tₙ` runs `(mrefine ⟨⌜t₁⌝, …, ⟨⌜tₙ⌝, ?_⟩⟩; try massumption)`.
+pub fn elab_m_exists(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::init::prelude::{Name, NameApi, SourceInfo, SyntaxApi};
+    if !crate::util::is_of_kind(stx, &kind("mexists")) {
+        return throw_unsupported_syntax();
+    }
+    // `$args,*`: the elements of the separated array.
+    let args: Vec<Syntax> = crate::util::get_args(&crate::util::arg(stx, 1))
+        .into_iter()
+        .step_by(2)
+        .collect();
+    let info = crate::util::quot_info_tactic(t);
+    let node = |info: &SourceInfo, k: Name, a: Vec<Syntax>| {
+        Syntax::node(info.clone(), k, lean_obj::LArray::from_vec(a))
+    };
+    let atom = |info: &SourceInfo, v: &str| Syntax::atom(info.clone(), lean_obj::LString::new(v));
+    let null = Name::str(Name::anonymous(), lean_obj::LString::new("null"));
+    let pats: Vec<Syntax> = args
+        .iter()
+        .map(|a| {
+            node(
+                &info,
+                kind("mrefinePat⌜_⌝"),
+                vec![atom(&info, "⌜"), a.clone(), atom(&info, "⌝")],
+            )
+        })
+        .collect();
+    let hole = node(
+        &info,
+        Name::str(
+            Name::str(
+                Name::str(
+                    Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
+                    lean_obj::LString::new("Parser"),
+                ),
+                lean_obj::LString::new("Term"),
+            ),
+            lean_obj::LString::new("hole"),
+        ),
+        vec![atom(&info, "_")],
+    );
+    let binder_ident = node(
+        &info,
+        Name::str(
+            Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
+            lean_obj::LString::new("binderIdent"),
+        ),
+        vec![hole],
+    );
+    let mut acc = node(
+        &info,
+        kind("mrefinePat?_"),
+        vec![atom(&info, "?"), binder_ident],
+    );
+    for pat in pats.into_iter().rev() {
+        let pats_node = node(
+            &info,
+            kind("mrefinePats"),
+            vec![node(&info, null.clone(), vec![pat, atom(&info, ","), acc])],
+        );
+        acc = node(
+            &info,
+            kind("mrefinePat⟨_⟩"),
+            vec![atom(&info, "⟨"), pats_node, atom(&info, "⟩")],
+        );
+    }
+    let seq = |info: &SourceInfo, tacs: Vec<Syntax>| {
+        node(
+            info,
+            kind("tacticSeq"),
+            vec![node(
+                info,
+                kind("tacticSeq1Indented"),
+                vec![node(info, null.clone(), tacs)],
+            )],
+        )
+    };
+    let mrefine = node(&info, kind("mrefine"), vec![atom(&info, "mrefine"), acc]);
+    let massumption = node(&info, kind("massumption"), vec![atom(&info, "massumption")]);
+    let try_ = node(
+        &info,
+        kind("tacticTry_"),
+        vec![atom(&info, "try"), seq(&info, vec![massumption])],
+    );
+    let tac = node(
+        &info,
+        kind("paren"),
+        vec![
+            atom(&info, "("),
+            seq(&info, vec![mrefine, atom(&info, ";"), try_]),
+            atom(&info, ")"),
+        ],
+    );
+    slean_tactic::elab::tactic::basic::eval_tactic(t, tac)
+}
+
 pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
+
+    pub fn elab_m_exists(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::util::init();
+        super::elab_m_exists(t, &stx)
+    }
 
     pub fn pat_as_term(
         t: &mut TacticM<'_>,

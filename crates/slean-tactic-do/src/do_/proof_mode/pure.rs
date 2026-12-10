@@ -1,8 +1,8 @@
 //! `Lean.Elab.Tactic.Do.ProofMode.Pure` (`Lean/Elab/Tactic/Do/ProofMode/Pure.lean`): pure
 //! hypotheses and targets (`mpure_intro`, `mPureCore`, `applyRflAndAndIntro`).
 //!
-//! Stays compiled: `elabMPure` and `MGoal.pureTrivial` (syntax quotations) and the monad-generic
-//! `mPureCore` and `mPureIntroCore` (their `MetaM` instances are written below).
+//! Stays compiled: `MGoal.pureTrivial` (it runs the `trivial` tactic through `runTactic`) and the
+//! monad-generic `mPureCore` and `mPureIntroCore` (their `MetaM` instances are written below).
 
 use crate::do_::proof_mode::basic::{m_start_main_goal, mk_fresh_expr_mvar};
 use crate::do_::proof_mode::m_goal::{
@@ -204,6 +204,11 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
+    pub fn elab_m_pure(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::util::init();
+        super::elab_m_pure(t, &stx)
+    }
+
     pub fn elab_m_pure_intro(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_pure_intro(t, &stx)
@@ -228,4 +233,43 @@ pub mod exports {
             m, &goal,
         )?))
     }
+}
+
+/// `elabMPure`: `mpure h` turns the pure hypothesis `h : ⌜φ⌝` into a local `h : φ`.
+pub fn elab_m_pure(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::init::prelude::SyntaxApi;
+    use slean_tactic::runtime::TacticOps;
+    if !is_of_kind(stx, KIND_MPURE.get()) {
+        return throw_unsupported_syntax();
+    }
+    let hyp = crate::util::arg(stx, 1);
+    let (mvar, goal) = m_start_main_goal(t)?;
+    t.with_mvar_context_tactic(&mvar, |t| {
+        let res = crate::do_::proof_mode::focus::mgoal_focus_hyp_with_info(meta(t), &goal, &hyp)?;
+        let info = crate::util::quot_info_tactic(t);
+        let bi = Syntax::node(
+            info,
+            BINDER_IDENT_KIND_PURE.get().clone(),
+            lean_obj::LArray::from_vec(vec![hyp.clone()]),
+        );
+        use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
+        let (mm, _new_goal, prf) =
+            m_pure_core(meta(t), goal.u3c3s(), res.focus_hyp(), &bi, |m, _, _| {
+                let g = crate::do_::proof_mode::focus::focus_result_rest_goal(&res, &goal);
+                let mm = calls::mk_fresh_expr_synthetic_opaque_mvar(
+                    m,
+                    crate::do_::proof_mode::m_goal::mgoal_to_expr(&g),
+                    lean_types::init::prelude::Name::anonymous(),
+                )?;
+                Ok((mm.clone(), g, mm))
+            })?;
+        let prf = crate::do_::proof_mode::focus::focus_result_rewrite_hyps(&res, &goal, prf);
+        calls::assign(meta(t), &mvar, prf);
+        replace_main_goal(t, &List::cons(mvar_id_bang(&mm), List::nil()))
+    })
+}
+
+name! {
+    KIND_MPURE = "Lean.Parser.Tactic.mpure",
+    BINDER_IDENT_KIND_PURE = "Lean.binderIdent",
 }

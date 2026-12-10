@@ -1,10 +1,9 @@
 //! `Lean.Elab.Tactic.Do.Spec` (`Lean/Elab/Tactic/Do/Spec.lean`): spec lookup for `mspec` and
 //! the legacy `mvcgen`.
 //!
-//! Stays compiled: the monad-generic `dischargePostEntails`, `dischargeFailEntails`,
-//! `dischargeMGoal` and `mSpec` (specialized at each use site), and the elaborators
-//! (`elabTermIntoSpecTheorem`, `elabSpec`, `elabMSpecNoBind`, over `TacticM` term elaboration and
-//! syntax quotations).
+//! The monad-generic `dischargePostEntails`, `dischargeFailEntails`, `dischargeMGoal` and `mSpec`
+//! are written once per handle in `do_::vc_gen::pm` (`vcgen_m` for the legacy `mvcgen`,
+//! `tactic_m` for `mspec_no_bind`).
 
 use crate::do_::conjunctive_pre::match_expr;
 use crate::name;
@@ -201,9 +200,219 @@ pub fn find_spec(
     Ok(specs.swap_remove(0))
 }
 
+name! {
+    ASSERTION = "Std.Do.Assertion",
+    POST_COND = "Std.Do.PostCond",
+    MSPEC = "mspec",
+    USER_P = "P",
+    USER_Q = "Q",
+}
+
+/// `elabTermIntoSpecTheorem stx expectedTy`: the spec theorem `stx` names (a constant or a local)
+/// or proves (a term elaborated against `expectedTy`, holes allowed).
+pub fn elab_term_into_spec_theorem(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+    expected_ty: &Expr,
+) -> slean_tactic::runtime::TacticResult<DoSpecAttrSpecTheorem> {
+    use lean_types::lean::expr::ExprView;
+    use slean_tactic::runtime::TacticOps;
+    let prio = Nat::small(1000);
+    if matches!(
+        stx.view(),
+        lean_types::init::prelude::SyntaxView::Ident { .. }
+    ) {
+        let r = slean_elab::term::term_elab_m::resolve_id_q(
+            t.inner_mut(),
+            stx.clone(),
+            lean_obj::LString::new("term"),
+            true,
+        )?;
+        return match r.get().map(|e| e.view()) {
+            Some(ExprView::Const { decl_name, .. }) => {
+                crate::do_::attr::do_mk_spec_theorem_from_const(meta_t(t), decl_name, &prio)
+            }
+            Some(ExprView::Fvar { fvar_id }) => {
+                crate::do_::attr::do_mk_spec_theorem_from_local(meta_t(t), fvar_id, &prio)
+            }
+            _ => throw_error(meta_t(t), m!("invalid spec")),
+        };
+    }
+    t.try_catch_restore(
+        |t| {
+            let (prf, _mvars) = slean_tactic::elab::tactic::elab_term::elab_term_with_holes(
+                t,
+                stx,
+                Some(expected_ty.clone()),
+                MSPEC.get(),
+                true,
+                None,
+            )?;
+            crate::do_::attr::do_mk_spec_theorem_from_stx(meta_t(t), stx, &prf, &prio)
+        },
+        |t, e| {
+            trace(t, TRACE_SPEC.get(), || {
+                m!(
+                    "Internal error. This happens for example when the head symbol of the spec is wrong. Message:\n  ",
+                    lean_calls::lean::exception::to_message_data(e.clone())
+                )
+            })?;
+            Err(e)
+        },
+    )
+}
+
+/// The `MetaM` handle under a `TacticM` one.
+fn meta_t<'b, 'a>(t: &'b mut lean_types::monad::TacticM<'a>) -> &'b mut MetaM<'a> {
+    t.inner_mut().inner_mut()
+}
+
+/// `elabSpec stx? wp`: the spec theorem for the program of `wp` (the user's term, elaborated
+/// against `⦃?P⦄ prog ⦃?Q⦄`, or the registered spec found for `wp`).
+pub fn elab_spec(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx_q: Option<&lean_types::init::prelude::Syntax>,
+    wp: &Expr,
+) -> slean_tactic::runtime::TacticResult<DoSpecAttrSpecTheorem> {
+    use lean_types::lean::expr::ExprView;
+    let Some(args) = match_expr(wp, WP_WP.get(), 5) else {
+        return throw_error(meta_t(t), m!("target not a wp application ", wp.clone()));
+    };
+    let f = {
+        let mut e = slean_data::vocab::expr2::cleanup_annotations(wp.clone());
+        for _ in 0..5 {
+            e = match e.view() {
+                ExprView::App { r#fn, .. } => {
+                    slean_data::vocab::expr2::cleanup_annotations(r#fn.clone())
+                }
+                _ => e.clone(),
+            };
+        }
+        e
+    };
+    let (mo, ps, inst_wp, alpha, prog) = (&args[0], &args[1], &args[2], &args[3], &args[4]);
+    let levels = crate::util::const_levels(&f);
+    let u = crate::util::first_level(&levels);
+    let p = calls::mk_fresh_expr_mvar(
+        meta_t(t),
+        Expr::app(crate::util::mk_const1(ASSERTION.get(), &u), ps.clone()),
+        lean_types::lean::metavar_context::MetavarKind::Natural,
+        USER_P.get().clone(),
+    )?;
+    let q = calls::mk_fresh_expr_mvar(
+        meta_t(t),
+        crate::util::mk_app_n(
+            crate::util::mk_const1(POST_COND.get(), &u),
+            &[alpha.clone(), ps.clone()],
+        ),
+        lean_types::lean::metavar_context::MetavarKind::Natural,
+        USER_Q.get().clone(),
+    )?;
+    let expected_ty = crate::util::mk_app_n(
+        Expr::r#const(TRIPLE.get().clone(), levels.clone()),
+        &[
+            mo.clone(),
+            ps.clone(),
+            inst_wp.clone(),
+            alpha.clone(),
+            prog.clone(),
+            p,
+            q,
+        ],
+    );
+    trace(t, TRACE_SPEC.get(), || {
+        let s = match stx_q {
+            None => slean_core::rt::message::of_text("none"),
+            Some(stx) => m!(
+                slean_core::rt::message::of_text("some ("),
+                lean_calls::lean::message::of_syntax(stx.clone()),
+                slean_core::rt::message::of_text(")")
+            ),
+        };
+        m!("spec syntax: ", s)
+    })?;
+    {
+        use slean_core::rt::trace::TraceM;
+        if slean_core::rt::trace::is_tracing_enabled_for(t.trace_core(), TRACE_SPEC.get()) {
+            let ty = meta_t(t).instantiate_mvars(expected_ty.clone());
+            slean_core::rt::trace::add_trace(t, TRACE_SPEC.get(), m!("expected type: ", ty))?;
+        }
+    }
+    match stx_q {
+        None => {
+            let core = t.inner_mut().inner_mut().inner_mut();
+            let thms =
+                lean_calls::lean::elab::tactic::r#do::attr::spec_attr_get_spec_theorems(core)?;
+            find_spec(meta_t(t), &thms, wp)
+        }
+        Some(stx) => elab_term_into_spec_theorem(t, stx, &expected_ty),
+    }
+}
+
+name! {
+    KIND_MSPEC_NO_BIND = "Lean.Parser.Tactic.mspecNoBind",
+}
+
+/// `elabMSpecNoBind`: `mspec_no_bind spec?` applies the spec (the given term or the registered
+/// one) to the main proof-mode goal; its open premises become the new goals.
+pub fn elab_mspec_no_bind(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> slean_tactic::runtime::TacticResult<()> {
+    use slean_tactic::runtime::TacticOps;
+    if !crate::util::is_of_kind(stx, KIND_MSPEC_NO_BIND.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let spec = crate::util::get_optional_q(&crate::util::arg(stx, 1));
+    let (mvar, goal) = crate::do_::proof_mode::basic::m_start_main_goal(t)?;
+    t.with_mvar_context_tactic(&mvar, |t| {
+        let tag = slean_tactic::meta::tactic::util::get_tag(meta_t(t), &mvar)?;
+        let (prf, goals) = crate::do_::vc_gen::pm::tactic_m::collect_fresh_mvars(t, |t| {
+            crate::do_::vc_gen::pm::tactic_m::m_spec(
+                t,
+                &goal,
+                &|t, wp| elab_spec(t, spec.as_ref(), wp),
+                &tag,
+                true,
+            )
+        })?;
+        calls::assign(meta_t(t), &mvar, prf);
+        slean_tactic::elab::tactic::basic::replace_main_goal(t, &List::from_vec(goals))
+    })
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn elab_mspec_no_bind(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> slean_tactic::runtime::TacticResult<()> {
+        crate::util::init();
+        super::elab_mspec_no_bind(t, &stx)
+    }
+
+    pub fn elab_term_into_spec_theorem(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: lean_types::init::prelude::TSyntax,
+        expected_ty: Expr,
+    ) -> slean_tactic::runtime::TacticResult<DoSpecAttrSpecTheorem> {
+        use lean_types::init::prelude::TSyntaxApi;
+        crate::util::init();
+        super::elab_term_into_spec_theorem(t, stx.raw(), &expected_ty)
+    }
+
+    pub fn elab_spec(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx_q: lean_types::Option<lean_types::init::prelude::TSyntax>,
+        wp: Expr,
+    ) -> slean_tactic::runtime::TacticResult<DoSpecAttrSpecTheorem> {
+        use lean_types::init::prelude::TSyntaxApi;
+        crate::util::init();
+        let stx = stx_q.get().map(|s| s.raw().clone());
+        super::elab_spec(t, stx.as_ref(), &wp)
+    }
 
     pub fn mk_proj_prime(m: &mut MetaM<'_>, n: Name, i: Nat, q: Expr) -> MetaResult<Expr> {
         super::mk_proj_prime(m, &n, &i, &q)

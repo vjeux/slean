@@ -369,6 +369,8 @@ Lean.Elab.Tactic.Do.VCGen.Basic
 Lean.Elab.Tactic.Do.VCGen
 Lean.Elab.Tactic.Do.ProofMode.Pure
 Lean.Elab.Tactic.Do.VCGen.Split
+Lean.Elab.Tactic.Do.VCGen.SuggestInvariant
+Lean.Elab.Tactic.Do.Contract
 Lean.Meta.Tactic.Grind.Main
 Lean.Meta.Sym.Apply
 Lean.Elab.Tactic.VCGen.Util
@@ -381,6 +383,7 @@ Lean.Elab.Tactic.VCGen.RuleCache
 Lean.Elab.Tactic.VCGen.FrameProc
 Lean.Elab.Tactic.VCGen.Solve
 Lean.Elab.Tactic.VCGen.Driver
+Lean.Elab.Tactic.VCGen.Frontend
 Lean.Elab.Binders
 Lean.Meta.CtorRecognizer
 Lean.Meta.Offset

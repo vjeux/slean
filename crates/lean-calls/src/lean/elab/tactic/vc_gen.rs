@@ -3,6 +3,7 @@ pub mod context;
 pub mod driver;
 pub mod entails;
 pub mod frame_proc;
+pub mod frontend;
 pub mod lattice_op;
 pub mod rule_cache;
 pub mod rule_construction;

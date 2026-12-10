@@ -23,6 +23,7 @@ use crate::util::{
     beta, beta_rev, const_levels, consume_mdata, get_app_args, get_app_fn, is_const_of, mk_app_n,
 };
 use lean_obj::closure::Closure;
+use lean_obj::except::LeanException;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, TSyntaxApi};
@@ -125,8 +126,7 @@ pub fn assign_mvars(v: &mut DoVCGenM<'_>, mvars: &[MVarId]) -> MetaResult<()> {
         if is_assigned(meta(v), mvar) {
             continue;
         }
-        let r = lean_calls::lean::elab::tactic::r#do::vc_gen::try_goal(v, mvar.clone())?;
-        let Some(prf) = r.get().cloned() else {
+        let Some(prf) = try_goal(v, mvar)? else {
             basic::add_sub_goal_as_vc(v, mvar)?;
             continue;
         };
@@ -1114,6 +1114,82 @@ fn jump_site_core(
 pub mod exports {
     use super::*;
 
+    pub fn elab_mvcgen(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> slean_tactic::runtime::TacticResult<()> {
+        crate::util::init();
+        super::elab_mvcgen(t, &stx)
+    }
+
+    pub fn elab_mvcgen_hint(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> slean_tactic::runtime::TacticResult<()> {
+        crate::util::init();
+        super::elab_mvcgen_hint(t, &stx)
+    }
+
+    pub fn elab_invariants(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: &lean_types::init::prelude::Syntax,
+        invariants: &LArray<MVarId>,
+        suggest_invariant: Obj,
+    ) -> slean_tactic::runtime::TacticResult<()> {
+        crate::util::init();
+        let invs: Vec<MVarId> = invariants.iter().cloned().collect();
+        let f = <Closure as Value>::from_obj(suggest_invariant);
+        super::elab_invariants(t, stx, &invs, &mut |t, mv| {
+            let r = f
+                .call(t, vec![Value::into_obj(mv.clone())])
+                .map_err(Exception::from_obj)?;
+            Ok(<lean_types::init::prelude::Syntax as Value>::from_obj(r))
+        })
+    }
+
+    pub fn elab_vcs(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: &lean_types::init::prelude::Syntax,
+        vcs: LArray<MVarId>,
+    ) -> slean_tactic::runtime::TacticResult<List<MVarId>> {
+        crate::util::init();
+        let vcs: Vec<MVarId> = vcs.iter().cloned().collect();
+        super::elab_vcs(t, stx, &vcs)
+    }
+
+    pub fn apply_pre_tac(
+        t: &mut lean_types::monad::TacticM<'_>,
+        vcs: LArray<MVarId>,
+        tactic: lean_types::Option<lean_types::init::prelude::Syntax>,
+    ) -> slean_tactic::runtime::TacticResult<LArray<MVarId>> {
+        crate::util::init();
+        let vcs: Vec<MVarId> = vcs.iter().cloned().collect();
+        super::apply_pre_tac(t, &vcs, tactic.get()).map(LArray::from_vec)
+    }
+
+    pub fn eval_alts(
+        t: &mut lean_types::monad::TacticM<'_>,
+        vcs: LArray<MVarId>,
+        alts: &Obj,
+    ) -> slean_tactic::runtime::TacticResult<List<MVarId>> {
+        crate::util::init();
+        let vcs: Vec<MVarId> = vcs.iter().cloned().collect();
+        let alts = <LArray<lean_types::init::prelude::Syntax> as Value>::from_obj(alts.clone());
+        let alts: Vec<lean_types::init::prelude::Syntax> = alts.iter().cloned().collect();
+        super::eval_alts(t, &vcs, &alts)
+    }
+
+    pub fn patch_vc_alt_into_case_tactic(
+        alt: lean_types::init::prelude::TSyntax,
+    ) -> lean_types::init::prelude::TSyntax {
+        lean_types::init::prelude::TSyntax::mk(super::patch_vc_alt_into_case_tactic(alt.raw()))
+    }
+
+    pub fn try_goal(v: &mut DoVCGenM<'_>, mvar: MVarId) -> MetaResult<lean_types::Option<Expr>> {
+        crate::util::init();
+        super::try_goal(v, &mvar).map(lean_types::Option::from_option)
+    }
+
     pub fn mgoal_with_new_prog(goal: MGoal, e: Expr) -> MGoal {
         super::mgoal_with_new_prog(&goal, &e)
     }
@@ -1166,4 +1242,843 @@ pub mod exports {
         crate::util::init();
         super::on_jump_site(v, &goal, &info)
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The `mvcgen` elaborators.
+
+crate::name! {
+    KIND_MVCGEN = "Lean.Parser.Tactic.mvcgen",
+    KIND_INVARIANT_ALTS = "Lean.Parser.Tactic.invariantAlts",
+    KIND_INVARIANTS_KW = "Lean.Parser.Tactic.invariantsKW",
+    KIND_VC_ALTS = "Lean.Parser.Tactic.vcAlts",
+    KIND_CASE = "Lean.Parser.Tactic.case",
+    KIND_NULL = "null",
+}
+
+/// `` `token.«invariants? »` ``: the kind the `invariants?` keyword's token node carries.
+fn token_invariants_q_kind() -> Name {
+    use lean_types::init::prelude::NameApi;
+    Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("token")),
+        lean_obj::LString::new("invariants? "),
+    )
+}
+
+/// `SourceInfo.fromRef (← getRef)`: the info a syntax quotation gives the nodes it builds.
+fn quot_info(t: &lean_types::monad::TacticM<'_>) -> lean_types::init::prelude::SourceInfo {
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    let r = t.inner().inner().inner().ctx().r#ref().clone();
+    lean_calls::init::prelude::from_ref(&r, false)
+}
+
+/// `elabMVCGenHint`: `mvcgen?` suggests the `mvcgen … invariants?` call.
+pub fn elab_mvcgen_hint(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> slean_tactic::runtime::TacticResult<()> {
+    use lean_types::init::prelude::{Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi};
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
+    };
+    slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+        let info = quot_info(t);
+        // `(invariantAlts| invariants?)`
+        let atom = Syntax::atom(info.clone(), lean_obj::LString::new("invariants?"));
+        let tok = Syntax::node(
+            info.clone(),
+            token_invariants_q_kind(),
+            LArray::from_vec(vec![atom]),
+        );
+        let kw = Syntax::node(
+            info.clone(),
+            KIND_INVARIANTS_KW.get().clone(),
+            LArray::from_vec(vec![tok]),
+        );
+        let empty = Syntax::node(info.clone(), KIND_NULL.get().clone(), LArray::new());
+        let alts = Syntax::node(
+            info,
+            KIND_INVARIANT_ALTS.get().clone(),
+            LArray::from_vec(vec![kw, empty]),
+        );
+        // `stx |>.setKind ``mvcgen |>.modifyArgs (·.set! 0 (mkAtom "mvcgen") |>.push … |>.push …)`
+        let stx2 = match stx.view() {
+            SyntaxView::Node { info: i, args, .. } => {
+                let mut a: Vec<Syntax> = args.iter().cloned().collect();
+                if !a.is_empty() {
+                    a[0] = Syntax::atom(
+                        lean_types::init::prelude::SourceInfo::none(),
+                        lean_obj::LString::new("mvcgen"),
+                    );
+                }
+                a.push(Syntax::node(
+                    lean_types::init::prelude::SourceInfo::none(),
+                    KIND_NULL.get().clone(),
+                    LArray::from_vec(vec![alts]),
+                ));
+                a.push(Syntax::node(
+                    lean_types::init::prelude::SourceInfo::none(),
+                    KIND_NULL.get().clone(),
+                    LArray::new(),
+                ));
+                Syntax::node(i.clone(), KIND_MVCGEN.get().clone(), LArray::from_vec(a))
+            }
+            _ => stx.clone(),
+        };
+        let sugg = Suggestion::mk(
+            SuggestionText::tsyntax(KIND_MVCGEN.get().clone(), TSyntax::mk(stx2)),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+        );
+        let core = t.inner_mut().inner_mut().inner_mut();
+        lean_calls::lean::meta::tactic::try_this::add_suggestion(
+            core,
+            stx.clone(),
+            sugg,
+            lean_types::Option::none(),
+            lean_obj::LString::new("Try this:"),
+            lean_types::Option::none(),
+            4,
+            lean_calls::lean::message::NIL.get().clone(),
+        )?;
+        Ok(())
+    })
+}
+
+/// `patchVCAltIntoCaseTactic alt`: a `| tag => tacs` alternative as a `case tag => tacs` tactic.
+fn patch_vc_alt_into_case_tactic(
+    alt: &lean_types::init::prelude::Syntax,
+) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{Syntax, SyntaxApi};
+    let s = lean_calls::init::prelude::set_kind(alt.clone(), KIND_CASE.get().clone());
+    crate::util::set_arg(
+        &s,
+        0,
+        Syntax::atom(
+            lean_types::init::prelude::SourceInfo::none(),
+            lean_obj::LString::new("case"),
+        ),
+    )
+}
+
+/// `elabVCs stx vcs`: the `with tac? | vc₁ => …` clause of `mvcgen` run on the VCs; the goals
+/// that remain.
+pub fn elab_vcs(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+    vcs: &[MVarId],
+) -> slean_tactic::runtime::TacticResult<List<MVarId>> {
+    let Some(stx) = crate::util::get_optional_q(stx) else {
+        return Ok(List::from_vec(vcs.to_vec()));
+    };
+    if !crate::util::is_of_kind(&stx, KIND_VC_ALTS.get()) {
+        log_error_at_tactic(
+            t,
+            &stx,
+            m!(
+                "Expected inductionAlts, got ",
+                lean_calls::lean::message::of_syntax(stx.clone())
+            ),
+        )?;
+        return Ok(List::from_vec(vcs.to_vec()));
+    }
+    let tactic = crate::util::get_optional_q(&crate::util::arg(&stx, 1));
+    let alts: Vec<lean_types::init::prelude::Syntax> =
+        crate::util::get_args(&crate::util::arg(&stx, 2));
+    let vcs = apply_pre_tac(t, vcs, tactic.as_ref())?;
+    eval_alts(t, &vcs, &alts)
+}
+
+/// `elabVCs.applyPreTac vcs tactic`: the `with tac` tactic run on each VC.
+pub fn apply_pre_tac(
+    t: &mut lean_types::monad::TacticM<'_>,
+    vcs: &[MVarId],
+    tactic: Option<&lean_types::init::prelude::Syntax>,
+) -> slean_tactic::runtime::TacticResult<Vec<MVarId>> {
+    let Some(tac) = tactic else {
+        return Ok(vcs.to_vec());
+    };
+    let mut new_vcs = Vec::new();
+    for vc in vcs {
+        let gs = slean_tactic::elab::tactic::basic::eval_tactic_at(t, tac.clone(), vc.clone())?;
+        new_vcs.extend(gs.iter().cloned());
+    }
+    Ok(new_vcs)
+}
+
+/// `elabVCs.evalAlts vcs alts`: the `| tag => tacs` alternatives run as `case` tactics on the
+/// VCs; the goals that remain (the goal list is restored).
+pub fn eval_alts(
+    t: &mut lean_types::monad::TacticM<'_>,
+    vcs: &[MVarId],
+    alts: &[lean_types::init::prelude::Syntax],
+) -> slean_tactic::runtime::TacticResult<List<MVarId>> {
+    use slean_tactic::runtime::{TacticCtxOps, TacticOps};
+    let old_goals = t.get_goals();
+    let r = (|| {
+        t.set_goals(List::from_vec(vcs.to_vec()));
+        for alt in alts.iter() {
+            let case = patch_vc_alt_into_case_tactic(alt);
+            t.with_ref_tactic(alt, |t| {
+                slean_tactic::elab::tactic::basic::eval_tactic(t, case)
+            })?;
+        }
+        slean_tactic::elab::tactic::basic::prune_solved_goals(t);
+        Ok(t.get_goals())
+    })();
+    t.set_goals(old_goals);
+    r
+}
+
+/// `logErrorAt ref msg` at `TacticM` (the module's compiled specialization).
+fn log_error_at_tactic(
+    t: &mut lean_types::monad::TacticM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    msg: MessageData,
+) -> slean_tactic::runtime::TacticResult<()> {
+    lean_calls::lean::elab::tactic::r#do::vc_gen::log_error_at_tactic(t, r, msg).map(drop)
+}
+
+crate::name! {
+    KIND_INVARIANT_DOT_ALT = "Lean.Parser.Tactic.invariantDotAlt",
+    KIND_INVARIANT_CASE_ALT = "Lean.Parser.Tactic.invariantCaseAlt",
+    KIND_CDOT_TK = "Lean.cdotTk",
+    KIND_CASE_ARG = "Lean.Parser.Tactic.caseArg",
+    KIND_BINDER_IDENT = "Lean.binderIdent",
+    KIND_IDENT = "ident",
+    KIND_EXACT = "Lean.Parser.Tactic.exact",
+    KIND_RENAME_I = "Lean.Parser.Tactic.renameI",
+    KIND_SEQ1 = "Lean.Parser.Tactic.seq1",
+}
+
+/// `` `token.«invariants »` ``: the kind of the `invariants` keyword's token node.
+fn token_invariants_kind() -> Name {
+    use lean_types::init::prelude::NameApi;
+    Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("token")),
+        lean_obj::LString::new("invariants "),
+    )
+}
+
+/// `Syntax.node info kind args`.
+fn snode(
+    info: &lean_types::init::prelude::SourceInfo,
+    kind: &Name,
+    args: Vec<lean_types::init::prelude::Syntax>,
+) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{Syntax, SyntaxApi};
+    Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
+}
+
+/// `Syntax.atom info val`.
+fn satom(
+    info: &lean_types::init::prelude::SourceInfo,
+    val: &str,
+) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{Syntax, SyntaxApi};
+    Syntax::atom(info.clone(), lean_obj::LString::new(val))
+}
+
+/// `MessageData.ofFormat (Format.text (toString n))`: a `Nat` interpolated in `m!`.
+fn nat_msg(n: usize) -> MessageData {
+    slean_core::rt::message::of_text(&n.to_string())
+}
+
+/// `s.dropPrefix? "inv" >>= String.Slice.toNat?`.
+fn inv_label_index(s: &str) -> Option<usize> {
+    let rest = s.strip_prefix("inv")?;
+    // `String.Slice.isNat`: digits with single `_` separators, not starting or ending with `_`.
+    let mut last_was_digit = false;
+    for c in rest.chars() {
+        if c == '_' {
+            if !last_was_digit {
+                return None;
+            }
+            last_was_digit = false;
+        } else if c.is_ascii_digit() {
+            last_was_digit = true;
+        } else {
+            return None;
+        }
+    }
+    if !last_was_digit {
+        return None;
+    }
+    let mut n: usize = 0;
+    for c in rest.chars() {
+        if c != '_' {
+            n = n.wrapping_mul(10).wrapping_add(c as usize - '0' as usize);
+        }
+    }
+    Some(n)
+}
+
+/// `elabInvariants stx invariants suggestInvariant`: the `invariants` clause of `mvcgen` run on
+/// the invariant goals (`· rhs` by position, `| inv<n> args => rhs` by label), and for
+/// `invariants?` the suggestions for the missing ones.
+pub fn elab_invariants(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+    invariants: &[MVarId],
+    suggest_invariant: &mut dyn FnMut(
+        &mut lean_types::monad::TacticM<'_>,
+        &MVarId,
+    ) -> slean_tactic::runtime::TacticResult<
+        lean_types::init::prelude::Syntax,
+    >,
+) -> slean_tactic::runtime::TacticResult<()> {
+    use lean_types::init::prelude::TSyntax;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
+    };
+    use slean_tactic::runtime::{TacticCtxOps, TacticOps};
+    let Some(stx) = crate::util::get_optional_q(stx) else {
+        return Ok(());
+    };
+    let stx2 = stx.clone();
+    t.with_ref_tactic(&stx2, |t| {
+        if !crate::util::is_of_kind(&stx, KIND_INVARIANT_ALTS.get()) {
+            return log_error_at_tactic(
+                t,
+                &stx,
+                m!(
+                    "Expected invariantAlts, got ",
+                    lean_calls::lean::message::of_syntax(stx.clone())
+                ),
+            );
+        }
+        let invariants_kw = crate::util::arg(&stx, 0);
+        let alts = crate::util::get_args(&crate::util::arg(&stx, 1));
+        let invariants: Vec<MVarId> = invariants
+            .iter()
+            .filter(|mv| !is_assigned(t.inner_mut().inner_mut(), mv))
+            .cloned()
+            .collect();
+        // `.true` => dot
+        let mut dot_or_case: Option<bool> = None;
+        for (n, alt) in alts.iter().enumerate() {
+            if crate::util::is_of_kind(alt, KIND_INVARIANT_DOT_ALT.get())
+                && crate::util::is_of_kind(&crate::util::arg(alt, 0), KIND_CDOT_TK.get())
+            {
+                let rhs = crate::util::arg(alt, 1);
+                if dot_or_case == Some(false) {
+                    log_error_at_tactic(
+                        t,
+                        alt,
+                        m!(
+                            "Alternation between labelled and bulleted invariants is not supported."
+                        ),
+                    )?;
+                    break;
+                }
+                dot_or_case = Some(true);
+                let Some(mv) = invariants.get(n) else {
+                    log_error_at_tactic(
+                        t,
+                        alt,
+                        m!(
+                            "More invariants have been defined (",
+                            nat_msg(alts.len()),
+                            ") than there were unassigned invariant goals `inv<n>` (",
+                            nat_msg(invariants.len()),
+                            ")."
+                        ),
+                    )?;
+                    continue;
+                };
+                t.with_ref_tactic(&rhs, |t| {
+                    let info = quot_info(t);
+                    let tac = snode(
+                        &info,
+                        KIND_EXACT.get(),
+                        vec![satom(&info, "exact"), rhs.clone()],
+                    );
+                    slean_tactic::elab::tactic::basic::eval_tactic_at(t, tac, mv.clone())
+                })?;
+            } else if crate::util::is_of_kind(alt, KIND_INVARIANT_CASE_ALT.get())
+                && crate::util::is_of_kind(&crate::util::arg(alt, 1), KIND_CASE_ARG.get())
+            {
+                let case_arg = crate::util::arg(alt, 1);
+                let tag = crate::util::arg(&case_arg, 0);
+                let args = crate::util::get_args(&crate::util::arg(&case_arg, 1));
+                let rhs = crate::util::arg(alt, 3);
+                if dot_or_case == Some(true) {
+                    log_error_at_tactic(
+                        t,
+                        alt,
+                        m!(
+                            "Alternation between labelled and bulleted invariants is not supported."
+                        ),
+                    )?;
+                    break;
+                }
+                dot_or_case = Some(false);
+                let n_q: Option<usize> = if crate::util::is_of_kind(&tag, KIND_BINDER_IDENT.get())
+                    && crate::util::is_of_kind(&crate::util::arg(&tag, 0), KIND_IDENT.get())
+                {
+                    let id = lean_calls::init::prelude::get_id(&crate::util::arg(&tag, 0));
+                    match name_str_of_anonymous(&id) {
+                        Some(s) => inv_label_index(&s),
+                        None => None,
+                    }
+                } else {
+                    // fall back to ordinal
+                    Some(n)
+                };
+                let Some(mv) = n_q
+                    .and_then(|k| invariants.get(k.saturating_sub(1)))
+                    .cloned()
+                else {
+                    let repr = lean_calls::init::meta::defs::inst_repr_t_syntax_repr(
+                        &List::nil(),
+                        TSyntax::mk(tag.clone()),
+                        &Nat::small(0),
+                    );
+                    log_error_at_tactic(
+                        t,
+                        alt,
+                        m!(
+                            "No invariant with label ",
+                            lean_calls::lean::message::of_syntax(tag.clone()),
+                            " ",
+                            lean_calls::lean::message::of_format(repr),
+                            "."
+                        ),
+                    )?;
+                    continue;
+                };
+                if is_assigned(t.inner_mut().inner_mut(), &mv) {
+                    log_error_at_tactic(
+                        t,
+                        alt,
+                        m!(
+                            "Invariant ",
+                            nat_msg(n_q.unwrap_or(0)),
+                            " is already assigned."
+                        ),
+                    )?;
+                    continue;
+                }
+                t.with_ref_tactic(&rhs, |t| {
+                    let info = quot_info(t);
+                    let null = KIND_NULL.get();
+                    let rename = snode(
+                        &info,
+                        KIND_RENAME_I.get(),
+                        vec![satom(&info, "rename_i"), snode(&info, null, args.clone())],
+                    );
+                    let exact = snode(
+                        &info,
+                        KIND_EXACT.get(),
+                        vec![satom(&info, "exact"), rhs.clone()],
+                    );
+                    let seq = snode(&info, null, vec![rename, satom(&info, ";"), exact]);
+                    let tac = snode(&info, KIND_SEQ1.get(), vec![seq]);
+                    slean_tactic::elab::tactic::basic::eval_tactic_at(t, tac, mv.clone())
+                })?;
+            } else {
+                log_error_at_tactic(
+                    t,
+                    alt,
+                    m!(
+                        "Expected `invariantDotAlt`, got ",
+                        lean_calls::lean::message::of_syntax(alt.clone())
+                    ),
+                )?;
+            }
+        }
+        if crate::util::is_of_kind(&invariants_kw, KIND_INVARIANTS_KW.get())
+            && crate::util::is_of_kind(
+                &crate::util::arg(&invariants_kw, 0),
+                &token_invariants_kind(),
+            )
+        {
+            if alts.len() < invariants.len() {
+                let mut missing = Vec::new();
+                for mv in &invariants[alts.len()..] {
+                    missing.push(lean_calls::lean::message::of_expr(get_type(
+                        t.inner_mut().inner_mut(),
+                        mv,
+                    )?));
+                }
+                let list = lean_calls::lean::message::to_message_list(LArray::from_vec(missing));
+                return slean_tactic::calls::throw_error_at(
+                    t.inner_mut().inner_mut(),
+                    &stx,
+                    m!("Lacking definitions for the following invariants.\n", list),
+                );
+            }
+            Ok(())
+        } else {
+            // `invariants?`: suggest the missing invariants.
+            let mut suggestions = Vec::new();
+            for mv in invariants.iter() {
+                if is_assigned(t.inner_mut().inner_mut(), mv) {
+                    continue;
+                }
+                let invariant =
+                    t.try_catch_restore(|t| suggest_invariant(t, mv).map(Some), |_, _| Ok(None))?;
+                if let Some(invariant) = invariant {
+                    let info = quot_info(t);
+                    let cdot = snode(&info, KIND_CDOT_TK.get(), vec![satom(&info, "·")]);
+                    suggestions.push(snode(
+                        &info,
+                        KIND_INVARIANT_DOT_ALT.get(),
+                        vec![cdot, invariant],
+                    ));
+                }
+            }
+            let n_sugg = suggestions.len();
+            let mut alts2 = alts.clone();
+            alts2.extend(suggestions);
+            let info = quot_info(t);
+            let tok = snode(
+                &info,
+                &token_invariants_kind(),
+                vec![satom(&info, "invariants")],
+            );
+            let kw = snode(&info, KIND_INVARIANTS_KW.get(), vec![tok]);
+            let stx2 = snode(
+                &info,
+                KIND_INVARIANT_ALTS.get(),
+                vec![kw, snode(&info, KIND_NULL.get(), alts2)],
+            );
+            if n_sugg > 0 {
+                let sugg = Suggestion::mk(
+                    SuggestionText::tsyntax(KIND_INVARIANT_ALTS.get().clone(), TSyntax::mk(stx2)),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                );
+                let core = t.inner_mut().inner_mut().inner_mut();
+                lean_calls::lean::meta::tactic::try_this::add_suggestion(
+                    core,
+                    stx.clone(),
+                    sugg,
+                    lean_types::Option::none(),
+                    lean_obj::LString::new("Try this:"),
+                    lean_types::Option::none(),
+                    4,
+                    lean_calls::lean::message::NIL.get().clone(),
+                )?;
+                Ok(())
+            } else {
+                lean_calls::lean::elab::tactic::r#do::vc_gen::log_info_at_tactic(
+                    t,
+                    &stx,
+                    m!("There were no suggestions for missing invariants."),
+                )
+                .map(drop)
+            }
+        }
+    })
+}
+
+/// `n` when it is `.str .anonymous s`: `s`.
+fn name_str_of_anonymous(n: &Name) -> Option<String> {
+    use lean_types::init::prelude::NameView;
+    match n.view() {
+        NameView::Str { pre, str } if matches!(pre.view(), NameView::Anonymous) => {
+            Some(str.as_str().to_string())
+        }
+        _ => None,
+    }
+}
+
+/// `withLocalSpecs xs k` (Do/VCGen/Basic.lean) at `VCGenM`: `k` with the spec theorems of the
+/// hypotheses `xs` added; a hypothesis that is no spec is skipped, and so is one whose
+/// remaining continuation throws an `.error` (Lean's `try` covers the rest of the loop).
+pub fn with_local_specs<R>(
+    v: &mut DoVCGenM<'_>,
+    xs: &[Expr],
+    k: &mut dyn FnMut(&mut DoVCGenM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    fn go<R>(
+        v: &mut DoVCGenM<'_>,
+        xs: &[Expr],
+        i: usize,
+        k: &mut dyn FnMut(&mut DoVCGenM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
+        let Some(x) = xs.get(i) else {
+            return k(v);
+        };
+        let fvar = lean_calls::lean::expr::fvar_id_bang(x);
+        // `try … catch ex => match ex with | .internal .. => throw ex | .error .. => loop (i + 1)`
+        let r = (|| {
+            let thm =
+                lean_calls::lean::elab::tactic::r#do::attr::spec_attr_mk_spec_theorem_from_local_(
+                    meta(v),
+                    fvar.clone(),
+                    Nat::small(100),
+                )?;
+            trace(v, TRACE_VCGEN.get(), || {
+                m!("adding ", do_spec_proof_message(&thm))
+            })?;
+            let ctx = v.ctx().clone();
+            let thms = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert_(
+                ctx.spec_thms().clone(),
+                thm,
+            );
+            let ctx2 = ctx.with_spec_thms(thms);
+            v.with_ctx(&ctx2, |v| go(v, xs, i + 1, &mut *k))
+        })();
+        match r {
+            Err(ex) if !(ex.is_interrupt() || ex.is_runtime()) => {
+                use lean_types::lean::exception::ExceptionView;
+                match ex.view() {
+                    ExceptionView::Internal { .. } => Err(ex),
+                    _ => go(v, xs, i + 1, k),
+                }
+            }
+            r => r,
+        }
+    }
+    go(v, xs, 0, k)
+}
+
+/// `thm.proof` of a `Do.SpecAttr.SpecTheorem` as a message.
+fn do_spec_proof_message(thm: &DoSpecAttrSpecTheorem) -> MessageData {
+    proof_message(thm)
+}
+
+/// `genVCs.tryGoal mvar`: proves `mvar` by running `onGoal` on it when its type (under its
+/// binders, whose specs become local specs) is a proof-mode goal.
+pub fn try_goal(v: &mut DoVCGenM<'_>, mvar: &MVarId) -> MetaResult<Option<Expr>> {
+    let ctx = meta(v).with_mvar_context(mvar, |m| Ok(m.ctx().clone()))?;
+    with_meta_ctx(v, &ctx, |v| {
+        let ty = get_type(meta(v), mvar)?;
+        let (ctx2, xs, body) = meta(v).forall_telescope(ty, false, |m, xs, body| {
+            Ok((m.ctx().clone(), xs.to_vec(), body))
+        })?;
+        with_meta_ctx(v, &ctx2, |v| {
+            with_local_specs(v, &xs, &mut |v| {
+                let res = match lean_obj::except::try_catch(
+                    v,
+                    |v| crate::do_::proof_mode::basic::m_start(meta(v), &body).map(Some),
+                    |_, _: Exception| Ok(None),
+                )? {
+                    Some(r) => r,
+                    None => return Ok(None),
+                };
+                let tag = get_tag(meta(v), mvar)?;
+                let mut prf = on_goal(v, res.goal(), &tag)?;
+                if let Some(proof) = res.proof_q().get() {
+                    prf = Expr::app(proof.clone(), prf);
+                }
+                Ok(Some(calls::mk_lambda_fvars(meta(v), &xs, prf)?))
+            })
+        })
+    })
+}
+
+crate::name! {
+    KIND_TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_",
+    KIND_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+    KIND_TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
+    KIND_MLEAVE = "Lean.Parser.Tactic.mleave",
+    KIND_MVCGEN_TRIVIAL = "Lean.Parser.Tactic.tacticMvcgen_trivial",
+}
+
+/// `` `(tactic| try $tac) `` for a one-atom tactic `tac` of kind `kind`.
+fn try_one_atom_tactic(
+    info: &lean_types::init::prelude::SourceInfo,
+    kind: &Name,
+    atom: &str,
+) -> lean_types::init::prelude::Syntax {
+    let tac = snode(info, kind, vec![satom(info, atom)]);
+    let seq1 = snode(
+        info,
+        KIND_TACTIC_SEQ1_INDENTED.get(),
+        vec![snode(info, KIND_NULL.get(), vec![tac])],
+    );
+    let seq = snode(info, KIND_TACTIC_SEQ.get(), vec![seq1]);
+    snode(info, KIND_TACTIC_TRY.get(), vec![satom(info, "try"), seq])
+}
+
+/// The goals' tags as `MessageData` (`toMessageData` of an `Array Name`).
+fn tags_message(m: &mut MetaM<'_>, goals: &[MVarId]) -> MetaResult<MessageData> {
+    let mut msgs = Vec::new();
+    for g in goals {
+        msgs.push(lean_calls::lean::message::of_name(get_tag(m, g)?));
+    }
+    Ok(lean_calls::lean::message::of_list(List::from_vec(msgs)))
+}
+
+/// `trace[Elab.Tactic.Do.vcgen] "{label}{← (goals).mapM fun m => m.getTag}"` at `TacticM`.
+fn trace_tags(
+    t: &mut lean_types::monad::TacticM<'_>,
+    label: &str,
+    goals: &[MVarId],
+) -> slean_tactic::runtime::TacticResult<()> {
+    use slean_core::rt::trace::TraceM;
+    if slean_core::rt::trace::is_tracing_enabled_for(t.trace_core(), TRACE_VCGEN.get()) {
+        let tags = tags_message(t.inner_mut().inner_mut(), goals)?;
+        slean_core::rt::trace::add_trace(t, TRACE_VCGEN.get(), m!(label, tags))?;
+    }
+    Ok(())
+}
+
+/// `runOnVCs tac extraMsg vcs` (local to `elabMVCGen`): `tac` run on each VC (in `TermElabM`,
+/// synthesizing pending mvars), the remaining goals collected; a failure, runtime ones
+/// included, becomes an error naming the tactic and the goal.
+fn run_on_vcs(
+    t: &mut lean_types::monad::TacticM<'_>,
+    tac: &lean_types::init::prelude::Syntax,
+    extra_msg: &MessageData,
+    vcs: &[MVarId],
+) -> slean_tactic::runtime::TacticResult<Vec<MVarId>> {
+    use lean_types::monad::{TacticFamily, TermFamily};
+    let term = t.inner_mut();
+    let mut out = Vec::new();
+    for vc in vcs {
+        let (tac2, vc2) = (tac.clone(), vc.clone());
+        let r = lean_obj::except::try_catch_runtime(
+            term,
+            |term| {
+                let k = Closure::from_monadic_fn::<TermFamily>(0, move |term, _| {
+                    let tac3 = tac2.clone();
+                    let x = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+                        slean_tactic::elab::tactic::basic::eval_tactic(t, tac3.clone())
+                            .map_err(Value::into_obj)?;
+                        slean_tactic::elab::tactic::basic::prune_solved_goals(t);
+                        Ok(Obj::boxed(0))
+                    });
+                    lean_calls::lean::elab::tactic::basic::run(term, vc2.clone(), x.into_obj())
+                        .map(Value::into_obj)
+                        .map_err(Value::into_obj)
+                });
+                let r = slean_elab::synthetic_m_vars::with_synthesize_imp(
+                    term,
+                    k.into_obj(),
+                    lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::No,
+                )?;
+                Ok(<List<MVarId> as Value>::from_obj(r))
+            },
+            |term, ex: Exception| {
+                let msg = m!(
+                    "Error while running ",
+                    lean_calls::lean::message::of_syntax(tac.clone()),
+                    " on ",
+                    MessageData::of_goal(vc.clone()),
+                    "\nMessage: ",
+                    lean_calls::lean::message::indent_d(
+                        lean_calls::lean::exception::to_message_data(ex)
+                    ),
+                    "\n",
+                    extra_msg.clone()
+                );
+                lean_calls::lean::elab::tactic::r#do::vc_gen::throw_error_term(term, msg)
+            },
+        )?;
+        out.extend(r.iter().cloned());
+    }
+    Ok(out)
+}
+
+/// `elabMVCGen`: the `mvcgen` tactic.
+pub fn elab_mvcgen(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> slean_tactic::runtime::TacticResult<()> {
+    use lean_types::lean::elab::tactic::r#do::vc_gen::ResultApi as VCGenResultApi;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{Fuel, FuelApi};
+    use lean_types::lean_std::tactic::r#do::syntax::ConfigApi as VCGenConfigApi;
+    slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+        let ctx = lean_calls::lean::elab::tactic::r#do::vc_gen::basic::mk_spec_context(
+            t,
+            crate::util::arg(stx, 1),
+            &crate::util::arg(stx, 2),
+            false,
+        )?;
+        let config = ctx.config().clone();
+        let fuel = match config.step_limit().get() {
+            Some(n) => Fuel::limited(n.clone()),
+            None => Fuel::unlimited(),
+        };
+        let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+        let goal = if config.elim_lets() {
+            crate::do_::let_elim::elim_lets(t.inner_mut().inner_mut(), &goal, true)?
+        } else {
+            goal
+        };
+        let res = lean_calls::lean::elab::tactic::r#do::vc_gen::gen_v_cs(
+            t.inner_mut().inner_mut(),
+            goal,
+            ctx.clone(),
+            fuel,
+        )?;
+        let invariants: Vec<MVarId> = res.invariants().iter().cloned().collect();
+        let vcs: Vec<MVarId> = res.vcs().iter().cloned().collect();
+        let all = |a: &[MVarId], b: &[MVarId]| -> Vec<MVarId> {
+            a.iter().chain(b.iter()).cloned().collect()
+        };
+        trace_tags(t, "after genVCs ", &all(&invariants, &vcs))?;
+        let invariants = if config.leave() {
+            let info = quot_info(t);
+            let tac = try_one_atom_tactic(&info, KIND_MLEAVE.get(), "mleave");
+            run_on_vcs(
+                t,
+                &tac,
+                &slean_core::rt::message::of_text("Try again with -leave."),
+                &invariants,
+            )?
+        } else {
+            invariants
+        };
+        trace_tags(t, "before elabInvariants ", &all(&invariants, &vcs))?;
+        let vcs_arr = LArray::from_vec(vcs.clone());
+        elab_invariants(t, &crate::util::arg(stx, 3), &invariants, &mut |t, mv| {
+            let r =
+                lean_calls::lean::elab::tactic::r#do::vc_gen::suggest_invariant::suggest_invariant(
+                    t,
+                    &vcs_arr,
+                    mv.clone(),
+                )?;
+            Ok(r.raw().clone())
+        })?;
+        let invariants: Vec<MVarId> = invariants
+            .into_iter()
+            .filter(|mv| !is_assigned(t.inner_mut().inner_mut(), mv))
+            .collect();
+        trace_tags(t, "before trying trivial VCs ", &all(&invariants, &vcs))?;
+        let vcs = if config.trivial() {
+            let info = quot_info(t);
+            let tac = try_one_atom_tactic(&info, KIND_MVCGEN_TRIVIAL.get(), "mvcgen_trivial");
+            run_on_vcs(
+                t,
+                &tac,
+                &slean_core::rt::message::of_text("Try again with -trivial."),
+                &vcs,
+            )?
+        } else {
+            vcs
+        };
+        let vcs = if config.leave() {
+            let info = quot_info(t);
+            let tac = try_one_atom_tactic(&info, KIND_MLEAVE.get(), "mleave");
+            run_on_vcs(
+                t,
+                &tac,
+                &slean_core::rt::message::of_text("Try again with -leave."),
+                &vcs,
+            )?
+        } else {
+            vcs
+        };
+        trace_tags(t, "before elabVCs ", &all(&invariants, &vcs))?;
+        let vcs: Vec<MVarId> = elab_vcs(t, &crate::util::arg(stx, 4), &vcs)?
+            .iter()
+            .cloned()
+            .collect();
+        trace_tags(t, "before replacing main goal ", &all(&invariants, &vcs))?;
+        slean_tactic::elab::tactic::basic::replace_main_goal(
+            t,
+            &List::from_vec(all(&invariants, &vcs)),
+        )
+    })
 }

@@ -395,3 +395,50 @@ pub fn app_q4(e: &Expr, c: &Name) -> Option<(Expr, Expr, Expr, Expr)> {
     let a = get_app_args(e);
     Some((a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone()))
 }
+
+/// `stx.getOptional?`: the child of a one-element null node.
+pub fn get_optional_q(stx: &Syntax) -> Option<Syntax> {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } if name_eq(kind, &null_kind()) && args.len() == 1 => {
+            args.iter().next().cloned()
+        }
+        _ => None,
+    }
+}
+
+/// `stx.getArgs`.
+pub fn get_args(stx: &Syntax) -> Vec<Syntax> {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `stx.setArg i arg`.
+pub fn set_arg(stx: &Syntax, i: usize, arg: Syntax) -> Syntax {
+    use lean_types::init::prelude::{SyntaxApi, SyntaxView};
+    match stx.view() {
+        SyntaxView::Node { info, kind, args } if i < args.len() => {
+            let mut a: Vec<Syntax> = args.iter().cloned().collect();
+            a[i] = arg;
+            Syntax::node(info.clone(), kind.clone(), lean_obj::LArray::from_vec(a))
+        }
+        _ => stx.clone(),
+    }
+}
+
+/// `nullKind`.
+pub fn null_kind() -> Name {
+    use lean_types::init::prelude::NameApi;
+    Name::str(Name::anonymous(), LString::new("null"))
+}
+
+/// `SourceInfo.fromRef (← getRef) false` at `TacticM`: the info a syntax quotation gives the
+/// nodes it builds.
+pub fn quot_info_tactic(t: &TacticM<'_>) -> lean_types::init::prelude::SourceInfo {
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    let r = t.inner().inner().inner().ctx().r#ref().clone();
+    lean_calls::init::prelude::from_ref(&r, false)
+}

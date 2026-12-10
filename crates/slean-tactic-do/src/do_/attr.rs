@@ -18,9 +18,10 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::declaration::ConstantValApi;
 use lean_types::lean::elab::tactic::r#do::attr::{
-    DoSpecAttrSpecProof, DoSpecAttrSpecProofApi, DoSpecAttrSpecProofView, SpecTheoremKind,
-    SpecTheoremKindApi, VCGenSpecAttrSpecProof, VCGenSpecAttrSpecProofApi,
-    VCGenSpecAttrSpecProofView, VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheoremApi,
+    DoSpecAttrSpecProof, DoSpecAttrSpecProofApi, DoSpecAttrSpecProofView, DoSpecAttrSpecTheorem,
+    DoSpecAttrSpecTheoremApi, SpecTheoremKind, SpecTheoremKindApi, VCGenSpecAttrSpecProof,
+    VCGenSpecAttrSpecProofApi, VCGenSpecAttrSpecProofView, VCGenSpecAttrSpecTheorem,
+    VCGenSpecAttrSpecTheoremApi,
 };
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, FVarIdApi};
 use lean_types::lean::level::{Level, LevelApi};
@@ -664,9 +665,223 @@ pub fn mk_spec_theorem_from_simp_expr_q(
     )))
 }
 
+// ---------------------------------------------------------------------------------------------
+// `Lean.Elab.Tactic.Do.SpecAttr`: the legacy `mvcgen`'s spec theorems (`open Std.Do`).
+
+crate::name! {
+    DO_TRIPLE = "Std.Do.Triple",
+    DO_POST_SHAPE_ARGS = "Std.Do.PostShape.args",
+}
+
+/// `let_expr c@f a₁ … aₙ := e`: the head constant `c` and the arguments (annotations cleaned
+/// up at each application, as the compiled matcher does).
+fn match_expr_head(e: &Expr, c: &Name, n: usize) -> Option<(Expr, Vec<Expr>)> {
+    let mut e = slean_data::vocab::expr2::cleanup_annotations(e.clone());
+    let mut args = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (f, a) = match e.view() {
+            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+            _ => return None,
+        };
+        args.push(a);
+        e = slean_data::vocab::expr2::cleanup_annotations(f);
+    }
+    if !matches!(e.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c)) {
+        return None;
+    }
+    args.reverse();
+    Some((e, args))
+}
+
+/// `mkSpecTheorem type proof prio` (Do.SpecAttr, private): the `DiscrTree` keys of the triple's
+/// program and the number of state arguments to eta-expand.
+fn do_mk_spec_theorem(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    proof: DoSpecAttrSpecProof,
+    prio: &Nat,
+) -> MetaResult<DoSpecAttrSpecTheorem> {
+    use lean_types::lean::meta::basic::ConfigWithKeyApi;
+    // cf. mkSimpTheoremCore
+    let ty = m.instantiate_mvars(ty.clone());
+    if !calls::is_prop(m, ty.clone())? {
+        return throw_error(
+            m,
+            m!(
+                "invalid 'spec', proposition expected",
+                lean_calls::lean::message::indent_expr(ty)
+            ),
+        );
+    }
+    m.with_new_mctx_depth(false, |m| {
+        let simp_cfg = lean_calls::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+            .get()
+            .config()
+            .clone();
+        let (xs, _, ty) = crate::util::with_config(
+            m,
+            |_| simp_cfg,
+            |m| calls::forall_meta_telescope_reducing(m, ty, None),
+        )?;
+        let ty = m.whnf_r(ty)?;
+        let Some((c, args)) = match_expr_head(&ty, DO_TRIPLE.get(), 7) else {
+            return throw_error(
+                m,
+                m!(
+                    "unexpected kind of spec theorem; not a triple",
+                    lean_calls::lean::message::indent_expr(ty)
+                ),
+            );
+        };
+        let (ps, prog, p) = (&args[1], &args[4], &args[5]);
+        let keys = lean_calls::lean::meta::discr_tree::main::mk_path(m, prog.clone(), false)?;
+        // beta potential of `P` describes how many times we want to `mintro ∀s`, that is,
+        // *eta*-expand the goal.
+        let u = crate::util::first_level(&crate::util::const_levels(&c));
+        let σs = Expr::app(
+            crate::util::mk_const1(DO_POST_SHAPE_ARGS.get(), &u),
+            ps.clone(),
+        );
+        let eta =
+            lean_calls::lean::elab::tactic::r#do::attr::compute_m_var_beta_potential_for_s_pred(
+                m,
+                LArray::from_vec(xs.clone()),
+                σs,
+                p.clone(),
+            )?;
+        let prog2 = calls::mk_forall_fvars(m, &xs, prog.clone())?;
+        Ok(DoSpecAttrSpecTheorem::mk(
+            keys,
+            prog2,
+            proof,
+            eta,
+            prio.clone(),
+        ))
+    })
+}
+
+/// `mkSpecTheoremFromConst declName prio` (Do.SpecAttr).
+pub fn do_mk_spec_theorem_from_const(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    prio: &Nat,
+) -> MetaResult<DoSpecAttrSpecTheorem> {
+    use lean_types::lean::declaration::ConstantValApi;
+    // cf. mkSimpTheoremsFromConst
+    let cinfo = async_constant_val(m, decl_name)?;
+    let us: Vec<lean_types::lean::level::Level> = cinfo
+        .level_params()
+        .iter()
+        .map(|n| lean_types::lean::level::Level::param(n.clone()))
+        .collect();
+    let val = Expr::r#const(decl_name.clone(), lean_types::List::from_vec(us));
+    let ty = m.infer_type(val)?;
+    do_mk_spec_theorem(m, &ty, DoSpecAttrSpecProof::global(decl_name.clone()), prio)
+}
+
+/// `mkSpecTheoremFromLocal fvar prio` (Do.SpecAttr).
+pub fn do_mk_spec_theorem_from_local(
+    m: &mut MetaM<'_>,
+    fvar: &FVarId,
+    prio: &Nat,
+) -> MetaResult<DoSpecAttrSpecTheorem> {
+    let decl = lean_calls::lean::local_context::find_q(m.lctx().clone(), fvar.clone());
+    let Some(decl) = decl.get().cloned() else {
+        return throw_error(
+            m,
+            m!(
+                "invalid 'spec', local declaration ",
+                lean_calls::lean::message::of_name(fvar.name().clone()),
+                " not found"
+            ),
+        );
+    };
+    let ty = slean_meta::basic::LocalDeclExt::type_(&decl).clone();
+    do_mk_spec_theorem(m, &ty, DoSpecAttrSpecProof::local(fvar.clone()), prio)
+}
+
+/// `mkSpecTheoremFromStx ref proof prio` (Do.SpecAttr).
+pub fn do_mk_spec_theorem_from_stx(
+    m: &mut MetaM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    proof: &Expr,
+    prio: &Nat,
+) -> MetaResult<DoSpecAttrSpecTheorem> {
+    let ty = m.infer_type(proof.clone())?;
+    let id = m.mk_fresh_id();
+    do_mk_spec_theorem(
+        m,
+        &ty,
+        DoSpecAttrSpecProof::stx(id, r.clone(), proof.clone()),
+        prio,
+    )
+}
+
+/// `isSpecInvariantType env ty`: `ty` is an application of a type tagged
+/// `@[spec_invariant_type]`.
+pub fn is_spec_invariant_type(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    ty: &Expr,
+) -> bool {
+    match get_app_fn(ty).view() {
+        ExprView::Const { decl_name, .. } => lean_calls::lean::attributes::has_tag(
+            lean_calls::lean::elab::tactic::r#do::attr::SPEC_INVARIANT_ATTR.get(),
+            env.clone(),
+            decl_name.clone(),
+        ),
+        _ => false,
+    }
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn is_spec_invariant_type(
+        env: lean_types::lean::environment::LeanEnvironment,
+        ty: &Expr,
+    ) -> bool {
+        crate::util::init();
+        super::is_spec_invariant_type(&env, ty)
+    }
+
+    pub fn do_mk_spec_theorem(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        proof: DoSpecAttrSpecProof,
+        prio: Nat,
+    ) -> MetaResult<DoSpecAttrSpecTheorem> {
+        crate::util::init();
+        super::do_mk_spec_theorem(m, &ty, proof, &prio)
+    }
+
+    pub fn do_mk_spec_theorem_from_const(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        prio: Nat,
+    ) -> MetaResult<DoSpecAttrSpecTheorem> {
+        crate::util::init();
+        super::do_mk_spec_theorem_from_const(m, &decl_name, &prio)
+    }
+
+    pub fn do_mk_spec_theorem_from_local(
+        m: &mut MetaM<'_>,
+        fvar: FVarId,
+        prio: Nat,
+    ) -> MetaResult<DoSpecAttrSpecTheorem> {
+        crate::util::init();
+        super::do_mk_spec_theorem_from_local(m, &fvar, &prio)
+    }
+
+    pub fn do_mk_spec_theorem_from_stx(
+        m: &mut MetaM<'_>,
+        r: lean_types::init::prelude::Syntax,
+        proof: Expr,
+        prio: Nat,
+    ) -> MetaResult<DoSpecAttrSpecTheorem> {
+        crate::util::init();
+        super::do_mk_spec_theorem_from_stx(m, &r, &proof, &prio)
+    }
     use lean_types::Prod;
 
     fn inst(
