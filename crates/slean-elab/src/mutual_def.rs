@@ -721,3 +721,335 @@ pub fn check_all_decl_names_distinct(
     }
     Ok(())
 }
+
+/// `MutualClosure.pickMaxFVar? lctx fvarIds`: the free variable declared last.
+pub fn pick_max_fvar_q(
+    lctx: lean_types::lean::local_context::LocalContext,
+    fvar_ids: &LArray<lean_types::lean::expr::FVarId>,
+) -> LOption<lean_types::lean::expr::FVarId> {
+    let index = |f: &lean_types::lean::expr::FVarId| {
+        lean_calls::lean::local_context::index(&lean_calls::lean::local_context::get_bang(
+            lctx.clone(),
+            f.clone(),
+        ))
+    };
+    let mut it = fvar_ids.iter();
+    let Some(first) = it.next() else {
+        return LOption::none();
+    };
+    let mut best = first.clone();
+    let mut best_idx = index(&best);
+    for f in it {
+        let i = index(f);
+        if best_idx < i {
+            best = f.clone();
+            best_idx = i;
+        }
+    }
+    LOption::some(best)
+}
+
+/// `MutualClosure.preprocess e`: `e` instantiated and type checked (which also records the
+/// dependent `let`s).
+pub fn preprocess(m: &mut TermM<'_>, e: Expr) -> Result<Expr> {
+    let e = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(m.inner_mut(), e)?;
+    lean_calls::lean::meta::check::meta_check(m.inner_mut(), e.clone(), 0)?;
+    Ok(e)
+}
+
+/// `TerminationHints.none`.
+fn termination_hints_none()
+-> lean_types::lean::elab::pre_definition::termination_hint::TerminationHints {
+    use lean_types::lean::elab::pre_definition::termination_hint::{
+        TerminationHints, TerminationHintsApi,
+    };
+    TerminationHints::mk(
+        lean_types::init::prelude::Syntax::missing(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        Nat::from_u64(0),
+        true,
+    )
+}
+
+static DECL_VAL_SIMPLE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "declValSimple"]));
+static DECL_VAL_EQNS: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "declValEqns"]));
+static WHERE_STRUCT_INST: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "whereStructInst"]));
+
+/// `declValToTerminationHint declVal`: the termination hints of a definition body.
+pub fn decl_val_to_termination_hint(
+    m: &mut TermM<'_>,
+    decl_val: lean_types::init::prelude::Syntax,
+) -> Result<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints> {
+    use lean_calls::init::prelude::{get_arg, is_of_kind};
+    let n = |i: u64| Nat::from_u64(i);
+    let hints = if is_of_kind(decl_val.clone(), DECL_VAL_SIMPLE.get()) {
+        get_arg(&decl_val, &n(2))
+    } else if is_of_kind(decl_val.clone(), DECL_VAL_EQNS.get()) {
+        get_arg(&get_arg(&decl_val, &n(0)), &n(1))
+    } else {
+        return Ok(termination_hints_none());
+    };
+    lean_calls::lean::elab::mutual_def::elab_termination_hints_at_decl_val_to_termination_hint(
+        m, hints,
+    )
+}
+
+/// `declValToWhereFinally declVal`: the `where ... finally` section of a definition body.
+pub fn decl_val_to_where_finally(
+    m: &mut TermM<'_>,
+    decl_val: lean_types::init::prelude::Syntax,
+) -> Result<lean_types::lean::elab::where_finally::WhereFinallyView> {
+    use lean_calls::init::prelude::{get_arg, is_of_kind};
+    let n = |i: u64| Nat::from_u64(i);
+    let dv = decl_val.clone();
+    crate::term::term_elab_m::with_ref(m, &dv, move |m| {
+        let stx = if is_of_kind(decl_val.clone(), DECL_VAL_SIMPLE.get()) {
+            get_arg(&get_arg(&decl_val, &n(3)), &n(0))
+        } else if is_of_kind(decl_val.clone(), DECL_VAL_EQNS.get()) {
+            get_arg(&get_arg(&get_arg(&decl_val, &n(0)), &n(2)), &n(0))
+        } else if is_of_kind(decl_val.clone(), WHERE_STRUCT_INST.get()) {
+            get_arg(&get_arg(&decl_val, &n(2)), &n(0))
+        } else {
+            return Ok(crate::where_finally::none());
+        };
+        lean_calls::lean::elab::mutual_def::mk_where_finally_view_at_decl_val_to_where_finally(
+            m, stx,
+        )
+    })
+}
+
+/// `ExprWithHoles.getHoles e`: the unassigned synthetic-opaque metavariables of `e` (excluding the
+/// `let rec` auxiliaries), in creation order.
+pub fn expr_with_holes_get_holes(
+    m: &mut TermM<'_>,
+    e: lean_types::lean::elab::mutual_def::ExprWithHoles,
+) -> Result<LArray<lean_types::lean::expr::MVarId>> {
+    use lean_types::lean::elab::mutual_def::ExprWithHolesApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    let r = e.r#ref().clone();
+    crate::term::term_elab_m::with_ref(m, &r, move |m| {
+        let goals = lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(
+            m.inner_mut(),
+            e.expr().clone(),
+        )?;
+        let mut kept: Vec<(Nat, lean_types::lean::expr::MVarId)> = Vec::new();
+        for g in goals.iter() {
+            // `MetavarKind.syntheticOpaque` is constructor 2.
+            if lean_calls::lean::meta::basic::get_kind(m.inner_mut(), g.clone())? != 2 {
+                continue;
+            }
+            if crate::term::term_elab_m::is_let_rec_aux_mvar(m, g.clone())? {
+                continue;
+            }
+            let idx = crate::term::term_elab_m::get_mvar_decl(m, g.clone())?
+                .index()
+                .clone();
+            kept.push((idx, g.clone()));
+        }
+        kept.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(LArray::from_vec(kept.into_iter().map(|(_, g)| g).collect()))
+    })
+}
+
+/// The order of `FVarIdMap` (`Name.quickCmp` on the variables' names).
+fn fvar_id_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+}
+
+/// `MutualClosure.insertReplacementForMainFns r sectionVars mainHeaders mainFVars`: each main
+/// function's variable replaced by its constant applied to the section variables.
+pub fn insert_replacement_for_main_fns(
+    r: Obj,
+    section_vars: &LArray<Expr>,
+    main_headers: &LArray<DefViewElabHeader>,
+    main_fvars: &LArray<Expr>,
+) -> Obj {
+    let mut r = r;
+    for (i, fv) in main_fvars.iter().enumerate() {
+        let decl_name = main_headers
+            .get(i)
+            .map(|h| h.to_def_view_elab_header_data().decl_name().clone())
+            .unwrap_or_else(|| {
+                lean_calls::lean::elab::def_view::INST_INHABITED_DEF_VIEW_ELAB_HEADER_DATA_DEFAULT
+                    .get()
+                    .decl_name()
+                    .clone()
+            });
+        let c =
+            lean_calls::lean::expr::mk_app_n(Expr::r#const(decl_name, List::nil()), section_vars);
+        r = lean_calls::lean::expr::f_var_id_map_insert(
+            r,
+            lean_calls::lean::expr::fvar_id_bang(fv),
+            c,
+        );
+    }
+    r
+}
+
+/// `MutualClosure.insertReplacementForLetRecs r letRecClosures`: each `let rec` variable replaced
+/// by its closed term.
+pub fn insert_replacement_for_let_recs(
+    r: Obj,
+    let_rec_closures: List<lean_types::lean::elab::mutual_def::LetRecClosure>,
+) -> Obj {
+    use lean_types::lean::elab::mutual_def::LetRecClosureApi as _;
+    use lean_types::lean::elab::term::term_elab_m::LetRecToLiftApi as _;
+    let mut r = r;
+    for c in let_rec_closures.iter() {
+        r = lean_calls::lean::expr::f_var_id_map_insert(
+            r,
+            c.to_lift().fvar_id().clone(),
+            c.closed().clone(),
+        );
+    }
+    r
+}
+
+/// `MutualClosure.isApplicable r e`: whether `e` mentions a replaced variable.
+pub fn is_applicable(r: Obj, e: &Expr) -> bool {
+    use lean_types::lean::expr::ExprView;
+    let p = lean_obj::closure::Closure::from_fn(1, move |args| {
+        let e = Expr::cast_ref(&args[0]);
+        // `FindStep`: found = 0, visit = 1, done = 2.
+        let step: usize = if !lean_calls::lean::expr::has_f_var_ex(e.clone()) {
+            2
+        } else {
+            match e.view() {
+                ExprView::Fvar { fvar_id } => {
+                    if crate::term::term_elab_m::tree_get(&r, fvar_id.as_obj(), fvar_id_cmp)
+                        .is_some()
+                    {
+                        0
+                    } else {
+                        2
+                    }
+                }
+                _ => 1,
+            }
+        };
+        Obj::boxed(step)
+    });
+    lean_calls::lean::util::find_expr::find_ext_impl_q(&p.into_obj(), e)
+        .get()
+        .is_some()
+}
+
+/// `MutualClosure.Replacement.apply r e`: `e` with the replaced variables substituted.
+pub fn replacement_apply(r: Obj, e: &Expr) -> Expr {
+    use lean_types::lean::expr::ExprView;
+    // `Std.DTreeMap.Internal.Impl`: `inner size k v l r` (tag 0) or `leaf`.
+    let size_is_one = r
+        .ctor()
+        .filter(|c| c.tag() == 0)
+        .map(|c| Nat::cast_ref(c.field(0)) == &Nat::from_u64(1))
+        .unwrap_or(false);
+    if size_is_one && !is_applicable(r.clone(), e) {
+        return e.clone();
+    }
+    let f = lean_obj::closure::Closure::from_fn(1, move |args| {
+        let e = Expr::cast_ref(&args[0]);
+        let res = match e.view() {
+            ExprView::Fvar { fvar_id } => {
+                crate::term::term_elab_m::tree_get(&r, fvar_id.as_obj(), fvar_id_cmp)
+                    .map(|c| Expr::cast_ref(c).clone())
+            }
+            _ => None,
+        };
+        LOption::from_option(res).into_obj()
+    });
+    lean_calls::lean::util::replace_expr::replace_impl(&f.into_obj(), e)
+}
+
+/// `MutualClosure.pushLetRecs preDefs letRecClosures kind modifiers`: a definition for each lifted
+/// `let rec` (a proof becomes a theorem; a non-proof inside a theorem becomes a definition).
+pub fn push_let_recs(
+    m: &mut MetaM<'_>,
+    pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
+    let_rec_closures: List<lean_types::lean::elab::mutual_def::LetRecClosure>,
+    kind: lean_types::lean::elab::def_view::DefKind,
+    modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+) -> core::result::Result<
+    LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
+    Exception,
+> {
+    use lean_types::lean::elab::decl_modifiers::ModifiersApi as _;
+    use lean_types::lean::elab::def_view::DefKind;
+    use lean_types::lean::elab::mutual_def::LetRecClosureApi as _;
+    use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
+    use lean_types::lean::elab::term::term_elab_m::LetRecToLiftApi as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let mut pre_defs = pre_defs;
+    for c in let_rec_closures.iter() {
+        let to_lift = c.to_lift().clone();
+        let ty = lean_calls::lean::meta::closure::closure_mk_forall(
+            c.local_decls().clone(),
+            to_lift.r#type(),
+        );
+        let value = lean_calls::lean::meta::closure::closure_mk_lambda(
+            c.local_decls().clone(),
+            to_lift.val(),
+        );
+        let type_is_prop = |m: &mut MetaM<'_>| -> core::result::Result<bool, Exception> {
+            let ctx = m
+                .ctx()
+                .clone()
+                .with_lctx(to_lift.lctx().clone())
+                .with_local_instances(to_lift.local_instances().clone());
+            m.with_ctx(&ctx, |m| {
+                let t = lean_calls::lean::meta::basic::infer_type(m, to_lift.r#type().clone())?;
+                Ok(lean_calls::lean::expr::is_prop(&t))
+            })
+        };
+        let kind2 = match kind {
+            DefKind::Def | DefKind::Instance | DefKind::Opaque | DefKind::Abbrev => {
+                if type_is_prop(m)? {
+                    DefKind::Theorem
+                } else {
+                    kind
+                }
+            }
+            DefKind::Theorem => {
+                if type_is_prop(m)? {
+                    DefKind::Theorem
+                } else {
+                    DefKind::Def
+                }
+            }
+            _ => kind,
+        };
+        if matches!(
+            modifiers.compute_kind(),
+            lean_types::lean::elab::decl_modifiers::ComputeKind::Meta
+        ) {
+            use lean_types::lean::core_m::StateApi as _;
+            let n = to_lift.decl_name().clone();
+            m.inner_mut().state().update(|s| {
+                let env = lean_calls::lean::compiler::meta_attr::mark_meta(s.env().clone(), n);
+                s.with_env(env)
+            });
+        }
+        let mods = modifiers
+            .clone()
+            .with_attrs(to_lift.attrs().clone())
+            .with_doc_string_q(to_lift.doc_string_q().clone());
+        pre_defs = pre_defs.push(PreDefinition::mk(
+            c.r#ref().clone(),
+            kind2,
+            List::from_vec(vec![]),
+            mods,
+            to_lift.decl_name().clone(),
+            to_lift.binders().clone(),
+            Nat::from_u64(0),
+            ty,
+            value,
+            to_lift.termination().clone(),
+        ));
+    }
+    Ok(pre_defs)
+}

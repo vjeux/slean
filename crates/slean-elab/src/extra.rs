@@ -749,3 +749,170 @@ pub fn elab_bin_rel_no_prop(
 ) -> Result<Expr> {
     elab_bin_rel_core(m, true, stx, expected_type_q)
 }
+
+// ---------------------------------------------------------------------------------------------
+// The leaf-type analysis of `binop%` trees.
+
+static COE_T: LeanLazy<Name> = LeanLazy::new(|| name_of(&["CoeT"]));
+
+/// `Op.hasCoe fromType toType`: whether a value of `fromType` coerces to `toType`.
+pub fn op_has_coe(m: &mut TermM<'_>, from_type: Expr, to_type: Expr) -> Result<bool> {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    if !lean_calls::lean::environment::contains(env, COE_T.get().clone(), true) {
+        return Ok(false);
+    }
+    let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+        let x = Expr::from_obj(args[0].clone());
+        (|| -> Result<bool> {
+            let r =
+                lean_calls::lean::meta::coe::coerce_simple_q(m.inner_mut(), x, to_type.clone())?;
+            Ok(matches!(
+                r.view(),
+                lean_types::lean::data::l_option::LOptionView::Some { .. }
+            ))
+        })()
+        .map(|b| Obj::boxed(b as usize))
+        .map_err(|e| e.into_obj())
+    });
+    let r =
+        lean_calls::lean::elab::term::term_elab_m::with_local_decl_at_elab_implicit_lambda_loop(
+            m,
+            name_of(&["x"]),
+            lean_types::lean::expr::BinderInfo::Default as u8,
+            from_type,
+            k.into_obj(),
+            lean_types::lean::local_context::LocalDeclKind::Default as u8,
+        )?;
+    Ok(r.unbox().unwrap_or(0) != 0)
+}
+
+/// The `AnalyzeResult` being computed.
+struct AnalyzeState {
+    max_q: Option<Expr>,
+    has_uncomparable: bool,
+    has_unknown: bool,
+}
+
+/// `Op.analyze t expectedType?`: the maximal leaf type of the tree (seeded with a known expected
+/// type), and whether some leaf types are unknown or uncomparable.
+pub fn op_analyze(
+    m: &mut TermM<'_>,
+    t: Tree,
+    expected_type_q: LOption<Expr>,
+) -> Result<lean_types::lean::elab::extra::AnalyzeResult> {
+    let max_q = match expected_type_q.get().cloned() {
+        None => None,
+        Some(et) => {
+            let et = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, et)?;
+            let et = lean_calls::lean::expr::cleanup_annotations(et);
+            if is_unknown(&et) { None } else { Some(et) }
+        }
+    };
+    let mut st = AnalyzeState {
+        max_q,
+        has_uncomparable: false,
+        has_unknown: false,
+    };
+    op_analyze_go(m, &t, &mut st)?;
+    Ok(lean_types::lean::elab::extra::AnalyzeResult::mk(
+        LOption::from_option(st.max_q),
+        st.has_uncomparable,
+        st.has_unknown,
+    ))
+}
+
+/// `Op.analyze.go t`.
+fn op_analyze_go(m: &mut TermM<'_>, t: &Tree, st: &mut AnalyzeState) -> Result<()> {
+    if st.has_uncomparable {
+        return Ok(());
+    }
+    match t.view() {
+        TreeView::MacroExpansion { nested, .. } => op_analyze_go(m, nested, st),
+        TreeView::Binop {
+            kind: BinOpKind::Leftact,
+            rhs,
+            ..
+        } => op_analyze_go(m, rhs, st),
+        TreeView::Binop {
+            kind: BinOpKind::Rightact,
+            lhs,
+            ..
+        } => op_analyze_go(m, lhs, st),
+        TreeView::Binop { lhs, rhs, .. } => {
+            op_analyze_go(m, lhs, st)?;
+            op_analyze_go(m, rhs, st)
+        }
+        TreeView::Unop { arg, .. } => op_analyze_go(m, arg, st),
+        TreeView::Term { val, .. } => {
+            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
+            let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
+            let ty = lean_calls::lean::expr::cleanup_annotations(ty);
+            if is_unknown(&ty) {
+                st.has_unknown = true;
+                return Ok(());
+            }
+            let Some(max) = st.max_q.clone() else {
+                st.max_q = Some(ty);
+                return Ok(());
+            };
+            let (max2, ty2) = (max.clone(), ty.clone());
+            let k = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+                use lean_types::lean::meta::basic::{
+                    ConfigApi as _, ConfigWithKeyApi as _, ContextApi as _,
+                };
+                let ctx = m.inner().ctx().clone();
+                let cfg = ctx
+                    .keyed_config()
+                    .config()
+                    .clone()
+                    .with_is_def_eq_stuck_ex(true);
+                let ctx =
+                    ctx.with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(cfg));
+                m.inner_mut()
+                    .with_ctx(&ctx, |m| {
+                        lean_calls::lean::meta::basic::is_expr_def_eq_guarded(
+                            m,
+                            max2.clone(),
+                            ty2.clone(),
+                        )
+                    })
+                    .map(|b| Obj::boxed(b as usize))
+                    .map_err(|e| e.into_obj())
+            });
+            let defeq = lean_calls::lean::elab::extra::with_new_mctx_depth_at_to_bool_if_necessary(
+                m,
+                k.into_obj(),
+                false,
+            )?
+            .unbox()
+            .unwrap_or(0)
+                != 0;
+            if defeq {
+                return Ok(());
+            }
+            if op_has_coe(m, ty.clone(), max.clone())? {
+                return Ok(());
+            }
+            if op_has_coe(m, max.clone(), ty.clone())? {
+                st.max_q = Some(ty);
+                return Ok(());
+            }
+            let (max3, ty3) = (max, ty);
+            slean_core::rt::trace::trace(m, ELAB_BINOP.get(), move || {
+                [
+                    string_to_message_data(LString::new("uncomparable types: ")),
+                    lean_calls::lean::message::of_expr(max3),
+                    string_to_message_data(LString::new(", ")),
+                    lean_calls::lean::message::of_expr(ty3),
+                ]
+                .into_iter()
+                .reduce(MessageData::compose)
+                .expect("nonempty")
+            })?;
+            st.has_uncomparable = true;
+            Ok(())
+        }
+        _ => unreachable!("Tree has four constructors"),
+    }
+}

@@ -317,7 +317,7 @@ pub fn mk_partial_term_info(
 
 /// `Std.TreeMap.get?` on the tree (`Std.DTreeMap.Internal.Impl`: `inner size k v l r` or
 /// `leaf`) ordered by `cmp`.
-fn tree_get<'a>(
+pub(crate) fn tree_get<'a>(
     t: &'a Obj,
     k: &Obj,
     cmp: impl Fn(&Obj, &Obj) -> std::cmp::Ordering,

@@ -1345,3 +1345,44 @@ pub fn resume_postponed(
         })
     })
 }
+
+/// `synthesizeSomeUsingDefaultPrio.visit prio pendingMVars pendingMVarsNew`: the first pending
+/// instance problem (oldest first) solved by a default instance of priority `prio`.
+pub fn synthesize_some_using_default_prio_visit(
+    m: &mut TermM<'_>,
+    prio: lean_obj::Nat,
+    pending_mvars: lean_types::List<MVarId>,
+    pending_mvars_new: lean_types::List<MVarId>,
+) -> TermResult<bool> {
+    use lean_types::ListApi as _;
+    use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarDeclApi as _, TermStateApi as _};
+    let mut pending: Vec<MVarId> = pending_mvars.iter().cloned().collect();
+    pending.reverse();
+    let mut new = pending_mvars_new;
+    while let Some(mvar_id) = pending.pop() {
+        let Some(decl) = crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, &mvar_id)?
+            .get()
+            .cloned()
+        else {
+            new = lean_types::List::cons(mvar_id, new);
+            continue;
+        };
+        if matches!(decl.kind().view(), SyntheticMVarKindView::TypeClass { .. }) {
+            let (mv, p) = (mvar_id.clone(), prio.clone());
+            let ok = crate::term::term_elab_m::with_ref(m, &decl.stx().clone(), move |m| {
+                synthesize_using_default_prio(m, mv, p)
+            })?;
+            if ok {
+                // `pendingMVars.reverse ++ pendingMVarsNew`: the rest, newest first, then the visited.
+                let mut rest = new;
+                for mv in pending.iter().rev() {
+                    rest = lean_types::List::cons(mv.clone(), rest);
+                }
+                m.state().update(|s| s.with_pending_m_vars(rest));
+                return Ok(true);
+            }
+        }
+        new = lean_types::List::cons(mvar_id, new);
+    }
+    Ok(false)
+}
