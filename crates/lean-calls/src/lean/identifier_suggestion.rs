@@ -4,4 +4,6 @@
 lean_obj::import! {
     /// `Lean.Elab.Term.hintAutoImplicitFailure` (calls-aux.txt)
     pub fn hint_auto_implicit_failure(m: &mut lean_types::monad::TermM<'_>, exp: &lean_types::lean::expr::Expr, expected: lean_obj::LString) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_hintAutoImplicitFailure"(exp, expected, m..6);
+    /// `Lean.throwUnknownNameWithSuggestions._redArg` (calls-aux.txt)
+    pub fn throw_unknown_name_with_suggestions_at_resolve_lval_aux(m: &mut lean_types::monad::TermM<'_>, const_name: lean_types::init::prelude::Name, id_or_const: lean_obj::LString, decl_hint: lean_types::init::prelude::Name, ref_q: lean_types::Option<lean_types::init::prelude::Syntax>, extra_msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwUnknownNameWithSuggestions___redArg"(const_name, id_or_const, decl_hint, ref_q, extra_msg, m..6);
 }

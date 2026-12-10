@@ -3976,3 +3976,459 @@ pub fn elab_app_args_elab_as_elim_q(
     )?;
     Ok(LOption::from_obj(r))
 }
+
+/// `resolveLValAux e eType lval` (private in Lean): how the field notation `lval` applies to `e
+/// : eType` (a projection function or index, a namespace function, or a local recursive
+/// call), or the error explaining why it does not.
+pub fn resolve_lval_aux(
+    m: &mut TermM<'_>,
+    e: Expr,
+    e_type: Expr,
+    lval: lean_types::lean::elab::term::term_elab_m::LVal,
+) -> Result<lean_types::lean::elab::app::LValResolution> {
+    use lean_calls::lean::elab::app as ca;
+    use lean_calls::lean::message::{
+        indent_d, indent_expr, inline_expr, inline_expr_trailing, of_const_name,
+    };
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::declaration::{
+        ConstantInfoView, ConstructorValApi as _, InductiveValApi as _,
+    };
+    use lean_types::lean::elab::app::{LValResolution, LValResolutionApi as _};
+    use lean_types::lean::elab::term::term_elab_m::LValView;
+    use lean_types::lean::expr::ExprView;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let nat = |n: &Nat| string_to_message_data(LString::new(&n.to_string()));
+    let cat = |parts: Vec<MessageData>| {
+        parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("nonempty")
+    };
+    let inline = |t: &Expr| inline_expr(t.clone(), Nat::from_u64(30));
+    let throw = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        unreachable!("throwError returns no value")
+    };
+    let invalid_field = || name_of(&["lean", "invalidField"]);
+    let throw_named = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
+        ca::throw_named_error_at_resolve_lval_aux(m, invalid_field(), msg)?;
+        unreachable!("throwNamedError returns no value")
+    };
+    let throw_invalid_field_at = |m: &mut TermM<'_>,
+                                  r: &Syntax,
+                                  field: &LString,
+                                  full: Name,
+                                  decl_hint: Name|
+     -> Result<LValResolution> {
+        ca::resolve_lval_aux_throw_invalid_field_at(
+            m,
+            e.clone(),
+            e_type.clone(),
+            r.clone(),
+            field.clone(),
+            full,
+            decl_hint,
+        )?;
+        unreachable!("throwInvalidFieldAt returns no value")
+    };
+    let throw_unknown = |m: &mut TermM<'_>, c: Name, full_ref: &Syntax| -> Result<LValResolution> {
+        lean_calls::lean::identifier_suggestion::throw_unknown_name_with_suggestions_at_resolve_lval_aux(
+            m,
+            c.clone(),
+            LString::new("constant"),
+            c,
+            LOption::some(full_ref.clone()),
+            lean_calls::lean::message::NIL.get().clone(),
+        )?;
+        unreachable!("throwUnknownNameWithSuggestions returns no value")
+    };
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let fn_head = lean_calls::lean::expr::get_app_fn(&e_type);
+    match (fn_head.view(), lval.view()) {
+        (
+            ExprView::Const {
+                decl_name: struct_name,
+                ..
+            },
+            LValView::FieldIdx {
+                r#ref,
+                i: idx,
+                levels,
+            },
+        ) => {
+            let struct_name = struct_name.clone();
+            if idx.to_u64() == Some(0) {
+                return throw(m, text("Invalid projection: Index must be greater than 0"));
+            }
+            let fail_k = |m: &mut TermM<'_>| {
+                let msg = cat(vec![
+                    text(
+                        "Invalid projection: Projections extract constructor fields for one-constructor inductive types. The expression",
+                    ),
+                    indent_expr(e.clone()),
+                    text("\nhas type"),
+                    inline(&e_type),
+                    text("which is not a one-constructor inductive type."),
+                ]);
+                throw(m, msg)
+            };
+            // `matchConstStructure eType.getAppFn failK fun _ _ ctorVal => ...`
+            let ival = match lean_calls::lean::environment::environment_find_q_(
+                env.clone(),
+                struct_name.clone(),
+                false,
+            )
+            .get()
+            .map(|c| c.view())
+            {
+                Some(ConstantInfoView::InductInfo { val }) => val.clone(),
+                _ => return fail_k(m),
+            };
+            let ctors: Vec<Name> = ival.ctors().iter().cloned().collect();
+            let [ctor] = ctors.as_slice() else {
+                return fail_k(m);
+            };
+            let cinfo = ca::get_const_info_at_resolve_lval_aux(m, ctor.clone())?;
+            let ConstantInfoView::CtorInfo { val: ctor_val } = cinfo.view() else {
+                return fail_k(m);
+            };
+            let num_fields = ctor_val.num_fields().clone();
+            let idx_u = idx.to_u64().unwrap_or(u64::MAX);
+            let nf = num_fields.to_u64().unwrap_or(u64::MAX);
+            if idx_u - 1 < nf {
+                if lean_calls::lean::structure::is_structure(env.clone(), struct_name.clone()) {
+                    let field_names =
+                        lean_calls::lean::structure::get_structure_fields(env, struct_name.clone());
+                    let field = field_names
+                        .iter()
+                        .nth((idx_u - 1) as usize)
+                        .cloned()
+                        .unwrap_or_else(<Name as lean_types::init::prelude::NameApi>::anonymous);
+                    return Ok(LValResolution::proj_fn(
+                        struct_name.clone(),
+                        struct_name,
+                        field,
+                        levels.clone(),
+                    ));
+                }
+                if levels.iter().next().is_some() {
+                    let msg = cat(vec![
+                        text(
+                            "Invalid projection: Explicit universe levels are only supported for inductive types defined using the `structure` command. The expression",
+                        ),
+                        indent_expr(e.clone()),
+                        text("\nhas type"),
+                        inline(&e_type),
+                        text("which is not a `structure`."),
+                    ]);
+                    return throw(m, msg);
+                }
+                return Ok(LValResolution::proj_idx(
+                    struct_name,
+                    Nat::from_u64(idx_u - 1),
+                ));
+            }
+            if nf == 0 {
+                let msg = cat(vec![
+                    text(
+                        "Invalid projection: Projections extract constructor fields for one-constructor inductive types. The expression",
+                    ),
+                    indent_expr(e.clone()),
+                    text("\nhas type"),
+                    inline(&e_type),
+                    text("which has no fields."),
+                ]);
+                return throw(m, msg);
+            }
+            let tuple_hint =
+                ca::mk_tuple_hint_at_resolve_lval_aux(m, &e_type, idx.clone(), r#ref.clone())?;
+            let valid = if nf == 1 {
+                "the only valid index is 1".to_string()
+            } else {
+                format!("it must be between 1 and {nf}")
+            };
+            let note = cat(vec![
+                text("The expression"),
+                indent_expr(e.clone()),
+                text("\nhas type"),
+                inline(&e_type),
+                text("which has only "),
+                nat(&num_fields),
+                text(" field"),
+                text(if nf == 1 { "" } else { "s" }),
+            ]);
+            let msg = cat(vec![
+                text("Invalid projection: Index `"),
+                nat(idx),
+                text("` is invalid for this structure; "),
+                text(&valid),
+                text(""),
+            ]);
+            let msg = MessageData::compose(
+                MessageData::compose(msg, lean_calls::lean::message::note(note)),
+                tuple_hint,
+            );
+            throw(m, msg)
+        }
+        (
+            ExprView::Const {
+                decl_name: struct_name,
+                ..
+            },
+            LValView::FieldName {
+                r#ref,
+                name: field_name,
+                levels,
+                ..
+            },
+        ) => {
+            let struct_name = struct_name.clone();
+            let (r#ref, field_name, levels) = (r#ref.clone(), field_name.clone(), levels.clone());
+            crate::term::term_elab_m::with_ref(m, &r#ref.clone(), |m| {
+                let env = m.inner().inner().with_state(|s| s.env().clone());
+                let simple = name_of(&[field_name.as_str()]);
+                if lean_calls::lean::structure::is_structure(env.clone(), struct_name.clone()) {
+                    if let Some(base) = lean_calls::lean::structure::find_field_q(
+                        env.clone(),
+                        struct_name.clone(),
+                        &simple,
+                    )
+                    .get()
+                    .cloned()
+                    {
+                        return Ok(LValResolution::proj_fn(base, struct_name, simple, levels));
+                    }
+                }
+                let full_name = <Name as lean_types::init::prelude::NameApi>::str(
+                    lean_calls::lean::private_name::private_to_user_name(struct_name.clone()),
+                    field_name.clone(),
+                );
+                let lctx = m.inner().ctx().lctx().clone();
+                let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<
+                    lean_types::lean::expr::FVarId,
+                    Name,
+                >::from_obj(lctx.aux_decl_to_full_name().clone());
+                let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+                for decl in decls.iter().filter_map(|d| d.get().cloned()) {
+                    if !lean_calls::lean::local_context::is_aux_decl(&decl) {
+                        continue;
+                    }
+                    use lean_containers::tree_map::TreeMapExt as _;
+                    let fvar_id = lean_calls::lean::local_context::fvar_id(&decl);
+                    let qc = |a: &lean_types::lean::expr::FVarId,
+                              b: &lean_types::lean::expr::FVarId| {
+                        use lean_types::lean::expr::FVarIdApi as _;
+                        lean_containers::name::quick_cmp(a.name(), b.name())
+                    };
+                    let Some(decl_full) = aux.get(qc, &fvar_id).cloned() else {
+                        continue;
+                    };
+                    if name_beq(
+                        &full_name,
+                        &lean_calls::lean::private_name::private_to_user_name(decl_full),
+                    ) {
+                        if levels.iter().next().is_some() {
+                            crate::term::term_elab_m::throw_invalid_explicit_universes_for_local(
+                                m,
+                                lean_calls::lean::local_context::to_expr(decl.clone()),
+                            )?;
+                            unreachable!("throwError returns no value");
+                        }
+                        return Ok(LValResolution::local_rec(
+                            struct_name,
+                            lean_calls::lean::local_context::to_expr(decl),
+                        ));
+                    }
+                }
+                if let Some(r) =
+                    find_method_q(m.inner_mut(), struct_name.clone(), simple.clone())?.get()
+                {
+                    use lean_types::ProdApi as _;
+                    return Ok(LValResolution::r#const(
+                        r.fst().clone(),
+                        struct_name,
+                        r.snd().clone(),
+                        levels,
+                    ));
+                }
+                let mut decl_hint = <Name as lean_types::init::prelude::NameApi>::anonymous();
+                if env.is_exporting() {
+                    let (sn, sm) = (struct_name.clone(), simple.clone());
+                    let act = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                        0,
+                        move |m, _| {
+                            find_method_q(m.inner_mut(), sn.clone(), sm.clone())
+                                .map(Value::into_obj)
+                                .map_err(|e| e.into_obj())
+                        },
+                    );
+                    match ca::without_exporting_at_resolve_lval_aux(m, act.into_obj(), true) {
+                        Ok(r) => {
+                            use lean_types::ProdApi as _;
+                            if let Some(p) =
+                                LOption::<lean_types::Prod<Name, Name>>::from_obj(r).get()
+                            {
+                                decl_hint = p.snd().clone();
+                            }
+                        }
+                        Err(ex) => {
+                            if lean_calls::lean::exception::is_interrupt(&ex)
+                                || lean_calls::lean::core_m::is_runtime(ex.clone())
+                            {
+                                return Err(ex);
+                            }
+                        }
+                    }
+                }
+                throw_invalid_field_at(m, &r#ref, &field_name, full_name, decl_hint)
+            })
+        }
+        (
+            ExprView::ForallE { .. },
+            LValView::FieldName {
+                r#ref,
+                name: field_name,
+                levels,
+                suffix_q,
+                full_ref,
+            },
+        ) => {
+            let function = name_of(&["Function"]);
+            let full_name = <Name as lean_types::init::prelude::NameApi>::str(
+                function.clone(),
+                field_name.clone(),
+            );
+            if lean_calls::lean::environment::contains(env, full_name.clone(), false) {
+                return Ok(LValResolution::r#const(
+                    function.clone(),
+                    function,
+                    full_name,
+                    levels.clone(),
+                ));
+            }
+            match (
+                lean_calls::lean::expr::get_app_fn(&e).view(),
+                suffix_q.get(),
+            ) {
+                (ExprView::Const { decl_name: c, .. }, Some(suffix)) => {
+                    let c = lean_calls::init::prelude::name_append(c.clone(), suffix.clone());
+                    throw_unknown(m, c, full_ref)
+                }
+                _ => throw_invalid_field_at(
+                    m,
+                    r#ref,
+                    field_name,
+                    full_name,
+                    <Name as lean_types::init::prelude::NameApi>::anonymous(),
+                ),
+            }
+        }
+        (ExprView::ForallE { .. }, LValView::FieldIdx { .. }) => {
+            let msg = cat(vec![
+                text("Invalid projection: Projections cannot be used on functions, and"),
+                indent_expr(e.clone()),
+                text("\nhas function type"),
+                inline_expr_trailing(e_type.clone(), Nat::from_u64(30)),
+            ]);
+            throw(m, msg)
+        }
+        (
+            ExprView::Mvar { .. },
+            LValView::FieldName {
+                name: field_name, ..
+            },
+        ) => {
+            let opts = ca::reverse_field_lookup(env, field_name.clone());
+            let opts: Vec<Name> = opts.iter().cloned().collect();
+            let hint = match opts.as_slice() {
+                [] => lean_calls::lean::message::NIL.get().clone(),
+                [opt] => lean_calls::lean::message::hint_prime(cat(vec![
+                    text("Consider replacing the field projection `."),
+                    string_to_message_data(field_name.clone()),
+                    text("` with a call to the function `"),
+                    of_const_name(opt.clone(), false),
+                    text("`."),
+                ])),
+                _ => {
+                    let items = List::from_vec(
+                        opts.iter()
+                            .map(|o| {
+                                indent_d(cat(vec![
+                                    text("• `"),
+                                    of_const_name(o.clone(), false),
+                                    text("`"),
+                                ]))
+                            })
+                            .collect(),
+                    );
+                    lean_calls::lean::message::hint_prime(MessageData::compose(
+                        text(
+                            "Consider replacing the field projection with a call to one of the following:",
+                        ),
+                        lean_calls::lean::message::join_sep(
+                            items,
+                            lean_calls::lean::message::NIL.get().clone(),
+                        ),
+                    ))
+                }
+            };
+            let msg = cat(vec![
+                text("Invalid field notation: Type of"),
+                indent_expr(e.clone()),
+                text("\nis not known; cannot resolve field `"),
+                string_to_message_data(field_name.clone()),
+                text("`"),
+            ]);
+            throw_named(m, MessageData::compose(msg, hint))
+        }
+        (ExprView::Mvar { .. }, LValView::FieldIdx { i, .. }) => {
+            let msg = cat(vec![
+                text("Invalid projection: Type of"),
+                indent_expr(e.clone()),
+                text("\nis not known; cannot resolve projection `"),
+                nat(i),
+                text("`"),
+            ]);
+            throw(m, msg)
+        }
+        (_, lv) => match (lean_calls::lean::expr::get_app_fn(&e).view(), lv) {
+            (
+                ExprView::Const { decl_name: c, .. },
+                LValView::FieldName {
+                    suffix_q, full_ref, ..
+                },
+            ) if suffix_q.get().is_some() => {
+                let c = lean_calls::init::prelude::name_append(
+                    c.clone(),
+                    suffix_q.get().cloned().expect("checked"),
+                );
+                throw_unknown(m, c, full_ref)
+            }
+            (_, LValView::FieldName { .. }) => {
+                let msg = cat(vec![
+                    text(
+                        "Invalid field notation: Field projection operates on types of the form `C ...` where C is a constant. The expression",
+                    ),
+                    indent_expr(e.clone()),
+                    text("\nhas type"),
+                    inline(&e_type),
+                    text("which does not have the necessary form."),
+                ]);
+                throw_named(m, msg)
+            }
+            _ => {
+                let msg = cat(vec![
+                    text(
+                        "Invalid projection: Projection operates on types of the form `C ...` where C is a constant. The expression",
+                    ),
+                    indent_expr(e.clone()),
+                    text("\nhas type"),
+                    inline(&e_type),
+                    text("which does not have the necessary form."),
+                ]);
+                throw(m, msg)
+            }
+        },
+    }
+}
