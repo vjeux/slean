@@ -231,8 +231,14 @@ pub fn log_at(
         r.into_obj(),
         msg.into_obj(),
     ];
-    // `getOptions`: a one-field class is its method
-    d.bind_with(opts.into_obj(), caps, move |c, o| {
+    // `getOptions`: the instance's field 0 (`MonadOptions` also carries the unchecked read)
+    let get_options = opts
+        .as_obj()
+        .ctor()
+        .expect("a MonadOptions instance")
+        .field(0)
+        .clone();
+    d.bind_with(get_options, caps, move |c, o| {
         use lean_types::lean::data::options::OptionApi as _;
         let o = lean_types::lean::data::options::Options::from_obj(o);
         let w = lean_calls::lean::log::WARNING_AS_ERROR.get();
