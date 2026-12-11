@@ -1797,21 +1797,12 @@ pub fn throw_error<T>(
 /// `logException ex` in `CommandElabM` (Lean.Elab.Util): an error logged at its reference
 /// (`logErrorAt`), an internal exception logged by name unless it is an abort or an interrupt.
 pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
-    use lean_calls::lean::elab::command::{
-        INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M, INST_MONAD_COMMAND_ELAB_M,
-        INST_MONAD_LOG_COMMAND_ELAB_M, INST_MONAD_OPTIONS_COMMAND_ELAB_M,
-    };
     use lean_types::lean::exception::ExceptionView;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let act = match ex.view() {
-        ExceptionView::Error { r#ref, msg } => lean_calls::lean::log::log_error_at::<Obj>(
-            INST_MONAD_COMMAND_ELAB_M.get().clone(),
-            INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
-            INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
-            INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
-            r#ref.clone(),
-            msg.clone(),
-        ),
+    match ex.view() {
+        ExceptionView::Error { r#ref, msg } => {
+            slean_core::rt::log::log_error_at(m, r#ref, msg.clone())
+        }
         ExceptionView::Internal { id, .. } => {
             if lean_calls::lean::elab::exception::is_abort_exception_id(id)
                 || lean_calls::lean::exception::is_interrupt(&ex)
@@ -1828,18 +1819,11 @@ pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
                 )),
                 lean_calls::lean::message::of_name(name),
             );
-            lean_calls::lean::log::log_error::<Obj>(
-                INST_MONAD_COMMAND_ELAB_M.get().clone(),
-                INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
-                INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
-                INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
-                msg,
-            )
+            slean_core::rt::log::log_error(m, msg)
         }
         #[allow(unreachable_patterns)]
         _ => unreachable!("Exception has two constructors"),
-    };
-    run(m, &act).map(|_| ())
+    }
 }
 
 /// An `IO.Error` as `liftIO` turns it into an exception: an `Exception.error` at the context's
