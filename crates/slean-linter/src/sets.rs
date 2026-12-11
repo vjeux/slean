@@ -16,11 +16,6 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 
-lean_obj::import! {
-    /// `registerOption name decl`.
-    fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> = "l_Lean_registerOption";
-}
-
 lean_obj::global! {
     /// `Lean.Linter.linterSetsExt`.
     pub static LINTER_SETS_EXT: Obj = "l_Lean_Linter_linterSetsExt";
@@ -36,7 +31,7 @@ pub fn register_set(set_name: Name, r#ref: Name) -> Result<LeanOption<Boxed<bool
         LString::new(""),
         lean_types::Option::none(),
     );
-    register_option(set_name.clone(), decl)?;
+    slean_data::data::options::register_option(set_name.clone(), decl)?;
     Ok(LeanOption::<Boxed<bool>>::mk(set_name, Boxed::new(false)))
 }
 
