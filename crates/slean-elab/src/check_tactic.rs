@@ -142,17 +142,13 @@ fn throw_error_at<T>(
     unreachable!("throwError returns no value")
 }
 
-/// `withoutModifyingEnv x` in `CommandElabM`: `x` with the environment restored after it (also
-/// when it throws).
+/// `withoutModifyingEnv x` in `CommandElabM`: [`crate::recall::without_modifying_env`] (the
+/// environment unlocked for `x`, as Lean's `withEnv (← getEnv).unlockAsync x`).
 fn without_modifying_env(
     m: &mut lean_types::monad::CommandM<'_>,
     x: impl FnOnce(&mut lean_types::monad::CommandM<'_>) -> TermResult<lean_obj::Obj>,
 ) -> TermResult<lean_obj::Obj> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let env = m.with_state(|s| s.env().clone());
-    let r = x(m);
-    m.state().update(|s| s.with_env(env));
-    r
+    crate::recall::without_modifying_env(m, x)
 }
 
 /// `runTermElabM fun _ => body` for a Rust `body` (run synchronously).
