@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e354018e8dce8003
+//! ports.txt fingerprint: 3ef04abcca84028e
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -4197,6 +4197,71 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_simp_main = "Lean.Compiler.LCNF.Simp.Main";
+    initializers runtime_initialize_Lean_Compiler_LCNF_Simp_Main, meta_initialize_Lean_Compiler_LCNF_Simp_Main, initialize_Lean_Compiler_LCNF_Simp_Main;
+    imports [
+        Lean_Compiler_LCNF_Simp_InlineCandidate: runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, initialize_Lean_Compiler_LCNF_Simp_InlineCandidate;
+        Lean_Compiler_LCNF_Simp_InlineProj: runtime_initialize_Lean_Compiler_LCNF_Simp_InlineProj, initialize_Lean_Compiler_LCNF_Simp_InlineProj;
+        Lean_Compiler_LCNF_Simp_Used: runtime_initialize_Lean_Compiler_LCNF_Simp_Used, initialize_Lean_Compiler_LCNF_Simp_Used;
+        Lean_Compiler_LCNF_Simp_DefaultAlt: runtime_initialize_Lean_Compiler_LCNF_Simp_DefaultAlt, initialize_Lean_Compiler_LCNF_Simp_DefaultAlt;
+        Lean_Compiler_LCNF_Simp_SimpValue: runtime_initialize_Lean_Compiler_LCNF_Simp_SimpValue, initialize_Lean_Compiler_LCNF_Simp_SimpValue;
+        Lean_Compiler_LCNF_Simp_ConstantFold: runtime_initialize_Lean_Compiler_LCNF_Simp_ConstantFold, initialize_Lean_Compiler_LCNF_Simp_ConstantFold;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineProj, runtime_initialize_Lean_Compiler_LCNF_Simp_Used, runtime_initialize_Lean_Compiler_LCNF_Simp_DefaultAlt, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpValue, runtime_initialize_Lean_Compiler_LCNF_Simp_ConstantFold] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Compiler.LCNF.Simp.Main.0.Lean.Compiler.LCNF.Simp.oneExitPointQuick" = crate::lcnf::simp::lean_api::one_exit_point_quick_entry {
+        fn l___private_Lean_Compiler_LCNF_Simp_Main_0__Lean_Compiler_LCNF_Simp_oneExitPointQuick(x0: &lean_types::lean::compiler::lcnf::basic::Code) -> bool;
+        boxed l___private_Lean_Compiler_LCNF_Simp_Main_0__Lean_Compiler_LCNF_Simp_oneExitPointQuick___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Simp.Main.0.Lean.Compiler.LCNF.Simp.oneExitPointQuick.go" = crate::lcnf::simp::lean_api::one_exit_point_quick_go_entry {
+        fn l___private_Lean_Compiler_LCNF_Simp_Main_0__Lean_Compiler_LCNF_Simp_oneExitPointQuick_go(x0: &lean_types::lean::compiler::lcnf::basic::Code) -> bool;
+        boxed l___private_Lean_Compiler_LCNF_Simp_Main_0__Lean_Compiler_LCNF_Simp_oneExitPointQuick_go___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.specializePartialApp" = crate::lcnf::simp::lean_api::specialize_partial_app {
+        fn l_Lean_Compiler_LCNF_Simp_specializePartialApp(x0: lean_types::lean::compiler::lcnf::simp::inline_candidate::InlineCandidateInfo, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::compiler::lcnf::basic::FunDecl via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_specializePartialApp___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.inlineJp?" = crate::lcnf::simp::lean_api::inline_jp_q {
+        fn l_Lean_Compiler_LCNF_Simp_inlineJp_x3f(x0: &lean_types::lean::expr::FVarId, x1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::Code> via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_inlineJp_x3f___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.etaPolyApp?" = crate::lcnf::simp::lean_api::eta_poly_app_q {
+        fn l_Lean_Compiler_LCNF_Simp_etaPolyApp_x3f(x0: lean_types::lean::compiler::lcnf::basic::LetDecl, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::FunDecl> via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_etaPolyApp_x3f___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.isReturnOf" = crate::lcnf::simp::lean_api::is_return_of {
+        fn l_Lean_Compiler_LCNF_Simp_isReturnOf(x0: lean_types::lean::compiler::lcnf::basic::Code, x1: &lean_types::lean::expr::FVarId, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio bool via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_isReturnOf___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_isReturnOf___redArg(x0, x1 borrowed, x3 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_isReturnOf___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.elimVar?" = crate::lcnf::simp::lean_api::elim_var_q {
+        fn l_Lean_Compiler_LCNF_Simp_elimVar_x3f(x0: &lean_types::lean::compiler::lcnf::basic::LetValue, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::expr::FVarId> via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_elimVar_x3f___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_elimVar_x3f___redArg(x0 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_elimVar_x3f___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.inlineApp?" = crate::lcnf::simp::lean_api::inline_app_q {
+        fn l_Lean_Compiler_LCNF_Simp_inlineApp_x3f(x0: lean_types::lean::compiler::lcnf::basic::LetDecl, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::Code> via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_inlineApp_x3f___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.simpFunDecl" = crate::lcnf::simp::lean_api::simp_fun_decl {
+        fn l_Lean_Compiler_LCNF_Simp_simpFunDecl(x0: lean_types::lean::compiler::lcnf::basic::FunDecl, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::compiler::lcnf::basic::FunDecl via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_simpFunDecl___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.simpCasesOnCtor?" = crate::lcnf::simp::lean_api::simp_cases_on_ctor_q {
+        fn l_Lean_Compiler_LCNF_Simp_simpCasesOnCtor_x3f(x0: lean_types::lean::compiler::lcnf::basic::Cases, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::Code> via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_simpCasesOnCtor_x3f___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.simp" = crate::lcnf::simp::lean_api::simp {
+        fn l_Lean_Compiler_LCNF_Simp_simp(x0: lean_types::lean::compiler::lcnf::basic::Code, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot owned, x7: slot cell, x8: void) -> eio lean_types::lean::compiler::lcnf::basic::Code via lean_types::monad::LcnfSimpM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_simp___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_lcnf_simp_simpm = "Lean.Compiler.LCNF.Simp.SimpM";
     initializers runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, meta_initialize_Lean_Compiler_LCNF_Simp_SimpM, initialize_Lean_Compiler_LCNF_Simp_SimpM;
     imports [
@@ -5252,5 +5317,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_auxdeclcache, lean_compiler_lcnf_basetypes, lean_compiler_lcnf_basic, lean_compiler_lcnf_bind, lean_compiler_lcnf_cse, lean_compiler_lcnf_check, lean_compiler_lcnf_closure, lean_compiler_lcnf_compatibletypes, lean_compiler_lcnf_compilerm, lean_compiler_lcnf_configoptions, lean_compiler_lcnf_declhash, lean_compiler_lcnf_dependson, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_fvarutil, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_infertype, lean_compiler_lcnf_internalize, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lctx, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_level, lean_compiler_lcnf_livevars, lean_compiler_lcnf_main, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_otherdecl, lean_compiler_lcnf_passmanager, lean_compiler_lcnf_passes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_prettyprinter, lean_compiler_lcnf_probing, lean_compiler_lcnf_publicdeclsext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pullletdecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_simp, lean_compiler_lcnf_simp_basic, lean_compiler_lcnf_simp_constantfold, lean_compiler_lcnf_simp_defaultalt, lean_compiler_lcnf_simp_discrm, lean_compiler_lcnf_simp_inlinecandidate, lean_compiler_lcnf_simp_inlineproj, lean_compiler_lcnf_simp_jpcases, lean_compiler_lcnf_simp_simpm, lean_compiler_lcnf_simp_simpvalue, lean_compiler_lcnf_simp_used, lean_compiler_lcnf_simpcase, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_splitscc, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_todecl, lean_compiler_lcnf_toexpr, lean_compiler_lcnf_tolcnf, lean_compiler_lcnf_tomono, lean_compiler_lcnf_toposort, lean_compiler_lcnf_types, lean_compiler_lcnf_util, lean_compiler_lcnf_visibility];
+    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_auxdeclcache, lean_compiler_lcnf_basetypes, lean_compiler_lcnf_basic, lean_compiler_lcnf_bind, lean_compiler_lcnf_cse, lean_compiler_lcnf_check, lean_compiler_lcnf_closure, lean_compiler_lcnf_compatibletypes, lean_compiler_lcnf_compilerm, lean_compiler_lcnf_configoptions, lean_compiler_lcnf_declhash, lean_compiler_lcnf_dependson, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_fvarutil, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_infertype, lean_compiler_lcnf_internalize, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lctx, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_level, lean_compiler_lcnf_livevars, lean_compiler_lcnf_main, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_otherdecl, lean_compiler_lcnf_passmanager, lean_compiler_lcnf_passes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_prettyprinter, lean_compiler_lcnf_probing, lean_compiler_lcnf_publicdeclsext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pullletdecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_simp, lean_compiler_lcnf_simp_basic, lean_compiler_lcnf_simp_constantfold, lean_compiler_lcnf_simp_defaultalt, lean_compiler_lcnf_simp_discrm, lean_compiler_lcnf_simp_inlinecandidate, lean_compiler_lcnf_simp_inlineproj, lean_compiler_lcnf_simp_jpcases, lean_compiler_lcnf_simp_main, lean_compiler_lcnf_simp_simpm, lean_compiler_lcnf_simp_simpvalue, lean_compiler_lcnf_simp_used, lean_compiler_lcnf_simpcase, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_splitscc, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_todecl, lean_compiler_lcnf_toexpr, lean_compiler_lcnf_tolcnf, lean_compiler_lcnf_tomono, lean_compiler_lcnf_toposort, lean_compiler_lcnf_types, lean_compiler_lcnf_util, lean_compiler_lcnf_visibility];
 }

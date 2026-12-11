@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 162d784bd3830482
+//! ports.txt fingerprint: 44aa4c5f8662821c
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -2580,8 +2580,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time, runtime_initialize_Lean_Data_Lsp_InitShutdown] meta [];
     forward [
-        l_Lean_Server_Logging_LogConfig_ofLspLogConfig(O) -> O; // Lean.Server.Logging.LogConfig.ofLspLogConfig def (TObject, Void) : Object
-        l_Lean_Server_Logging_LogConfig_ofLspLogConfig___boxed(O, O) -> O; // Lean.Server.Logging.LogConfig.ofLspLogConfig (boxed)
         l_Lean_Server_Logging_MessageMethod_ctorElim(O, O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
         l_Lean_Server_Logging_MessageMethod_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim (boxed)
         l_Lean_Server_Logging_MessageMethod_ctorElim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim._redArg def (Object, TObject) : TObject
@@ -2591,8 +2589,6 @@ lean_obj::export! {
         l_Lean_Server_Logging_MessageMethod_request_elim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.request.elim._redArg def (Object, TObject) : TObject
         l_Lean_Server_Logging_MessageMethod_rpcRequest_elim(O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.rpcRequest.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Server_Logging_MessageMethod_rpcRequest_elim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.rpcRequest.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Logging_writeLogEntry(O, O, O, u8, O) -> O; // Lean.Server.Logging.writeLogEntry def (@& Object, @& Object, @& TObject, UInt8, Object, Void) : Object
-        l_Lean_Server_Logging_writeLogEntry___boxed(O, O, O, O, O, O) -> O; // Lean.Server.Logging.writeLogEntry (boxed)
     ];
     aliases [l_Lean_Server_Logging_instInhabitedMessageMethod, l_Lean_Server_Logging_instInhabitedMessageMethod_default];
     globals [];
@@ -2614,6 +2610,14 @@ lean_obj::export! {
     port "_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed.method?" = crate::server::logging::is_msg_allowed_method_q {
         fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::data::json_rpc::RequestID, lean_types::lean::server::logging::MessageMethod>, x1: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::server::logging::MessageMethod>;
         boxed l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f___boxed;
+    }
+    port "Lean.Server.Logging.LogConfig.ofLspLogConfig" = crate::server::logging::of_lsp_log_config {
+        fn l_Lean_Server_Logging_LogConfig_ofLspLogConfig(x0: lean_types::Option<lean_types::lean::data::lsp::init_shutdown::LogConfig>, x1: void) -> eio lean_types::lean::server::logging::LogConfig;
+        boxed l_Lean_Server_Logging_LogConfig_ofLspLogConfig___boxed;
+    }
+    port "Lean.Server.Logging.writeLogEntry" = crate::server::logging::write_log_entry {
+        fn l_Lean_Server_Logging_writeLogEntry(x0: &lean_types::lean::server::logging::LogConfig, x1: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::data::json_rpc::RequestID, lean_types::lean::server::logging::MessageMethod>, x2: &lean_obj::Obj, x3: u8 as lean_types::lean::data::json_rpc::MessageDirection, x4: lean_types::lean::data::json_rpc::Message, x5: void) -> eio ();
+        boxed l_Lean_Server_Logging_writeLogEntry___boxed;
     }
 }
 
