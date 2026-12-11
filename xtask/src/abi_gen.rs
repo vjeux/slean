@@ -673,6 +673,11 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         .map(|w| std::ffi::OsString::from(&w[1]))
         .collect();
     let force = args.iter().any(|a| a == "--force");
+    // spec 016 FR46: `--constants` writes each crate's generated closed constants (src/gen/
+    // constants.rs and ports.txt's generated section) instead of its exports, from every crate;
+    // `--on` switches every generated entry on (the landing gate's switch).
+    let constants = args.iter().any(|a| a == "--constants");
+    let constants_on = constants && args.iter().any(|a| a == "--on");
     // spec 016 FR40: `--monads A,B` adds the crates with a port in one of those monads (a changed
     // row of handles.txt or import-handles.txt), decided once Lean's declarations are loaded.
     let monads: BTreeSet<String> = args
@@ -707,7 +712,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .join(", ")
             ));
         }
-    } else if monads.is_empty() && !force {
+    } else if monads.is_empty() && !force && !constants {
         crates.retain(|d| !exports_up_to_date(d));
         if crates.is_empty() {
             eprintln!(
@@ -802,7 +807,15 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     for dir in crates {
         let tc = std::time::Instant::now();
         let text = std::fs::read_to_string(dir.join("ports.txt")).map_err(|e| e.to_string())?;
-        let ports = lean_abi_gen::calls::exports::read_ports(&text)?;
+        // The constants are computed from the other ports, so a constant ported in the generated
+        // section stays a candidate (the generation is a fixpoint).
+        let ports_text = if constants {
+            without_constants_section(&text)
+        } else {
+            text.clone()
+        };
+        let ports = lean_abi_gen::calls::exports::read_ports(&ports_text)?;
+        let mut generated = lean_abi_gen::calls::constants::Generated::default();
         let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
             BTreeMap::new();
         let mut pending_by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
@@ -903,6 +916,29 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     "{module}: required symbols the forwarders cannot express: {}",
                     parts.todo.join("; ")
                 ));
+            }
+            if constants {
+                let ported: BTreeSet<String> = pending_by_module
+                    .get(module)
+                    .into_iter()
+                    .flatten()
+                    .map(|p| p.lean.clone())
+                    .collect();
+                // The alias statics and the globals the initializer computes (spec 016 FR46).
+                let targets: Vec<String> = parts
+                    .aliases
+                    .iter()
+                    .chain(&parts.globals)
+                    .cloned()
+                    .collect();
+                lean_abi_gen::calls::constants::translate(
+                    &mut generated,
+                    &ir.decls,
+                    &env,
+                    &targets,
+                    &ported,
+                );
+                continue;
             }
             let name = module.replace('.', "_").to_lowercase();
             let init = module.replace('.', "_");
@@ -1115,6 +1151,11 @@ fn write_exports(args: &[String]) -> Result<(), String> {
             let _ = writeln!(out, "}}\n");
             entries += symbols.len();
             mods.push(name);
+        }
+        if constants {
+            write_constants(&dir, &text, &generated, constants_on)?;
+            stamp(&dir.display().to_string(), tc);
+            continue;
         }
         // spec 016 FR27: each module's pending ports, their glue type-checked only.
         let mut pending = 0;
@@ -1371,6 +1412,113 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
         "abi-gen: lean-calls: {} modules, {functions} imports, {skipped} skipped",
         modules.len()
     );
+    Ok(())
+}
+
+const CONSTANTS_BEGIN: &str = "# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----";
+const CONSTANTS_END: &str = "# ---- end of generated constants ----";
+const CONSTANTS_PENDING: &str = "# pending (generated constants, off until their landing gate): ";
+/// The module a crate's generated constants are in, as its `src/lib.rs` declares it.
+const CONSTANTS_MOD: &str = "#[path = \"gen/constants.rs\"]\npub mod gen_constants;\n";
+
+/// A ports.txt without its generated-constants section.
+fn without_constants_section(text: &str) -> String {
+    match text.split_once(CONSTANTS_BEGIN) {
+        Some((head, rest)) => match rest.split_once(CONSTANTS_END) {
+            Some((_, tail)) => format!("{}{}", head.trim_end(), tail),
+            None => head.to_string(),
+        },
+        None => text.to_string(),
+    }
+}
+
+/// `text` with its generated-constants section rewritten to `entries` (the lines before and after
+/// it kept as they are, a missing section appended): an entry the old section had switched on
+/// stays on, a new one is `pending` until its landing gate.
+fn rewrite_constants_section(text: &str, pending: &str, entries: &[String]) -> String {
+    let (head, old, tail) = match text.split_once(CONSTANTS_BEGIN) {
+        Some((h, rest)) => {
+            let (block, tail) = rest
+                .split_once(CONSTANTS_END)
+                .map_or((rest, ""), |(s, t)| (s, t));
+            (h.trim_end(), block, tail)
+        }
+        None => (text.trim_end(), "", ""),
+    };
+    let active: std::collections::HashSet<&str> = old
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .collect();
+    let mut section = format!("{head}\n\n{CONSTANTS_BEGIN}\n");
+    for e in entries {
+        if active.contains(e.as_str()) {
+            section.push_str(&format!("{e}\n"));
+        } else {
+            section.push_str(&format!("{pending}{e}\n"));
+        }
+    }
+    section.push_str(CONSTANTS_END);
+    if tail.is_empty() {
+        section.push('\n');
+    } else {
+        section.push_str(tail);
+    }
+    section
+}
+
+/// spec 016 FR46: a crate's generated constants written: `src/gen/constants.rs` (declared by its
+/// `src/lib.rs`) and their entries in ports.txt's generated section, new ones pending until their
+/// landing gate (`on`: every one switched on). A crate with none has neither.
+fn write_constants(
+    dir: &std::path::Path,
+    text: &str,
+    g: &lean_abi_gen::calls::constants::Generated,
+    on: bool,
+) -> Result<(), String> {
+    let entries: Vec<String> = g
+        .ports
+        .iter()
+        .map(|(d, f)| format!("{d} = gen_constants::{f}"))
+        .collect();
+    let pending = if on { "" } else { CONSTANTS_PENDING };
+    let ports = if entries.is_empty() {
+        let t = without_constants_section(text);
+        format!("{}\n", t.trim_end())
+    } else {
+        rewrite_constants_section(text, pending, &entries)
+    };
+    if ports != text {
+        std::fs::write(dir.join("ports.txt"), &ports).map_err(|e| e.to_string())?;
+    }
+    let file = dir.join("src").join("gen").join("constants.rs");
+    let lib = dir.join("src").join("lib.rs");
+    let lib_text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    if entries.is_empty() {
+        if file.exists() {
+            std::fs::remove_file(&file).map_err(|e| e.to_string())?;
+        }
+        if lib_text.contains(CONSTANTS_MOD) {
+            std::fs::write(&lib, lib_text.replace(CONSTANTS_MOD, "")).map_err(|e| e.to_string())?;
+        }
+    } else {
+        std::fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&file, g.file()).map_err(|e| e.to_string())?;
+        if !lib_text.contains(CONSTANTS_MOD) {
+            std::fs::write(&lib, format!("{}\n\n{CONSTANTS_MOD}", lib_text.trim_end()))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    eprintln!(
+        "abi-gen --constants: {}: {} constants, {} left out",
+        dir.display(),
+        g.ports.len(),
+        g.skipped.len()
+    );
+    if std::env::var_os("SLEAN_ABI_GEN_CONSTANTS").is_some() {
+        for (d, why) in &g.skipped {
+            eprintln!("  left out: {d}: {why}");
+        }
+    }
     Ok(())
 }
 

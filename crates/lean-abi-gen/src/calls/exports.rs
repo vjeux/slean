@@ -195,8 +195,17 @@ pub fn port_items(
     decls: &[Decl],
     ports: &[Port],
 ) -> Result<PortItems, String> {
-    let by_name: rustc_hash::FxHashMap<String, &Decl> =
-        decls.iter().map(|d| (d.name().to_string(), d)).collect();
+    // Each declaration under its name as Lean prints it (`Lean.Compiler.«term◾»`) and unescaped
+    // (`Lean.Compiler.term◾`, the form the constants' lookup takes, spec 016 FR46).
+    let by_name: rustc_hash::FxHashMap<String, &Decl> = decls
+        .iter()
+        .flat_map(|d| {
+            [
+                (d.name().to_string(), d),
+                (d.name().to_string_escaped(false), d),
+            ]
+        })
+        .collect();
     let reds = red_args(decls);
     let c_name = |n: &Name| env.export_name(n).unwrap_or_else(|| env.symbol_stem(n));
     let mut code = String::new();

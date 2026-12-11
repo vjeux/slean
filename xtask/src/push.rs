@@ -1252,11 +1252,14 @@ mod tests {
             "//! Calls into compiled Lean (SAFETY.md tier 2): for each module of".to_string(),
         );
         assert!(generated_only(&gens, &[calls("crates/lean-calls/src/lean.rs"), hand]).is_none());
+        // A hand-written file no generator writes is never regenerated, whatever its head says
+        // (ports.txt is written in part by the generators since spec 002 FR17's derived instances
+        // and spec 016 FR46's constants, so it no longer stands for one).
         assert!(
             generated_only(
                 &gens,
                 &[(
-                    "crates/slean-lake/ports.txt".to_string(),
+                    "crates/slean-lake/src/lib.rs".to_string(),
                     generated.to_string()
                 )]
             )
