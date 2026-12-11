@@ -1,11 +1,11 @@
 //! Port of `Lean.Compiler.LCNF.ToImpureType` (`src/Lean/Compiler/LCNF/ToImpureType.lean`): the
-//! impure (IR) types of mono types and the constructor layouts' lookups. Computing an
-//! inductive's impure type or a constructor's layout (MetaM telescopes, run once per inductive in
-//! its module), the extensions' registrations and `compileInductives` stay Lean's.
+//! impure (IR) types of mono types, an inductive's impure type (`computeImpureType`) and the
+//! constructor layouts' lookups. Computing a constructor's layout (MetaM telescopes, run once per
+//! inductive in its module) and `compileInductives` stay Lean's.
 
 use crate::compiler::ir::to_ir_type::name1;
 use lean_calls::lean::compiler::lcnf::to_impure_type::{
-    CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT, compute_impure_type, has_trivial_impure_structure_q,
+    CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT, has_trivial_impure_structure_q,
 };
 use lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -120,6 +120,125 @@ fn is_induct(env: &LeanEnvironment, name: &Name) -> bool {
         Some(ci) => matches!(ci.view(), ConstantInfoView::InductInfo { .. }),
         None => false,
     }
+}
+
+/// `computeImpureType name` (private): the IR type of the inductive `name`, from how many of its
+/// constructors have a relevant field (one whose mono type is not erased).
+pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
+    use lean_types::lean::declaration::{
+        ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+    };
+    if let Some(t) = builtin_impure_type_q(&name) {
+        return Ok(t);
+    }
+    let env = m.env();
+    let found = slean_env::environment::find_q(env.clone(), name, false);
+    let Some(ConstantInfoView::InductInfo { val }) = found.get().map(|ci| ci.view()) else {
+        return Ok(ty(TOBJ_N.get()));
+    };
+    let ctor_names: Vec<Name> = val.ctors().iter().cloned().collect();
+    let num_ctors = ctor_names.len();
+    let mut num_scalar_ctors = 0usize;
+    for ctor_name in ctor_names {
+        let found = slean_env::environment::find_q(env.clone(), ctor_name, false);
+        let Some(ConstantInfoView::CtorInfo { val: ctor_info }) = found.get().map(|ci| ci.view())
+        else {
+            // `unreachable!` at ToImpureType.lean 93:61: the panic, then `CoreM`'s `default`
+            // (throwing the default exception).
+            let e = crate::panic_at(
+                lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                    .get()
+                    .default()
+                    .clone(),
+                "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
+                "Lean.Compiler.LCNF.ToImpureType",
+                93,
+                61,
+                "unreachable code has been reached",
+            );
+            return Err(e);
+        };
+        let num_params = ctor_info.num_params().to_small().unwrap_or(usize::MAX);
+        let ctor_type = ctor_info.to_constant_val().r#type().clone();
+        if !has_relevant_field(m, ctor_type, num_params)? {
+            num_scalar_ctors += 1;
+        }
+    }
+    Ok(if num_scalar_ctors == num_ctors {
+        impure_type_for_enum(&Nat::small(num_ctors))
+    } else if num_scalar_ctors == 0 {
+        ty(OBJ_N.get())
+    } else {
+        ty(TOBJ_N.get())
+    })
+}
+
+/// `computeImpureType`'s `Meta.MetaM.run' <| Meta.forallTelescope ctorInfo.type fun params _ => …`:
+/// whether a field after the constructor's parameters has a non-erased mono type.
+fn has_relevant_field(m: &mut CoreM<'_>, ctor_type: Expr, num_params: usize) -> Res<bool> {
+    use lean_obj::monad::MonadHandle as _;
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        Vec::new(),
+        2,
+        move |meta, _caps, a| {
+            (|| -> Res<Obj> {
+                let params = LArray::<Expr>::from_obj(a[0].clone());
+                for field in params.iter().skip(num_params) {
+                    let ExprView::Fvar { fvar_id } = field.view() else {
+                        unreachable!("forallTelescope: a parameter is a free variable");
+                    };
+                    let field_type =
+                        lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                    let lcnf_field_type =
+                        lean_calls::lean::compiler::lcnf::types::to_lcnf_type(meta, field_type)?;
+                    let mono_field_type =
+                        lean_calls::lean::compiler::lcnf::mono_types::to_mono_type(
+                            meta.inner_mut(),
+                            lcnf_field_type,
+                        )?;
+                    if !is_erased(&mono_field_type) {
+                        return Ok(lean_types::Boxed::new(true).into_obj());
+                    }
+                }
+                Ok(lean_types::Boxed::new(false).into_obj())
+            })()
+            .map_err(Value::into_obj)
+        },
+    );
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        lean_calls::lean::meta::basic::forall_telescope_imp::<lean_types::Boxed<bool>>(
+            &mut m3,
+            ctor_type,
+            k.into_obj(),
+            false,
+            false,
+        )
+    });
+    Ok(r?.get())
+}
+
+/// `Expr.isErased`: `e.isAppOf ``lcErased`.
+fn is_erased(e: &Expr) -> bool {
+    let mut f = e.clone();
+    loop {
+        f = match f.view() {
+            ExprView::App { r#fn, .. } => r#fn.clone(),
+            ExprView::Const { decl_name, .. } => return decl_name == ERASED_N.get(),
+            _ => return false,
+        };
+    }
+}
+
+/// [`compute_impure_type`]'s export entry.
+pub fn compute_impure_type_entry(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
+    compute_impure_type(m, name)
 }
 
 /// `Lean.Compiler.LCNF.setImpureType`: computes and records the IR type of the inductive `name`.

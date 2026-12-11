@@ -2,6 +2,8 @@
 # (paths from this crate's root). `cargo xtask abi-gen --exports --lean-build <dir>` generates
 # src/gen/exports.rs from this list. A batch stays `# pending` (off) until its landing gate
 # (spec 004 FR3).
+# Lean.Compiler (the aggregate module of imports; spec 016 FR31):
+Lean.Compiler = module
 # Lean.Compiler.NameMangling:
 String.Internal.mangle = compiler::name_mangling::string_internal_mangle
 Lean.Name.mangle = compiler::name_mangling::name_mangle
@@ -365,6 +367,7 @@ Lean.Compiler.LCNF.CtorFieldInfo.spillDepth = compiler::lcnf::to_impure_type::ct
 Lean.Compiler.LCNF.numSpillObjs = compiler::lcnf::to_impure_type::num_spill_objs
 Lean.Compiler.LCNF.spillCtorInfo = compiler::lcnf::to_impure_type::spill_ctor_info_entry
 Lean.Compiler.LCNF.getCtorLayout = compiler::lcnf::to_impure_type::get_ctor_layout_entry
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType = compiler::lcnf::to_impure_type::compute_impure_type_entry
 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::init_fn_impure_type_ext
 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::impure_type_ext_export
 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::init_fn_impure_trivial_structure_info_ext
