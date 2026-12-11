@@ -1084,3 +1084,5 @@ Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps = bv_decide::prover::cegar::lemma
 # pending (bv batch 9): Lean.Meta.Tactic.BVDecide.instToExprBoolExpr._redArg = bv_decide::reflect::basic::inst_to_expr_bool_expr_red_arg
 # pending (bv batch 9): Lean.Meta.Tactic.BVDecide.instToExprBoolExpr = bv_decide::reflect::basic::inst_to_expr_bool_expr
 # pending (bv batch 9): Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go = bv_decide::reflect::basic::inst_to_expr_bool_expr_go
+# bv batch 10: Reflect.Reify's checkFunAtom (the UF atoms)
+# pending (bv batch 10): _private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.checkFunAtom = bv_decide::reflect::reify::entry_check_fun_atom

@@ -41,6 +41,8 @@ type Res<T> = Result<T, Exception>;
 type Logic = BoolExpr<BVPred>;
 
 crate::name! {
+    BITVEC_OF_BOOL = "BitVec.ofBool",
+    META_TACTIC_BV = "Meta.Tactic.bv",
     BEQ_BEQ = "BEq.beq",
     BITVEC = "BitVec",
     BOOL = "Bool",
@@ -2195,4 +2197,263 @@ pub fn entry_pred_binary_reflection(
 /// `ReifiedBVPred.of.go origExpr`.
 pub fn entry_pred_go(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<ReifiedBVPred>> {
     Ok(lopt(pred_go(m, &e)?))
+}
+
+// ----- Reify.lean: uninterpreted function atoms
+
+use lean_types::lean::message::MessageData;
+
+/// `checkFunAtom.unwrapBoolAtom e`: the argument of a `BitVec.ofBool` wrapper, and whether there
+/// was one.
+fn unwrap_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> (Expr, bool) {
+    let e2 = slean_meta::offset::instantiate_mvars_if_mvar_app(
+        m.inner_mut().inner_mut().inner_mut().inner_mut(),
+        e,
+    );
+    let e2 = lean_calls::lean::expr::cleanup_annotations(e2);
+    if let ExprView::App { r#fn, arg } = e2.view() {
+        let f = lean_calls::lean::expr::app_fn_cleanup(r#fn.clone());
+        if lean_calls::lean::expr::is_const_of(&f, BITVEC_OF_BOOL.get()) {
+            return (arg.clone(), true);
+        }
+    }
+    (e.clone(), false)
+}
+
+/// `checkFunAtom.getCongrMask fn args`: which arguments congruence may rewrite, when `fn` has
+/// first-order congruence information.
+fn get_congr_mask(m: &mut ReifyM<'_>, f: &Expr, args: &[Expr]) -> Res<Option<Vec<bool>>> {
+    use lean_types::lean::meta::sym::sym_m::CongrInfoView;
+    let info = crate::simp::congr_info::get_congr_info(sym(m), f.clone())?;
+    let size = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
+    Ok(match info.view() {
+        CongrInfoView::None | CongrInfoView::CongrTheorem { .. } => None,
+        CongrInfoView::FixedPrefix {
+            prefix_size,
+            suffix_size,
+        } => {
+            let (p, s) = (size(prefix_size), size(suffix_size));
+            let mut mask = vec![false; p];
+            mask.extend(std::iter::repeat_n(true, s));
+            mask.extend(std::iter::repeat_n(
+                false,
+                args.len().saturating_sub(s).saturating_sub(p),
+            ));
+            Some(mask)
+        }
+        CongrInfoView::Interlaced { rewritable } => {
+            let mut mask: Vec<bool> = rewritable.iter().map(|b| b.view()).collect();
+            let extra = args.len().saturating_sub(mask.len());
+            mask.extend(std::iter::repeat_n(false, extra));
+            Some(mask)
+        }
+        CongrInfoView::_Phantom(n, _) => match n {},
+    })
+}
+
+/// `withLocalDeclsDND decls k` at `MetaM`: one anonymous default local per type, in order.
+fn with_local_decls_dnd<R>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    types: &[Expr],
+    acc: &mut Vec<Expr>,
+    k: &mut dyn FnMut(&mut lean_types::monad::MetaM<'_>, &[Expr]) -> Res<R>,
+) -> Res<R> {
+    if acc.len() < types.len() {
+        let ty = types[acc.len()].clone();
+        slean_meta::scoped::with_local_decl_imp(
+            m,
+            Name::anonymous(),
+            lean_types::lean::expr::BinderInfo::Default,
+            ty,
+            0,
+            |m, x| {
+                acc.push(x);
+                let r = with_local_decls_dnd(m, types, acc, k);
+                acc.pop();
+                r
+            },
+        )
+    } else {
+        let xs = acc.clone();
+        k(m, &xs)
+    }
+}
+
+/// `checkFunAtom.getFunctionPattern funAtom mask`: `fun xs => fn args` with the masked arguments
+/// abstracted.
+fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> Res<Expr> {
+    let f = lean_calls::lean::expr::get_app_fn(fun_atom);
+    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(fun_atom.clone())
+        .iter()
+        .cloned()
+        .collect();
+    if args.len() != mask.len() {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &lean_obj::LString::new("Lean.Meta.Tactic.BVDecide.Reflect.Reify"),
+            &lean_obj::LString::new(
+                "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.checkFunAtom.getFunctionPattern",
+            ),
+            Nat::small(89),
+            Nat::small(6),
+            &lean_obj::LString::new("assertion violation: args.size == mask.size\n      "),
+        );
+        let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
+        let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, msg);
+    }
+    let mut decls = Vec::new();
+    for (arg, mk) in args.iter().zip(mask.iter()) {
+        if *mk {
+            decls.push(crate::infer_type::infer_type(sym(m), arg.clone())?);
+        }
+    }
+    let pattern = {
+        let mut k = |meta: &mut lean_types::monad::MetaM<'_>, vars: &[Expr]| -> Res<Expr> {
+            let mut new_args = Vec::with_capacity(args.len());
+            let mut seen = 0;
+            for (arg, mk) in args.iter().zip(mask.iter()) {
+                if *mk {
+                    new_args.push(vars[seen].clone());
+                    seen += 1;
+                } else {
+                    new_args.push(arg.clone());
+                }
+            }
+            let expr = lean_calls::lean::expr::mk_app_n(f.clone(), &LArray::from_vec(new_args));
+            slean_meta::binding::mk_lambda_fvars(
+                meta,
+                &LArray::from_vec(vars.to_vec()),
+                expr,
+                false,
+                true,
+                false,
+                true,
+                lean_types::lean::expr::BinderInfo::Implicit,
+            )
+        };
+        with_local_decls_dnd(
+            m.inner_mut().inner_mut().inner_mut().inner_mut(),
+            &decls,
+            &mut Vec::new(),
+            &mut k,
+        )?
+    };
+    share(m, pattern)
+}
+
+/// `checkFunAtom e`: with `+uf`, a function application over interpreted arguments registered as
+/// a function atom (its pattern and congruence mask kept for the CEGAR UF solver); its masked
+/// arguments, to reify as atoms themselves.
+pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
+        ContextApi, FunAtom, FunAtomApi, FunStateApi, TheoryStateApi,
+    };
+    use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
+    if !m.inner_mut().ctx().config().uf() {
+        return Ok(None);
+    }
+    let (e, is_bool_atom) = unwrap_bool_atom(m.inner_mut(), e);
+    {
+        let e = e.clone();
+        slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), move || {
+            MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "Checking for fun atom ",
+                )),
+                lean_calls::lean::message::of_expr(e),
+            )
+        })?;
+    }
+    let f = lean_calls::lean::expr::get_app_fn(&e);
+    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+        .iter()
+        .cloned()
+        .collect();
+    if args.is_empty() {
+        return Ok(None);
+    }
+    let mut interpreted = Vec::with_capacity(args.len());
+    for arg in &args {
+        let b = is_valid_bit_vec_atom(m.inner_mut(), arg)?.is_some()
+            || is_valid_bool_atom(m.inner_mut(), arg)?;
+        interpreted.push(b);
+    }
+    if interpreted.iter().all(|b| !*b) {
+        return Ok(None);
+    }
+    let Some(congr_mask) = get_congr_mask(m.inner_mut(), &f, &args)? else {
+        return Ok(None);
+    };
+    let interpreted: Vec<bool> = interpreted
+        .iter()
+        .zip(congr_mask.iter())
+        .map(|(l, r)| *l && *r)
+        .collect();
+    if interpreted.iter().all(|b| !*b) {
+        return Ok(None);
+    }
+    let fun_pattern = get_function_pattern(m.inner_mut(), &e, &interpreted)?;
+    let mask = LArray::from_vec(
+        interpreted
+            .iter()
+            .map(|b| lean_types::Boxed::new(*b))
+            .collect(),
+    );
+    {
+        let (e, mask, pattern) = (e.clone(), mask.clone(), fun_pattern.clone());
+        super::basic::modify_theory_state(m.inner_mut(), move |ts| {
+            let fs = ts.fun_state().clone();
+            let atoms = fs.atoms().clone().push(FunAtom::mk(e, is_bool_atom));
+            let masks = fs.masks().clone().push(mask);
+            let patterns = fs.patterns().clone().push(pattern);
+            lean_types::lean::meta::tactic::bv_decide::reflect::basic::TheoryState::mk(
+                fs.with_atoms(atoms)
+                    .with_masks(masks)
+                    .with_patterns(patterns),
+            )
+        });
+    }
+    {
+        let (e, mask) = (e.clone(), interpreted.clone());
+        slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), move || {
+            let items: Vec<MessageData> = mask
+                .iter()
+                .map(|b| {
+                    slean_core::rt::message::of_text_string(lean_obj::LString::new(if *b {
+                        "true"
+                    } else {
+                        "false"
+                    }))
+                })
+                .collect();
+            MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                            "Registered fun atom: ",
+                        )),
+                        lean_calls::lean::message::of_expr(e),
+                    ),
+                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                        ", mask: ",
+                    )),
+                ),
+                lean_calls::lean::message::of_list(lean_types::List::from_vec(items)),
+            )
+        })?;
+    }
+    Ok(Some(
+        args.iter()
+            .zip(interpreted.iter())
+            .filter(|(_, b)| **b)
+            .map(|(a, _)| a.clone())
+            .collect(),
+    ))
+}
+
+/// `checkFunAtom e`.
+pub fn entry_check_fun_atom(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<LArray<Expr>>> {
+    Ok(match check_fun_atom(m, &e)? {
+        Some(subs) => lean_types::Option::some(LArray::from_vec(subs)),
+        None => lean_types::Option::none(),
+    })
 }
