@@ -2207,7 +2207,6 @@ Lean.ExprStructEq.instBEq = vocab::expr_odb::inst_entries::expr_struct_eq_inst_b
 Lean.ExprStructEq.instHashable = vocab::expr_odb::inst_entries::expr_struct_eq_inst_hashable
 Lean.ExprStructEq.instToString = vocab::expr_odb::inst_entries::expr_struct_eq_inst_to_string
 Lean.Expr.instBEq = vocab::expr_odb::inst_entries::expr_inst_beq
-Lean.Expr.instHashable = vocab::expr_odb::inst_entries::expr_inst_hashable
 Lean.Expr.instToString = vocab::expr_odb::inst_entries::expr_inst_to_string
 Lean.instSingletonFVarIdFVarIdSet = vocab::expr_odb::inst_entries::inst_singleton_fvar_id_set
 Lean.instEmptyCollectionFVarIdSet = vocab::expr_odb::inst_entries::empty_id_set

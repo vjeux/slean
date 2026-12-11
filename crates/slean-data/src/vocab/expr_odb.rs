@@ -435,7 +435,6 @@ pub mod inst_entries {
         pap fn expr_struct_eq_hash_pap() -> Closure = "l_Lean_ExprStructEq_hash___boxed" / 1;
         pap fn expr_dbg_to_string_pap() -> Closure = "l_Lean_Expr_dbgToString___boxed" / 1;
         pap fn expr_eqv_pap() -> Closure = "l_Lean_Expr_eqv___boxed" / 2;
-        pap fn expr_hash_pap() -> Closure = "l_Lean_Expr_hash___boxed" / 1;
         pap fn singleton_fvar_id_set_lam_0_pap() -> Closure = "l_Lean_instSingletonFVarIdFVarIdSet___lam__0" / 1;
         pap fn uint64_dec_eq_pap() -> Closure = "l_UInt64_decEq___boxed" / 2;
     }
@@ -459,10 +458,6 @@ pub mod inst_entries {
     /// `instance : BEq Expr where beq := Expr.eqv`.
     pub fn expr_inst_beq() -> lean_obj::Obj {
         expr_eqv_pap().into_obj()
-    }
-    /// `instance : Hashable Expr := ⟨Expr.hash⟩`.
-    pub fn expr_inst_hashable() -> lean_obj::Obj {
-        expr_hash_pap().into_obj()
     }
     /// `instance : ToString Expr := ⟨Expr.dbgToString⟩`.
     pub fn expr_inst_to_string() -> lean_obj::Obj {
