@@ -294,6 +294,10 @@ impl TypeDb {
                         _ => return Err("an array of a non-literal list".into()),
                     }
                 }
+                // An empty array of untyped elements names its element type (nothing else infers it).
+                if elems.is_empty() && matches!(**a, RustTy::Obj) {
+                    return Ok("lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])".into());
+                }
                 return Ok(format!(
                     "lean_obj::LArray::from_vec(vec![{}])",
                     elems.join(", ")

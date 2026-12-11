@@ -13,3 +13,7 @@ lean-derive = { path = "../lean-derive" }
 
 [dev-dependencies]
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }
+
+[features]
+# Lake's views (`lean_types::lake`), for slean-lake only: every other crate builds without them.
+lake = []

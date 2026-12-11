@@ -14,6 +14,7 @@ name = "lake"
 path = "src/main.rs"
 
 [dependencies]
+slean-data = { path = "../slean-data" }
 slean-panic = { path = "../slean-panic" }
 slean-build = { path = "../slean-build" }
 slean-frontend = { path = "../slean-frontend" }
@@ -33,7 +34,7 @@ lean-containers = { path = "../lean-containers" }
 slean-leanobj = { path = "../slean-leanobj" }
 # Ports on the safe API (SAFETY.md tier 3): their generated entries are `lean_obj::export!`.
 lean-obj = { path = "../lean-obj" }
-lean-types = { path = "../lean-types" }
+lean-types = { path = "../lean-types", features = ["lake"] }
 lean-calls = { path = "../lean-calls" }
 slean-rt-std = { path = "../slean-rt-std" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
