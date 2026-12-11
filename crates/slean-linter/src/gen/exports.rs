@@ -3,7 +3,29 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 533b0160ac241460
+//! ports.txt fingerprint: caa770d1461606c7
+
+lean_obj::export! {
+    module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
+    initializers runtime_initialize_Lean_Linter_AmbiguousOpen, meta_initialize_Lean_Linter_AmbiguousOpen, initialize_Lean_Linter_AmbiguousOpen;
+    imports [
+        Lean_ResolveName: runtime_initialize_Lean_ResolveName, initialize_Lean_ResolveName;
+        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
+    ];
+    phases runtime [runtime_initialize_Lean_ResolveName, runtime_initialize_Lean_Linter_Init] meta [];
+    forward [
+        l_Lean_Linter_checkAmbiguousOpen(O, O, O, O, O, O, O, O, O) -> O; // Lean.Linter.checkAmbiguousOpen def (Erased, Object, Object, Object, Object, TObject, Object, TObject, TObject) : TObject
+        l_Lean_Linter_checkAmbiguousOpen___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Linter.checkAmbiguousOpen._redArg def (Object, Object, Object, Object, TObject, Object, TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Linter_AmbiguousOpen_0__Lean_Linter_initFn_00___x40_Lean_Linter_AmbiguousOpen_603296505____hygCtx___hyg_4_ -> l_Lean_Linter_linter_ambiguousOpen] meta [];
+    global l_Lean_Linter_linter_ambiguousOpen = crate::ambiguous_open::linter_ambiguous_open;
+    port "_private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates" = crate::ambiguous_open::entries::scope_candidates {
+        fn l___private_Lean_Linter_AmbiguousOpen_0__Lean_Linter_scopeCandidates(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::List<lean_types::init::prelude::Name>;
+    }
+}
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -72,6 +94,36 @@ lean_obj::export! {
         boxed l_Lean_Linter_CheckUnivs_checkUnivsLinter___lam__0___boxed;
     }
     global l_Lean_Linter_CheckUnivs_checkUnivsLinter = crate::constants::check_univs_linter;
+}
+
+lean_obj::export! {
+    module lean_linter_codequality_frontend = "Lean.Linter.CodeQuality.Frontend";
+    initializers runtime_initialize_Lean_Linter_CodeQuality_Frontend, meta_initialize_Lean_Linter_CodeQuality_Frontend, initialize_Lean_Linter_CodeQuality_Frontend;
+    imports [
+        Lean_Linter_CodeQuality_Basic: runtime_initialize_Lean_Linter_CodeQuality_Basic, initialize_Lean_Linter_CodeQuality_Basic;
+        Lean_Message: runtime_initialize_Lean_Message, initialize_Lean_Message;
+        Lean_Elab_InfoTree_Main: runtime_initialize_Lean_Elab_InfoTree_Main, initialize_Lean_Elab_InfoTree_Main;
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Linter_CodeQuality_Basic, runtime_initialize_Lean_Message, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Lean_Elab_Command] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Linter_CodeQuality_packageCheckExt];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn_00___x40_Lean_Linter_CodeQuality_Frontend_282274628____hygCtx___hyg_2_ -> l_Lean_Linter_CodeQuality_packageCheckExt, init l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2_] meta [];
+    port "Lean.Linter.CodeQuality.getPackageCheck" = crate::code_quality_frontend::entries::get_package_check {
+        fn l_Lean_Linter_CodeQuality_getPackageCheck(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::linter::code_quality::frontend::NamedPackageCheck via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Linter_CodeQuality_getPackageCheck___boxed;
+    }
+    port "Lean.Linter.CodeQuality.getPackageChecks" = crate::code_quality_frontend::entries::get_package_checks {
+        fn l_Lean_Linter_CodeQuality_getPackageChecks(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_types::lean::linter::code_quality::frontend::NamedPackageCheck> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Linter_CodeQuality_getPackageChecks___boxed;
+    }
+    port "Lean.Linter.CodeQuality.runPackageChecks" = crate::code_quality_frontend::entries::run_package_checks {
+        fn l_Lean_Linter_CodeQuality_runPackageChecks(x0: lean_obj::LArray<lean_types::lean::linter::code_quality::frontend::NamedPackageCheck>, x1: lean_types::lean::linter::code_quality::frontend::PackageCheckContext, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::linter::code_quality::frontend::CheckResult via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Linter_CodeQuality_runPackageChecks___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1070,14 +1122,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_linter_ambiguousopen_pending;
-    global l_Lean_Linter_linter_ambiguousOpen = crate::ambiguous_open::linter_ambiguous_open;
-    port "_private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates" = crate::ambiguous_open::entries::scope_candidates {
-        fn l___private_Lean_Linter_AmbiguousOpen_0__Lean_Linter_scopeCandidates(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::List<lean_types::init::prelude::Name>;
-    }
-}
-
-lean_obj::export! {
     pending lean_linter_builtin_pending;
     port "_private.Lean.Linter.Builtin.0.Lean.Linter.initFn._@.Lean.Linter.Builtin.1271794952._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_suspicious_unexpander_patterns {
         fn l___private_Lean_Linter_Builtin_0__Lean_Linter_initFn_00___x40_Lean_Linter_Builtin_1271794952____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -1227,5 +1271,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
+    entry_points [lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
 }

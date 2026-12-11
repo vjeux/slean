@@ -177,8 +177,6 @@ Lean.Linter.UnusedVariables.unusedVariables = constants::unused_variables
 Lean.Linter.omit = constants::omit
 Lean.Linter.MissingDocs.mkHandlerUnsafe = missing_docs::mk_handler_unsafe
 # Lean.Linter.AmbiguousOpen (tactic-meta):
-# pending (batch off until the landing gate): Lean.Linter.linter.ambiguousOpen = ambiguous_open::linter_ambiguous_open
-# pending (batch off until the landing gate): _private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates = ambiguous_open::entries::scope_candidates
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findConstValOfKind?
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.instToMessageDataParameter

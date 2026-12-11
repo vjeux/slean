@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 726b0b4b0edf0019
+//! ports.txt fingerprint: e030af11da2133b3
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -375,13 +375,17 @@ lean_obj::export! {
     port "_private.Lean.DocString.Links.0.Lean.rw" = crate::safe::links::entries::rw {
         fn l___private_Lean_DocString_Links_0__Lean_rw(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LString>;
     }
-    global l___private_Lean_DocString_Links_0__Lean_fallbackManualRoot = crate::safe::links::fallback_manual_root;
-    global l_Lean_errorExplanationManualDomain = crate::safe::links::error_explanation_manual_domain;
-    global l_Lean_manualDomains = crate::safe::links::manual_domains;
+    port "_private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar" = crate::safe::links::entries::url_char {
+        fn l___private_Lean_DocString_Links_0__Lean_rewriteManualLinksCore_urlChar(x0: char) -> bool;
+        boxed l___private_Lean_DocString_Links_0__Lean_rewriteManualLinksCore_urlChar___boxed;
+    }
     port "Lean.validateBuiltinDocString" = crate::safe::links::entries::validate_builtin_doc_string {
         fn l_Lean_validateBuiltinDocString(x0: lean_obj::LString, x1: void) -> eio ();
         boxed l_Lean_validateBuiltinDocString___boxed;
     }
+    global l___private_Lean_DocString_Links_0__Lean_fallbackManualRoot = crate::safe::links::fallback_manual_root;
+    global l_Lean_errorExplanationManualDomain = crate::safe::links::error_explanation_manual_domain;
+    global l_Lean_manualDomains = crate::safe::links::manual_domains;
 }
 
 lean_obj::export! {

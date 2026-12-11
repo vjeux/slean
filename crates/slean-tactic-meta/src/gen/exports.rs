@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e7793a8d5a4d4d27
+//! ports.txt fingerprint: 7131cd206e5e8fbd
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -562,6 +562,15 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.getSuggestions" = crate::elab::tactic::r#try::exports::get_suggestions {
         fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_getSuggestions(x0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::lean::meta::try_this::Suggestion>;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.toSuggestion" = crate::elab::tactic::r#try::exports::to_suggestion {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_toSuggestion(x0: lean_types::init::prelude::TSyntax) -> lean_types::lean::meta::try_this::Suggestion;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mergeSimp?" = crate::elab::tactic::r#try::exports::merge_simp_q {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_mergeSimp_x3f(x0: lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax) -> lean_types::Option<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mergeGrind?" = crate::elab::tactic::r#try::exports::merge_grind_q {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_mergeGrind_x3f(x0: lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax) -> lean_types::Option<lean_types::init::prelude::TSyntax>;
     }
     port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.throwEvalAndSuggestFailed" = crate::elab::tactic::r#try::exports::throw_eval_and_suggest_failed {
         fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_throwEvalAndSuggestFailed(x0: _ O, x1: &lean_types::init::r#try::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_>;
@@ -1690,12 +1699,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Try, runtime_initialize_Lean_Meta_Tactic_LibrarySearch, runtime_initialize_Lean_Meta_Tactic_FunIndCollect] meta [];
     forward [
-        l_Lean_Meta_Try_Collector_OrdSet_insert(O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.OrdSet.insert def (Erased, Object, Object, Object, TObject) : Object
-        l_Lean_Meta_Try_Collector_OrdSet_insert___redArg(O, O, O, O) -> O; // Lean.Meta.Try.Collector.OrdSet.insert._redArg def (Object, Object, Object, TObject) : Object
-        l_Lean_Meta_Try_Collector_OrdSet_isEmpty(O, O, O, O) -> u8; // Lean.Meta.Try.Collector.OrdSet.isEmpty def (Erased, @& Object, @& Object, @& Object) : UInt8
-        l_Lean_Meta_Try_Collector_OrdSet_isEmpty___boxed(O, O, O, O) -> O; // Lean.Meta.Try.Collector.OrdSet.isEmpty (boxed)
-        l_Lean_Meta_Try_Collector_OrdSet_isEmpty___redArg(O) -> u8; // Lean.Meta.Try.Collector.OrdSet.isEmpty._redArg def (@& Object) : UInt8
-        l_Lean_Meta_Try_Collector_OrdSet_isEmpty___redArg___boxed(O) -> O; // Lean.Meta.Try.Collector.OrdSet.isEmpty._redArg (boxed)
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet def (Erased, @& Object, @& Object) : Object
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet___boxed(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet (boxed)
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg() -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg def (Void) : Object
@@ -1777,6 +1780,15 @@ lean_obj::export! {
     port "Lean.Meta.Try.Collector.checkInductive" = crate::meta::tactic::r#try::collect::m_entries::check_inductive {
         fn l_Lean_Meta_Try_Collector_checkInductive(x0: &lean_types::lean::local_context::LocalDecl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
         boxed l_Lean_Meta_Try_Collector_checkInductive___boxed;
+    }
+    port "Lean.Meta.Try.Collector.OrdSet.insert" = crate::meta::tactic::r#try::collect::ord_set_entries::insert {
+        fn l_Lean_Meta_Try_Collector_OrdSet_insert(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Try_Collector_OrdSet_insert___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.Meta.Try.Collector.OrdSet.isEmpty" = crate::meta::tactic::r#try::collect::ord_set_entries::is_empty {
+        fn l_Lean_Meta_Try_Collector_OrdSet_isEmpty(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>) -> bool;
+        boxed l_Lean_Meta_Try_Collector_OrdSet_isEmpty___boxed;
+        red_arg l_Lean_Meta_Try_Collector_OrdSet_isEmpty___redArg(x3 borrowed) boxed l_Lean_Meta_Try_Collector_OrdSet_isEmpty___redArg___boxed;
     }
 }
 
