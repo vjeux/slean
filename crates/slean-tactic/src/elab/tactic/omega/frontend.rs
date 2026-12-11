@@ -1889,12 +1889,14 @@ pub fn omega_tactic(
             &slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner()),
         );
         if !lean_calls::init::prelude::name_beq(&module, &main) {
+            let before = slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner());
             slean_env::extra_mod_uses::record_extra_mod_use_core(
                 t,
                 module,
                 false,
                 &lean_types::init::prelude::Name::anonymous(),
             )?;
+            crate::elab::tactic::basic::reset_meta_cache_if_env_changed(t, &before);
         }
     }
     crate::elab::tactic::basic::lift_meta_finishing_tactic(t, move |m, g| {

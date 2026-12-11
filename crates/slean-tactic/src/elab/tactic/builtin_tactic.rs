@@ -2231,23 +2231,6 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    /// `Term.withNarrowedArgTacticReuse argIdx act stx` at `TacticM` (`evalWithAnnotateState`'s
-    /// specialization, which slean-elab's `runTactic` also calls).
-    pub fn with_narrowed_arg_tactic_reuse_spec(
-        t: &mut TacticM<'_>,
-        arg_idx: lean_obj::Obj,
-        act: lean_obj::Obj,
-        stx: lean_obj::Obj,
-    ) -> TacticResult<lean_obj::Obj> {
-        use lean_obj::Value as _;
-        crate::init_ports();
-        let idx = lean_obj::Nat::from_obj(arg_idx)
-            .to_small()
-            .unwrap_or(usize::MAX);
-        let stx = Syntax::from_obj(stx);
-        super::with_narrowed_arg_tactic_reuse(t, idx, act, &stx).map(|()| lean_obj::Obj::boxed(0))
-    }
-
     /// `getCaseGoals.mkSuggestions names` (private).
     pub fn mk_suggestions(names: LArray<Name>) -> LArray<lean_types::lean::meta::hint::Suggestion> {
         crate::init_ports();

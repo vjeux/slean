@@ -1032,7 +1032,7 @@ pub fn expand_eval_impl(
                     let x = lean_obj::closure::Closure::from_obj(mac.value().clone())
                         .apply(vec![stx.clone().into_obj()]);
                     let stx2 = Syntax::from_obj(slean_elab::util::lift_macro_m(t, &x)?);
-                    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(t, &decl_name, true)?;
+                    record_extra_mod_use_from_decl(t, &decl_name, true)?;
                     if matches!(eval_fns.view(), ListView::Nil)
                         && matches!(ms.view(), ListView::Nil)
                     {
@@ -2377,4 +2377,33 @@ pub fn log_lint_if<'a, H: slean_core::rt::trace::TraceM<'a>>(
     }
     let msg = slean_linter::init::lint_message(opt.name().clone(), stx.clone(), msg);
     slean_core::rt::log::log_warning_at(h, stx, msg)
+}
+
+/// `recordExtraModUseFromDecl declName isMeta` at `TacticM`: slean-env's port, its environment
+/// change made `TacticM`'s `modifyEnv` (MetaM's, which also resets the Meta cache).
+pub fn record_extra_mod_use_from_decl(
+    t: &mut TacticM<'_>,
+    decl_name: &Name,
+    is_meta: bool,
+) -> TacticResult<()> {
+    let before = slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner());
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(t, decl_name, is_meta)?;
+    reset_meta_cache_if_env_changed(t, &before);
+    Ok(())
+}
+
+/// `TacticM`'s `modifyEnv` is MetaM's: after a Core-level environment change, the Meta cache
+/// reset as MetaM's `modifyEnv` does.
+pub fn reset_meta_cache_if_env_changed(
+    t: &mut TacticM<'_>,
+    before: &lean_types::lean::environment::LeanEnvironment,
+) {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let after = slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner());
+    if !lean_obj::Value::as_obj(&after).ptr_eq(lean_obj::Value::as_obj(before)) {
+        let cache = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone();
+        meta(t).state().update(|s| s.with_cache(cache));
+    }
 }
