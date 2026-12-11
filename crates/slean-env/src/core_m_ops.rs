@@ -553,8 +553,7 @@ pub fn log_snapshot_task(
 
 /// `enableRealizationsForConst n` in `CoreM`: the environment's realization context for `n`.
 pub fn core_enable_realizations_for_const(m: &mut CoreM<'_>, n: Name) -> Result<Obj, Exception> {
-    use lean_containers::PersistentHashMapExt;
-    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    use lean_types::lean::core_m::StateApi;
     let env = m.with_state(|s| s.env().clone());
     let opts = {
         use lean_types::lean::core_m::{ColdApi, ContextApi};
@@ -562,10 +561,8 @@ pub fn core_enable_realizations_for_const(m: &mut CoreM<'_>, n: Name) -> Result<
     };
     let env = crate::environment::enable_realizations_for_const(env, opts, n);
     m.state().update(|s| {
-        s.with_env(env.clone()).with_cache(Cache::mk(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-        ))
+        s.with_env(env.clone())
+            .with_cache(slean_core::rt::imports::core_cache_default())
     });
     Ok(Obj::boxed(0))
 }
@@ -709,8 +706,7 @@ pub fn wa_lam_1(
     _t: u8,
     a: Obj,
 ) -> Obj {
-    use lean_containers::PersistentHashMapExt;
-    use lean_types::lean::core_m::{Cache, CacheApi, Cold, ColdApi, ContextApi, State, StateApi};
+    use lean_types::lean::core_m::{Cold, ColdApi, ContextApi, State, StateApi};
     use lean_types::lean::data::options::{OptionApi, Options};
     let opts = Options::from_obj(opts);
     let decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
@@ -753,10 +749,8 @@ pub fn wa_lam_1(
             if enabled != diag {
                 m.state().update(|s| {
                     let env = crate::environment::kernel_enable_diag(s.env().clone(), diag);
-                    s.with_env(env).with_cache(Cache::mk(
-                        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                    ))
+                    s.with_env(env)
+                        .with_cache(slean_core::rt::imports::core_cache_default())
                 });
             }
             with_curr_heartbeats_imp(m, action)
@@ -918,13 +912,11 @@ pub(crate) fn core_modify_env(
     m: &mut CoreM<'_>,
     f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
 ) {
-    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    use lean_types::lean::core_m::StateApi;
     m.state().update(|s| {
         let env = f(s.env().clone());
-        s.with_env(env).with_cache(Cache::mk(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-        ))
+        s.with_env(env)
+            .with_cache(slean_core::rt::imports::core_cache_default())
     });
 }
 
@@ -1129,12 +1121,7 @@ pub(crate) fn io_error_to_exception(
 
 // ----- `Core.throwMaxHeartbeat` (Lean source: src/Lean/CoreM.lean) -----
 
-fn tmh_name(parts: &[&str]) -> Name {
-    use lean_types::init::prelude::NameApi;
-    parts.iter().fold(Name::anonymous(), |n, p| {
-        Name::str(n, lean_obj::LString::new(p))
-    })
-}
+use slean_core::rt::names::name as tmh_name;
 static N_RUNTIME_MAX_HEARTBEATS: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| tmh_name(&["runtime", "maxHeartbeats"]));
 static N_DEBUG_MODULE_NAME_AT_TIMEOUT: lean_obj::LeanLazy<Name> =
@@ -1347,9 +1334,6 @@ lean_obj::import! {
     pap fn madn_lam_2_pap(menv: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj) -> lean_obj::closure::Closure =
         "l_Lean_mkAuxDeclName___redArg___lam__2" / 6;
 }
-fn madn_field(o: &Obj, i: usize) -> Obj {
-    o.ctor().expect("a type class instance").field(i).clone()
-}
 fn madn_bind(bind: &Obj, x: Obj, f: Obj) -> Obj {
     let c = lean_obj::closure::Closure::cast_ref(bind);
     lean_obj::closure::Closure::from_obj(c.apply2(Obj::boxed(0), Obj::boxed(0))).apply2(x, f)
@@ -1374,7 +1358,10 @@ pub fn madn_lam_1(ngen: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj, env: Obj
 }
 /// `_lam_2` (the generator): `getEnv`, then `_lam_1`.
 pub fn madn_lam_2(menv: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj, ngen: Obj) -> Obj {
-    let get_env = madn_field(&menv, 0);
+    let get_env = {
+        use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+        MonadEnv::<Obj>::cast_ref(&menv).get_env().clone()
+    };
     let k = madn_lam_1_pap(ngen, kind, pure, set, bind.clone());
     madn_bind(&bind, get_env, k.into_obj())
 }
@@ -1386,13 +1373,20 @@ pub fn mk_aux_decl_name(
     mngen: lean_types::lean::core_m::MonadDeclNameGenerator<Obj>,
     kind: Name,
 ) -> Obj {
-    let (monad, menv, mngen) = (monad.into_obj(), menv.into_obj(), mngen.into_obj());
-    let applicative = madn_field(&monad, 0);
-    let bind = madn_field(&monad, 1);
-    let get_ngen = madn_field(&mngen, 0);
-    let set_ngen = madn_field(&mngen, 1);
-    let pure = madn_field(&applicative, 1);
-    let k = madn_lam_2_pap(menv, kind.into_obj(), pure, set_ngen, bind.clone());
+    use lean_types::init::prelude::{ApplicativeApi, MonadApi};
+    use lean_types::lean::core_m::MonadDeclNameGeneratorApi;
+    // single-field classes (`Pure`, `Bind`) are their field
+    let bind = monad.to_bind().clone().into_obj();
+    let pure = monad.to_applicative().to_pure().clone().into_obj();
+    let get_ngen = mngen.get_decl_n_gen().clone();
+    let set_ngen = mngen.set_decl_n_gen().clone();
+    let k = madn_lam_2_pap(
+        menv.into_obj(),
+        kind.into_obj(),
+        pure,
+        set_ngen,
+        bind.clone(),
+    );
     madn_bind(&bind, get_ngen, k.into_obj())
 }
 
@@ -1432,40 +1426,68 @@ pub fn core_m_to_io(
     lean_types::init::system::io_error::Error,
 > {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
-    use lean_types::lean::data::options::OptionApi;
     let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
+    core_m_run(x, ctx.with_to_cold(cold), s).map_err(|e| core_exception_to_io_error(e.into_obj()))
+}
+
+/// `CoreM.toIO' x ctx s`: [`core_m_to_io`]'s value.
+pub fn core_m_to_io_prime(
+    x: Obj,
+    ctx: Context,
+    s: lean_types::lean::core_m::State,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    core_m_to_io(x, ctx, s).map(|p| p.fst().clone())
+}
+
+/// `id`, as the closure `withConsistentCtx` passes to `withOptions` (a closed term).
+static ID_FN: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    lean_obj::closure::Closure::from_fn_with(vec![], 1, |_c, mut args| args.remove(0)).into_obj()
+});
+
+/// `withConsistentCtx x` (private) on `CoreM`'s context and state reference: the inherited trace
+/// options read afresh, then `withOptions id x` (the options' derived fields and the kernel's
+/// diagnostics made consistent with them).
+pub(crate) fn with_consistent_ctx_raw(x: &Obj, ctx: Context, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let cold = ctx.to_cold().clone().with_inherited_trace_options(
+        lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
+    );
+    let ctx = ctx.with_to_cold(cold);
+    crate::globals::core_with_options_l(ID_FN.get().clone(), x.clone(), ctx.as_obj(), st)
+}
+
+/// `withConsistentCtx x`.
+pub fn with_consistent_ctx(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
+    let st = m.state_ref().as_obj().clone();
+    let ctx = m.ctx().clone();
+    lean_obj::closure::decode_est_out(with_consistent_ctx_raw(&x, ctx, &st))
+        .map_err(Exception::from_obj)
+}
+
+/// `CoreM.run x ctx s`: `withConsistentCtx x` under `ctx` on a fresh reference to `s`, its value
+/// and final state.
+pub fn core_m_run(
+    x: Obj,
+    ctx: Context,
+    s: lean_types::lean::core_m::State,
+) -> CoreResult<lean_types::Prod<Obj, lean_types::lean::core_m::State>> {
     let st =
         lean_obj::monad::LeanRef::<Obj>::new(st_mk_ref_c(s.into_obj())).expect("the state ref");
-    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
-    let cold = ctx.to_cold().clone();
-    let opts = cold.options().clone();
-    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let max_rec = slean_data::data::options::get_nat(
-        &opts,
-        rec_decl.name(),
-        rec_decl.def_value().to_u64().unwrap_or(512),
-    );
-    let flags = lean_calls::lean::core_m::of_options(&opts);
-    let cold = cold
-        .with_init_heartbeats(hb)
-        .with_inherited_trace_options(
-            lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
-        )
-        .with_max_rec_depth(max_rec);
-    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
-    core_sync_diag(&st, flags);
-    let r = lean_obj::closure::Closure::cast_ref(&x).apply3(
-        ctx.into_obj(),
-        st.as_obj().clone(),
-        Obj::boxed(0),
-    );
-    match lean_obj::closure::decode_est_out(r) {
-        Ok(a) => Ok(lean_types::Prod::new(
-            a,
-            lean_types::lean::core_m::State::from_obj(st.get()),
-        )),
-        Err(e) => Err(core_exception_to_io_error(e)),
-    }
+    let r = with_consistent_ctx_raw(&x, ctx, st.as_obj());
+    lean_obj::closure::decode_est_out(r)
+        .map(|a| lean_types::Prod::new(a, lean_types::lean::core_m::State::from_obj(st.get())))
+        .map_err(Exception::from_obj)
+}
+
+/// `CoreM.run' x ctx s`: [`core_m_run`]'s value.
+pub fn core_m_run_prime(
+    x: Obj,
+    ctx: Context,
+    s: lean_types::lean::core_m::State,
+) -> CoreResult<Obj> {
+    core_m_run(x, ctx, s).map(|p| p.fst().clone())
 }
 
 // ----- `liftIOCore`, `Core.tryCatch`, `Core.tryCatchRuntimeEx` (Lean source: src/Lean/CoreM.lean) -----
@@ -1513,4 +1535,87 @@ pub fn with_options_unrestricted(m: &mut CoreM<'_>, f: Obj, x: Obj) -> CoreResul
         &f, &x, &ctx, &st,
     ))
     .map_err(Exception::from_obj)
+}
+
+// ----- `mapErrorImp` and the cache updates (Lean source: src/Lean/CoreM.lean) -----
+
+/// `mapErrorImp x f` (private): `x`, an error's message replaced by `f` of it (its context added);
+/// other exceptions, and interrupts and runtime exceptions, rethrown as they are.
+pub fn map_error_imp(m: &mut CoreM<'_>, x: Obj, f: Obj) -> CoreResult<Obj> {
+    use lean_types::lean::exception::{ExceptionApi, ExceptionView};
+    lean_obj::except::try_catch(
+        m,
+        |m| run_core_action(m, &x, vec![]),
+        |m, ex| match ex.view() {
+            ExceptionView::Error { r#ref, msg } => {
+                let r = r#ref.clone();
+                let msg = lean_types::lean::message::MessageData::from_obj(
+                    lean_obj::closure::Closure::cast_ref(&f).apply1(msg.clone().into_obj()),
+                );
+                let msg = slean_core::rt::trace::TraceM::add_message_context(m, msg)?;
+                Err(Exception::error(r, msg))
+            }
+            _ => Err(ex),
+        },
+    )
+}
+
+/// `{ s with cache := f s.cache }`, the cache taken out of the state first so `f` may update it
+/// in place.
+fn update_cache(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::core_m::Cache) -> lean_types::lean::core_m::Cache,
+) {
+    use lean_types::lean::core_m::StateApi;
+    m.state().update(|s| {
+        let c = s.cache().clone();
+        let s = s.with_cache(lean_obj::Lean::from_obj(Obj::boxed(0)));
+        s.with_cache(f(c))
+    });
+}
+
+/// `modifyCache f`.
+pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    update_cache(m, |c| {
+        lean_types::lean::core_m::Cache::from_obj(
+            lean_obj::closure::Closure::cast_ref(&f).apply1(c.into_obj()),
+        )
+    });
+    Ok(())
+}
+
+/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }` (taken out first).
+pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    use lean_types::lean::core_m::StateApi;
+    m.state().update(|s| {
+        let d = s.recorded_deps().clone();
+        let s = s.with_recorded_deps(lean_obj::Lean::from_obj(Obj::boxed(0)));
+        let d = lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj());
+        s.with_recorded_deps(lean_obj::Lean::from_obj(d))
+    });
+    Ok(())
+}
+
+/// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`.
+pub fn modify_inst_level_type_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    use lean_types::lean::core_m::{Cache, CacheApi};
+    update_cache(m, |c| {
+        let (c1, c2) = (c.inst_level_type().clone(), c.inst_level_value().clone());
+        drop(c);
+        let c1 = lean_obj::closure::Closure::cast_ref(&f).apply1(c1.into_obj());
+        Cache::mk(lean_obj::Lean::from_obj(c1), c2)
+    });
+    Ok(())
+}
+
+/// `modifyInstLevelValueCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨c₁, f c₂⟩`.
+pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    use lean_types::lean::core_m::{Cache, CacheApi};
+    update_cache(m, |c| {
+        let (c1, c2) = (c.inst_level_type().clone(), c.inst_level_value().clone());
+        drop(c);
+        let c2 = lean_obj::closure::Closure::cast_ref(&f).apply1(c2.into_obj());
+        Cache::mk(c1, lean_obj::Lean::from_obj(c2))
+    });
+    Ok(())
 }

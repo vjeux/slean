@@ -2,7 +2,7 @@
 //! (`getIndirectModUses`, `getExtraModUses`, `isExtraRevModUse`), and `recordExtraModUseCore` and
 //! `recordExtraModUseFromDecl` for Rust callers in any monad at or above `CoreM` (slean-core's
 //! `TraceM`: `CoreM`, `MetaM` and the layers over it), its traces through that monad's
-//! `addMessageContext`.
+//! `addMessageContext` and its entries through its `modifyEnv` (spec 021 FR20).
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi};
@@ -94,14 +94,21 @@ fn simple_state_local(ext: &Obj, env: &LeanEnvironment, default: Obj) -> Obj {
     )
 }
 
-fn name(cs: &[&str]) -> Name {
-    cs.iter()
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-}
+use slean_core::rt::message::of_str as text;
 
-fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+slean_core::static_name! {
+    EXTRA_MOD_USES_CLS = "extraModUses";
 }
+/// The states' `Inhabited` defaults (closed terms): `extraModUses`' empty `PHashSet`,
+/// `indirectModUseExt`'s empty `NameMap`.
+static EMPTY_SET: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_containers::PersistentHashMapExt;
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::empty().into_obj()
+});
+static EMPTY_MAP: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_containers::HashMapExt;
+    lean_types::lean_std::data::hash_map::basic::HashMap::<Name, LArray<Nat>>::empty().into_obj()
+});
 
 /// `recordExtraModUseCore mod isMeta hint`: the use `{ module := mod, isExported :=
 /// (← getEnv).isExporting, isMeta }` added to `extraModUses` unless already there (traced under
@@ -117,13 +124,7 @@ pub fn record_extra_mod_use_core<'a>(
     let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
         .get()
         .clone();
-    // `PHashSet ExtraModUse`'s default: the empty set
-    let empty = {
-        use lean_containers::PersistentHashMapExt;
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::empty()
-            .into_obj()
-    };
-    let state = simple_state_local(&ext, &env_of(m), empty);
+    let state = simple_state_local(&ext, &env_of(m), EMPTY_SET.get().clone());
     let contains = lean_calls::lean::data::persistent_hash_set::contains(
         INST_BEQ_EXTRA_MOD_USE.get().clone(),
         lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
@@ -135,9 +136,8 @@ pub fn record_extra_mod_use_core<'a>(
     if contains {
         return Ok(());
     }
-    let cls = name(&["extraModUses"]);
     let is_exported = entry.is_exported();
-    slean_core::rt::trace::trace(m, &cls, || {
+    slean_core::rt::trace::trace(m, EXTRA_MOD_USES_CLS.get(), || {
         // m!"recording {public|private} {meta|regular} extra mod use {mod}{ of hint}"
         // `Name.anonymous` is the scalar `0`
         let of_hint = if hint.as_obj().is_scalar() {
@@ -167,7 +167,8 @@ pub fn record_extra_mod_use_core<'a>(
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         pext.to_env_extension().async_mode().clone()
     };
-    crate::core_m_ops::core_modify_env(m.trace_core_mut(), |env| {
+    // the caller's `modifyEnv`: at and above `MetaM` it also clears `Meta.Cache`
+    m.modify_env_m(|env| {
         crate::environment::add_entry(
             pext,
             env,
@@ -209,7 +210,7 @@ pub fn record_extra_mod_use_from_decl<'a>(
     let indirect = Indirect::from_obj(simple_state_local(
         lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
         &env,
-        Indirect::empty().into_obj(),
+        EMPTY_MAP.get().clone(),
     ));
     let idxs: LArray<Nat> = indirect.get(decl_name).cloned().unwrap_or_else(LArray::new);
     for i in idxs.iter() {

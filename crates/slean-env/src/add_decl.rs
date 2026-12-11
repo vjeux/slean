@@ -213,12 +213,7 @@ fn ad_of_except_kex(m: &mut CoreM<'_>, x: Obj) -> core::result::Result<Obj, Core
     }
 }
 
-fn ad_name(parts: &[&str]) -> Name {
-    use lean_types::init::prelude::NameApi;
-    parts.iter().fold(Name::anonymous(), |n, p| {
-        Name::str(n, lean_obj::LString::new(p))
-    })
-}
+use slean_core::rt::names::name as ad_name;
 static N_ADD_DECL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["addDecl"]));
 static N_KERNEL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["Kernel"]));
 static N_PROFILER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["profiler"]));

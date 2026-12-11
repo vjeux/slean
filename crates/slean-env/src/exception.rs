@@ -129,7 +129,6 @@ pub fn throw_interrupt_exception(
     _opts: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
 ) -> lean_obj::Obj {
     use lean_obj::Value;
-    let inst = inst.into_obj();
     use lean_types::lean::exception::ExceptionApi;
     let ex = lean_types::lean::exception::Exception::internal(
         lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
@@ -139,17 +138,10 @@ pub fn throw_interrupt_exception(
         lean_types::lean::data::kv_map::KVMap::from_obj(lean_obj::Obj::boxed(0)),
     );
     // `MonadError m`'s `toMonadExceptOf.throw`
-    let of = inst
-        .ctor()
-        .expect("MonadError: a structure")
-        .field(0)
-        .clone();
-    let throw = of
-        .ctor()
-        .expect("MonadExceptOf: a structure")
-        .field(0)
-        .clone();
-    lean_obj::closure::Closure::from_obj(throw).apply2(lean_obj::Obj::boxed(0), ex.into_obj())
+    use lean_types::init::prelude::MonadExceptOfApi;
+    use lean_types::lean::exception::MonadErrorApi;
+    lean_obj::closure::Closure::cast_ref(inst.to_monad_except_of().throw())
+        .apply2(lean_obj::Obj::boxed(0), ex.into_obj())
 }
 
 // ----- The `MonadError` throws (Lean source: src/Lean/Exception.lean), over any monad -----
@@ -361,13 +353,7 @@ pub fn throw_unknown_identifier_at(
     decl_hint: lean_types::init::prelude::Name,
 ) -> lean_obj::Obj {
     let d = slean_data::monad::Dict::new(&monad);
-    let m = lean_calls::lean::exception::mk_unknown_identifier_message(
-        monad.clone(),
-        menv,
-        &inst,
-        msg,
-        decl_hint,
-    );
+    let m = mk_unknown_identifier_message(monad.clone(), menv, &inst, msg, decl_hint);
     d.bind_with(
         m,
         vec![monad.into_obj(), inst.into_obj(), r#ref.into_obj()],
@@ -435,29 +421,69 @@ pub fn throw_unknown_constant(
     )
 }
 
-/// `maxRecDepthErrorMessage` (Lean source: src/Init/Prelude.lean).
-const MAX_REC_DEPTH_ERROR_MESSAGE: &str = "maximum recursion depth has been reached\n\
-     use `set_option maxRecDepth <num>` to increase limit\n\
-     use `set_option diagnostics true` to get diagnostic information";
-
-/// `throwMaxRecDepthAt ref`: `throw <| .error ref (.tagged `runtime.maxRecDepth <| .ofFormat
-/// (.text maxRecDepthErrorMessage))`.
+/// `throwMaxRecDepthAt ref`: `throw` of slean-core's `max_rec_depth_error ref` (`.error ref
+/// (.tagged `runtime.maxRecDepth <| .ofFormat (.text maxRecDepthErrorMessage))`).
 pub fn throw_max_rec_depth_at(
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
     r#ref: lean_types::init::prelude::Syntax,
 ) -> lean_obj::Obj {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    use lean_types::init::prelude::{Name, NameApi};
-    use lean_types::lean::message::MessageDataApi;
-    let tag = Name::str(
-        Name::str(Name::anonymous(), lean_obj::LString::new("runtime")),
-        lean_obj::LString::new("maxRecDepth"),
-    );
-    let msg = lean_types::lean::message::MessageData::tagged(
-        tag,
-        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(
-            MAX_REC_DEPTH_ERROR_MESSAGE,
-        ))),
-    );
-    throw_exception(&inst, r#ref, msg)
+    use lean_obj::Value;
+    use lean_types::init::prelude::MonadExceptOfApi;
+    use lean_types::lean::exception::MonadErrorApi;
+    let ex = slean_core::rt::core_m::max_rec_depth_error(r#ref);
+    lean_obj::closure::Closure::cast_ref(inst.to_monad_except_of().throw())
+        .apply2(lean_obj::Obj::boxed(0), ex.into_obj())
+}
+
+/// `mkUnknownIdentifierMessageCore msg declHint`: `msg`, with slean-core's note when `declHint` is
+/// a declaration the exporting view hides (private, or imported privately).
+pub fn mk_unknown_identifier_message_core(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    _inst: &lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    msg: lean_types::lean::message::MessageData,
+    decl_hint: lean_types::init::prelude::Name,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let get_env = menv.get_env().clone();
+    d.bind_with(
+        get_env,
+        vec![monad.into_obj(), msg.into_obj(), decl_hint.into_obj()],
+        |c, env| {
+            let m = slean_core::rt::monad_env::mk_unknown_identifier_message_core(
+                &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+                lean_types::lean::message::MessageData::from_obj(c[1].clone()),
+                lean_types::init::prelude::Name::cast_ref(&c[2]),
+            );
+            slean_data::monad::Dict::new(lean_types::init::prelude::Monad::cast_ref(&c[0]))
+                .pure(m.into_obj())
+        },
+    )
+}
+
+/// `mkUnknownIdentifierMessage msg declHint`: [`mk_unknown_identifier_message_core`]'s message,
+/// tagged `unknownIdentifierMessageTag`.
+pub fn mk_unknown_identifier_message(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst: &lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    msg: lean_types::lean::message::MessageData,
+    decl_hint: lean_types::init::prelude::Name,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let d = slean_data::monad::Dict::new(&monad);
+    let m = mk_unknown_identifier_message_core(monad.clone(), menv, inst, msg, decl_hint);
+    d.bind_with(m, vec![monad.into_obj()], |c, msg| {
+        use lean_types::lean::message::MessageDataApi;
+        let tagged = lean_types::lean::message::MessageData::tagged(
+            lean_types::init::prelude::Name::from_obj(
+                crate::globals::unknown_identifier_message_tag(),
+            ),
+            lean_types::lean::message::MessageData::from_obj(msg),
+        );
+        slean_data::monad::Dict::new(lean_types::init::prelude::Monad::cast_ref(&c[0]))
+            .pure(tagged.into_obj())
+    })
 }

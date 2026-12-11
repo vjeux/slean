@@ -3231,12 +3231,10 @@ pub fn realize_const(
         .with_async_consts_map(VisibilityMap::mk(private, public))
         .with_all_realizations(Task::from_obj(all));
     let ex = lean_calls::init::system::promise::result_q(&ex_promise);
-    let dyn_v = res
-        .as_obj()
-        .ctor()
-        .expect("RealizeConstResult: a structure")
-        .field(2)
-        .clone();
+    let dyn_v = {
+        use lean_types::lean::environment::{RealizeConstResult, RealizeConstResultApi};
+        RealizeConstResult::cast_ref(res.as_obj()).r#dyn().clone()
+    };
     Ok(Prod::new(
         env2,
         Prod::new(Task::from_obj(ex.into_obj()), dyn_v),
@@ -3699,4 +3697,292 @@ pub fn ensure_gens_array_size_port(gens: LArray<Nat>) -> LArray<Nat> {
         gens = gens.push(Nat::small(0));
     }
     gens
+}
+
+// ----- Small definitions of src/Lean/Environment.lean -----
+
+/// `ModuleIdx.toNat midx`: the index itself.
+pub fn module_idx_to_nat(midx: &Nat) -> Nat {
+    midx.clone()
+}
+
+/// `VisibilityMap.const a` (private): `a` for both visibilities.
+pub fn visibility_map_const(a: Obj) -> lean_types::lean::environment::VisibilityMap<Obj> {
+    use lean_types::lean::environment::{VisibilityMap, VisibilityMapApi};
+    VisibilityMap::<Obj>::mk(a.clone(), a)
+}
+
+/// `useDefaultIfOtherFieldGiven default _otherField`: `default`.
+pub fn use_default_if_other_field_given(default: &Obj, _other: &Obj) -> Obj {
+    default.clone()
+}
+
+/// `setCheckedSync env newChecked` (private): `{ env with checked := .pure newChecked,
+/// base.private := newChecked }` (the private base taken out before it is replaced).
+pub fn set_checked_sync(env: LeanEnvironment, new_checked: KernelEnvironment) -> LeanEnvironment {
+    let base = env.base().clone();
+    let env = env.with_base(lean_obj::Lean::from_obj(Obj::boxed(0)));
+    let base = base.with_private(new_checked.clone());
+    env.with_checked(lean_types::Task::pure(new_checked))
+        .with_base(base)
+}
+
+/// `getMainModule`: `return (← getEnv).header.mainModule`.
+pub fn get_main_module(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    d.bind_with(menv.get_env().clone(), vec![monad.into_obj()], |c, env| {
+        let monad = lean_types::init::prelude::Monad::<Obj>::from_obj(c[0].clone());
+        let env = LeanEnvironment::from_obj(env);
+        slean_data::monad::Dict::new(&monad).pure(header(&env).main_module().clone().into_obj())
+    })
+}
+
+/// `mkDefinitionValInferringUnsafe name levelParams type value hints`: the definition, `unsafe`
+/// when its type or value mentions an unsafe constant.
+pub fn mk_definition_val_inferring_unsafe(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    name: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    value: Expr,
+    hints: lean_types::lean::declaration::ReducibilityHints,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let caps = vec![
+        monad.into_obj(),
+        name.into_obj(),
+        level_params.into_obj(),
+        ty.into_obj(),
+        value.into_obj(),
+        hints.into_obj(),
+    ];
+    d.bind_with(menv.get_env().clone(), caps, |c, env| {
+        use lean_types::lean::declaration::{
+            ConstantVal, ConstantValApi, DefinitionSafety, DefinitionVal, DefinitionValApi,
+        };
+        let monad = lean_types::init::prelude::Monad::<Obj>::from_obj(c[0].clone());
+        let env = LeanEnvironment::from_obj(env);
+        let name = Name::from_obj(c[1].clone());
+        let ty = Expr::from_obj(c[3].clone());
+        let value = Expr::from_obj(c[4].clone());
+        let safety = if has_unsafe(env.clone(), &ty) || has_unsafe(env, &value) {
+            DefinitionSafety::Unsafe
+        } else {
+            DefinitionSafety::Safe
+        };
+        let val = DefinitionVal::mk(
+            ConstantVal::mk(name.clone(), List::from_obj(c[2].clone()), ty),
+            value,
+            lean_types::lean::declaration::ReducibilityHints::from_obj(c[5].clone()),
+            safety,
+            // `all := [name]`
+            List::from_vec(vec![name]),
+        );
+        slean_data::monad::Dict::new(&monad).pure(val.into_obj())
+    })
+}
+
+/// `mkThmOrUnsafeDef thm`: the theorem, or an opaque unsafe definition when its type or proof
+/// mentions an unsafe constant.
+pub fn mk_thm_or_unsafe_def(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    thm: lean_types::lean::declaration::TheoremVal,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let caps = vec![monad.into_obj(), thm.into_obj()];
+    d.bind_with(menv.get_env().clone(), caps, |c, env| {
+        use lean_types::lean::declaration::{
+            ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
+            DefinitionValApi, ReducibilityHints, ReducibilityHintsApi, TheoremVal, TheoremValApi,
+        };
+        let monad = lean_types::init::prelude::Monad::<Obj>::from_obj(c[0].clone());
+        let env = LeanEnvironment::from_obj(env);
+        let thm = TheoremVal::from_obj(c[1].clone());
+        let ty = thm.to_constant_val().r#type().clone();
+        let decl = if has_unsafe(env.clone(), &ty) || has_unsafe(env, thm.value()) {
+            Declaration::defn_decl(DefinitionVal::mk(
+                thm.to_constant_val().clone(),
+                thm.value().clone(),
+                ReducibilityHints::opaque(),
+                DefinitionSafety::Unsafe,
+                thm.all().clone(),
+            ))
+        } else {
+            Declaration::thm_decl(thm)
+        };
+        slean_data::monad::Dict::new(&monad).pure(decl.into_obj())
+    })
+}
+
+// ----- `withExporting`, `withoutExporting` (Lean source: src/Lean/Environment.lean), over any
+// monad -----
+
+/// `(·.setExporting b)` as a Lean closure.
+fn set_exporting_fn(b: bool) -> Obj {
+    static ON: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(true));
+    static OFF: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(false));
+    if b { ON.get() } else { OFF.get() }.clone()
+}
+fn set_exporting_closure(b: bool) -> Obj {
+    Closure::from_fn_with(vec![], 1, move |_c, mut args| {
+        set_exporting(LeanEnvironment::from_obj(args.remove(0)), b).into_obj()
+    })
+    .into_obj()
+}
+/// `(·.1)` on pairs (a closed term).
+static PROD_FST: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    Closure::from_fn_with(vec![], 1, |_c, mut args| {
+        lean_types::Prod::<Obj, Obj>::from_obj(args.remove(0))
+            .fst()
+            .clone()
+    })
+    .into_obj()
+});
+
+/// `withExporting x isExporting`: outside the module system, or when exporting already is
+/// `isExporting`, just `x` (no `modifyEnv`, which would clear the caches); otherwise `x` with
+/// exporting set, `try x finally` restoring it.
+pub fn with_exporting(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    mfin: lean_types::init::control::except::MonadFinally<Obj>,
+    _mopts: &lean_types::lean::data::options::MonadOptions<Obj>,
+    x: Obj,
+    is_exporting: bool,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let get_env = menv.get_env().clone();
+    let caps = vec![monad.into_obj(), menv.into_obj(), mfin.into_obj(), x];
+    d.bind_with(get_env, caps, move |c, env| {
+        use lean_types::init::control::except::{MonadFinally, MonadFinallyApi};
+        use lean_types::init::prelude::{ApplicativeApi, FunctorApi, Monad, MonadApi};
+        let env = LeanEnvironment::from_obj(env);
+        let old = env.is_exporting();
+        if !header(&env).is_module() || old == is_exporting {
+            return c[3].clone();
+        }
+        let monad = Monad::<Obj>::cast_ref(&c[0]).clone();
+        let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[1]).clone();
+        let modify = Closure::cast_ref(menv.modify_env()).clone();
+        let set = modify.apply1(set_exporting_fn(is_exporting));
+        let restore = modify.apply1(set_exporting_fn(old));
+        let mfin = MonadFinally::<Obj>::cast_ref(&c[2]).clone();
+        let x = c[3].clone();
+        let d = slean_data::monad::Dict::new(&monad);
+        d.bind_with(
+            set,
+            vec![monad.into_obj(), mfin.into_obj(), x, restore],
+            |c, _| {
+                let monad = Monad::<Obj>::cast_ref(&c[0]);
+                let mfin = MonadFinally::<Obj>::cast_ref(&c[1]);
+                // `tryFinally x restore`: `(·.1) <$> tryFinally' x (fun _ => restore)`
+                let finalizer = Closure::from_fn_with(vec![c[3].clone()], 1, |c, _| c[0].clone());
+                let y = Closure::cast_ref(mfin.try_finally_prime()).apply4(
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    c[2].clone(),
+                    finalizer.into_obj(),
+                );
+                Closure::cast_ref(monad.to_applicative().to_functor().map()).apply4(
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    PROD_FST.get().clone(),
+                    y,
+                )
+            },
+        )
+    })
+}
+
+/// `withoutExporting x when`: `withExporting (isExporting := false) x` when `when`, else `x`.
+pub fn without_exporting(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    mfin: lean_types::init::control::except::MonadFinally<Obj>,
+    mopts: &lean_types::lean::data::options::MonadOptions<Obj>,
+    x: Obj,
+    when: bool,
+) -> Obj {
+    if when {
+        with_exporting(monad, menv, mfin, mopts, x, false)
+    } else {
+        x
+    }
+}
+
+lean_obj::import! {
+    /// `Kernel.isDefEq env lctx a b` (an extern of the kernel).
+    fn kernel_is_def_eq_e(env: LeanEnvironment, lctx: lean_types::lean::local_context::LocalContext, a: Expr, b: Expr) -> Obj = "lean_kernel_is_def_eq";
+}
+
+/// `Kernel.isDefEqGuarded env lctx a b`: the kernel's answer, `false` on a kernel exception.
+pub fn kernel_is_def_eq_guarded(
+    env: LeanEnvironment,
+    lctx: lean_types::lean::local_context::LocalContext,
+    a: Expr,
+    b: Expr,
+) -> bool {
+    use lean_types::init::prelude::ExceptView;
+    let r = lean_types::init::prelude::Except::<Obj, Obj>::from_obj(kernel_is_def_eq_e(
+        env, lctx, a, b,
+    ));
+    match r.view() {
+        ExceptView::Ok { a0 } => a0.unbox() != Some(0),
+        ExceptView::Error { .. } => false,
+    }
+}
+
+/// `toString n` of an extension's name, for the panic messages below.
+fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
+    use lean_types::lean::environment::EnvExtensionApi;
+    lean_calls::init::data::to_string::name::to_string(ext.name().clone(), true)
+        .as_str()
+        .to_string()
+}
+
+/// `panicUnrecordedRead ext` (private): the panic about a read of `ext` that
+/// `Environment.isRecordingDeps` forbids, the `Inhabited` default after it.
+pub fn panic_unrecorded_read(
+    inh: &lean_types::init::prelude::Inhabited<Obj>,
+    ext: &EnvExtension<Obj>,
+) -> Obj {
+    use lean_types::lean::environment::EnvExtensionApi;
+    let msg = format!(
+        "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.panicUnrecordedRead \
+         Lean.Environment:1616:2: environment extension `{}` (index {}) read while recording \
+         dependencies, but it neither logs its writes (`logWrites`) nor is generation-tracked and \
+         read with `(genRecorded := true)` (see `Environment.isRecordingDeps`)",
+        ext_name_string(ext),
+        ext.idx()
+    );
+    lean_calls::init::prelude::panic_core(inh, lean_obj::LString::new(&msg))
+}
+
+/// `panicUnloggedWrite ext env` (private): the panic about an unnamed write to an extension that
+/// logs its writes, `env` after it.
+pub fn panic_unlogged_write(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> LeanEnvironment {
+    let msg = format!(
+        "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite \
+         Lean.Environment:1692:2: environment extension `{}` logs writes, so a write must name \
+         its declaration (`log := .decl`) or be marked `.unlogged`",
+        ext_name_string(&ext)
+    );
+    let inh =
+        lean_types::init::prelude::Inhabited::<LeanEnvironment>::from_obj(env.clone().into_obj());
+    lean_calls::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
+}
+
+/// `mkInitialExtensionStates` (private): `EnvExtension.mkInitialExtStates`.
+pub fn mk_initial_extension_states()
+-> Result<LArray<Obj>, lean_types::init::system::io_error::Error> {
+    env_ext_mk_initial_ext_states()
 }
