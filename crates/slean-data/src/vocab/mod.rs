@@ -3,6 +3,7 @@ pub mod declaration;
 pub mod expr;
 pub mod expr2;
 pub mod expr3;
+pub mod expr_consts;
 pub mod expr_odb;
 pub mod level;
 pub mod level_mvar_to_param;
