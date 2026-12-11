@@ -368,3 +368,76 @@ pub(crate) fn insert_some(ord: Order<'_>, k: Obj, v: Option<Obj>, t: Obj) -> Obj
         None => t,
     }
 }
+
+// ----- The instances and `foldM`
+
+lean_obj::import! {
+    pap fn beq_pap(a: Obj, b: Obj, cmp: Obj, inst: Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_RBDict_beq___boxed" / 6;
+    pap fn append_array_pap(a: Obj, b: Obj, cmp: Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_RBDict_appendArray___boxed" / 5;
+    pap fn append_pap(a: Obj, b: Obj, cmp: Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_RBDict_append___boxed" / 5;
+    pap fn fold_m_lam_0_pap(f: Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_RBDict_foldM___redArg___lam__0" / 3;
+    fn foldl_m_unsafe_fold(e1: Obj, e2: Obj, e3: Obj, monad: Obj, f: Obj, xs: Obj, i: usize, stop: usize, init: Obj) -> Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold";
+}
+
+/// `Lake.Toml.RBDict.instEmptyCollection`: `⟨RBDict.empty⟩`.
+pub fn inst_empty_collection(cmp: &Obj) -> Obj {
+    empty(cmp)
+}
+
+/// `Lake.Toml.RBDict.instBEqOfProd`: `⟨RBDict.beq⟩`.
+pub fn inst_beq_of_prod(cmp: Obj, inst: lean_types::init::prelude::BEq<Prod<Obj, Obj>>) -> Obj {
+    beq_pap(Obj::boxed(0), Obj::boxed(0), cmp, inst.into_obj()).into_obj()
+}
+
+/// `Lake.Toml.RBDict.instHAppendArrayProd`: `⟨RBDict.appendArray⟩`.
+pub fn inst_h_append_array_prod(cmp: Obj) -> Obj {
+    append_array_pap(Obj::boxed(0), Obj::boxed(0), cmp).into_obj()
+}
+
+/// `Lake.Toml.RBDict.instAppend`: `⟨RBDict.append⟩`.
+pub fn inst_append(cmp: Obj) -> Obj {
+    append_pap(Obj::boxed(0), Obj::boxed(0), cmp).into_obj()
+}
+
+/// `Lake.Toml.RBDict.foldM f init t`: `t.items.foldlM (init := init) fun s ⟨k, v⟩ => f s k v`.
+pub fn fold_m(
+    _cmp: &Obj,
+    monad: lean_types::init::prelude::Monad<Obj>,
+    f: Obj,
+    init: Obj,
+    t: Obj,
+) -> Obj {
+    let monad = monad.into_obj();
+    let items = t.ctor().expect("an RBDict").field(0).clone();
+    let n = LArray::<Obj>::cast_ref(&items).len();
+    if n == 0 {
+        let pure = monad
+            .ctor()
+            .expect("a Monad")
+            .field(0)
+            .ctor()
+            .expect("an Applicative")
+            .field(1)
+            .clone();
+        return lean_obj::closure::Closure::cast_ref(&pure).apply(vec![Obj::boxed(0), init]);
+    }
+    let k = fold_m_lam_0_pap(f).into_obj();
+    foldl_m_unsafe_fold(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        monad,
+        k,
+        items,
+        0,
+        n,
+        init,
+    )
+}
+
+/// `Lake.Toml.RBDict.foldM._redArg._lam_0 f s kv`: `f s kv.1 kv.2`.
+pub fn fold_m_lam_0(f: Obj, s: Obj, kv: Obj) -> Obj {
+    let c = kv.ctor().expect("a pair");
+    let (k, v) = (c.field(0).clone(), c.field(1).clone());
+    lean_obj::closure::Closure::cast_ref(&f).apply(vec![s, k, v])
+}

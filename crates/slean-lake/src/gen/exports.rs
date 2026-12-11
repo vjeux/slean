@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7bbe0d8365d5c171
+//! ports.txt fingerprint: d0af84c8f0185043
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -15070,6 +15070,35 @@ lean_obj::export! {
         fn l_Lake_mkFacetJobConfig(x0: _ O, x1: lean_types::init::prelude::Name, x2: _ O, x3: &lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: _ O, x7: _ O, x8: lean_obj::Obj, x9: bool, x10: bool) -> lean_obj::Obj;
         boxed l_Lake_mkFacetJobConfig___boxed;
         red_arg l_Lake_mkFacetJobConfig___redArg(x1, x4, x5, x8, x9, x10) boxed l_Lake_mkFacetJobConfig___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_toml_data_dict_pending;
+    port "Lake.Toml.RBDict.instEmptyCollection" = crate::toml::dict::inst_empty_collection {
+        fn l_Lake_Toml_RBDict_instEmptyCollection(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_types::init::core::EmptyCollection<lean_obj::Obj>;
+        boxed l_Lake_Toml_RBDict_instEmptyCollection___boxed;
+        red_arg l_Lake_Toml_RBDict_instEmptyCollection___redArg(void) boxed l_Lake_Toml_RBDict_instEmptyCollection___redArg___boxed;
+    }
+    port "Lake.Toml.RBDict.instBEqOfProd" = crate::toml::dict::inst_beq_of_prod {
+        fn l_Lake_Toml_RBDict_instBEqOfProd(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::init::prelude::BEq<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>) -> lean_types::init::prelude::BEq<lean_obj::Obj>;
+        red_arg l_Lake_Toml_RBDict_instBEqOfProd___redArg(x2, x3);
+    }
+    port "Lake.Toml.RBDict.instHAppendArrayProd" = crate::toml::dict::inst_h_append_array_prod {
+        fn l_Lake_Toml_RBDict_instHAppendArrayProd(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_types::init::prelude::HAppend<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>>;
+        red_arg l_Lake_Toml_RBDict_instHAppendArrayProd___redArg(x2);
+    }
+    port "Lake.Toml.RBDict.instAppend" = crate::toml::dict::inst_append {
+        fn l_Lake_Toml_RBDict_instAppend(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_types::init::prelude::Append<lean_obj::Obj>;
+        red_arg l_Lake_Toml_RBDict_instAppend___redArg(x2);
+    }
+    port "Lake.Toml.RBDict.foldM" = crate::toml::dict::fold_m {
+        fn l_Lake_Toml_RBDict_foldM(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: &lean_obj::Obj, x5: lean_types::init::prelude::Monad<lean_obj::Obj>, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Toml_RBDict_foldM___boxed;
+        red_arg l_Lake_Toml_RBDict_foldM___redArg(x5, x6, x7, x8);
+    }
+    port "Lake.Toml.RBDict.foldM._redArg._lam_0" = crate::toml::dict::fold_m_lam_0 {
+        fn l_Lake_Toml_RBDict_foldM___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
