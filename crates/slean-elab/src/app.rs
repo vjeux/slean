@@ -2651,10 +2651,7 @@ pub fn elab_app_lvals_aux_loop(
                 .expect("elabAppLValsAux: the field's info exists");
                 use lean_types::lean::structure::StructureFieldInfoApi;
                 let proj_fn_name = info.proj_fn().clone();
-                if lean_calls::lean::elab::app::is_inaccessible_private_name_at_elab_app_lvals_aux(
-                    m,
-                    proj_fn_name.clone(),
-                )? {
+                if crate::term::term_elab_m::is_inaccessible_private_name(m, &proj_fn_name)? {
                     let msg = MessageData::compose(
                         MessageData::compose(
                             MessageData::compose(
@@ -5514,7 +5511,7 @@ pub fn resolve_dotted_ident_fn_go(
             ExprView::Const { decl_name, .. } => {
                 let decl_name = decl_name.clone();
                 let env = m.inner().inner().with_state(|s| s.env().clone());
-                if ca::is_inaccessible_private_name_at_elab_app_lvals_aux(m, decl_name.clone())? {
+                if crate::term::term_elab_m::is_inaccessible_private_name(m, &decl_name)? {
                     let msg = MessageData::compose(
                         MessageData::compose(
                             text("The private declaration `"),

@@ -6038,3 +6038,60 @@ pub fn throw_unknown_identifier_at<T>(
     let msg = mk_unknown_identifier_message(m, msg, decl_hint);
     with_ref(m, r, |m| throw_error(m, msg))
 }
+
+/// `isInaccessiblePrivateName n` (Lean/ResolveName.lean) in `TermElabM`: a private name is
+/// inaccessible from the public scope (unless `backward.privateInPublic`, which warns under
+/// `backward.privateInPublic.warn`), and in the private scope when it comes from a module
+/// imported without `import all` (in the module system).
+pub fn is_inaccessible_private_name(m: &mut TermM<'_>, n: &Name) -> TermResult<bool> {
+    use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
+    use lean_types::lean::setup::ImportApi as _;
+    if !lean_calls::lean::private_name::is_private_name(n) {
+        return Ok(false);
+    }
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let exporting = env.is_exporting();
+    let private_in_public = slean_core::rt::options::get_bool(
+        &opts,
+        &crate::options::name_of(&["backward", "privateInPublic"]),
+        false,
+    );
+    if exporting && !private_in_public {
+        return Ok(true);
+    }
+    // checkPrivateInPublic n
+    if exporting
+        && slean_core::rt::options::get_bool(
+            &opts,
+            &crate::options::name_of(&["backward", "privateInPublic", "warn"]),
+            true,
+        )
+    {
+        let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+        let msg = MessageData::compose(
+            MessageData::compose(
+                s("Private declaration `"),
+                lean_calls::lean::message::of_const_name(n.clone(), false),
+            ),
+            s(
+                "` accessed publicly; this is allowed only because the `backward.privateInPublic` option is enabled. \n\nDisable `backward.privateInPublic.warn` to silence this warning.",
+            ),
+        );
+        slean_core::rt::log::log_warning(m, msg)?;
+    }
+    match lean_calls::lean::environment::get_module_idx_for_q(&env, n).get() {
+        None => Ok(false),
+        Some(idx) => {
+            let header = lean_calls::lean::environment::header(&env);
+            if !header.is_module() {
+                return Ok(true);
+            }
+            let import_all = idx
+                .to_small()
+                .and_then(|i| header.modules().get(i))
+                .is_some_and(|mi| mi.to_import().import_all());
+            Ok(!import_all)
+        }
+    }
+}
