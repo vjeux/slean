@@ -2087,3 +2087,305 @@ pub fn guess_lex(
         }
     }
 }
+
+// ------------------------------------------------------------------ `evalRecCall`
+
+crate::name! {
+    ELAB_DEFINITION_WF_TRACE = "Elab.definition.wf",
+    TACTIC_DECREASING_TACTIC_KIND = "tacticDecreasing_tactic",
+}
+
+/// `withoutErrToSorry x`.
+fn without_err_to_sorry_t<R>(
+    t: &mut lean_types::monad::TermM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> R,
+) -> R {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi;
+    let ctx = t.ctx().clone().with_err_to_sorry(false);
+    t.with_ctx(&ctx, x)
+}
+
+/// `evalRecCall`'s tactic block: `withoutRecover do applyCleanWfTactic; evalTactic tacticStx`
+/// (`decreasing_by`'s tactic, else `decreasing_tactic`).
+fn eval_rec_call_tactic(
+    t: &mut lean_types::monad::TacticM<'_>,
+    decr_tactic_q: &lean_types::Option<
+        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+    >,
+) -> Res<()> {
+    use lean_types::init::prelude::{Syntax, SyntaxApi};
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::elab::pre_definition::termination_hint::DecreasingByApi;
+    use lean_types::lean::elab::tactic::basic::ContextApi as _;
+    let ctx = t.ctx().clone().with_recover(false);
+    t.with_ctx(&ctx, |t| {
+        crate::elab::pre_definition::wf::basic::apply_clean_wf_tactic(t)?;
+        let stx = match decr_tactic_q.get() {
+            None => {
+                let r = t.inner().inner().inner().ctx().r#ref().clone();
+                let info = lean_calls::init::prelude::from_ref(&r, false);
+                lean_calls::init::prelude::node1(
+                    info.clone(),
+                    TACTIC_DECREASING_TACTIC_KIND.get().clone(),
+                    Syntax::atom(info, lean_obj::LString::new("decreasing_tactic")),
+                )
+            }
+            Some(d) => {
+                let raw = Syntax::from_obj(d.tactic().clone().into_obj());
+                let raw2 = raw.clone();
+                slean_core::rt::trace::trace(
+                    t.inner_mut().inner_mut(),
+                    ELAB_DEFINITION_WF_TRACE.get(),
+                    || {
+                        crate::elab::pre_definition::util::c(
+                            slean_core::rt::message::of_str("Using tactic "),
+                            lean_calls::lean::message::of_syntax(raw2),
+                        )
+                    },
+                )?;
+                raw
+            }
+        };
+        lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx)?;
+        Ok(())
+    })
+}
+
+/// `evalRecCall callerName decrTactic? callerMeasures calleeMeasures rcc callerMeasureIdx
+/// calleeMeasureIdx`: in the call's saved context, the first of `=` (by `rfl`), `<` and `≤`
+/// (by the termination tactic) proven between the callee's measure on the call's arguments and
+/// the caller's on its parameters, else `?`.
+#[allow(clippy::too_many_arguments)]
+pub fn eval_rec_call(
+    m: &mut MetaM<'_>,
+    caller_name: Name,
+    decr_tactic_q: lean_types::Option<
+        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+    >,
+    caller_measures: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
+    callee_measures: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
+    rcc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
+    caller_measure_idx: &Nat,
+    callee_measure_idx: &Nat,
+) -> Res<GuessLexRel> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::{
+        BasicMeasure, BasicMeasureApi, RecCallWithContextApi,
+    };
+    use slean_core::rt::message::{of_expr, of_str};
+    let pick = |ms: &LArray<BasicMeasure>, i: &Nat| -> BasicMeasure {
+        match i.to_usize().and_then(|i| ms.get(i)) {
+            Some(x) => x.clone(),
+            None => {
+                crate::sym_m::lean_panic("Error: index out of bounds");
+                lean_calls::lean::elab::pre_definition::wf::guess_lex::DEFAULT
+                    .get()
+                    .clone()
+            }
+        }
+    };
+    let caller_measure = pick(caller_measures, caller_measure_idx);
+    let callee_measure = pick(callee_measures, callee_measure_idx);
+    let ctxt = rcc.ctxt().clone();
+    saved_local_context_run_with(m, &ctxt, |m| {
+        let param =
+            lean_calls::lean::expr::beta(caller_measure.nat_fn().clone(), rcc.params().clone());
+        let arg = lean_calls::lean::expr::beta(callee_measure.nat_fn().clone(), rcc.args().clone());
+        {
+            let (caller, callee, p, a) = (
+                rcc.caller().clone(),
+                rcc.callee().clone(),
+                param.clone(),
+                arg.clone(),
+            );
+            slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF_TRACE.get(), || {
+                let nat = |n: &Nat| {
+                    lean_calls::lean::message::of_format(
+                        lean_types::init::data::format::basic::Format::text(
+                            lean_obj::LString::new(&n.to_string()),
+                        ),
+                    )
+                };
+                crate::elab::pre_definition::util::c(
+                    crate::elab::pre_definition::util::c(
+                        crate::elab::pre_definition::util::c(
+                            crate::elab::pre_definition::util::c(
+                                crate::elab::pre_definition::util::c(
+                                    crate::elab::pre_definition::util::c(
+                                        crate::elab::pre_definition::util::c(
+                                            crate::elab::pre_definition::util::c(
+                                                of_str("inspectRecCall: "),
+                                                nat(&caller),
+                                            ),
+                                            of_str(" ("),
+                                        ),
+                                        of_expr(&p),
+                                    ),
+                                    of_str(") → "),
+                                ),
+                                nat(&callee),
+                            ),
+                            of_str(" ("),
+                        ),
+                        of_expr(&a),
+                    ),
+                    of_str(")"),
+                )
+            })?;
+        }
+        for rel in [GuessLexRel::Eq, GuessLexRel::Lt, GuessLexRel::Le] {
+            let goal_expr = lean_calls::lean::expr::mk_app_n(
+                to_nat_rel(rel),
+                &LArray::from_vec(vec![arg.clone(), param.clone()]),
+            );
+            {
+                let g = goal_expr.clone();
+                slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF_TRACE.get(), || {
+                    crate::elab::pre_definition::util::c(
+                        crate::elab::pre_definition::util::c(
+                            crate::elab::pre_definition::util::c(
+                                of_str("Goal for "),
+                                lean_calls::lean::message::of_format(
+                                    lean_types::init::data::format::basic::Format::text(
+                                        lean_obj::LString::new(rel_string(rel)),
+                                    ),
+                                ),
+                            ),
+                            of_str(": "),
+                        ),
+                        of_expr(&g),
+                    )
+                })?;
+            }
+            lean_calls::lean::meta::check::meta_check(m, goal_expr.clone(), 0)?;
+            let mvar = slean_meta::meta_basic::mk_fresh_expr_mvar(
+                m,
+                Some(goal_expr),
+                2,
+                Name::anonymous(),
+            );
+            let mvar_id = lean_calls::lean::expr::mvar_id_bang(&mvar);
+            let mvar_id = lean_calls::lean::meta::tactic::cleanup::cleanup_core(
+                m,
+                mvar_id,
+                LArray::new(),
+                true,
+            )?;
+            let attempt = (|| -> Res<()> {
+                if rel == GuessLexRel::Eq {
+                    lean_calls::lean::meta::tactic::refl::refl(m, mvar_id.clone(), true)?;
+                } else {
+                    let caller_name = caller_name.clone();
+                    let d = decr_tactic_q.clone();
+                    let goal = mvar_id.clone();
+                    crate::elab::pre_definition::wf::fix::term_elab_run_default(m, |t| {
+                        // `Term.withDeclName callerName do …`: its Lean values are captures
+                        let caps = vec![goal.into_obj(), d.into_obj()];
+                        let body = lean_obj::closure::Closure::from_monadic_fn_with::<
+                            lean_types::monad::TermFamily,
+                        >(caps, 0, |t, caps, _| {
+                            let goal = lean_types::lean::expr::MVarId::cast_ref(&caps[0]).clone();
+                            let d = lean_types::Option::<
+                                lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+                            >::cast_ref(&caps[1])
+                            .clone();
+                            without_err_to_sorry_t(t, |t| -> Res<()> {
+                                let tac = lean_obj::closure::Closure::from_monadic_fn_with::<
+                                    lean_types::monad::TacticFamily,
+                                >(vec![d.into_obj()], 0, |t, caps, _| {
+                                    let d = lean_types::Option::<
+                                        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+                                    >::cast_ref(&caps[0])
+                                    .clone();
+                                    eval_rec_call_tactic(t, &d)
+                                        .map(|()| lean_obj::Obj::boxed(0))
+                                        .map_err(|e| e.into_obj())
+                                });
+                                let remaining =
+                                    lean_calls::lean::elab::tactic::basic::run(t, goal, tac.into_obj())?;
+                                for _ in remaining.iter() {
+                                    return crate::elab::pre_definition::util::throw(
+                                        t.inner_mut(),
+                                        of_str("goal not solved"),
+                                    );
+                                }
+                                Ok(())
+                            })
+                            .map(|()| lean_obj::Obj::boxed(0))
+                            .map_err(|e| e.into_obj())
+                        });
+                        lean_calls::lean::elab::term::term_elab_m::with_decl_name::<lean_obj::Obj>(
+                            t,
+                            caller_name,
+                            body.into_obj(),
+                        )?;
+                        Ok(())
+                    })?;
+                }
+                slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF_TRACE.get(), || {
+                    of_str("inspectRecCall: success!")
+                })?;
+                Ok(())
+            })();
+            match attempt {
+                Ok(()) => return Ok(rel),
+                Err(e) if caught(&e) => {
+                    let g = mvar_id.clone();
+                    slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF_TRACE.get(), || {
+                        crate::elab::pre_definition::util::c(
+                            crate::elab::pre_definition::util::c(
+                                crate::elab::pre_definition::util::c(
+                                    crate::elab::pre_definition::util::c(
+                                        crate::elab::pre_definition::util::c(
+                                            of_str("Did not find "),
+                                            lean_calls::lean::message::of_format(
+                                                lean_types::init::data::format::basic::Format::text(
+                                                    lean_obj::LString::new(rel_string(rel)),
+                                                ),
+                                            ),
+                                        ),
+                                        of_str(" proof. Goal:"),
+                                    ),
+                                    lean_calls::lean::elab::tactic::basic::goals_to_message_data(
+                                        lean_types::List::from_vec(vec![g]),
+                                    ),
+                                ),
+                                of_str("\nError:"),
+                            ),
+                            lean_calls::lean::message::indent_d(
+                                lean_calls::lean::exception::to_message_data(e),
+                            ),
+                        )
+                    })?;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(GuessLexRel::NoIdea)
+    })
+}
+
+/// `evalRecCall`'s entry.
+#[allow(clippy::too_many_arguments)]
+pub fn entry_eval_rec_call(
+    m: &mut MetaM<'_>,
+    caller_name: Name,
+    decr_tactic_q: lean_types::Option<
+        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+    >,
+    caller_measures: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
+    callee_measures: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
+    rcc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
+    caller_measure_idx: &Nat,
+    callee_measure_idx: &Nat,
+) -> Res<GuessLexRel> {
+    eval_rec_call(
+        m,
+        caller_name,
+        decr_tactic_q,
+        caller_measures,
+        callee_measures,
+        rcc,
+        caller_measure_idx,
+        callee_measure_idx,
+    )
+}
