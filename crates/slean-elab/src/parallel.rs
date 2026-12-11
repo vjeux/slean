@@ -285,3 +285,71 @@ pub fn tactic_par_first(m: &mut TacticM<'_>, jobs: Jobs, cancel: bool) -> R<Obj>
         None => tactic_first_fail(m, all_failed()),
     }
 }
+
+// ----- `parIterWithCancel` / `parIterGreedyWithCancel`
+
+lean_obj::import! {
+    fn core_as_tasks(m: &mut CoreM<'_>, jobs: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_mapM_loop___at___00Lean_Core_CoreM_parIterWithCancel_spec__0___redArg"(jobs, acc, m..2);
+    fn meta_as_tasks(m: &mut MetaM<'_>, jobs: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_mapM_loop___at___00Lean_Meta_MetaM_parIterWithCancel_spec__0___redArg"(jobs, acc, m..4);
+    fn term_as_tasks(m: &mut TermM<'_>, jobs: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_mapM_loop___at___00Lean_Elab_Term_TermElabM_parIterWithCancel_spec__0___redArg"(jobs, acc, m..6);
+    fn tactic_as_tasks(m: &mut TacticM<'_>, jobs: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_mapM_loop___at___00Lean_Elab_Tactic_TacticM_parIterWithCancel_spec__0___redArg"(jobs, acc, m..8);
+    pap fn cancel_all_pap(cancels: Obj) -> lean_obj::closure::Closure = "l_List_forM___at___00Lean_Core_CoreM_parIterWithCancel_spec__1___boxed" / 2;
+}
+
+/// `(cancels.forM id, tasks)` from the `(cancel, task)` pairs (`unzip`; the iterator over the
+/// tasks is the list itself).
+fn with_cancel(pairs: Obj) -> Obj {
+    use lean_types::containers::ListApi as _;
+    let pairs: lean_types::List<Obj> = lean_obj::Value::from_obj(pairs);
+    let (mut cancels, mut tasks) = (Vec::new(), Vec::new());
+    for p in pairs.iter() {
+        let c = p.ctor().expect("a pair");
+        cancels.push(c.field(0).clone());
+        tasks.push(c.field(1).clone());
+    }
+    let cancels = lean_obj::Value::into_obj(lean_types::List::<Obj>::from_vec(cancels));
+    let tasks = lean_obj::Value::into_obj(lean_types::List::<Obj>::from_vec(tasks));
+    let hook = lean_obj::Value::into_obj(cancel_all_pap(cancels));
+    Obj::new_ctor(0, [hook, tasks], 0).finish()
+}
+
+/// `Lean.Core.CoreM.parIterWithCancel jobs`: each job started as a task; the combined
+/// cancellation hook and the iterator over their results, in order.
+pub fn core_par_iter_with_cancel(m: &mut CoreM<'_>, jobs: Jobs) -> R<Obj> {
+    core_as_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0)).map(with_cancel)
+}
+
+/// `Lean.Core.CoreM.parIterGreedyWithCancel jobs`: the same tasks, iterated in completion order.
+pub fn core_par_iter_greedy_with_cancel(m: &mut CoreM<'_>, jobs: Jobs) -> R<Obj> {
+    core_as_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0)).map(with_cancel)
+}
+
+/// `Lean.Meta.MetaM.parIterWithCancel jobs`.
+pub fn meta_par_iter_with_cancel(m: &mut MetaM<'_>, jobs: Jobs) -> R<Obj> {
+    meta_as_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0)).map(with_cancel)
+}
+
+/// `Lean.Meta.MetaM.parIterGreedyWithCancel jobs`.
+pub fn meta_par_iter_greedy_with_cancel(m: &mut MetaM<'_>, jobs: Jobs) -> R<Obj> {
+    meta_as_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0)).map(with_cancel)
+}
+
+/// `Lean.Elab.Term.TermElabM.parIterWithCancel jobs`.
+pub fn term_par_iter_with_cancel(m: &mut TermM<'_>, jobs: Jobs) -> R<Obj> {
+    term_as_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0)).map(with_cancel)
+}
+
+/// `Lean.Elab.Term.TermElabM.parIterGreedyWithCancel jobs`.
+pub fn term_par_iter_greedy_with_cancel(m: &mut TermM<'_>, jobs: Jobs) -> R<Obj> {
+    term_as_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0)).map(with_cancel)
+}
+
+/// `Lean.Elab.Tactic.TacticM.parIterWithCancel jobs`.
+pub fn tactic_par_iter_with_cancel(m: &mut TacticM<'_>, jobs: Jobs) -> R<Obj> {
+    tactic_as_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0)).map(with_cancel)
+}
+
+/// `Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel jobs`.
+pub fn tactic_par_iter_greedy_with_cancel(m: &mut TacticM<'_>, jobs: Jobs) -> R<Obj> {
+    tactic_as_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0)).map(with_cancel)
+}
