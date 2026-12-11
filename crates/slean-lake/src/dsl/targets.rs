@@ -1051,3 +1051,258 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     );
     macro_ok(q.null(vec![target, family_def, def_cmd, config_cmd]), state)
 }
+
+// ----- The declaration builders the declarations' abbreviations unfold to (`mkModuleFacetDecl`,
+// `mkPackageFacetDecl`, `mkLibraryFacetDecl`, `mkTargetDecl`, `mkConfigDecl`,
+// `mkExternLibDecl`). Their fetch functions are the ported `_redArg._lam_0`s, closed over as
+// Lean does (paps of their boxed forms, spec 002 FR16).
+
+lean_obj::import! {
+    pap fn module_facet_fetch(facet: Obj, f: Obj, kind: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkModuleFacetDecl___redArg___lam__0___boxed" / 11;
+    pap fn package_facet_fetch(facet: Obj, f: Obj, kind: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkPackageFacetDecl___redArg___lam__0___boxed" / 11;
+    pap fn library_facet_fetch(facet: Obj, f: Obj, kind: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkLibraryFacetDecl___redArg___lam__0___boxed" / 11;
+    pap fn target_fetch(target: Obj, f: Obj, kind: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkTargetDecl___redArg___lam__0___boxed" / 11;
+    pap fn format_query(erased: Obj, inst: Obj) -> lean_obj::closure::Closure = "l_Lake_formatQuery___boxed" / 4;
+    pap fn extern_lib_get_path() -> lean_obj::closure::Closure = "l_Lake_DSL_mkExternLibDecl___redArg___lam__0___boxed" / 1;
+}
+
+fn fld(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a structure").field(i)
+}
+
+/// `withRegisterJob (info.key.toSimpleString) (f arg)` in `FetchM` (`optional := false`).
+#[allow(clippy::too_many_arguments)]
+fn register_fetch(
+    kind: Obj,
+    info: Obj,
+    f: &Obj,
+    arg: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let caption = crate::build::key::to_simple_string(crate::build::fetch::build_info_key(&info));
+    let x = lean_obj::closure::Closure::cast_ref(f).apply1(arg);
+    crate::build::register::with_register_job(
+        kind,
+        caption,
+        x.into_obj(),
+        false,
+        fetch,
+        lean_types::Option::<Obj>::cast_ref(pkg),
+        stack,
+        crate::build::job_m::Store::cast_ref(store),
+        ctx,
+        log,
+    )
+}
+
+/// `BuildInfo.facet key kind data (kind ++ facet)`.
+fn facet_info(key: Obj, kind_name: Name, data: Obj, facet: Obj) -> Obj {
+    let facet_name =
+        lean_calls::init::prelude::name_append(kind_name.clone(), Name::from_obj(facet));
+    Obj::new_ctor(
+        1,
+        [key, kind_name.into_obj(), data, facet_name.into_obj()],
+        0,
+    )
+    .finish()
+}
+
+/// `mkModuleFacetDecl._redArg._lam_0 facet f kind mod`: `withRegisterJob (mod.facet facet
+/// |>.key.toSimpleString) (f mod)` (the key `packageModule pkg.keyName mod.name`).
+#[allow(clippy::too_many_arguments)]
+pub fn module_facet_fetch_lam(
+    facet: Obj,
+    f: Obj,
+    kind: Obj,
+    m: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let key_name = fld(fld(fld(&m, 0), 0), 2).clone();
+    let key = Obj::new_ctor(2, [key_name, fld(&m, 1).clone()], 0).finish();
+    let kw = crate::build::infos::MODULE_KEYWORD.get().clone();
+    let info = facet_info(key, kw, m.clone(), facet);
+    register_fetch(kind, info, &f, m, fetch, pkg, stack, store, ctx, log)
+}
+
+/// `mkPackageFacetDecl._redArg._lam_0 facet f kind pkg`: the key `package pkg.keyName`.
+#[allow(clippy::too_many_arguments)]
+pub fn package_facet_fetch_lam(
+    facet: Obj,
+    f: Obj,
+    kind: Obj,
+    p: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let key = Obj::new_ctor(1, [fld(&p, 2).clone()], 0).finish();
+    let kw = crate::build::infos::PACKAGE_KEYWORD.get().clone();
+    let info = facet_info(key, kw, p.clone(), facet);
+    register_fetch(kind, info, &f, p, fetch, pkg, stack, store, ctx, log)
+}
+
+/// `` `lean_lib `` (`LeanLib.facetKind`, the lambdas' closed constant).
+fn lean_lib_kind() -> Name {
+    use lean_types::init::prelude::NameApi as _;
+    Name::str(Name::anonymous(), lean_obj::LString::new("lean_lib"))
+}
+
+/// `mkLibraryFacetDecl._redArg._lam_0 facet f kind lib`: the key `packageTarget
+/// lib.pkg.keyName lib.name`.
+#[allow(clippy::too_many_arguments)]
+pub fn library_facet_fetch_lam(
+    facet: Obj,
+    f: Obj,
+    kind: Obj,
+    lib: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let key_name = fld(fld(&lib, 0), 2).clone();
+    let key = Obj::new_ctor(3, [key_name, fld(&lib, 1).clone()], 0).finish();
+    let info = facet_info(key, lean_lib_kind(), lib.clone(), facet);
+    register_fetch(kind, info, &f, lib, fetch, pkg, stack, store, ctx, log)
+}
+
+/// `mkTargetDecl._redArg._lam_0 target f kind pkg`: `withRegisterJob (pkg.target target
+/// |>.key.toSimpleString) (f pkg)`.
+#[allow(clippy::too_many_arguments)]
+pub fn target_fetch_lam(
+    target: Obj,
+    f: Obj,
+    kind: Obj,
+    p: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let info = Obj::new_ctor(0, [p.clone(), target], 0).finish();
+    register_fetch(kind, info, &f, p, fetch, pkg, stack, store, ctx, log)
+}
+
+/// `mkExternLibDecl._redArg._lam_0 job`: `cast _ job`, the job itself.
+pub fn extern_lib_get_path_lam(job: &Obj) -> Obj {
+    job.clone()
+}
+
+/// A facet declaration: `.mk (kind ++ facet) (mkFacetJobConfig fetch)` (`NamedConfigDecl.mk`
+/// over `FacetConfig.mk kind fetch optDataKind (formatQuery ·)`, `buildable` and `memoize` set).
+fn facet_decl(
+    kind_name: Name,
+    facet: Name,
+    fetch: lean_obj::closure::Closure,
+    kind: Obj,
+    fq: Obj,
+) -> Obj {
+    let cfg = Obj::new_ctor(
+        0,
+        [
+            kind_name.clone().into_obj(),
+            fetch.into_obj(),
+            kind,
+            format_query(Obj::boxed(0), fq).into_obj(),
+        ],
+        2,
+    )
+    .u8(0, 1)
+    .u8(1, 1)
+    .finish();
+    let name = lean_calls::init::prelude::name_append(kind_name, facet);
+    Obj::new_ctor(0, [name.into_obj(), cfg], 0).finish()
+}
+
+/// `Lake.DSL.mkModuleFacetDecl α facet f`.
+pub fn mk_module_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
+    let fetch = module_facet_fetch(facet.clone().into_obj(), f, kind.clone());
+    facet_decl(
+        crate::build::infos::MODULE_KEYWORD.get().clone(),
+        facet,
+        fetch,
+        kind,
+        fq,
+    )
+}
+
+/// `Lake.DSL.mkPackageFacetDecl α facet f`.
+pub fn mk_package_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
+    let fetch = package_facet_fetch(facet.clone().into_obj(), f, kind.clone());
+    facet_decl(
+        crate::build::infos::PACKAGE_KEYWORD.get().clone(),
+        facet,
+        fetch,
+        kind,
+        fq,
+    )
+}
+
+/// `Lake.DSL.mkLibraryFacetDecl α facet f`.
+pub fn mk_library_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
+    let fetch = library_facet_fetch(facet.clone().into_obj(), f, kind.clone());
+    facet_decl(lean_lib_kind(), facet, fetch, kind, fq)
+}
+
+/// `Lake.DSL.mkTargetDecl α pkgName target f`: `ConfigDecl.mk pkgName target .anonymous
+/// (TargetConfig.mk fetch (formatQuery ·))`.
+pub fn mk_target_decl(pkg_name: Name, target: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
+    use lean_types::init::prelude::NameApi as _;
+    let fetch = target_fetch(target.clone().into_obj(), f, kind);
+    let cfg = Obj::new_ctor(
+        0,
+        [fetch.into_obj(), format_query(Obj::boxed(0), fq).into_obj()],
+        0,
+    )
+    .finish();
+    Obj::new_ctor(
+        0,
+        [
+            pkg_name.into_obj(),
+            target.into_obj(),
+            Name::anonymous().into_obj(),
+            cfg,
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// `Lake.DSL.mkConfigDecl pkg name kind config`: `ConfigDecl.mk pkg name kind config` (the
+/// well-formedness proofs erased).
+pub fn mk_config_decl(pkg: Name, name: Name, kind: Name, config: Obj) -> Obj {
+    Obj::new_ctor(
+        0,
+        [pkg.into_obj(), name.into_obj(), kind.into_obj(), config],
+        0,
+    )
+    .finish()
+}
+
+/// `Lake.DSL.mkExternLibDecl pkgName name`: `mkConfigDecl pkgName name ExternLib.configKind
+/// {getPath := cast _}` (the configuration is its `getPath` closure).
+pub fn mk_extern_lib_decl(pkg_name: Name, name: Name) -> Obj {
+    mk_config_decl(
+        pkg_name,
+        name,
+        crate::build::infos::EXTERN_LIB_KEYWORD.get().clone(),
+        extern_lib_get_path().into_obj(),
+    )
+}
