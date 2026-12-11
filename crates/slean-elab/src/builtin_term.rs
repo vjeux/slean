@@ -1575,3 +1575,72 @@ pub fn elab_set_option(
         },
     )
 }
+
+static INCLUDE_STR: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "includeStr"]));
+static FILE_PATH: LeanLazy<Name> = LeanLazy::new(|| name_of(&["System", "FilePath"]));
+
+/// `evalFilePathUnsafe stx` (private in Lean): the `System.FilePath` value of the term `stx`.
+pub fn eval_file_path_unsafe(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+) -> Result<lean_types::init::system::file_path::FilePath> {
+    let ty = lean_calls::lean::expr::mk_const(FILE_PATH.get().clone(), lean_types::List::nil());
+    // `DefinitionSafety.safe`.
+    lean_calls::lean::elab::eval::eval_term(m, ty, stx, 1)
+}
+
+/// `elabIncludeStr` without its unused expected type: the contents of the file at the path
+/// (relative to the current file's directory) as a string literal.
+pub fn elab_include_str_red_arg(m: &mut TermM<'_>, stx: lean_obj::Obj) -> Result<Expr> {
+    elab_include_str_core(m, Syntax::from_obj(stx))
+}
+
+fn elab_include_str_core(m: &mut TermM<'_>, stx: Syntax) -> Result<Expr> {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), INCLUDE_STR.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let path = eval_file_path_unsafe(m, arg(&stx, 1))?;
+    let core_ctx = m.inner().inner().ctx().clone();
+    let file_name = core_ctx.to_cold().file_name().clone();
+    let src_path: lean_types::init::system::file_path::FilePath =
+        Value::from_obj(file_name.clone().into_obj());
+    let Some(src_dir) = lean_calls::init::system::file_path::parent(src_path)
+        .get()
+        .cloned()
+    else {
+        let fmt = lean_types::init::data::format::basic::Format::text(file_name);
+        let msg = MessageData::compose(
+            MessageData::compose(
+                text("cannot compute parent directory of `"),
+                lean_calls::lean::message::of_format(fmt),
+            ),
+            text("`"),
+        );
+        return throw_error(m, msg);
+    };
+    let full = lean_calls::init::system::file_path::join(src_dir, path);
+    match lean_calls::init::system::io::read_file(&full) {
+        Ok(s) => Ok(lean_calls::lean::expr::mk_str_lit(s)),
+        Err(e) => {
+            let fmt = lean_types::init::data::format::basic::Format::text(
+                lean_calls::init::system::io_error::to_string(e),
+            );
+            Err(Exception::error(
+                core_ctx.r#ref().clone(),
+                lean_calls::lean::message::of_format(fmt),
+            ))
+        }
+    }
+}
+
+/// `elabIncludeStr : TermElab` (`include_str path`).
+pub fn elab_include_str(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    elab_include_str_core(m, stx)
+}
