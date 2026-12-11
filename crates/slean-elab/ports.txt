@@ -1605,3 +1605,4 @@ Lean.Elab.withInfoTreeContext._redArg._lam_2 = info_tree::main::with_info_tree_c
 Lean.Elab.withInfoTreeContext._redArg._lam_3 = info_tree::main::with_info_tree_context_finalizer
 Lean.Elab.withInfoTreeContext._redArg._lam_4 = info_tree::main::with_info_tree_context_run
 Lean.Elab.withInfoTreeContext._redArg = info_tree::main::with_info_tree_context_red_arg
+Lean.Elab.ContextInfo.runCoreM._redArg = info_tree::main::context_info_run_core_m_red_arg

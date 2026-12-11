@@ -1452,3 +1452,115 @@ pub fn with_info_tree_context_red_arg(
         k.into_obj(),
     ])
 }
+
+mod run_core_m_imports {
+    lean_obj::import! {
+        /// `Lean.Core.CoreM.toIO x ctx s` (compiled): `x` run with the context's heartbeats
+        /// started now; the result and the final state, an exception as a user error.
+        pub fn core_m_to_io(
+            x: lean_obj::Obj,
+            ctx: lean_obj::Obj,
+            s: lean_obj::Obj,
+        ) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
+            "l_Lean_Core_CoreM_toIO___redArg";
+        /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
+        pub pap fn with_options_unrestricted(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
+    }
+}
+
+/// `ContextInfo.runCoreM info x` without its erased type (its `_redArg`): `x` run under the info's
+/// options (`withOptions`, which a fresh context never records), from a default core context
+/// (file `<InfoTree>`, the info's namespace and open declarations) and a default state on the
+/// info's environment (not exporting) and name generator; the result.
+pub fn context_info_run_core_m_red_arg(info: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_obj::Value as _;
+    use lean_types::ProdApi as _;
+    use lean_types::lean::core_m::{
+        CacheApi as _, ColdApi as _, ContextApi as _, DeclNameGeneratorApi as _,
+        RecordedDepsApi as _, StateApi as _,
+    };
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfoApi as _, ContextInfo, ContextInfoApi as _,
+    };
+    let info = ContextInfo::from_obj(info);
+    let cci = info.to_command_context_info();
+    let env = lean_calls::lean::environment::set_exporting(cci.env().clone(), false);
+    // `{}`: the context's options before `withOptions`, and every field derived from them.
+    let empty_opts = lean_calls::lean::data::options::EMPTY.get().clone();
+    let inherited = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity::<Name>(
+        lean_calls::init::prelude::INST_B_EQ.get(),
+        lean_calls::init::prelude::INST_HASHABLE_NAME.get(),
+        &Nat::from_u64(8),
+    );
+    let cold = lean_types::lean::core_m::Cold::mk(
+        lean_obj::LString::new("<InfoTree>"),
+        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+            .get()
+            .clone(),
+        empty_opts.clone(),
+        Nat::from_u64(1000),
+        cci.curr_namespace().clone(),
+        cci.open_decls().clone(),
+        Nat::from_u64(0),
+        lean_calls::lean::core_m::get_max_heartbeats(&empty_opts),
+        Name::anonymous(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        lean_types::Option::none(),
+        inherited,
+    );
+    let ctx = lean_types::lean::core_m::Context::mk(
+        cold,
+        Nat::from_u64(0),
+        lean_types::init::prelude::Syntax::missing(),
+        lean_calls::lean::core_m::of_options(&empty_opts),
+        false,
+        false,
+    );
+    let empty_cache_map =
+        || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+    let st = lean_types::lean::core_m::State::mk(
+        env,
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE.get().add(&Nat::from_u64(1)),
+        cci.ngen().clone(),
+        lean_types::lean::core_m::DeclNameGenerator::mk(Name::anonymous(), Nat::from_u64(1), lean_types::List::nil()),
+        <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
+            0,
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
+        lean_types::lean::core_m::RecordedDeps::mk(
+            lean_obj::LArray::new(),
+            lean_calls::lean::data::options::EMPTY.get().clone(),
+            lean_obj::LArray::new(),
+            Nat::from_u64(0),
+            Nat::from_u64(0),
+            Nat::from_u64(0),
+        ),
+        lean_calls::lean::message::EMPTY.get().clone(),
+        <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
+            true,
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        lean_obj::LArray::new(),
+    );
+    // `withOptions (fun _ => info.options) x`; the function is applied before `x` runs.
+    let opts = cci.options().clone();
+    let f = lean_obj::closure::Closure::from_fn_local(1, move |_| opts.clone().into_obj());
+    let x = run_core_m_imports::with_options_unrestricted(f.into_obj(), x);
+    let r = run_core_m_imports::core_m_to_io(x.into_obj(), ctx.into_obj(), st.into_obj());
+    lean_obj::closure::est_out(
+        r.map(|p| {
+            lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::cast_ref(&p)
+                .fst()
+                .clone()
+        })
+        .map_err(lean_obj::Value::into_obj),
+    )
+}
