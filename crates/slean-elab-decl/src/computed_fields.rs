@@ -832,7 +832,7 @@ pub fn set_computed_fields(
                 n.clone(),
             ) {
                 let msg = slean_core::m!("'", n.clone(), "' must be tagged with @[computed_field]");
-                slean_elab::log_at::log_error(m, msg)?;
+                slean_core::rt::log::log_error(m, msg)?;
             }
         }
         lean_calls::lean::elab::computed_fields::mk_computed_field_overrides(m, ind_name, names)?;

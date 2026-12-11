@@ -1357,9 +1357,9 @@ pub fn report_termination_measures(
                     s.into_obj(),
                 )),
             );
-            slean_meta::dicts::log_at_meta(
+            slean_core::rt::log::log_at(
                 m,
-                pre_def.r#ref().clone(),
+                pre_def.r#ref(),
                 msg,
                 lean_types::lean::message::MessageSeverity::Information,
                 false,

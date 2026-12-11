@@ -9,8 +9,7 @@ use crate::util::*;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, ConstantValApi, ConstructorVal, ConstructorValApi,
-    DefinitionVal, InductiveVal, InductiveValApi,
+    ConstantValApi, ConstructorVal, ConstructorValApi, DefinitionVal, InductiveVal, InductiveValApi,
 };
 use lean_types::lean::elab::coinductive::{CoinductiveElabData, CoinductiveElabDataApi};
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
@@ -92,50 +91,6 @@ pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: MVarId, eq: Expr, symm: bo
         r.e_new().clone(),
         r.eq_proof().clone(),
     )
-}
-
-/// `getConstInfo n`.
-fn get_const_info(m: &mut MetaM<'_>, n: &Name) -> R<ConstantInfo> {
-    use slean_core::rt::CoreOps;
-    let env = m.inner().env().clone();
-    match slean_meta::imports::environment_find_q(&env, n) {
-        Some(c) => Ok(c),
-        None => slean_meta::imports::throw_unknown_constant(m, n.clone()),
-    }
-}
-
-/// `getConstInfoInduct n`.
-fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> R<InductiveVal> {
-    use slean_core::rt::CoreOps;
-    let env = m.inner().env().clone();
-    if let Some(c) = slean_meta::imports::environment_find_q(&env, n) {
-        if let ConstantInfoView::InductInfo { val } = c.view() {
-            return Ok(val.clone());
-        }
-    }
-    let msg = slean_core::m!(
-        "`",
-        lean_calls::lean::message::of_const_name(n.clone(), false),
-        "` is not an inductive type"
-    );
-    throw_error(m, msg)
-}
-
-/// `getConstInfoCtor n`.
-fn get_const_info_ctor(m: &mut MetaM<'_>, n: &Name) -> R<ConstructorVal> {
-    use slean_core::rt::CoreOps;
-    let env = m.inner().env().clone();
-    if let Some(c) = slean_meta::imports::environment_find_q(&env, n) {
-        if let ConstantInfoView::CtorInfo { val } = c.view() {
-            return Ok(val.clone());
-        }
-    }
-    let msg = slean_core::m!(
-        "`",
-        lean_calls::lean::message::of_const_name(n.clone(), false),
-        "` is not a constructor"
-    );
-    throw_error(m, msg)
 }
 
 /// `mkDefinitionValInferringUnsafe name levelParams type value hints` (unsafe when the type or
@@ -524,7 +479,7 @@ pub fn generate_coinductive_constructors(
 ) -> R<()> {
     for (ind_type, e) in infos.iter().zip(data.iter()) {
         for (ctor, ctor_syntax) in ind_type.ctors().iter().zip(e.ctor_syntax().iter()) {
-            let c = get_const_info_ctor(m.inner_mut(), ctor)?;
+            let c = crate::util::get_const_info_ctor(m.inner_mut(), ctor.clone())?;
             generate_coinductive_constructor(
                 m,
                 infos.clone(),
@@ -574,9 +529,9 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
     for info in infos.iter() {
         let info_name = info.to_constant_val().name().clone();
         let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(info_name.clone());
-        let cases_on_info = get_const_info(m, &cases_on_name)?;
+        let cases_on_info = slean_core::rt::monad_env::get_const_info(m, cases_on_name.clone())?;
         let original_cases_on = {
-            let c = get_const_info(m, &cases_on_name)?;
+            let c = slean_core::rt::monad_env::get_const_info(m, cases_on_name.clone())?;
             lean_calls::lean::expr::mk_const(
                 cases_on_name.clone(),
                 List::from_vec(
@@ -846,7 +801,10 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
     }
     let mut infos = Vec::with_capacity(data.len());
     for d in data.iter() {
-        infos.push(get_const_info_induct(m.inner_mut(), d.decl_name())?);
+        infos.push(crate::util::get_const_info_induct(
+            m.inner_mut(),
+            d.decl_name().clone(),
+        )?);
     }
     let infos = LArray::from_vec(infos);
     let info0 = first_info(&infos);

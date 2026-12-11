@@ -218,7 +218,7 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> MetaRes
 
 /// `logErrorAt ref msg` in `CoreM`.
 fn log_error_at(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<()> {
-    crate::log_at::log_at(
+    slean_core::rt::log::log_at(
         m,
         r,
         msg,
@@ -371,7 +371,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
     ) {
         Ok(_) => throw_abort_command(),
         Err(e) if catchable(&e) => {
-            crate::log_at::log_exception(m, e)?;
+            slean_core::rt::log::log_exception(m, &e)?;
             Ok(set_level_mvars_at_pre_def(pre_def))
         }
         Err(e) => Err(e),
@@ -1209,7 +1209,7 @@ fn add_pre_definitions_core(
                 Ok(()) => {}
                 Err(ex) if !catchable(&ex) => return Err(ex),
                 Err(ex) => {
-                    crate::log_at::log_exception(m, ex)?;
+                    slean_core::rt::log::log_exception(m, &ex)?;
                     let s = crate::term::term_elab_m::save_state(m)?;
                     let fallback = (|| -> MetaResult<()> {
                         let def_or_inst = pre_defs

@@ -557,7 +557,7 @@ fn mk_match_arg_pusher_body(
         {
             Some(info) => lean_calls::lean::declaration::to_constant_val(&info),
             None => {
-                return slean_meta::imports::throw_unknown_constant::<lean_obj::Obj>(
+                return slean_core::rt::monad_env::throw_unknown_constant::<_, lean_obj::Obj>(
                     m,
                     matcher_name.clone(),
                 )

@@ -356,7 +356,7 @@ pub(crate) fn mk_const_with_level_params(
     let env = m.inner().env();
     let val = match lean_calls::lean::environment::find_const_val_q(env, c.clone(), false).get() {
         Some(v) => v.clone(),
-        None => return slean_meta::imports::throw_unknown_constant(m, c),
+        None => return slean_core::rt::monad_env::throw_unknown_constant(m, c),
     };
     let levels: Vec<Level> = val
         .level_params()

@@ -76,7 +76,7 @@ pub fn termination_hints_ensure_none(
     let warn = |m: &mut lean_types::monad::CoreM<'_>,
                 r: &lean_types::init::prelude::Syntax,
                 what: &str| {
-        crate::log_at::log_at(
+        slean_core::rt::log::log_at(
             m,
             r,
             msg(what),

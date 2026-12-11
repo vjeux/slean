@@ -1170,7 +1170,7 @@ fn mk_const_with_level_params(m: &mut MetaM<'_>, n: &Name) -> Res<Expr> {
                 .collect();
             Ok(Expr::r#const(n.clone(), lean_types::List::from_vec(us)))
         }
-        None => slean_meta::imports::throw_unknown_constant(m, n.clone()),
+        None => slean_core::rt::monad_env::throw_unknown_constant(m, n.clone()),
     }
 }
 

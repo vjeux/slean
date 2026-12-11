@@ -48,21 +48,6 @@ pub fn throw_error(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exception
     run(m, action)
 }
 
-/// `getConstInfo c` in `CoreM`.
-pub fn get_const_info(
-    m: &mut CoreM<'_>,
-    c: Name,
-) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
-    use lean_calls::lean::core_m as cm;
-    let action = lean_calls::lean::monad_env::get_const_info::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_ENV_CORE_M.get().clone(),
-        monad_error(),
-        c,
-    );
-    run(m, action).map(lean_types::lean::declaration::ConstantInfo::from_obj)
-}
-
 /// `evalConst α c checkMeta` in `CoreM`.
 pub fn eval_const(m: &mut CoreM<'_>, c: Name, check_meta: bool) -> Result<Obj, Exception> {
     use lean_calls::lean::core_m as cm;

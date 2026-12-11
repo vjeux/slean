@@ -694,7 +694,7 @@ pub fn check_all_decl_names_distinct(
                 text("`"),
             );
             let dup_stx = dup_stx.clone();
-            crate::log_at::log_error_at(m, &dup_stx, msg.clone())?;
+            slean_core::rt::log::log_error_at(m, &dup_stx, msg.clone())?;
             lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
                 m,
                 pre_def.r#ref(),
@@ -2560,11 +2560,11 @@ pub fn log_goals_accomplished_snapshot_task(
                         slean_core::m!("Goals accomplished!"),
                     );
                     // `severity := .information`, `isSilent := true`
-                    lean_calls::lean::doc_string::add::add_log_at(
+                    slean_core::rt::log::log_at(
                         m,
                         r,
                         msg,
-                        lean_types::lean::message::MessageSeverity::Information as u8,
+                        lean_types::lean::message::MessageSeverity::Information,
                         true,
                     )?;
                     Ok(())
@@ -2878,7 +2878,7 @@ fn elab_mutual_def_go_body(
                 lean_calls::lean::message::of_name(decl_name),
                 "` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this\ndefinition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`."
             );
-            crate::log_at::log_warning(m, msg)?;
+            slean_core::rt::log::log_warning(m, msg)?;
         }
     }
     for (view, decl_id) in views.iter().zip(expanded.iter()) {
@@ -2941,7 +2941,7 @@ pub fn elab_mutual_def_process_deriving(
                     );
                     crate::term::term_elab_m::with_meta_ctx(m, &ctx, |m| -> Result<()> {
                         let info = slean_meta::imports::without_exporting(m.inner_mut(), |mm| {
-                            slean_meta::dicts::get_const_info_meta(mm, decl_name.clone())
+                            slean_core::rt::monad_env::get_const_info(mm, decl_name.clone())
                         })?;
                         let value = lean_calls::lean::declaration::value_bang(&info, false);
                         let (tctx, xs, _) =
@@ -2972,7 +2972,7 @@ pub fn elab_mutual_def_process_deriving(
                 })();
                 match r {
                     Ok(()) => Ok(()),
-                    Err(ex) => crate::log_at::log_exception(m, ex),
+                    Err(ex) => slean_core::rt::log::log_exception(m, &ex),
                 }
             })?;
         }
@@ -3078,11 +3078,11 @@ fn finish_elab_in_funs(
     let is_exporting = env.is_exporting();
     let warn_at =
         |m: &mut TermM<'_>, stx: &lean_types::init::prelude::Syntax, s: &str| -> Result<()> {
-            lean_calls::lean::doc_string::add::add_log_at(
+            slean_core::rt::log::log_at(
                 m,
                 stx,
                 slean_core::m!(s),
-                lean_types::lean::message::MessageSeverity::Warning as u8,
+                lean_types::lean::message::MessageSeverity::Warning,
                 false,
             )?;
             Ok(())

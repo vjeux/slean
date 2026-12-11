@@ -617,7 +617,7 @@ fn inductive_ctor_view(
         .cloned()
     {
         if ctor_modifiers.doc_string_q().get().is_some() {
-            slean_elab::log_at::log_error_at(m, &leading, fmt_msg("Duplicate doc string"))?;
+            slean_core::rt::log::log_error_at(m, &leading, fmt_msg("Duplicate doc string"))?;
         }
         ctor_modifiers = ctor_modifiers.with_doc_string_q(lean_types::Option::some(
             lean_types::init::prelude::TSyntax::mk(leading),
