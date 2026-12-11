@@ -5228,13 +5228,11 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
             false,
         )?
     };
-    lean_calls::lean::elab::app::throw_named_error_at_throw_invalid_field_at(
-        m,
-        &r#ref,
-        name_of(&["lean", "invalidField"]),
-        MessageData::compose(msg, hint),
-    )?;
-    unreachable!("throwNamedErrorAt returns no value")
+    // throwNamedErrorAt ref name msg: withRef ref (throwNamedError name msg)
+    let msg = MessageData::compose(msg, hint);
+    crate::term::term_elab_m::with_ref(m, &r#ref, |m| {
+        crate::term::term_elab_m::throw_named_error(m, name_of(&["lean", "invalidField"]), msg)
+    })
 }
 
 /// `resolveDottedIdentFn idRef id explicitUnivs expectedType?` (private in Lean): the candidates
