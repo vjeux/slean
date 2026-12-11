@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 466778072938dba8
+//! ports.txt fingerprint: 3edd7439d605e674
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14894,6 +14894,30 @@ lean_obj::export! {
     }
     port "Lake.processOptions._redArg._lam_0" = crate::util::cli::process_options_lam_0 {
         fn l_Lake_processOptions___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_util_lock_pending;
+    port "Lake.withLockFile" = crate::util::lock::with_lock_file {
+        fn l_Lake_withLockFile(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_types::init::system::file_path::FilePath, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_withLockFile___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lake.withLockFile._redArg._lam_0" = crate::util::lock::with_lock_file_lam_0 {
+        fn l_Lake_withLockFile___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_withLockFile___redArg___lam__0___boxed;
+    }
+    port "Lake.withLockFile._redArg._lam_1" = crate::util::lock::with_lock_file_lam_1 {
+        fn l_Lake_withLockFile___redArg___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_withLockFile___redArg___lam__1___boxed;
+    }
+    port "Lake.withLockFile._redArg._lam_2" = crate::util::lock::with_lock_file_lam_2 {
+        fn l_Lake_withLockFile___redArg___lam__2(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_withLockFile___redArg___lam__2___boxed;
+    }
+    port "Lake.withLockFile._redArg._lam_3" = crate::util::lock::with_lock_file_lam_3 {
+        fn l_Lake_withLockFile___redArg___lam__3(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_withLockFile___redArg___lam__3___boxed;
     }
 }
 

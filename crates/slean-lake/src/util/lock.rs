@@ -66,3 +66,97 @@ pub fn busy_acquire_lock_file_busy_loop(
         }
     }
 }
+
+// ----- `withLockFile`
+
+lean_obj::import! {
+    pap fn busy_acquire_pap(lock_file: Obj) -> lean_obj::closure::Closure = "l_Lake_busyAcquireLockFile___boxed" / 2;
+    pap fn remove_file_pap(path: Obj) -> lean_obj::closure::Closure = "l_IO_FS_removeFile___boxed" / 2;
+    pap fn to_string_string_pap() -> lean_obj::closure::Closure = "l_instToStringString___lam__0___boxed" / 1;
+    pap fn eio_try_catch_pap(a: Obj, b: Obj, x: Obj, h: Obj) -> lean_obj::closure::Closure = "l_instMonadExceptOfEIO___aux__3___boxed" / 5;
+    pap fn with_lock_file_lam_0_pap(act: Obj) -> lean_obj::closure::Closure = "l_Lake_withLockFile___redArg___lam__0___boxed" / 2;
+    pap fn with_lock_file_lam_1_pap() -> lean_obj::closure::Closure = "l_Lake_withLockFile___redArg___lam__1___boxed" / 1;
+    pap fn with_lock_file_lam_2_pap(lock_file: Obj, to_string: Obj) -> lean_obj::closure::Closure = "l_Lake_withLockFile___redArg___lam__2___boxed" / 4;
+    pap fn with_lock_file_lam_3_pap(fin: Obj) -> lean_obj::closure::Closure = "l_Lake_withLockFile___redArg___lam__3___boxed" / 2;
+}
+
+fn wl_field(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("an instance").field(i).clone()
+}
+
+fn wl_app(f: &Obj, args: Vec<Obj>) -> Obj {
+    lean_obj::closure::Closure::cast_ref(f).apply(args)
+}
+
+/// `Lake.withLockFile lockFile act`: `act` under the lock file (busily acquired), the lock file
+/// removed afterwards (`try … finally`), a warning on stderr when it was already deleted.
+pub fn with_lock_file(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    finally: lean_types::init::control::except::MonadFinally<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    lock_file: FilePath,
+    act: Obj,
+) -> Obj {
+    let e = || Obj::boxed(0);
+    let m = monad.into_obj();
+    let map = wl_field(&wl_field(&wl_field(&m, 0), 0), 0);
+    let bind = wl_field(&m, 1);
+    let (lift, finally) = (lift.into_obj(), finally.into_obj());
+    let lock_file = lock_file.into_obj();
+    let acquire = wl_app(
+        &lift,
+        vec![e(), busy_acquire_pap(lock_file.clone()).into_obj()],
+    );
+    let body = wl_app(
+        &bind,
+        vec![e(), e(), acquire, with_lock_file_lam_0_pap(act).into_obj()],
+    );
+    let handler = with_lock_file_lam_2_pap(lock_file.clone(), to_string_string_pap().into_obj());
+    let remove = eio_try_catch_pap(
+        e(),
+        e(),
+        remove_file_pap(lock_file).into_obj(),
+        handler.into_obj(),
+    );
+    let release = wl_app(&lift, vec![e(), remove.into_obj()]);
+    let r = wl_app(
+        &finally,
+        vec![e(), e(), body, with_lock_file_lam_3_pap(release).into_obj()],
+    );
+    wl_app(
+        &map,
+        vec![e(), e(), with_lock_file_lam_1_pap().into_obj(), r],
+    )
+}
+
+/// `Lake.withLockFile._redArg._lam_0 act _`: `act`.
+pub fn with_lock_file_lam_0(act: &Obj, _u: Obj) -> Obj {
+    act.clone()
+}
+
+/// `Lake.withLockFile._redArg._lam_1 p`: `p.1`.
+pub fn with_lock_file_lam_1(p: &Obj) -> Obj {
+    wl_field(p, 0)
+}
+
+/// `Lake.withLockFile._redArg._lam_3 fin _`: the release action.
+pub fn with_lock_file_lam_3(fin: &Obj, _r: &Obj) -> Obj {
+    fin.clone()
+}
+
+/// `Lake.withLockFile._redArg._lam_2 lockFile toString e`: the release's handler: a warning on
+/// stderr when the lock file was already deleted (`noFileOrDirectory`), else `e` rethrown.
+pub fn with_lock_file_lam_2(lock_file: &Obj, to_string: Obj, e: Obj) -> Obj {
+    let err = IoError::from_obj(e);
+    if !matches!(err.view(), ErrorView::NoFileOrDirectory { .. }) {
+        return lean_obj::closure::est_out(Err(err.into_obj()));
+    }
+    let msg = format!(
+        "warning: `{}` was deleted before the lock was released",
+        LString::cast_ref(lock_file).as_str()
+    );
+    let inst =
+        <lean_types::init::data::to_string::basic::ToString<LString> as Value>::from_obj(to_string);
+    let r = lean_calls::init::system::io::eprintln(inst, LString::new(&msg));
+    lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
+}
