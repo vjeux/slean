@@ -29,12 +29,28 @@ fn app_fn(mut e: &Expr) -> &Expr {
     }
     e
 }
+// `Expr` constructor tags (src/Lean/Expr.lean's order), for the hot paths below that read a tag
+// and a field instead of building a full view.
+const EXPR_CONST: u8 = 4;
+const EXPR_APP: u8 = 5;
+const EXPR_MDATA: u8 = 10;
+
+/// Object field `i` of an `Expr` constructor.
+#[inline(always)]
+fn expr_field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("an Expr constructor").field(i)
+}
+
+/// `e.isAppOfArity n k`: `k` applications around the constant `n`.
 fn of_arity(e: &Expr, n: &'static Lazy, k: usize) -> bool {
-    match e.view() {
-        ExprView::Const { decl_name, .. } => k == 0 && decl_name == n.get(),
-        ExprView::App { r#fn, .. } => k > 0 && of_arity(r#fn, n, k - 1),
-        _ => false,
+    let mut o = e.as_obj();
+    for _ in 0..k {
+        if o.tag() != Some(EXPR_APP) {
+            return false;
+        }
+        o = expr_field(o, 0);
     }
+    o.tag() == Some(EXPR_CONST) && Name::cast_ref(expr_field(o, 0)) == n.get()
 }
 fn rev_args(e: &Expr) -> Vec<Expr> {
     let mut v = Vec::new();
@@ -399,19 +415,39 @@ pub fn is_type_annotation(e: &Expr) -> bool {
     .any(|n| is_const_of(f, n))
 }
 fn consume_type_annotations_u(e: &Expr) -> Expr {
+    // `optParam α d` and `autoParam α t` (two arguments: `e.appFn!.appArg!`), `outParam α` and
+    // `semiOutParam α` (one: `e.appArg!`), read by tag on the path every non-annotation takes
     let mut e = e.clone();
     loop {
-        if is_opt_param(&e) || is_auto_param(&e) {
-            let f = match e.view() {
-                ExprView::App { r#fn, .. } => r#fn.clone(),
-                _ => unreachable!(),
-            };
-            e = last_arg(&f);
-        } else if is_out_param(&e) || is_semi_out_param(&e) {
-            e = last_arg(&e);
-        } else {
+        let o = e.as_obj();
+        if o.tag() != Some(EXPR_APP) {
             return e;
         }
+        let f = expr_field(o, 0);
+        let next = match f.tag() {
+            Some(EXPR_CONST) => {
+                let n = Name::cast_ref(expr_field(f, 0));
+                if n == closed::OUT_PARAM.get() || n == closed::SEMI_OUT_PARAM.get() {
+                    Expr::cast_ref(expr_field(o, 1)).clone()
+                } else {
+                    return e;
+                }
+            }
+            Some(EXPR_APP) => {
+                let g = expr_field(f, 0);
+                if g.tag() != Some(EXPR_CONST) {
+                    return e;
+                }
+                let n = Name::cast_ref(expr_field(g, 0));
+                if n == closed::OPT_PARAM.get() || n == closed::AUTO_PARAM.get() {
+                    Expr::cast_ref(expr_field(f, 1)).clone()
+                } else {
+                    return e;
+                }
+            }
+            _ => return e,
+        };
+        e = next;
     }
 }
 /// `Expr.consumeTypeAnnotations e` (`lean_expr_consume_type_annotations`).
@@ -419,8 +455,8 @@ pub fn consume_type_annotations(e: Expr) -> Expr {
     consume_type_annotations_u(&e)
 }
 fn skip_mdata(mut e: &Expr) -> &Expr {
-    while let ExprView::Mdata { expr, .. } = e.view() {
-        e = expr;
+    while e.as_obj().tag() == Some(EXPR_MDATA) {
+        e = Expr::cast_ref(expr_field(e.as_obj(), 1));
     }
     e
 }
@@ -428,7 +464,8 @@ fn cleanup_annotations_u(e: &Expr) -> Expr {
     let mut e = e.clone();
     loop {
         let e2 = consume_type_annotations_u(skip_mdata(&e));
-        if calls::eqv(&e2, &e) {
+        // `e' == e`: the same object first (no annotation at the head), then `Expr.eqv`
+        if e2.as_obj().ptr_eq(e.as_obj()) || calls::eqv(&e2, &e) {
             return e;
         }
         e = e2;
