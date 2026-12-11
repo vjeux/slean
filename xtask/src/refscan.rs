@@ -1159,13 +1159,15 @@ pub fn calls(root: &Path, lean_c: &Path, list: bool) -> Result<(), String> {
         }
     }
     let on = on_symbols(root);
+    // Symbols an On port's glue provides too (`___boxed`, `___redArg`: elaborator core, Dec 10).
+    let provided = rust_provided(root);
     let mut per: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut rows = vec![];
     for key in &used {
         let Some((module, lean, sym)) = index.get(key) else {
             continue;
         };
-        if on.contains(sym) {
+        if on.contains(sym) || provided.contains(sym) {
             continue;
         }
         let owner = crate::porting::owner(module).to_string();
@@ -1213,4 +1215,41 @@ pub fn calls(root: &Path, lean_c: &Path, list: bool) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The C symbols slean's Rust provides: every entry of the generated `export!` blocks outside
+/// their `forward` and `imports` lists (the On ports' functions with their `___boxed` and
+/// `___redArg` glue, aliases and globals).
+fn rust_provided(root: &Path) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        let mut skip = false;
+        for l in text.lines() {
+            let t = l.trim();
+            if t.starts_with("forward [") || t.starts_with("imports [") {
+                skip = !t.ends_with("];");
+                continue;
+            }
+            if skip {
+                if t.starts_with("];") {
+                    skip = false;
+                }
+                continue;
+            }
+            // `l_X(…) -> T;`, `l_X = target(…)`, `boxed l_X___boxed;`, `red_arg …`: the entry's first
+            // symbol.
+            if !t.starts_with("//")
+                && let Some(s) = l_tokens(t).next()
+            {
+                out.insert(s.to_string());
+            }
+        }
+    }
+    out
 }
