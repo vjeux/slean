@@ -64,6 +64,7 @@ mod linked {
         std::hint::black_box(slean_frontend::simp_entry_points());
         std::hint::black_box(slean_frontend::compiler_entry_points());
         std::hint::black_box(slean_frontend::elab_decl_entry_points());
+        std::hint::black_box(slean_lake::entry_points());
         std::hint::black_box(slean_leanexport::entry_points());
         use std::os::unix::ffi::OsStrExt;
         let args: Vec<CString> = std::env::args_os()

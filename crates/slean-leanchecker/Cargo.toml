@@ -19,6 +19,8 @@ slean-panic = { path = "../slean-panic" }
 slean-frontend = { path = "../slean-frontend" }
 # `leanchecker --from-export` reads lean4export files with LeanExport's reader (ported there).
 slean-leanexport = { path = "../slean-leanexport" }
+# LeanChecker links Lake (its manifest): slean-lake defines the ported Lake modules.
+slean-lake = { path = "../slean-lake" }
 # `init!`'s constant evaluator, registered at startup (spec 016 FR22), as for `lake`.
 slean-ir = { path = "../slean-ir" }
 slean-coverage = { path = "../slean-coverage", optional = true }
