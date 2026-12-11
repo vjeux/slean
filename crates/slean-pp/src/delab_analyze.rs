@@ -1463,3 +1463,182 @@ pub mod option_globals {
         opt(&["pp", "analyze", "explicitHoles"], false)
     }
 }
+// ---------------------------------------------------------------------------------------------
+// The analysis' functions at Lean's `AnalyzeM` (tactic-meta track): the Lean reader and state
+// converted to the Rust `ACtx`/`AState` the functions above thread, the state written back
+// whatever the outcome (a `StateRefT` cell keeps what ran before an exception).
+
+use lean_types::lean::pretty_printer::delaborator::top_down_analyze::{
+    TopDownAnalyzeContext, TopDownAnalyzeState,
+};
+use lean_types::monad::AnalyzeM;
+
+lean_obj::global! {
+    /// `TopDownAnalyze.analyzeFailureId : InternalExceptionId`.
+    pub static ANALYZE_FAILURE_ID: lean_types::lean::internal_exception_id::InternalExceptionId =
+        "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId";
+}
+
+impl ACtx {
+    fn of_lean(c: &TopDownAnalyzeContext) -> ACtx {
+        use lean_types::lean::sub_expr::SubExprApi as _;
+        ACtx {
+            knows_type: c.knows_type(),
+            knows_level: c.knows_level(),
+            in_bottom_up: c.in_bottom_up(),
+            parent_is_app: c.parent_is_app(),
+            expr: c.sub_expr().expr().clone(),
+            pos: c.sub_expr().pos().clone(),
+        }
+    }
+}
+
+impl AState {
+    fn of_lean(s: &TopDownAnalyzeState) -> AState {
+        use lean_types::ProdApi as _;
+        AState {
+            annotations: s.annotations().clone(),
+            postponed: s
+                .postponed()
+                .iter()
+                .map(|p| (p.fst().clone(), p.snd().clone()))
+                .collect(),
+        }
+    }
+    fn to_lean(&self) -> TopDownAnalyzeState {
+        let postponed = self
+            .postponed
+            .iter()
+            .map(|(a, b)| lean_types::Prod::new(a.clone(), b.clone()))
+            .collect();
+        TopDownAnalyzeState::mk(self.annotations.clone(), LArray::from_vec(postponed))
+    }
+}
+
+/// A Rust analysis step at `AnalyzeM`.
+fn at_analyze_m<T>(
+    m: &mut AnalyzeM<'_>,
+    f: impl FnOnce(&mut MetaM<'_>, &ACtx, &mut AState) -> R<T>,
+) -> R<T> {
+    let cx = ACtx::of_lean(m.ctx());
+    let mut st = AState::of_lean(&m.with_state(|s| s.clone()));
+    let r = f(m.inner_mut(), &cx, &mut st);
+    m.state().set(st.to_lean());
+    r
+}
+
+/// Entries for the generated exports of the `AnalyzeM` functions.
+pub mod analyze_m_entries {
+    use super::*;
+
+    /// `tryUnify e₁ e₂`.
+    pub fn try_unify(m: &mut AnalyzeM<'_>, e1: Expr, e2: Expr) -> R<()> {
+        at_analyze_m(m, |m, _, st| super::try_unify(m, st, e1, e2))
+    }
+    /// `inspectOutParams arg mvar`.
+    pub fn inspect_out_params(m: &mut AnalyzeM<'_>, arg: Expr, mvar: Expr) -> R<()> {
+        at_analyze_m(m, |m, _, st| super::inspect_out_params(m, st, &arg, &mvar))
+    }
+    /// `isTrivialBottomUp e`.
+    pub fn is_trivial_bottom_up(m: &mut AnalyzeM<'_>, e: &Expr) -> R<bool> {
+        Ok(super::is_trivial_bottom_up(m.inner(), e))
+    }
+    /// `canBottomUp e mvar? fuel`.
+    pub fn can_bottom_up(
+        m: &mut AnalyzeM<'_>,
+        e: Expr,
+        mvar: lean_types::Option<Expr>,
+        fuel: &Nat,
+    ) -> R<bool> {
+        use lean_types::prelude::*;
+        let fuel = fuel.to_u64().map_or(usize::MAX, |n| n as usize);
+        at_analyze_m(m, |m, _, st| {
+            super::can_bottom_up(m, st, &e, mvar.get(), fuel)
+        })
+    }
+    /// `withKnowing knowsType knowsLevel x` (its type argument erased): `x` under the reader
+    /// with those two fields.
+    pub fn with_knowing(
+        m: &mut AnalyzeM<'_>,
+        knows_type: bool,
+        knows_level: bool,
+        x: Obj,
+    ) -> R<Obj> {
+        let ctx = m
+            .ctx()
+            .clone()
+            .with_knows_type(knows_type)
+            .with_knows_level(knows_level);
+        let mut m2 = m.rebind(&ctx);
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(&mut m2, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+    /// `checkKnowsType`: throws `analyzeFailureId` unless the type is known.
+    pub fn check_knows_type(m: &mut AnalyzeM<'_>) -> R<()> {
+        if !m.ctx().knows_type() {
+            return Err(lean_types::lean::exception::Exception::internal(
+                ANALYZE_FAILURE_ID.get().clone(),
+                lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+            ));
+        }
+        Ok(())
+    }
+    /// `annotateBoolAt n pos`.
+    pub fn annotate_bool_at(m: &mut AnalyzeM<'_>, n: Name, pos: Nat) -> R<()> {
+        at_analyze_m(m, |m, _, st| super::annotate_bool_at(m, st, n, &pos))
+    }
+    /// `annotateBool n`.
+    pub fn annotate_bool(m: &mut AnalyzeM<'_>, n: Name) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::annotate_bool_at(m, st, n, &cx.pos))
+    }
+    /// `analyze parentIsApp`.
+    pub fn analyze(m: &mut AnalyzeM<'_>, parent_is_app: bool) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze(m, cx, st, parent_is_app))
+    }
+    /// `analyze.analyzeApp`.
+    pub fn analyze_app(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_app(m, cx, st))
+    }
+    /// `analyze.analyzeAppStaged f args`.
+    pub fn analyze_app_staged(m: &mut AnalyzeM<'_>, f: Expr, args: LArray<Expr>) -> R<()> {
+        let args: Vec<Expr> = args.iter().cloned().collect();
+        at_analyze_m(m, |m, cx, st| super::analyze_app_staged(m, cx, st, f, args))
+    }
+    /// `analyze.analyzeConst`.
+    pub fn analyze_const(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_const(m, cx, st))
+    }
+    /// `analyze.analyzeFVar`.
+    pub fn analyze_fvar(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_fvar(m, cx, st))
+    }
+    /// `analyze.analyzeLam`.
+    pub fn analyze_lam(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_lam(m, cx, st))
+    }
+    /// `analyze.analyzeLet`.
+    pub fn analyze_let(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_let(m, cx, st))
+    }
+    /// `analyze.analyzeMData`.
+    pub fn analyze_mdata(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_mdata(m, cx, st))
+    }
+    /// `analyze.analyzePi`.
+    pub fn analyze_pi(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_pi(m, cx, st))
+    }
+    /// `analyze.analyzeProj`.
+    pub fn analyze_proj(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_proj(m, cx, st))
+    }
+    /// `analyze.analyzeSort`.
+    pub fn analyze_sort(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::analyze_sort(m, cx, st))
+    }
+    /// `analyze.maybeAddBlockImplicit`.
+    pub fn maybe_add_block_implicit(m: &mut AnalyzeM<'_>) -> R<()> {
+        at_analyze_m(m, |m, cx, st| super::maybe_add_block_implicit(m, cx, st))
+    }
+}
