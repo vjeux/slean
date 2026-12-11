@@ -273,6 +273,11 @@ Lean.PersistentEnvExtension.modifyState = environment::persistent_modify_state
 Lean.PersistentEnvExtension.setState = environment::persistent_set_state
 Lean.takeNewEntries = environment::take_new_entries
 _private.Lean.Util.PPExt.0.Lean.PPContext.unrestricted = pp_ext::pp_context_unrestricted
+# PPExt's startup code (compiler-ir, for runtime): its option initFns
+# pending (startup, off until its landing gate): _private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2520900279._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw
+# pending (startup, off until its landing gate): _private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2448793243._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw_show_info
+# pending (startup, off until its landing gate): _private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3942376209._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw_max_depth
+# pending (startup, off until its landing gate): _private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3629515885._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw_on_error
 Lean.formatRawTerm = pp_ext::format_raw_term
 Lean.formatRawGoal = pp_ext::format_raw_goal
 Lean.ppExprWithInfos = pp_ext::pp_expr_with_infos

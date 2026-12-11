@@ -26,6 +26,7 @@ pub mod module_data;
 pub mod monad_env;
 pub mod namespace;
 pub mod pp_ext;
+pub mod pp_ext_startup;
 pub mod reducibility_attrs;
 pub mod replay;
 pub mod resolve_name;
