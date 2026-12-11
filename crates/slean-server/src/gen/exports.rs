@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3ea4d9f252d44a74
+//! ports.txt fingerprint: 9b9fda462af68516
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -475,10 +475,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Eval, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Init_Data_Random, runtime_initialize_Lean_Elab_Tactic_Grind_Annotated, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_LibrarySuggestions_random(O, O, O, O, O, O, O) -> O; // Lean.LibrarySuggestions.random def (Object, @& TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_LibrarySuggestions_random___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.LibrarySuggestions.random (boxed)
-        l_Lean_LibrarySuggestions_random___redArg(O, O, O, O, O, O) -> O; // Lean.LibrarySuggestions.random._redArg def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_LibrarySuggestions_random___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.LibrarySuggestions.random._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_LibrarySuggestions_librarySuggestionsAttr, l_Lean_LibrarySuggestions_librarySuggestionsExt, l_Lean_LibrarySuggestions_moduleDenyListExt, l_Lean_LibrarySuggestions_nameDenyListExt, l_Lean_LibrarySuggestions_typePrefixDenyListExt];
@@ -548,6 +544,11 @@ lean_obj::export! {
         fn l_Lean_LibrarySuggestions_empty(x0: &lean_types::lean::expr::MVarId, x1: &lean_types::lean::library_suggestions::basic::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_LibrarySuggestions_empty___boxed;
         red_arg l_Lean_LibrarySuggestions_empty___redArg(void) boxed l_Lean_LibrarySuggestions_empty___redArg___boxed;
+    }
+    port "Lean.LibrarySuggestions.random" = crate::library_suggestions::basic::random {
+        fn l_Lean_LibrarySuggestions_random(x0: lean_types::init::data::random::StdGen, x1: &lean_types::lean::expr::MVarId, x2: &lean_types::lean::library_suggestions::basic::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_random___boxed;
+        red_arg l_Lean_LibrarySuggestions_random___redArg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_LibrarySuggestions_random___redArg___boxed;
     }
     port "Lean.LibrarySuggestions.currentFile" = crate::library_suggestions::basic::current_file {
         fn l_Lean_LibrarySuggestions_currentFile(x0: &lean_types::lean::expr::MVarId, x1: lean_types::lean::library_suggestions::basic::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
@@ -666,6 +667,43 @@ lean_obj::export! {
     port "Lean.LibrarySuggestions.sineQuaNonSelector" = crate::library_suggestions::sine_qua_non::sine_qua_non_selector {
         fn l_Lean_LibrarySuggestions_sineQuaNonSelector(x0: f64, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::library_suggestions::basic::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_LibrarySuggestions_sineQuaNonSelector___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_librarysuggestions_symbolfrequency = "Lean.LibrarySuggestions.SymbolFrequency";
+    initializers runtime_initialize_Lean_LibrarySuggestions_SymbolFrequency, meta_initialize_Lean_LibrarySuggestions_SymbolFrequency, initialize_Lean_LibrarySuggestions_SymbolFrequency;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_LibrarySuggestions_Basic: runtime_initialize_Lean_LibrarySuggestions_Basic, initialize_Lean_LibrarySuggestions_Basic;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_LibrarySuggestions_Basic, runtime_initialize_Init_System_Platform] meta [];
+    forward [
+        l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1_spec__10_spec__12_spec__14_spec__15(O, O, O, O, O) -> O; // Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_12.spec_14.spec_15 def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1_spec__10_spec__12_spec__14_spec__15___boxed(O, O, O, O, O, O) -> O; // Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_12.spec_14.spec_15 (boxed)
+        l_Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0(O, O, O, O, O) -> O; // Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0 def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0___boxed(O, O, O, O, O, O) -> O; // Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0 (boxed)
+        l_Std_DTreeMap_Internal_Impl_Const_getD___at___00Lean_LibrarySuggestions_symbolFrequency_spec__0___redArg(O, O, O) -> O; // Std.DTreeMap.Internal.Impl.Const.getD._at_.Lean.LibrarySuggestions.symbolFrequency.spec_0._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Std_DTreeMap_Internal_Impl_Const_getD___at___00Lean_LibrarySuggestions_symbolFrequency_spec__0___redArg___boxed(O, O, O) -> O; // Std.DTreeMap.Internal.Impl.Const.getD._at_.Lean.LibrarySuggestions.symbolFrequency.spec_0._redArg (boxed)
+        l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_SharedCache_getOrCompute___redArg(O, O, O, O) -> O; // _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.SharedCache.getOrCompute._redArg def (@& TObject, Object, @& Object, @& TObject, Void) : Object
+        l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_SharedCache_getOrCompute___redArg___boxed(O, O, O, O, O) -> O; // _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.SharedCache.getOrCompute._redArg (boxed)
+        l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_withUncountedHeartbeats___boxed(O, O, O, O, O) -> O; // _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.withUncountedHeartbeats (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstantsRef, l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_symbolFrequencyMapRef];
+    scalar_globals [];
+    port "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants" = crate::library_suggestions::symbol_frequency::imported_relevant_constants {
+        fn l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>> via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants___boxed;
+    }
+    port "Lean.LibrarySuggestions.symbolFrequencyMap" = crate::library_suggestions::symbol_frequency::symbol_frequency_map {
+        fn l_Lean_LibrarySuggestions_symbolFrequencyMap(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_LibrarySuggestions_symbolFrequencyMap___boxed;
+    }
+    port "Lean.LibrarySuggestions.symbolFrequency" = crate::library_suggestions::symbol_frequency::symbol_frequency {
+        fn l_Lean_LibrarySuggestions_symbolFrequency(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Nat via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_LibrarySuggestions_symbolFrequency___boxed;
     }
 }
 
@@ -5051,5 +5089,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_ir_emitllvm, lean_librarysuggestions_basic, lean_librarysuggestions_mepo, lean_librarysuggestions_sinequanon, lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_commands, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
+    entry_points [lean_compiler_ir_emitllvm, lean_librarysuggestions_basic, lean_librarysuggestions_mepo, lean_librarysuggestions_sinequanon, lean_librarysuggestions_symbolfrequency, lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_commands, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
 }

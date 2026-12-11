@@ -1,21 +1,25 @@
 //! Port of `Lean.LibrarySuggestions.SymbolFrequency` (`src/Lean/LibrarySuggestions/SymbolFrequency.lean`):
 //! the relevant constants of the imported theorems and their symbol frequencies, computed on
 //! first use in parallel tasks outside the heartbeat budget and cached for the process, in the
-//! module's own `SharedCache` references (`importedRelevantConstantsRef`, `symbolFrequencyMapRef`);
-//! until lean-calls reads those, the three functions stay compiled and SineQuaNon uses the
-//! cache machinery here.
+//! module's own `SharedCache` references (`importedRelevantConstantsRef`, `symbolFrequencyMapRef`).
 
+use lean_containers::TreeMapExt as _;
+use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
-use lean_types::monad::CoreM;
+use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
 use slean_core::rt::core_m::CoreOps as _;
 
 type R<T> = Result<T, Exception>;
 type LOption<T> = lean_types::Option<T>;
+
+use lean_calls::lean::library_suggestions::symbol_frequency::{
+    IMPORTED_RELEVANT_CONSTANTS_REF, SYMBOL_FREQUENCY_MAP_REF,
+};
 
 /// A `SharedCache` reference (a `builtin_initialize` global, persistent).
 fn cache_ref(r: &Obj) -> LeanRef<Obj> {
@@ -156,29 +160,172 @@ pub(super) fn get_or_compute(
     }
 }
 
-lean_obj::import! {
-    fn imported_relevant_constants_compiled(m: &mut CoreM<'_>) -> Result<LArray<lean_types::Prod<Name, LArray<Name>>>, Exception> =
-        "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants"(m..2);
-    fn symbol_frequency_map_compiled(m: &mut CoreM<'_>) -> Result<Obj, Exception> =
-        "l_Lean_LibrarySuggestions_symbolFrequencyMap"(m..2);
-    fn symbol_frequency_compiled(m: &mut CoreM<'_>, n: &Name) -> Result<Nat, Exception> =
-        "l_Lean_LibrarySuggestions_symbolFrequency"(n, m..2);
+/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
+fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
 }
 
-/// `importedRelevantConstants` (the compiled original: its cache is the module's
-/// `importedRelevantConstantsRef`, which tests read, until lean-calls has it).
+/// `Lean.LibrarySuggestions.importedRelevantConstants`: the relevant constants of each imported
+/// theorem library suggestions consider, in `env.constants.map₁`'s order, computed in parallel
+/// tasks (one chunk per hardware thread) and cached.
 pub fn imported_relevant_constants(
     c: &mut CoreM<'_>,
 ) -> R<LArray<lean_types::Prod<Name, LArray<Name>>>> {
-    imported_relevant_constants_compiled(c)
+    let r = get_or_compute(c, IMPORTED_RELEVANT_CONSTANTS_REF.get(), &|c| {
+        with_uncounted_heartbeats(c, |c| {
+            compute_imported_relevant_constants(c).map(Value::into_obj)
+        })
+    })?;
+    Ok(Value::from_obj(r))
 }
 
-/// `Lean.LibrarySuggestions.symbolFrequencyMap` (the compiled original, as above).
+fn compute_imported_relevant_constants(
+    c: &mut CoreM<'_>,
+) -> R<LArray<lean_types::Prod<Name, LArray<Name>>>> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::data::s_map::SMapApi as _;
+    let env = c.env();
+    let constants = lean_calls::lean::environment::constants(env.clone());
+    // `env.constants.map₁.keysArray.filter`.
+    let keys: Vec<Name> = lean_containers::hash_map::raw::fold(
+        constants.map1().as_obj(),
+        Vec::new(),
+        |mut v, k, _| {
+            v.push(Name::cast_ref(k).clone());
+            v
+        },
+    );
+    let names: Vec<Name> = keys
+        .into_iter()
+        .filter(|n| {
+            !super::basic::is_denied_premise(env.clone(), n.clone(), false)
+                && lean_calls::lean::original_const_kind::was_originally_theorem(
+                    env.clone(),
+                    n.clone(),
+                )
+        })
+        .collect();
+    let cancel_tk = c.ctx().to_cold().cancel_tk_q().clone();
+    let tk_for_chunks = Shared::new(cancel_tk.clone());
+    let visit_chunk =
+        crate::support::closure_monadic_fn::<lean_types::monad::CoreFamily>(1, move |c, args| {
+            let chunk = LArray::<Name>::from_obj(args[0].clone());
+            let tk = tk_for_chunks.get().clone();
+            run_meta(c, |m| {
+                slean_meta::abstract_nested_proofs::without_exporting(m, |m| {
+                    let mut types = Vec::with_capacity(chunk.len());
+                    for n in chunk.iter() {
+                        // `getConstInfo name`.
+                        let env = slean_meta::basic::MetaOps::env(m);
+                        let Some(ci) = lean_calls::lean::environment::environment_find_q_(
+                            env,
+                            n.clone(),
+                            false,
+                        )
+                        .get()
+                        .cloned() else {
+                            return slean_meta::imports::throw_unknown_constant(m, n.clone());
+                        };
+                        types.push(lean_calls::lean::declaration::r_type(&ci));
+                    }
+                    let consts = super::basic::relevant_constants_of_each_unsafe(
+                        m,
+                        &LArray::from_vec(types),
+                        &tk,
+                    )?;
+                    let pairs: Vec<lean_types::Prod<Name, LArray<Name>>> = chunk
+                        .iter()
+                        .cloned()
+                        .zip(consts.iter().cloned())
+                        .map(|(n, cs)| lean_types::Prod::new(n, cs))
+                        .collect();
+                    Ok(LArray::from_vec(pairs).into_obj())
+                })
+            })
+            .map_err(Value::into_obj)
+        });
+    // Chunks bound the size of each task's `MetaM` caches; more chunks repeat more work.
+    let n_tasks = (lean_calls::init::system::platform::get_hardware_concurrency(Obj::boxed(0))
+        as usize)
+        .max(1);
+    let chunk_size = names.len().div_ceil(n_tasks).max(1);
+    let mut tasks = Vec::new();
+    for i in 0..n_tasks {
+        let lo = (i * chunk_size).min(names.len());
+        let hi = ((i + 1) * chunk_size).min(names.len());
+        if lo >= hi {
+            continue;
+        }
+        let chunk = LArray::from_vec(names[lo..hi].to_vec());
+        // `Core.wrapAsync visitChunk none`, then `EIO.asTask (act chunk)`.
+        let act = lean_calls::lean::core_m::wrap_async(
+            c,
+            visit_chunk.clone().into_obj(),
+            LOption::none(),
+        )?;
+        let applied = Closure::from_obj(act).apply1(chunk.into_obj());
+        tasks.push(lean_calls::init::system::io::eio_as_task::<Exception, Obj>(
+            applied,
+            Nat::small(0),
+        ));
+    }
+    let mut consts: Vec<lean_types::Prod<Name, LArray<Name>>> = Vec::with_capacity(names.len());
+    for t in tasks {
+        use lean_types::init::prelude::ExceptView;
+        match lean_calls::init::system::io::io_wait(t).view() {
+            ExceptView::Ok { a0 } => consts.extend(
+                LArray::<lean_types::Prod<Name, LArray<Name>>>::from_obj(a0.clone())
+                    .iter()
+                    .cloned(),
+            ),
+            ExceptView::Error { a0 } => return Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
+    let _ = cancel_tk;
+    Ok(LArray::from_vec(consts))
+}
+
+/// `Lean.LibrarySuggestions.symbolFrequencyMap`: how many imported theorem statements each constant
+/// is relevant to, computed and cached on first use.
 pub fn symbol_frequency_map(c: &mut CoreM<'_>) -> R<TreeMap<Name, Nat>> {
-    symbol_frequency_map_compiled(c).map(Value::from_obj)
+    let r = get_or_compute(c, SYMBOL_FREQUENCY_MAP_REF.get(), &|c| {
+        with_uncounted_heartbeats(c, |c| {
+            let consts = imported_relevant_constants(c)?;
+            let cmp = |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b);
+            let mut acc = TreeMap::<Name, Nat>::empty();
+            for p in consts.iter() {
+                for n in p.snd().iter() {
+                    // `acc.alter n fun count => some (count.getD 0 + 1)`.
+                    let count = acc.get(cmp, n).cloned().unwrap_or_else(|| Nat::small(0));
+                    acc = acc.insert(cmp, n.clone(), count.add(&Nat::small(1)));
+                }
+            }
+            Ok(acc.into_obj())
+        })
+    })?;
+    Ok(Value::from_obj(r))
 }
 
-/// `Lean.LibrarySuggestions.symbolFrequency n` (the compiled original, as above).
+/// `Lean.LibrarySuggestions.symbolFrequency n`: `n`'s count in `symbolFrequencyMap`, else 0.
 pub fn symbol_frequency(c: &mut CoreM<'_>, n: &Name) -> R<Nat> {
-    symbol_frequency_compiled(c, n)
+    let map = symbol_frequency_map(c)?;
+    Ok(map
+        .get(
+            |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
+            n,
+        )
+        .cloned()
+        .unwrap_or_else(|| Nat::small(0)))
 }

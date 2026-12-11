@@ -786,6 +786,59 @@ pub fn empty(
     Ok(LArray::from_vec(vec![]))
 }
 
+/// `Lean.LibrarySuggestions.random gen _ cfg`: `cfg.maxSuggestions` random imported constants that are
+/// not denied premises, drawn with `IO.rand` after `IO.stdGenRef` is reset to `gen`, each scored
+/// `1 / #constants`.
+pub fn random(
+    m: &mut MetaM<'_>,
+    r_gen: lean_types::init::data::random::StdGen,
+    _g: &lean_types::lean::expr::MVarId,
+    cfg: &Config,
+) -> R<LArray<Suggestion>> {
+    use lean_types::lean::library_suggestions::basic::ConfigApi as _;
+    use slean_meta::basic::MetaOps as _;
+    lean_obj::monad::LeanRef::<lean_types::init::data::random::StdGen>::new(
+        lean_calls::init::data::random::STD_GEN_REF.get().clone(),
+    )
+    .expect("an IO.Ref")
+    .set(r_gen);
+    let env = m.env();
+    let max = cfg
+        .max_suggestions()
+        .to_u64()
+        .map_or(usize::MAX, |v| v as usize);
+    // `env.const2ModIdx.keysArray`.
+    let c2m = lean_calls::lean::environment::const2_mod_idx(env.clone());
+    let consts: Vec<Name> =
+        lean_containers::hash_map::raw::fold(c2m.as_obj(), Vec::new(), |mut v, k, _| {
+            v.push(Name::cast_ref(k).clone());
+            v
+        });
+    let size = Nat::from_u64(consts.len() as u64);
+    let mut suggestions = Vec::new();
+    while suggestions.len() < max {
+        let i = lean_calls::init::data::random::rand(&Nat::small(0), &size);
+        // `consts[i]!` (`i` may be `consts.size`).
+        let name = match i.to_u64().and_then(|i| consts.get(i as usize)) {
+            Some(n) => n.clone(),
+            None => lean_calls::init::prelude::panic_core(
+                &lean_types::init::prelude::Inhabited::<Name>::from_obj(
+                    Name::anonymous().into_obj(),
+                ),
+                LString::new("Error: index out of bounds"),
+            ),
+        };
+        if !is_denied_premise(env.clone(), name.clone(), false) {
+            suggestions.push(Suggestion::mk(
+                name,
+                1.0 / consts.len() as f64,
+                lean_types::Option::none(),
+            ));
+        }
+    }
+    Ok(LArray::from_vec(suggestions))
+}
+
 /// `Lean.LibrarySuggestions.currentFile _ cfg`: the current file's theorems (private ones allowed),
 /// at most `cfg.maxSuggestions`, each with score 1.
 pub fn current_file(
