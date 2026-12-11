@@ -19,6 +19,7 @@ pub mod entries;
 pub mod entries2;
 pub mod extension;
 pub mod imports;
+pub mod lams;
 pub mod links;
 pub mod markdown;
 pub mod module;
