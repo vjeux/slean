@@ -807,3 +807,68 @@ pub fn entry_snapshot_tree_for_m(inst: Obj, s: Obj, f: Obj) -> Obj {
 pub fn entry_snapshot_tree_fold_m(inst: Obj, s: Obj, f: Obj, init: Obj) -> Obj {
     snapshot_tree_fold_m(inst, SnapshotTree::from_obj(s), f, init)
 }
+
+// ----- The compiled lambdas the ports close over, as entries (their paps reach Rust)
+
+/// `SnapshotTask.bindIO._redArg._lam_0 act a`: the task of `act a` (a `BaseIO` action).
+pub fn bind_io_lam_0(act: Obj, a: Obj) -> Obj {
+    let t = SnapshotTask::<Obj>::from_obj(Closure::cast_ref(&act).apply2(a, Obj::boxed(0)));
+    t.task().clone().into_obj()
+}
+
+/// `mkIncrementalProcessor._redArg._lam_0 oldRef process ictx`: `process` on the previous
+/// snapshot, the result remembered for the next call.
+pub fn mk_incremental_processor_lam_0(old_ref: &Obj, process: Obj, ictx: Obj) -> Obj {
+    let r = lean_obj::monad::LeanRef::<Obj>::new(old_ref.clone())
+        .expect("the processor's state is a reference");
+    let old = r.get();
+    let snap = Closure::cast_ref(&process).apply3(old, ictx, Obj::boxed(0));
+    r.set(LOption::some(snap.clone()).into_obj());
+    snap
+}
+
+/// `SnapshotTask.transformWith._redArg._lam_0 f trans a`: `f a` run under `trans`.
+pub fn transform_with_lam_0(f: Obj, trans: &Obj, a: Obj) -> Obj {
+    Closure::cast_ref(&f).apply2(a, trans.clone())
+}
+
+/// `SnapshotTree.transform`'s `(·.transform trans)` for a child (its `mapMUnsafe` lambda).
+pub fn tree_transform_lam_0(trans: &Obj, t: Obj) -> Obj {
+    tree_transform(
+        SnapshotTree::from_obj(t),
+        SnapshotTreeTransform::cast_ref(trans),
+    )
+}
+
+/// `SnapshotTree.waitAll.go._lam_0 ts t`: `go (t.children.toList ++ ts)`.
+pub fn wait_all_go_lam_0(ts: Obj, t: Obj) -> Obj {
+    let t = SnapshotTree::from_obj(t);
+    let mut v: Vec<SnapshotTask<SnapshotTree>> = t.children().iter().cloned().collect();
+    v.extend(
+        List::<SnapshotTask<SnapshotTree>>::from_obj(ts)
+            .iter()
+            .cloned(),
+    );
+    wait_all_go(List::from_vec(v)).into_obj()
+}
+
+/// `SnapshotTask.cancelRec._redArg._lam_0 inst _ t`: `cancelRec t` (a step of the children's
+/// `forM`).
+pub fn cancel_rec_lam_0(inst: Obj, _acc: Obj, t: Obj) -> Obj {
+    cancel_rec(inst, SnapshotTask::<Obj>::from_obj(t));
+    Obj::boxed(0)
+}
+
+/// `SnapshotTask.cancelRec._redArg._lam_1 inst _ _ snap`: each child of `snap`'s tree
+/// cancelled recursively, in order.
+pub fn cancel_rec_lam_1(inst: Obj, _monad: Obj, _rec: Obj, snap: Obj) -> Obj {
+    let tree = to_snapshot_tree(ToSnapshotTree::from_obj(inst), snap);
+    let tree_inst = inst_to_snapshot_tree_snapshot_tree();
+    for c in tree.children().iter() {
+        cancel_rec(
+            tree_inst.clone(),
+            SnapshotTask::<Obj>::from_obj(c.clone().into_obj()),
+        );
+    }
+    Obj::boxed(0)
+}
