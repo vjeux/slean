@@ -15,7 +15,8 @@ use slean_core::rt::trace::TraceM;
 
 // `logAt` and its shorthands are runtime's one Rust implementation (`slean_core::rt::log`).
 pub use slean_core::rt::log::{
-    log_at, log_error, log_error_at, log_info, log_info_at, log_warning, log_warning_at,
+    core_log_message, log, log_at, log_error, log_error_at, log_info, log_info_at, log_warning,
+    log_warning_at,
 };
 
 /// A monad's `AddErrorMessageContext` (what `throwError` does to the reference and message).

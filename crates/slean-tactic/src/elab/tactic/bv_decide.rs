@@ -559,7 +559,7 @@ fn default_grind_config() -> lean_types::init::grind::config::Config {
 
 /// `logWarning msg` at `MetaM`.
 fn log_warning_meta(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> {
-    slean_elab::log::core_log_warning(m, msg).map(|()| Obj::boxed(0))
+    slean_core::rt::log::log_warning(m, msg).map(|()| Obj::boxed(0))
 }
 
 /// `` `(tactic| bv_normalize $cfgStx $[$typesStx:bvTypes]?) ``, at the current reference.
