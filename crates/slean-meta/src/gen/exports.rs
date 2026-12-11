@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c8e5c8544f27b223
+//! ports.txt fingerprint: e212586dd814571a
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6430,6 +6430,18 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_discrtree_util_pending;
+    port "Lean.Meta.DiscrTree.Trie.foldValuesM" = crate::generic::trie_fold_values_m {
+        fn l_Lean_Meta_DiscrTree_Trie_foldValuesM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_DiscrTree_Trie_foldValuesM___redArg(x3, x4, x5, x6);
+    }
+    port "Lean.Meta.DiscrTree.Trie.mapArraysM" = crate::generic::trie_map_arrays_m {
+        fn l_Lean_Meta_DiscrTree_Trie_mapArraysM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_DiscrTree_Trie_mapArraysM___redArg(x1, x4, x5);
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_eqns_pending;
     global l_Lean_Meta_eqnThmSuffixBase = crate::closed_terms::eqn_thm_suffix_base;
     global l_Lean_Meta_eqnThmSuffixBasePrefix = crate::closed_terms::eqn_thm_suffix_base_prefix;
@@ -6437,6 +6449,14 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_foreachexpr_pending;
+    port "Lean.Meta.forEachExpr'" = crate::generic::for_each_expr_prime {
+        fn l_Lean_Meta_forEachExpr_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_forEachExpr_x27___redArg(x1, x2, x3, x4, x5);
+    }
 }
 
 lean_obj::export! {

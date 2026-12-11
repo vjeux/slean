@@ -2540,3 +2540,515 @@ pub fn instantiate_struct_default_value_fn_q(
     );
     monad_bind(&monad, get_info, cont)
 }
+
+type DTrie = lean_types::lean::meta::discr_tree::types::Trie<Obj>;
+type DKey = lean_types::lean::meta::discr_tree::types::Key;
+type DChild = lean_types::Prod<DKey, DTrie>;
+
+/// `Trie.foldValuesM f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a
+/// chain's child, or a node's values in order (`Array.foldlM`) and then its children's.
+pub fn trie_fold_values_m(monad: Monad<Obj>, f: Obj, init: Obj, t: DTrie) -> Obj {
+    fold_values_trie(&monad, &f, init, t)
+}
+
+fn fold_values_trie(monad: &Monad<Obj>, f: &Obj, init: Obj, t: DTrie) -> Obj {
+    use lean_types::lean::meta::discr_tree::types::TrieView;
+    match t.view() {
+        TrieView::Chain { child, .. } => fold_values_trie(monad, f, init, child.clone()),
+        TrieView::Node { vs, children } => {
+            let after = Closure::from_fn_with(
+                vec![
+                    monad.clone().into_obj(),
+                    f.clone(),
+                    children.clone().into_obj(),
+                ],
+                1,
+                |caps, args| {
+                    let s = args.into_iter().next().expect("the accumulator");
+                    let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
+                    fold_values_children(Monad::cast_ref(&caps[0]), &caps[1], cs, 0, s)
+                },
+            );
+            let vals = fold_values_vals(monad, f, vs.clone(), 0, init);
+            monad_bind(monad, vals, after)
+        }
+    }
+}
+
+/// `vs.foldlM (init := s) f` from index `i` (`Array.foldlM`'s loop: bind each step, `pure` at
+/// the end).
+fn fold_values_vals(
+    monad: &Monad<Obj>,
+    f: &Obj,
+    vs: lean_obj::LArray<Obj>,
+    i: usize,
+    s: Obj,
+) -> Obj {
+    let Some(a) = vs.get(i).cloned() else {
+        return monad_pure(monad, s);
+    };
+    let step = Closure::cast_ref(f).apply(vec![s, a]);
+    let k = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            f.clone(),
+            vs.into_obj(),
+            Obj::boxed(i + 1),
+        ],
+        1,
+        |caps, args| {
+            let s = args.into_iter().next().expect("the accumulator");
+            let vs = lean_obj::LArray::<Obj>::cast_ref(&caps[2]).clone();
+            let i = caps[3].unbox().unwrap_or(usize::MAX);
+            fold_values_vals(Monad::cast_ref(&caps[0]), &caps[1], vs, i, s)
+        },
+    );
+    monad_bind(monad, step, k)
+}
+
+/// `children.foldlM (init := s) fun s (_, c) => c.foldValuesM (init := s) f` from index `j`.
+fn fold_values_children(
+    monad: &Monad<Obj>,
+    f: &Obj,
+    cs: lean_obj::LArray<DChild>,
+    j: usize,
+    s: Obj,
+) -> Obj {
+    use lean_types::ProdApi as _;
+    let Some(c) = cs.get(j).map(|p| p.snd().clone()) else {
+        return monad_pure(monad, s);
+    };
+    let step = fold_values_trie(monad, f, s, c);
+    let k = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            f.clone(),
+            cs.into_obj(),
+            Obj::boxed(j + 1),
+        ],
+        1,
+        |caps, args| {
+            let s = args.into_iter().next().expect("the accumulator");
+            let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
+            let j = caps[3].unbox().unwrap_or(usize::MAX);
+            fold_values_children(Monad::cast_ref(&caps[0]), &caps[1], cs, j, s)
+        },
+    );
+    monad_bind(monad, step, k)
+}
+
+/// `Trie.mkNode vs cs`: a chain when there are no values and one child.
+fn trie_mk_node(vs: lean_obj::LArray<Obj>, cs: lean_obj::LArray<DChild>) -> DTrie {
+    use lean_types::ProdApi as _;
+    if vs.is_empty() && cs.len() == 1 {
+        let c = cs.get(0).cloned().unwrap_or_else(|| unreachable!());
+        DTrie::chain(c.fst().clone(), c.snd().clone())
+    } else {
+        DTrie::node(vs, cs)
+    }
+}
+
+/// `Trie.isEmptyNode`.
+fn trie_is_empty_node(t: &DTrie) -> bool {
+    use lean_types::lean::meta::discr_tree::types::TrieView;
+    match t.view() {
+        TrieView::Chain { .. } => false,
+        TrieView::Node { vs, children } => vs.is_empty() && children.is_empty(),
+    }
+}
+
+/// `Trie.mapArraysM t f` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a chain's
+/// values are `f #[]` and its child is mapped (dropped when it becomes an empty node); a node's
+/// values are `f vs` and its children are mapped in order (`filterMapM`), empty ones dropped.
+pub fn trie_map_arrays_m(monad: Monad<Obj>, t: DTrie, f: Obj) -> Obj {
+    map_arrays_trie(&monad, &f, t)
+}
+
+fn map_arrays_trie(monad: &Monad<Obj>, f: &Obj, t: DTrie) -> Obj {
+    use lean_types::lean::meta::discr_tree::types::TrieView;
+    match t.view() {
+        TrieView::Chain { key, child } => {
+            let vs = Closure::cast_ref(f).apply1(lean_obj::LArray::<Obj>::new().into_obj());
+            let k = Closure::from_fn_with(
+                vec![
+                    monad.clone().into_obj(),
+                    f.clone(),
+                    key.clone().into_obj(),
+                    child.clone().into_obj(),
+                ],
+                1,
+                |caps, args| {
+                    let vs = args.into_iter().next().expect("the values");
+                    let monad = Monad::cast_ref(&caps[0]);
+                    let c = map_arrays_trie(monad, &caps[1], DTrie::cast_ref(&caps[3]).clone());
+                    let k2 = Closure::from_fn_with(
+                        vec![caps[0].clone(), caps[2].clone(), vs],
+                        1,
+                        |caps, args| {
+                            let c = DTrie::from_obj(args.into_iter().next().expect("the child"));
+                            let cs = if trie_is_empty_node(&c) {
+                                lean_obj::LArray::new()
+                            } else {
+                                lean_obj::LArray::from_vec(vec![DChild::new(
+                                    DKey::cast_ref(&caps[1]).clone(),
+                                    c,
+                                )])
+                            };
+                            let vs = lean_obj::LArray::<Obj>::cast_ref(&caps[2]).clone();
+                            monad_pure(Monad::cast_ref(&caps[0]), trie_mk_node(vs, cs).into_obj())
+                        },
+                    );
+                    monad_bind(monad, c, k2)
+                },
+            );
+            monad_bind(monad, vs, k)
+        }
+        TrieView::Node { vs, children } => {
+            let vs = Closure::cast_ref(f).apply1(vs.clone().into_obj());
+            let k = Closure::from_fn_with(
+                vec![
+                    monad.clone().into_obj(),
+                    f.clone(),
+                    children.clone().into_obj(),
+                ],
+                1,
+                |caps, args| {
+                    let vs = args.into_iter().next().expect("the values");
+                    let monad = Monad::cast_ref(&caps[0]);
+                    let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
+                    let mapped =
+                        map_arrays_children(monad, &caps[1], cs, 0, lean_obj::LArray::new());
+                    let k2 = Closure::from_fn_with(vec![caps[0].clone(), vs], 1, |caps, args| {
+                        let cs = lean_obj::LArray::<DChild>::from_obj(
+                            args.into_iter().next().expect("the children"),
+                        );
+                        let vs = lean_obj::LArray::<Obj>::cast_ref(&caps[1]).clone();
+                        monad_pure(Monad::cast_ref(&caps[0]), trie_mk_node(vs, cs).into_obj())
+                    });
+                    monad_bind(monad, mapped, k2)
+                },
+            );
+            monad_bind(monad, vs, k)
+        }
+    }
+}
+
+/// `children.filterMapM fun (k, child) => …` from index `j`, the kept children in `acc`.
+fn map_arrays_children(
+    monad: &Monad<Obj>,
+    f: &Obj,
+    cs: lean_obj::LArray<DChild>,
+    j: usize,
+    acc: lean_obj::LArray<DChild>,
+) -> Obj {
+    use lean_types::ProdApi as _;
+    let Some(p) = cs.get(j).cloned() else {
+        return monad_pure(monad, acc.into_obj());
+    };
+    let step = map_arrays_trie(monad, f, p.snd().clone());
+    let k = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            f.clone(),
+            cs.into_obj(),
+            Obj::boxed(j + 1),
+            acc.into_obj(),
+            p.fst().clone().into_obj(),
+        ],
+        1,
+        |caps, args| {
+            let c = DTrie::from_obj(args.into_iter().next().expect("the child"));
+            let mut acc = lean_obj::LArray::<DChild>::cast_ref(&caps[4]).clone();
+            if !trie_is_empty_node(&c) {
+                acc = acc.push(DChild::new(DKey::cast_ref(&caps[5]).clone(), c));
+            }
+            let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
+            let j = caps[3].unbox().unwrap_or(usize::MAX);
+            map_arrays_children(Monad::cast_ref(&caps[0]), &caps[1], cs, j, acc)
+        },
+    );
+    monad_bind(monad, step, k)
+}
+
+/// forEachExpr' context shared by its closures: the caller's `Monad`, `MonadLiftT MetaM` and
+/// `MonadControlT MetaM` dictionaries, `fn`, and the cache reference (`MonadCacheT Expr Unit`).
+type FeCtx = lean_obj::LArray<Obj>;
+
+fn fe_monad(ctx: &FeCtx) -> &Monad<Obj> {
+    Monad::cast_ref(ctx.get(0).unwrap_or_else(|| unreachable!()))
+}
+fn fe_lift(ctx: &FeCtx) -> &lean_types::init::prelude::MonadLiftT<Obj, Obj> {
+    lean_types::init::prelude::MonadLiftT::cast_ref(ctx.get(1).unwrap_or_else(|| unreachable!()))
+}
+fn fe_ctl(ctx: &FeCtx) -> &MonadControlT<Obj, Obj> {
+    MonadControlT::cast_ref(ctx.get(2).unwrap_or_else(|| unreachable!()))
+}
+fn fe_fn(ctx: &FeCtx) -> &Obj {
+    ctx.get(3).unwrap_or_else(|| unreachable!())
+}
+fn fe_cache(ctx: &FeCtx) -> &Obj {
+    ctx.get(4).unwrap_or_else(|| unreachable!())
+}
+
+type FeCache = lean_types::lean_std::data::hash_set::basic::HashSet<Expr>;
+type FeRef = lean_types::init::system::st::Ref<Obj, FeCache>;
+
+/// `forEachExpr' input fn` (Lean.Meta.ForEachExpr), through the caller's dictionaries: a fresh
+/// expression cache, then `visit input`.
+pub fn for_each_expr_prime(
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    ctl: MonadControlT<Obj, Obj>,
+    input: Expr,
+    f: Obj,
+) -> Obj {
+    // `MonadCacheT.run`: the cache is created when the action runs.
+    let mk = meta_action(vec![], |_, _| {
+        use lean_containers::HashSetExt as _;
+        Ok(lean_calls::init::system::io::mk_ref(FeCache::empty()))
+    });
+    let k = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            lift.clone().into_obj(),
+            ctl.into_obj(),
+            f,
+            input.into_obj(),
+        ],
+        1,
+        |caps, args| {
+            let r = args.into_iter().next().expect("the cache");
+            let ctx = lean_obj::LArray::from_vec(vec![
+                caps[0].clone(),
+                caps[1].clone(),
+                caps[2].clone(),
+                caps[3].clone(),
+                r,
+            ]);
+            fe_visit(&ctx, Expr::cast_ref(&caps[4]).clone())
+        },
+    );
+    monad_bind(&monad, lift_meta(&lift, mk), k)
+}
+
+/// `forEachExpr'.visit e`: `checkCache e` around `fn e` and, when it says so, the children
+/// (binders through visitForall/visitLambda/visitLet, which create the free variables).
+fn fe_visit(ctx: &FeCtx, e: Expr) -> Obj {
+    let check = meta_action(
+        vec![fe_cache(ctx).clone(), e.clone().into_obj()],
+        |_, caps| {
+            use lean_containers::HashSetExt as _;
+            let set: FeCache = lean_calls::init::system::st::r_ref_get_(FeRef::cast_ref(&caps[0]));
+            Ok(Obj::boxed(set.contains(Expr::cast_ref(&caps[1])) as usize))
+        },
+    );
+    let k = Closure::from_fn_with(
+        vec![ctx.clone().into_obj(), e.into_obj()],
+        1,
+        |caps, args| {
+            let ctx = FeCtx::cast_ref(&caps[0]);
+            let monad = fe_monad(ctx);
+            if args.into_iter().next().and_then(|b| b.unbox()) == Some(1) {
+                return monad_pure(monad, Obj::boxed(0));
+            }
+            let run = Closure::cast_ref(fe_fn(ctx)).apply1(caps[1].clone());
+            let k2 =
+                Closure::from_fn_with(vec![caps[0].clone(), caps[1].clone()], 1, |caps, args| {
+                    let ctx = FeCtx::cast_ref(&caps[0]);
+                    let monad = fe_monad(ctx);
+                    let e = Expr::cast_ref(&caps[1]).clone();
+                    let body = if args.into_iter().next().and_then(|b| b.unbox()) == Some(1) {
+                        fe_children(ctx, &e)
+                    } else {
+                        monad_pure(monad, Obj::boxed(0))
+                    };
+                    let k3 = Closure::from_fn_with(
+                        vec![caps[0].clone(), caps[1].clone()],
+                        1,
+                        |caps, _| {
+                            let ctx = FeCtx::cast_ref(&caps[0]);
+                            // `MonadCache.cache e ()`.
+                            let ins = meta_action(
+                                vec![fe_cache(ctx).clone(), caps[1].clone()],
+                                |_, caps| {
+                                    use lean_containers::HashSetExt as _;
+                                    let r = FeRef::cast_ref(&caps[0]);
+                                    let set: FeCache = lean_calls::init::system::st::r_ref_take(r);
+                                    let set = set.insert(Expr::cast_ref(&caps[1]).clone());
+                                    let _ = lean_calls::init::system::st::r_ref_put_(r, set);
+                                    Ok(Obj::boxed(0))
+                                },
+                            );
+                            lift_meta(fe_lift(ctx), ins)
+                        },
+                    );
+                    monad_bind(monad, body, k3)
+                });
+            monad_bind(monad, run, k2)
+        },
+    );
+    monad_bind(fe_monad(ctx), lift_meta(fe_lift(ctx), check), k)
+}
+
+fn fe_children(ctx: &FeCtx, e: &Expr) -> Obj {
+    match e.view() {
+        ExprView::ForallE { .. } => fe_visit_binder(ctx, true, lean_obj::LArray::new(), e.clone()),
+        ExprView::Lam { .. } => fe_visit_binder(ctx, false, lean_obj::LArray::new(), e.clone()),
+        ExprView::LetE { .. } => fe_visit_let(ctx, lean_obj::LArray::new(), e.clone()),
+        ExprView::App { r#fn, arg } => {
+            let (f, a) = (r#fn, arg);
+            let first = fe_visit(ctx, f.clone());
+            let k = Closure::from_fn_with(
+                vec![ctx.clone().into_obj(), a.clone().into_obj()],
+                1,
+                |caps, _| fe_visit(FeCtx::cast_ref(&caps[0]), Expr::cast_ref(&caps[1]).clone()),
+            );
+            monad_bind(fe_monad(ctx), first, k)
+        }
+        ExprView::Mdata { expr, .. } => fe_visit(ctx, expr.clone()),
+        ExprView::Proj { r#struct, .. } => fe_visit(ctx, r#struct.clone()),
+        _ => monad_pure(fe_monad(ctx), Obj::boxed(0)),
+    }
+}
+
+/// `visitForall visit e` / `visitLambda visit e` (`visit fvars e`): each binder domain visited,
+/// instantiated with the free variables so far, before `withLocalDecl` adds its variable; then
+/// the body.
+fn fe_visit_binder(ctx: &FeCtx, forall: bool, fvars: lean_obj::LArray<Expr>, e: Expr) -> Obj {
+    let parts = match e.view() {
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } if forall => Some((
+            binder_name.clone(),
+            binder_type.clone(),
+            body.clone(),
+            binder_info,
+        )),
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } if !forall => Some((
+            binder_name.clone(),
+            binder_type.clone(),
+            body.clone(),
+            binder_info,
+        )),
+        _ => None,
+    };
+    let Some((n, d, b, bi)) = parts else {
+        return fe_visit(ctx, lean_calls::lean::expr::instantiate_rev(&e, &fvars));
+    };
+    let d = lean_calls::lean::expr::instantiate_rev(&d, &fvars);
+    let first = fe_visit(ctx, d.clone());
+    let k = Closure::from_fn_with(
+        vec![
+            ctx.clone().into_obj(),
+            n.into_obj(),
+            d.into_obj(),
+            b.into_obj(),
+            fvars.into_obj(),
+            Obj::boxed(bi as usize),
+            Obj::boxed(forall as usize),
+        ],
+        1,
+        |caps, _| {
+            let ctx = FeCtx::cast_ref(&caps[0]);
+            let bi = binder_info_of(&caps[5]);
+            let cont = Closure::from_fn_with(
+                vec![
+                    caps[0].clone(),
+                    caps[4].clone(),
+                    caps[3].clone(),
+                    caps[6].clone(),
+                ],
+                1,
+                |caps, args| {
+                    let x = Expr::from_obj(args.into_iter().next().expect("the variable"));
+                    let fvars = lean_obj::LArray::<Expr>::cast_ref(&caps[1]).clone().push(x);
+                    fe_visit_binder(
+                        FeCtx::cast_ref(&caps[0]),
+                        caps[3].unbox() == Some(1),
+                        fvars,
+                        Expr::cast_ref(&caps[2]).clone(),
+                    )
+                },
+            );
+            with_local_decl(
+                fe_ctl(ctx).clone(),
+                fe_monad(ctx).clone(),
+                Name::cast_ref(&caps[1]).clone(),
+                bi,
+                Expr::cast_ref(&caps[2]).clone(),
+                cont.into_obj(),
+                LocalDeclKind::Default,
+            )
+        },
+    );
+    monad_bind(fe_monad(ctx), first, k)
+}
+
+/// `visitLet visit e` (`visit fvars e`): each let's type and value visited, instantiated with
+/// the free variables so far, before `withLetDecl` adds its variable; then the body.
+fn fe_visit_let(ctx: &FeCtx, fvars: lean_obj::LArray<Expr>, e: Expr) -> Obj {
+    let ExprView::LetE {
+        decl_name,
+        r#type,
+        value,
+        body,
+        ..
+    } = e.view()
+    else {
+        return fe_visit(ctx, lean_calls::lean::expr::instantiate_rev(&e, &fvars));
+    };
+    let d = lean_calls::lean::expr::instantiate_rev(r#type, &fvars);
+    let v = lean_calls::lean::expr::instantiate_rev(value, &fvars);
+    let first = fe_visit(ctx, d.clone());
+    let k = Closure::from_fn_with(
+        vec![
+            ctx.clone().into_obj(),
+            decl_name.clone().into_obj(),
+            d.into_obj(),
+            v.into_obj(),
+            body.clone().into_obj(),
+            fvars.into_obj(),
+        ],
+        1,
+        |caps, _| {
+            let ctx = FeCtx::cast_ref(&caps[0]);
+            let second = fe_visit(ctx, Expr::cast_ref(&caps[3]).clone());
+            let k2 = Closure::from_fn_with(caps.to_vec(), 1, |caps, _| {
+                let ctx = FeCtx::cast_ref(&caps[0]);
+                let cont = Closure::from_fn_with(
+                    vec![caps[0].clone(), caps[5].clone(), caps[4].clone()],
+                    1,
+                    |caps, args| {
+                        let x = Expr::from_obj(args.into_iter().next().expect("the variable"));
+                        let fvars = lean_obj::LArray::<Expr>::cast_ref(&caps[1]).clone().push(x);
+                        fe_visit_let(
+                            FeCtx::cast_ref(&caps[0]),
+                            fvars,
+                            Expr::cast_ref(&caps[2]).clone(),
+                        )
+                    },
+                );
+                with_let_decl(
+                    fe_ctl(ctx).clone(),
+                    fe_monad(ctx).clone(),
+                    Name::cast_ref(&caps[1]).clone(),
+                    Expr::cast_ref(&caps[2]).clone(),
+                    Expr::cast_ref(&caps[3]).clone(),
+                    cont.into_obj(),
+                    false,
+                    LocalDeclKind::Default,
+                )
+            });
+            monad_bind(fe_monad(ctx), second, k2)
+        },
+    );
+    monad_bind(fe_monad(ctx), first, k)
+}

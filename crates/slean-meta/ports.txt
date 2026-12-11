@@ -1189,3 +1189,6 @@ Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default
 # pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM._redArg._lam_0 = basic_misc::exports::inst_inhabited_meta_m_lam
 # pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM = basic_misc::exports::inst_inhabited_meta_m
 # pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM._redArg = basic_misc::exports::inst_inhabited_meta_m_red_arg
+# pending (batch off until the landing gate): Lean.Meta.forEachExpr' = generic::for_each_expr_prime
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.Trie.foldValuesM = generic::trie_fold_values_m
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.Trie.mapArraysM = generic::trie_map_arrays_m
