@@ -2211,8 +2211,9 @@ fn unwrap_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> (Expr, bool) {
         e,
     );
     let e2 = lean_calls::lean::expr::cleanup_annotations(e2);
-    if let ExprView::App { r#fn, arg } = e2.view() {
-        let f = lean_calls::lean::expr::app_fn_cleanup(r#fn.clone());
+    if let ExprView::App { arg, .. } = e2.view() {
+        // `e.appFnCleanup`: the function of the (cleaned-up) application itself.
+        let f = lean_calls::lean::expr::app_fn_cleanup(e2.clone());
         if lean_calls::lean::expr::is_const_of(&f, BITVEC_OF_BOOL.get()) {
             return (arg.clone(), true);
         }
