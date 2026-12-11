@@ -3,6 +3,7 @@
 pub mod array;
 pub mod assoc_list;
 pub mod edit_distance;
+pub mod format_startup;
 pub mod fuzzy_matching;
 pub mod html;
 pub mod html_elab;

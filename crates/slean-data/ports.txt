@@ -390,6 +390,10 @@ Lean.OptionDecl.fullDescr = data::options::full_descr
 Lean.Std.Format.getWidth = data::options::format_get_width
 Lean.Std.Format.getIndent = data::options::format_get_indent
 Lean.Std.Format.getUnicode = data::options::format_get_unicode
+# Data.Format's startup code (compiler-ir, for elaborator core): its option initFns
+# pending (startup, off until its landing gate): _private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.3484694372._hygCtx._hyg.4 = data::format_startup::init_fn_format_width
+# pending (startup, off until its landing gate): _private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.2495473732._hygCtx._hyg.4 = data::format_startup::init_fn_format_unicode
+# pending (startup, off until its landing gate): _private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.1056614795._hygCtx._hyg.4 = data::format_startup::init_fn_format_indent
 Lean.Position.lt = data::position::lt
 Lean.FileMap.getLastLine = data::position::get_last_line
 Lean.FileMap.getLine = data::position::get_line
