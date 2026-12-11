@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3ef04abcca84028e
+//! ports.txt fingerprint: ac82d2cca6c2121f
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -2891,16 +2891,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_IR, runtime_initialize_Lean_Compiler_LCNF_Passes, runtime_initialize_Lean_Compiler_LCNF_ToDecl, runtime_initialize_Lean_Compiler_LCNF_ToImpureType, runtime_initialize_Lean_Compiler_LCNF_Check, runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Compiler_LCNF_SplitSCC, runtime_initialize_Lean_Compiler_IR_Basic, runtime_initialize_Lean_Compiler_LCNF_CompilerM] meta [];
     forward [
-        l_Lean_Compiler_LCNF_PassManager_run(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PassManager.run def (@& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_PassManager_run___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PassManager.run (boxed)
-        l_Lean_Compiler_LCNF_checkpoint(u8, O, O, u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.checkpoint def (UInt8, TObject, @& Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_checkpoint___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.checkpoint (boxed)
         l_Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq(O, O) -> u8; // Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq def (Object, Object) : UInt8
         l_Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq___boxed(O, O) -> O; // Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq (boxed)
-        l_Lean_Compiler_LCNF_main(O, O, O, O) -> O; // Lean.Compiler.LCNF.main def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_main___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.main (boxed)
-        l_Lean_Compiler_LCNF_resumeCompilation(O, O, O, O) -> O; // Lean.Compiler.LCNF.resumeCompilation def (TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_resumeCompilation___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.resumeCompilation (boxed)
     ];
     aliases [l_Lean_Compiler_LCNF_instBEqPostponedCompileDecls];
     globals [l_Lean_Compiler_LCNF_postponedCompileDeclsExt];
@@ -2912,6 +2904,22 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.isValidMainType" = crate::lcnf::main_decls::entries::is_valid_main_type {
         fn l_Lean_Compiler_LCNF_isValidMainType(x0: &lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Compiler_LCNF_isValidMainType___boxed;
+    }
+    port "Lean.Compiler.LCNF.checkpoint" = crate::lcnf::main_decls::driver_entries::checkpoint {
+        fn l_Lean_Compiler_LCNF_checkpoint(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::init::prelude::Name, x2: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_checkpoint___boxed;
+    }
+    port "Lean.Compiler.LCNF.resumeCompilation" = crate::lcnf::main_decls::driver_entries::resume_compilation {
+        fn l_Lean_Compiler_LCNF_resumeCompilation(x0: lean_types::init::prelude::Name, x1: lean_types::lean::data::options::Options, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_resumeCompilation___boxed;
+    }
+    port "Lean.Compiler.LCNF.main" = crate::lcnf::main_decls::driver_entries::main {
+        fn l_Lean_Compiler_LCNF_main(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::data::options::Options, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_main___boxed;
+    }
+    port "Lean.Compiler.LCNF.PassManager.run" = crate::lcnf::main_decls::driver_entries::pass_manager_run {
+        fn l_Lean_Compiler_LCNF_PassManager_run(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::data::options::Options, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_PassManager_run___boxed;
     }
 }
 
@@ -2974,12 +2982,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Init_Data_Fin_Lemmas, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Pass_mkPerDeclaration(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Pass.mkPerDeclaration def (TObject, UInt8, Object, TObject) : Object
-        l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Pass.mkPerDeclaration (boxed)
-        l_Lean_Compiler_LCNF_Phase_withPurityCheck(O, O, u8, u8, O) -> O; // Lean.Compiler.LCNF.Phase.withPurityCheck def (Erased, @& TObject, UInt8, UInt8, TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_withPurityCheck___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Phase.withPurityCheck (boxed)
-        l_Lean_Compiler_LCNF_Phase_withPurityCheck___redArg(O, u8, u8, O) -> O; // Lean.Compiler.LCNF.Phase.withPurityCheck._redArg def (@& TObject, UInt8, UInt8, TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_withPurityCheck___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Phase.withPurityCheck._redArg (boxed)
         l_Lean_Compiler_LCNF_instDecidableLePhase(u8, u8) -> u8; // Lean.Compiler.LCNF.instDecidableLePhase def (UInt8, UInt8) : UInt8
         l_Lean_Compiler_LCNF_instDecidableLePhase___boxed(O, O) -> O; // Lean.Compiler.LCNF.instDecidableLePhase (boxed)
         l_Lean_Compiler_LCNF_instDecidableLtPhase(u8, u8) -> u8; // Lean.Compiler.LCNF.instDecidableLtPhase def (UInt8, UInt8) : UInt8
@@ -3043,6 +3045,15 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.PassInstaller.runFromDecl" = crate::lcnf::pass_manager::entries::run_from_decl {
         fn l_Lean_Compiler_LCNF_PassInstaller_runFromDecl(x0: lean_types::lean::compiler::lcnf::pass_manager::PassManager, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::compiler::lcnf::pass_manager::PassManager via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Compiler_LCNF_PassInstaller_runFromDecl___boxed;
+    }
+    port "Lean.Compiler.LCNF.Pass.mkPerDeclaration" = crate::lcnf::pass_manager::pass_entries::mk_per_declaration {
+        fn l_Lean_Compiler_LCNF_Pass_mkPerDeclaration(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x2: lean_obj::Obj, x3: lean_obj::Nat) -> lean_types::lean::compiler::lcnf::pass_manager::Pass;
+        boxed l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___boxed;
+    }
+    port "Lean.Compiler.LCNF.Phase.withPurityCheck" = crate::lcnf::pass_manager::pass_entries::with_purity_check {
+        fn l_Lean_Compiler_LCNF_Phase_withPurityCheck(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x3: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_Phase_withPurityCheck___boxed;
+        red_arg l_Lean_Compiler_LCNF_Phase_withPurityCheck___redArg(x1 borrowed, x2, x3, x4) boxed l_Lean_Compiler_LCNF_Phase_withPurityCheck___redArg___boxed;
     }
 }
 
@@ -3811,198 +3822,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Lean_Compiler_LCNF_InferType, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Lean_Compiler_LCNF_Util] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.charOfNat def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.charOfNat (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.charOfNat._redArg def (@& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.charOfNat._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShift def (Erased, Object, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShiftUSize(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShiftUSize def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShiftUSize___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShiftUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShift (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShift._redArg def (Object, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShift._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.first def (@& Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.first (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.getObjTagNat def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.getObjTagNat (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.getObjTagNat._redArg def (@& Object, @& TObject, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.getObjTagNat._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent def (Erased, @& TObject, Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._redArg def (@& Object, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator def (Erased, Erased, Erased, Object, Object, Object, TObject, TObject, @& TObject, Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilatorUSize(u64, u32, u64, u32, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilatorUSize def (UInt64, UInt32, UInt64, UInt32, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilatorUSize___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilatorUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._redArg def (Object, Object, Object, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral def (Erased, Object, Object, TObject, @& TObject, Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize(u64, u32, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutralUSize def (UInt64, UInt32, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutralUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize___redArg(u64, u32, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutralUSize._redArg def (UInt64, UInt32, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize___redArg___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutralUSize._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._redArg def (Object, Object, TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator def (Erased, Object, Object, TObject, TObject, TObject, Erased, Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilatorUSize(u64, u32, u64, u32, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilatorUSize def (UInt64, UInt32, UInt64, UInt32, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilatorUSize___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilatorUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._redArg def (Object, Object, TObject, TObject, TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral def (Erased, Object, Object, TObject, TObject, Erased, Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutralUSize(u64, u32, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutralUSize def (UInt64, UInt32, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutralUSize___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutralUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._redArg def (Object, Object, TObject, TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinary(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinary def (Erased, Erased, Erased, Object, Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryDecisionProcedure(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryDecisionProcedure def (Erased, Erased, Object, Object, Erased, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryDecisionProcedure___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryDecisionProcedure (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryDecisionProcedure___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryDecisionProcedure._redArg def (Object, Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryDecisionProcedure___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryDecisionProcedure._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSize def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSizeDecisionProcedure def (Erased, Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSizeDecisionProcedure (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___redArg(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSizeDecisionProcedure._redArg def (Object, Object, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSizeDecisionProcedure._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___redArg(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSize._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___redArg___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSize._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinary___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinary (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinary___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinary._redArg def (Object, Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinary___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinary._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnary(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnary def (Erased, Erased, Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryOfUSize def (Erased, Object, Object, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryOfUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryOfUSize._redArg def (Object, Object, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryOfUSize._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryToUSize def (Erased, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryToUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryToUSize._redArg def (Object, Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryToUSize._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryUSize def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___redArg(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryUSize._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___redArg___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryUSize._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnary___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnary (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnary___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnary._redArg def (Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnary___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnary._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShift(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShift def (Erased, Object, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShiftUSize(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShiftUSize def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShiftUSize___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShiftUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShift___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShift (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShift___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShift._redArg def (Object, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShift___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShift._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShift(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShift def (Erased, Object, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShiftUSize(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShiftUSize def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShiftUSize___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShiftUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShift___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShift (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShift___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShift._redArg def (Object, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShift___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShift._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShift(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShift def (Erased, Object, Object, TObject, TObject, TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShiftUSize(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShiftUSize def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShiftUSize___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShiftUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShift___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShift (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShift___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShift._redArg def (Object, Object, TObject, TObject, TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShift___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShift._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.natCtorIdx def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.natCtorIdx (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.natCtorIdx._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.natCtorIdx._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNat def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNatLT def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNatLT (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNatLT._redArg def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNatLT._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNat (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNat._redArg def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___redArg___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNat._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator def (Erased, Erased, Erased, Object, Object, Object, TObject, TObject, @& TObject, Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilatorUSize(u64, u32, u64, u32, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilatorUSize def (UInt64, UInt32, UInt64, UInt32, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilatorUSize___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilatorUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._redArg def (Object, Object, Object, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral def (Erased, Object, Object, TObject, @& TObject, Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize(u64, u32, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutralUSize def (UInt64, UInt32, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutralUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize___redArg(u64, u32, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutralUSize._redArg def (UInt64, UInt32, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize___redArg___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutralUSize._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._redArg def (Object, Object, TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg def (Erased, Erased, Object, TObject, @& TObject, Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArgUSize(u64, u32, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArgUSize def (UInt64, UInt32, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArgUSize___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArgUSize (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg._redArg def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.toNat def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.toNat (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.toNat._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.Folder.toNat._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldArrayLiteral def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldArrayLiteral (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldNatPow def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldNatPow (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldNatPow._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldNatPow._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldTaskGet def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldTaskGet (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldTaskGet._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.foldTaskGet._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getBoolLit def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getBoolLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getBoolLit._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getBoolLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral._redArg def (TObject, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getStringLit def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getStringLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getStringLit._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getStringLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getUSizeLit(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getUSizeLit def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getUSizeLit___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getUSizeLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getUSizeLit___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getUSizeLit._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_getUSizeLit___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.getUSizeLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLetDecl(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLetDecl def (TObject, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLetDecl___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLetDecl (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLit(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLit def (Erased, Object, TObject, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLit___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLit___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLit._redArg def (Object, TObject, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLit___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkBoolLit def (UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkBoolLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___redArg(u8) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkBoolLit._redArg def (UInt8, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkBoolLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit(u32, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkCharLit def (UInt32, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkCharLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkNatLit def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkNatLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkNatLit._redArg def (TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkNatLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkPseudoArrayLiteral(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkPseudoArrayLiteral def (@& Object, Object, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkPseudoArrayLiteral___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkPseudoArrayLiteral (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkStringLit def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkStringLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkStringLit._redArg def (Object, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkStringLit._redArg (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUSizeLit(u64, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkUSizeLit def (UInt64, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUSizeLit___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkUSizeLit (boxed)
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUSizeLit___redArg(u64) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkUSizeLit._redArg def (UInt64, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUSizeLit___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.mkUSizeLit._redArg (boxed)
         l_Lean_Compiler_LCNF_Simp_ConstantFold_registerFolder(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.registerFolder def (TObject, TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_Simp_ConstantFold_registerFolder___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.ConstantFold.registerFolder (boxed)
     ];
@@ -4025,6 +3844,276 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_obj::Obj> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___boxed;
         red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg(x1 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLetDecl" = crate::lcnf::constant_fold::mk_aux_let_decl_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLetDecl(x0: lean_types::lean::compiler::lcnf::basic::LetValue, x1: lean_types::init::prelude::Name, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::FVarId via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLetDecl___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLit" = crate::lcnf::constant_fold::mk_aux_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLit(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::init::prelude::Name, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::FVarId via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLit___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkAuxLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit" = crate::lcnf::constant_fold::get_nat_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit(x0: &lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.mkNatLit" = crate::lcnf::constant_fold::mk_nat_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit(x0: lean_obj::Nat, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::LetValue via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___redArg(x0, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.getStringLit" = crate::lcnf::constant_fold::get_string_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit(x0: &lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::LString> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.mkStringLit" = crate::lcnf::constant_fold::mk_string_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit(x0: lean_obj::LString, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::LetValue via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___redArg(x0, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.getBoolLit" = crate::lcnf::constant_fold::get_bool_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit(x0: &lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Boxed<bool>> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.mkBoolLit" = crate::lcnf::constant_fold::mk_bool_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit(x0: bool, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::LetValue via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___redArg(x0, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit" = crate::lcnf::constant_fold::get_char_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit(x0: &lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Boxed<u32>> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.mkCharLit" = crate::lcnf::constant_fold::mk_char_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit(x0: char, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::LetValue via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.getUSizeLit" = crate::lcnf::constant_fold::get_usize_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getUSizeLit(x0: &lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Boxed<u64>> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getUSizeLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getUSizeLit___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getUSizeLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.mkUSizeLit" = crate::lcnf::constant_fold::mk_usize_lit_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUSizeLit(x0: u64, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::LetValue via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUSizeLit___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUSizeLit___redArg(x0, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUSizeLit___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral" = crate::lcnf::constant_fold::get_pseudo_list_literal_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral(x0: lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Prod<lean_types::List<lean_types::lean::expr::FVarId>, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::level::Level>>> via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral___redArg(x0, x2 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.mkPseudoArrayLiteral" = crate::lcnf::constant_fold::mk_pseudo_array_literal_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkPseudoArrayLiteral(x0: &lean_obj::LArray<lean_types::lean::expr::FVarId>, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::level::Level, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::compiler::lcnf::basic::LetValue via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_mkPseudoArrayLiteral___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.foldArrayLiteral" = crate::lcnf::constant_fold::fold_array_literal_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.first" = crate::lcnf::constant_fold::folder_first_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first(x0: &lean_obj::LArray<lean_obj::Obj>, x1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnary" = crate::lcnf::constant_fold::folder_mk_unary {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnary(x0: _ O, x1: _ O, x2: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x3: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x4: lean_obj::Obj, x5: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnary___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnary___redArg(x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnary___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinary" = crate::lcnf::constant_fold::folder_mk_binary {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinary(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x4: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x6: lean_obj::Obj, x7: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinary___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinary___redArg(x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinary___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryDecisionProcedure" = crate::lcnf::constant_fold::folder_mk_binary_decision_procedure {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryDecisionProcedure(x0: _ O, x1: _ O, x2: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x3: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj, x6: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryDecisionProcedure___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryDecisionProcedure___redArg(x2, x3, x5, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryDecisionProcedure___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSizeDecisionProcedure" = crate::lcnf::constant_fold::folder_mk_binary_usize_decision_procedure {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___redArg(x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSize" = crate::lcnf::constant_fold::folder_mk_binary_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___redArg(x0, x1, x2 borrowed, x5 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryUSize" = crate::lcnf::constant_fold::folder_mk_unary_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___redArg(x0, x1, x2 borrowed, x5 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryToUSize" = crate::lcnf::constant_fold::folder_mk_unary_to_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___redArg(x1, x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryOfUSize" = crate::lcnf::constant_fold::folder_mk_unary_of_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutralUSize" = crate::lcnf::constant_fold::folder_left_neutral_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize(x0: u64, x1: u32, x2: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize___redArg(x0, x1, x2 borrowed, x5 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutralUSize" = crate::lcnf::constant_fold::folder_right_neutral_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize(x0: u64, x1: u32, x2: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize___redArg(x0, x1, x2 borrowed, x5 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilatorUSize" = crate::lcnf::constant_fold::folder_left_annihilator_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilatorUSize(x0: u64, x1: u32, x2: u64, x3: u32, x4: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilatorUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilatorUSize" = crate::lcnf::constant_fold::folder_right_annihilator_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilatorUSize(x0: u64, x1: u32, x2: u64, x3: u32, x4: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilatorUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral" = crate::lcnf::constant_fold::folder_left_neutral {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: _ O, x6: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___redArg(x1, x2, x3, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral" = crate::lcnf::constant_fold::folder_right_neutral {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: _ O, x6: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___redArg(x1, x2, x3, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator" = crate::lcnf::constant_fold::folder_left_annihilator {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x4: lean_types::init::prelude::BEq<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: &lean_obj::Obj, x9: _ O, x10: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x11: slot cell, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___redArg(x3, x4, x5, x6, x7, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator" = crate::lcnf::constant_fold::folder_right_annihilator {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x4: lean_types::init::prelude::BEq<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: &lean_obj::Obj, x9: _ O, x10: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x11: slot cell, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___redArg(x3, x4, x5, x6, x7, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg" = crate::lcnf::constant_fold::folder_same_arg {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg(x0: _ O, x1: _ O, x2: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: _ O, x6: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___redArg(x2, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArgUSize" = crate::lcnf::constant_fold::folder_same_arg_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArgUSize(x0: u64, x1: u32, x2: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArgUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent" = crate::lcnf::constant_fold::folder_idempotent {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent(x0: _ O, x1: &lean_obj::Obj, x2: _ O, x3: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___redArg(x3 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShift" = crate::lcnf::constant_fold::folder_div_shift {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShift" = crate::lcnf::constant_fold::folder_mul_rhs_shift {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShift(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShift___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShift___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShift___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShift" = crate::lcnf::constant_fold::folder_mul_lhs_shift {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShift(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShift___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShift___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShift___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShiftUSize" = crate::lcnf::constant_fold::folder_div_shift_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShiftUSize(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShiftUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShiftUSize" = crate::lcnf::constant_fold::folder_mul_rhs_shift_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShiftUSize(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulRhsShiftUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShiftUSize" = crate::lcnf::constant_fold::folder_mul_lhs_shift_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShiftUSize(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulLhsShiftUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral" = crate::lcnf::constant_fold::folder_left_right_neutral {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: _ O, x6: _ O, x7: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___redArg(x1, x2, x3, x4, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutralUSize" = crate::lcnf::constant_fold::folder_left_right_neutral_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutralUSize(x0: u64, x1: u32, x2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutralUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator" = crate::lcnf::constant_fold::folder_left_right_annihilator {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: _ O, x7: _ O, x8: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___redArg(x1, x2, x3, x4, x5, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilatorUSize" = crate::lcnf::constant_fold::folder_left_right_annihilator_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilatorUSize(x0: u64, x1: u32, x2: u64, x3: u32, x4: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilatorUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShift" = crate::lcnf::constant_fold::folder_mul_shift {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShift(x0: _ O, x1: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<lean_obj::Obj>, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShift___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShift___redArg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShift___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShiftUSize" = crate::lcnf::constant_fold::folder_mul_shift_usize {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShiftUSize(x0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mulShiftUSize___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.foldNatPow" = crate::lcnf::constant_fold::fold_nat_pow_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow___redArg(x0 borrowed, x3 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNat" = crate::lcnf::constant_fold::folder_of_nat {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___redArg(x0, x1 borrowed, x4 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNatLT" = crate::lcnf::constant_fold::folder_of_nat_lt {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___redArg(x0, x1 borrowed, x4 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.charOfNat" = crate::lcnf::constant_fold::folder_char_of_nat {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___redArg(x0 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.toNat" = crate::lcnf::constant_fold::folder_to_nat {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___redArg(x0 borrowed, x3 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.getObjTagNat" = crate::lcnf::constant_fold::folder_get_obj_tag_nat {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___redArg(x0 borrowed, x3 borrowed, x5 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.natCtorIdx" = crate::lcnf::constant_fold::folder_nat_ctor_idx {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___redArg(x0 borrowed, x3 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.foldTaskGet" = crate::lcnf::constant_fold::fold_task_get_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfFolderM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___redArg(x0 borrowed, x3 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getUSizePow2Exponent?" = crate::lcnf::constant_fold::get_usize_pow2_exponent_q_entry {
+        fn l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_getUSizePow2Exponent_x3f(x0: u64) -> lean_types::Option<lean_types::Boxed<u64>>;
+        boxed l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_getUSizePow2Exponent_x3f___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral.go" = crate::lcnf::constant_fold::get_pseudo_list_literal_go_entry {
+        fn l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral_go(x0: lean_types::lean::expr::FVarId, x1: lean_types::List<lean_types::lean::expr::FVarId>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::Prod<lean_types::List<lean_types::lean::expr::FVarId>, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::level::Level>>> via lean_types::monad::CompilerM<'_>;
+        boxed l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral_go___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral_go___redArg(x0, x1, x3 borrowed, void) boxed l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_getPseudoListLiteral_go___redArg___boxed;
     }
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 73153782b55bfbde
+//! ports.txt fingerprint: 80b57eb0e674be06
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -1934,14 +1934,6 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Arith_ClassifyResult_nonCommSemiring_elim___redArg(O, O) -> O; // Lean.Meta.Sym.Arith.ClassifyResult.nonCommSemiring.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Meta_Sym_Arith_ClassifyResult_none_elim(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.ClassifyResult.none.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_Sym_Arith_ClassifyResult_none_elim___redArg(O, O) -> O; // Lean.Meta.Sym.Arith.ClassifyResult.none.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Sym_Arith_modifyArithState(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.modifyArithState def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Sym_Arith_modifyArithState___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.modifyArithState (boxed)
-        l_Lean_Meta_Sym_Arith_modifyArithState___redArg(O, O) -> O; // Lean.Meta.Sym.Arith.modifyArithState._redArg def (Object, @& TObject, Void) : Object
-        l_Lean_Meta_Sym_Arith_modifyArithState___redArg___boxed(O, O, O) -> O; // Lean.Meta.Sym.Arith.modifyArithState._redArg (boxed)
-        l_Lean_Meta_Sym_Arith_withExpThreshold(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.withExpThreshold def (Erased, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Sym_Arith_withExpThreshold___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.withExpThreshold (boxed)
-        l_Lean_Meta_Sym_Arith_withExpThreshold___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.withExpThreshold._redArg def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Sym_Arith_withExpThreshold___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.withExpThreshold._redArg (boxed)
     ];
     aliases [l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult, l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult_default];
     globals [l_Lean_Meta_Sym_Arith_arithExt, l_Lean_Meta_Sym_Arith_instInhabitedCommRing, l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default, l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring, l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default, l_Lean_Meta_Sym_Arith_instInhabitedOrder, l_Lean_Meta_Sym_Arith_instInhabitedOrder_default, l_Lean_Meta_Sym_Arith_instInhabitedRing, l_Lean_Meta_Sym_Arith_instInhabitedRing_default, l_Lean_Meta_Sym_Arith_instInhabitedSemiring, l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default, l_Lean_Meta_Sym_Arith_instInhabitedState, l_Lean_Meta_Sym_Arith_instInhabitedState_default];
@@ -1960,6 +1952,16 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Arith_setExpThreshold(x0: lean_obj::Nat, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Arith_setExpThreshold___boxed;
         red_arg l_Lean_Meta_Sym_Arith_setExpThreshold___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Sym_Arith_setExpThreshold___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.modifyArithState" = crate::arith::types::entry_modify_arith_state {
+        fn l_Lean_Meta_Sym_Arith_modifyArithState(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_modifyArithState___boxed;
+        red_arg l_Lean_Meta_Sym_Arith_modifyArithState___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Sym_Arith_modifyArithState___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.withExpThreshold" = crate::arith::types::entry_with_exp_threshold {
+        fn l_Lean_Meta_Sym_Arith_withExpThreshold(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_withExpThreshold___boxed;
+        red_arg l_Lean_Meta_Sym_Arith_withExpThreshold___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Sym_Arith_withExpThreshold___redArg___boxed;
     }
 }
 

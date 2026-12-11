@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a4930457312d501e
+//! ports.txt fingerprint: e99336e434e51629
 
 lean_obj::export! {
     module lean = "Lean";
@@ -483,12 +483,10 @@ lean_obj::export! {
         l_Lean_FuzzyMatching_CharType_upper_elim___boxed(O, O, O, O) -> O; // Lean.FuzzyMatching.CharType.upper.elim (boxed)
         l_Lean_FuzzyMatching_CharType_upper_elim___redArg(O) -> O; // Lean.FuzzyMatching.CharType.upper.elim._redArg def (@& TObject) : TObject
         l_Lean_FuzzyMatching_CharType_upper_elim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharType.upper.elim._redArg (boxed)
-        l_Lean_FuzzyMatching_charRole(O, u8, O) -> u8; // Lean.FuzzyMatching.charRole def (@& TObject, UInt8, @& TObject) : UInt8
-        l_Lean_FuzzyMatching_charRole___boxed(O, O, O) -> O; // Lean.FuzzyMatching.charRole (boxed)
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_FuzzyMatching_instInhabitedCharRole: u8, l_Lean_FuzzyMatching_instInhabitedCharRole_default: u8, l_Lean_FuzzyMatching_instInhabitedScore_default: u16, l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_awful: u16, l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_instInhabitedScore: u16];
+    scalar_globals [l_Lean_FuzzyMatching_instInhabitedCharRole: u8, l_Lean_FuzzyMatching_instInhabitedCharRole_default: u8, l_Lean_FuzzyMatching_instInhabitedScore_default: u16, l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_instInhabitedScore: u16];
     port "Lean.FuzzyMatching.charType" = crate::data::fuzzy_matching::char_type {
         fn l_Lean_FuzzyMatching_charType(x0: char) -> u8 as lean_types::lean::data::fuzzy_matching::CharType;
         boxed l_Lean_FuzzyMatching_charType___boxed;
@@ -504,6 +502,55 @@ lean_obj::export! {
     port "Lean.FuzzyMatching.fuzzyMatch" = crate::data::fuzzy_matching::fuzzy_match {
         fn l_Lean_FuzzyMatching_fuzzyMatch(x0: &lean_obj::LString, x1: &lean_obj::LString, x2: f64) -> bool;
         boxed l_Lean_FuzzyMatching_fuzzyMatch___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.iterateLookaround" = crate::data::fuzzy_matching::iterate_lookaround_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_iterateLookaround(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::LString) -> lean_obj::LArray<lean_obj::Obj>;
+        red_arg l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_iterateLookaround___redArg(x1, x2);
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.containsInOrderLower" = crate::data::fuzzy_matching::contains_in_order_lower {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_containsInOrderLower(x0: &lean_obj::LString, x1: &lean_obj::LString) -> bool;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_containsInOrderLower___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.containsInOrderLower.go" = crate::data::fuzzy_matching::contains_in_order_lower_go_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_containsInOrderLower_go(x0: &lean_obj::LString, x1: &lean_obj::LString, x2: lean_types::init::prelude::PosRaw, x3: lean_types::init::prelude::PosRaw) -> bool;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_containsInOrderLower_go___boxed;
+    }
+    port "Lean.FuzzyMatching.charRole" = crate::data::fuzzy_matching::char_role_entry {
+        fn l_Lean_FuzzyMatching_charRole(x0: &lean_types::Option<lean_types::Boxed<lean_types::lean::data::fuzzy_matching::CharType>>, x1: u8 as lean_types::lean::data::fuzzy_matching::CharType, x2: &lean_types::Option<lean_types::Boxed<lean_types::lean::data::fuzzy_matching::CharType>>) -> u8 as lean_types::lean::data::fuzzy_matching::CharRole;
+        boxed l_Lean_FuzzyMatching_charRole___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.stringInfo" = crate::data::fuzzy_matching::string_info_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_stringInfo(x0: &lean_obj::LString) -> lean_obj::LArray<lean_types::Boxed<lean_types::lean::data::fuzzy_matching::CharRole>>;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_stringInfo___boxed;
+    }
+    global l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_awful: u16 = crate::data::fuzzy_matching::score_awful_entry;
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.isAwful" = crate::data::fuzzy_matching::score_is_awful_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_isAwful(x0: u16) -> bool;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_isAwful___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.map" = crate::data::fuzzy_matching::score_map_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_map(x0: u16, x1: lean_obj::Obj) -> u16;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_map___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.toInt16?" = crate::data::fuzzy_matching::score_to_int16_q_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_toInt16_x3f(x0: u16) -> lean_types::Option<lean_types::Boxed<u16>>;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_toInt16_x3f___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.toInt?" = crate::data::fuzzy_matching::score_to_int_q_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_toInt_x3f(x0: u16) -> lean_types::Option<lean_obj::Int>;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_toInt_x3f___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.ofInt16!" = crate::data::fuzzy_matching::score_of_int16_bang_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_ofInt16_x21(x0: u16) -> u16;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_ofInt16_x21___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.selectBest" = crate::data::fuzzy_matching::select_best_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_selectBest(x0: u16, x1: u16) -> u16;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_selectBest___boxed;
+    }
+    port "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.fuzzyMatchCore" = crate::data::fuzzy_matching::fuzzy_match_core_entry {
+        fn l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_fuzzyMatchCore(x0: &lean_obj::LString, x1: &lean_obj::LString, x2: &lean_obj::LArray<lean_types::Boxed<lean_types::lean::data::fuzzy_matching::CharRole>>, x3: &lean_obj::LArray<lean_types::Boxed<lean_types::lean::data::fuzzy_matching::CharRole>>) -> lean_types::Option<lean_obj::Int>;
+        boxed l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_fuzzyMatchCore___boxed;
     }
 }
 
@@ -532,7 +579,7 @@ lean_obj::export! {
         l_Lean_Html_text_elim___redArg(O, O) -> O; // Lean.Html.text.elim._redArg def (Object, TObject) : TObject
         l_Lean_instToExprHtml_toExpr(O) -> O; // Lean.instToExprHtml.toExpr def (Object) : Object
     ];
-    aliases [l_Lean_Html_instAppend, l_Lean_Html_instCoeArray, l_Lean_Html_instCoeList, l_Lean_Html_instCoeOption, l_Lean_Html_instCoeString, l_Lean_Html_instFromJson, l_Lean_Html_instQuoteMkStr1, l_Lean_Html_instToJson, l_Lean_instBEqHtml, l_Lean_instHashableHtml, l_Lean_instInhabitedHtml, l_Lean_instInhabitedHtml_default, l_Lean_instReprHtml, l_Lean_instTypeNameHtml];
+    aliases [l_Lean_instBEqHtml, l_Lean_instHashableHtml, l_Lean_instInhabitedHtml, l_Lean_instInhabitedHtml_default, l_Lean_instReprHtml, l_Lean_instTypeNameHtml];
     globals [l_Lean_instToExprHtml];
     scalar_globals [];
     global l_Lean_Html_empty = crate::data::html::empty;
@@ -579,6 +626,14 @@ lean_obj::export! {
     port "Lean.Html.instFromJson.from?" = crate::data::html::from_json_from_q {
         fn l_Lean_Html_instFromJson_from_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::html::basic::Html>;
     }
+    global l_Lean_Html_instCoeString = crate::data::html::inst_coe_string;
+    global l_Lean_Html_instAppend = crate::data::html::inst_append;
+    global l_Lean_Html_instCoeArray = crate::data::html::inst_coe_array;
+    global l_Lean_Html_instCoeList = crate::data::html::inst_coe_list;
+    global l_Lean_Html_instCoeOption = crate::data::html::inst_coe_option;
+    global l_Lean_Html_instToJson = crate::data::html::inst_to_json;
+    global l_Lean_Html_instFromJson = crate::data::html::inst_from_json;
+    global l_Lean_Html_instQuoteMkStr1 = crate::data::html::inst_quote_mk_str1;
     port "Lean.instBEqHtml.beq" = crate::derived::lean_inst_beq_html_beq {
         fn l_Lean_instBEqHtml_beq(x0: &lean_types::lean::data::html::basic::Html, x1: &lean_types::lean::data::html::basic::Html) -> bool;
         boxed l_Lean_instBEqHtml_beq___boxed;
@@ -11753,7 +11808,7 @@ lean_obj::export! {
         l_Lean_Firefox_instToJsonSamplesTable_toJson(O) -> O; // Lean.Firefox.instToJsonSamplesTable.toJson def (Object) : TObject
         l_Lean_Firefox_instToJsonThread_toJson(O) -> O; // Lean.Firefox.instToJsonThread.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Firefox_categories, l_Lean_Firefox_instAddMilliseconds, l_Lean_Firefox_instCoeFloatMicroseconds, l_Lean_Firefox_instCoeFloatMilliseconds, l_Lean_Firefox_instFromJsonCategory, l_Lean_Firefox_instFromJsonFrameTable, l_Lean_Firefox_instFromJsonFuncTable, l_Lean_Firefox_instFromJsonMicroseconds, l_Lean_Firefox_instFromJsonMilliseconds, l_Lean_Firefox_instFromJsonProfile, l_Lean_Firefox_instFromJsonProfileMeta, l_Lean_Firefox_instFromJsonRawMarkerTable, l_Lean_Firefox_instFromJsonResourceTable, l_Lean_Firefox_instFromJsonSampleUnits, l_Lean_Firefox_instFromJsonSamplesTable, l_Lean_Firefox_instFromJsonStackTable, l_Lean_Firefox_instFromJsonThread, l_Lean_Firefox_instInhabitedFrameTable, l_Lean_Firefox_instInhabitedFrameTable_default, l_Lean_Firefox_instOfScientificMicroseconds, l_Lean_Firefox_instOfScientificMilliseconds, l_Lean_Firefox_instToJsonCategory, l_Lean_Firefox_instToJsonFrameTable, l_Lean_Firefox_instToJsonFuncTable, l_Lean_Firefox_instToJsonMicroseconds, l_Lean_Firefox_instToJsonMilliseconds, l_Lean_Firefox_instToJsonProfile, l_Lean_Firefox_instToJsonProfileMeta, l_Lean_Firefox_instToJsonRawMarkerTable, l_Lean_Firefox_instToJsonResourceTable, l_Lean_Firefox_instToJsonSampleUnits, l_Lean_Firefox_instToJsonSamplesTable, l_Lean_Firefox_instToJsonStackTable, l_Lean_Firefox_instToJsonThread];
+    aliases [l_Lean_Firefox_categories, l_Lean_Firefox_instFromJsonCategory, l_Lean_Firefox_instFromJsonFrameTable, l_Lean_Firefox_instFromJsonFuncTable, l_Lean_Firefox_instFromJsonProfile, l_Lean_Firefox_instFromJsonProfileMeta, l_Lean_Firefox_instFromJsonRawMarkerTable, l_Lean_Firefox_instFromJsonResourceTable, l_Lean_Firefox_instFromJsonSampleUnits, l_Lean_Firefox_instFromJsonSamplesTable, l_Lean_Firefox_instFromJsonStackTable, l_Lean_Firefox_instFromJsonThread, l_Lean_Firefox_instInhabitedFrameTable, l_Lean_Firefox_instInhabitedFrameTable_default, l_Lean_Firefox_instToJsonCategory, l_Lean_Firefox_instToJsonFrameTable, l_Lean_Firefox_instToJsonFuncTable, l_Lean_Firefox_instToJsonProfile, l_Lean_Firefox_instToJsonProfileMeta, l_Lean_Firefox_instToJsonRawMarkerTable, l_Lean_Firefox_instToJsonResourceTable, l_Lean_Firefox_instToJsonSampleUnits, l_Lean_Firefox_instToJsonSamplesTable, l_Lean_Firefox_instToJsonStackTable, l_Lean_Firefox_instToJsonThread];
     globals [l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1, l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_Firefox_Profile_export_spec__6___redArg___closed__0___boxed__const__1, l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1];
     scalar_globals [l_Lean_Firefox_instInhabitedMilliseconds: f64, l_Lean_Firefox_instInhabitedMilliseconds_default: f64];
     port "Lean.Firefox.Thread.new" = crate::util::profiler::thread_new {
@@ -11769,6 +11824,15 @@ lean_obj::export! {
     port "Lean.Firefox.Profile.collide" = crate::util::profiler::profile_collide {
         fn l_Lean_Firefox_Profile_collide(x0: lean_obj::LArray<lean_types::lean::util::profiler::Profile>) -> lean_types::Option<lean_types::lean::util::profiler::Profile>;
     }
+    global l_Lean_Firefox_instCoeFloatMilliseconds = crate::util::profiler::inst_coe_float_milliseconds;
+    global l_Lean_Firefox_instOfScientificMilliseconds = crate::util::profiler::inst_of_scientific_milliseconds;
+    global l_Lean_Firefox_instToJsonMilliseconds = crate::util::profiler::inst_to_json_milliseconds;
+    global l_Lean_Firefox_instFromJsonMilliseconds = crate::util::profiler::inst_from_json_milliseconds;
+    global l_Lean_Firefox_instAddMilliseconds = crate::util::profiler::inst_add_milliseconds;
+    global l_Lean_Firefox_instCoeFloatMicroseconds = crate::util::profiler::inst_coe_float_microseconds;
+    global l_Lean_Firefox_instOfScientificMicroseconds = crate::util::profiler::inst_of_scientific_microseconds;
+    global l_Lean_Firefox_instToJsonMicroseconds = crate::util::profiler::inst_to_json_microseconds;
+    global l_Lean_Firefox_instFromJsonMicroseconds = crate::util::profiler::inst_from_json_microseconds;
     port "Lean.Firefox.instFromJsonCategory.fromJson" = crate::derived::lean_firefox_inst_from_json_category_from_json {
         fn l_Lean_Firefox_instFromJsonCategory_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::Category>;
     }
@@ -11811,6 +11875,29 @@ lean_obj::export! {
     }
     port "Lean.Firefox.instToJsonStackTable.toJson" = crate::derived::lean_firefox_inst_to_json_stack_table_to_json {
         fn l_Lean_Firefox_instToJsonStackTable_toJson(x0: lean_types::lean::util::profiler::StackTable) -> lean_types::lean::data::json::basic::Json;
+    }
+}
+
+lean_obj::export! {
+    module lean_util_profilerserver = "Lean.Util.ProfilerServer";
+    initializers runtime_initialize_Lean_Util_ProfilerServer, meta_initialize_Lean_Util_ProfilerServer, initialize_Lean_Util_ProfilerServer;
+    imports [
+        Lean_Util_Profiler: runtime_initialize_Lean_Util_Profiler, initialize_Lean_Util_Profiler;
+        Std_Http: runtime_initialize_Std_Http, initialize_Std_Http;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+    ];
+    phases runtime [runtime_initialize_Lean_Util_Profiler, runtime_initialize_Std_Http, runtime_initialize_Init_System_Platform, runtime_initialize_Init_System_IO] meta [];
+    forward [
+        l_Lean_Firefox_Profile_serve(O) -> O; // Lean.Firefox.Profile.serve def (Object, Void) : Object
+        l_Lean_Firefox_Profile_serve___boxed(O, O) -> O; // Lean.Firefox.Profile.serve (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Util.ProfilerServer.0.Lean.Firefox.openInBrowser" = crate::util::profiler_server::open_in_browser {
+        fn l___private_Lean_Util_ProfilerServer_0__Lean_Firefox_openInBrowser(x0: lean_obj::LString, x1: void) -> eio ();
+        boxed l___private_Lean_Util_ProfilerServer_0__Lean_Firefox_openInBrowser___boxed;
     }
 }
 
@@ -12630,5 +12717,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean, lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_metavarcontext, lean_subexpr, lean_syntax, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
+    entry_points [lean, lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_metavarcontext, lean_subexpr, lean_syntax, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
 }
