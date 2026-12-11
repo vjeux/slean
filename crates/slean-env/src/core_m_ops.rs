@@ -1342,9 +1342,6 @@ lean_obj::import! {
     pap fn madn_lam_2_pap(menv: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj) -> lean_obj::closure::Closure =
         "l_Lean_mkAuxDeclName___redArg___lam__2" / 6;
 }
-fn madn_field(o: &Obj, i: usize) -> Obj {
-    o.ctor().expect("a type class instance").field(i).clone()
-}
 fn madn_bind(bind: &Obj, x: Obj, f: Obj) -> Obj {
     let c = lean_obj::closure::Closure::cast_ref(bind);
     lean_obj::closure::Closure::from_obj(c.apply2(Obj::boxed(0), Obj::boxed(0))).apply2(x, f)
@@ -1369,7 +1366,10 @@ pub fn madn_lam_1(ngen: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj, env: Obj
 }
 /// `_lam_2` (the generator): `getEnv`, then `_lam_1`.
 pub fn madn_lam_2(menv: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj, ngen: Obj) -> Obj {
-    let get_env = madn_field(&menv, 0);
+    let get_env = {
+        use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+        MonadEnv::<Obj>::cast_ref(&menv).get_env().clone()
+    };
     let k = madn_lam_1_pap(ngen, kind, pure, set, bind.clone());
     madn_bind(&bind, get_env, k.into_obj())
 }
@@ -1381,13 +1381,20 @@ pub fn mk_aux_decl_name(
     mngen: lean_types::lean::core_m::MonadDeclNameGenerator<Obj>,
     kind: Name,
 ) -> Obj {
-    let (monad, menv, mngen) = (monad.into_obj(), menv.into_obj(), mngen.into_obj());
-    let applicative = madn_field(&monad, 0);
-    let bind = madn_field(&monad, 1);
-    let get_ngen = madn_field(&mngen, 0);
-    let set_ngen = madn_field(&mngen, 1);
-    let pure = madn_field(&applicative, 1);
-    let k = madn_lam_2_pap(menv, kind.into_obj(), pure, set_ngen, bind.clone());
+    use lean_types::init::prelude::{ApplicativeApi, MonadApi};
+    use lean_types::lean::core_m::MonadDeclNameGeneratorApi;
+    // single-field classes (`Pure`, `Bind`) are their field
+    let bind = monad.to_bind().clone().into_obj();
+    let pure = monad.to_applicative().to_pure().clone().into_obj();
+    let get_ngen = mngen.get_decl_n_gen().clone();
+    let set_ngen = mngen.set_decl_n_gen().clone();
+    let k = madn_lam_2_pap(
+        menv.into_obj(),
+        kind.into_obj(),
+        pure,
+        set_ngen,
+        bind.clone(),
+    );
     madn_bind(&bind, get_ngen, k.into_obj())
 }
 
