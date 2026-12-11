@@ -5496,3 +5496,183 @@ pub fn add_lval_arg(
     m.restore(&s)?;
     r
 }
+
+/// `resolveDottedIdentFn.go id explicitUnivs resultType expectedType previousExceptions` (private
+/// in Lean): `.id` resolved in the namespace of the head constant of the expected type's result
+/// type, unfolding that type while resolution fails (the earlier failures logged when none is
+/// left).
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_dotted_ident_fn_go(
+    m: &mut TermM<'_>,
+    id: Name,
+    explicit_univs: List<lean_types::lean::level::Level>,
+    result_type: Expr,
+    expected_type: Expr,
+    previous_exceptions: LArray<Exception>,
+) -> Result<Obj> {
+    use lean_calls::lean::elab::app as ca;
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::expr::ExprView;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let result_type = ca::instantiate_mvars_at_mk_motive(m.inner_mut(), result_type)?;
+    let result_type_fn = lean_calls::lean::expr::get_app_fn(&result_type);
+    let invalid_dotted_ident = || name_of(&["lean", "invalidDottedIdent"]);
+    let body = |m: &mut TermM<'_>| -> Result<Obj> {
+        crate::term::term_elab_m::try_postpone_if_mvar(m, result_type_fn.clone())?;
+        match result_type_fn.view() {
+            ExprView::Const { decl_name, .. } => {
+                let decl_name = decl_name.clone();
+                let env = m.inner().inner().with_state(|s| s.env().clone());
+                if ca::is_inaccessible_private_name_at_elab_app_lvals_aux(m, decl_name.clone())? {
+                    let msg = MessageData::compose(
+                        MessageData::compose(
+                            text("The private declaration `"),
+                            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                        ),
+                        text("` is not accessible in the current context"),
+                    );
+                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                }
+                let core_ctx = m.inner().inner().ctx().clone();
+                let full_name = lean_calls::init::prelude::name_append(
+                    lean_calls::lean::private_name::private_to_user_name(decl_name),
+                    id.clone(),
+                );
+                let opts = lean_calls::lean::core_m::checked_options(&core_ctx);
+                let candidates: Vec<Name> =
+                    lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+                        env,
+                        &opts,
+                        <Name as lean_types::init::prelude::NameApi>::anonymous(),
+                        core_ctx.to_cold().open_decls().clone(),
+                        full_name.clone(),
+                    )
+                    .iter()
+                    .filter(|p| p.snd().iter().next().is_none())
+                    .map(|p| p.fst().clone())
+                    .collect();
+                let r#ref = core_ctx.r#ref().clone();
+                if !candidates.is_empty() {
+                    return ca::dotted_ident_consts_at_resolve_dotted_ident_fn_go(
+                        m,
+                        explicit_univs.clone(),
+                        List::from_vec(candidates),
+                        List::<Obj>::nil().into_obj(),
+                    );
+                }
+                if let Some(local) =
+                    ca::resolve_local_name_at_resolve_dotted_ident_fn_go(m, full_name.clone())?
+                        .get()
+                {
+                    if local.snd().iter().next().is_none() {
+                        let fvar = local.fst().clone();
+                        if explicit_univs.iter().next().is_some() {
+                            lean_calls::lean::elab::term::term_elab_m::throw_invalid_explicit_universes_for_local::<Obj>(
+                                m,
+                                fvar.clone(),
+                            )?;
+                        }
+                        let entry = lean_types::Prod::new(
+                            fvar.into_obj(),
+                            lean_types::Prod::new(
+                                r#ref,
+                                lean_types::Prod::new(List::<Obj>::nil(), List::<Obj>::nil()),
+                            )
+                            .into_obj(),
+                        );
+                        return Ok(List::cons(entry, List::nil()).into_obj());
+                    }
+                }
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(
+                            text("Unknown constant `"),
+                            lean_calls::lean::message::of_const_name(full_name.clone(), false),
+                        ),
+                        text("`"),
+                    ),
+                    lean_calls::lean::message::note(MessageData::compose(
+                        MessageData::compose(
+                            MessageData::compose(
+                                text("Inferred this name from the expected resulting type of `."),
+                                lean_calls::lean::message::of_name(id.clone()),
+                            ),
+                            text("`:"),
+                        ),
+                        indent_expr(expected_type.clone()),
+                    )),
+                );
+                ca::throw_unknown_identifier_at_resolve_lval_aux(m, &r#ref, msg, full_name)
+            }
+            ExprView::Sort { .. } => {
+                let msg = MessageData::compose(
+                    text("Invalid dotted identifier notation: Not supported on type universe"),
+                    indent_expr(result_type_fn.clone()),
+                );
+                ca::throw_named_error_at_resolve_lval_aux(m, invalid_dotted_ident(), msg)
+            }
+            _ => {
+                if lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn(
+                    &expected_type,
+                )) {
+                    return resolve_dotted_ident_fn_throw_no_expected_type(m, id.clone());
+                }
+                let msg = [
+                    text("Invalid dotted identifier notation: The expected type of `."),
+                    lean_calls::lean::message::of_name(id.clone()),
+                    text("`"),
+                    indent_expr(expected_type.clone()),
+                    text("\nis not of the form `C ...` or `... → C ...` where C is a constant"),
+                ]
+                .into_iter()
+                .reduce(MessageData::compose)
+                .expect("nonempty");
+                ca::throw_named_error_at_resolve_lval_aux(m, invalid_dotted_ident(), msg)
+            }
+        }
+    };
+    crate::term::term_elab_m::try_catch(m, body, |m, ex| {
+        if !matches!(ex.view(), ExceptionView::Error { .. }) {
+            return Err(ex);
+        }
+        match lean_calls::lean::meta::whnf::unfold_definition_q(
+            m.inner_mut(),
+            result_type.clone(),
+            false,
+        )?
+        .get()
+        {
+            Some(rt) => {
+                let prev = previous_exceptions.clone().push(ex);
+                let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                    vec![
+                        id.clone().into_obj(),
+                        explicit_univs.clone().into_obj(),
+                        expected_type.clone().into_obj(),
+                        prev.into_obj(),
+                    ],
+                    1,
+                    |m, caps, a| {
+                        resolve_dotted_ident_fn_go(
+                            m,
+                            Name::from_obj(caps[0].clone()),
+                            List::from_obj(caps[1].clone()),
+                            Expr::from_obj(a[0].clone()),
+                            Expr::from_obj(caps[2].clone()),
+                            LArray::from_obj(caps[3].clone()),
+                        )
+                        .map_err(|e| e.into_obj())
+                    },
+                );
+                resolve_dotted_ident_fn_with_forall_body(m, rt.clone(), k.into_obj())
+            }
+            None => {
+                for e in previous_exceptions.iter() {
+                    ca::log_exception_at_resolve_dotted_ident_fn_go(m, e.clone())?;
+                }
+                Err(ex)
+            }
+        }
+    })
+}
