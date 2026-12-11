@@ -468,6 +468,30 @@ fn code_owner(func: &str) -> String {
             .count();
         return f[..p + "___closed__".len() + digits].to_string();
     }
+    // A specialization (`A___at___B_spec_N`, maybe nested) is its own node: B's code calls it, but
+    // other code can share it, and a reference to it is a use of neither A nor B (build, Dec 10:
+    // addMessageContextFull's spec named after varToExpr, called from bvAcNormalizePass). Its
+    // wrappers and lambdas are its own.
+    if f.contains("___at___") {
+        let mut base = f;
+        loop {
+            let before = base.len();
+            for s in ["___boxed", "___redArg"] {
+                base = base.strip_suffix(s).unwrap_or(base);
+            }
+            for m in ["___lam__", "___elam__"] {
+                if let Some(p) = base.rfind(m)
+                    && base[p + m.len()..].chars().all(|c| c.is_ascii_digit())
+                {
+                    base = &base[..p];
+                }
+            }
+            if base.len() == before {
+                break;
+            }
+        }
+        return base.to_string();
+    }
     let o = owner_symbols(func);
     o.last().cloned().unwrap_or_default()
 }
