@@ -975,7 +975,7 @@ pub mod document_formatter {
                 }
                 Ok(Obj::boxed(0))
             });
-            let inner = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+            let inner = Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {
                 f::visit_args(m, push_all.clone().into_obj()).map_err(|e| e.into_obj())
             });
             f::visit_args(m, inner.into_obj()).map_err(|e| e.into_obj())

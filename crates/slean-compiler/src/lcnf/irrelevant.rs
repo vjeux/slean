@@ -130,7 +130,7 @@ fn relevant_ctor_fields_go(
     let ty = info.to_constant_val().r#type().clone();
     let trivial = trivial_type.clone();
     run_meta(m, move |mm| {
-        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(
             2,
             move |mm, a| {
                 let xs = lean_obj::LArray::<lean_types::lean::expr::Expr>::from_obj(a[0].clone());
@@ -183,7 +183,7 @@ pub fn get_relevant_ctor_fields_q(
     if !private(val.induct()) && private(ctor_name) {
         let trivial = trivial_type.clone();
         let v2 = val.clone();
-        let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+        let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(
             0,
             move |m, _| {
                 relevant_ctor_fields_go(m, &v2, &trivial)
