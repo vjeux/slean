@@ -2080,3 +2080,8 @@ _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignUnassigned
 # unreferenced (oracle refscan e90ffd83: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.ematchOnly.go
 # CommRing.DenoteExpr: Rust over traits for Rust callers (Internal); the module swaps whole (spec 016 FR31) so the all-Rust startup owns its initializer
 Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr = module
+# CommRing.Types' lifting instances (monad-generic, dictionary-passing)
+# pending (batch 27, written, not yet gated): Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadLift = arith::comm_ring::monad_insts::inst_monad_ring_state_of_monad_lift
+# pending (batch 27, written, not yet gated): Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateOfMonadLift = arith::comm_ring::monad_insts::inst_monad_comm_ring_state_of_monad_lift
+# pending (batch 27, written, not yet gated): Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateOfMonadLift = arith::comm_ring::monad_insts::inst_monad_semiring_state_of_monad_lift
+# pending (batch 27, written, not yet gated): Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadOfMonadCommRingState = arith::comm_ring::monad_insts::inst_monad_ring_state_of_monad_of_monad_comm_ring_state

@@ -7,6 +7,7 @@ pub mod eq_cnstr;
 pub mod instances;
 pub mod internalize;
 pub mod inv;
+pub mod monad_insts;
 pub mod non_comm;
 pub mod power;
 pub mod pp;

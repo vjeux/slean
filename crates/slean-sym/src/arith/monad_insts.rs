@@ -33,7 +33,7 @@ use lean_types::lean::meta::sym::arith::types::{
 };
 
 /// `liftM x` through the `MonadLift m n` dictionary (its `monadLift`).
-fn lift(inst_lift: &MonadLift<Obj>, x: Obj) -> Obj {
+pub fn lift(inst_lift: &MonadLift<Obj>, x: Obj) -> Obj {
     lift_with(inst_lift.monad_lift(), x)
 }
 
@@ -43,7 +43,7 @@ fn lift_with(monad_lift: &Obj, x: Obj) -> Obj {
 }
 
 /// `fun a => liftM (f a)`: a lifted operation of one argument.
-fn lift1(inst_lift: &MonadLift<Obj>, f: Obj) -> Obj {
+pub fn lift1(inst_lift: &MonadLift<Obj>, f: Obj) -> Obj {
     Closure::from_fn_with(vec![f, inst_lift.monad_lift().clone()], 1, |caps, args| {
         let x = Closure::cast_ref(&caps[0]).apply1(args[0].clone());
         lift_with(&caps[1], x)
@@ -117,7 +117,7 @@ pub fn inst_monad_mk_var_of_monad_lift(
 }
 
 /// `x >>= fun a => pure (g a)` through the `Monad m` dictionary.
-fn map_pure(monad: &Monad<Obj>, x: Obj, g: fn(Obj) -> Obj) -> Obj {
+pub fn map_pure(monad: &Monad<Obj>, x: Obj, g: fn(Obj) -> Obj) -> Obj {
     let pure = monad.to_applicative().to_pure().pure().clone();
     let k = Closure::from_fn_with(vec![pure], 1, move |caps, args| {
         Closure::cast_ref(&caps[0]).apply2(Obj::boxed(0), g(args[0].clone()))
@@ -168,4 +168,18 @@ pub fn inst_monad_semiring_of_monad_of_monad_comm_semiring(
         },
     );
     MonadSemiring::mk(get, modify.into_obj())
+}
+
+/// `fun f => modify fun s => set s (f (get s))`: a `modifyX` through a `modifyY` whose state
+/// holds the `X` one in a field (`get`/`set` that field).
+pub fn modify_field(modify: Obj, get: fn(&Obj) -> Obj, set: fn(Obj, Obj) -> Obj) -> Obj {
+    Closure::from_fn_with(vec![modify], 1, move |caps, args| {
+        let upd = Closure::from_fn_with(vec![args[0].clone()], 1, move |caps, args| {
+            let s = args[0].clone();
+            let x = Closure::cast_ref(&caps[0]).apply1(get(&s));
+            set(s, x)
+        });
+        Closure::cast_ref(&caps[0]).apply1(upd.into_obj())
+    })
+    .into_obj()
 }
