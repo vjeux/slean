@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1d9dc5fa66fe3b65
+//! ports.txt fingerprint: ef8cde709d77e82a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -572,7 +572,7 @@ lean_obj::export! {
         l_Lean_withSetOption___redArg(O, O, O, O, O) -> O; // Lean.withSetOption._redArg def (TObject, Object, Object, TObject, TObject) : TObject
     ];
     aliases [l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags];
-    globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_instAddMessageContextCoreM, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats];
+    globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats];
     scalar_globals [l_Lean_instInhabitedOptionFlags: u16, l_Lean_instInhabitedOptionFlags_default: u16];
     global l_Lean_Core_instInhabitedCache = crate::derived::lean_core_inst_inhabited_cache;
     global l_Lean_Core_instInhabitedCache_default = crate::derived::lean_core_inst_inhabited_cache_default;
@@ -898,6 +898,7 @@ lean_obj::export! {
     }
     global l_Lean_instMonadRuntimeExceptionCoreM = crate::globals::inst_monad_runtime_exception_core_m;
     global l_Lean_Core_instMonadCoreM = crate::globals::core_inst_monad_core_m;
+    global l_Lean_Core_instAddMessageContextCoreM = crate::globals::core_inst_add_message_context_core_m;
     port "Lean.Core.instMonadCoreM._lam_0" = crate::globals::core_monad_pure_l {
         fn l_Lean_Core_instMonadCoreM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
         boxed l_Lean_Core_instMonadCoreM___lam__0___boxed;

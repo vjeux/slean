@@ -865,3 +865,24 @@ pub fn core_report_violation(
         Closure::cast_ref(&f).apply1(opts.into_obj()),
     )
 }
+
+lean_obj::import! {
+    pap fn add_message_context_partial_pap(erased: Obj, monad: Obj, menv: Obj, mopts: Obj) -> Closure =
+        "l_Lean_addMessageContextPartial" / 5;
+}
+
+/// `instance : AddMessageContext CoreM where addMessageContext := addMessageContextPartial`: the
+/// single method, `addMessageContextPartial` at `CoreM`'s `Monad`, `MonadEnv` and `MonadOptions`
+/// (a closed term).
+pub fn core_inst_add_message_context_core_m() -> Obj {
+    static G: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        add_message_context_partial_pap(
+            Obj::boxed(0),
+            core_inst_monad_core_m(),
+            core_inst_monad_env_core_m(),
+            core_inst_monad_options_core_m(),
+        )
+        .into_obj()
+    });
+    G.get().clone()
+}
