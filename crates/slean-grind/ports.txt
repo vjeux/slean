@@ -726,6 +726,16 @@ Lean.Meta.Grind.isExtTheorem = grind_m::is_ext_theorem
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.hashRoot = congr::hash_root
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.hasSameRoot = congr::has_same_root
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.useFunCC' = congr::use_fun_cc_prime
+# Grind.Types' startup code (compiler-ir, for kernel): the option initFns and solverExtensionsRef's
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4 = types_startup::init_fn_grind_debug
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4279394152._hygCtx._hyg.4 = types_startup::init_fn_backward_grind_normalizer
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.669249035._hygCtx._hyg.4 = types_startup::init_fn_grind_debug_proofs
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4176544910._hygCtx._hyg.4 = types_startup::init_fn_grind_warning
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4222408854._hygCtx._hyg.4 = types_startup::init_fn_grind_unused_lemma_threshold
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1317293615._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.54529337._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics_cost_threshold
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.2473001889._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics_branch_threshold
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4050349543._hygCtx._hyg.2 = types_startup::init_fn_solver_extensions_ref
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.congrHash = congr::entry_congr_hash
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.isCongruent = congr::entry_is_congruent
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.updateSplitArgPosMap = split_info::update_split_arg_pos_map
