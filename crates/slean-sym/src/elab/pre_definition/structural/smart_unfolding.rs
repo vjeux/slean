@@ -204,3 +204,40 @@ pub fn entry_add_smart_unfolding_def_aux(
 ) -> Res<PreDefinition> {
     add_smart_unfolding_def_aux(m, &pre_def, &rec_arg_pos)
 }
+
+/// `addSmartUnfoldingDef docCtx preDef recArgPos` (`TermElabM`): unless `preDef` is a proof, its
+/// smart-unfolding definition (`addSmartUnfoldingDefAux`) added by `addNonRec` (`cleanupValue`,
+/// no proof abstraction), with the info trees disabled (`withEnableInfoTree false`).
+pub fn add_smart_unfolding_def(
+    m: &mut lean_types::monad::TermM<'_>,
+    doc_ctx: lean_types::Prod<
+        lean_types::lean::local_context::LocalContext,
+        LArray<lean_types::lean::metavar_context::LocalInstance>,
+    >,
+    pre_def: PreDefinition,
+    rec_arg_pos: Nat,
+) -> Res<()> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    if lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), pre_def.r#type().clone())? {
+        return Ok(());
+    }
+    let set_enabled = |m: &mut lean_types::monad::TermM<'_>, flag: bool| {
+        m.inner_mut().inner_mut().state().update(|s| {
+            let is = s.info_state().clone();
+            s.with_info_state(is.with_enabled(flag))
+        })
+    };
+    let saved = m.inner().inner().with_state(|s| s.info_state().enabled());
+    set_enabled(m, false);
+    let r = (|| -> Res<()> {
+        let unfold = add_smart_unfolding_def_aux(m.inner_mut(), &pre_def, &rec_arg_pos)?;
+        let all = lean_types::List::from_vec(vec![unfold.decl_name().clone()]);
+        lean_calls::lean::elab::pre_definition::basic::add_non_rec(
+            m, doc_ctx, unfold, true, all, true, true, false, false,
+        )
+        .map(drop)
+    })();
+    set_enabled(m, saved);
+    r
+}

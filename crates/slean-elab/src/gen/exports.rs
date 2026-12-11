@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 990996824c393c47
+//! ports.txt fingerprint: 31e4d5e54bd2f4dc
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -9567,6 +9567,34 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.Basic.2854690999._hygCtx._hyg.4" = crate::options_startup::init_fn_diagnostics_threshold_proof_size {
         fn l___private_Lean_Elab_PreDefinition_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_PreDefinition_Basic_2854690999____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_eqnsutils_pending;
+    port "Lean.Elab.Eqns.tryURefl" = crate::pre_definition::eqns_utils::try_u_refl {
+        fn l_Lean_Elab_Eqns_tryURefl(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Eqns_tryURefl___boxed;
+    }
+    port "Lean.Elab.Eqns.deltaLHS" = crate::pre_definition::eqns_utils::delta_lhs {
+        fn l_Lean_Elab_Eqns_deltaLHS(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Eqns_deltaLHS___boxed;
+    }
+    port "Lean.Elab.Eqns.whnfReducibleLHS?" = crate::pre_definition::eqns_utils::whnf_reducible_lhs_q {
+        fn l_Lean_Elab_Eqns_whnfReducibleLHS_x3f(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Eqns_whnfReducibleLHS_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_structural_indgroupinfo_pending;
+    port "Lean.Elab.Structural.IndGroupInst.isDefEq" = crate::pre_definition::structural::ind_group_info::ind_group_inst_is_def_eq {
+        fn l_Lean_Elab_Structural_IndGroupInst_isDefEq(x0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, x1: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_IndGroupInst_isDefEq___boxed;
+    }
+    port "Lean.Elab.Structural.IndGroupInst.nestedTypeFormers" = crate::pre_definition::structural::ind_group_info::ind_group_inst_nested_type_formers {
+        fn l_Lean_Elab_Structural_IndGroupInst_nestedTypeFormers(x0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_IndGroupInst_nestedTypeFormers___boxed;
     }
 }
 
