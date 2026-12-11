@@ -333,7 +333,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
                 "commit",
                 "-q",
                 "-m",
-                "Cargo.toml: identical keys a merge doubled, deduplicated (lander)",
+                "Cargo.toml keys and ports.txt entries a merge doubled verbatim, deduplicated (lander)",
             ],
         );
     }
@@ -720,6 +720,37 @@ fn dedupe_manifests(dir: &Path) -> bool {
             if t.starts_with('[') {
                 seen.clear();
             } else if t.contains('=') && !t.starts_with('#') && !seen.insert(t.to_string()) {
+                dropped = true;
+                continue;
+            }
+            out.push_str(l);
+            out.push('\n');
+        }
+        if dropped && std::fs::write(&p, out).is_ok() {
+            changed = true;
+        }
+    }
+    // A ports.txt entry repeated verbatim (the same key, path and state) is one entry twice: a
+    // branch re-adding entries main already has (IR's six PushProj lines next to kernel's, Dec 10)
+    // made the generated export! define their module twice. Comment lines are left alone.
+    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
+        return changed;
+    };
+    for e in rd.flatten() {
+        let p = e.path().join("ports.txt");
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut out = String::new();
+        let mut dropped = false;
+        for l in text.lines() {
+            let t = l.trim();
+            if !t.is_empty()
+                && !t.starts_with('#')
+                && t.contains(" = ")
+                && !seen.insert(t.to_string())
+            {
                 dropped = true;
                 continue;
             }
