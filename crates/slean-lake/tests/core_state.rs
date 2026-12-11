@@ -1,7 +1,7 @@
 //! Tests of the Lean objects slean-lake builds by hand: they read back through lean-types'
 //! shape-checked views.
 
-use lean_obj::{Obj, Value};
+use lean_obj::Obj;
 use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
 
 // Init is not linked: the runtime's panic path needs this symbol.

@@ -339,7 +339,7 @@ mod tests {
         let (x, nat, one, ls) = atoms(s);
         let mut b = s.builder();
         let mut out = Vec::new();
-        let mut push = |e: ExprId, out: &mut Vec<ExprId>| {
+        let push = |e: ExprId, out: &mut Vec<ExprId>| {
             if !out.contains(&e) {
                 out.push(e);
             }
