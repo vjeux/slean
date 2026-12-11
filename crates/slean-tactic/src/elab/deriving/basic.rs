@@ -803,7 +803,8 @@ mod process {
         };
         let exposed =
             slean_env::environment::has_exposed_body(m.inner().inner().env(), decl_name.clone());
-        let (result, pre_norm_value, inst_name) = with_exporting(m, exposed, |m| {
+        // `withExporting (isExporting := exposed) do`: the rest of the body runs under it.
+        with_exporting(m, exposed, |m| {
             let info = match slean_meta::imports::environment_find_q(&m.inner().env(), &decl_name) {
                 Some(c) => c,
                 None => {
@@ -829,229 +830,240 @@ mod process {
             };
             let args = super::delta_args(&decl);
             let value = lean_calls::lean::expr::beta(value, LArray::from_vec(args));
-            lambda_telescope(m, value, |m, xs, value| {
-                without_err_to_sorry(m, |m| {
-                    let decl = xs.iter().fold(decl.clone(), |f, x| {
-                        lean_calls::lean::expr::mk_app(f, x.clone())
-                    });
-                    let mut lctx = m.inner().lctx().clone();
-                    for x in &xs {
-                        let fvar = lean_calls::lean::expr::fvar_id_bang(x);
-                        let found =
-                            lean_calls::lean::local_context::find_q(lctx.clone(), fvar.clone());
-                        let user_name = lean_calls::lean::local_context::user_name(
-                            found.get().expect("a telescope's local"),
-                        );
-                        let fresh = lean_calls::lean::core_m::mk_fresh_user_name(
-                            m.inner_mut().inner_mut(),
-                            user_name,
-                        )?;
-                        lctx = lean_calls::lean::local_context::local_context_set_user_name(
-                            lctx, fvar, fresh,
-                        );
-                    }
-                    let ctx = {
-                        use lean_types::lean::meta::basic::ContextApi as _;
-                        m.inner().context().clone().with_lctx(lctx)
-                    };
-                    with_meta_ctx(m, &ctx, |m| {
-                        let msg_log = get_message_log(m);
-                        reset_message_log(m);
-                        let r = (|| -> R<_> {
-                            let class_expr = slean_elab::term::term_elab_m::elab_term(
-                                m,
-                                class_stx.clone(),
-                                lean_types::Option::none(),
-                                true,
-                                true,
+            let (result, pre_norm_value, inst_name) = lambda_telescope(
+                m,
+                value,
+                |m, xs, value| {
+                    without_err_to_sorry(m, |m| {
+                        let decl = xs.iter().fold(decl.clone(), |f, x| {
+                            lean_calls::lean::expr::mk_app(f, x.clone())
+                        });
+                        let mut lctx = m.inner().lctx().clone();
+                        for x in &xs {
+                            let fvar = lean_calls::lean::expr::fvar_id_bang(x);
+                            let found =
+                                lean_calls::lean::local_context::find_q(lctx.clone(), fvar.clone());
+                            let user_name = lean_calls::lean::local_context::user_name(
+                                found.get().expect("a telescope's local"),
+                            );
+                            let fresh = lean_calls::lean::core_m::mk_fresh_user_name(
+                                m.inner_mut().inner_mut(),
+                                user_name,
                             )?;
-                            slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                            lctx = lean_calls::lean::local_context::local_context_set_user_name(
+                                lctx, fvar, fresh,
+                            );
+                        }
+                        let ctx = {
+                            use lean_types::lean::meta::basic::ContextApi as _;
+                            m.inner().context().clone().with_lctx(lctx)
+                        };
+                        with_meta_ctx(m, &ctx, |m| {
+                            let msg_log = get_message_log(m);
+                            reset_message_log(m);
+                            let r = (|| -> R<_> {
+                                let class_expr = slean_elab::term::term_elab_m::elab_term(
+                                    m,
+                                    class_stx.clone(),
+                                    lean_types::Option::none(),
+                                    true,
+                                    true,
+                                )?;
+                                slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
                                 m,
                                 lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::Partial,
                                 false,
                             )?;
-                            if lean_calls::lean::message::has_errors(&get_message_log(m)) {
-                                return Err(slean_elab::exception::abort_term_exception());
-                            }
-                            forall_telescope(m, class_expr, |m, _, class_expr| {
-                                let result = mk_inst(m, &class_expr, &decl_name, &decl, &value)?;
-                                let pre_norm = slean_meta::closure::mk_value_type_closure(
-                                    m.inner_mut(),
-                                    &result.inst_type,
-                                    &result.inst_val,
-                                    true,
-                                )?;
-                                let env = m.inner().inner().env();
-                                let ns = {
-                                    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-                                    m.inner().inner().ctx().to_cold().curr_namespace().clone()
-                                };
-                                let base = slean_elab::decl_name_gen::mk_base_name_with_suffix(
-                                    m.inner_mut(),
-                                    lean_obj::LString::new("inst"),
-                                    pre_norm.r#type.clone(),
-                                )?;
-                                let inst_name =
-                                    lean_calls::init::prelude::name_append_core(&ns, base);
-                                let mut inst_name = mk_unused_base_name(m, &ns, inst_name);
-                                if lean_calls::lean::private_name::is_private_name(&decl_name) {
-                                    inst_name = lean_calls::lean::modifiers::mk_private_name(
-                                        &env, inst_name,
-                                    );
+                                if lean_calls::lean::message::has_errors(&get_message_log(m)) {
+                                    return Err(slean_elab::exception::abort_term_exception());
                                 }
-                                let is_meta = {
-                                    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-                                    m.ctx().is_meta_section()
-                                }
-                                    || lean_calls::lean::compiler::meta_attr::is_marked_meta(
-                                        m.inner().inner().env(),
-                                        decl_name.clone(),
-                                    );
-                                let opts = m.inner().inner().options();
-                                let inst = if infer_instance_as_wrap_get(
-                                    &opts,
-                                    INFER_INSTANCE_AS_WRAP.get(),
-                                ) {
-                                    super::with_decl_name_for_aux_naming(m, &inst_name, |m| {
-                                        m.inner_mut().with_new_mctx_depth(false, |mm| {
-                                            slean_meta::wrap_instance::wrap_instance(
-                                                mm,
-                                                &result.inst_val,
-                                                &result.inst_type,
-                                                true,
-                                                false,
-                                                is_meta,
-                                                true,
-                                            )
-                                        })
-                                    })?
-                                } else {
-                                    result.inst_val.clone()
-                                };
-                                let closure = slean_meta::closure::mk_value_type_closure(
-                                    m.inner_mut(),
-                                    &result.inst_type,
-                                    &inst,
-                                    true,
-                                )?;
-                                Ok((closure, pre_norm.value, inst_name))
-                            })
-                        })();
-                        let log = lean_calls::lean::message::append(msg_log, get_message_log(m));
-                        set_message_log(m, log);
-                        r
+                                forall_telescope(m, class_expr, |m, _, class_expr| {
+                                    let result =
+                                        mk_inst(m, &class_expr, &decl_name, &decl, &value)?;
+                                    let pre_norm = slean_meta::closure::mk_value_type_closure(
+                                        m.inner_mut(),
+                                        &result.inst_type,
+                                        &result.inst_val,
+                                        true,
+                                    )?;
+                                    let env = m.inner().inner().env();
+                                    let ns = {
+                                        use lean_types::lean::core_m::{
+                                            ColdApi as _, ContextApi as _,
+                                        };
+                                        m.inner().inner().ctx().to_cold().curr_namespace().clone()
+                                    };
+                                    let base = slean_elab::decl_name_gen::mk_base_name_with_suffix(
+                                        m.inner_mut(),
+                                        lean_obj::LString::new("inst"),
+                                        pre_norm.r#type.clone(),
+                                    )?;
+                                    let inst_name =
+                                        lean_calls::init::prelude::name_append_core(&ns, base);
+                                    let mut inst_name = mk_unused_base_name(m, &ns, inst_name);
+                                    if lean_calls::lean::private_name::is_private_name(&decl_name) {
+                                        inst_name = lean_calls::lean::modifiers::mk_private_name(
+                                            &env, inst_name,
+                                        );
+                                    }
+                                    let is_meta = {
+                                        use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                                        m.ctx().is_meta_section()
+                                    }
+                                        || lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                                            m.inner().inner().env(),
+                                            decl_name.clone(),
+                                        );
+                                    let opts = m.inner().inner().options();
+                                    let inst = if infer_instance_as_wrap_get(
+                                        &opts,
+                                        INFER_INSTANCE_AS_WRAP.get(),
+                                    ) {
+                                        super::with_decl_name_for_aux_naming(m, &inst_name, |m| {
+                                            m.inner_mut().with_new_mctx_depth(false, |mm| {
+                                                slean_meta::wrap_instance::wrap_instance(
+                                                    mm,
+                                                    &result.inst_val,
+                                                    &result.inst_type,
+                                                    true,
+                                                    false,
+                                                    is_meta,
+                                                    true,
+                                                )
+                                            })
+                                        })?
+                                    } else {
+                                        result.inst_val.clone()
+                                    };
+                                    let closure = slean_meta::closure::mk_value_type_closure(
+                                        m.inner_mut(),
+                                        &result.inst_type,
+                                        &inst,
+                                        true,
+                                    )?;
+                                    Ok((closure, pre_norm.value, inst_name))
+                                })
+                            })();
+                            let log =
+                                lean_calls::lean::message::append(msg_log, get_message_log(m));
+                            set_message_log(m, log);
+                            r
+                        })
                     })
-                })
-            })
-        })?;
-        let env = m.inner().inner().env();
-        let is_prop_type =
-            slean_meta::infer_type::exports::is_prop(m.inner_mut(), result.r#type.clone())?;
-        let level_params = lean_types::List::from_vec(result.level_params.clone());
-        if is_prop_type {
-            let thm = TheoremVal::mk(
-                ConstantVal::mk(inst_name.clone(), level_params, result.r#type.clone()),
-                result.value.clone(),
-                // `all := [name]`.
-                lean_types::List::from_vec(vec![inst_name.clone()]),
-            );
-            let d = mk_thm_or_unsafe_def(&env, thm);
-            add_decl(m.inner_mut().inner_mut(), d, false)?;
-        } else {
-            let height = slean_env::environment::get_max_height(env.clone(), result.value.clone());
-            let hints = ReducibilityHints::regular(height.wrapping_add(1));
-            let unsafe_ = lean_calls::lean::environment::has_unsafe(env.clone(), &result.r#type)
-                || lean_calls::lean::environment::has_unsafe(env.clone(), &result.value);
-            let dval = DefinitionVal::mk(
-                ConstantVal::mk(inst_name.clone(), level_params, result.r#type.clone()),
-                result.value.clone(),
-                hints,
-                if unsafe_ {
-                    DefinitionSafety::Unsafe
-                } else {
-                    DefinitionSafety::Safe
                 },
-                // `all := [name]`.
-                lean_types::List::from_vec(vec![inst_name.clone()]),
-            );
-            let noncomputable_section = {
-                use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-                m.ctx().is_noncomputable_section()
-            };
-            if !(is_noncomputable || noncomputable_section) {
-                use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-                let local = AsyncMode::local();
-                let noncomp = used_constants(&pre_norm_value).into_iter().find(|n| {
-                    lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(
-                        env.clone(),
-                        n.clone(),
-                        &local,
-                    )
-                });
-                if let Some(noncomp_ref) = noncomp {
-                    if let Some(cmd_ref) = cmd_ref {
-                        if let Some(orig) = lean_calls::lean::syntax::reprint(cmd_ref.clone()).get()
-                        {
-                            let new_text = super::replace_trim(
-                                orig,
-                                "deriving instance ",
-                                "deriving noncomputable instance ",
-                            );
-                            log_info_at(m.inner_mut(), cmd_ref, m!("Try this: ", new_text))?;
+            )?;
+            let env = m.inner().inner().env();
+            let is_prop_type =
+                slean_meta::infer_type::exports::is_prop(m.inner_mut(), result.r#type.clone())?;
+            let level_params = lean_types::List::from_vec(result.level_params.clone());
+            if is_prop_type {
+                let thm = TheoremVal::mk(
+                    ConstantVal::mk(inst_name.clone(), level_params, result.r#type.clone()),
+                    result.value.clone(),
+                    // `all := [name]`.
+                    lean_types::List::from_vec(vec![inst_name.clone()]),
+                );
+                let d = mk_thm_or_unsafe_def(&env, thm);
+                add_decl(m.inner_mut().inner_mut(), d, false)?;
+            } else {
+                let height =
+                    slean_env::environment::get_max_height(env.clone(), result.value.clone());
+                let hints = ReducibilityHints::regular(height.wrapping_add(1));
+                let unsafe_ =
+                    lean_calls::lean::environment::has_unsafe(env.clone(), &result.r#type)
+                        || lean_calls::lean::environment::has_unsafe(env.clone(), &result.value);
+                let dval = DefinitionVal::mk(
+                    ConstantVal::mk(inst_name.clone(), level_params, result.r#type.clone()),
+                    result.value.clone(),
+                    hints,
+                    if unsafe_ {
+                        DefinitionSafety::Unsafe
+                    } else {
+                        DefinitionSafety::Safe
+                    },
+                    // `all := [name]`.
+                    lean_types::List::from_vec(vec![inst_name.clone()]),
+                );
+                let noncomputable_section = {
+                    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                    m.ctx().is_noncomputable_section()
+                };
+                if !(is_noncomputable || noncomputable_section) {
+                    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+                    let local = AsyncMode::local();
+                    let noncomp = used_constants(&pre_norm_value).into_iter().find(|n| {
+                        lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(
+                            env.clone(),
+                            n.clone(),
+                            &local,
+                        )
+                    });
+                    if let Some(noncomp_ref) = noncomp {
+                        if let Some(cmd_ref) = cmd_ref {
+                            if let Some(orig) =
+                                lean_calls::lean::syntax::reprint(cmd_ref.clone()).get()
+                            {
+                                let new_text = super::replace_trim(
+                                    orig,
+                                    "deriving instance ",
+                                    "deriving noncomputable instance ",
+                                );
+                                log_info_at(m.inner_mut(), cmd_ref, m!("Try this: ", new_text))?;
+                            }
                         }
+                        let msg = m!(
+                            "failed to derive instance because it depends on `",
+                            of_const_name(&noncomp_ref),
+                            "`, which is noncomputable"
+                        );
+                        return throw(m, msg);
                     }
-                    let msg = m!(
-                        "failed to derive instance because it depends on `",
-                        of_const_name(&noncomp_ref),
-                        "`, which is noncomputable"
-                    );
-                    return throw(m, msg);
+                }
+                let is_meta = {
+                    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                    m.ctx().is_meta_section()
+                } || lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                    m.inner().inner().env(),
+                    decl_name.clone(),
+                );
+                if is_noncomputable || noncomputable_section {
+                    add_decl(
+                        m.inner_mut().inner_mut(),
+                        Declaration::defn_decl(dval),
+                        false,
+                    )?;
+                    use slean_core::rt::core_m::CoreOps as _;
+                    let n = inst_name.clone();
+                    m.inner_mut().inner_mut().modify_env(|env| {
+                        lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, n)
+                    });
+                } else {
+                    slean_env::add_decl::add_and_compile(
+                        m.inner_mut().inner_mut(),
+                        Declaration::defn_decl(dval),
+                        true,
+                        is_meta,
+                    )?;
                 }
             }
-            let is_meta = {
-                use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-                m.ctx().is_meta_section()
-            } || lean_calls::lean::compiler::meta_attr::is_marked_meta(
-                m.inner().inner().env(),
-                decl_name.clone(),
-            );
-            if is_noncomputable || noncomputable_section {
-                add_decl(
-                    m.inner_mut().inner_mut(),
-                    Declaration::defn_decl(dval),
-                    false,
-                )?;
-                use slean_core::rt::core_m::CoreOps as _;
-                let n = inst_name.clone();
-                m.inner_mut().inner_mut().modify_env(|env| {
-                    lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, n)
-                });
+            let n = inst_name.clone();
+            slean_core::rt::trace::trace(m, &super::deriving_cls_name(), || {
+                m!("Derived instance `", of_const_name(&n), "`")
+            })?;
+            // `eval_prio default` is 1000; `AttributeKind.global` is 0.
+            let prio = Nat::from_u64(1000);
+            if is_prop_type {
+                slean_meta::instances::add_instance(m.inner_mut(), &inst_name, 0, &prio)?;
             } else {
-                slean_env::add_decl::add_and_compile(
-                    m.inner_mut().inner_mut(),
-                    Declaration::defn_decl(dval),
-                    true,
-                    is_meta,
-                )?;
+                slean_meta::instances::register_instance(m.inner_mut(), &inst_name, 0, &prio)?;
             }
-        }
-        let n = inst_name.clone();
-        slean_core::rt::trace::trace(m, &super::deriving_cls_name(), || {
-            m!("Derived instance `", of_const_name(&n), "`")
-        })?;
-        // `eval_prio default` is 1000; `AttributeKind.global` is 0.
-        let prio = Nat::from_u64(1000);
-        if is_prop_type {
-            slean_meta::instances::add_instance(m.inner_mut(), &inst_name, 0, &prio)?;
-        } else {
-            slean_meta::instances::register_instance(m.inner_mut(), &inst_name, 0, &prio)?;
-        }
-        let r = {
-            use lean_types::lean::core_m::ContextApi as _;
-            m.inner().inner().ctx().r#ref().clone()
-        };
-        add_declaration_ranges_from_syntax(m, inst_name, &r, &Syntax::missing())?;
-        Ok(())
+            let r = {
+                use lean_types::lean::core_m::ContextApi as _;
+                m.inner().inner().ctx().r#ref().clone()
+            };
+            add_declaration_ranges_from_syntax(m, inst_name, &r, &Syntax::missing())?;
+            Ok(())
+        })
     }
 
     /// `mkThmOrUnsafeDef thm`.
