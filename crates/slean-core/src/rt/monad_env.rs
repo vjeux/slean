@@ -275,6 +275,84 @@ pub fn is_inaccessible_private_name<'a, H: TraceM<'a>>(h: &mut H, n: &Name) -> C
     }
 }
 
+/// `isDefn?`/`isInductiveCore?`/`isCtor?`/`isRec?` (src/Lean/MonadEnv.lean): the constant's info
+/// when `findAsync?` gives one of `kind` (its `toConstantInfo`).
+fn find_of_kind(
+    env: LeanEnvironment,
+    n: &Name,
+    kind: lean_types::lean::environment::ConstantKind,
+) -> Option<ConstantInfo> {
+    use lean_types::lean::environment::AsyncConstantInfoApi as _;
+    let info = lean_calls::lean::environment::find_async_q(env, n.clone(), false)
+        .get()
+        .cloned()?;
+    (info.kind() == kind).then(|| lean_calls::lean::environment::to_constant_info(info))
+}
+
+/// `getConstInfoDefn`/`Induct`/`Ctor`/`Rec`'s error: ``throwError "`{.ofConstName constName}` is
+/// not …"``, `AddErrorMessageContext.add` given.
+fn throw_not_kind_with<'a, H: TraceM<'a>, T>(
+    h: &mut H,
+    n: Name,
+    what: &str,
+    add: AddErrorContext<'_, H>,
+) -> CoreResult<T> {
+    let r = h.trace_core().ctx().r#ref().clone();
+    let msg = MessageData::compose(
+        MessageData::compose(
+            str_msg("`"),
+            lean_calls::lean::message::of_const_name(n, false),
+        ),
+        str_msg(what),
+    );
+    let (r, msg) = add(h, r, msg)?;
+    Err(Exception::error(r, msg))
+}
+
+macro_rules! get_const_info_of_kind {
+    ($(#[$doc:meta] $name:ident, $name_with:ident, $val:ty, $kind:ident, $view:ident, $what:literal;)*) => {$(
+        #[$doc]
+        /// (`AddErrorMessageContext.add` given).
+        pub fn $name_with<'a, H: TraceM<'a>>(
+            h: &mut H,
+            n: Name,
+            add: AddErrorContext<'_, H>,
+        ) -> CoreResult<$val> {
+            use lean_types::lean::declaration::ConstantInfoView;
+            let info = find_of_kind(
+                env_of(h),
+                &n,
+                lean_types::lean::environment::ConstantKind::$kind,
+            );
+            // the kind's `toConstantInfo` is always its constructor (Lean's `unreachable!` arm)
+            match info.as_ref().map(|c| c.view()) {
+                Some(ConstantInfoView::$view { val }) => Ok(val.clone()),
+                _ => throw_not_kind_with(h, n, $what, add),
+            }
+        }
+
+        #[$doc]
+        pub fn $name<'a, H: TraceM<'a>>(h: &mut H, n: Name) -> CoreResult<$val> {
+            $name_with(h, n, &mut default_add)
+        }
+    )*};
+}
+
+get_const_info_of_kind! {
+    /// `getConstInfoDefn constName`: `(← isDefn? constName).getDM (throwError …)`.
+    get_const_info_defn, get_const_info_defn_with, lean_types::lean::declaration::DefinitionVal,
+        Defn, DefnInfo, "` is not a definition";
+    /// `getConstInfoInduct constName`: `(← isInductive? constName).getDM (throwError …)`.
+    get_const_info_induct, get_const_info_induct_with, lean_types::lean::declaration::InductiveVal,
+        Induct, InductInfo, "` is not an inductive type";
+    /// `getConstInfoCtor constName`: `(← isCtor? constName).getDM (throwError …)`.
+    get_const_info_ctor, get_const_info_ctor_with, lean_types::lean::declaration::ConstructorVal,
+        Ctor, CtorInfo, "` is not a constructor";
+    /// `getConstInfoRec constName`: `(← isRec? constName).getDM (throwError …)`.
+    get_const_info_rec, get_const_info_rec_with, lean_types::lean::declaration::RecursorVal,
+        Recursor, RecInfo, "` is not a recursor";
+}
+
 /// `throwError msg` (src/Lean/Exception.lean) at a monad whose `AddErrorMessageContext` is its
 /// `addMessageContext` (`CoreM`, `MetaM` and the layers between): the error at the current
 /// reference.
