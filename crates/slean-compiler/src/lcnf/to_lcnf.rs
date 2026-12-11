@@ -510,6 +510,73 @@ pub fn constant_replacer(m: &mut ToLcnfM<'_>, e: Expr) -> Res<lean_types::Option
     Ok(lean_types::Option::none())
 }
 
+/// `Expr.getNumHeadForalls`: the leading `forallE`s, through `mdata`.
+fn get_num_head_foralls(e: &Expr) -> u64 {
+    let (mut n, mut e) = (0u64, e);
+    loop {
+        match e.view() {
+            ExprView::Mdata { expr, .. } => e = expr,
+            ExprView::ForallE { body, .. } => {
+                n += 1;
+                e = body;
+            }
+            _ => return n,
+        }
+    }
+}
+
+/// `mkProofOverApp.go type n vars`: `n` more proofs, each `lcProof` of the next binder type
+/// instantiated with the proofs so far, then `e.beta vars`; `throwFunctionExpected` when the type
+/// runs out of binders.
+pub fn mk_proof_over_app_go(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+    ty: &Expr,
+    n: Nat,
+    vars: LArray<Expr>,
+) -> Res<Expr> {
+    let mut ty = ty.clone();
+    let mut n = n.to_u64().unwrap_or(u64::MAX);
+    let mut vars: Vec<Expr> = vars.iter().cloned().collect();
+    loop {
+        if n == 0 {
+            return Ok(lean_calls::lean::expr::beta(e, LArray::from_vec(vars)));
+        }
+        let next = match ty.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let t = lean_calls::lean::expr::instantiate_rev(
+                    binder_type,
+                    &LArray::from_vec(vars.clone()),
+                );
+                vars.push(mk_lc_proof(t));
+                n -= 1;
+                body.clone()
+            }
+            ExprView::Mdata { expr, .. } => expr.clone(),
+            _ => {
+                return lean_calls::lean::meta::infer_type::throw_function_expected(
+                    m,
+                    lean_calls::lean::expr::beta(e, LArray::from_vec(vars)),
+                );
+            }
+        };
+        ty = next;
+    }
+}
+
+/// `mkProofOverApp e n`: `e` applied to `n` proofs. A type with fewer head foralls than `n`
+/// needs `forallBoundedTelescope`, which the original runs (its `inferType` then hits Meta's
+/// cache).
+pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) -> Res<Expr> {
+    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    if get_num_head_foralls(&ty) < n.to_u64().unwrap_or(u64::MAX) {
+        return orig::mk_proof_over_app(m, e, n);
+    }
+    mk_proof_over_app_go(m, e, &ty, n, LArray::new())
+}
+
 /// `toLCNFType type`: the state's `typeCache` entry, else LCNF.toLCNFType through `liftMetaM` and
 /// `applyToAny`, cached.
 pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
@@ -874,7 +941,7 @@ pub fn visit_cases(
         return without_expected_type(m, |m| {
             let np = nproofs.clone();
             let app = lift_meta(m, move |meta| {
-                lt::mk_proof_over_app(meta, app.clone(), np.clone())
+                mk_proof_over_app(meta, app.clone(), np.clone())
             })?;
             let result = lt::visit(m, app)?;
             mk_over_application(m, result, &args, arity)
@@ -1476,9 +1543,7 @@ fn visit_alt_scoped(
     match info.view() {
         CasesAltInfoView::Default { num_hyps } => {
             let n = num_hyps.add(nproofs);
-            let e = lift_meta(m, move |meta| {
-                lt::mk_proof_over_app(meta, e.clone(), n.clone())
-            })?;
+            let e = lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?;
             let arg = lt::visit(m, e)?;
             let c = lt::to_code(m, arg)?;
             let alt_type = code_infer_type(m.inner_mut(), 0, c.clone())?;
@@ -1527,9 +1592,7 @@ fn visit_alt_scoped(
                 LArray::from_vec(v)
             };
             let n = nproofs.clone();
-            let e = lift_meta(m, move |meta| {
-                lt::mk_proof_over_app(meta, e.clone(), n.clone())
-            })?;
+            let e = lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?;
             let arg = lt::visit(m, e)?;
             let c = lt::to_code(m, arg)?;
             let alt_type = code_infer_type(m.inner_mut(), 0, c.clone())?;
