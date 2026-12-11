@@ -874,7 +874,11 @@ pub fn skip_if_unchanged(e: &Expr, result: DResult) -> DResult {
     }
 }
 
-/// `evalBin…` for the types of `tys`: `op a b` on two literals of `α`.
+/// `evalBin` for the types of `tys`: `op a b` on two literals of `α`. Its instances, one per
+/// literal type: `evalBinNat`, `evalBinRat`, `evalBinUInt8`, `evalBinUInt16`, `evalBinUInt32`,
+/// `evalBinUInt64`, `evalBinInt8`, `evalBinInt16`, `evalBinInt32`, `evalBinInt64` and
+/// `evalBinFin'` (same sizes only); `evalBinBool` is [`eval_bin_bool`], `evalBinInt` of a named
+/// operation [`eval_bin_int`].
 fn eval_bin(
     d: &mut DSimpM<'_>,
     tys: &[Ty],
@@ -942,7 +946,10 @@ pub fn eval_mod(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
     eval_bin(d, MOD_TYS, alpha, BinOp::Mod, a, b)
 }
 
-/// `evalUnary…`: `op a` on a literal of `α`.
+/// `evalUnary`: `op a` on a literal of `α`. Its instances, one per literal type: `evalUnaryNat`,
+/// `evalUnaryInt`, `evalUnaryRat`, `evalUnaryUInt8`, `evalUnaryUInt16`, `evalUnaryUInt32`,
+/// `evalUnaryUInt64`, `evalUnaryInt8`, `evalUnaryInt16`, `evalUnaryInt32`, `evalUnaryInt64` and
+/// `evalUnaryFin'`; `evalUnaryBool` is [`eval_unary_bool`].
 fn eval_unary(
     d: &mut DSimpM<'_>,
     tys: &[Ty],
@@ -960,6 +967,19 @@ fn eval_unary(
         Some(r) => step(d, &r),
         None => Ok(rfl()),
     }
+}
+
+/// `evalBinBool op a b`: `op` on two `Bool` literals.
+fn eval_bin_bool(d: &mut DSimpM<'_>, op: BinOp, a: &Expr, b: &Expr) -> Res<DResult> {
+    eval_bin(d, &[Bool], &c0(BOOL.get()), op, a, b)
+}
+
+/// `evalUnaryBool op a`: `op` on a `Bool` literal.
+fn eval_unary_bool(d: &mut DSimpM<'_>, op: fn(bool) -> bool, a: &Expr) -> Res<DResult> {
+    let Some(b) = get_bool_value(a) else {
+        return Ok(rfl());
+    };
+    step(d, &Val::Bool(op(b)))
 }
 
 /// `evalNeg α a`.
@@ -1018,7 +1038,8 @@ pub fn eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResul
     step(d, &Val::Nat(lean_calls::init::data::nat::log2::log2(&n)))
 }
 
-/// `evalPow maxExponent α β a b`.
+/// `evalPow maxExponent α β a b`: `evalPowNat` for a `Nat` exponent (any literal base),
+/// `evalPowInt` for an `Int` one (a `Rat` base), both only up to `maxExponent`.
 pub fn eval_pow(
     d: &mut DSimpM<'_>,
     max_exponent: &Nat,
@@ -1066,7 +1087,7 @@ pub fn eval_pow(
     }
 }
 
-/// `evalShift left α β a b`.
+/// `evalShift left α β a b`, its operation `shift left` (`<<<` or `>>>`).
 pub fn eval_shift(
     d: &mut DSimpM<'_>,
     left: bool,
@@ -1184,7 +1205,11 @@ fn eval_bin_int(d: &mut DSimpM<'_>, a: &Expr, b: &Expr, op: fn(Int, Int) -> Int)
     step(d, &Val::Int(op(a, b)))
 }
 
-/// `evalBEq α a b` / `evalBNe α a b`.
+/// `evalBEq α a b` / `evalBNe α a b`, through `evalBinBoolPred` and its instances:
+/// `evalBinBoolPredBool`, `evalBinBoolPredNat`, `evalBinBoolPredInt`, `evalBinBoolPredRat`,
+/// `evalBinBoolPredUInt8`, `evalBinBoolPredUInt16`, `evalBinBoolPredUInt32`,
+/// `evalBinBoolPredUInt64`, `evalBinBoolPredInt8`, `evalBinBoolPredInt16`,
+/// `evalBinBoolPredInt32`, `evalBinBoolPredInt64` and `evalBinBoolPredFin` (same sizes only).
 fn eval_beq_core(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr, ne: bool) -> Res<DResult> {
     let Some(ty) = ty_of(alpha).filter(|t| PRED_TYS.contains(t)) else {
         return Ok(rfl());
@@ -1558,28 +1583,9 @@ pub fn eval_ground(
     on!(INT_BMOD, 2, |x| eval_int_bmod(d, &x[0], &x[1]));
     on!(BEQ, 4, |x| eval_beq(d, &x[0], &x[2], &x[3]));
     on!(BNE, 4, |x| eval_bne(d, &x[0], &x[2], &x[3]));
-    on!(BOOL_AND, 2, |x| eval_bin(
-        d,
-        &[Bool],
-        &c0(BOOL.get()),
-        BinOp::And,
-        &x[0],
-        &x[1]
-    ));
-    on!(BOOL_OR, 2, |x| eval_bin(
-        d,
-        &[Bool],
-        &c0(BOOL.get()),
-        BinOp::Or,
-        &x[0],
-        &x[1]
-    ));
-    on!(BOOL_NOT, 1, |x| {
-        let Some(b) = get_bool_value(&x[0]) else {
-            return Ok(rfl());
-        };
-        step(d, &Val::Bool(!b))
-    });
+    on!(BOOL_AND, 2, |x| eval_bin_bool(d, BinOp::And, &x[0], &x[1]));
+    on!(BOOL_OR, 2, |x| eval_bin_bool(d, BinOp::Or, &x[0], &x[1]));
+    on!(BOOL_NOT, 1, |x| eval_unary_bool(d, |b| !b, &x[0]));
     on!(HAPPEND, 6, |x| {
         if ty_of(&x[0]) == Some(BitVec) {
             eval_bitvec_append(d, &x[4], &x[5])
