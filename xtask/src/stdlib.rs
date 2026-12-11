@@ -1129,7 +1129,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             )
         })
         .collect();
-    std::fs::write(out.join("ported.txt"), list).map_err(|e| e.to_string())?;
+    write_if_changed(&out.join("ported.txt"), &list)?;
 
     // One archive per package (the ported modules' originals in one more), rebuilt when its
     // member list changes or a member is newer. Objects defining `main` (the `leanexport`
@@ -1279,7 +1279,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     tail.push("-rdynamic".into());
     link.extend(tail.iter().cloned());
     let link_file = out.join("link-args.txt");
-    std::fs::write(&link_file, link.join("\n") + "\n").map_err(|e| e.to_string())?;
+    write_if_changed(&link_file, &(link.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", link_file.display());
     // The same for slean's `lake`: Lake and its driver in full, then what `slean` links.
     let mut lake = vec![
@@ -1290,7 +1290,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     lake.push("-Wl,--no-whole-archive".into());
     lake.extend(tail.iter().cloned());
     let lake_file = out.join("lake-link-args.txt");
-    std::fs::write(&lake_file, lake.join("\n") + "\n").map_err(|e| e.to_string())?;
+    write_if_changed(&lake_file, &(lake.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", lake_file.display());
     // The same for slean's `leanexport`: its driver, then LeanExport and what it imports (not
     // Lake), then what `slean` links.
@@ -1302,7 +1302,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     leanexport.push("-Wl,--no-whole-archive".into());
     leanexport.extend(tail);
     let leanexport_file = out.join("leanexport-link-args.txt");
-    std::fs::write(&leanexport_file, leanexport.join("\n") + "\n").map_err(|e| e.to_string())?;
+    write_if_changed(&leanexport_file, &(leanexport.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", leanexport_file.display());
     Ok(link_file)
 }
@@ -1624,4 +1624,15 @@ fn sccache() -> Option<String> {
         .ok()
         .filter(|o| o.status.success())
         .map(|_| "sccache".to_string())
+}
+
+/// Writes `text` to `path` only when it differs, keeping the file's mtime otherwise: slean-cli's,
+/// slean-lake's and slean-leanexport's build scripts rerun (and relink, ~6 min of thin LTO each)
+/// when a file they watch is rewritten, even unchanged (Dec 10: a no-change `cargo xtask slean`
+/// took 18 min).
+fn write_if_changed(path: &Path, text: &str) -> Result<(), String> {
+    if std::fs::read_to_string(path).ok().as_deref() == Some(text) {
+        return Ok(());
+    }
+    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
