@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/NormSymProcs.lean`: the simprocs of
 //! grind's normalizer on the `Sym` simplifier: `eraseMData`, `preMatchCond`, `simpEq` (with
-//! `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr`, `simpExists`, `reduceCtorEq` and
-//! `isForallOrNot?`. `simpMatchDiscrsOnly` and `simpForall` stay Lean's.
+//! `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr`, `simpExists`, `reduceCtorEq`,
+//! `isForallOrNot?` and `simpMatchDiscrsOnly`. `simpForall` stays Lean's.
 //!
 //! Terms are built shared (`Sym.Internal`'s `mkConstS`, `mkAppS`, …). Safe code over lean-types
 //! handles (`Sym.Simp`'s `SimpM`); entries from export!.
@@ -671,4 +671,51 @@ pub fn is_forall_or_not_q(
         ));
     }
     lean_types::Option::none()
+}
+
+name! {
+    SIMP_MATCH_DISCRS_ONLY = "Lean.Grind.simpMatchDiscrsOnly",
+}
+
+/// `simpMatchDiscrsOnly e`: under the `Grind.simpMatchDiscrsOnly` marker, only the match's
+/// discriminants are simplified; the result is done either way.
+pub fn simp_match_discrs_only(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    use lean_types::lean::meta::sym::simp::simp_m::ResultView;
+    let ExprView::App { r#fn: f, arg: m } = e.view() else {
+        return Ok(rfl());
+    };
+    let (f, m) = (f.clone(), m.clone());
+    let (hf, ha) = spine(&e);
+    if app_of(&hf, &ha, SIMP_MATCH_DISCRS_ONLY.get(), 2).is_none() {
+        return Ok(rfl());
+    }
+    let decl_name = match app_fn(&m).view() {
+        ExprView::Const { decl_name, .. } => decl_name.clone(),
+        _ => return Ok(SResult::rfl(true, false)),
+    };
+    let env = slean_core::rt::core_m::CoreOps::env(meta(d).inner_mut()).clone();
+    let Some(info) = slean_meta::imports::get_matcher_info_q(&env, &decl_name) else {
+        return Ok(SResult::rfl(true, false));
+    };
+    let start = info
+        .num_params()
+        .to_small()
+        .unwrap_or(usize::MAX)
+        .saturating_add(1);
+    let stop = start.saturating_add(info.num_discrs().to_small().unwrap_or(usize::MAX));
+    let r = slean_sym::simp::app::simp_app_arg_range(d, &m, start, stop)?;
+    let c = slean_sym::simp::app::mk_congr_arg(sym(d), &e, &f, &m, &r)?;
+    Ok(match c.view() {
+        ResultView::Rfl {
+            context_dependent, ..
+        } => SResult::rfl(true, context_dependent),
+        ResultView::Step {
+            e_prime,
+            proof,
+            context_dependent,
+            ..
+        } => SResult::step(e_prime.clone(), proof.clone(), true, context_dependent),
+        _ => unreachable!(),
+    })
 }
