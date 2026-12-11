@@ -617,6 +617,12 @@ pub mod exports {
     pub fn reduce_succ(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, &e, N_NAT_SUCC.get(), 1, |n| n.add(&Nat::small(1)))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceAdd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:63",
+        keys = "c:HAdd.hAdd:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_add(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HADD.get(), 6, |a, b| a.add(b))
     }
