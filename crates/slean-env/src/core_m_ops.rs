@@ -1538,3 +1538,86 @@ pub fn with_options_unrestricted(m: &mut CoreM<'_>, f: Obj, x: Obj) -> CoreResul
     ))
     .map_err(Exception::from_obj)
 }
+
+// ----- `mapErrorImp` and the cache updates (Lean source: src/Lean/CoreM.lean) -----
+
+/// `mapErrorImp x f` (private): `x`, an error's message replaced by `f` of it (its context added);
+/// other exceptions, and interrupts and runtime exceptions, rethrown as they are.
+pub fn map_error_imp(m: &mut CoreM<'_>, x: Obj, f: Obj) -> CoreResult<Obj> {
+    use lean_types::lean::exception::{ExceptionApi, ExceptionView};
+    lean_obj::except::try_catch(
+        m,
+        |m| run_core_action(m, &x, vec![]),
+        |m, ex| match ex.view() {
+            ExceptionView::Error { r#ref, msg } => {
+                let r = r#ref.clone();
+                let msg = lean_types::lean::message::MessageData::from_obj(
+                    lean_obj::closure::Closure::cast_ref(&f).apply1(msg.clone().into_obj()),
+                );
+                let msg = slean_core::rt::trace::TraceM::add_message_context(m, msg)?;
+                Err(Exception::error(r, msg))
+            }
+            _ => Err(ex),
+        },
+    )
+}
+
+/// `{ s with cache := f s.cache }`, the cache taken out of the state first so `f` may update it
+/// in place.
+fn update_cache(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::core_m::Cache) -> lean_types::lean::core_m::Cache,
+) {
+    use lean_types::lean::core_m::StateApi;
+    m.state().update(|s| {
+        let c = s.cache().clone();
+        let s = s.with_cache(lean_obj::Lean::from_obj(Obj::boxed(0)));
+        s.with_cache(f(c))
+    });
+}
+
+/// `modifyCache f`.
+pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    update_cache(m, |c| {
+        lean_types::lean::core_m::Cache::from_obj(
+            lean_obj::closure::Closure::cast_ref(&f).apply1(c.into_obj()),
+        )
+    });
+    Ok(())
+}
+
+/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }` (taken out first).
+pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    use lean_types::lean::core_m::StateApi;
+    m.state().update(|s| {
+        let d = s.recorded_deps().clone();
+        let s = s.with_recorded_deps(lean_obj::Lean::from_obj(Obj::boxed(0)));
+        let d = lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj());
+        s.with_recorded_deps(lean_obj::Lean::from_obj(d))
+    });
+    Ok(())
+}
+
+/// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`.
+pub fn modify_inst_level_type_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    use lean_types::lean::core_m::{Cache, CacheApi};
+    update_cache(m, |c| {
+        let (c1, c2) = (c.inst_level_type().clone(), c.inst_level_value().clone());
+        drop(c);
+        let c1 = lean_obj::closure::Closure::cast_ref(&f).apply1(c1.into_obj());
+        Cache::mk(lean_obj::Lean::from_obj(c1), c2)
+    });
+    Ok(())
+}
+
+/// `modifyInstLevelValueCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨c₁, f c₂⟩`.
+pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    use lean_types::lean::core_m::{Cache, CacheApi};
+    update_cache(m, |c| {
+        let (c1, c2) = (c.inst_level_type().clone(), c.inst_level_value().clone());
+        drop(c);
+        let c2 = lean_obj::closure::Closure::cast_ref(&f).apply1(c2.into_obj());
+        Cache::mk(c1, lean_obj::Lean::from_obj(c2))
+    });
+    Ok(())
+}

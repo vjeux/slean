@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: af3ec6bf4aa1b554
+//! ports.txt fingerprint: ccfc1644bce2eae6
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -495,22 +495,6 @@ lean_obj::export! {
         l_Lean_Core_instantiateValueLevelParams___boxed(O, O, O, O, O, O) -> O; // Lean.Core.instantiateValueLevelParams (boxed)
         l_Lean_Core_mapError(O, O, O, O, O, O) -> O; // Lean.Core.mapError def (Erased, Erased, Object, Object, TObject, Object) : TObject
         l_Lean_Core_mapError___redArg(O, O, O, O) -> O; // Lean.Core.mapError._redArg def (Object, Object, TObject, Object) : TObject
-        l_Lean_Core_modifyCache(O, O, O) -> O; // Lean.Core.modifyCache def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_modifyCache___boxed(O, O, O, O) -> O; // Lean.Core.modifyCache (boxed)
-        l_Lean_Core_modifyCache___redArg(O, O) -> O; // Lean.Core.modifyCache._redArg def (Object, @& TObject, Void) : Object
-        l_Lean_Core_modifyCache___redArg___boxed(O, O, O) -> O; // Lean.Core.modifyCache._redArg (boxed)
-        l_Lean_Core_modifyInstLevelTypeCache(O, O, O) -> O; // Lean.Core.modifyInstLevelTypeCache def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_modifyInstLevelTypeCache___boxed(O, O, O, O) -> O; // Lean.Core.modifyInstLevelTypeCache (boxed)
-        l_Lean_Core_modifyInstLevelTypeCache___redArg(O, O) -> O; // Lean.Core.modifyInstLevelTypeCache._redArg def (Object, @& TObject, Void) : Object
-        l_Lean_Core_modifyInstLevelTypeCache___redArg___boxed(O, O, O) -> O; // Lean.Core.modifyInstLevelTypeCache._redArg (boxed)
-        l_Lean_Core_modifyInstLevelValueCache(O, O, O) -> O; // Lean.Core.modifyInstLevelValueCache def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_modifyInstLevelValueCache___boxed(O, O, O, O) -> O; // Lean.Core.modifyInstLevelValueCache (boxed)
-        l_Lean_Core_modifyInstLevelValueCache___redArg(O, O) -> O; // Lean.Core.modifyInstLevelValueCache._redArg def (Object, @& TObject, Void) : Object
-        l_Lean_Core_modifyInstLevelValueCache___redArg___boxed(O, O, O) -> O; // Lean.Core.modifyInstLevelValueCache._redArg (boxed)
-        l_Lean_Core_modifyRecordedDeps(O, O, O) -> O; // Lean.Core.modifyRecordedDeps def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_modifyRecordedDeps___boxed(O, O, O, O) -> O; // Lean.Core.modifyRecordedDeps (boxed)
-        l_Lean_Core_modifyRecordedDeps___redArg(O, O) -> O; // Lean.Core.modifyRecordedDeps._redArg def (Object, @& TObject, Void) : Object
-        l_Lean_Core_modifyRecordedDeps___redArg___boxed(O, O, O) -> O; // Lean.Core.modifyRecordedDeps._redArg (boxed)
         l_Lean_Core_prependError(O, O, O, O, O, O) -> O; // Lean.Core.prependError def (Erased, Erased, Object, Object, Object, TObject) : TObject
         l_Lean_Core_prependError___redArg(O, O, O, O) -> O; // Lean.Core.prependError._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_Core_resetMessageLog(O, O) -> O; // Lean.Core.resetMessageLog def (@& Object, @& TObject, Void) : Object
@@ -567,8 +551,6 @@ lean_obj::export! {
         l_Lean_withSetOptionByName(O, O, O, O, O, O, O, O) -> O; // Lean.withSetOptionByName def (Erased, Erased, Erased, TObject, Object, TObject, TObject, TObject) : TObject
         l_Lean_withSetOptionByName___redArg(O, O, O, O, O) -> O; // Lean.withSetOptionByName._redArg def (TObject, Object, TObject, TObject, TObject) : TObject
         l_Lean_withSetOption___redArg(O, O, O, O, O) -> O; // Lean.withSetOption._redArg def (TObject, Object, Object, TObject, TObject) : TObject
-        l___private_Lean_CoreM_0__Lean_mapErrorImp(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
-        l___private_Lean_CoreM_0__Lean_mapErrorImp___boxed(O, O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp (boxed)
     ];
     aliases [l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags, l_Lean_instInhabitedDeclNameGenerator, l_Lean_instInhabitedDeclNameGenerator_default];
     globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_instAddMessageContextCoreM, l_Lean_Core_instInhabitedCache, l_Lean_Core_instInhabitedCache_default, l_Lean_Core_instMonadCoreM, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_instInhabitedRecordedDeps, l_Lean_instInhabitedRecordedDeps_default, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats];
@@ -702,6 +684,31 @@ lean_obj::export! {
         fn l_Lean_Core_withFreshMacroScope(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Core_withFreshMacroScope___boxed;
         red_arg l_Lean_Core_withFreshMacroScope___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_withFreshMacroScope___redArg___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.mapErrorImp" = crate::core_m_ops::map_error_imp {
+        fn l___private_Lean_CoreM_0__Lean_mapErrorImp(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_CoreM_0__Lean_mapErrorImp___boxed;
+        red_arg l___private_Lean_CoreM_0__Lean_mapErrorImp___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l___private_Lean_CoreM_0__Lean_mapErrorImp___redArg___boxed;
+    }
+    port "Lean.Core.modifyCache" = crate::core_m_ops::modify_cache {
+        fn l_Lean_Core_modifyCache(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_modifyCache___boxed;
+        red_arg l_Lean_Core_modifyCache___redArg(x0, x2 borrowed, void) boxed l_Lean_Core_modifyCache___redArg___boxed;
+    }
+    port "Lean.Core.modifyRecordedDeps" = crate::core_m_ops::core_modify_recorded_deps {
+        fn l_Lean_Core_modifyRecordedDeps(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_modifyRecordedDeps___boxed;
+        red_arg l_Lean_Core_modifyRecordedDeps___redArg(x0, x2 borrowed, void) boxed l_Lean_Core_modifyRecordedDeps___redArg___boxed;
+    }
+    port "Lean.Core.modifyInstLevelTypeCache" = crate::core_m_ops::modify_inst_level_type_cache {
+        fn l_Lean_Core_modifyInstLevelTypeCache(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_modifyInstLevelTypeCache___boxed;
+        red_arg l_Lean_Core_modifyInstLevelTypeCache___redArg(x0, x2 borrowed, void) boxed l_Lean_Core_modifyInstLevelTypeCache___redArg___boxed;
+    }
+    port "Lean.Core.modifyInstLevelValueCache" = crate::core_m_ops::modify_inst_level_value_cache {
+        fn l_Lean_Core_modifyInstLevelValueCache(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_modifyInstLevelValueCache___boxed;
+        red_arg l_Lean_Core_modifyInstLevelValueCache___redArg(x0, x2 borrowed, void) boxed l_Lean_Core_modifyInstLevelValueCache___redArg___boxed;
     }
     port "Lean.Core.liftIOCore" = crate::core_m_ops::lift_io_core {
         fn l_Lean_Core_liftIOCore(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
