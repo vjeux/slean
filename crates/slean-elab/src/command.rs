@@ -1393,3 +1393,37 @@ pub fn mk_state(
         lean_obj::LArray::new(),
     )
 }
+
+/// `StatefulLinter.prevStateImpl l prev` (private in Lean): the linter's previous state, at its
+/// index (`prev[l.idx]!`, the state cast back).
+pub fn stateful_linter_prev_state_impl(l: &Obj, prev: &Obj) -> Obj {
+    let (l, prev) = (
+        Nat::from_obj(l.clone()),
+        lean_obj::LArray::<Obj>::from_obj(prev.clone()),
+    );
+    match l.to_small().and_then(|i| prev.get(i)) {
+        Some(s) => s.clone(),
+        None => lean_calls::init::prelude::panic_core(
+            lean_calls::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
+            lean_obj::LString::new("Error: index out of bounds"),
+        ),
+    }
+}
+
+/// `StatefulLinter.preStateImpl l preSt` (private in Lean): the linter's pre-phase output, at its
+/// index (`preSt[l.idx]!`, none out of bounds).
+pub fn stateful_linter_pre_state_impl(l: &Obj, pre_st: &Obj) -> Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::InhabitedApi as _;
+    let (l, pre_st) = (
+        Nat::from_obj(l.clone()),
+        lean_obj::LArray::<Obj>::from_obj(pre_st.clone()),
+    );
+    match l.to_small().and_then(|i| pre_st.get(i)) {
+        Some(s) => s.clone(),
+        None => lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(lean_types::Option::<Obj>::none().into_obj()),
+            lean_obj::LString::new("Error: index out of bounds"),
+        ),
+    }
+}

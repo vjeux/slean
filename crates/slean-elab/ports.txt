@@ -1476,3 +1476,5 @@ Lean.Elab.expandDeclId = decl_modifiers::expand_decl_id
 _private.Lean.Elab.Util.0.Lean.Elab.evalSyntaxConstantUnsafe = util::eval_syntax_constant_unsafe
 Lean.Elab.mkMacroAttributeUnsafe = util::mk_macro_attribute_unsafe
 Lean.Elab.Term.mkTermElabAttributeUnsafe = term::term_elab_m::mk_term_elab_attribute_unsafe
+_private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.prevStateImpl._redArg = command::stateful_linter_prev_state_impl
+_private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.preStateImpl._redArg = command::stateful_linter_pre_state_impl
