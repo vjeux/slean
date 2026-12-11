@@ -179,17 +179,14 @@ pub fn elab_command_using(
     stx: Syntax,
     elab_fns: List<lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>>,
 ) -> CommandResult<()> {
-    use lean_calls::lean::elab::command::{
-        command_throw_error, is_incremental_elab_at_elab_command_using, mk_info_tree,
-        without_command_incrementality,
-    };
+    use lean_calls::lean::elab::command::{mk_info_tree, without_command_incrementality};
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
     use lean_types::monad::CommandFamily;
     for elab_fn in elab_fns.iter() {
         let decl_name = elab_fn.to_o_lean_entry().decl_name().clone();
         let value = elab_fn.value().clone();
         let r = (|| -> CommandResult<()> {
-            let incremental = is_incremental_elab_at_elab_command_using(m, decl_name.clone())?;
+            let incremental = is_incremental_elab(m, &decl_name)?;
             let caps = vec![
                 decl_name.clone().into_obj(),
                 stx.clone().into_obj(),
@@ -239,7 +236,7 @@ pub fn elab_command_using(
                 )),
                 lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(st)),
             );
-            command_throw_error(m, msg).map(|_| ())
+            throw_error(m, msg)
         },
         move |m, trees| mk_info_tree(m, NO_ELAB.get().clone(), stx, trees),
     )
@@ -271,8 +268,20 @@ pub fn add_univ_level(m: &mut CommandM<'_>, id_stx: &Syntax) -> CommandResult<()
         .iter()
         .any(|n| lean_calls::init::prelude::name_beq(n, &id))
     {
-        m.with_ctx(&ref_ctx, |m| lean_calls::lean::elab::command::throw_already_declared_universe_level_at_add_univ_level(m, id))?;
-        unreachable!("throwAlreadyDeclaredUniverseLevel returns no value");
+        // throwAlreadyDeclaredUniverseLevel (Lean.Elab.Exception)
+        use lean_types::lean::message::{MessageData, MessageDataApi as _};
+        let msg = MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "a universe level named `",
+                )),
+                lean_calls::lean::message::of_name(id),
+            ),
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                "` has already been declared",
+            )),
+        );
+        return m.with_ctx(&ref_ctx, |m| throw_error(m, msg));
     }
     m.state().update(|s| {
         let scopes = map_head(s.scopes(), |h| {
@@ -1038,7 +1047,7 @@ pub fn lift_io(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
 /// from the logging itself dropped (`EIO.catchExceptions … fun _ => pure ()`).
 pub fn with_logging_exceptions(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
     if let Err(ex) = run(m, &x) {
-        let _ = lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex);
+        let _ = log_exception(m, ex);
     }
     Ok(Obj::boxed(0))
 }
@@ -1055,8 +1064,17 @@ pub fn record_used_syntax_kinds(m: &mut CommandM<'_>, stx: Syntax) -> CommandRes
         )
         .expect("builtinSyntaxNodeKindSetRef is a reference")
         .get();
-        if !lean_calls::lean::elab::command::syntax_node_kind_set_contains_at_record_used_syntax_kinds(&set, kind) {
-            lean_calls::lean::elab::command::record_extra_mod_use_from_decl_at_elab_command_go(m, kind.clone(), true)?;
+        if !lean_containers::phash_map::PersistentHashMapExt::contains(
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::cast_ref(
+                &set,
+            ),
+            kind,
+        ) {
+            lean_calls::lean::elab::command::record_extra_mod_use_from_decl_at_elab_command_go(
+                m,
+                kind.clone(),
+                true,
+            )?;
         }
     }
     for a in crate::quot::args(&stx) {
@@ -1361,13 +1379,17 @@ pub fn mk_state(
         false,
         lean_types::List::nil(),
     );
-    let max_rec_depth = lean_calls::lean::elab::command::nat_option_get_at_mk_state(
-        &opts,
-        &lean_calls::lean::util::rec_depth::MAX_REC_DEPTH
-            .get()
-            .clone()
-            .into_obj(),
-    );
+    // `maxRecDepth.get opts`
+    let max_rec_depth = {
+        use lean_types::lean::data::kv_map::DataValueView;
+        use lean_types::lean::data::options::OptionApi as _;
+        let o = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+        let found = lean_calls::lean::data::options::find_q(&opts, o.name());
+        match found.get().map(|v| v.view()) {
+            Some(DataValueView::OfNat { v }) => v.clone(),
+            _ => o.def_value().clone(),
+        }
+    };
     let aux_decl_n_gen = lean_calls::lean::core_m::of_prefix(
         lean_calls::lean::modifiers::mk_private_name(&env, Name::anonymous()),
     );
@@ -1720,7 +1742,7 @@ fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRes
         if lean_calls::lean::exception::is_interrupt(&ex) {
             return Err(ex);
         }
-        lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex)?;
+        log_exception(m, ex)?;
     }
     Ok(())
 }
@@ -1739,4 +1761,131 @@ pub fn wrap_async_as_snapshot(
     desc: lean_obj::LString,
 ) -> CommandResult<Obj> {
     wrap_async_as_snapshot_red_arg(m, act, cancel_tk_q.into_obj(), desc.into_obj())
+}
+
+/// `throwError msg` in `CommandElabM` (`Lean.throwError` through
+/// `instAddErrorMessageContextCommandElabM`): the reference improved by the macro stack
+/// (`getBetterRef`), the message given the partial context (`addMessageContextPartial`) and the
+/// macro stack (`addMacroStack`).
+pub fn throw_error<T>(
+    m: &mut CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> CommandResult<T> {
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    use lean_types::lean::message::{
+        MessageData, MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
+    };
+    let ctx = m.ctx().clone();
+    let r = crate::util::get_better_ref(ctx.r#ref(), ctx.macro_stack());
+    let opts = get_scope(m)?.opts().clone();
+    let env = m.with_state(|s| s.env().clone());
+    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        .get()
+        .default()
+        .clone();
+    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let msg = MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts.clone()), msg);
+    let msg = crate::util::add_macro_stack_msg(&opts, msg, ctx.macro_stack());
+    Err(Exception::error(r, msg))
+}
+
+/// `logException ex` in `CommandElabM` (Lean.Elab.Util): an error logged at its reference
+/// (`logErrorAt`), an internal exception logged by name unless it is an abort or an interrupt.
+pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
+    use lean_calls::lean::elab::command::{
+        INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M, INST_MONAD_COMMAND_ELAB_M,
+        INST_MONAD_LOG_COMMAND_ELAB_M, INST_MONAD_OPTIONS_COMMAND_ELAB_M,
+    };
+    use lean_types::lean::exception::ExceptionView;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let act = match ex.view() {
+        ExceptionView::Error { r#ref, msg } => lean_calls::lean::log::log_error_at::<Obj>(
+            INST_MONAD_COMMAND_ELAB_M.get().clone(),
+            INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+            INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+            INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+            r#ref.clone(),
+            msg.clone(),
+        ),
+        ExceptionView::Internal { id, .. } => {
+            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
+                || lean_calls::lean::exception::is_interrupt(&ex)
+            {
+                return Ok(());
+            }
+            let name = match lean_calls::lean::internal_exception_id::get_name(id) {
+                Ok(n) => n,
+                Err(e) => return Err(io_error_to_exception(m, e)),
+            };
+            let msg = MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "internal exception: ",
+                )),
+                lean_calls::lean::message::of_name(name),
+            );
+            lean_calls::lean::log::log_error::<Obj>(
+                INST_MONAD_COMMAND_ELAB_M.get().clone(),
+                INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+                INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+                INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+                msg,
+            )
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("Exception has two constructors"),
+    };
+    run(m, &act).map(|_| ())
+}
+
+/// An `IO.Error` as `liftIO` turns it into an exception: an `Exception.error` at the context's
+/// reference whose message is the error's text.
+fn io_error_to_exception(
+    m: &mut CommandM<'_>,
+    e: lean_types::init::system::io_error::Error,
+) -> Exception {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    let text = lean_calls::init::system::io_error::to_string(e);
+    let msg = lean_calls::lean::message::of_format(
+        lean_types::init::data::format::basic::Format::text(text),
+    );
+    Exception::error(m.ctx().r#ref().clone(), msg)
+}
+
+/// `isIncrementalElab decl` (Lean.Elab.Term) in `CommandElabM`: whether `decl` is a builtin
+/// incremental elaborator or tagged `@[incremental]`.
+pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<bool> {
+    let builtin = lean_obj::monad::LeanRef::<Obj>::new(
+        lean_calls::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
+            .get()
+            .clone(),
+    )
+    .expect("builtinIncrementalElabs is a reference")
+    .get();
+    if lean_calls::lean::data::name_map::basic::name_set_contains(
+        lean_obj::Value::cast_ref(&builtin),
+        decl,
+    ) {
+        return Ok(true);
+    }
+    let env = m.with_state(|s| s.env().clone());
+    Ok(lean_calls::lean::attributes::has_tag(
+        lean_calls::lean::elab::term::INCREMENTAL_ATTR.get(),
+        env,
+        decl.clone(),
+    ))
+}
+
+/// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`; the symbol hand-written
+/// Rust calls through lean-calls): [`throw_error`].
+pub fn throw_error_spec(m: &mut CommandM<'_>, msg: Obj) -> CommandResult<Obj> {
+    throw_error(m, lean_types::lean::message::MessageData::from_obj(msg))
+}
+
+/// `logException` specialized at `runLinters` (`CommandElabM`; the symbol hand-written Rust calls
+/// through lean-calls): [`log_exception`].
+pub fn log_exception_spec(m: &mut CommandM<'_>, ex: Obj) -> CommandResult<Obj> {
+    log_exception(m, Exception::from_obj(ex))?;
+    Ok(Obj::boxed(0))
 }

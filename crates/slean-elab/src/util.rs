@@ -1117,26 +1117,35 @@ pub fn add_macro_stack_add(
     macro_stack: lean_obj::Obj,
     opts: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi as _};
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let pure = |m: lean_obj::Obj| {
-        lean_obj::closure::Closure::cast_ref(&to_pure).apply(vec![lean_obj::Obj::boxed(0), m])
-    };
-    let pp = crate::options::name_of(&["pp", "macroStack"]);
-    if !slean_core::rt::options::get_bool(
+    use lean_types::lean::elab::util::MacroStackElem;
+    let m = add_macro_stack_msg(
         lean_types::lean::data::options::Options::cast_ref(opts),
-        &pp,
-        false,
-    ) {
-        return pure(msg_data);
+        lean_types::lean::message::MessageData::from_obj(msg_data),
+        &lean_types::List::<MacroStackElem>::from_obj(macro_stack),
+    );
+    lean_obj::closure::Closure::cast_ref(&to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), m.into_obj()])
+}
+
+/// `addMacroStack msgData macroStack` given the options (the body after `getOptions`): the macro
+/// stack appended when `pp.macroStack` is set.
+pub fn add_macro_stack_msg(
+    opts: &lean_types::lean::data::options::Options,
+    msg_data: lean_types::lean::message::MessageData,
+    stack: &lean_types::List<lean_types::lean::elab::util::MacroStackElem>,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::elab::util::MacroStackElemApi as _;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let pp = crate::options::name_of(&["pp", "macroStack"]);
+    if !slean_core::rt::options::get_bool(opts, &pp, false) {
+        return msg_data;
     }
-    let stack = lean_types::List::<MacroStackElem>::from_obj(macro_stack);
     let Some(top) = stack.iter().next().cloned() else {
-        return pure(msg_data);
+        return msg_data;
     };
     let mut m = MessageData::compose(
         MessageData::compose(
-            MessageData::compose(MessageData::from_obj(msg_data), format_line()),
+            MessageData::compose(msg_data, format_line()),
             format_text("with resulting expansion"),
         ),
         lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
@@ -1148,7 +1157,7 @@ pub fn add_macro_stack_add(
     for elem in stack.iter() {
         m = add_macro_stack_while_expanding(line.clone(), m, elem.clone().into_obj());
     }
-    pure(m)
+    MessageData::from_obj(m)
 }
 
 /// `addMacroStack msgData macroStack` without its erased monad (its `_redArg`).

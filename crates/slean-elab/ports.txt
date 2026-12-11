@@ -1920,3 +1920,5 @@ Lean.Elab.addMacroStack = util::add_macro_stack_entry
 Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg._lam_0 = util::inst_monad_macro_adapter_lift_set_next
 Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg = util::inst_monad_macro_adapter_lift_red_arg
 Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation = util::inst_monad_macro_adapter_lift_entry
+Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0 = command::throw_error_spec (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4 = command::log_exception_spec (via Lean.Elab.Command.CommandElabM)
