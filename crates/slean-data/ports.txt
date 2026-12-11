@@ -2001,6 +2001,7 @@ Lean.MessageData.ofLevel._lam_0 = vocab::message_format::lazy_lambdas::level_lam
 Lean.MessageData.ofLevel._lam_2 = vocab::message_format::lazy_lambdas::level_lam_2
 Lean.MessageData.ofConstName._lam_1 = vocab::message_format::lazy_lambdas::const_lam_1
 Lean.MessageData.lazy._lam_0 = vocab::message_format::lazy_lambdas::lazy_lam_0
+# pending (runtime, reached batch 9): Lean.Std.Format.pretty' = data::options::format_pretty_prime
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format

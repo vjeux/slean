@@ -482,3 +482,16 @@ pub mod generic {
         }
     }
 }
+
+/// `Format.pretty' f o` (src/Lean/Data/Format.lean): `pretty f (format.width.get o)`.
+pub fn format_pretty_prime(
+    f: lean_types::init::data::format::basic::Format,
+    o: &Options,
+) -> LString {
+    lean_calls::init::data::format::basic::pretty(
+        f,
+        &format_get_width(o),
+        lean_obj::Nat::small(0),
+        lean_obj::Nat::small(0),
+    )
+}
