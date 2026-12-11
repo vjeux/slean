@@ -476,6 +476,7 @@ pub mod render {
     use lean_obj::monad::StateLayer;
     use lean_obj::{LArray, LString, Nat, Obj, Value};
     use lean_types::Option as LOption;
+    use lean_types::Prod;
     use lean_types::init::prelude::Name;
     use lean_types::init::system::io_error::Error as IoError;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -494,7 +495,6 @@ pub mod render {
     use lean_types::lean::exception::Exception;
     use lean_types::monad::{CoreM, MarkdownM};
     use lean_types::prelude::*;
-    use lean_types::{Prod, ProdApi as _};
 
     type Res<T> = Result<T, Exception>;
     type Lines = LArray<LString>;
@@ -566,6 +566,91 @@ pub mod render {
             .map(|p| format!("[^{}]:{}", p.fst().as_str(), p.snd().as_str()))
             .collect();
         Ok(LString::new(&format!("{main}\n\n{}", foots.join("\n\n"))))
+    }
+
+    mod core_io {
+        lean_obj::import! {
+            /// `Lean.Core.CoreM.toIO x ctx s` (Lean.CoreM's): `x` run with the current heartbeats as
+            /// the context's initial ones, an exception as a user error.
+            pub fn core_m_to_io(x: lean_obj::Obj, ctx: lean_types::lean::core_m::Context, s: lean_types::lean::core_m::State) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Core_CoreM_toIO___redArg";
+        }
+    }
+
+    /// `runMarkdown env act options currNamespace openDecls cancelTk?`: the `CoreM` action `act`
+    /// run against `env` under a minimal context (`fileName := "<docstring>"`, `fileMap :=
+    /// default`) through `CoreM.toIO'`.
+    pub fn run_markdown(
+        env: LeanEnvironment,
+        act: Obj,
+        options: lean_types::lean::data::options::Options,
+        curr_namespace: Name,
+        open_decls: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
+        cancel_tk_q: LOption<lean_types::init::system::cancel_token::CancelToken>,
+    ) -> Result<Obj, IoError> {
+        use lean_containers::{HashSetExt as _, PersistentHashMapExt as _};
+        use lean_types::lean::core_m::{Cache, Cold, Context, DeclNameGenerator, RecordedDeps};
+        use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+        let cold = Cold::mk(
+            LString::new("<docstring>"),
+            lean_calls::lean::data::position::INST_INHABITED_FILE_MAP
+                .get()
+                .default()
+                .clone(),
+            options.clone(),
+            Nat::small(1000),
+            curr_namespace,
+            open_decls,
+            Nat::small(0),
+            lean_calls::lean::core_m::get_max_heartbeats(&options),
+            Name::anonymous(),
+            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                .get()
+                .clone(),
+            cancel_tk_q,
+            lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
+        );
+        let ctx = Context::mk(
+            cold,
+            Nat::small(0),
+            lean_types::init::prelude::Syntax::missing(),
+            lean_calls::lean::core_m::of_options(&options),
+            false,
+            false,
+        );
+        let s = lean_types::lean::core_m::State::mk(
+            env,
+            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                .get()
+                .add(&Nat::small(1)),
+            lean_types::init::meta_types::NameGenerator::mk(
+                Name::str(Name::anonymous(), LString::new("_uniq")),
+                Nat::small(1),
+            ),
+            DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil()),
+            lean_types::lean::util::trace::TraceState::mk(
+                0,
+                lean_calls::lean::data::persistent_array::empty(),
+            ),
+            Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
+            RecordedDeps::mk(
+                LArray::new(),
+                lean_calls::lean::data::options::EMPTY.get().clone(),
+                LArray::new(),
+                Nat::small(0),
+                Nat::small(0),
+                Nat::small(0),
+            ),
+            lean_calls::lean::message::EMPTY.get().clone(),
+            lean_types::lean::elab::info_tree::types::InfoState::mk(
+                true,
+                PersistentHashMap::empty(),
+                PersistentHashMap::empty(),
+                lean_calls::lean::data::persistent_array::empty(),
+            ),
+            LArray::new(),
+        );
+        let r = core_io::core_m_to_io(act, ctx, s)?;
+        Ok(Prod::<Obj, Obj>::cast_ref(&r).fst().clone())
     }
 
     /// `inlineMarkdown ctx` as the closure an instance's `toMarkdown` gets.
