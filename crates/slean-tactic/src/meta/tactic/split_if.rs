@@ -339,6 +339,14 @@ pub fn split_if_at(
     })
 }
 
+/// `SplitIf.getBinderName e`: a lambda's binder name, else a fresh user name `h`.
+fn get_binder_name(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Name> {
+    match e.view() {
+        ExprView::Lam { binder_name, .. } => Ok(binder_name.clone()),
+        _ => lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), NAME_H.get().clone()),
+    }
+}
+
 /// `getSimpContext'`: no rewriting rules (simprocs reduce the `if`s), every congruence theorem,
 /// `{ Simp.neutralConfig with dsimp := false, letToHave := true }`.
 fn get_simp_context_prime(
@@ -773,6 +781,12 @@ pub mod exports {
             Some((c, d)) => lean_types::Option::some(lean_types::Prod::new(c, d)),
             None => lean_types::Option::none(),
         })
+    }
+
+    /// `SplitIf.getBinderName e` (private).
+    pub fn get_binder_name(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Name> {
+        crate::init_ports();
+        super::get_binder_name(m, e)
     }
 
     /// `getSimpContext'` (private).

@@ -414,6 +414,7 @@ Lean.Meta.splitIfTarget? = meta::tactic::split_if::exports::split_if_target_q
 Lean.Meta.splitIfLocalDecl? = meta::tactic::split_if::exports::split_if_local_decl_q
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.getNumIndices = meta::tactic::split_if::exports::get_num_indices
 # pending (batch off until the landing gate): Lean.Meta.backward.split = meta::tactic::split_if::exports::backward_split
+# pending (batch off until the landing gate): _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getBinderName = meta::tactic::split_if::exports::get_binder_name
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getSimpContext' = meta::tactic::split_if::exports::get_simp_context_prime
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.find? = meta::tactic::split_if::exports::find_split_find_q
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.go = meta::tactic::split_if::exports::find_split_go
