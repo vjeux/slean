@@ -339,6 +339,30 @@ pub fn split_if_at(
     })
 }
 
+/// `getSimpContext'`: no rewriting rules (simprocs reduce the `if`s), every congruence theorem,
+/// `{ Simp.neutralConfig with dsimp := false, letToHave := true }`.
+fn get_simp_context_prime(
+    m: &mut MetaM<'_>,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
+        m.inner_mut(),
+    )?;
+    let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
+        .get()
+        .clone()
+        .with_dsimp(false)
+        .with_let_to_have(true);
+    // `simpTheorems := {}`: the empty `SimpTheoremsArray`.
+    lean_calls::lean::meta::tactic::simp::types::mk_context(
+        m,
+        config,
+        LArray::new(),
+        congr,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+    )
+}
+
 /// `getNumIndices mvarId`: the size of the goal's local context.
 fn get_num_indices(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<lean_obj::Nat> {
     m.with_mvar_context(mvar_id, |m| {
@@ -369,7 +393,7 @@ pub fn simp_if_target(
 ) -> MetaResult<MVarId> {
     use lean_calls::lean::meta::tactic::split_if as si;
     let r = if use_new_semantics(m, use_new) {
-        let ctx = si::get_simp_context_prime(m)?;
+        let ctx = get_simp_context_prime(m)?;
         let num_indices = get_num_indices(m, mvar_id)?;
         let s = si::get_simprocs(m, num_indices, use_decide)?;
         lean_calls::lean::meta::tactic::simp::main::simp_target(
@@ -409,7 +433,7 @@ pub fn simp_if_local_decl(
 ) -> MetaResult<MVarId> {
     use lean_calls::lean::meta::tactic::split_if as si;
     let r = if use_new_semantics(m, use_new) {
-        let ctx = si::get_simp_context_prime(m)?;
+        let ctx = get_simp_context_prime(m)?;
         let num_indices = get_num_indices(m, mvar_id)?;
         let s = si::get_simprocs(m, num_indices, false)?;
         lean_calls::lean::meta::tactic::simp::main::simp_local_decl(
@@ -749,6 +773,14 @@ pub mod exports {
             Some((c, d)) => lean_types::Option::some(lean_types::Prod::new(c, d)),
             None => lean_types::Option::none(),
         })
+    }
+
+    /// `getSimpContext'` (private).
+    pub fn get_simp_context_prime(
+        m: &mut MetaM<'_>,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+        crate::init_ports();
+        super::get_simp_context_prime(m)
     }
 
     /// `getNumIndices mvarId` (private; tactic-meta).
