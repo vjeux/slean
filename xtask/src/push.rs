@@ -2804,8 +2804,6 @@ mod lock_tests {
 
 #[cfg(test)]
 mod union_tests {
-    use super::*;
-
     /// spec 004 FR13: the files every batch edits merge with the line-keyed driver
     /// (`merge=slean-lines`, not `merge=union`), which keeps both sides' appended lines and
     /// honours deletions (crate::merge_lines' tests cover its semantics).
