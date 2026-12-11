@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 188a2270ffd7a576
+//! ports.txt fingerprint: 1f20354092de3c87
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -1891,6 +1891,14 @@ lean_obj::export! {
     port "Lean.Elab.Command.wrapAsyncAsSnapshot" = crate::command::wrap_async_as_snapshot {
         fn l_Lean_Elab_Command_wrapAsyncAsSnapshot(x0: _ O, x1: lean_obj::Obj, x2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x3: lean_obj::LString, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_wrapAsyncAsSnapshot___boxed;
+    }
+    port "Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0" = crate::command::throw_error_spec {
+        fn l_Lean_throwError___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__0(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_throwError___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__0___boxed;
+    }
+    port "Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4" = crate::command::log_exception_spec {
+        fn l_Lean_Elab_logException___at___00Lean_Elab_Command_runLinters_spec__4(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_logException___at___00Lean_Elab_Command_runLinters_spec__4___boxed;
     }
 }
 
@@ -8392,14 +8400,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_BuiltinDocAttr, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Init_Prelude] meta [runtime_initialize_Lean_Parser_Command];
     forward [
-        l_Lean_Elab_addMacroStack(O, O, O, O, O) -> O; // Lean.Elab.addMacroStack def (Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_Elab_addMacroStack___redArg(O, O, O, O) -> O; // Lean.Elab.addMacroStack._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Elab_checkSyntaxNodeKind(O, O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKind def (Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_Elab_checkSyntaxNodeKindAtNamespaces(O, O, O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKindAtNamespaces def (Erased, Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg(O, O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg def (Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_Elab_checkSyntaxNodeKind___redArg(O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKind._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation(O, O, O, O, O) -> O; // Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation def (Erased, Erased, TObject, Object, Object) : Object
-        l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation___redArg(O, O, O) -> O; // Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg def (TObject, Object, Object) : Object
         l_Lean_Elab_liftMacroM(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM def (Erased, Erased, Object, Object, Object, Object, Object, Object, Object, Object, TObject, @& TObject, Object) : TObject
         l_Lean_Elab_liftMacroM___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM (boxed)
         l_Lean_Elab_liftMacroM___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM._redArg def (Object, Object, Object, Object, Object, Object, Object, Object, TObject, Object) : TObject
@@ -8516,6 +8516,61 @@ lean_obj::export! {
     }
     port "Lean.Elab.nestedExceptionToMessageData" = crate::util::nested_exception_to_message_data_entry {
         fn l_Lean_Elab_nestedExceptionToMessageData(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::exception::Exception) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.checkSyntaxNodeKind._redArg._lam_0" = crate::util::check_syntax_node_kind_fail {
+        fn l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.checkSyntaxNodeKind._redArg._lam_1" = crate::util::check_syntax_node_kind_private {
+        fn l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.checkSyntaxNodeKind._redArg._lam_2" = crate::util::check_syntax_node_kind_private_name {
+        fn l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__2___boxed;
+    }
+    port "Lean.Elab.checkSyntaxNodeKind._redArg._lam_3" = crate::util::check_syntax_node_kind_try_private {
+        fn l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__3(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__3___boxed;
+    }
+    port "Lean.Elab.checkSyntaxNodeKind._redArg._lam_4" = crate::util::check_syntax_node_kind_check {
+        fn l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__4(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.checkSyntaxNodeKind._redArg" = crate::util::check_syntax_node_kind_red_arg {
+        fn l_Lean_Elab_checkSyntaxNodeKind___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.checkSyntaxNodeKind" = crate::util::check_syntax_node_kind_entry {
+        fn l_Lean_Elab_checkSyntaxNodeKind(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg._lam_0" = crate::util::check_syntax_node_kind_at_namespaces_prefix {
+        fn l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg" = crate::util::check_syntax_node_kind_at_namespaces_red_arg {
+        fn l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.checkSyntaxNodeKindAtNamespaces" = crate::util::check_syntax_node_kind_at_namespaces_entry {
+        fn l_Lean_Elab_checkSyntaxNodeKindAtNamespaces(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.addMacroStack._redArg._lam_0" = crate::util::add_macro_stack_while_expanding {
+        fn l_Lean_Elab_addMacroStack___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.addMacroStack._redArg._lam_1" = crate::util::add_macro_stack_add {
+        fn l_Lean_Elab_addMacroStack___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_addMacroStack___redArg___lam__1___boxed;
+    }
+    port "Lean.Elab.addMacroStack._redArg" = crate::util::add_macro_stack_red_arg {
+        fn l_Lean_Elab_addMacroStack___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.addMacroStack" = crate::util::add_macro_stack_entry {
+        fn l_Lean_Elab_addMacroStack(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x3: lean_types::lean::message::MessageData, x4: lean_types::List<lean_types::lean::elab::util::MacroStackElem>) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg._lam_0" = crate::util::inst_monad_macro_adapter_lift_set_next {
+        fn l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg" = crate::util::inst_monad_macro_adapter_lift_red_arg {
+        fn l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation" = crate::util::inst_monad_macro_adapter_lift_entry {
+        fn l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::init::prelude::MonadQuotation<lean_obj::Obj>, x4: lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj>) -> lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj>;
     }
 }
 
