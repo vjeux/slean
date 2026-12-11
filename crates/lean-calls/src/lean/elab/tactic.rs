@@ -6,7 +6,6 @@ pub mod cbv_simproc;
 pub mod classical;
 pub mod config;
 pub mod conv;
-pub mod decide;
 pub mod r#do;
 pub mod doc;
 pub mod elab_term;

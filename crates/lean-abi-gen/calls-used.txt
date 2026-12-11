@@ -735,6 +735,7 @@ lean::attributes::ATTRIBUTE_MAP_REF
 lean::attributes::INST_INHABITED_ATTRIBUTE_EXTENSION_STATE_DEFAULT
 lean::attributes::add
 lean::attributes::ensure_attr_decl_is_meta
+lean::attributes::ensure_no_args
 lean::attributes::erase
 lean::attributes::get_attr_param_opt_prio
 lean::attributes::get_attribute_impl
@@ -749,6 +750,8 @@ lean::attributes::is_attribute
 lean::attributes::register_attribute_of_builder
 lean::attributes::register_builtin_attribute
 lean::attributes::register_parametric_attribute
+lean::attributes::register_parametric_attribute_ext
+lean::attributes::register_parametric_attribute_for_ext
 lean::attributes::register_tag_attribute
 lean::attributes::set_param
 lean::attributes::set_tag
@@ -2374,6 +2377,7 @@ lean::elab::def_view::mk_def_view_of_instance
 lean::elab::def_view::mk_def_view_of_opaque
 lean::elab::deprecated_arg::DEPRECATED_ARG_EXT
 lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT
+lean::elab::deprecated_syntax::SYNTAX
 lean::elab::deriving::basic::apply_handlers
 lean::elab::deriving::basic::get_class_name
 lean::elab::deriving::basic::get_opt_deriving_classes
@@ -3192,22 +3196,11 @@ lean::elab::tactic::basic::with_suppressed_messages
 lean::elab::tactic::basic::with_tactic_info_context
 lean::elab::tactic::basic::without_recover
 lean::elab::tactic::builtin_tactic::eval_assumption
-lean::elab::tactic::builtin_tactic::mk_suggestions
 lean::elab::tactic::bv_decide::bv_check_mk_context
 lean::elab::tactic::bv_decide::bv_trace_mk_context
 lean::elab::tactic::bv_decide::ensure_bv_decide
 lean::elab::tactic::bv_decide::eval_bv_check
 lean::elab::tactic::bv_decide::eval_bv_trace
-lean::elab::tactic::conv::pattern::get_context
-lean::elab::tactic::decide::diagnose
-lean::elab::tactic::decide::do_elab
-lean::elab::tactic::decide::do_kernel
-lean::elab::tactic::decide::elab_decide_config
-lean::elab::tactic::decide::elab_native_decide_core
-lean::elab::tactic::decide::eval_decide
-lean::elab::tactic::decide::eval_decide_core
-lean::elab::tactic::decide::eval_native_decide
-lean::elab::tactic::decide::preprocess_prop_to_decide
 lean::elab::tactic::doc::all_tactic_docs
 lean::elab::tactic::elab_term::elab_constructor_config
 lean::elab::tactic::elab_term::elab_term
@@ -4584,6 +4577,7 @@ lean::meta::constructions::cases_on::mk_cases_on_imp
 lean::meta::constructions::cases_on_same_ctor::mk_cases_on_same_ctor
 lean::meta::constructions::ctor_elim::mk_ctor_elim
 lean::meta::constructions::ctor_idx::GEN_CTOR_IDX
+lean::meta::constructions::ctor_idx::is_ctor_idx_core_q
 lean::meta::constructions::ctor_idx::is_ctor_idx_q
 lean::meta::constructions::ctor_idx::mk_ctor_idx
 lean::meta::constructions::ctor_idx::mk_ctor_idx_name
@@ -4999,6 +4993,7 @@ lean::meta::sym::lift_let::lift_lets
 lean::meta::sym::simp::attr::SYM_SIMP_EXTENSION
 lean::meta::sym::simp::attr::add_sym_simp_decl
 lean::meta::sym::simp::attr::get_sym_simp_theorems
+lean::meta::sym::simp::attr::register_sym_simp_attr
 lean::meta::sym::simp::discr_tree::get_match
 lean::meta::sym::simp::discr_tree::mk_discr_tree_keys
 lean::meta::sym::simp::goal::simp_goal
@@ -5063,9 +5058,7 @@ lean::meta::tactic::apply::apply
 lean::meta::tactic::apply::apply_const
 lean::meta::tactic::apply::apply_n
 lean::meta::tactic::apply::exfalso
-lean::meta::tactic::apply::is_def_eq_apply
 lean::meta::tactic::apply::split_and
-lean::meta::tactic::apply::throw_apply_error
 lean::meta::tactic::assert::assert
 lean::meta::tactic::assert::assert_ext
 lean::meta::tactic::assert::assert_hypotheses
@@ -5174,6 +5167,7 @@ lean::meta::tactic::elim_info::INST_INHABITED_ELIM_INFO_DEFAULT
 lean::meta::tactic::expose_names::expose_names
 lean::meta::tactic::expose_names::get_l_ctx_with_exposed_names
 lean::meta::tactic::ext::EXT_EXTENSION
+lean::meta::tactic::ext::INST_B_EQ_EXT_THEOREM
 lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS
 lean::meta::tactic::ext::contains
 lean::meta::tactic::ext::erase
@@ -5607,6 +5601,8 @@ lean::meta::tactic::library_search::get_star_lemmas
 lean::meta::tactic::library_search::lib_search_find_decls
 lean::meta::tactic::library_search::library_search
 lean::meta::tactic::library_search::solve_by_elim
+lean::meta::tactic::norm_cast::NORM_CAST_EXT
+lean::meta::tactic::norm_cast::PUSH_CAST_EXT
 lean::meta::tactic::refl::heq_of_eq
 lean::meta::tactic::refl::hrefl
 lean::meta::tactic::refl::refl
@@ -5729,6 +5725,7 @@ lean::meta::tactic::simp::simproc::get_simproc_extension_q
 lean::meta::tactic::simp::simproc::is_builtin_simproc
 lean::meta::tactic::simp::simproc::is_simproc
 lean::meta::tactic::simp::simproc::register_simproc
+lean::meta::tactic::simp::simproc::register_simproc_attr
 lean::meta::tactic::simp::simproc::simp_attr_name_to_simproc_attr_name
 lean::meta::tactic::simp::simproc::simp_get_simprocs
 lean::meta::tactic::simp::simproc::simproc_extension_get_simprocs
@@ -6970,6 +6967,7 @@ lean::reserved_name_action::realize_global_const
 lean::reserved_name_action::realize_global_const_no_overload
 lean::reserved_name_action::realize_global_const_no_overload_core
 lean::reserved_name_action::realize_global_name
+lean::reserved_name_action::register_reserved_name_action
 lean::resolve_name::ALIAS_EXTENSION
 lean::resolve_name::PRIVATE_IN_PUBLIC
 lean::resolve_name::RESERVED_NAME_PREDICATES_EXT
@@ -6985,6 +6983,7 @@ lean::resolve_name::inst_monad_resolve_name_of_monad_lift
 lean::resolve_name::lean_resolve_global_name
 lean::resolve_name::lean_resolve_namespace
 lean::resolve_name::preprocess_syntax_and_resolve
+lean::resolve_name::register_reserved_name_predicate
 lean::resolve_name::resolve_global_const_no_overload
 lean::resolve_name::resolve_local_name
 lean::resolve_name::resolve_name_resolve_global_name
