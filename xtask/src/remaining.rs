@@ -792,13 +792,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
         let (ported, _) = port_entries(&root);
+        // Policy-held entries are not work left to rebalance (the coordinator, Dec 10): perf holds
+        // (`# compiled (hot accessor …)`, `# pending (perf …)`, hot-from-compiled, net loss,
+        // mathlib/startup) and lean-derive's derived instances; their symbols leave the reached
+        // counts.
+        let held: BTreeSet<String> = policy_held(&root)
+            .iter()
+            .map(|n| crate::refscan::c_symbol(n))
+            .collect();
         let mut fwd: BTreeMap<String, usize> = BTreeMap::new();
         let mut consts: BTreeMap<String, usize> = BTreeMap::new();
         if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
             for d in dirs.flatten() {
                 if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
                     for (m, s) in crate::originals::unported_forwards(&t, &ported) {
-                        if tests.contains(&s) {
+                        if tests.contains(&s) && !held.contains(&s) {
                             *fwd.entry(crate::porting::owner(&m).to_string())
                                 .or_default() += 1;
                         }
@@ -1309,4 +1317,35 @@ mod tests {
         );
         assert_eq!(all.module_lines, 1, "{all:?}");
     }
+}
+
+/// The Lean names of policy-held entries across the crates' ports.txt: perf holds and derived
+/// instances, which the work-left table does not count as work to rebalance.
+pub fn policy_held(root: &Path) -> BTreeSet<String> {
+    const MARKERS: &[&str] = &[
+        "# compiled (",
+        "# pending (perf",
+        "# pending (hot",
+        "# pending (net loss",
+        "# pending (mathlib/startup",
+        "# pending (derived instances",
+    ];
+    let mut out = BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+            continue;
+        };
+        for l in text.lines().map(str::trim) {
+            if MARKERS.iter().any(|m| l.starts_with(m))
+                && let Some((_, rest)) = l.split_once("): ")
+                && let Some((lean, _)) = rest.split_once('=')
+            {
+                out.insert(lean.trim().to_string());
+            }
+        }
+    }
+    out
 }
