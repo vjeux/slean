@@ -332,3 +332,5 @@ Lean.Meta.Try.Collector.saveFunInd = meta::tactic::r#try::collect::m_entries::sa
 Lean.Meta.Try.Collector.saveLibSearchCandidates = meta::tactic::r#try::collect::m_entries::save_lib_search_candidates
 Lean.Meta.Try.Collector.visitApp = meta::tactic::r#try::collect::m_entries::visit_app
 Lean.Meta.Try.Collector.checkInductive = meta::tactic::r#try::collect::m_entries::check_inductive
+# pending (batch off until the landing gate): Lean.Meta.Try.Collector.OrdSet.insert = meta::tactic::r#try::collect::ord_set_entries::insert
+# pending (batch off until the landing gate): Lean.Meta.Try.Collector.OrdSet.isEmpty = meta::tactic::r#try::collect::ord_set_entries::is_empty

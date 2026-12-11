@@ -500,3 +500,31 @@ pub mod m_entries {
         at_m(m, |m, st| super::check_inductive(m, st, local_decl))
     }
 }
+
+/// `OrdSet`'s functions (`Collect.lean`), at any element type with its `Hashable` and `BEq`.
+pub mod ord_set_entries {
+    use lean_obj::Obj;
+    use lean_types::init::prelude::{BEq, Hashable};
+    use lean_types::lean::meta::tactic::r#try::collect::{OrdSet, OrdSetApi as _};
+
+    /// `OrdSet.insert s a`: `s` when it has `a`, else `a` appended.
+    pub fn insert(
+        inst_hash: Hashable<Obj>,
+        inst_beq: BEq<Obj>,
+        s: OrdSet<Obj>,
+        a: Obj,
+    ) -> OrdSet<Obj> {
+        use lean_calls::lean_std::data::hash_set::basic as hs;
+        if hs::contains(inst_beq.clone(), inst_hash.clone(), s.set(), a.clone()) {
+            return s;
+        }
+        let elems = s.elems().clone().push(a.clone());
+        let set = hs::insert(inst_beq, inst_hash, s.set().clone(), a);
+        OrdSet::mk(elems, set)
+    }
+
+    /// `OrdSet.isEmpty s`.
+    pub fn is_empty(_inst_hash: &Hashable<Obj>, _inst_beq: &BEq<Obj>, s: &OrdSet<Obj>) -> bool {
+        s.elems().is_empty()
+    }
+}
