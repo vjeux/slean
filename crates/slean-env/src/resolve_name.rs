@@ -900,7 +900,6 @@ pub mod global {
     }
     lean_obj::import! {
         fn option_get_m(inst_monad: Obj, inst_opts: Obj, inst_val: Obj, opt: Obj) -> Obj = "l_Lean_Option_getM___redArg";
-        fn log_warning(inst_monad: Obj, inst_log: Obj, inst_ctx: Obj, inst_opts: Obj, msg: Obj) -> Obj = "l_Lean_logWarning___redArg";
         pap fn check_lam_0_pap(env: Obj, pure: Obj, id: Obj, inst_monad: Obj, inst_log: Obj, inst_ctx: Obj, inst_opts: Obj) -> Closure = "l_Lean_checkPrivateInPublic___redArg___lam__0___boxed" / 8;
         pap fn check_lam_1_pap(pure: Obj, id: Obj, inst_monad: Obj, inst_log: Obj, inst_ctx: Obj, inst_opts: Obj, inst_val: Obj, bind: Obj) -> Closure = "l_Lean_checkPrivateInPublic___redArg___lam__1" / 9;
         pap fn rgn_lam_0_pap() -> Closure = "l_Lean_resolveGlobalName___redArg___lam__0___boxed" / 1;
@@ -1029,7 +1028,13 @@ pub mod global {
                     slean_data::vocab::message_format::of_const_name_port(id, false),
                 );
                 let m = MessageData::compose(m, MSG_POST.get().clone());
-                return log_warning(inst_monad, inst_log, inst_ctx, inst_opts, m.into_obj());
+                return crate::log::log_warning(
+                    Monad::from_obj(inst_monad),
+                    lean_types::lean::log::MonadLog::from_obj(inst_log),
+                    lean_types::lean::message::AddMessageContext::from_obj(inst_ctx),
+                    MonadOptions::from_obj(inst_opts),
+                    m,
+                );
             }
             pure(&p, Obj::boxed(0))
         }
