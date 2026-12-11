@@ -262,7 +262,6 @@ _private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Lint
 # PersistentLintLog's MonadFileMap instance (tactic-meta)
 # pending (batch off until the landing gate): Lean.Linter.instMonadFileMapReaderTFileMapBaseIO = persistent_lint_log::inst_monad_file_map_reader_t_file_map_base_io
 
-
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
 # ---- end of generated constants ----

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c5ab31b03e3e6212
+//! ports.txt fingerprint: 9053cea8d2c3592a
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -405,7 +405,7 @@ lean_obj::export! {
         l_Lean_IR_EmitLLVM_toLLVMType(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.toLLVMType def (USize, @& TObject, @& TObject, @& Object, Void) : Object
         l_Lean_IR_EmitLLVM_toLLVMType___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.toLLVMType (boxed)
     ];
-    aliases [l_Lean_IR_EmitLLVM_instToStringRefcountKind];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -462,6 +462,7 @@ lean_obj::export! {
         fn lean_ir_emit_llvm(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_obj::LString, x3: void) -> eio ();
         boxed l_Lean_IR_emitLLVM___boxed;
     }
+    global l_Lean_IR_EmitLLVM_instToStringRefcountKind = crate::gen_constants::c_l_lean_ir_emitllvm_insttostringrefcountkind;
 }
 
 lean_obj::export! {
@@ -1692,7 +1693,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Std_Sync_Channel, runtime_initialize_Lean_Language_Lean, runtime_initialize_Lean_Server_FileWorker_Utils, runtime_initialize_Lean_Server_FileWorker_RequestHandling, runtime_initialize_Lean_Server_FileWorker_WidgetRequests, runtime_initialize_Lean_Server_FileWorker_SetupFile, runtime_initialize_Lean_Server_Completion_ImportCompletion, runtime_initialize_Lean_Server_CodeActions_UnknownIdentifier, runtime_initialize_Init_Data_String_OrderInstances] meta [];
     forward [
     ];
-    aliases [l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default, l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics];
+    aliases [l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default];
     globals [l_Lean_Server_FileWorker_server_reportDelayMs, l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_importsLoadedRef];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_3591085687____hygCtx___hyg_4_ -> l_Lean_Server_FileWorker_server_reportDelayMs, init l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_1535841126____hygCtx___hyg_2_ -> l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_importsLoadedRef] meta [];
@@ -1914,6 +1915,7 @@ lean_obj::export! {
         fn l_Lean_Server_FileWorker_setupImports(x0: lean_types::lean::server::utils::DocumentMeta, x1: lean_types::lean::data::options::Options, x2: lean_types::lean_std::sync::channel::Channel<lean_types::lean::server::file_worker::OutputMessage>, x3: lean_types::init::prelude::TSyntax, x4: &lean_types::lean::language::basic::ProcessingContext, x5: void) -> eio lean_types::init::prelude::Except<lean_types::lean::language::lean::types::HeaderProcessedSnapshot, lean_types::lean::language::lean::SetupImportsResult>;
         boxed l_Lean_Server_FileWorker_setupImports___boxed;
     }
+    global l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics = crate::gen_constants::c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics;
 }
 
 lean_obj::export! {
@@ -2154,7 +2156,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Server_Requests, runtime_initialize_Lean_DocString_View] meta [];
     forward [
     ];
-    aliases [l_Lean_Server_FileWorker_docKinds, l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default, l_Lean_Server_FileWorker_instTypeNameSemanticTokensState, l_Lean_Server_FileWorker_noHighlightKinds];
+    aliases [l_Lean_Server_FileWorker_docKinds, l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default, l_Lean_Server_FileWorker_noHighlightKinds];
     globals [l_Lean_Server_FileWorker_keywordSemanticTokenMap];
     scalar_globals [];
     port "Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq" = crate::derived::lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_beq {
@@ -2270,6 +2272,7 @@ lean_obj::export! {
     port "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDesc" = crate::server::file_worker::semantic_highlighting::verso::go_desc {
         fn l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_collectVersoTokens_goDesc(x0: lean_obj::Obj, x1: lean_types::lean::doc_string::view::DescItemView, x2: lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>) -> lean_obj::Obj;
     }
+    global l_Lean_Server_FileWorker_instTypeNameSemanticTokensState = crate::gen_constants::c_l_lean_server_fileworker_insttypenamesemantictokensstate;
 }
 
 lean_obj::export! {
@@ -2480,7 +2483,7 @@ lean_obj::export! {
         l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson(O) -> O; // Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson def (TObject) : Object
         l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson(O) -> O; // Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson def (TObject) : TObject
     ];
-    aliases [l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams, l_Lean_Widget_instRpcEncodableGetGoToLocationParams, l_Lean_Widget_instRpcEncodableHighlightMatchesParams, l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed, l_Lean_Widget_instRpcEncodableInfoPopup, l_Lean_Widget_instRpcEncodableMsgToInteractive, l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams];
+    aliases [l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams, l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams];
     globals [l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams, l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams_default];
     scalar_globals [];
     global l_Lean_Widget_instInhabitedHighlightedMsgEmbed = crate::derived::lean_widget_inst_inhabited_highlighted_msg_embed;
@@ -2603,6 +2606,11 @@ lean_obj::export! {
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.toText" = crate::server::file_worker::widget_requests::popups::private_entries::to_text_e {
         fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightInteractiveMessageWithExprs_toText(x0: lean_types::lean::widget::interactive_diagnostic::MsgEmbed) -> lean_obj::LString;
     }
+    global l_Lean_Widget_instRpcEncodableGetGoToLocationParams = crate::gen_constants::c_l_lean_widget_instrpcencodablegetgotolocationparams;
+    global l_Lean_Widget_instRpcEncodableHighlightMatchesParams = crate::gen_constants::c_l_lean_widget_instrpcencodablehighlightmatchesparams;
+    global l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed = crate::gen_constants::c_l_lean_widget_instrpcencodablehighlightedmsgembed;
+    global l_Lean_Widget_instRpcEncodableInfoPopup = crate::gen_constants::c_l_lean_widget_instrpcencodableinfopopup;
+    global l_Lean_Widget_instRpcEncodableMsgToInteractive = crate::gen_constants::c_l_lean_widget_instrpcencodablemsgtointeractive;
 }
 
 lean_obj::export! {
@@ -3783,7 +3791,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Tactic_Basic] meta [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Tactic_Basic];
     forward [
     ];
-    aliases [l_Lean_Server_Test_Cancel_commandWait__for__cancel__once__command__, l_Lean_Server_Test_Cancel_tacticBlock__until__cancelled__, l_Lean_Server_Test_Cancel_tacticUnblock, l_Lean_Server_Test_Cancel_tacticWait__for__cancel__once, l_Lean_Server_Test_Cancel_tacticWait__for__cancel__once__async, l_Lean_Server_Test_Cancel_tacticWait__for__main__cancel__once__async, l_Lean_Server_Test_Cancel_tacticWait__for__sync__, l_Lean_Server_Test_Cancel_tacticWait__for__test__task__, l_Lean_Server_Test_Cancel_tacticWait__for__unblock, l_Lean_Server_Test_Cancel_tacticWait__for__unblock__async];
+    aliases [];
     globals [l_Lean_Server_Test_Cancel_cmdOnceRef, l_Lean_Server_Test_Cancel_onceRef, l_Lean_Server_Test_Cancel_syncPromisesRef, l_Lean_Server_Test_Cancel_testTasksRef, l_Lean_Server_Test_Cancel_unblockedCancelTkRef];
     scalar_globals [];
     init_steps runtime [] meta [init l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_3167384629____hygCtx___hyg_2_ -> l_Lean_Server_Test_Cancel_onceRef, init l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_2861725383____hygCtx___hyg_2_ -> l_Lean_Server_Test_Cancel_unblockedCancelTkRef, init l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_4281145543____hygCtx___hyg_2_ -> l_Lean_Server_Test_Cancel_cmdOnceRef, init l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_651650561____hygCtx___hyg_2_ -> l_Lean_Server_Test_Cancel_testTasksRef, init l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_1277954624____hygCtx___hyg_2_ -> l_Lean_Server_Test_Cancel_syncPromisesRef];
@@ -3845,6 +3853,16 @@ lean_obj::export! {
         fn l_Lean_Server_Test_Cancel___aux__Lean__Server__Test__Cancel______elabRules__Lean__Server__Test__Cancel__commandWait__for__cancel__once__command____1(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Server_Test_Cancel___aux__Lean__Server__Test__Cancel______elabRules__Lean__Server__Test__Cancel__commandWait__for__cancel__once__command____1___boxed;
     }
+    global l_Lean_Server_Test_Cancel_commandWait__for__cancel__once__command__ = crate::gen_constants::c_l_lean_server_test_cancel_commandwait_for_cancel_once_command;
+    global l_Lean_Server_Test_Cancel_tacticBlock__until__cancelled__ = crate::gen_constants::c_l_lean_server_test_cancel_tacticblock_until_cancelled;
+    global l_Lean_Server_Test_Cancel_tacticUnblock = crate::gen_constants::c_l_lean_server_test_cancel_tacticunblock;
+    global l_Lean_Server_Test_Cancel_tacticWait__for__cancel__once = crate::gen_constants::c_l_lean_server_test_cancel_tacticwait_for_cancel_once;
+    global l_Lean_Server_Test_Cancel_tacticWait__for__cancel__once__async = crate::gen_constants::c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async;
+    global l_Lean_Server_Test_Cancel_tacticWait__for__main__cancel__once__async = crate::gen_constants::c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async;
+    global l_Lean_Server_Test_Cancel_tacticWait__for__sync__ = crate::gen_constants::c_l_lean_server_test_cancel_tacticwait_for_sync;
+    global l_Lean_Server_Test_Cancel_tacticWait__for__test__task__ = crate::gen_constants::c_l_lean_server_test_cancel_tacticwait_for_test_task;
+    global l_Lean_Server_Test_Cancel_tacticWait__for__unblock = crate::gen_constants::c_l_lean_server_test_cancel_tacticwait_for_unblock;
+    global l_Lean_Server_Test_Cancel_tacticWait__for__unblock__async = crate::gen_constants::c_l_lean_server_test_cancel_tacticwait_for_unblock_async;
 }
 
 lean_obj::export! {
@@ -4813,7 +4831,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Lean_Attributes] meta [runtime_initialize_Lean_Widget_UserWidget];
     forward [
     ];
-    aliases [l_Lean_Widget_addWidgetSpec, l_Lean_Widget_eraseWidgetSpec, l_Lean_Widget_showPanelWidgetsCmd, l_Lean_Widget_showWidgetSpec, l_Lean_Widget_widgetCmd, l_Lean_Widget_widgetInstanceSpec];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -4833,6 +4851,12 @@ lean_obj::export! {
         fn l_Lean_Widget_elabWidgetCmd(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Widget_elabWidgetCmd___boxed;
     }
+    global l_Lean_Widget_addWidgetSpec = crate::gen_constants::c_l_lean_widget_addwidgetspec;
+    global l_Lean_Widget_eraseWidgetSpec = crate::gen_constants::c_l_lean_widget_erasewidgetspec;
+    global l_Lean_Widget_showPanelWidgetsCmd = crate::gen_constants::c_l_lean_widget_showpanelwidgetscmd;
+    global l_Lean_Widget_showWidgetSpec = crate::gen_constants::c_l_lean_widget_showwidgetspec;
+    global l_Lean_Widget_widgetCmd = crate::gen_constants::c_l_lean_widget_widgetcmd;
+    global l_Lean_Widget_widgetInstanceSpec = crate::gen_constants::c_l_lean_widget_widgetinstancespec;
 }
 
 lean_obj::export! {
@@ -4918,6 +4942,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Widget.Diff.0.Lean.Widget.initFn._@.Lean.Widget.Diff.2925400476._hygCtx._hyg.4" = crate::options_startup::init_fn_show_tactic_diff {
         fn l___private_Lean_Widget_Diff_0__Lean_Widget_initFn_00___x40_Lean_Widget_Diff_2925400476____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_initFn_00___x40_Lean_Widget_Diff_2925400476____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -4962,7 +4987,7 @@ lean_obj::export! {
         l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 (boxed)
         l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 def (Object, Object) : Object
     ];
-    aliases [l_Lean_Widget_instRpcEncodableSubexprInfo];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -4998,6 +5023,7 @@ lean_obj::export! {
         fn l_Lean_Widget_CodeWithInfos_mergePosMap(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::Obj;
         red_arg l_Lean_Widget_CodeWithInfos_mergePosMap___redArg(x2, x3, x4, x5);
     }
+    global l_Lean_Widget_instRpcEncodableSubexprInfo = crate::gen_constants::c_l_lean_widget_instrpcencodablesubexprinfo;
 }
 
 lean_obj::export! {
@@ -5045,7 +5071,7 @@ lean_obj::export! {
         l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_3833933514____hygCtx___hyg_58_(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 def (@& Object) : TObject
         l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_3833933514____hygCtx___hyg_58____boxed(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 (boxed)
     ];
-    aliases [l_Lean_Widget_instImpl_00___x40_Lean_Widget_InteractiveDiagnostic_72002168____hygCtx___hyg_14_, l_Lean_Widget_instRpcEncodableMsgEmbed, l_Lean_Widget_instTypeNameLazyTraceChildren];
+    aliases [];
     globals [l_Lean_Widget_instInhabitedEmbedFmt_default, l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_instInhabitedEmbedFmt];
     scalar_globals [];
     global l_Lean_Widget_instInhabitedMsgEmbed = crate::derived::lean_widget_inst_inhabited_msg_embed;
@@ -5094,6 +5120,9 @@ lean_obj::export! {
         fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_withIgnoreTags(x0: lean_types::init::data::format::basic::Format, x1: lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>, x2: void) -> eio lean_types::Prod<lean_types::init::data::format::basic::Format, lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>>;
         boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_withIgnoreTags___boxed;
     }
+    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_InteractiveDiagnostic_72002168____hygCtx___hyg_14_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14;
+    global l_Lean_Widget_instRpcEncodableMsgEmbed = crate::gen_constants::c_l_lean_widget_instrpcencodablemsgembed;
+    global l_Lean_Widget_instTypeNameLazyTraceChildren = crate::gen_constants::c_l_lean_widget_insttypenamelazytracechildren;
 }
 
 lean_obj::export! {
@@ -5111,7 +5140,7 @@ lean_obj::export! {
         l_Lean_Widget_instRpcEncodableInteractiveGoals_enc_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoals.enc._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1 def (Object, Object) : Object
         l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveTermGoal.enc._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1 def (Object, Object) : Object
     ];
-    aliases [l_Lean_Widget_instRpcEncodableInteractiveGoal, l_Lean_Widget_instRpcEncodableInteractiveGoals, l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle, l_Lean_Widget_instRpcEncodableInteractiveTermGoal];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default "Lean.Widget.instInhabitedInteractiveHypothesisBundle.default", constant l_Lean_Widget_instInhabitedInteractiveHypothesisBundle "Lean.Widget.instInhabitedInteractiveHypothesisBundle"] meta [];
@@ -5151,6 +5180,10 @@ lean_obj::export! {
         fn l_Lean_Widget_withGoalCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x6: _ O, x7: lean_types::lean::expr::MVarId, x8: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Widget_withGoalCtx___redArg(x1, x2, x3, x4, x5, x7, x8);
     }
+    global l_Lean_Widget_instRpcEncodableInteractiveGoal = crate::gen_constants::c_l_lean_widget_instrpcencodableinteractivegoal;
+    global l_Lean_Widget_instRpcEncodableInteractiveGoals = crate::gen_constants::c_l_lean_widget_instrpcencodableinteractivegoals;
+    global l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle = crate::gen_constants::c_l_lean_widget_instrpcencodableinteractivehypothesisbundle;
+    global l_Lean_Widget_instRpcEncodableInteractiveTermGoal = crate::gen_constants::c_l_lean_widget_instrpcencodableinteractivetermgoal;
 }
 
 lean_obj::export! {
@@ -5270,7 +5303,7 @@ lean_obj::export! {
         l_Lean_Widget_instFromJsonWidgetSource_fromJson(O) -> O; // Lean.Widget.instFromJsonWidgetSource.fromJson def (TObject) : Object
         l_Lean_Widget_instToJsonWidgetSource_toJson(O) -> O; // Lean.Widget.instToJsonWidgetSource.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Widget_instFromJsonWidgetSource, l_Lean_Widget_instInhabitedWidgetSource, l_Lean_Widget_instInhabitedWidgetSource_default, l_Lean_Widget_instRpcEncodableGetWidgetsResponse, l_Lean_Widget_instRpcEncodablePanelWidgetInstance, l_Lean_Widget_instToJsonWidgetSource];
+    aliases [l_Lean_Widget_instFromJsonWidgetSource, l_Lean_Widget_instInhabitedWidgetSource, l_Lean_Widget_instInhabitedWidgetSource_default, l_Lean_Widget_instToJsonWidgetSource];
     globals [l_Lean_Widget_widgetModuleAttrImpl, l___private_Lean_Widget_UserWidget_0__Lean_Widget_panelWidgetsExt, l___private_Lean_Widget_UserWidget_0__Lean_Widget_builtinModulesRef, l___private_Lean_Widget_UserWidget_0__Lean_Widget_moduleRegistry];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_2402277489____hygCtx___hyg_2_ -> l___private_Lean_Widget_UserWidget_0__Lean_Widget_builtinModulesRef, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_925824488____hygCtx___hyg_2_ -> l___private_Lean_Widget_UserWidget_0__Lean_Widget_moduleRegistry, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2_ -> l_Lean_Widget_widgetModuleAttrImpl, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_2369312278____hygCtx___hyg_2_, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2_ -> l___private_Lean_Widget_UserWidget_0__Lean_Widget_panelWidgetsExt, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_915949662____hygCtx___hyg_2_] meta [];
@@ -5353,6 +5386,8 @@ lean_obj::export! {
         fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::widget::types::WidgetInstance via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe___boxed;
     }
+    global l_Lean_Widget_instRpcEncodableGetWidgetsResponse = crate::gen_constants::c_l_lean_widget_instrpcencodablegetwidgetsresponse;
+    global l_Lean_Widget_instRpcEncodablePanelWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablepanelwidgetinstance;
 }
 
 lean_obj::export! {

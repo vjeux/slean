@@ -1224,6 +1224,7 @@ Lean.Server.CodeActions = module
 Lean.LibrarySuggestions = module
 Lean.Server = module
 Lean.Widget = module
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.IR.EmitLLVM.instToStringRefcountKind = gen_constants::c_l_lean_ir_emitllvm_insttostringrefcountkind
 Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics = gen_constants::c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics
