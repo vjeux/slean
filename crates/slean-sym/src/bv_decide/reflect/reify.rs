@@ -8,7 +8,10 @@
 //! whoever built them. `checkFunAtom` (uninterpreted-function atoms, `uf := true` only) stays
 //! Lean's, called compiled.
 
-use super::basic::{lemma_add_lemma, lookup, mk_bool_atom_wrapper};
+use super::basic::{
+    lemma_add_lemma, lookup, mk_bool_atom_wrapper, simplify_binary_proof, simplify_binary_proof_q,
+    simplify_ternary_proof, with_bv_expr_cache, with_bv_logical_cache, with_bv_pred_cache,
+};
 use crate::expr_match::safe::{app_of, spine};
 use crate::lit_values::{get_bitvec_value, get_nat_value};
 use lean_containers::HashMapExt;
@@ -21,8 +24,8 @@ use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Hyp, HypApi};
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
-    LemmaStateApi, ReifiedBVExpr, ReifiedBVExprApi, ReifiedBVLogical, ReifiedBVLogicalApi,
-    ReifiedBVPred, ReifiedBVPredApi, SatAtBVLogical, SatAtBVLogicalApi, StateApi,
+    ReifiedBVExpr, ReifiedBVExprApi, ReifiedBVLogical, ReifiedBVLogicalApi, ReifiedBVPred,
+    ReifiedBVPredApi, SatAtBVLogical, SatAtBVLogicalApi, StateApi,
 };
 use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
     BoolExpr, BoolExprApi, Gate,
@@ -263,55 +266,6 @@ pub fn bv_pred_evals_at_atoms(m: &mut ReifyM<'_>, r: &ReifiedBVPred) -> Res<Opti
 /// `ReifiedBVLogical.evalsAtAtoms reified`.
 pub fn bv_logical_evals_at_atoms(m: &mut ReifyM<'_>, r: &ReifiedBVLogical) -> Res<Option<Expr>> {
     evals_at_atoms(m, r.original_expr(), r.evals_at_atoms_prime())
-}
-
-/// `ReifyM.simplifyBinaryProof' mkFRefl fst fproof mkSRefl snd sproof`.
-fn simplify_binary_proof_q(
-    mk_f_refl: impl Fn(&Expr) -> Expr,
-    fst: &Expr,
-    fproof: Option<Expr>,
-    mk_s_refl: impl Fn(&Expr) -> Expr,
-    snd: &Expr,
-    sproof: Option<Expr>,
-) -> Option<(Expr, Expr)> {
-    match (fproof, sproof) {
-        (Some(f), Some(s)) => Some((f, s)),
-        (Some(f), None) => Some((f, mk_s_refl(snd))),
-        (None, Some(s)) => Some((mk_f_refl(fst), s)),
-        (None, None) => None,
-    }
-}
-
-/// `ReifyM.simplifyBinaryProof mkRefl fst fproof snd sproof`.
-fn simplify_binary_proof(
-    mk_refl: impl Fn(&Expr) -> Expr,
-    fst: &Expr,
-    fproof: Option<Expr>,
-    snd: &Expr,
-    sproof: Option<Expr>,
-) -> Option<(Expr, Expr)> {
-    simplify_binary_proof_q(&mk_refl, fst, fproof, &mk_refl, snd, sproof)
-}
-
-/// `ReifyM.simplifyTernaryProof mkRefl fst fproof snd sproof thd tproof`.
-fn simplify_ternary_proof(
-    mk_refl: impl Fn(&Expr) -> Expr,
-    fst: &Expr,
-    fproof: Option<Expr>,
-    snd: &Expr,
-    sproof: Option<Expr>,
-    thd: &Expr,
-    tproof: Option<Expr>,
-) -> Option<(Expr, Expr, Expr)> {
-    match (
-        fproof,
-        simplify_binary_proof(&mk_refl, snd, sproof, thd, tproof),
-    ) {
-        (Some(f), Some((s, t))) => Some((f, s, t)),
-        (Some(f), None) => Some((f, mk_refl(snd), mk_refl(thd))),
-        (None, Some((s, t))) => Some((mk_refl(fst), s, t)),
-        (None, None) => None,
-    }
 }
 
 // ----- ReifiedBVExpr.lean
@@ -1022,72 +976,6 @@ pub fn logical_bool_atom(m: &mut LemmaM<'_>, t: &Expr) -> Res<Option<ReifiedBVLo
         return Ok(None);
     };
     Ok(Some(of_pred(m.inner_mut(), &pred)?))
-}
-
-/// `LemmaM.withBVExprCache e f`.
-fn with_bv_expr_cache(
-    m: &mut LemmaM<'_>,
-    e: &Expr,
-    f: impl FnOnce(&mut LemmaM<'_>, &Expr) -> Res<Option<ReifiedBVExpr>>,
-) -> Res<Option<ReifiedBVExpr>> {
-    let key = ExprPtr::mk(e.clone());
-    if let Some(hit) = m.with_state(|s| s.bv_expr_cache().get(&key).cloned()) {
-        return Ok(hit.get().cloned());
-    }
-    let res = f(m, e)?;
-    let entry = match &res {
-        Some(r) => lean_types::Option::some(r.clone()),
-        None => lean_types::Option::none(),
-    };
-    m.state().update(|s| {
-        let cache = s.bv_expr_cache().clone().insert(key, entry);
-        s.with_bv_expr_cache(cache)
-    });
-    Ok(res)
-}
-
-/// `LemmaM.withBVPredCache e f`.
-fn with_bv_pred_cache(
-    m: &mut LemmaM<'_>,
-    e: &Expr,
-    f: impl FnOnce(&mut LemmaM<'_>, &Expr) -> Res<Option<ReifiedBVPred>>,
-) -> Res<Option<ReifiedBVPred>> {
-    let key = ExprPtr::mk(e.clone());
-    if let Some(hit) = m.with_state(|s| s.bv_pred_cache().get(&key).cloned()) {
-        return Ok(hit.get().cloned());
-    }
-    let res = f(m, e)?;
-    let entry = match &res {
-        Some(r) => lean_types::Option::some(r.clone()),
-        None => lean_types::Option::none(),
-    };
-    m.state().update(|s| {
-        let cache = s.bv_pred_cache().clone().insert(key, entry);
-        s.with_bv_pred_cache(cache)
-    });
-    Ok(res)
-}
-
-/// `LemmaM.withBVLogicalCache e f`.
-fn with_bv_logical_cache(
-    m: &mut LemmaM<'_>,
-    e: &Expr,
-    f: impl FnOnce(&mut LemmaM<'_>, &Expr) -> Res<Option<ReifiedBVLogical>>,
-) -> Res<Option<ReifiedBVLogical>> {
-    let key = ExprPtr::mk(e.clone());
-    if let Some(hit) = m.with_state(|s| s.bv_logical_cache().get(&key).cloned()) {
-        return Ok(hit.get().cloned());
-    }
-    let res = f(m, e)?;
-    let entry = match &res {
-        Some(r) => lean_types::Option::some(r.clone()),
-        None => lean_types::Option::none(),
-    };
-    m.state().update(|s| {
-        let cache = s.bv_logical_cache().clone().insert(key, entry);
-        s.with_bv_logical_cache(cache)
-    });
-    Ok(res)
 }
 
 /// `ReifiedBVExpr.of origExpr`: reify a bitvector term, or abstract it as an atom.
