@@ -15,6 +15,7 @@ pub mod expr_util;
 pub mod generic;
 pub mod lint;
 pub mod meta;
+pub mod meta_startup;
 pub mod names;
 pub mod quote;
 pub mod runtime;

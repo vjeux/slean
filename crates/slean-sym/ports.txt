@@ -1281,6 +1281,12 @@ Lean.Meta.Tactic.BVDecide.Reflect = module
 Lean.Cadical = module
 Lean.Meta.Sym = module
 Lean.Meta.Sym.DSimp = module
+
+# startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
+_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1024257597._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_bv_uf
+_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.2280756816._hygCtx._hyg.2 = meta_startup::init_fn_int_to_bit_vec_meta_simp_attr
+_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.3575118154._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_bv
+_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_sat
 Lean.Cadical.Internal.instHashableStatus.hash = derived::lean_cadical_internal_inst_hashable_status_hash
 # pending (init! would interpret): Lean.Cadical.Internal.instHashableStatus = derived::lean_cadical_internal_inst_hashable_status
 Lean.Cadical.Internal.instReprStatus.repr = derived::lean_cadical_internal_inst_repr_status_repr
