@@ -182,6 +182,10 @@ fn strip_nested_name_prefix(n: &Name) -> Name {
         _ => Name::anonymous(),
     }
 }
+/// `stripNestedTags.stripNestedNamePrefix n` (private), its compiled entry.
+pub fn strip_nested_name_prefix_e(n: Name) -> Name {
+    strip_nested_name_prefix(&n)
+}
 trait AnonymousTest {
     fn view_is_anonymous(&self) -> bool;
 }

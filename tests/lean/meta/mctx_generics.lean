@@ -64,3 +64,13 @@ builds them. Called here at `MetaM`'s instances, they print slean's results.
     assignDelayedMVar b.mvarId! #[x] c.mvarId!
     IO.println s!"root is c: {(← getDelayedMVarRoot a.mvarId!) == c.mvarId!}"
     IO.println s!"root of c: {(← getDelayedMVarRoot c.mvarId!) == c.mvarId!}"
+
+-- `instMonadMCtxOfMonadLift`: the instance at `ReaderT Nat MetaM`.
+#eval show MetaM Unit from do
+  let act : ReaderT Nat MetaM Bool := do
+    let m ← mkFreshExprMVar (mkConst ``Nat)
+    m.mvarId!.assign (mkNatLit 1)
+    let mctx ← getMCtx
+    setMCtx mctx
+    m.mvarId!.isAssigned
+  IO.println s!"lifted: {← act.run 0}"

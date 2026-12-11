@@ -1447,3 +1447,38 @@ pub mod generic3 {
         }
     }
 }
+
+/// `instMonadMCtxOfMonadLift` (Lean/MetavarContext.lean): the instance object updated in place
+/// when unshared, as the compiled code does.
+pub mod lift_inst {
+    use super::*;
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn lam_0_pap(modify: Obj, lift: Obj) -> Closure = "l_Lean_instMonadMCtxOfMonadLift___redArg___lam__0" / 3;
+    }
+
+    /// `instMonadMCtxOfMonadLift`: `getMCtx := liftM getMCtx`, `modifyMCtx f := liftM (modifyMCtx f)`.
+    pub fn inst_monad_mctx_of_monad_lift(
+        lift: lean_types::init::prelude::MonadLift<Obj>,
+        inst: MonadMCtx<Obj>,
+    ) -> MonadMCtx<Obj> {
+        let lift = lift.into_obj();
+        let get = inst.get_m_ctx().clone();
+        let modify = inst.modify_m_ctx().clone();
+        let modify2 = lam_0_pap(modify, lift.clone());
+        let get2 = Closure::cast_ref(&lift).apply2(Obj::boxed(0), get);
+        let mut o = inst.into_obj();
+        {
+            let mut c = o.make_mut().expect("MonadMCtx.mk");
+            c.set(1, modify2.into_obj());
+            c.set(0, get2);
+        }
+        MonadMCtx::from_obj(o)
+    }
+    /// `fun f => liftM (modifyMCtx f)`.
+    pub fn lam_0(modify: Obj, lift: Obj, f: Obj) -> Obj {
+        let m = Closure::cast_ref(&modify).apply1(f);
+        Closure::cast_ref(&lift).apply2(Obj::boxed(0), m)
+    }
+}

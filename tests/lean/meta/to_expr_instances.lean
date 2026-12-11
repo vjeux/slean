@@ -49,3 +49,18 @@ instance's `toExpr` and `toTypeExpr` here print slean's, compared with Lean's.
 #eval toExpr (Syntax.Preresolved.namespace `Foo.Bar)
 #eval toExpr (Syntax.Preresolved.decl `Foo.bar ["x", "y"])
 #eval toTypeExpr Syntax.Preresolved
+
+-- `instToExprListOfToLevel` and `instToExprOptionOfToLevel`.
+#eval toExpr [1, 2, 3]
+#eval toExpr ([] : List Nat)
+#eval toTypeExpr (List String)
+#eval toExpr (some 5)
+#eval toExpr (none : Option Nat)
+#eval toTypeExpr (Option (List Nat))
+#eval toExpr [some 1, none]
+
+-- `instToExprRat`.
+#eval toExpr (3 : Rat)
+#eval toExpr (-1/2 : Rat)
+#eval toExpr (7/3 : Rat)
+#eval toTypeExpr Rat

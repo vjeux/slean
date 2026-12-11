@@ -34,3 +34,21 @@ lambdas. These messages print slean's rendering, compared with Lean's.
   withLocalDeclD `x (mkConst ``Nat) fun _ => do
     logInfo m!"{← MessageData.ofUserName `x} {← MessageData.ofUserName `y}"
     logInfo m!"{← MessageData.ofUserName `«a b»}"
+
+-- `MessageLog.forM` and `instAddMessageContextOfMonadLift`.
+#eval show IO Unit from do
+  let mk (s : String) : Message := { fileName := "f", pos := ⟨1, 0⟩, data := s }
+  let log : MessageLog := ({} : MessageLog).add (mk "one") |>.add (mk "two") |>.add (mk "three")
+  log.forM fun m => do IO.println (← m.data.toString)
+
+#eval show MetaM Unit from do
+  let m : ReaderT Nat MetaM MessageData := addMessageContext m!"lifted"
+  IO.println (← (← m.run 0).toString)
+
+-- `Message.toJson`.
+#eval show IO Unit from do
+  let m : Message := { fileName := "f.lean", pos := ⟨1, 2⟩, endPos := some ⟨3, 4⟩, severity := .warning,
+                       caption := "cap", data := .tagged `my.kind m!"hello" }
+  IO.println (← m.toJson).compress
+  let m2 : Message := { fileName := "g.lean", pos := ⟨5, 0⟩, data := "plain" }
+  IO.println (← m2.toJson).compress

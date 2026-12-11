@@ -209,6 +209,18 @@ pub mod insts {
     pub fn name_hash_set_empty_closed() -> HashSet<Name> {
         HASH_SET_EMPTY.get().clone()
     }
+    /// `NameHashSet.instInhabited`: `NameHashSet.empty`'s closed term.
+    pub fn name_hash_set_inst_inhabited() -> HashSet<Name> {
+        HASH_SET_EMPTY.get().clone()
+    }
+    /// `NameSSet.instInhabited`: `NameSSet.empty`'s closed term.
+    pub fn name_s_set_inst_inhabited() -> Obj {
+        S_SET_EMPTY.get().clone()
+    }
+    /// `NameSet.instInhabited`: the empty set.
+    pub fn name_set_inst_inhabited() -> super::NameSet {
+        super::name_set_empty()
+    }
 
     /// `NameMap.filter f m`: the entries of `m` for which `f` holds, inserted in order.
     pub fn name_map_filter(f: Obj, m: Obj) -> Obj {
@@ -278,5 +290,88 @@ pub mod insts {
                 .insert(quick_cmp, p.fst().clone(), p.snd().clone())
                 .into_obj()
         }
+    }
+}
+
+/// `NameMap`'s and `NameSet`'s `ForIn` instances, `Inhabited` instances and `NameMap.find?`
+/// (Lean/Data/NameMap/Basic.lean), as the compiled code builds them.
+pub mod for_in {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, Name, PureApi};
+
+    lean_obj::import! {
+        pap fn map_aux_1_pap(a: Obj, b: Obj, inst: Obj) -> Closure = "l_Lean_NameMap_instForInProdNameOfMonad___aux__1" / 7;
+        pap fn set_aux_1_pap(a: Obj, inst: Obj) -> Closure = "l_Lean_NameSet_instForInNameOfMonad___aux__1" / 6;
+        pap fn map_lam_0_pap(f: Obj) -> Closure = "l_Lean_NameMap_instForInProdNameOfMonad___aux__1___redArg___lam__0" / 4;
+        pap fn map_lam_1_pap(pure: Obj) -> Closure = "l_Lean_NameMap_instForInProdNameOfMonad___aux__1___redArg___lam__1" / 2;
+        pap fn set_lam_0_pap(f: Obj) -> Closure = "l_Lean_NameSet_instForInNameOfMonad___aux__1___redArg___lam__0" / 4;
+        fn for_in_step(inst: Obj, f: Obj, init: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_forInStep___redArg";
+    }
+
+    /// `forInStep t init f >>= fun s => pure s.value`.
+    fn for_in(inst_monad: Monad<Obj>, t: Obj, init: Obj, k: Closure) -> Obj {
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let b = inst_monad.to_bind().bind().clone();
+        let r = for_in_step(inst_monad.into_obj(), k.into_obj(), init, t);
+        Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), r, map_lam_1_pap(p).into_obj())
+    }
+
+    /// `NameMap.instForInProdNameOfMonad`: `⟨forIn⟩` over the key-value pairs.
+    pub fn name_map_inst_for_in(inst_monad: Monad<Obj>) -> lean_types::init::core::ForIn<Obj, Obj> {
+        Value::from_obj(
+            map_aux_1_pap(Obj::boxed(0), Obj::boxed(0), inst_monad.into_obj()).into_obj(),
+        )
+    }
+    /// `NameMap.instForInProdNameOfMonad`'s `forIn m init f`.
+    pub fn name_map_for_in_aux_1(inst_monad: Monad<Obj>, m: Obj, init: Obj, f: Obj) -> Obj {
+        for_in(inst_monad, m, init, map_lam_0_pap(f))
+    }
+    /// `NameSet.instForInNameOfMonad`: `⟨forIn⟩` over the names.
+    pub fn name_set_inst_for_in(
+        inst_monad: Monad<Obj>,
+    ) -> lean_types::init::core::ForIn<
+        Obj,
+        lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    > {
+        Value::from_obj(set_aux_1_pap(Obj::boxed(0), inst_monad.into_obj()).into_obj())
+    }
+    /// `NameSet.instForInNameOfMonad`'s `forIn s init f`.
+    pub fn name_set_for_in_aux_1(
+        inst_monad: Monad<Obj>,
+        s: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        init: Obj,
+        f: Obj,
+    ) -> Obj {
+        for_in(inst_monad, s.into_obj(), init, set_lam_0_pap(f))
+    }
+
+    /// The lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun k v b => f (k, v) b`.
+        pub fn map_lam_0(f: Obj, k: Obj, v: Obj, b: Obj) -> Obj {
+            use lean_types::ProdApi;
+            let p = lean_types::Prod::<Obj, Obj>::new(k, v);
+            Closure::cast_ref(&f).apply2(p.into_obj(), b)
+        }
+        /// `fun s => pure s.value`.
+        pub fn map_lam_1(p: Obj, step: Obj) -> Obj {
+            let v = step.ctor().expect("ForInStep").field(0).clone();
+            Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
+        }
+        /// `fun k _ b => f k b`.
+        pub fn set_lam_0(f: Obj, k: Obj, _unit: Obj, b: Obj) -> Obj {
+            Closure::cast_ref(&f).apply2(k, b)
+        }
+    }
+
+    /// `NameMap.instInhabited`: the empty map.
+    pub fn name_map_inst_inhabited() -> lean_types::init::prelude::Inhabited<Obj> {
+        use lean_containers::TreeMapExt;
+        Value::from_obj(
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj(),
+        )
     }
 }

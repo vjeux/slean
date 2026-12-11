@@ -28,3 +28,17 @@ def m : NameMap Nat := insert (`c, 3) (insert (`b, 2) (insert (`a, 1) ({} : Name
 #eval ((∅ : NameSSet).insert `a).contains `b
 #eval (NameHashSet.empty.insert `a).contains `a
 #eval (({} : NameHashSet).insert `a).toList
+
+-- `NameMap`'s and `NameSet`'s `ForIn` instances (early exit included) and `NameMap`'s `Inhabited`.
+#eval show IO Unit from do
+  let m : NameMap Nat := ({} : NameMap Nat).insert `b 2 |>.insert `a 1 |>.insert `c 3
+  for (k, v) in m do IO.println s!"{k} {v}"
+  let s : NameSet := ({} : NameSet).insert `y |>.insert `x
+  for n in s do IO.println s!"{n}"
+  for (k, v) in m do
+    if v == 2 then break
+    IO.println s!"before 2: {k}"
+  let mut total := 0
+  for (_, v) in m do total := total + v
+  IO.println s!"total {total}"
+  IO.println s!"{(default : NameMap Nat).size}"

@@ -673,3 +673,153 @@ pub mod insts {
         }
     }
 }
+
+/// `instToExprListOfToLevel` and `instToExprOptionOfToLevel` (Lean/ToExpr.lean), as the compiled
+/// code builds them.
+pub mod list_option_insts {
+    use super::super::expr::{mk_app, mk_app_b, mk_const};
+    use lean_obj::closure::Closure;
+    use lean_obj::{LeanLazy, Obj, Value};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::level::Level;
+    use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+    use lean_types::lean::to_level::{ToLevel, ToLevelApi};
+    use lean_types::{List, ListApi};
+
+    lean_obj::import! {
+        pap fn list_private_1_pap(ty: Obj, inst: Obj, nil: Obj, cons: Obj) -> Closure = "l_Lean_instToExprListOfToLevel___private__1___boxed" / 5;
+        pap fn option_lam_0_pap(u: Obj, ty: Obj, to_expr: Obj) -> Closure = "l_Lean_instToExprOptionOfToLevel___redArg___lam__0" / 4;
+    }
+
+    fn name(s: &str) -> Name {
+        super::super::closed::mk_name(s)
+    }
+    static N_LIST: LeanLazy<Name> = LeanLazy::new(|| name("List"));
+    static N_LIST_NIL: LeanLazy<Name> = LeanLazy::new(|| name("List.nil"));
+    static N_LIST_CONS: LeanLazy<Name> = LeanLazy::new(|| name("List.cons"));
+    static N_OPTION: LeanLazy<Name> = LeanLazy::new(|| name("Option"));
+    static N_OPTION_NONE: LeanLazy<Name> = LeanLazy::new(|| name("Option.none"));
+    static N_OPTION_SOME: LeanLazy<Name> = LeanLazy::new(|| name("Option.some"));
+
+    fn us(u: &Level) -> List<Level> {
+        List::cons(u.clone(), List::nil())
+    }
+
+    /// `instToExprListOfToLevel`: `List.toExprAux` over `List.nil.{u} α` and `List.cons.{u} α`.
+    pub fn inst_to_expr_list_of_to_level(u: ToLevel, inst: ToExpr<Obj>) -> ToExpr<List<Obj>> {
+        let u = u.to_level().clone();
+        let ty = inst.to_type_expr().clone();
+        let nil = mk_app(mk_const(N_LIST_NIL.get().clone(), us(&u)), ty.clone());
+        let cons = mk_app(mk_const(N_LIST_CONS.get().clone(), us(&u)), ty.clone());
+        let to_expr = list_private_1_pap(
+            Obj::boxed(0),
+            inst.into_obj(),
+            nil.into_obj(),
+            cons.into_obj(),
+        );
+        let type_expr = mk_app(mk_const(N_LIST.get().clone(), us(&u)), ty);
+        ToExpr::from_obj(ToExpr::<Obj>::mk(to_expr.into_obj(), type_expr).into_obj())
+    }
+
+    /// `instToExprListOfToLevel`'s `toExpr` (`_private_1`): `List.toExprAux nil cons xs`.
+    pub fn list_private_1(inst: ToExpr<Obj>, nil: &Expr, cons: Expr, xs: List<Obj>) -> Expr {
+        super::instances::list_to_expr_aux(&inst, nil, &cons, &xs)
+    }
+
+    /// `instToExprOptionOfToLevel`: `none`/`some` at `toLevel.{u}`, the instance object updated
+    /// in place when unshared, as the compiled code does.
+    pub fn inst_to_expr_option_of_to_level(
+        u: ToLevel,
+        inst: ToExpr<Obj>,
+    ) -> ToExpr<lean_types::Option<Obj>> {
+        let u = u.to_level().clone();
+        let to_expr_fn = inst.to_expr().clone();
+        let ty = inst.to_type_expr().clone();
+        let to_expr = option_lam_0_pap(u.clone().into_obj(), ty.clone().into_obj(), to_expr_fn);
+        let type_expr = mk_app(mk_const(N_OPTION.get().clone(), us(&u)), ty);
+        let mut o = inst.into_obj();
+        {
+            let mut c = o.make_mut().expect("ToExpr.mk");
+            c.set(0, to_expr.into_obj());
+            c.set(1, type_expr.into_obj());
+        }
+        ToExpr::from_obj(o)
+    }
+
+    /// `instToExprOptionOfToLevel`'s `toExpr`.
+    pub fn option_lam_0(u: Obj, ty: Obj, to_expr: Obj, o: Obj) -> Obj {
+        let u = Level::from_obj(u);
+        let ty = Expr::from_obj(ty);
+        use lean_types::OptionApi;
+        match lean_types::Option::<Obj>::cast_ref(&o).get() {
+            None => mk_app(mk_const(N_OPTION_NONE.get().clone(), us(&u)), ty).into_obj(),
+            Some(x) => {
+                let v = Expr::from_obj(Closure::cast_ref(&to_expr).apply1(x.clone()));
+                mk_app_b(mk_const(N_OPTION_SOME.get().clone(), us(&u)), ty, v).into_obj()
+            }
+        }
+    }
+}
+
+/// `instToExprRat` (Lean/ToExpr.lean): a closed term (spec 002 FR16), `ToExpr.mk` of the closure
+/// of its lambda and `Rat`.
+pub mod rat_inst {
+    use super::super::expr::{mk_app_b, mk_const};
+    use lean_obj::{Int, LeanLazy, Nat, Obj, Value};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::level::Level;
+    use lean_types::lean::level::LevelApi;
+    use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+    use lean_types::{List, ListApi};
+
+    lean_obj::import! {
+        pap fn lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_instToExprRat___lam__0" / 1;
+    }
+
+    fn name(s: &str) -> Name {
+        super::super::closed::mk_name(s)
+    }
+    fn zeros(n: usize) -> List<Level> {
+        (0..n).fold(List::nil(), |acc, _| List::cons(Level::zero(), acc))
+    }
+    /// `.const Rat []`, `.const HDiv.hDiv [0, 0, 0]` and `instHDiv.{0} Rat Rat.instDiv`.
+    static C_RAT: LeanLazy<Expr> = LeanLazy::new(|| mk_const(name("Rat"), List::nil()));
+    static H_DIV: LeanLazy<Expr> = LeanLazy::new(|| mk_const(name("HDiv.hDiv"), zeros(3)));
+    static INST_H_DIV: LeanLazy<Expr> = LeanLazy::new(|| {
+        mk_app_b(
+            mk_const(name("instHDiv"), zeros(1)),
+            C_RAT.get().clone(),
+            mk_const(name("Rat.instDiv"), List::nil()),
+        )
+    });
+    static INST: LeanLazy<ToExpr<Obj>> =
+        LeanLazy::new(|| ToExpr::<Obj>::mk(lam_0_pap().into_obj(), C_RAT.get().clone()));
+
+    /// `instToExprRat`.
+    pub fn inst_to_expr_rat() -> ToExpr<Obj> {
+        INST.get().clone()
+    }
+
+    /// `instToExprRat`'s `toExpr`: `mkInt num`, or `mkInt num / mkInt den` (`HDiv.hDiv`).
+    pub fn lam_0(r: Obj) -> Obj {
+        let c = r.ctor().expect("Rat.mk");
+        let num = Int::cast_ref(c.field(0)).clone();
+        let den = Nat::cast_ref(c.field(1)).clone();
+        if den == Nat::small(1) {
+            return super::instances::rat_mk_int(&num).into_obj();
+        }
+        let rat = C_RAT.get().clone();
+        let e = super::super::expr::mk_app6(
+            H_DIV.get().clone(),
+            rat.clone(),
+            rat.clone(),
+            rat,
+            INST_H_DIV.get().clone(),
+            super::instances::rat_mk_int(&num),
+            super::instances::rat_mk_int(&Int::of_nat(&den)),
+        );
+        e.into_obj()
+    }
+}

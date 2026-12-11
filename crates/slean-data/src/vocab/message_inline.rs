@@ -767,3 +767,123 @@ pub mod user_name {
         }
     }
 }
+
+/// `instAddMessageContextOfMonadLift`, `MessageLog.forM` and `Kernel.Exception.toMessageData`'s
+/// declaration-type-mismatch lambda (Lean/Message.lean), as the compiled code builds them.
+pub mod misc2 {
+    use super::*;
+
+    lean_obj::import! {
+        pap fn lift_lam_0_pap(ctx: Obj, lift: Obj) -> Closure = "l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0" / 3;
+        fn persistent_array_for_m(inst_monad: Obj, t: Obj, f: Obj, i: Obj) -> Obj = "l_Lean_PersistentArray_forM___redArg";
+    }
+
+    /// `instAddMessageContextOfMonadLift`: `⟨fun msg => liftM (addMessageContext msg)⟩`.
+    pub fn inst_add_message_context_of_monad_lift(
+        lift: lean_types::init::prelude::MonadLift<Obj>,
+        ctx: lean_types::lean::message::AddMessageContext<Obj>,
+    ) -> lean_types::lean::message::AddMessageContext<Obj> {
+        Value::from_obj(lift_lam_0_pap(ctx.into_obj(), lift.into_obj()).into_obj())
+    }
+    /// `fun msg => monadLift (addMessageContext msg)`.
+    pub fn lift_lam_0(ctx: Obj, lift: Obj, msg: Obj) -> Obj {
+        let m = Closure::cast_ref(&ctx).apply1(msg);
+        Closure::cast_ref(&lift).apply2(Obj::boxed(0), m)
+    }
+
+    /// `MessageLog.forM log f`: `f` on the unreported messages, in order.
+    pub fn message_log_for_m(
+        inst_monad: lean_types::init::prelude::Monad<Obj>,
+        log: lean_types::lean::message::MessageLog,
+        f: Obj,
+    ) -> Obj {
+        use lean_types::lean::message::MessageLogApi;
+        persistent_array_for_m(
+            inst_monad.into_obj(),
+            log.unreported().clone().into_obj(),
+            f,
+            Nat::small(0).into_obj(),
+        )
+    }
+
+    static MISMATCH_PRE: LeanLazy<MessageData> = LeanLazy::new(|| {
+        super::super::message_format::string_to_message_data_port(LString::new(
+            "(kernel) declaration type mismatch, '",
+        ))
+    });
+    static MISMATCH_MID: LeanLazy<MessageData> = LeanLazy::new(|| {
+        super::super::message_format::string_to_message_data_port(LString::new("' has type"))
+    });
+    static MISMATCH_POST: LeanLazy<MessageData> = LeanLazy::new(|| {
+        super::super::message_format::string_to_message_data_port(LString::new(
+            "\nbut it is expected to have type",
+        ))
+    });
+
+    /// `Kernel.Exception.toMessageData`'s `declTypeMismatch` message.
+    pub fn kernel_mismatch_lam_0(ty: Obj, n: Obj, expected: Obj) -> Obj {
+        let m = MessageData::compose(
+            MISMATCH_PRE.get().clone(),
+            super::super::message::message_of_name(lean_types::init::prelude::Name::from_obj(n)),
+        );
+        let m = MessageData::compose(m, MISMATCH_MID.get().clone());
+        let m = MessageData::compose(
+            m,
+            super::super::message_format::indent_expr_port(Expr::from_obj(ty)),
+        );
+        let m = MessageData::compose(m, MISMATCH_POST.get().clone());
+        MessageData::compose(
+            m,
+            super::super::message_format::indent_expr_port(Expr::from_obj(expected)),
+        )
+        .into_obj()
+    }
+}
+
+/// `Message.toJson msg` (Lean/Message.lean): the serialized fields, `data` as its string and its
+/// `kind`.
+pub mod to_json {
+    use super::*;
+    use lean_types::lean::data::json::basic::{Json, JsonApi};
+    use lean_types::lean::message::{BaseMessage, BaseMessageApi};
+    type Message = BaseMessage<MessageData>;
+    use lean_types::{List, ListApi, Prod, ProdApi};
+
+    fn pair(k: &str, v: Json) -> Prod<LString, Json> {
+        Prod::new(LString::new(k), v)
+    }
+
+    /// `Message.toJson msg`.
+    pub fn message_to_json(msg: Message) -> Json {
+        let data = msg.data().clone();
+        let s = super::super::message_format::message_to_string(data.clone());
+        let kind = super::super::message::kind(&data);
+        let end_pos = match msg.end_pos().get() {
+            None => Json::null(),
+            Some(p) => crate::derived::lean_inst_to_json_position_to_json(p.clone()),
+        };
+        let pairs = vec![
+            pair("fileName", Json::str(msg.file_name().clone())),
+            pair(
+                "pos",
+                crate::derived::lean_inst_to_json_position_to_json(msg.pos().clone()),
+            ),
+            pair("endPos", end_pos),
+            pair("keepFullRange", Json::bool(msg.keep_full_range())),
+            pair(
+                "severity",
+                crate::derived::lean_inst_to_json_message_severity_to_json(msg.severity()),
+            ),
+            pair("isSilent", Json::bool(msg.is_silent())),
+            pair("caption", Json::str(msg.caption().clone())),
+            pair("data", Json::str(s)),
+            pair(
+                "kind",
+                Json::str(lean_calls::init::data::to_string::name::to_string(
+                    kind, true,
+                )),
+            ),
+        ];
+        crate::data::json::mk_obj(&List::from_vec(pairs))
+    }
+}
