@@ -1326,10 +1326,10 @@ mod tests {
 }
 
 /// `Lake.Toml.numeralOfKind._lam_0 kind stx`: `stx.isOfKind kind` (the stack check).
-pub fn numeral_of_kind_lam_0(kind: &lean_obj::Obj, stx: lean_obj::Obj) -> bool {
+pub fn numeral_of_kind_lam_0(kind: &lean_obj::Obj, stx: lean_obj::Obj) -> u8 {
     use lean_obj::Value as _;
     lean_calls::init::prelude::is_of_kind(
         lean_types::init::prelude::Syntax::from_obj(stx),
         lean_types::init::prelude::Name::cast_ref(kind),
-    )
+    ) as u8
 }

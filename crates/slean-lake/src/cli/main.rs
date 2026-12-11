@@ -2080,11 +2080,11 @@ fn string_to_nat_q(s: &str) -> Option<Nat> {
 
 lean_obj::import! {
     /// `repr (i : ElanInstall)` (the derived instance's, precedence unused).
-    fn repr_elan_install(x: Obj) -> Obj = "l_Lake_instReprElanInstall_repr___redArg";
+    fn repr_elan_install_prec(x: Obj, prec: &Nat) -> Obj = "l_Lake_instReprElanInstall_repr";
     /// `repr (i : LeanInstall)`.
-    fn repr_lean_install(x: Obj) -> Obj = "l_Lake_instReprLeanInstall_repr___redArg";
+    fn repr_lean_install_prec(x: Obj, prec: &Nat) -> Obj = "l_Lake_instReprLeanInstall_repr";
     /// `repr (i : LakeInstall)`.
-    fn repr_lake_install(x: Obj) -> Obj = "l_Lake_instReprLakeInstall_repr___redArg";
+    fn repr_lake_install_prec(x: Obj, prec: &Nat) -> Obj = "l_Lake_instReprLakeInstall_repr";
 }
 
 lean_obj::global! {
@@ -3700,4 +3700,19 @@ fn repr_lean_install_q(x: Obj, prec: &Nat) -> Obj {
 /// `repr (opts.lakeInstall? : Option LakeInstall)`.
 fn repr_lake_install_q(x: Obj, prec: &Nat) -> Obj {
     repr_option(x, prec, repr_lake_install)
+}
+
+/// `repr (i : ElanInstall)` (the derived instance's `repr`, precedence 0).
+fn repr_elan_install(x: Obj) -> Obj {
+    repr_elan_install_prec(x, &Nat::from_u64(0))
+}
+
+/// `repr (i : LeanInstall)`.
+fn repr_lean_install(x: Obj) -> Obj {
+    repr_lean_install_prec(x, &Nat::from_u64(0))
+}
+
+/// `repr (i : LakeInstall)`.
+fn repr_lake_install(x: Obj) -> Obj {
+    repr_lake_install_prec(x, &Nat::from_u64(0))
 }

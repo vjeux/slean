@@ -289,8 +289,8 @@ lean_obj::import! {
 }
 
 /// `Lake.StrPat.mem._lam_0 inst descr s`: the pattern's filter, `descr.matches s`.
-pub fn str_pat_mem_lam_0(inst: Obj, descr: Obj, s: Obj) -> bool {
-    pattern_descr_matches(inst, s, descr)
+pub fn str_pat_mem_lam_0(inst: Obj, descr: Obj, s: Obj) -> u8 {
+    pattern_descr_matches(inst, s, descr) as u8
 }
 
 /// `Lake.StrPat.mem xs`: `StrPatDescr.mem xs` as an unnamed pattern filtering by it.
@@ -304,8 +304,8 @@ pub fn str_pat_mem(xs: LArray<LString>) -> Obj {
 }
 
 /// `Lake.StrPat.beq._lam_0 s x`: the pattern's filter, `x == s`.
-pub fn str_pat_beq_lam_0(s: &Obj, x: &Obj) -> bool {
-    LString::cast_ref(x).as_str() == LString::cast_ref(s).as_str()
+pub fn str_pat_beq_lam_0(s: &Obj, x: &Obj) -> u8 {
+    (LString::cast_ref(x).as_str() == LString::cast_ref(s).as_str()) as u8
 }
 
 /// `Lake.StrPat.beq s`: the pattern `beq` matching `s` (described as `StrPatDescr.beq s`).
