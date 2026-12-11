@@ -188,6 +188,91 @@ pub fn entry_is_eq_bwd_pattern_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
     is_eq_bwd_pattern_q(&e)
 }
 
+/// `Core.transform input pre` at `MetaM` (Lean's `detectOffsets` runs it in `MetaM`): `pre` sees
+/// subterms with loose bound variables, binders are not instantiated (no fresh free variables),
+/// results are cached by `ExprStructEq`, and `post` is `.done`.
+fn core_transform_meta(
+    m: &mut lean_types::monad::MetaM<'_>,
+    input: &Expr,
+    pre: &mut dyn FnMut(
+        &mut lean_types::monad::MetaM<'_>,
+        &Expr,
+    ) -> crate::handles::Res<slean_meta::transform::Step>,
+) -> crate::handles::Res<Expr> {
+    use slean_core::rt::views::*;
+    use slean_meta::basic::MetaOps;
+    use slean_meta::transform::{Cache, ExprStructEq, Step};
+    fn visit(
+        m: &mut lean_types::monad::MetaM<'_>,
+        e: &Expr,
+        pre: &mut dyn FnMut(&mut lean_types::monad::MetaM<'_>, &Expr) -> crate::handles::Res<Step>,
+        cache: &mut Cache,
+    ) -> crate::handles::Res<Expr> {
+        let key = ExprStructEq(e.clone());
+        if let Some(r) = cache.get(&key) {
+            return Ok(r.clone());
+        }
+        let r = m.with_inc_rec_depth(|m| {
+            m.check_system("transform")?;
+            match pre(m, e)? {
+                Step::Done(e) => Ok(e),
+                Step::Visit(e) => visit(m, &e, pre, cache),
+                Step::Continue(e2) => {
+                    let e = e2.unwrap_or_else(|| e.clone());
+                    Ok(match e.view() {
+                        ExprView::ForallE {
+                            binder_type, body, ..
+                        } => {
+                            let d = visit(m, binder_type, pre, cache)?;
+                            let b = visit(m, body, pre, cache)?;
+                            e.update_forall(d, b)
+                        }
+                        ExprView::Lam {
+                            binder_type, body, ..
+                        } => {
+                            let d = visit(m, binder_type, pre, cache)?;
+                            let b = visit(m, body, pre, cache)?;
+                            e.update_lambda(d, b)
+                        }
+                        ExprView::LetE {
+                            r#type,
+                            value,
+                            body,
+                            ..
+                        } => {
+                            let t = visit(m, r#type, pre, cache)?;
+                            let v = visit(m, value, pre, cache)?;
+                            let b = visit(m, body, pre, cache)?;
+                            e.update_let(t, v, b)
+                        }
+                        ExprView::App { .. } => {
+                            let f = visit(m, e.get_app_fn(), pre, cache)?;
+                            let mut r = f;
+                            for a in e.get_app_args().iter() {
+                                r = Expr::app(r, visit(m, a, pre, cache)?);
+                            }
+                            r
+                        }
+                        ExprView::Mdata { expr, .. } => {
+                            let b = visit(m, expr, pre, cache)?;
+                            e.update_mdata(b)
+                        }
+                        ExprView::Proj { r#struct, .. } => {
+                            let b = visit(m, r#struct, pre, cache)?;
+                            e.update_proj(b)
+                        }
+                        _ => e.clone(),
+                    })
+                }
+            }
+        })?;
+        cache.insert(key, r.clone());
+        Ok(r)
+    }
+    let mut cache = Cache::default();
+    visit(m, input, pre, &mut cache)
+}
+
 /// `detectOffsets pat` (private): the nested offset terms of `pat` (`isOffset?`, outside
 /// binders) as offset patterns (`Core.transform` with this `pre`).
 pub fn detect_offsets(
@@ -216,10 +301,7 @@ pub fn detect_offsets(
             }
         }
     };
-    let mut post = |_: &mut lean_types::monad::MetaM<'_>, e: &Expr| -> crate::handles::Res<Step> {
-        Ok(Step::Done(e.clone()))
-    };
-    slean_meta::transform::transform(m, pat, &mut pre, &mut post, false, false)
+    core_transform_meta(m, pat, &mut pre)
 }
 
 /// `expandOffsetPatterns pat` (private): `detectOffsets`' inverse, each offset pattern `p + k`

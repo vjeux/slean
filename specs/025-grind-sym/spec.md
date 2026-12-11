@@ -32,7 +32,7 @@
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `oracle lean-tests`; `oracle lean-bench`; `oracle mathlib-modules` | integration, corpus |
-| FR2 | `oracle lean-tests`; `oracle mathlib-modules` | integration, corpus |
+| FR2 | `oracle lean-tests`; `oracle mathlib-modules`; `slean-tests` (tests/lean/tactic/grind_param_fresh_names.lean) | integration, corpus |
 | FR3 | `xtask abi-gen`; `xtask abi-selftest`; `oracle lean-tests` | unit, integration |
 | FR4 | `review: ADDRESS-KEYS.md lists every address-keyed map of each ported module, checked at landing`; `oracle lean-tests` | review, integration |
 | FR5 | `oracle lean-tests` | integration |
