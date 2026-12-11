@@ -2129,6 +2129,34 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabModifyOp = struct_
 # runtime's remaining instances and helpers with no live reference (refscan --module --all --mathlib, Dec 11)
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Language.instInhabitedTransformedSnap
 
+# registerTraceClass initFns (compiler-ir, the coordinator's startup assignment of Dec 11)
+# pending (startup, off until its landing gate): _private.Lean.Elab.App.0.Lean.Elab.Term.initFn._@.Lean.Elab.App.86049619._hygCtx._hyg.2 = trace_startup::init_fn_trace_app_86049619
+# pending (startup, off until its landing gate): _private.Lean.Elab.Binders.0.Lean.Elab.Term.initFn._@.Lean.Elab.Binders.415587511._hygCtx._hyg.2 = trace_startup::init_fn_trace_binders_415587511
+# pending (startup, off until its landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.initFn._@.Lean.Elab.BuiltinEvalCommand.1487900547._hygCtx._hyg.2 = trace_startup::init_fn_trace_builtin_eval_command_1487900547
+# pending (startup, off until its landing gate): _private.Lean.Elab.ConfigEval.Util.0.Lean.Elab.ConfigEval.initFn._@.Lean.Elab.ConfigEval.Util.1975219684._hygCtx._hyg.2 = trace_startup::init_fn_trace_util_1975219684
+# pending (startup, off until its landing gate): _private.Lean.Elab.Declaration.0.Lean.Elab.Command.initFn._@.Lean.Elab.Declaration.2472336260._hygCtx._hyg.2 = trace_startup::init_fn_trace_declaration_2472336260
+# pending (startup, off until its landing gate): _private.Lean.Elab.DefView.0.Lean.Elab.Command.initFn._@.Lean.Elab.DefView.1745620379._hygCtx._hyg.2 = trace_startup::init_fn_trace_def_view_1745620379
+# pending (startup, off until its landing gate): _private.Lean.Elab.DefView.0.Lean.Elab.Command.initFn._@.Lean.Elab.DefView.2390142386._hygCtx._hyg.2 = trace_startup::init_fn_trace_def_view_2390142386
+# pending (startup, off until its landing gate): _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.initFn._@.Lean.Elab.Extra.2859506122._hygCtx._hyg.2 = trace_startup::init_fn_trace_extra_2859506122
+# pending (startup, off until its landing gate): _private.Lean.Elab.Match.0.Lean.Elab.Term.initFn._@.Lean.Elab.Match.2183939381._hygCtx._hyg.2 = trace_startup::init_fn_trace_match_2183939381
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.FixedParams.0.initFn._@.Lean.Elab.PreDefinition.FixedParams.791000795._hygCtx._hyg.2 = trace_startup::init_fn_trace_fixed_params_791000795
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.Main.3839929778._hygCtx._hyg.2 = trace_startup::init_fn_trace_main_3839929778
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.Structural.Basic.0.initFn._@.Lean.Elab.PreDefinition.Structural.Basic.2093547783._hygCtx._hyg.2 = trace_startup::init_fn_trace_basic_2093547783
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Main.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.WF.Main.1197449596._hygCtx._hyg.2 = trace_startup::init_fn_trace_main_1197449596
+# pending (startup, off until its landing gate): _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.576365152._hygCtx._hyg.2 = trace_startup::init_fn_trace_quotation_576365152
+# pending (startup, off until its landing gate): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.initFn._@.Lean.Elab.StructInst.3342835160._hygCtx._hyg.2 = trace_startup::init_fn_trace_struct_inst_3342835160
+# pending (startup, off until its landing gate): _private.Lean.Elab.Syntax.0.Lean.Elab.Command.initFn._@.Lean.Elab.Syntax.2578068214._hygCtx._hyg.2 = trace_startup::init_fn_trace_syntax_2578068214
+# pending (startup, off until its landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.initFn._@.Lean.Elab.SyntheticMVars.1767111920._hygCtx._hyg.2 = trace_startup::init_fn_trace_synthetic_m_vars_1767111920
+# pending (startup, off until its landing gate): _private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.2544510742._hygCtx._hyg.2 = trace_startup::init_fn_trace_term_2544510742
+# pending (startup, off until its landing gate): _private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.3314678858._hygCtx._hyg.2 = trace_startup::init_fn_trace_term_3314678858
+# pending (startup, off until its landing gate): _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.803622605._hygCtx._hyg.2 = trace_startup::init_fn_trace_term_elab_m_803622605
+# pending (startup, off until its landing gate): _private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.2034298159._hygCtx._hyg.2 = trace_startup::init_fn_trace_util_2034298159
+# pending (startup, off until its landing gate): _private.Lean.Elab.App.0.Lean.Elab.Term.initFn._@.Lean.Elab.App.3067922437._hygCtx._hyg.2 = trace_startup::init_fn_elab_without_expected_type_attr
+_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._lam_0._@.Lean.Elab.App.3067922437._hygCtx._hyg.2 = trace_startup::init_fn_elab_without_expected_type_attr_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.725559045._hygCtx._hyg.2 = trace_startup::init_fn_incremental_attr
+_private.Lean.Elab.Term.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.Term.725559045._hygCtx._hyg.2 = trace_startup::init_fn_incremental_attr_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.428335796._hygCtx._hyg.2 = trace_startup::init_fn_builtin_incremental_elabs
+# pending (startup, off until its landing gate): _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.1888513512._hygCtx._hyg.2 = trace_startup::init_fn_derivable_ref
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.instToFormatAttribute = gen_constants::c_l_lean_elab_insttoformatattribute
 Lean.Elab.mkAttrKindGlobal = gen_constants::c_l_lean_elab_mkattrkindglobal

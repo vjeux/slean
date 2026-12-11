@@ -1356,6 +1356,11 @@ Lean.Meta.Sym.Arith.denoteRingExpr'._redArg = arith::denote_expr::dict::denote_r
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.instMonadMkVarNormM
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.instMonadGetVarNormM
 
+# registerTraceClass initFns (compiler-ir, the coordinator's startup assignment of Dec 11)
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.486719255._hygCtx._hyg.2 = trace_startup::init_fn_trace_induction_486719255
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Main.1869300320._hygCtx._hyg.2 = trace_startup::init_fn_trace_main_1869300320
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Unfold.417821031._hygCtx._hyg.2 = trace_startup::init_fn_trace_unfold_417821031
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Preprocess.1389474921._hygCtx._hyg.2 = trace_startup::init_fn_wf_preprocess_simp_extension
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
 Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm

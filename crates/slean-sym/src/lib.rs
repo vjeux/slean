@@ -54,6 +54,7 @@ pub mod simp;
 pub mod sym_m;
 pub mod sym_startup;
 pub mod synth_instance;
+pub mod trace_startup;
 pub mod util;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.

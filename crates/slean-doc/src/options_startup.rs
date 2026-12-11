@@ -16,3 +16,13 @@ slean_data::builtin_options! {
     init_fn_doc_verso_suggestions = "doc.verso.suggestions": Bool = true,
         "whether to provide suggestions for code elements";
 }
+
+/// `src/Lean/Elab/DocString/Builtin/Postponed.lean`'s `builtin_initialize builtinHandlers : IO.Ref
+/// (NameMap DeferredCheckHandler) ← IO.mkRef {}`: its `initFn` (`{}` is `Std.TreeMap`'s leaf).
+pub fn init_fn_builtin_handlers_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let empty = lean_containers::tree_map::raw::empty();
+    Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(empty)
+        .as_obj()
+        .clone())
+}

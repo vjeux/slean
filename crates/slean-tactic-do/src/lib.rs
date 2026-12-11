@@ -28,6 +28,7 @@ pub mod attr_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod options_startup;
+pub mod trace_startup;
 
 #[path = "gen/constants.rs"]
 pub mod gen_constants;

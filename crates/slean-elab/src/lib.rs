@@ -70,6 +70,7 @@ pub mod synthetic_m_vars;
 pub mod task;
 pub mod term_dicts;
 pub mod throw;
+pub mod trace_startup;
 pub mod language {
     pub mod basic;
     pub mod util;
