@@ -904,3 +904,34 @@ mod ord_paps {
 pub fn inst_ord_hoverable_info_prio() -> Obj {
     ord_paps::compare().into_obj()
 }
+
+/// `instLEHoverableInfoPrio := leOfOrd`: a `Prop`-valued class, erased.
+pub fn inst_le_hoverable_info_prio() -> Obj {
+    Obj::boxed(0)
+}
+
+/// The `max` of `instMaxHoverableInfoPrio := maxOfLe` (its `_lam_0`): `y` unless `x` compares
+/// greater.
+pub fn inst_max_hoverable_info_prio_lam_0(x: &Obj, y: &Obj) -> Obj {
+    let gt = 2u8;
+    if inst_ord_hoverable_info_prio_compare(
+        HoverableInfoPrio::cast_ref(x),
+        HoverableInfoPrio::cast_ref(y),
+    ) == gt
+    {
+        x.clone()
+    } else {
+        y.clone()
+    }
+}
+
+mod max_paps {
+    lean_obj::import! {
+        pub pap fn max() -> lean_obj::closure::Closure = "l_Lean_Elab_instMaxHoverableInfoPrio___lam__0___boxed" / 2;
+    }
+}
+
+/// `instMaxHoverableInfoPrio : Max HoverableInfoPrio`.
+pub fn inst_max_hoverable_info_prio() -> Obj {
+    max_paps::max().into_obj()
+}

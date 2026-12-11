@@ -183,3 +183,49 @@ pub fn expand_decl_id(
         modifiers.doc_string_q().clone(),
     ))
 }
+
+/// The `toString` of `instToStringVisibility` (its `_lam_0`).
+pub fn inst_to_string_visibility_lam_0(v: u8) -> lean_obj::Obj {
+    let s = match v {
+        0 => "regular",
+        1 => "private",
+        _ => "public",
+    };
+    lean_obj::LString::new(s).into_obj()
+}
+
+/// `instToStringModifiers`'s rendering of a format (its `_lam_0`): `Format.pretty` at the default
+/// width.
+pub fn inst_to_string_modifiers_lam_0(f: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    lean_calls::init::data::format::basic::pretty(
+        lean_types::init::data::format::basic::Format::from_obj(f),
+        lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+        lean_obj::Nat::from_u64(0),
+        lean_obj::Nat::from_u64(0),
+    )
+    .into_obj()
+}
+
+mod to_string_paps {
+    lean_obj::import! {
+        pub pap fn visibility() -> lean_obj::closure::Closure = "l_Lean_Elab_instToStringVisibility___lam__0___boxed" / 1;
+        pub pap fn pretty() -> lean_obj::closure::Closure = "l_Lean_Elab_instToStringModifiers___lam__0" / 1;
+        pub pap fn comp(a: lean_obj::Obj, b: lean_obj::Obj, c: lean_obj::Obj, f: lean_obj::Obj, g: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Function_comp" / 6;
+    }
+}
+
+/// `instToStringVisibility : ToString Visibility`.
+pub fn inst_to_string_visibility() -> lean_obj::Obj {
+    to_string_paps::visibility().into_obj()
+}
+
+/// `instToStringModifiers := ⟨toString ∘ format⟩`.
+pub fn inst_to_string_modifiers() -> lean_obj::Obj {
+    let z = || lean_obj::Obj::boxed(0);
+    let fmt = lean_calls::lean::elab::decl_modifiers::INST_TO_FORMAT_MODIFIERS
+        .get()
+        .clone()
+        .into_obj();
+    to_string_paps::comp(z(), z(), z(), to_string_paps::pretty().into_obj(), fmt).into_obj()
+}

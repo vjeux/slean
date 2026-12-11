@@ -176,3 +176,27 @@ pub fn mk_fresh_level_mvar(ctx: &Context, st: State) -> EResult<Exception, State
     let _ = ctx;
     to_result(Ok(mk_fresh_level_mvar_r(st)))
 }
+
+/// The `addMessageContext` of `instAddMessageContextLevelElabM` (its `_lam_0`): the message as is
+/// (`EStateM.Result.ok msg s`).
+pub fn inst_add_message_context_level_elab_m_lam_0(
+    msg: lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::ResultApi as _;
+    lean_types::init::prelude::Result::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::ok(msg, s)
+        .into_obj()
+}
+
+mod add_message_context_paps {
+    lean_obj::import! {
+        pub pap fn add_message_context() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instAddMessageContextLevelElabM___lam__0___boxed" / 3;
+    }
+}
+
+/// `instAddMessageContextLevelElabM : AddMessageContext LevelElabM`.
+pub fn inst_add_message_context_level_elab_m() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    add_message_context_paps::add_message_context().into_obj()
+}
