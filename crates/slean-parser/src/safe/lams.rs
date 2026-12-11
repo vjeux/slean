@@ -15,12 +15,14 @@ use lean_types::lean::parser::types::{
 };
 use lean_types::prelude::*;
 
+// `lean_apply_1`/`lean_apply_2` directly: these lambdas run for every builtin parser at
+// start-up (the token and kind tables), so no argument vector and no generic `lean_apply_m`.
 fn app1(f: &Obj, a: Obj) -> Obj {
-    Closure::cast_ref(f).apply(vec![a])
+    Closure::cast_ref(f).apply1(a)
 }
 
 fn app2(f: &Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(f).apply(vec![a, b])
+    Closure::cast_ref(f).apply2(a, b)
 }
 
 fn ctx(o: Obj) -> CacheableParserContext {

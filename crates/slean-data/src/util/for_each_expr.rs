@@ -18,7 +18,7 @@ fn pure(monad: &Monad<Obj>, a: Obj) -> Obj {
     match monad.obj().ctor() {
         // `Monad.toApplicative.toPure` (`Pure` is a one-field class).
         Some(m) => match m.field(0).ctor() {
-            Some(app) => Closure::cast_ref(app.field(1)).apply(vec![Obj::boxed(0), a]),
+            Some(app) => Closure::cast_ref(app.field(1)).apply2(Obj::boxed(0), a),
             None => unreachable!("an Applicative dictionary"),
         },
         None => unreachable!("a Monad dictionary"),
@@ -29,7 +29,7 @@ fn bind(monad: &Monad<Obj>, x: Obj, f: Closure) -> Obj {
     match monad.obj().ctor() {
         // `Monad.toBind` (`Bind` is a one-field class).
         Some(m) => {
-            Closure::cast_ref(m.field(1)).apply(vec![Obj::boxed(0), Obj::boxed(0), x, f.into_obj()])
+            Closure::cast_ref(m.field(1)).apply4(Obj::boxed(0), Obj::boxed(0), x, f.into_obj())
         }
         None => unreachable!("a Monad dictionary"),
     }
@@ -37,7 +37,7 @@ fn bind(monad: &Monad<Obj>, x: Obj, f: Closure) -> Obj {
 
 /// `liftM (x : ST ω α)` through the `MonadLiftT (ST ω) m` dictionary (a one-field class).
 fn lift_st(lift: &Obj, x: Obj) -> Obj {
-    Closure::cast_ref(lift).apply(vec![Obj::boxed(0), x])
+    Closure::cast_ref(lift).apply2(Obj::boxed(0), x)
 }
 
 /// An `ST` action (a function of the world returning its value) over captured Lean values.
@@ -70,7 +70,7 @@ fn visit_m(lift: &Obj, monad: &Monad<Obj>, g: &Obj, e: Expr, cache: &Obj) -> Obj
                 return pure(monad, Obj::boxed(0));
             }
             // `let b ← f (); cache e b`: `g e`, the children when it says so, then the insert.
-            let ge = Closure::cast_ref(&caps[2]).apply(vec![caps[3].clone()]);
+            let ge = Closure::cast_ref(&caps[2]).apply1(caps[3].clone());
             let children = Closure::from_fn_with(caps.to_vec(), 1, |caps, args| {
                 let monad = Monad::cast_ref(&caps[1]);
                 if args.into_iter().next().and_then(|o| o.unbox()) != Some(1) {
