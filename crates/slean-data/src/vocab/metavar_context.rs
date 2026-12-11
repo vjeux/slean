@@ -776,7 +776,7 @@ pub fn local_decl_depends_on(
 }
 
 /// `return f (← getMCtx) caps` in the monad of `inst`/`mctx_inst`.
-fn with_mctx(
+pub(crate) fn with_mctx(
     inst: &lean_types::init::prelude::Monad<Obj>,
     mctx_inst: &lean_types::lean::metavar_context::MonadMCtx<Obj>,
     caps: Vec<Obj>,

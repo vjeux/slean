@@ -2090,6 +2090,7 @@ _private.Lean.Expr.0.Lean.intNatCastFn = vocab::expr_consts::int_nat_cast_fn
 _private.Lean.Expr.0.Lean.intLEPred = vocab::expr_consts::int_le_pred
 _private.Lean.Expr.0.Lean.intLTPred = vocab::expr_consts::int_lt_pred
 _private.Lean.Expr.0.Lean.intEqPred = vocab::expr_consts::int_eq_pred
+# pending (runtime, reached batch 12): Lean.occursCheck = util::occurs_check::occurs_check
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format

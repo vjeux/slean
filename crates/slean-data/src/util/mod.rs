@@ -18,6 +18,7 @@ pub mod misc;
 pub mod monad_backtrack;
 pub mod monad_cache;
 pub mod num_objs;
+pub mod occurs_check;
 pub mod param_minimizer;
 pub mod path;
 pub mod profiler;
