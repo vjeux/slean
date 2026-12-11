@@ -1720,10 +1720,7 @@ pub fn expand_match_alts_where_decls_loop(
                 _ => r.into_obj(),
             }
         });
-        let r = lean_calls::lean::elab::binders::lift_macro_m_at_expand_match_alts_where_decls(
-            m,
-            act.into_obj(),
-        )?;
+        let r = crate::util::lift_macro_m(m, &act.into_obj())?;
         return Ok(Syntax::from_obj(r));
     }
     let n = Nat::from_u64(i.to_u64().unwrap_or(u64::MAX) - 1);
@@ -2239,10 +2236,7 @@ pub fn elab_fun(
         )
         .into_obj()
     });
-    let r = lean_calls::lean::elab::binders::lift_macro_m_at_expand_match_alts_where_decls(
-        m,
-        act.into_obj(),
-    )?;
+    let r = crate::util::lift_macro_m(m, &act.into_obj())?;
     use lean_types::ProdApi as _;
     let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(r);
     let (binders, body) = (r.fst().clone(), r.snd().fst().clone());
@@ -2426,12 +2420,7 @@ pub fn elab_let_decl_core(
             )
             .into_obj()
         });
-        let new_id_decl = Syntax::from_obj(
-            lean_calls::lean::elab::binders::lift_macro_m_at_expand_match_alts_where_decls(
-                m,
-                act.into_obj(),
-            )?,
-        );
+        let new_id_decl = Syntax::from_obj(crate::util::lift_macro_m(m, &act.into_obj())?);
         let decl_new = set_arg(arg(&stx, decl_idx), 0, new_id_decl);
         let stx_new = set_arg(stx.clone(), decl_idx, decl_new);
         return elab_new(m, stx_new);
@@ -2487,7 +2476,7 @@ pub fn precheck_fun(
         )
         .into_obj()
     });
-    let r = lean_calls::lean::elab::binders::lift_macro_m_at_precheck_fun(m, act.into_obj())?;
+    let r = crate::util::lift_macro_m(m, &act.into_obj())?;
     use lean_types::ProdApi as _;
     let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(r);
     let (binders, body) = (r.fst().clone(), r.snd().fst().clone());
@@ -2886,4 +2875,64 @@ pub(crate) fn term_with_macro_expansion<T>(
             )))
         },
     )
+}
+
+/// `PrecheckM`'s `liftMacroM` context: `ReaderT Precheck.Context TermElabM` lifts every
+/// instance `liftMacroM` reads from `TermElabM`, so each read forwards to that layer.
+impl crate::util::MacroLiftM for lean_types::monad::PrecheckM<'_> {
+    fn macro_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        self.inner_mut().macro_env()
+    }
+    fn macro_options(&mut self) -> lean_types::lean::data::options::Options {
+        self.inner_mut().macro_options()
+    }
+    fn macro_curr_namespace(&mut self) -> Name {
+        self.inner_mut().macro_curr_namespace()
+    }
+    fn macro_open_decls(
+        &mut self,
+    ) -> lean_types::List<lean_types::lean::data::open_decl::OpenDecl> {
+        self.inner_mut().macro_open_decls()
+    }
+    fn macro_ref(&mut self) -> Syntax {
+        self.inner_mut().macro_ref()
+    }
+    fn macro_curr_macro_scope(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_curr_macro_scope()
+    }
+    fn macro_quot_context(&mut self) -> Name {
+        self.inner_mut().macro_quot_context()
+    }
+    fn macro_rec_depth(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_rec_depth()
+    }
+    fn macro_max_rec_depth(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_max_rec_depth()
+    }
+    fn next_macro_scope(&mut self) -> lean_obj::Nat {
+        self.inner_mut().next_macro_scope()
+    }
+    fn set_next_macro_scope(&mut self, n: lean_obj::Nat) {
+        self.inner_mut().set_next_macro_scope(n)
+    }
+    fn macro_error_at(
+        &mut self,
+        r: Syntax,
+        msg: lean_types::lean::message::MessageData,
+    ) -> lean_types::lean::exception::Exception {
+        self.inner_mut().macro_error_at(r, msg)
+    }
+    fn macro_record_extra_mod_use(
+        &mut self,
+        decl_name: Name,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        self.inner_mut().macro_record_extra_mod_use(decl_name)
+    }
+    fn macro_trace(
+        &mut self,
+        cls: Name,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        self.inner_mut().macro_trace(cls, msg)
+    }
 }
