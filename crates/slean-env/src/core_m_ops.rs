@@ -1467,3 +1467,40 @@ pub fn core_m_to_io(
         Err(e) => Err(core_exception_to_io_error(e)),
     }
 }
+
+// ----- `liftIOCore`, `Core.tryCatch`, `Core.tryCatchRuntimeEx` (Lean source: src/Lean/CoreM.lean) -----
+
+/// Runs the `CoreM` action `x` on `m`.
+fn run_core_action(m: &mut CoreM<'_>, x: &Obj, args: Vec<Obj>) -> CoreResult<Obj> {
+    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(x)
+        .call(m, args)
+        .map_err(Exception::from_obj)
+}
+
+/// `liftIOCore x`: `x`, an `IO.Error` becoming `Exception.error ref (toString err)` at the current
+/// reference.
+pub fn lift_io_core(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
+    let r = lean_obj::closure::decode_est_out(
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x).apply1(Obj::boxed(0)),
+    );
+    r.map_err(|e| io_error_to_exception(m, lean_types::init::system::io_error::Error::from_obj(e)))
+}
+
+/// `Core.tryCatch x h`: `x`, its exceptions handled by `h`, interrupts and runtime exceptions
+/// (heartbeats, recursion depth) rethrown.
+pub fn core_try_catch(m: &mut CoreM<'_>, x: Obj, h: Obj) -> CoreResult<Obj> {
+    lean_obj::except::try_catch(
+        m,
+        |m| run_core_action(m, &x, vec![]),
+        |m, ex| run_core_action(m, &h, vec![ex.into_obj()]),
+    )
+}
+
+/// `Core.tryCatchRuntimeEx x h`: `x`, every exception but an interrupt handled by `h`.
+pub fn core_try_catch_runtime_ex(m: &mut CoreM<'_>, x: Obj, h: Obj) -> CoreResult<Obj> {
+    lean_obj::except::try_catch_runtime(
+        m,
+        |m| run_core_action(m, &x, vec![]),
+        |m, ex| run_core_action(m, &h, vec![ex.into_obj()]),
+    )
+}
