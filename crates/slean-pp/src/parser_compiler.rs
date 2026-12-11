@@ -624,3 +624,64 @@ fn get_const_info(
 ) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
     slean_core::rt::monad_env::get_const_info(m, c)
 }
+
+/// Port entries of the lambdas and the specialization `registerCombinatorAttribute`'s extension
+/// and attribute close over (aux decls of src/Lean/ParserCompiler/Attribute.lean), so their
+/// closures are native.
+pub mod combinator_lams {
+    use super::*;
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::message::MessageData;
+
+    /// `(p.1, p.2)` of a `Name × Name` entry.
+    fn entry(p: &Obj) -> (Name, Obj) {
+        let c = p.ctor().expect("a pair");
+        (Name::cast_ref(c.field(0)).clone(), c.field(1).clone())
+    }
+
+    /// `registerCombinatorAttribute._lam_2`, the extension's `addEntryFn`: `fun s p => s.insert
+    /// p.1 p.2` (a `NameMap Name`).
+    pub fn add_entry_lam_2(s: Obj, p: Obj) -> Obj {
+        let (k, v) = entry(&p);
+        slean_data::data::name_map::basic::name_map_insert(s, k, v).into_obj()
+    }
+
+    /// `registerCombinatorAttribute._lam_1`, the extension's `toArrayFn`: `fun es => es.toArray`.
+    pub fn to_array_lam_1(es: Obj) -> Obj {
+        let es = lean_types::List::<Obj>::from_obj(es);
+        lean_obj::LArray::from_vec(es.iter().cloned().collect()).into_obj()
+    }
+
+    /// `mkStateFromImportedEntries (fun s p => s.insert p.1 p.2) {}` (its specialization at
+    /// `registerCombinatorAttribute`), the extension's `addImportedFn`: every module's entries
+    /// inserted in order.
+    pub fn mk_state_from_imported_entries_spec_1(init_state: Obj, r#as: &Obj) -> Obj {
+        let r#as = lean_obj::LArray::<lean_obj::LArray<Obj>>::cast_ref(r#as);
+        let mut s = init_state;
+        for es in r#as.iter() {
+            for p in es.iter() {
+                let (k, v) = entry(p);
+                s = slean_data::data::name_map::basic::name_map_insert(s, k, v).into_obj();
+            }
+        }
+        s
+    }
+
+    /// `registerCombinatorAttribute._lam_0`, the attribute's `erase` (`AttributeImpl`'s default):
+    /// ``throwError "Attribute `[{name}]` cannot be erased"``.
+    pub fn erase_lam_0(
+        m: &mut lean_types::monad::CoreM<'_>,
+        name: Obj,
+        _decl: &Obj,
+    ) -> Result<Obj, Exception> {
+        let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+        let msg = MessageData::compose(
+            MessageData::compose(
+                s("Attribute `["),
+                lean_calls::lean::message::of_name(Name::from_obj(name)),
+            ),
+            s("]` cannot be erased"),
+        );
+        slean_core::rt::monad_env::throw_error(m, msg)
+    }
+}
