@@ -4780,9 +4780,17 @@ pub fn throw_invalid_named_arg(
                 true,
             )?
         } else {
-            let names =
-                lean_calls::lean::elab::app::invalid_named_arg_name_msgs(n, 0, valid_names.clone());
-            let names = or_list(List::from_vec(names.iter().cloned().collect()));
+            // validNames.map (m!"`{·}`")
+            let names: Vec<MessageData> = valid_names
+                .iter()
+                .map(|v| {
+                    MessageData::compose(
+                        MessageData::compose(text("`"), of_name(v.clone())),
+                        text("`"),
+                    )
+                })
+                .collect();
+            let names = or_list(List::from_vec(names));
             hint_prime(MessageData::compose(
                 text("Perhaps you meant one of the following parameter names: "),
                 names,
