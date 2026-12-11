@@ -753,8 +753,8 @@ _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFi
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs = elab::pre_definition::partial_fixpoint::induction::entry_ccpo_prod_projs
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.replaceRecApps = elab::pre_definition::partial_fixpoint::main::entry_replace_rec_apps
 Lean.Elab.WF.GuessLex.BasicMeasure.toString = elab::pre_definition::wf::guess_lex::entry_basic_measure_to_string
-# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.measureHeader = elab::pre_definition::wf::guess_lex::entry_measure_header
-# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.withUserNames = elab::pre_definition::wf::guess_lex::entry_with_user_names
+Lean.Elab.WF.GuessLex.measureHeader = elab::pre_definition::wf::guess_lex::entry_measure_header
+Lean.Elab.WF.GuessLex.withUserNames = elab::pre_definition::wf::guess_lex::entry_with_user_names
 Lean.Elab.WF.GuessLex.generateCombinations? = elab::pre_definition::wf::guess_lex::entry_generate_combinations_q
 Lean.Elab.WF.GuessLex.generateMeasures = elab::pre_definition::wf::guess_lex::entry_generate_measures
 Lean.Elab.WF.GuessLex.RecCallCache.mk = elab::pre_definition::wf::guess_lex::entry_rec_call_cache_mk
