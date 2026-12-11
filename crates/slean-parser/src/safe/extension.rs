@@ -2575,3 +2575,160 @@ pub fn parser_of_stack_lam_0(prec: Obj, c: Obj) -> Obj {
         .with_prec(Nat::from_obj(prec))
         .into_obj()
 }
+
+lean_obj::import! {
+    /// `Lean.declareBuiltinDocStringAndRanges` (src/Lean/BuiltinDocAttr.lean).
+    fn declare_builtin_doc_string_and_ranges(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> core::result::Result<Obj, lean_types::lean::exception::Exception> =
+        "l_Lean_declareBuiltinDocStringAndRanges"(decl_name, m..2);
+}
+
+/// `BuiltinParserAttribute.add attrName catName declName stx kind` (private,
+/// src/Lean/Parser/Extension.lean): the builtin parser `declName` declared in `catName` at its
+/// priority, then its docstring and ranges, then the parser attribute hooks.
+fn builtin_parser_attribute_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr_name: Name,
+    cat_name: Name,
+    decl_name: Name,
+    stx: lean_types::init::prelude::Syntax,
+    kind: u8,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+    let prio = lean_calls::lean::attributes::get_prio(m, stx)?;
+    // `AttributeKind`: global 0, local 1, scoped 2
+    if kind != 0 {
+        let k = match kind {
+            1 => "local",
+            _ => "scoped",
+        };
+        let msg = MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        s("Invalid attribute scope: Attribute `["),
+                        lean_calls::lean::message::of_name(attr_name),
+                    ),
+                    s("]` must be global, not `"),
+                ),
+                lean_calls::lean::message::of_format(
+                    lean_types::init::data::format::basic::Format::text(LString::new(k)),
+                ),
+            ),
+            s("`"),
+        );
+        return slean_core::rt::monad_env::throw_error(m, msg);
+    }
+    let decl = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+    let ty = lean_calls::lean::declaration::r_type(&decl);
+    let kind_of = match ty.view() {
+        ExprView::Const { decl_name: c, .. }
+            if *c == b::name(&["Lean", "Parser", "TrailingParser"]) =>
+        {
+            Some(false)
+        }
+        ExprView::Const { decl_name: c, .. } if *c == b::name(&["Lean", "Parser", "Parser"]) => {
+            Some(true)
+        }
+        _ => None,
+    };
+    match kind_of {
+        Some(true) => declare_entries::declare_leading_builtin_parser(
+            m,
+            cat_name.clone(),
+            decl_name.clone(),
+            prio,
+        )?,
+        Some(false) => declare_entries::declare_trailing_builtin_parser(
+            m,
+            cat_name.clone(),
+            decl_name.clone(),
+            prio,
+        )?,
+        None => {
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        s(
+                            "Unexpected type for parser declaration: Parsers must have type `Parser` or `TrailingParser`, but `",
+                        ),
+                        lean_calls::lean::message::of_const_name(decl_name, false),
+                    ),
+                    s("` has type"),
+                ),
+                lean_calls::lean::message::indent_expr(ty),
+            );
+            return slean_core::rt::monad_env::throw_error(m, msg);
+        }
+    }
+    declare_builtin_doc_string_and_ranges(m, decl_name.clone())?;
+    run_parser_attribute_hooks(m, cat_name, decl_name, true)
+}
+
+/// Port entries of the lambdas the parser attributes' `AttributeImpl`s close over (aux decls of
+/// src/Lean/Parser/Extension.lean), so their closures are native.
+pub mod attr_lams {
+    use super::*;
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::message::MessageData;
+
+    /// `registerBuiltinParserAttribute._lam_0`, the parser attributes' `erase` (`AttributeImpl`'s
+    /// default): ``throwError "Attribute `[{name}]` cannot be erased"``.
+    pub fn erase_lam_0(
+        m: &mut lean_types::monad::CoreM<'_>,
+        attr_name: Obj,
+        _decl: &Obj,
+    ) -> Result<Obj, Exception> {
+        let attr_name = Name::from_obj(attr_name);
+        let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+        let msg = MessageData::compose(
+            MessageData::compose(
+                s("Attribute `["),
+                lean_calls::lean::message::of_name(attr_name),
+            ),
+            s("]` cannot be erased"),
+        );
+        slean_core::rt::monad_env::throw_error(m, msg)
+    }
+
+    /// `registerBuiltinParserAttribute._lam_1`: `fun declName stx kind => liftM $
+    /// BuiltinParserAttribute.add attrName catName declName stx kind`.
+    pub fn builtin_add_lam_1(
+        m: &mut lean_types::monad::CoreM<'_>,
+        attr_name: Obj,
+        cat_name: Obj,
+        decl_name: Obj,
+        stx: Obj,
+        kind: u8,
+    ) -> Result<Obj, Exception> {
+        super::builtin_parser_attribute_add(
+            m,
+            Name::from_obj(attr_name),
+            Name::from_obj(cat_name),
+            Name::from_obj(decl_name),
+            lean_types::init::prelude::Syntax::from_obj(stx),
+            kind,
+        )?;
+        Ok(Obj::boxed(0))
+    }
+
+    /// `mkParserAttributeImpl._lam_0`: `fun declName stx attrKind => ParserAttribute.add attrName
+    /// catName declName stx attrKind` (its `attrName` unused).
+    pub fn add_lam_0(
+        m: &mut lean_types::monad::CoreM<'_>,
+        cat_name: Obj,
+        decl_name: Obj,
+        stx: Obj,
+        kind: u8,
+    ) -> Result<Obj, Exception> {
+        super::parser_attribute_add(
+            m,
+            Name::from_obj(cat_name),
+            Name::from_obj(decl_name),
+            lean_types::init::prelude::Syntax::from_obj(stx),
+            kind,
+        )?;
+        Ok(Obj::boxed(0))
+    }
+}
