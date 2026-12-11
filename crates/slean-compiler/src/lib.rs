@@ -77,6 +77,7 @@ pub mod lcnf {
 
 pub mod aux_decl_cache_startup;
 pub mod config_options_startup;
+pub mod constant_fold_startup;
 pub mod elim_dead_branches_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
