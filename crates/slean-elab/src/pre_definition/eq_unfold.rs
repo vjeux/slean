@@ -150,7 +150,7 @@ fn const_unfold_act(
         match slean_meta::imports::environment_find_q(&m.inner().env(), &unfold) {
             Some(c) => c,
             None => {
-                return slean_meta::imports::throw_unknown_constant::<lean_obj::Obj>(
+                return slean_core::rt::monad_env::throw_unknown_constant::<_, lean_obj::Obj>(
                     m,
                     unfold.clone(),
                 )

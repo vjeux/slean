@@ -392,7 +392,7 @@ fn wf_rel_k(
                         name_to_string(name.clone(), true).as_str()
                     );
                     let stx: Syntax = stx.clone();
-                    crate::log_at::log_warning_at(
+                    slean_core::rt::log::log_warning_at(
                         m,
                         &stx,
                         lean_calls::lean::message::string_to_message_data(LString::new(&s)),

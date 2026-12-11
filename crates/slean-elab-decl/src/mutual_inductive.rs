@@ -3991,7 +3991,7 @@ pub fn check_no_inductive_name_conflicts(
                            cur: &Syntax,
                            msg: MessageData|
      -> R<()> {
-        slean_elab::log_at::log_at_cmd(
+        slean_core::rt::log::log_at(
             m,
             init,
             msg.clone(),
@@ -4671,7 +4671,7 @@ pub fn apply_computed_fields(
                     let msg = lean_calls::lean::message::of_format(Format::text(LString::new(
                         "Unsupported modifiers for computed field",
                     )));
-                    slean_elab::log_at::log_at_cmd(
+                    slean_core::rt::log::log_at(
                         m,
                         &modifiers,
                         msg,

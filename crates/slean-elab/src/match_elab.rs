@@ -3211,7 +3211,7 @@ pub fn report_matcher_result_errors(
                                 LList::from_vec(pats),
                                 mtext(", "),
                             );
-                            crate::log_at::log_error(
+                            slean_core::rt::log::log_error(
                                 m,
                                 lean_calls::lean::message::tag_with_error_name(
                                     mk_redundant_alternative_msg(
@@ -3487,7 +3487,7 @@ pub fn check_num_patterns(
         let r = m.inner().inner().ref_();
         let pats: Vec<Syntax> = pattern_stxs.iter().cloned().collect();
         let msg = incorrect_number_of_patterns_msg("Not enough", &num_discrs, size, &pats);
-        crate::log_at::log_error_at(m.inner_mut(), &r, msg)?;
+        slean_core::rt::log::log_error_at(m.inner_mut(), &r, msg)?;
         let mut out: Vec<Syntax> = pattern_stxs.iter().cloned().collect();
         for _ in 0..(n - size) {
             out.push(quote_hole(m));

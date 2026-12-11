@@ -489,7 +489,7 @@ pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
         text("Failed to compute strict resolution order:\n"),
         lean_calls::lean::message::join_sep(lean_types::ListApi::from_vec(defects), sep),
     );
-    slean_elab::log_at::log_warning(m, msg)?;
+    slean_core::rt::log::log_warning(m, msg)?;
     Ok(())
 }
 
@@ -2275,7 +2275,7 @@ pub fn get_field_default_value_q(
                 lean_calls::lean::message::of_const_name(struct_name, false),
                 "` could not be instantiated; ignoring"
             );
-            slean_elab::log_at::log_warning(m, msg)?;
+            slean_core::rt::log::log_warning(m, msg)?;
             Ok(Prod::new(lean_types::Option::none(), s))
         }
     }
@@ -3046,7 +3046,7 @@ pub fn structure_syntax_to_view(
                 ),
                 note(),
             );
-            slean_elab::log_at::log_warning_at(m, &arg(&ext_type(), 0), msg)?;
+            slean_core::rt::log::log_warning_at(m, &arg(&ext_type(), 0), msg)?;
             lean_types::Option::some(arg(&arg(&ext_type(), 0), 1))
         } else {
             if !is_none(&exts) && !is_none(&ext_type()) {
@@ -3056,7 +3056,7 @@ pub fn structure_syntax_to_view(
                     ),
                     note(),
                 );
-                slean_elab::log_at::log_error_at(m, &arg(&ext_type(), 0), msg)?;
+                slean_core::rt::log::log_error_at(m, &arg(&ext_type(), 0), msg)?;
             }
             type_q
         };
@@ -3263,7 +3263,7 @@ fn with_struct_field_k(
                 lean_calls::lean::message::of_const_name(struct_name.clone(), false),
                 "` has already been declared"
             );
-            slean_elab::log_at::log_warning(m, msg)?;
+            slean_core::rt::log::log_warning(m, msg)?;
         }
         let existing_type =
             lean_calls::lean::meta::basic::infer_type(m.inner_mut(), existing.fvar().clone())?;
@@ -4055,7 +4055,7 @@ fn with_parents_go(
                     "Structure extends itself; skipping",
                 )))
             };
-            slean_elab::log_at::log_warning(m, msg)?;
+            slean_core::rt::log::log_warning(m, msg)?;
             return with_parents_go(m, c2.clone(), i + 1, s);
         }
         if rs
@@ -4099,7 +4099,7 @@ fn with_parents_go(
                 lean_calls::lean::message::of_const_name(parent_struct_name, false),
                 "`; skipping"
             );
-            slean_elab::log_at::log_warning(m, msg)?;
+            slean_core::rt::log::log_warning(m, msg)?;
             return with_parents_go(m, c2.clone(), i + 1, s);
         }
         if s.parents()

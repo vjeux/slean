@@ -217,7 +217,7 @@ pub(crate) fn get_const_info_defn(
         .get()
         .cloned()
     {
-        None => slean_meta::imports::throw_unknown_constant(m, n.clone()),
+        None => slean_core::rt::monad_env::throw_unknown_constant(m, n.clone()),
         Some(info) => match info.view() {
             ConstantInfoView::DefnInfo { val } => Ok(val.clone()),
             _ => throw(

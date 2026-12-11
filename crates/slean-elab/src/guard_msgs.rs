@@ -511,7 +511,7 @@ pub fn elab_guard_msgs(
         "❌️ Docstring on `#guard_msgs` does not match generated message:\n\n",
         lean_calls::lean::message::string_to_message_data(LString::new(&feedback))
     );
-    crate::log_at::log_at_cmd(m, &tk, msg, MessageSeverity::Error, false)?;
+    slean_core::rt::log::log_at(m, &tk, msg, MessageSeverity::Error, false)?;
     let r = crate::command::get_ref(m)?;
     use lean_types::init::dynamic::TypeNameApi;
     let type_name = lean_types::init::dynamic::TypeName::<lean_obj::Obj>::mk(
@@ -553,7 +553,7 @@ pub fn elab_guard_panic(
         m.state().update(|s| s.with_messages(msgs));
         let r = crate::command::get_ref(m)?;
         let msg = crate::port_util::coerced_text("Expected a PANIC but none was found");
-        crate::log_at::log_at_cmd(m, &r, msg, MessageSeverity::Error, false)?;
+        slean_core::rt::log::log_at(m, &r, msg, MessageSeverity::Error, false)?;
     }
     Ok(())
 }

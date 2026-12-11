@@ -116,9 +116,6 @@ lean_obj::import! {
     /// below replaces once switched on.
     fn maybe_prepend_expr_sizes(m: &mut lean_types::monad::MetaM<'_>, e: Expr, f: Format) -> Result<Format, Exception> =
         "l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_maybePrependExprSizes"(e, f, m..4);
-    /// `getConstInfo c` at `MetaM`, as compiled code specializes it for `ppSignature`.
-    fn get_const_info_meta(m: &mut lean_types::monad::MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00Lean_PrettyPrinter_ppSignature_spec__0"(c, m..4);
 }
 
 fn checked_options_meta(
@@ -245,7 +242,7 @@ pub fn pp_signature(
     use lean_containers::TreeMapExt;
     use lean_types::init::data::format::basic::FormatApi;
     use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi};
-    let decl = get_const_info_meta(m, c.clone())?;
+    let decl = slean_core::rt::monad_env::get_const_info(m, c.clone())?;
     let levels: Vec<lean_types::lean::level::Level> =
         lean_calls::lean::declaration::level_params(&decl)
             .iter()
@@ -543,7 +540,8 @@ pub mod entries_basic {
         ))
     }
 
-    use crate::core_dicts::{eval_const, get_const_info, throw_error};
+    use crate::core_dicts::{eval_const, throw_error};
+    use slean_core::rt::monad_env::get_const_info;
 
     /// `runForNodeKind attr k interp`: the attribute's first value for the kind, else the kind's
     /// `ParserDescr`/`TrailingParserDescr` constant evaluated and interpreted (`interp`), else

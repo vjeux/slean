@@ -237,7 +237,7 @@ pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
             .cloned()
         {
             Some(info) => Ok(lean_calls::lean::declaration::r_type(&info)),
-            None => slean_meta::imports::throw_unknown_constant(m, thm),
+            None => slean_core::rt::monad_env::throw_unknown_constant(m, thm),
         };
     }
     let env = m.inner().env();

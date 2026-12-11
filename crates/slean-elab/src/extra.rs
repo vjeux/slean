@@ -222,7 +222,7 @@ pub fn has_heterogeneous_default_instances(
     }
     for p in def_instances.iter() {
         let inst_name = p.fst().clone();
-        let info = slean_meta::dicts::get_const_info_meta(m, inst_name)?;
+        let info = slean_core::rt::monad_env::get_const_info(m, inst_name)?;
         let body =
             lean_calls::lean::expr::get_forall_body(&lean_calls::lean::declaration::r_type(&info));
         if let ExprView::App { r#fn: f1, .. } = body.view() {

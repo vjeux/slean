@@ -5,7 +5,6 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::OptionApi as _;
 use lean_types::lean::exception::{Exception, MonadError, MonadErrorApi as _};
 use lean_types::monad::{CoreM, MetaM};
 
@@ -83,48 +82,6 @@ pub fn run_meta(m: &mut MetaM<'_>, action: Obj) -> Result<Obj, Exception> {
     Closure::cast_ref(&action)
         .call(m, Vec::new())
         .map_err(Exception::from_obj)
-}
-
-/// `throwUnknownConstant c` in `CoreM` (the generic declaration on `CoreM`'s dictionaries).
-pub fn throw_unknown_constant_core<T: Value>(
-    m: &mut CoreM<'_>,
-    c: lean_types::init::prelude::Name,
-) -> Result<T, Exception> {
-    use lean_calls::lean::core_m as cm;
-    let action = lean_calls::lean::exception::throw_unknown_constant::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_ENV_CORE_M.get().clone(),
-        core_monad_error(),
-        c,
-    );
-    run_core(m, action).map(T::from_obj)
-}
-
-/// `getConstInfo c` in `CoreM`: the environment's constant, else `throwUnknownConstant`.
-pub fn get_const_info_core(
-    m: &mut CoreM<'_>,
-    c: lean_types::init::prelude::Name,
-) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
-    use slean_core::rt::core_m::CoreOps;
-    let env = m.env();
-    match lean_calls::lean::environment::environment_find_q_(env, c.clone(), false).get() {
-        Some(info) => Ok(info.clone()),
-        None => throw_unknown_constant_core(m, c),
-    }
-}
-
-/// `getConstInfo c` in `MetaM`: the environment's constant, else `throwUnknownConstant` (with
-/// `MetaM`'s message context).
-pub fn get_const_info_meta(
-    m: &mut MetaM<'_>,
-    c: lean_types::init::prelude::Name,
-) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
-    use slean_core::rt::core_m::CoreOps;
-    let env = m.inner().env();
-    match lean_calls::lean::environment::environment_find_q_(env, c.clone(), false).get() {
-        Some(info) => Ok(info.clone()),
-        None => crate::imports::throw_unknown_constant(m, c),
-    }
 }
 
 /// `MonadLiftT m m` (`instMonadLiftT`, the reflexive lift), for generic declarations instantiated
@@ -227,32 +184,6 @@ pub fn resolve_global_name_meta(
         enable_log,
     );
     run_meta(m, action).map(Value::from_obj)
-}
-
-/// `logAt ref msg severity isSilent` at `MetaM` (the generic declaration on `MetaM`'s
-/// dictionaries, for crates without slean-elab's Rust `log_at`; Lean source: src/Lean/Log.lean).
-pub fn log_at_meta(
-    m: &mut MetaM<'_>,
-    r: lean_types::init::prelude::Syntax,
-    msg: lean_types::lean::message::MessageData,
-    severity: lean_types::lean::message::MessageSeverity,
-    is_silent: bool,
-) -> Result<(), Exception> {
-    let action = lean_calls::lean::log::log_at::<Obj>(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        meta_monad_log(),
-        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
-            .get()
-            .clone(),
-        meta_monad_options(),
-        r,
-        msg,
-        severity as u8,
-        is_silent,
-    );
-    run_meta(m, action).map(|_| ())
 }
 
 /// `MetaM`'s `MonadFileMap` (its lifted `MonadLog`'s parent instance).

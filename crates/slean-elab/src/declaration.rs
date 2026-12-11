@@ -1139,7 +1139,7 @@ pub fn elab_attr(
                     ),
                     s("]"),
                 );
-                crate::log_at::log_at_cmd(
+                slean_core::rt::log::log_at(
                     m,
                     attr_kind_stx,
                     msg,
