@@ -51,8 +51,7 @@ fn s(t: &str) -> MessageData {
 
 /// `throwError msg` at `CommandElabM`.
 fn throw_error<T>(m: &mut CommandM<'_>, mm: MessageData) -> R<T> {
-    crate::macro_arg_util::imports::throw_error(m, mm)?;
-    unreachable!("throwError returned")
+    crate::syntax::throw_error_cmd(m, mm)
 }
 
 /// `@[$attrs,*]` for an array of attribute instances: `mkAtom ","` separators.
