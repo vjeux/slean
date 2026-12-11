@@ -51,6 +51,7 @@ pub mod mutual_closure;
 pub mod mutual_def;
 pub mod mutual_def_startup;
 pub(crate) mod options;
+pub mod options_startup;
 pub mod parallel;
 pub mod synthetic_m_vars;
 pub mod language {

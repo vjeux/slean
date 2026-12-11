@@ -533,6 +533,13 @@ _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVarsStep 
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkModifiers = mutual_def::check_modifiers
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkKinds = mutual_def::check_kinds
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.check = mutual_def::check
+# AutoBound's, Language.Basic's and PreDefinition.Basic's startup code (compiler-ir, for frontend and elab-decl): their option initFns
+# pending (startup, off until its landing gate): _private.Lean.Elab.AutoBound.0.Lean.Elab.initFn._@.Lean.Elab.AutoBound.366037992._hygCtx._hyg.4 = options_startup::init_fn_auto_implicit
+# pending (startup, off until its landing gate): _private.Lean.Elab.AutoBound.0.Lean.Elab.initFn._@.Lean.Elab.AutoBound.323533819._hygCtx._hyg.4 = options_startup::init_fn_relaxed_auto_implicit
+# pending (startup, off until its landing gate): _private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.1801653074._hygCtx._hyg.4 = options_startup::init_fn_print_message_end_pos
+# pending (startup, off until its landing gate): _private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.709047587._hygCtx._hyg.4 = options_startup::init_fn_max_errors
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.Basic.1265828898._hygCtx._hyg.4 = options_startup::init_fn_cleanup_let_to_have
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.Basic.2854690999._hygCtx._hyg.4 = options_startup::init_fn_diagnostics_threshold_proof_size
 # MutualDef's startup code (compiler-ir, for elab-decl): the option and trace-class initFns
 # pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.initFn._@.Lean.Elab.MutualDef.2259413504._hygCtx._hyg.4 = mutual_def_startup::init_fn_deprecated_old_section_vars
 # pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.initFn._@.Lean.Elab.MutualDef.772248409._hygCtx._hyg.4 = mutual_def_startup::init_fn_linter_unused_section_vars
