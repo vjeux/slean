@@ -534,14 +534,27 @@ lean_obj::import! {
         "l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1___boxed" / 2;
 }
 
-/// `runInterruptible._lam_0 stderr` / `_lam_1 stdout`: the handle read to its end.
-pub fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
-    use lean_obj::Value;
-    lean_obj::closure::est_out(
-        lean_calls::init::system::io::handle_read_to_end(h)
-            .map(Value::into_obj)
-            .map_err(Value::into_obj),
-    )
+/// `runInterruptible._lam_0 stderr`: the handle read to its end.
+pub fn entry_run_interruptible_lam_0(h: &lean_obj::Obj) -> lean_obj::Obj {
+    entry_run_interruptible_read(h)
+}
+
+/// `runInterruptible._lam_1 stdout`: the handle read to its end.
+pub fn entry_run_interruptible_lam_1(h: &lean_obj::Obj) -> lean_obj::Obj {
+    entry_run_interruptible_read(h)
+}
+
+/// A handle read to its end, as a `BaseIO (Except IO.Error String)` result.
+fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::init::prelude::{Except, ExceptApi};
+    // `(child.stdout.readToEnd).toBaseIO`: the read's outcome as an `Except`, returned as is (a
+    // `BaseIO` action returns its value, no `EST.Out`; what `IO.asTask` hands `BaseIO.asTask`).
+    let r: Except<lean_types::init::system::io_error::Error, lean_obj::LString> =
+        match lean_calls::init::system::io::handle_read_to_end(h) {
+            Ok(s) => Except::ok(s),
+            Err(e) => Except::error(e),
+        };
+    r.into_obj()
 }
 
 /// `runInterruptible.killAndWait child` (private): the child killed and waited for.
@@ -573,7 +586,8 @@ pub fn run_interruptible(
         ChildApi, OutputApi, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
     };
     use lean_types::lean::meta::tactic::bv_decide::external::{TimedOut, TimedOutApi};
-    let cfg = StdioConfig::mk(Stdio::Piped, Stdio::Piped, Stdio::Null);
+    // `{ args with stdout := .piped, stderr := .piped, stdin := .null }`
+    let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
     let args = args.with_to_stdio_config(cfg.clone());
     let child = lift_io(m, lean_calls::init::system::io::spawn(args))?;
     // `Task.Priority.dedicated`
