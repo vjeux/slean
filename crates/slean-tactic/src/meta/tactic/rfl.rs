@@ -299,3 +299,62 @@ pub mod exports {
         super::lift_refl_to_eq(m, &mvar_id)
     }
 }
+
+/// Startup code of `Lean.Meta.Tactic.Rfl`.
+pub mod startup {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Obj, Value};
+    use lean_types::prelude::*;
+
+    /// `initialize reflExt : SimpleScopedEnvExtension (Name × Array DiscrTree.Key) (DiscrTree Name)
+    /// ← registerSimpleScopedEnvExtension { addEntry := fun dt (n, ks) => dt.insertKeyValue ks n,
+    /// initial := {} }` (the other fields their defaults): its `initFn`, every function a Rust
+    /// closure.
+    pub fn init_fn_refl_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+        use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+        use lean_types::lean::meta::discr_tree::types::Key;
+        use lean_types::lean::scoped_env_extension::{
+            SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+        };
+        let add_entry = Closure::from_fn(2, |mut args| {
+            let e =
+                lean_types::Prod::<Obj, LArray<Key>>::from_obj(args.pop().expect("two arguments"));
+            let dt = lean_types::lean::meta::discr_tree::types::DiscrTree::<Obj>::from_obj(
+                args.pop().expect("two arguments"),
+            );
+            slean_meta::discr_tree::basic::insert_key_value(
+                lean_calls::init::prelude::INST_B_EQ
+                    .get()
+                    .clone()
+                    .into_obj(),
+                dt,
+                e.snd(),
+                e.fst().clone(),
+            )
+            .into_obj()
+        });
+        // `finalizeImport := id`
+        let finalize_import = Closure::from_fn(1, |mut args| args.pop().expect("one argument"));
+        // `exportEntry? := fun _ a => .uniform (some a)`
+        let export_entry = Closure::from_fn(2, |mut args| {
+            let a = lean_types::Option::<Obj>::some(args.pop().expect("two arguments")).into_obj();
+            OLeanEntries::<Obj>::mk(a.clone(), a.clone(), a).into_obj()
+        });
+        let name = ["Lean", "Meta", "Rfl", "reflExt"]
+            .iter()
+            .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+                lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+            });
+        let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+            name,
+            add_entry.into_obj(),
+            lean_calls::lean::meta::discr_tree::basic::empty::<Obj>().into_obj(),
+            finalize_import.into_obj(),
+            export_entry.into_obj(),
+            false,
+            false,
+            lean_types::Option::none(),
+        );
+        slean_env::scoped_env_extension::register_simple_scoped_env_extension(descr)
+    }
+}
