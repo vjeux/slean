@@ -740,3 +740,324 @@ lean_obj::import! {
     pap fn coe_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed" / 9;
     pap fn coe_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed" / 5;
 }
+
+/// `{}` of `Instances`: the empty discrimination tree, instance-name map and erased set.
+fn empty_instances() -> lean_types::lean::meta::instances::Instances {
+    use lean_containers::PersistentHashSetExt as _;
+    use lean_types::lean::meta::instances::{Instances, InstancesApi as _};
+    Instances::mk(
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(crate::discr_tree::basic::empty())),
+        empty_phash_map(),
+        lean_obj::Value::into_obj(lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+            lean_types::init::prelude::Name,
+        >::empty()),
+    )
+}
+
+/// Instances' `builtin_initialize instanceExtension : SimpleScopedEnvExtension InstanceEntry
+/// Instances ← registerSimpleScopedEnvExtension { initial := {}, addEntry := addInstanceEntry,
+/// exportEntry? := …, trackGen := true }`: its `initFn`. An instance exports at every level
+/// unless it has no global name or a private one (then at the private level only).
+pub fn init_fn_instance_extension()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _, Instances};
+    register_simple_scoped_env_extension_ex(
+        slean_core::rt::names::name(&["Lean", "Meta", "instanceExtension"]),
+        |s, e| {
+            crate::instances::add_instance_entry(Instances::from_obj(s), InstanceEntry::from_obj(e))
+                .into_obj()
+        },
+        empty_instances().into_obj(),
+        |s| s,
+        |_env, e| {
+            use lean_types::OptionApi as _;
+            use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+            let public = InstanceEntry::cast_ref(&e)
+                .global_name_q()
+                .get()
+                .is_some_and(|n| !lean_calls::lean::private_name::is_private_name(n));
+            let some = lean_types::Option::<lean_obj::Obj>::some(e).into_obj();
+            if public {
+                OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some)
+            } else {
+                let none = lean_types::Option::<lean_obj::Obj>::none().into_obj();
+                OLeanEntries::<lean_obj::Obj>::mk(none.clone(), none, some)
+            }
+            .into_obj()
+        },
+        true,
+        false,
+    )
+}
+
+/// Instances' `instance` attribute's `add` (`_lam_2`; two hoisted constants first): the priority
+/// from `stx[1]`, then `addInstance declName attrKind prio` at `MetaM.run`.
+pub fn instance_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    let stx = lean_types::init::prelude::Syntax::cast_ref(stx);
+    let prio = lean_calls::lean::attributes::get_attr_param_opt_prio(
+        c,
+        lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(1)),
+    )?;
+    run_meta(c, |m| crate::instances::add_instance(m, &decl, kind, &prio))?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Instances' `instance` attribute's `erase` (`_lam_1`; the state's `Inhabited` instance
+/// captured): `Instances.erase` of `instanceExtension`'s state (an error when the declaration is
+/// no instance), written back with `modifyState`.
+pub fn instance_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _inst: &lean_obj::Obj,
+    decl: lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    use lean_types::lean::meta::instances::InstancesApi as _;
+    use slean_core::rt::trace::TraceM as _;
+    let name = lean_types::init::prelude::Name::from_obj(decl);
+    let ext = lean_calls::lean::meta::instances::INSTANCE_EXTENSION
+        .get()
+        .clone();
+    let env = slean_core::rt::core_m::CoreOps::env(c);
+    let s = crate::instances::instances_state(&env);
+    let names = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        lean_types::init::prelude::Name,
+        lean_obj::Obj,
+    >::from_obj(s.instance_names().clone());
+    if !names.contains(&name) {
+        let msg = slean_core::m!(
+            "`",
+            lean_calls::lean::message::of_const_name(name, false),
+            "` does not have [instance] attribute"
+        );
+        let r = slean_core::rt::core_m::CoreOps::ref_(c);
+        let msg = c.add_message_context(msg)?;
+        return Err(lean_types::lean::exception::Exception::error(r, msg));
+    }
+    let s = crate::instances::instances_erase_core(s, name);
+    let f =
+        lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].clone());
+    slean_core::rt::core_m::CoreOps::modify_env(c, |env| {
+        lean_calls::lean::scoped_env_extension::modify_state(
+            lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+                lean_obj::Obj,
+                lean_obj::Obj,
+                lean_obj::Obj,
+            >::from_obj(ext),
+            env,
+            f.into_obj(),
+        )
+    });
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Instances' `builtin_initialize registerBuiltinAttribute { name := `instance, … }`: its
+/// `initFn`.
+pub fn init_fn_instance_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Instances"],
+        &["Lean", "Meta", "initFn"],
+        1841422150,
+        2,
+    );
+    register_builtin_attribute(
+        r,
+        slean_core::rt::names::name(&["instance"]),
+        "type class instance",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        instance_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)),
+        instance_attr_erase_pap(lean_obj::Obj::boxed(0)),
+    )
+}
+
+/// Instances' `builtin_initialize defaultInstanceExtension : SimplePersistentEnvExtension
+/// DefaultInstanceEntry DefaultInstances ← registerSimplePersistentEnvExtension { addEntryFn :=
+/// addDefaultInstanceEntry, addImportedFn := fun es => mkStateFromImportedEntries
+/// addDefaultInstanceEntry {} es, exportEntriesFnEx? := … }`: its `initFn`. A default instance
+/// exports at the exported and server levels only when the exported environment has it.
+pub fn init_fn_default_instance_extension()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Value as _};
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, LeanEnvironment, OLeanEntries, OLeanEntriesApi as _,
+    };
+    use lean_types::lean::meta::instances::{
+        DefaultInstanceEntry, DefaultInstanceEntryApi as _, DefaultInstances,
+        DefaultInstancesApi as _,
+    };
+    use lean_types::{ListApi as _, OptionApi as _};
+    fn empty() -> DefaultInstances {
+        DefaultInstances::mk(
+            lean_obj::Obj::boxed(1),
+            lean_obj::Value::from_obj(lean_obj::Obj::boxed(1)),
+        )
+    }
+    fn add(s: lean_obj::Obj, e: &lean_obj::Obj) -> lean_obj::Obj {
+        crate::instances::add_default_instance_entry(
+            DefaultInstances::from_obj(s),
+            DefaultInstanceEntry::cast_ref(e),
+        )
+        .into_obj()
+    }
+    let add_entry_fn = Closure::from_fn_with(vec![], 2, |_, mut args| {
+        let e = args.pop().expect("two arguments");
+        let s = args.pop().expect("two arguments");
+        add(s, &e)
+    });
+    let add_imported_fn = Closure::from_fn_with(vec![], 1, |_, mut args| {
+        let entries = args.pop().expect("one argument");
+        LArray::<LArray<lean_obj::Obj>>::cast_ref(&entries)
+            .iter()
+            .fold(empty().into_obj(), |s, es| es.iter().fold(s, |s, e| add(s, e)))
+    });
+    let to_array_fn = Closure::from_fn_with(vec![], 1, |_, mut args| {
+        let es = args.pop().expect("one argument");
+        LArray::from_vec(
+            lean_types::List::<lean_obj::Obj>::from_obj(es)
+                .iter()
+                .cloned()
+                .collect(),
+        )
+        .into_obj()
+    });
+    let export_fn = Closure::from_fn_with(vec![], 3, |_, mut args| {
+        let entries = args.pop().expect("three arguments");
+        let _state = args.pop();
+        let env = LeanEnvironment::from_obj(args.pop().expect("three arguments"));
+        let exporting = lean_calls::lean::environment::set_exporting(env, true);
+        let all: Vec<lean_obj::Obj> = lean_types::List::<lean_obj::Obj>::from_obj(entries)
+            .iter()
+            .cloned()
+            .collect();
+        let exported: Vec<lean_obj::Obj> = all
+            .iter()
+            .filter(|e| {
+                lean_calls::lean::environment::contains(
+                    exporting.clone(),
+                    DefaultInstanceEntry::cast_ref(e).instance_name().clone(),
+                    false,
+                )
+            })
+            .cloned()
+            .collect();
+        let exported = LArray::from_vec(exported);
+        OLeanEntries::<LArray<lean_obj::Obj>>::mk(
+            exported.clone(),
+            exported,
+            LArray::from_vec(all),
+        )
+        .into_obj()
+    });
+    let descr = SimplePersistentEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
+        slean_core::rt::names::name(&["Lean", "Meta", "defaultInstanceExtension"]),
+        add_entry_fn.into_obj(),
+        add_imported_fn.into_obj(),
+        to_array_fn.into_obj(),
+        lean_types::Option::some(export_fn.into_obj()),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+        false,
+    );
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &lean_types::init::prelude::Inhabited::mk(empty().into_obj()),
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// Instances' `default_instance` attribute's `add` (`_lam_0`; three hoisted constants first): the
+/// priority from `stx[1]`, global only, then `addDefaultInstance declName prio` at `MetaM.run`.
+pub fn default_instance_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    _x2: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    let stx = lean_types::init::prelude::Syntax::cast_ref(stx);
+    let prio = lean_calls::lean::attributes::get_attr_param_opt_prio(
+        c,
+        lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(1)),
+    )?;
+    run_meta(c, |m| {
+        if kind != lean_types::lean::attributes::AttributeKind::Global as u8 {
+            return throw_attr_must_be_global(
+                m,
+                &slean_core::rt::names::name(&["default_instance"]),
+                kind,
+            );
+        }
+        crate::instances::add_default_instance(m, &decl, prio)
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Instances' `default_instance` attribute's `erase` (`_lam_1`; the attribute's name captured):
+/// the default.
+pub fn default_instance_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: lean_obj::Obj,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    attr_cannot_be_erased(c, &attr)
+}
+
+/// Instances' `builtin_initialize` of the `default_instance` attribute and the `Meta.synthOrder`
+/// trace class: its `initFn`.
+pub fn init_fn_default_instance_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Instances"],
+        &["Lean", "Meta", "initFn"],
+        397728026,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["default_instance"]);
+    register_builtin_attribute(
+        r.clone(),
+        name.clone(),
+        "type class default instance",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        default_instance_attr_add_pap(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ),
+        default_instance_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(name).into_inner(),
+        )),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.synthOrder")).into_inner(),
+        false,
+        r,
+    )
+}
+
+lean_obj::import! {
+    pap fn instance_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed" / 8;
+    pap fn instance_attr_erase_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed" / 5;
+    pap fn default_instance_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed" / 9;
+    pap fn default_instance_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed" / 5;
+}
