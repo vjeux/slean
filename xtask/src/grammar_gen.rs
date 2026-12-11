@@ -453,6 +453,35 @@ impl Index {
             .map(|&(m, _)| self.modules[m].0.as_str())
     }
 
+    /// The `Name` literal `name`'s definition is (`abbrev textKind := ``text`: its value a
+    /// `Lean.Name.mkStr*` chain of string literals), as its components; `None` for another value.
+    pub fn name_literal(&self, name: &str) -> Option<Vec<String>> {
+        let &(m, ci) = self.consts.get(name)?;
+        // only the root module's own abbreviations: imported ones are globals lean-calls reads
+        if m != 0 {
+            return None;
+        }
+        let Loaded { img, md } = &self.modules[m].1;
+        let mut arena = Arena::new();
+        let c = {
+            let mut dec = Decoder::new(img, &mut arena);
+            dec.constant(md.constants[ci]).ok()?
+        };
+        let v = *c.value()?;
+        let (h, args) = arena.spine(v);
+        let Node::Const(f) = arena.exprs[h as usize] else {
+            return None;
+        };
+        let f = arena.name(f);
+        let lit = |x: u32| match &arena.exprs[x as usize] {
+            Node::Str(s) => Some(s.clone()),
+            _ => None,
+        };
+        if f.starts_with("Lean.Name.mkStr") && f != "Lean.Name.mkStr" {
+            return args.iter().map(|&x| lit(x)).collect();
+        }
+        None
+    }
     /// The binder infos of `name`'s type, outermost first.
     pub fn binder_infos(&self, name: &str) -> Result<Vec<BinderInfo>, String> {
         if let Some(b) = self.binders.borrow().get(name) {
@@ -588,7 +617,11 @@ fn term(a: &Arena, index: &Index, e: u32, depth: usize) -> Term {
             "Bool.true" => Term::Bool(true),
             "Bool.false" => Term::Bool(false),
             "Lean.Name.anonymous" => Term::Name(Vec::new()),
-            c => Term::Ref(c.to_string()),
+            // a `Name` abbreviation (a syntax kind) is its literal
+            c => match index.name_literal(c) {
+                Some(parts) => Term::Name(parts),
+                None => Term::Ref(c.to_string()),
+            },
         },
         Node::App(..) => {
             let (h, args) = a.spine(e);
