@@ -870,7 +870,11 @@ pub fn is_next_out_param_of_local_instance_and_result(m: &mut ElabAppArgsM<'_>) 
     }
     let env = m.inner().inner().inner().with_state(|s| s.env().clone());
     if has_local_instance_with_out_params(env, &r#type) {
-        let id = lean_calls::lean::elab::app::mk_fresh_fvar_id_at_is_next_out_param(m)?;
+        let id = {
+            use slean_core::rt::trace::MetaStack as _;
+            use slean_meta::basic::MetaOps as _;
+            m.meta_m_mut().mk_fresh_fvar_id()
+        };
         let x = lean_calls::lean::expr::mk_f_var(id);
         let t = lean_calls::lean::expr::instantiate1(&r#type, &x);
         is_out_param_of_local_instance(m.inner_mut().inner_mut(), &x, t)
@@ -5307,24 +5311,34 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
         lean_calls::lean::elab::app::merge_failures_loop(m, &fs, n, 0, Obj::boxed(0))
             .map_err(|e| e.into_obj())
     });
-    let mk_tree =
-        Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(1, move |_, a| {
-            let children =
-                lean_types::lean::data::persistent_array::PersistentArray::<InfoTree>::from_obj(
-                    a[0].clone(),
-                );
-            Ok(InfoTree::node(info.clone(), children).into_obj())
-        });
-    lean_calls::lean::elab::app::with_info_tree_context_at_merge_failures(
+    // withInfoTreeContext (its specialization in mergeFailures)
+    crate::info_tree::main::with_info_tree_context_with(
         m,
-        x.into_obj(),
-        mk_tree.into_obj(),
+        |m| crate::term::term_elab_m::run_action(m, &x.into_obj()),
+        |_, children| Ok(InfoTree::node(info, children)),
     )?;
-    let exs = lean_calls::lean::elab::app::merge_failures_exceptions(n, 0, failures);
+    // `failures.map fun | .error ex _ => ex | _ => unreachable!`
+    let exs: Vec<Exception> = failures
+        .iter()
+        .map(|f| match f.ctor().filter(|c| c.tag() == 1) {
+            Some(c) => Exception::from_obj(c.field(0).clone()),
+            None => lean_calls::init::prelude::panic_core::<Exception>(
+                lean_calls::lean::exception::INST_INHABITED_EXCEPTION.get(),
+                lean_calls::init::util::mk_panic_message_with_decl(
+                    &LString::new("Lean.Elab.App"),
+                    &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
+                    Nat::from_u64(2230),
+                    Nat::from_u64(57),
+                    &LString::new("unreachable code has been reached"),
+                ),
+            ),
+        })
+        .collect();
+    let exs = LArray::from_vec(exs);
     let msg = lean_calls::lean::message::of_format(
         lean_types::init::data::format::basic::Format::text(LString::new("overloaded")),
     );
-    lean_calls::lean::elab::app::throw_error_with_nested_errors_at_merge_failures(m, msg, exs)
+    crate::term::term_elab_m::throw_error_with_nested_errors(m, msg, exs)
 }
 
 /// The type-constructor message of `addLValArg.go`'s error (its `_lam_0`, run lazily as
@@ -5668,7 +5682,7 @@ pub fn resolve_dotted_ident_fn_go(
             }
             None => {
                 for e in previous_exceptions.iter() {
-                    ca::log_exception_at_resolve_dotted_ident_fn_go(m, e.clone())?;
+                    crate::term::term_elab_m::log_exception(m, e.clone())?;
                 }
                 Err(ex)
             }

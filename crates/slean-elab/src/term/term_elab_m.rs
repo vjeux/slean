@@ -4332,11 +4332,13 @@ fn apply_attribute(
                         .map_err(|e| e.into_obj())
                     },
                 );
-            lean_calls::lean::elab::term::term_elab_m::with_logging_at_apply_attributes_core(
+            // withLogging (its specialization in applyAttributesCore)
+            let run = run.into_obj();
+            lean_obj::except::try_catch(
                 m,
-                run.into_obj(),
+                |m| run_action(m, &run).map(drop),
+                |m, ex| log_exception(m, ex),
             )
-            .map(|_| ())
         })
     };
     slean_core::rt::trace::with_trace_node(
@@ -5668,4 +5670,158 @@ impl crate::util::MacroLiftM for lean_types::monad::TacticM<'_> {
 /// through lean-calls): [`crate::util::lift_macro_m`].
 pub fn lift_macro_m_spec(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     crate::util::lift_macro_m(m, &x)
+}
+
+/// `logAt ref msg severity` in `MetaM` and the monads over it (`TermElabM`, `TacticM`): Core's
+/// `logAt` (their `MonadLog` is Core's, lifted) with `MetaM`'s `addMessageContext`
+/// (`addMessageContextFull`, its context read now: nothing changes before `logAt` uses it).
+pub fn meta_log_at(
+    m: &mut lean_types::monad::MetaM<'_>,
+    r: &Syntax,
+    msg: MessageData,
+    severity: u8,
+) -> TermResult<()> {
+    use lean_calls::lean::core_m as cm;
+    use lean_types::lean::message::{
+        MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
+    };
+    let env = lean_calls::lean::environment::set_recording_deps(
+        m.inner().with_state(|s| s.env().clone()),
+        false,
+    );
+    let mctx = m.with_state(|s| s.mctx().clone());
+    let lctx = m.ctx().lctx().clone();
+    let opts = m.inner().ctx().to_cold().options().clone();
+    let ctx = MessageDataContext::mk(env, mctx, lctx, opts);
+    let add_ctx = Closure::from_fn_with(vec![ctx.into_obj()], 4, |c, a| {
+        let ctx = MessageDataContext::cast_ref(&c[0]).clone();
+        let msg = MessageData::with_context(ctx, MessageData::from_obj(a[0].clone()));
+        lean_obj::closure::est_out(Ok(msg.into_obj()))
+    });
+    let act = lean_calls::lean::log::log_at::<Obj>(
+        cm::INST_MONAD_CORE_M.get().clone(),
+        cm::INST_MONAD_LOG_CORE_M.get().clone(),
+        Value::from_obj(add_ctx.into_obj()),
+        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        r.clone(),
+        msg,
+        severity,
+        false,
+    );
+    Closure::from_obj(act)
+        .call(m.inner_mut(), vec![])
+        .map(drop)
+        .map_err(Value::from_obj)
+}
+
+/// `logException ex` in `TermElabM` (Lean.Elab.Util): an error logged at its reference, an
+/// internal exception logged by name unless it is an abort or an interrupt.
+pub fn log_exception(m: &mut TermM<'_>, ex: Exception) -> TermResult<()> {
+    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
+    use lean_types::lean::message::MessageDataApi as _;
+    match ex.view() {
+        ExceptionView::Error { r#ref, msg } => meta_log_at(m.inner_mut(), r#ref, msg.clone(), 2),
+        ExceptionView::Internal { id, .. } => {
+            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
+                || lean_calls::lean::exception::is_interrupt(&ex)
+            {
+                return Ok(());
+            }
+            let name = match lean_calls::lean::internal_exception_id::get_name(id) {
+                Ok(n) => n,
+                // `liftIO`: the error's text at the reference
+                Err(e) => {
+                    use lean_types::init::data::format::basic::FormatApi as _;
+                    let text = lean_calls::init::system::io_error::to_string(e);
+                    let msg = lean_calls::lean::message::of_format(
+                        lean_types::init::data::format::basic::Format::text(text),
+                    );
+                    return Err(Exception::error(
+                        m.inner().inner().ctx().r#ref().clone(),
+                        msg,
+                    ));
+                }
+            };
+            let msg = MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(LString::new(
+                    "internal exception: ",
+                )),
+                lean_calls::lean::message::of_name(name),
+            );
+            let r = m.inner().inner().ctx().r#ref().clone();
+            meta_log_at(m.inner_mut(), &r, msg, 2)
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("Exception has two constructors"),
+    }
+}
+
+/// `nestedExceptionToMessageData ex` in `TermElabM` (Lean.Elab.Util): the exception's message,
+/// with its `line:column` in front when it is not at the current reference's position.
+pub fn nested_exception_to_message_data(m: &mut TermM<'_>, ex: &Exception) -> MessageData {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::PosRawApi as _;
+    use lean_types::lean::data::position::PositionApi as _;
+    use lean_types::lean::message::MessageDataApi as _;
+    // getRefPos
+    let core_ctx = m.inner().inner().ctx().clone();
+    let pos = lean_calls::init::prelude::syntax_get_pos_q(core_ctx.r#ref(), false);
+    let pos = pos
+        .get()
+        .map(|p| p.byte_idx().clone())
+        .unwrap_or_else(|| lean_obj::Nat::from_u64(0));
+    let ex_pos = lean_calls::init::prelude::syntax_get_pos_q(
+        &lean_calls::lean::exception::get_ref(ex),
+        false,
+    );
+    let msg = lean_calls::lean::exception::to_message_data(ex.clone());
+    match ex_pos.get() {
+        Some(p) if *p.byte_idx() != pos => {
+            let fm = core_ctx.to_cold().file_map().clone();
+            let position = lean_calls::lean::data::position::to_position(fm, p);
+            let text = |s: &str| {
+                use lean_types::init::data::format::basic::FormatApi as _;
+                lean_calls::lean::message::of_format(
+                    lean_types::init::data::format::basic::Format::text(LString::new(s)),
+                )
+            };
+            let s = lean_calls::lean::message::string_to_message_data;
+            MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(
+                            text(&position.line().to_string()),
+                            s(LString::new(":")),
+                        ),
+                        text(&position.column().to_string()),
+                    ),
+                    s(LString::new(" ")),
+                ),
+                msg,
+            )
+        }
+        _ => msg,
+    }
+}
+
+/// `throwErrorWithNestedErrors msg exs` in `TermElabM`: `throwError "{msg}, errors
+/// {toMessageList (exs.map nestedExceptionToMessageData)}"`.
+pub fn throw_error_with_nested_errors<T>(
+    m: &mut TermM<'_>,
+    msg: MessageData,
+    exs: LArray<Exception>,
+) -> TermResult<T> {
+    use lean_types::lean::message::MessageDataApi as _;
+    let msgs: Vec<MessageData> = exs
+        .iter()
+        .map(|ex| nested_exception_to_message_data(m, ex))
+        .collect();
+    let msg = MessageData::compose(
+        MessageData::compose(
+            msg,
+            lean_calls::lean::message::string_to_message_data(LString::new(", errors ")),
+        ),
+        lean_calls::lean::message::to_message_list(LArray::from_vec(msgs)),
+    );
+    throw_error(m, msg)
 }
