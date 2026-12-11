@@ -688,7 +688,12 @@ fn solve_some_local_fvar_id_cnstr_q(m: &mut MetaM<'_>, alt: &Alt) -> R<Option<Al
 /// `solveCnstrs mvarId alt`: solves the pending constraints and overlap assumptions, then
 /// assigns `mvarId := alt.rhs`.
 fn solve_cnstrs(m: &mut MetaM<'_>, mvar_id: &MVarId, alt: Alt, st: &mut State) -> R<()> {
-    let mut alt = reorient_cnstrs(alt);
+    solve_cnstrs_go(m, mvar_id, reorient_cnstrs(alt), st)
+}
+
+/// `solveCnstrs.go mvarId alt`.
+fn solve_cnstrs_go(m: &mut MetaM<'_>, mvar_id: &MVarId, alt: Alt, st: &mut State) -> R<()> {
+    let mut alt = alt;
     while let Some(a) = solve_some_local_fvar_id_cnstr_q(m, &alt)? {
         alt = a;
     }
@@ -851,29 +856,34 @@ fn process_leaf(m: &mut MetaM<'_>, p: &Problem, st: &mut State) -> R<()> {
                 of_goal(&mvar_id_of(&t))
             ))
         })?;
-        let alts = vec_of(p.alts());
-        match alts.split_first() {
-            None => {
-                let mvar_id = lean_calls::lean::meta::tactic::apply::exfalso(m, p_mvar_id.clone())?;
-                if contradiction(m, &mvar_id)? {
-                    trace(m, MATCH_MATCH.get(), || m!("contradiction succeeded"))?;
-                } else {
-                    trace(m, MATCH_MATCH.get(), || {
-                        m!("contradiction failed, missing alternative")
-                    })?;
-                    st.counter_examples.push(p.examples().clone());
-                }
-            }
-            Some((alt, overlapped)) => {
-                solve_cnstrs(m, &p_mvar_id, alt.clone(), st)?;
-                for other in overlapped {
-                    st.insert_overlap(alt.idx(), other.idx());
-                }
-                trace(m, MATCH_MATCH.get(), || m!("leaf closed"))?;
+        process_leaf_go(m, p, &vec_of(p.alts()), st)
+    })
+}
+
+/// `processLeaf.go p alts`.
+fn process_leaf_go(m: &mut MetaM<'_>, p: &Problem, alts: &[Alt], st: &mut State) -> R<()> {
+    let p_mvar_id = p.mvar_id().clone();
+    match alts.split_first() {
+        None => {
+            let mvar_id = lean_calls::lean::meta::tactic::apply::exfalso(m, p_mvar_id.clone())?;
+            if contradiction(m, &mvar_id)? {
+                trace(m, MATCH_MATCH.get(), || m!("contradiction succeeded"))?;
+            } else {
+                trace(m, MATCH_MATCH.get(), || {
+                    m!("contradiction failed, missing alternative")
+                })?;
+                st.counter_examples.push(p.examples().clone());
             }
         }
-        Ok(())
-    })
+        Some((alt, overlapped)) => {
+            solve_cnstrs(m, &p_mvar_id, alt.clone(), st)?;
+            for other in overlapped {
+                st.insert_overlap(alt.idx(), other.idx());
+            }
+            trace(m, MATCH_MATCH.get(), || m!("leaf closed"))?;
+        }
+    }
+    Ok(())
 }
 
 fn has_recursive_type(m: &mut MetaM<'_>, x: &Expr) -> R<bool> {
@@ -2710,6 +2720,7 @@ pub mod private_entries {
     use super::*;
     use lean_obj::{LString, Obj};
     use lean_types::lean::message::ToMessageData;
+    use lean_types::monad::MatchM;
 
     type LOption<T> = lean_types::Option<T>;
 
@@ -3033,6 +3044,129 @@ pub mod private_entries {
                 .map_err(Value::from_obj)
         }
     }
+    // ----- the `StateRefT CollectFVars.State MetaM` collectors (spec 016 FR41's `CollectFVarsM`) -----
+
+    /// `f` over the handle's `CollectFVars.State` (read, then written back).
+    fn with_collect_state(
+        m: &mut lean_types::monad::CollectFVarsM<'_>,
+        f: impl FnOnce(&mut MetaM<'_>, CollectState) -> CollectState,
+    ) -> R<()> {
+        let s = m.get_state();
+        let s = f(m.inner_mut(), s);
+        m.state().set(s);
+        Ok(())
+    }
+    /// `Pattern.collectFVars p`.
+    pub fn pattern_collect_fvars_e(
+        m: &mut lean_types::monad::CollectFVarsM<'_>,
+        p: Pattern,
+    ) -> R<()> {
+        with_collect_state(m, |m, s| super::collect_pattern(m, s, &p))
+    }
+    /// `AltLHS.collectFVars altLHS`: its declarations, then its patterns.
+    pub fn alt_lhs_collect_fvars_e(
+        m: &mut lean_types::monad::CollectFVarsM<'_>,
+        lhs: AltLHS,
+    ) -> R<()> {
+        with_collect_state(m, |m, s| alt_lhs_collect(m, s, &lhs))
+    }
+    fn alt_lhs_collect(m: &mut MetaM<'_>, s: CollectState, lhs: &AltLHS) -> CollectState {
+        let s = lhs
+            .fvar_decls()
+            .iter()
+            .fold(s, |s, d| super::collect_local_decl(m, s, d));
+        lhs.patterns()
+            .iter()
+            .fold(s, |s, p| super::collect_pattern(m, s, p))
+    }
+    /// `MkMatcherInput.collectFVars input`: the match type, then each alternative.
+    pub fn mk_matcher_input_collect_fvars_e(
+        m: &mut lean_types::monad::CollectFVarsM<'_>,
+        input: MkMatcherInput,
+    ) -> R<()> {
+        with_collect_state(m, |m, s| {
+            let s = super::collect_expr(m, s, input.match_type());
+            input
+                .lhss()
+                .iter()
+                .fold(s, |s, lhs| alt_lhs_collect(m, s, lhs))
+        })
+    }
+
+    // ----- the `StateRefT State MetaM` steps (spec 016 FR41's `MatchM`) -----
+
+    type LState = lean_types::lean::meta::r#match::r#match::State;
+
+    /// The handle's state as the Rust steps keep it.
+    fn state_from_lean(s: &LState) -> State {
+        use lean_containers::HashSetExt;
+        use lean_types::lean::meta::r#match::r#match::StateApi;
+        State {
+            used: s.used().fold(HashSet::new(), |mut u, n| {
+                u.insert(usize_of(n));
+                u
+            }),
+            overlaps: Some(s.overlaps().clone()),
+            counter_examples: s.counter_examples().iter().cloned().collect(),
+        }
+    }
+    /// The Rust steps' state back as the handle's (`used` only answers `contains`, so its
+    /// insertion order is the indices', ascending).
+    fn state_to_lean(st: &State) -> LState {
+        use lean_containers::HashSetExt;
+        use lean_types::lean::meta::r#match::r#match::StateApi;
+        let mut used: Vec<usize> = st.used.iter().copied().collect();
+        used.sort_unstable();
+        let used = used.into_iter().fold(
+            lean_types::lean_std::data::hash_set::basic::HashSet::<Nat>::empty(),
+            |s, i| s.insert(nat(i)),
+        );
+        LState::mk(
+            used,
+            st.overlaps.clone().unwrap_or_else(overlaps_empty),
+            LArray::from_vec(st.counter_examples.clone()),
+        )
+    }
+    /// `f` over the handle's state: read before, written back after (also when `f` throws, as
+    /// the `ST.Ref` keeps what the steps did).
+    fn with_match_state<T>(
+        m: &mut MatchM<'_>,
+        f: impl FnOnce(&mut MetaM<'_>, &mut State) -> R<T>,
+    ) -> R<T> {
+        let mut st = state_from_lean(&m.get_state());
+        let r = f(m.inner_mut(), &mut st);
+        m.state().set(state_to_lean(&st));
+        r
+    }
+    /// `isConstructorTransition p`.
+    pub fn is_constructor_transition_e(m: &mut MatchM<'_>, p: Problem) -> R<bool> {
+        with_match_state(m, |m, st| super::is_constructor_transition(m, &p, st))
+    }
+    /// `solveCnstrs mvarId alt`.
+    pub fn solve_cnstrs_e(m: &mut MatchM<'_>, mvar_id: MVarId, alt: Alt) -> R<()> {
+        with_match_state(m, |m, st| super::solve_cnstrs(m, &mvar_id, alt, st))
+    }
+    /// `solveCnstrs.go mvarId alt`.
+    pub fn solve_cnstrs_go_e(m: &mut MatchM<'_>, mvar_id: MVarId, alt: Alt) -> R<()> {
+        with_match_state(m, |m, st| super::solve_cnstrs_go(m, &mvar_id, alt, st))
+    }
+    /// `processLeaf p`.
+    pub fn process_leaf_e(m: &mut MatchM<'_>, p: Problem) -> R<()> {
+        with_match_state(m, |m, st| super::process_leaf(m, &p, st))
+    }
+    /// `processLeaf.go p alts`.
+    pub fn process_leaf_go_e(m: &mut MatchM<'_>, p: Problem, alts: List<Alt>) -> R<()> {
+        with_match_state(m, |m, st| super::process_leaf_go(m, &p, &vec_of(&alts), st))
+    }
+    /// `traceStep msg`.
+    pub fn trace_step_e(m: &mut MatchM<'_>, msg: LString) -> R<()> {
+        super::trace_step(m.inner_mut(), msg.as_str())
+    }
+    /// `process p`.
+    pub fn process_e(m: &mut MatchM<'_>, p: Problem) -> R<()> {
+        with_match_state(m, |m, st| super::process(m, p, st))
+    }
+
     /// `isValueOnlyTransitionCore p isValue`: `isValue`, the compiled `Expr → MetaM Bool`.
     pub fn is_value_only_transition_core_e(
         m: &mut MetaM<'_>,

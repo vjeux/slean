@@ -98,7 +98,7 @@ lean_obj::import! {
     pub fn process_ex_falso(m: &mut lean_types::monad::MetaM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<lean_types::lean::meta::r#match::basic::Problem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_processExFalso"(p0, m..4);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.tracedForM`
     #[slot]
-    pub fn traced_for_m<T0: lean_obj::Value>(xs1: &lean_obj::LArray<T0>, process2: lean_obj::Obj, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::r#match::State>, a4: &lean_types::lean::meta::basic::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_tracedForM"(_, xs1, process2, a3, a4, a5, a6, a7);
+    pub fn traced_for_m<T0: lean_obj::Value>(m: &mut lean_types::monad::MatchM<'_>, xs1: &lean_obj::LArray<T0>, process2: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_tracedForM"(_, xs1, process2, m..5);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isNatValueTransition`
     #[slot]
     pub fn is_nat_value_transition(m: &mut lean_types::monad::MetaM<'_>, p0: &lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isNatValueTransition"(p0, m..4);
@@ -113,7 +113,7 @@ lean_obj::import! {
     pub fn collect_values(p0: lean_types::lean::meta::r#match::basic::Problem) -> lean_obj::LArray<lean_types::lean::expr::Expr> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_collectValues";
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processLeaf.go`
     #[slot]
-    pub fn process_leaf_go(p0: lean_types::lean::meta::r#match::basic::Problem, alts1: lean_types::List<lean_types::lean::meta::r#match::basic::Alt>, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::r#match::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processLeaf_go";
+    pub fn process_leaf_go(m: &mut lean_types::monad::MatchM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem, alts1: lean_types::List<lean_types::lean::meta::r#match::basic::Alt>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processLeaf_go"(p0, alts1, m..5);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.throwCasesException`
     #[slot]
     pub fn throw_cases_exception<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, p1: lean_types::lean::meta::r#match::basic::Problem, ex2: lean_types::lean::exception::Exception) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_throwCasesException"(_, p1, ex2, m..4);
@@ -167,7 +167,7 @@ lean_obj::import! {
     pub fn is_ctor_idx_has_not_bit_q(e0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::FVarId> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isCtorIdxHasNotBit_x3f";
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.traceStep`
     #[slot]
-    pub fn trace_step(msg0: lean_obj::LString, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::r#match::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_traceStep";
+    pub fn trace_step(m: &mut lean_types::monad::MatchM<'_>, msg0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_traceStep"(msg0, m..5);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.Pattern.isRefutable`
     #[slot]
     pub fn is_refutable(a0: &lean_types::lean::meta::r#match::basic::Pattern) -> bool = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_Pattern_isRefutable";
@@ -221,7 +221,7 @@ lean_obj::import! {
     pub fn expand_int_value_pattern(m: &mut lean_types::monad::MetaM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<lean_types::lean::meta::r#match::basic::Problem, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandIntValuePattern"(p0, m..4);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.process`
     #[slot]
-    pub fn process(p0: lean_types::lean::meta::r#match::basic::Problem, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::r#match::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_process";
+    pub fn process(m: &mut lean_types::monad::MatchM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_process"(p0, m..5);
     /// `Lean.Meta.Match.isCurrVarInductive`
     #[slot]
     pub fn is_curr_var_inductive(m: &mut lean_types::monad::MetaM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_isCurrVarInductive"(p0, m..4);
@@ -296,7 +296,7 @@ lean_obj::import! {
     pub fn expand_nat_value_pattern(m: &mut lean_types::monad::MetaM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<lean_types::lean::meta::r#match::basic::Problem, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandNatValuePattern"(p0, m..4);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.solveCnstrs.go`
     #[slot]
-    pub fn solve_cnstrs_go(mvar_id0: lean_types::lean::expr::MVarId, alt1: lean_types::lean::meta::r#match::basic::Alt, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::r#match::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_solveCnstrs_go";
+    pub fn solve_cnstrs_go(m: &mut lean_types::monad::MatchM<'_>, mvar_id0: lean_types::lean::expr::MVarId, alt1: lean_types::lean::meta::r#match::basic::Alt) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_solveCnstrs_go"(mvar_id0, alt1, m..5);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasCtor`
     #[slot]
     pub fn has_ctor(p0: &lean_types::lean::meta::r#match::basic::Problem) -> bool = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasCtor";
@@ -317,10 +317,10 @@ lean_obj::import! {
     pub fn process_independent_patterns(m: &mut lean_types::monad::MetaM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<lean_types::lean::meta::r#match::basic::Problem, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_processIndependentPatterns"(p0, m..4);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isConstructorTransition`
     #[slot]
-    pub fn is_constructor_transition(p0: lean_types::lean::meta::r#match::basic::Problem, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::r#match::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isConstructorTransition";
+    pub fn is_constructor_transition(m: &mut lean_types::monad::MatchM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isConstructorTransition"(p0, m..5);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processLeaf`
     #[slot]
-    pub fn process_leaf(p0: lean_types::lean::meta::r#match::basic::Problem, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::r#match::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processLeaf";
+    pub fn process_leaf(m: &mut lean_types::monad::MatchM<'_>, p0: lean_types::lean::meta::r#match::basic::Problem) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processLeaf"(p0, m..5);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.collectCtors`
     #[slot]
     pub fn collect_ctors(p0: lean_types::lean::meta::r#match::basic::Problem) -> lean_obj::LArray<lean_types::init::prelude::Name> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_collectCtors";
@@ -329,7 +329,7 @@ lean_obj::import! {
     pub fn has_independent_patterns(p0: lean_types::lean::meta::r#match::basic::Problem) -> bool = "l_Lean_Meta_Match_hasIndependentPatterns";
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.solveCnstrs`
     #[slot]
-    pub fn solve_cnstrs(mvar_id0: lean_types::lean::expr::MVarId, alt1: lean_types::lean::meta::r#match::basic::Alt, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::r#match::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_solveCnstrs";
+    pub fn solve_cnstrs(m: &mut lean_types::monad::MatchM<'_>, mvar_id0: lean_types::lean::expr::MVarId, alt1: lean_types::lean::meta::r#match::basic::Alt) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_solveCnstrs"(mvar_id0, alt1, m..5);
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isDone`
     #[slot]
     pub fn is_done(p0: &lean_types::lean::meta::r#match::basic::Problem) -> bool = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isDone";

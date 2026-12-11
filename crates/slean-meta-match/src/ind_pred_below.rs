@@ -1217,6 +1217,80 @@ pub mod private_entries {
             },
         )
     }
+    /// `NewDecl` as the compiled code keeps it.
+    fn new_decl_to_lean(d: &NewDecl) -> lean_types::lean::meta::ind_pred_below::NewDecl {
+        use lean_types::lean::meta::ind_pred_below::{NewDecl as L, NewDeclApi};
+        match d {
+            NewDecl::Below(decl, n, vars) => {
+                L::below(decl.clone(), n.clone(), LArray::from_vec(vars.clone()))
+            }
+            NewDecl::Motive(decl, i, vars) => L::motive(
+                decl.clone(),
+                Nat::from_u64(*i as u64),
+                LArray::from_vec(vars.clone()),
+            ),
+        }
+    }
+    /// The compiled `NewDecl` as the Rust steps keep it.
+    fn new_decl_from_lean(d: &lean_types::lean::meta::ind_pred_below::NewDecl) -> NewDecl {
+        use lean_types::lean::meta::ind_pred_below::NewDeclView;
+        match d.view() {
+            NewDeclView::Below {
+                decl,
+                ind_name,
+                vars,
+            } => NewDecl::Below(
+                decl.clone(),
+                ind_name.clone(),
+                vars.iter().cloned().collect(),
+            ),
+            NewDeclView::Motive {
+                decl,
+                motive_idx,
+                vars,
+            } => NewDecl::Motive(
+                decl.clone(),
+                usize_of(motive_idx),
+                vars.iter().cloned().collect(),
+            ),
+            _ => unreachable!(),
+        }
+    }
+    /// `mkBelowMatcher.convertToBelow belowParams nrealParams belowIndName originalPattern var?` in
+    /// `StateRefT (Array NewDecl) MetaM` (spec 016 FR41's `BelowDeclsM`): the declarations read
+    /// from the handle's state, and written back after (also when it throws).
+    pub fn convert_to_below_e(
+        m: &mut lean_types::monad::BelowDeclsM<'_>,
+        below_params: LArray<Expr>,
+        nreal_params: Nat,
+        below_ind_name: Name,
+        original_pattern: lean_types::lean::meta::r#match::basic::Pattern,
+        var_q: lean_types::Option<Expr>,
+    ) -> R<
+        lean_types::Prod<
+            lean_types::lean::meta::r#match::basic::Pattern,
+            lean_types::lean::meta::r#match::basic::Pattern,
+        >,
+    > {
+        let below_params: Vec<Expr> = below_params.iter().cloned().collect();
+        let bx = BelowMatcherCx {
+            below_params: &below_params,
+            nreal_params: usize_of(&nreal_params),
+        };
+        let mut decls: Vec<NewDecl> = m.get_state().iter().map(new_decl_from_lean).collect();
+        let r = super::convert_to_below(
+            m.inner_mut(),
+            &bx,
+            &mut decls,
+            &below_ind_name,
+            &original_pattern,
+            var_q.get(),
+        );
+        m.state().set(LArray::from_vec(
+            decls.iter().map(new_decl_to_lean).collect(),
+        ));
+        r.map(|(a, b)| lean_types::Prod::new(a, b))
+    }
     /// `mkBelowMatcher.toBelowType belowParams belowIndName h`.
     pub fn to_below_type_e(
         m: &mut MetaM<'_>,

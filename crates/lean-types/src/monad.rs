@@ -788,6 +788,26 @@ impl lean_obj::closure::MonadFamily for CollectFVarsFamily {
     type Handle<'a> = CollectFVarsM<'a>;
 }
 
+/// The match compiler's unnamed `StateRefT State MetaM` (`Lean/Meta/Match/Match.lean`: `process`,
+/// `solveCnstrs`, `processLeaf`, …; meta-match, keyed `StateRefT Lean.Meta.Match.State Lean.Meta.MetaM`
+/// in import-handles.txt, spec 016 FR41).
+pub type MatchM<'a> = StateLayer<'a, crate::lean::meta::r#match::r#match::State, MetaM<'a>>;
+/// [`MatchM`]'s family.
+pub struct MatchFamily;
+impl lean_obj::closure::MonadFamily for MatchFamily {
+    type Handle<'a> = MatchM<'a>;
+}
+
+/// IndPredBelow's unnamed `StateRefT (Array NewDecl) MetaM` (`Lean/Meta/IndPredBelow.lean`:
+/// `mkBelowMatcher.convertToBelow`; meta-match, spec 016 FR41).
+pub type BelowDeclsM<'a> =
+    StateLayer<'a, lean_obj::LArray<crate::lean::meta::ind_pred_below::NewDecl>, MetaM<'a>>;
+/// [`BelowDeclsM`]'s family.
+pub struct BelowDeclsFamily;
+impl lean_obj::closure::MonadFamily for BelowDeclsFamily {
+    type Handle<'a> = BelowDeclsM<'a>;
+}
+
 // tactic-do's unnamed LCNF stacks, keyed by their spelled state or context type in
 // import-handles.txt (spec 016 FR42).
 

@@ -150,6 +150,11 @@ Lean.Compiler.LCNF.ReduceJpArity.ReduceM	ReduceJpArityM	5	--c-c
 # and collectMVarsAtDecl, Lean.Expr.collectFVars (elaborator core's request).
 StateRefT Lean.CollectMVars.State Lean.Meta.MetaM	CollectMVarsM	5	c-c-c
 StateRefT Lean.CollectFVars.State Lean.Meta.MetaM	CollectFVarsM	5	c-c-c
+# meta-match's unnamed MetaM stacks (spec 016 FR41): the match compiler's `StateRefT State MetaM`
+# (Lean/Meta/Match/Match.lean: process, solveCnstrs, processLeaf, …) and IndPredBelow's
+# `StateRefT (Array NewDecl) MetaM` (mkBelowMatcher.convertToBelow).
+StateRefT Lean.Meta.Match.State Lean.Meta.MetaM	MatchM	5	c-c-c
+StateRefT (Array _private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl) Lean.Meta.MetaM	BelowDeclsM	5	c-c-c
 # tactic-do's unnamed LCNF stacks (spec 016 FR42), keyed by their spelled state or context type:
 # CompilerM.codeBind.go; FloatLetIn.initialDecisions' visitors; FloatLetIn's goFVar, goAlt and
 # goCases; Simp.inlineProjInst?'s visit and visitCode. Their states are restored.
