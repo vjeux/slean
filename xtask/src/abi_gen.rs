@@ -748,6 +748,11 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         &search,
     )?;
     stamp("FileEnv::open_modules", t1);
+    // spec 016 FR50: `--encoders` writes slean-lake's configuration encoders instead of exports.
+    if args.iter().any(|a| a == "--encoders") {
+        let enc = tdb.lake_encoders(&env)?;
+        return write_encoders(&enc, args.iter().any(|a| a == "--on"));
+    }
     let t1 = std::time::Instant::now();
     // Each module's imports in emitInitFn's order (`lean_patches::import_order`), from one
     // `module_infos`: that sorts every module's declarations, so calling it per swapped module
@@ -1419,10 +1424,29 @@ const CONSTANTS_PENDING: &str = "# pending (generated constants, off until their
 /// The module a crate's generated constants are in, as its `src/lib.rs` declares it.
 const CONSTANTS_MOD: &str = "#[path = \"gen/constants.rs\"]\npub mod gen_constants;\n";
 
-/// A ports.txt without its generated-constants section.
-fn without_constants_section(text: &str) -> String {
-    match text.split_once(CONSTANTS_BEGIN) {
-        Some((head, rest)) => match rest.split_once(CONSTANTS_END) {
+/// A generated section of a ports.txt: its header and end lines.
+struct Section {
+    begin: &'static str,
+    end: &'static str,
+}
+
+const CONSTANTS: Section = Section {
+    begin: CONSTANTS_BEGIN,
+    end: CONSTANTS_END,
+};
+
+/// spec 016 FR50: slean-lake's generated configuration encoders.
+const ENCODERS: Section = Section {
+    begin: "# ---- generated encoders: `cargo xtask abi-gen --exports --encoders` (spec 016 FR50); do not edit ----",
+    end: "# ---- end of generated encoders ----",
+};
+const ENCODERS_PENDING: &str = "# pending (generated encoders, off until their landing gate): ";
+const ENCODERS_MOD: &str = "#[path = \"gen/encoders.rs\"]\npub mod gen_encoders;\n";
+
+/// A ports.txt without a generated section.
+fn without_section(text: &str, s: &Section) -> String {
+    match text.split_once(s.begin) {
+        Some((head, rest)) => match rest.split_once(s.end) {
             Some((_, tail)) => format!("{}{}", head.trim_end(), tail),
             None => head.to_string(),
         },
@@ -1430,15 +1454,18 @@ fn without_constants_section(text: &str) -> String {
     }
 }
 
-/// `text` with its generated-constants section rewritten to `entries` (the lines before and after
-/// it kept as they are, a missing section appended): an entry the old section had switched on
-/// stays on, a new one is `pending` until its landing gate.
-fn rewrite_constants_section(text: &str, pending: &str, entries: &[String]) -> String {
-    let (head, old, tail) = match text.split_once(CONSTANTS_BEGIN) {
+/// A ports.txt without its generated-constants section.
+fn without_constants_section(text: &str) -> String {
+    without_section(text, &CONSTANTS)
+}
+
+/// `text` with a generated section rewritten to `entries` (the lines before and after it kept as
+/// they are, a missing section appended): an entry the old section had switched on stays on, a
+/// new one is `pending` until its landing gate.
+fn rewrite_section(text: &str, s: &Section, pending: &str, entries: &[String]) -> String {
+    let (head, old, tail) = match text.split_once(s.begin) {
         Some((h, rest)) => {
-            let (block, tail) = rest
-                .split_once(CONSTANTS_END)
-                .map_or((rest, ""), |(s, t)| (s, t));
+            let (block, tail) = rest.split_once(s.end).map_or((rest, ""), |(b, t)| (b, t));
             (h.trim_end(), block, tail)
         }
         None => (text.trim_end(), "", ""),
@@ -1447,7 +1474,7 @@ fn rewrite_constants_section(text: &str, pending: &str, entries: &[String]) -> S
         .lines()
         .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
         .collect();
-    let mut section = format!("{head}\n\n{CONSTANTS_BEGIN}\n");
+    let mut section = format!("{head}\n\n{}\n", s.begin);
     for e in entries {
         if active.contains(e.as_str()) {
             section.push_str(&format!("{e}\n"));
@@ -1455,13 +1482,52 @@ fn rewrite_constants_section(text: &str, pending: &str, entries: &[String]) -> S
             section.push_str(&format!("{pending}{e}\n"));
         }
     }
-    section.push_str(CONSTANTS_END);
+    section.push_str(s.end);
     if tail.is_empty() {
         section.push('\n');
     } else {
         section.push_str(tail);
     }
     section
+}
+
+/// `text` with its generated-constants section rewritten to `entries`.
+fn rewrite_constants_section(text: &str, pending: &str, entries: &[String]) -> String {
+    rewrite_section(text, &CONSTANTS, pending, entries)
+}
+
+/// spec 016 FR50: slean-lake's generated encoders written: `src/gen/encoders.rs` (declared by its
+/// `src/lib.rs`) and their ports in ports.txt's generated section, new ones pending until their
+/// landing gate (`on`: every one switched on).
+fn write_encoders(enc: &lean_abi_gen::encoders::Encoders, on: bool) -> Result<(), String> {
+    let dir = std::path::Path::new("crates/slean-lake");
+    let path = dir.join("ports.txt");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let entries: Vec<String> = enc
+        .fns
+        .iter()
+        .map(|(lean, rust, _)| format!("{lean} = gen_encoders::{rust}"))
+        .collect();
+    let pending = if on { "" } else { ENCODERS_PENDING };
+    let ports = rewrite_section(&text, &ENCODERS, pending, &entries);
+    if ports != text {
+        std::fs::write(&path, &ports).map_err(|e| e.to_string())?;
+    }
+    let file = dir.join("src").join("gen").join("encoders.rs");
+    std::fs::write(&file, enc.file()).map_err(|e| format!("{}: {e}", file.display()))?;
+    let lib = dir.join("src").join("lib.rs");
+    let lib_text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    if !lib_text.contains(ENCODERS_MOD) {
+        std::fs::write(&lib, format!("{}\n\n{ENCODERS_MOD}", lib_text.trim_end()))
+            .map_err(|e| e.to_string())?;
+    }
+    eprintln!(
+        "abi-gen --encoders: {} encoders, {} imports, {} globals",
+        enc.fns.len(),
+        enc.imports.len(),
+        enc.globals.len()
+    );
+    Ok(())
 }
 
 /// spec 016 FR46: a crate's generated constants written: `src/gen/constants.rs` (declared by its

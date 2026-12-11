@@ -4,6 +4,7 @@ pub mod actions;
 pub mod build;
 pub mod builtin_lint;
 pub mod check;
+pub mod encode_rt;
 pub mod error;
 pub mod help;
 pub mod init;
