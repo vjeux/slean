@@ -36,7 +36,10 @@ fn to_lower(c: char) -> char {
 
 /// `iterateLookaround f string`: `f` at each position with its neighbours (positions as
 /// character counts).
-fn iterate_lookaround<A>(f: impl Fn(Option<char>, char, Option<char>) -> A, string: &str) -> Vec<A> {
+fn iterate_lookaround<A>(
+    f: impl Fn(Option<char>, char, Option<char>) -> A,
+    string: &str,
+) -> Vec<A> {
     if string.is_empty() {
         return Vec::new();
     }
@@ -47,7 +50,11 @@ fn iterate_lookaround<A>(f: impl Fn(Option<char>, char, Option<char>) -> A, stri
     let mut result = Vec::with_capacity(len);
     result.push(f(None, get(string, 0), Some(get(string, 1))));
     for i in 2..len {
-        result.push(f(Some(get(string, i - 2)), get(string, i - 1), Some(get(string, i))));
+        result.push(f(
+            Some(get(string, i - 2)),
+            get(string, i - 1),
+            Some(get(string, i)),
+        ));
     }
     result.push(f(Some(get(string, len - 2)), get(string, len - 1), None));
     result
@@ -98,7 +105,9 @@ pub fn contains_in_order_lower_go_entry(
     b_pos: lean_types::init::prelude::PosRaw,
 ) -> bool {
     use lean_types::init::prelude::PosRawApi as _;
-    let pos = |p: &lean_types::init::prelude::PosRaw| p.byte_idx().to_u64().map_or(usize::MAX, |n| n as usize);
+    let pos = |p: &lean_types::init::prelude::PosRaw| {
+        p.byte_idx().to_u64().map_or(usize::MAX, |n| n as usize)
+    };
     contains_in_order_lower_go(a.as_str(), b.as_str(), pos(&a_pos), pos(&b_pos))
 }
 
@@ -136,20 +145,55 @@ pub fn char_role_entry(
     curr: CharType,
     next: &LOption<Boxed<CharType>>,
 ) -> CharRole {
-    char_role(prev.get().map(|t| t.get()), curr, next.get().map(|t| t.get()))
+    char_role(
+        prev.get().map(|t| t.get()),
+        curr,
+        next.get().map(|t| t.get()),
+    )
+}
+
+/// The characters `String.Pos.Raw.get s ⟨i⟩` reads at the first `len` character-count
+/// positions (`len` is `s.length`): the bytes themselves when `s` is ASCII.
+fn index_chars(s: &str, len: usize) -> Vec<char> {
+    if s.len() == len {
+        s.bytes().map(char::from).collect()
+    } else {
+        (0..len).map(|i| get(s, i)).collect()
+    }
 }
 
 /// `stringInfo s`: each position's role from its neighbours.
 fn string_info(s: &str) -> Vec<CharRole> {
-    iterate_lookaround(
-        |prev, curr, next| char_role(prev.map(char_type), char_type(curr), next.map(char_type)),
-        s,
-    )
+    string_info_chars(&index_chars(s, s.chars().count()))
+}
+
+/// `stringInfo` over the characters [`index_chars`] read (`iterateLookaround`'s positions).
+fn string_info_chars(cs: &[char]) -> Vec<CharRole> {
+    let ty: Vec<CharType> = cs.iter().map(|&c| char_type(c)).collect();
+    let len = ty.len();
+    match len {
+        0 => Vec::new(),
+        1 => vec![char_role(None, ty[0], None)],
+        _ => {
+            let mut result = Vec::with_capacity(len);
+            result.push(char_role(None, ty[0], Some(ty[1])));
+            for i in 2..len {
+                result.push(char_role(Some(ty[i - 2]), ty[i - 1], Some(ty[i])));
+            }
+            result.push(char_role(Some(ty[len - 2]), ty[len - 1], None));
+            result
+        }
+    }
 }
 
 /// `stringInfo s` (its C entry).
 pub fn string_info_entry(s: &LString) -> LArray<Boxed<CharRole>> {
-    LArray::from_vec(string_info(s.as_str()).into_iter().map(Boxed::new).collect())
+    LArray::from_vec(
+        string_info(s.as_str())
+            .into_iter()
+            .map(Boxed::new)
+            .collect(),
+    )
 }
 
 /// `Score.awful`: `⟨Int16.minValue⟩`.
@@ -250,7 +294,12 @@ fn skip_penalty(word_role: CharRole, word_start: bool) -> i16 {
 }
 
 /// `fuzzyMatchCore.allowMatch patternChar wordChar patternRole wordRole`.
-fn allow_match(pattern_char: char, word_char: char, pattern_role: CharRole, word_role: CharRole) -> bool {
+fn allow_match(
+    pattern_char: char,
+    word_char: char,
+    pattern_role: CharRole,
+    word_role: CharRole,
+) -> bool {
     if to_lower(pattern_char) != to_lower(word_char) {
         return false;
     }
@@ -259,32 +308,89 @@ fn allow_match(pattern_char: char, word_char: char, pattern_role: CharRole, word
 
 /// `fuzzyMatchCore`: the best score of a fuzzy match, by dynamic programming over the pattern
 /// and word positions with a miss and a match score each (`Int16` arithmetic, wrapping).
-fn fuzzy_match_core(pattern: &str, word: &str, pattern_roles: &[CharRole], word_roles: &[CharRole]) -> Option<i64> {
-    let plen = pattern.chars().count();
-    let wlen = word.chars().count();
+fn fuzzy_match_core(
+    pattern: &str,
+    word: &str,
+    pattern_roles: &[CharRole],
+    word_roles: &[CharRole],
+) -> Option<i64> {
+    let pc = index_chars(pattern, pattern.chars().count());
+    let wc = index_chars(word, word.chars().count());
+    fuzzy_match_core_chars(&pc, &wc, pattern_roles, word_roles)
+}
+
+thread_local! {
+    /// `fuzzyMatchCore`'s tables (`result`, `runLengths`, `startPenalties`), reused across calls.
+    static TABLES: std::cell::RefCell<(Vec<i16>, Vec<i16>, Vec<i16>)> =
+        const { std::cell::RefCell::new((Vec::new(), Vec::new(), Vec::new())) };
+}
+
+/// `fuzzyMatchCore` over the characters [`index_chars`] reads (`String.Pos.Raw.get pattern ⟨i⟩` is
+/// `pattern[i]`), the lowercase ones precomputed for `allowMatch`.
+fn fuzzy_match_core_chars(
+    pattern: &[char],
+    word: &[char],
+    pattern_roles: &[CharRole],
+    word_roles: &[CharRole],
+) -> Option<i64> {
+    TABLES.with(|t| {
+        let mut t = t.borrow_mut();
+        let (result, run_lengths, start_penalties) = &mut *t;
+        fuzzy_match_core_in(
+            pattern,
+            word,
+            pattern_roles,
+            word_roles,
+            result,
+            run_lengths,
+            start_penalties,
+        )
+    })
+}
+
+/// `fuzzyMatchCore`'s dynamic program, in the given tables.
+fn fuzzy_match_core_in(
+    pattern: &[char],
+    word: &[char],
+    pattern_roles: &[CharRole],
+    word_roles: &[CharRole],
+    result: &mut Vec<i16>,
+    run_lengths: &mut Vec<i16>,
+    start_penalties: &mut Vec<i16>,
+) -> Option<i64> {
+    let plen = pattern.len();
+    let wlen = word.len();
+    let pattern_lower: Vec<char> = pattern.iter().map(|&c| to_lower(c)).collect();
+    let word_lower: Vec<char> = word.iter().map(|&c| to_lower(c)).collect();
     // `xs[i]!` on the role arrays (always in bounds: `stringInfo` has one role per character).
     let role_at = |r: &[CharRole], i: usize| r.get(i).copied().unwrap_or(CharRole::Head);
     let get_double_idx = |p: usize, w: usize| p * wlen * 2 + w * 2;
     let get_idx = |p: usize, w: usize| p * wlen + w;
-    let match_result = |p: usize, w: usize, pattern_role: CharRole, word_role: CharRole, consecutive: i16| {
-        let mut score: i16 = 1;
-        if get(pattern, p) == get(word, w) || (pattern_role == CharRole::Head && word_role == CharRole::Head) {
-            score = score.wrapping_add(1);
-        }
-        if w == wlen.wrapping_sub(1) && p == plen.wrapping_sub(1) {
-            score = score.wrapping_add(2);
-        }
-        if w == 0 {
-            score = score.wrapping_add(3);
-        }
-        if let Some(bonus) = score_to_int16_q(consecutive) {
-            score = score.wrapping_add(bonus);
-        }
-        score
-    };
-    let mut result = vec![score_awful(); plen * wlen * 2];
-    let mut run_lengths = vec![0i16; plen * wlen];
-    let mut start_penalties = vec![0i16; wlen];
+    let match_result =
+        |p: usize, w: usize, pattern_role: CharRole, word_role: CharRole, consecutive: i16| {
+            let mut score: i16 = 1;
+            if pattern[p] == word[w]
+                || (pattern_role == CharRole::Head && word_role == CharRole::Head)
+            {
+                score = score.wrapping_add(1);
+            }
+            if w == wlen.wrapping_sub(1) && p == plen.wrapping_sub(1) {
+                score = score.wrapping_add(2);
+            }
+            if w == 0 {
+                score = score.wrapping_add(3);
+            }
+            if let Some(bonus) = score_to_int16_q(consecutive) {
+                score = score.wrapping_add(bonus);
+            }
+            score
+        };
+    result.clear();
+    result.resize(plen * wlen * 2, score_awful());
+    run_lengths.clear();
+    run_lengths.resize(plen * wlen, 0);
+    start_penalties.clear();
+    start_penalties.resize(wlen, 0);
     let mut last_sep_idx = 0usize;
     let mut penalty_ns: i16 = 0;
     let mut penalty_skip: i16 = 0;
@@ -309,7 +415,8 @@ fn fuzzy_match_core(pattern: &str, word: &str, pattern_roles: &[CharRole], word_
             };
             let mut match_score = score_awful();
             let (pattern_role, word_role) = (role_at(pattern_roles, p), role_at(word_roles, w));
-            if allow_match(get(pattern, p), get(word, w), pattern_role, word_role) {
+            // `allowMatch pattern[p] word[w] patternRole wordRole`, on the lowercase characters.
+            if allow_match(pattern_lower[p], word_lower[w], pattern_role, word_role) {
                 if p >= 1 {
                     let run_length = run_lengths[get_idx(p - 1, w - 1)].wrapping_add(1);
                     run_lengths[get_idx(p, w)] = run_length;
@@ -329,7 +436,11 @@ fn fuzzy_match_core(pattern: &str, word: &str, pattern_roles: &[CharRole], word_
                     });
                     // The main identifier bonus.
                     match_score = score_map(select_best(from_miss, from_match), |score| {
-                        if w >= last_sep_idx { score.wrapping_add(1) } else { score }
+                        if w >= last_sep_idx {
+                            score.wrapping_add(1)
+                        } else {
+                            score
+                        }
                     });
                 } else {
                     run_lengths[get_idx(p, w)] = 1;
@@ -358,16 +469,37 @@ pub fn fuzzy_match_core_entry(
 ) -> LOption<Int> {
     let roles = |a: &LArray<Boxed<CharRole>>| a.iter().map(|r| r.get()).collect::<Vec<_>>();
     LOption::from_option(
-        fuzzy_match_core(pattern.as_str(), word.as_str(), &roles(pattern_roles), &roles(word_roles))
-            .map(Int::from_i64),
+        fuzzy_match_core(
+            pattern.as_str(),
+            word.as_str(),
+            &roles(pattern_roles),
+            &roles(word_roles),
+        )
+        .map(Int::from_i64),
     )
 }
 
 /// `String.charactersIn a b`: `a`'s characters occur in `b` in order, compared by
 /// `Char.toLower`.
 pub fn characters_in(a: &LString, b: &LString) -> bool {
-    let mut a = a.as_str().chars().peekable();
-    for bc in b.as_str().chars() {
+    let (a, b) = (a.as_str(), b.as_str());
+    // An ASCII pattern: no byte of a multi-byte character equals an ASCII one, and `Char.toLower`
+    // maps only ASCII letters, so comparing bytes is comparing characters.
+    if a.is_ascii() {
+        let mut a = a.bytes().peekable();
+        for bc in b.bytes() {
+            match a.peek() {
+                None => return true,
+                Some(&ac) if ac.to_ascii_lowercase() == bc.to_ascii_lowercase() => {
+                    a.next();
+                }
+                Some(_) => {}
+            }
+        }
+        return a.peek().is_none();
+    }
+    let mut a = a.chars().peekable();
+    for bc in b.chars() {
         match a.peek() {
             None => return true,
             Some(&ac) if to_lower(ac) == to_lower(bc) => {
@@ -389,7 +521,8 @@ fn score(pattern: &LString, word: &LString) -> Option<f64> {
     if plen > wlen || !characters_in(pattern, word) {
         return None;
     }
-    let mut s = fuzzy_match_core(ps, ws, &string_info(ps), &string_info(ws))?;
+    let (pc, wc) = (index_chars(ps, plen), index_chars(ws, wlen));
+    let mut s = fuzzy_match_core_chars(&pc, &wc, &string_info_chars(&pc), &string_info_chars(&wc))?;
     // Bonus if every character is matched.
     if plen == wlen {
         s *= 2;

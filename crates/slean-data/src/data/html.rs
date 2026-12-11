@@ -2380,7 +2380,10 @@ impl RenderWorkItemStack {
 
     /// `RenderWorkItemStack.popHtml! q` (`render` pushes a forest with each `.html` kind).
     fn pop_html_bang(mut self) -> (Html, Self) {
-        let value = self.htmls.pop().expect("popHtml!: a forest for each .html kind");
+        let value = self
+            .htmls
+            .pop()
+            .expect("popHtml!: a forest for each .html kind");
         (value, self)
     }
 
@@ -2895,7 +2898,11 @@ pub fn inst_from_json() -> lean_obj::Obj {
             _ => return r.into_obj(),
         };
         let compressed = crate::data::json::compress(j);
-        let s = format!("Failed to deserialize HTML from JSON {}: {}", compressed.as_str(), msg.as_str());
+        let s = format!(
+            "Failed to deserialize HTML from JSON {}: {}",
+            compressed.as_str(),
+            msg.as_str()
+        );
         Except::<LString, Html>::error(LString::new(&s)).into_obj()
     })
     .into_obj()

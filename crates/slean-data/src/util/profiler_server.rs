@@ -15,7 +15,12 @@ pub fn open_in_browser(url: LString) -> Result<(), IoError> {
     let (cmd, args): (&str, Vec<LString>) = if cfg!(windows) {
         (
             "cmd",
-            vec![LString::new("/c"), LString::new("start"), LString::new(""), url],
+            vec![
+                LString::new("/c"),
+                LString::new("start"),
+                LString::new(""),
+                url,
+            ],
         )
     } else if cfg!(target_os = "macos") {
         ("open", vec![url])
