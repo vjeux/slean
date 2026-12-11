@@ -106,6 +106,7 @@ pub mod whnf;
 /// --exports`.
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod options_startup;
 pub mod term;
 pub mod wrap_instance;
 
