@@ -1,6 +1,7 @@
 //! Port of Lake's `Lake.DSL` (`src/lake/Lake/DSL/`): the syntax and elaborators of
 //! `lakefile.lean` declarations.
 
+pub mod attributes_core;
 pub mod config;
 pub mod decl_util;
 pub mod extensions;
