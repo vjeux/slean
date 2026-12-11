@@ -691,6 +691,16 @@ pub type ToParserDescrM<'a> = Layer<
     TermM<'a>,
 >;
 
+/// `ToLinear.M := StateRefT ToLinear.State MetaM` (`Lean/Meta/Tactic/Simp/Arith/Int/Basic.lean`;
+/// grind-elab's addAsVar, toLinearExpr and run).
+pub type IntToLinearM<'a> =
+    StateLayer<'a, crate::lean::meta::tactic::simp::arith::int::basic::State, MetaM<'a>>;
+/// [`IntToLinearM`]'s family.
+pub struct IntToLinearFamily;
+impl lean_obj::closure::MonadFamily for IntToLinearFamily {
+    type Handle<'a> = IntToLinearM<'a>;
+}
+
 // tactic-do's LCNF modules (the coordinator's 14:00 rebalance): their monads over CompilerM. The
 // passes' own states are restored rather than compared (import-handles.txt).
 

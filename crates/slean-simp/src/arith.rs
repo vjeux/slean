@@ -1131,6 +1131,94 @@ pub mod int {
         Ok(Some((d, apply_perm(&perm, &le), atoms)))
     }
 
+    // ---- `ToLinear.M := StateRefT ToLinear.State MetaM`'s own declarations, for compiled callers
+
+    /// Runs `f` on `m`'s `ToLinear` state as [`Atoms`], the state written back (also when `f`
+    /// throws: a `StateRefT`'s updates persist).
+    fn with_atoms<T>(
+        m: &mut lean_types::monad::IntToLinearM<'_>,
+        f: impl FnOnce(&mut MetaM<'_>, &mut Atoms) -> R<T>,
+    ) -> R<T> {
+        use lean_types::lean::meta::tactic::simp::arith::int::basic::{State, StateApi as _};
+        let s = m.get_state();
+        let mut st = Atoms {
+            var_map: s.var_map().clone(),
+            vars: s.vars().iter().cloned().collect(),
+        };
+        let r = f(m.inner_mut(), &mut st);
+        m.state()
+            .set(State::mk(st.var_map, LArray::from_vec(st.vars)));
+        r
+    }
+
+    /// `ToLinear.addAsVar e`: `e`'s atom as a variable (a new one if no atom is defeq to it).
+    pub fn entry_add_as_var(m: &mut lean_types::monad::IntToLinearM<'_>, e: Expr) -> R<IExpr> {
+        with_atoms(m, |mm, st| as_var(mm, st, &e))
+    }
+
+    /// `ToLinear.toLinearExpr e`.
+    pub fn entry_to_linear_expr(m: &mut lean_types::monad::IntToLinearM<'_>, e: Expr) -> R<IExpr> {
+        with_atoms(m, |mm, st| to_linear_expr_m(mm, st, &e))
+    }
+
+    /// `ToLinear.toLinearExpr.visit e` (private).
+    pub fn entry_visit(m: &mut lean_types::monad::IntToLinearM<'_>, e: Expr) -> R<IExpr> {
+        with_atoms(m, |mm, st| visit(mm, st, &e))
+    }
+
+    /// A pair of linear expressions as Lean's `Option (Expr × Expr)`.
+    fn pair_opt(p: Option<Pair>) -> lean_types::Option<lean_types::Prod<IExpr, IExpr>> {
+        match p {
+            Some((a, b)) => lean_types::Option::some(lean_types::Prod::new(a, b)),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `ToLinear.eqCnstr? e`.
+    pub fn entry_eq_cnstr_q(
+        m: &mut lean_types::monad::IntToLinearM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Prod<IExpr, IExpr>>> {
+        with_atoms(m, |mm, st| eq_cnstr_m(mm, st, &e)).map(pair_opt)
+    }
+
+    /// `ToLinear.leCnstr? e`.
+    pub fn entry_le_cnstr_q(
+        m: &mut lean_types::monad::IntToLinearM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Prod<IExpr, IExpr>>> {
+        with_atoms(m, |mm, st| le_cnstr_m(mm, st, &e)).map(pair_opt)
+    }
+
+    /// `ToLinear.dvdCnstr? e`.
+    pub fn entry_dvd_cnstr_q(
+        m: &mut lean_types::monad::IntToLinearM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Prod<Int, IExpr>>> {
+        let r = with_atoms(m, |mm, st| dvd_cnstr_m(mm, st, &e))?;
+        Ok(match r {
+            Some((d, le)) => lean_types::Option::some(lean_types::Prod::new(d, le)),
+            None => lean_types::Option::none(),
+        })
+    }
+
+    /// `ToLinear.run x`: `x` run from the empty state; its value and the atoms.
+    pub fn entry_run(
+        m: &mut MetaM<'_>,
+        x: lean_obj::Obj,
+    ) -> R<lean_types::Prod<lean_obj::Obj, LArray<Expr>>> {
+        use lean_obj::monad::MonadHandle as _;
+        use lean_types::lean::meta::tactic::simp::arith::int::basic::{State, StateApi as _};
+        let init = State::mk(lc::meta::k_expr_map::default::<Nat>(), LArray::new());
+        let (r, s) = lean_obj::monad::StateLayer::run(init, m.reborrow(), |tl| {
+            let mut tl = tl.reborrow();
+            Closure::cast_ref(&x)
+                .call(&mut tl, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        });
+        Ok(lean_types::Prod::new(r?, s.vars().clone()))
+    }
+
     /// `toContextExpr ctx`.
     pub fn to_context_expr(m: &mut MetaM<'_>, ctx: &[Expr]) -> R<Expr> {
         let a = if ctx.is_empty() {

@@ -134,6 +134,9 @@ Lean.Doc.MarkdownM	MarkdownM	3	c-c
 # `ToParserDescrM := ReaderT ToParserDescrContext (StateRefT (Option Nat) TermElabM)`
 # (grind-elab: Lean/Elab/Syntax.lean's checkLeftRec).
 Lean.Elab.Term.ToParserDescrM	ToParserDescrM	8	-c-c-c-c
+# `ToLinear.M := StateRefT ToLinear.State MetaM` (grind-elab: Lean/Meta/Tactic/Simp/Arith/Int/Basic.lean's
+# addAsVar, toLinearExpr and run).
+Lean.Meta.Simp.Arith.Int.ToLinear.M	IntToLinearM	5	c-c-c
 # tactic-do's LCNF modules (the coordinator's 14:00 rebalance), over CompilerM: the passes' own
 # states are restored rather than compared (their Rust ports may keep them).
 Lean.Compiler.LCNF.ScopeM	LcnfScopeM	5	r-c-c
