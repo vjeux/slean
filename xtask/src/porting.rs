@@ -877,6 +877,17 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Data.KVMap", "elaborator core"),
     ("Lean.Parser.Basic", "elaborator core"),
     ("Lean.Parser.Types", "elaborator core"),
+    // 21:26-21:27 (frontend and kernel, the coordinator's rebalance): to tactics.
+    ("Lean.Elab.InfoTree.Util", "tactics"),
+    ("Lean.Elab.ErrorUtils", "tactics"),
+    ("Lean.Elab.WhereFinally", "tactics"),
+    ("Lean.Meta.Tactic.Grind.PropagatorAttr", "tactics"),
+    ("Lean.Meta.Tactic.Grind.Parser", "tactics"),
+    ("Lean.Meta.Tactic.Grind.AC.DenoteExpr", "tactics"),
+    ("Lean.Meta.Tactic.Grind.Normalizer", "tactics"),
+    ("Lean.Meta.Tactic.Grind.Arith.Cutsat.Types", "tactics"),
+    ("Lean.Meta.Tactic.Grind.BVDecide.Types", "tactics"),
+    ("Lean.Meta.Tactic.Grind.Arith.Linear.Types", "tactics"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),
