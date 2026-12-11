@@ -940,7 +940,7 @@ _private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDe
 # Lean.Compiler.LCNF.Specialize (tactic-meta, handed over by kernel Dec 10):
 Lean.Compiler.LCNF.Specialize.addEntry = lcnf::specialize::cache_entries::add_entry
 # Lean.Compiler.LCNF.Specialize (tactic-meta, handed over by kernel Dec 10):
-# pending (batch off until the landing gate): Lean.Compiler.LCNF.Specialize.addEntry = lcnf::specialize::cache_entries::add_entry
+Lean.Compiler.LCNF.Specialize.addEntry = lcnf::specialize::cache_entries::add_entry
 # unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.cacheSpec
 # unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.cacheSpec._redArg
 # unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.findSpecCache?
