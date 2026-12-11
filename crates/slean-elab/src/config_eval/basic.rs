@@ -1137,3 +1137,21 @@ pub fn run_config_elab(
     });
     r
 }
+
+/// Startup code of `Lean.Elab.ConfigEval.Types`.
+pub mod types_startup {
+    /// `builtin_initialize unsupportedExprExceptionId : InternalExceptionId ←
+    /// registerInternalExceptionId `ConfigEval.unsupportedExpr`: its `initFn`.
+    pub fn init_fn_unsupported_expr_exception_id() -> Result<
+        lean_types::lean::internal_exception_id::InternalExceptionId,
+        lean_types::init::system::io_error::Error,
+    > {
+        lean_calls::lean::internal_exception_id::register_internal_exception_id(
+            lean_obj::Shared::new(slean_core::rt::names::name(&[
+                "ConfigEval",
+                "unsupportedExpr",
+            ]))
+            .into_inner(),
+        )
+    }
+}
