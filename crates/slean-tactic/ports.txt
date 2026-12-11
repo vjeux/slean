@@ -930,3 +930,8 @@ Lean.Elab.Tactic.BVDecide.evalBvTraceTactic = elab::tactic::bv_decide::entry_eva
 # pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.3099127345._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_string
 # pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.4244491504._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_trace
 # pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2166378999._hygCtx._hyg.4 = tactic_util_startup::init_fn_linter_unused_simp_args
+
+# Lean.Elab.Tactic.BoolToPropSimps:
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.BoolToPropSimps.0.Lean.initFn._@.Lean.Elab.Tactic.BoolToPropSimps.428426324._hygCtx._hyg.2 = simp_attr_startup::init_fn_bool_to_prop
+# Lean.Elab.Tactic.TreeTacAttr:
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.TreeTacAttr.1721268732._hygCtx._hyg.2 = simp_attr_startup::init_fn_tree_tac_ext
