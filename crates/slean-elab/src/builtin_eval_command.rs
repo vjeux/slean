@@ -726,3 +726,103 @@ pub fn add_and_compile_expr_for_eval(
     }
     Ok(priv_name)
 }
+
+// ----- `elabEvalCoreUnsafe`
+
+lean_obj::import! {
+    pap fn eval_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__0___boxed" / 1;
+    pap fn mk_format_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkFormat___boxed" / 6;
+    pap fn mk_message_data_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkMessageData___boxed" / 6;
+    pap fn eval_lam_1_pap(term: lean_obj::Obj, expected: lean_obj::Obj, decl_name: lean_obj::Obj, bang: lean_obj::Obj, mk_format: lean_obj::Obj, lam_0: lean_obj::Obj, mk_message_data: lean_obj::Obj, leaf: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__1___boxed" / 15;
+    pap fn eval_lam_2_pap(decl_name: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__2___boxed" / 10;
+    pap fn run_term_elab_m_pap(e: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_runTermElabM___boxed" / 5;
+    pap fn eval_lam_3_pap(run: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__3___boxed" / 4;
+    /// `IO.FS.withIsolatedStreams act isolateStderr` (this module's specialization).
+    fn with_isolated_streams(m: &mut CommandM<'_>, act: lean_obj::Obj, isolate_stderr: u8) -> Result<lean_obj::Obj, Exception> =
+        "l_IO_FS_withIsolatedStreams___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__13___redArg"(act, isolate_stderr, m..2);
+    /// `logException ex` (this module's specialization).
+    fn eval_log_exception(m: &mut CommandM<'_>, ex: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> =
+        "l_Lean_Elab_logException___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__14"(ex, m..2);
+    /// `logInfo msg` (this module's specialization).
+    fn eval_log_info(m: &mut CommandM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, Exception> =
+        "l_Lean_logInfo___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__15"(msg, m..2);
+    /// `logInfoAt ref msg` (this module's specialization).
+    fn eval_log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, Exception> =
+        "l_Lean_logInfoAt___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__16"(r, msg, m..2);
+}
+
+/// The current scope's option `n` (`Bool`, default `d`).
+fn cmd_bool_option(m: &mut CommandM<'_>, n: &[&str], d: bool) -> R<bool> {
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    let opts = crate::command::get_scope(m)?.opts().clone();
+    Ok(lean_calls::lean::data::options::options_get_bool(
+        &opts,
+        &name(n),
+        d,
+    ))
+}
+
+/// `elabEvalCoreUnsafe bang tk term expectedType?`: `#eval`/`#eval!` at `tk`: the term's action
+/// built and run with its output streams isolated (the action itself is the compiled `mkAct`
+/// pipeline, run by `runTermElabM`); its captured output, then its exception or its value (with
+/// its type under `eval.type`) are logged.
+pub fn elab_eval_core_unsafe(
+    m: &mut CommandM<'_>,
+    bang: bool,
+    tk: &Syntax,
+    term: Syntax,
+    expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
+) -> R<()> {
+    use lean_obj::Value as _;
+    let decl_name = name(&["_eval"]).into_obj();
+    let lam_1 = eval_lam_1_pap(
+        term.into_obj(),
+        expected_type.into_obj(),
+        decl_name.clone(),
+        lean_obj::Obj::boxed(bang as usize),
+        mk_format_pap().into_obj(),
+        eval_lam_0_pap().into_obj(),
+        mk_message_data_pap().into_obj(),
+        // `{}` (an empty `NameSet`: the tree map's `leaf`, a nullary constructor).
+        lean_obj::Obj::boxed(1),
+    )
+    .into_obj();
+    let lam_2 = eval_lam_2_pap(decl_name, lam_1).into_obj();
+    crate::builtin_command::with_ref_cmd(m, tk, |m| {
+        let run = run_term_elab_m_pap(lean_obj::Obj::boxed(0), lam_2).into_obj();
+        let act = eval_lam_3_pap(run).into_obj();
+        let isolate = cmd_bool_option(m, &["stderrAsMessages"], true)?;
+        let r = with_isolated_streams(m, act, isolate as u8)?;
+        let c = r.ctor().expect("a pair");
+        let (output, ex_or_res) = (c.field(0).clone(), c.field(1).clone());
+        let output = LString::from_obj(output);
+        if !output.as_str().is_empty() {
+            let msg = lean_calls::lean::message::of_format(
+                lean_types::init::data::format::basic::Format::text(output),
+            );
+            eval_log_info_at(m, tk, msg)?;
+        }
+        let s = ex_or_res.ctor().expect("a Sum");
+        if s.tag() == 0 {
+            eval_log_exception(m, s.field(0).clone())?;
+            return Ok(());
+        }
+        let p = s.field(0).ctor().expect("a pair").clone();
+        let res = lean_types::lean::message::MessageData::from_obj(p.field(0).clone());
+        let Some(ty) = p.field(1).ctor().map(|t| t.field(0).clone()) else {
+            return Ok(());
+        };
+        if cmd_bool_option(m, &["eval", "type"], false)? {
+            let ty = lean_types::lean::expr::Expr::from_obj(ty);
+            let msg = lean_types::lean::message::MessageData::compose(
+                lean_types::lean::message::MessageData::compose(res, msg_text(" : ")),
+                lean_calls::lean::message::of_expr(ty),
+            );
+            eval_log_info(m, msg)?;
+        } else {
+            eval_log_info(m, res)?;
+        }
+        Ok(())
+    })
+}
