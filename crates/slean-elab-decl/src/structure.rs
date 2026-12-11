@@ -2526,9 +2526,8 @@ pub fn expand_ctor(
             struct_decl_name.clone(),
             DEFAULT_CTOR_NAME.get().clone(),
         );
-        let decl_name = lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(
-            m, &modifiers, decl_name,
-        )?;
+        let decl_name =
+            slean_elab::decl_checks::apply_visibility(m.inner_mut(), &modifiers, decl_name)?;
         let rf = lean_calls::init::meta::defs::mk_synthetic(arg(&struct_stx, 1));
         slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),
@@ -2602,11 +2601,8 @@ pub fn expand_ctor(
         }
         let name = get_id(&arg(&ctor, 1));
         let decl_name = lean_calls::init::prelude::name_append(struct_decl_name.clone(), name);
-        let decl_name = lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(
-            m,
-            &ctor_modifiers,
-            decl_name,
-        )?;
+        let decl_name =
+            slean_elab::decl_checks::apply_visibility(m.inner_mut(), &ctor_modifiers, decl_name)?;
         let binders = arg(&ctor, 2);
         let id = arg(&ctor, 1);
         slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
@@ -2933,9 +2929,8 @@ fn expand_field_binder(
                 return throw_error_at(m, &id, msg);
             }
             let decl_name = lean_calls::init::prelude::name_append(sdn, name.clone());
-            let decl_name = lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(
-                m, &fm, decl_name,
-            )?;
+            let decl_name =
+                slean_elab::decl_checks::apply_visibility(m.inner_mut(), &fm, decl_name)?;
             Ok(StructFieldView::mk(
                 id.clone(),
                 fm,
@@ -3313,9 +3308,7 @@ fn with_struct_field_k(
     let mut s = s;
     if in_subobject_q.get().is_none() {
         let mods = to_modifiers(m.inner_mut().inner_mut(), field_info.clone())?;
-        decl_name = lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(
-            m, &mods, decl_name,
-        )?;
+        decl_name = slean_elab::decl_checks::apply_visibility(m.inner_mut(), &mods, decl_name)?;
         let r = lean_calls::lean::elab::structure::add_inherited_doc_string_at_with_struct_field(
             m,
             decl_name.clone(),
@@ -3331,10 +3324,7 @@ fn with_struct_field_k(
             (&Syntax::missing()).clone(),
         )?;
     }
-    lean_calls::lean::elab::structure::check_not_already_declared_at_expand_ctor(
-        m,
-        decl_name.clone(),
-    )?;
+    slean_elab::decl_checks::check_not_already_declared(m.inner_mut(), &decl_name)?;
     let r = reduce_field_projs(m, field_type, true, s)?;
     let (reduced, s) = (r.fst().clone(), r.snd().clone());
     let (fname, binfo, isub, sname, params2, proj_fn) = (
@@ -3566,7 +3556,7 @@ fn with_struct_k(
     );
     let pdn = proj_decl_name.clone();
     term::with_ref(m, proj_ref, move |m| {
-        lean_calls::lean::elab::structure::check_not_already_declared_at_expand_ctor(m, pdn)?;
+        slean_elab::decl_checks::check_not_already_declared(m.inner_mut(), &pdn)?;
         Ok(())
     })?;
     let all_fields = lean_calls::lean::structure::get_structure_fields_flattened(

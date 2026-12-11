@@ -671,7 +671,7 @@ fn inductive_ctor_view(
     let ctor_name = lean_calls::init::prelude::name_append(decl_name.clone(), ctor_name);
     let cm = ctor_modifiers.clone();
     let ctor_name = term::with_ref(m, &arg(&ctor, 3), move |m| {
-        lean_calls::lean::elab::structure::apply_visibility_at_expand_ctor(m, &cm, ctor_name)
+        slean_elab::decl_checks::apply_visibility(m.inner_mut(), &cm, ctor_name)
     })?;
     let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&ctor, 4));
     let (binders, type_q) = (p.fst().clone(), p.snd().clone());
