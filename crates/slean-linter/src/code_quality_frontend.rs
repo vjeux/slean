@@ -186,3 +186,58 @@ pub mod entries {
         super::run_package_checks(m, &checks, &ctx)
     }
 }
+
+/// `builtin_initialize packageCheckExt : SimplePersistentEnvExtension Name (Array Name) ←
+/// registerSimplePersistentEnvExtension { addImportedFn := fun nss => nss.foldl (init := #[])
+/// (· ++ ·), addEntryFn := Array.push }`: its `initFn`, every descriptor function a Rust closure.
+pub fn init_fn_package_check_ext()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Obj, Value};
+    use lean_types::init::prelude::{Inhabited, Name};
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    use lean_types::prelude::*;
+    // `addEntryFn := Array.push`
+    let add_entry_fn = Closure::from_fn(2, |mut args| {
+        let e = args.pop().expect("two arguments");
+        let a = LArray::<Obj>::from_obj(args.pop().expect("two arguments"));
+        a.push(e).into_obj()
+    });
+    // `addImportedFn := fun nss => nss.foldl (init := #[]) (· ++ ·)`
+    let add_imported_fn = Closure::from_fn(1, |mut args| {
+        let nss = LArray::<LArray<Obj>>::from_obj(args.pop().expect("one argument"));
+        let mut out: Vec<Obj> = Vec::new();
+        for ns in nss.iter() {
+            out.extend(ns.iter().cloned());
+        }
+        LArray::from_vec(out).into_obj()
+    });
+    // `toArrayFn := fun es => es.toArray`
+    let to_array_fn = Closure::from_fn(1, |mut args| {
+        let es = lean_types::List::<Obj>::from_obj(args.pop().expect("one argument"));
+        LArray::from_vec(es.iter().cloned().collect()).into_obj()
+    });
+    let name = ["Lean", "Linter", "CodeQuality", "packageCheckExt"]
+        .iter()
+        .fold(Name::anonymous(), |p, s| {
+            Name::str(p, lean_obj::LString::new(s))
+        });
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        name,
+        add_entry_fn.into_obj(),
+        add_imported_fn.into_obj(),
+        to_array_fn.into_obj(),
+        lean_types::Option::none(),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+        false,
+    );
+    // `Inhabited (Array Name)`: `#[]`.
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
+        descr,
+    )
+}
