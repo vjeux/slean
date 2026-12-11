@@ -11,7 +11,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{Arg, ArgView, LetValue, Param};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView, Literal};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, Literal};
 use lean_types::monad::ToLcnfM;
 use lean_types::prelude::*;
 use slean_core::rt::core_m::CoreOps;
@@ -341,6 +341,93 @@ pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
     Ok(b.get())
 }
 
+/// `applyToAny type`: the state's `toAny` variables replaced by `lcAny` (`Expr.replace`; a
+/// subterm without free variables is returned as it is, as the replacement only matches them).
+fn apply_to_any(m: &mut ToLcnfM<'_>, ty: Expr) -> Expr {
+    use lean_containers::tree_set::TreeSetExt;
+    use slean_core::rt::views::ExprUpdate;
+    fn go(to_any: &lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>, e: &Expr) -> Expr {
+        if !e.has_fvar() {
+            return e.clone();
+        }
+        match e.view() {
+            ExprView::Fvar { fvar_id } => {
+                if to_any.contains(
+                    |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
+                    fvar_id,
+                ) {
+                    lean_calls::lean::compiler::lcnf::types::ANY_EXPR
+                        .get()
+                        .clone()
+                } else {
+                    e.clone()
+                }
+            }
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let (d, b) = (go(to_any, binder_type), go(to_any, body));
+                e.update_forall(d, b)
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                let (d, b) = (go(to_any, binder_type), go(to_any, body));
+                e.update_lambda(d, b)
+            }
+            ExprView::Mdata { expr, .. } => {
+                let b = go(to_any, expr);
+                e.update_mdata(b)
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let (t, v, b) = (go(to_any, r#type), go(to_any, value), go(to_any, body));
+                e.update_let(t, v, b)
+            }
+            ExprView::App { r#fn, arg } => {
+                let (f, a) = (go(to_any, r#fn), go(to_any, arg));
+                e.update_app(f, a)
+            }
+            ExprView::Proj { r#struct, .. } => {
+                let b = go(to_any, r#struct);
+                e.update_proj(b)
+            }
+            _ => e.clone(),
+        }
+    }
+    let to_any = m.with_state(|s| s.to_any().clone());
+    go(&to_any, &ty)
+}
+
+/// `applyToAny type`, exported.
+pub fn apply_to_any_entry(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<Expr> {
+    Ok(apply_to_any(m, ty.clone()))
+}
+
+/// `toLCNFType type`: the state's `typeCache` entry, else LCNF.toLCNFType through `liftMetaM` and
+/// `applyToAny`, cached.
+pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
+    use lean_containers::hash_map::HashMapExt;
+    if let Some(t) = m.with_state(|s| s.type_cache().get(&ty).cloned()) {
+        return Ok(t);
+    }
+    let t0 = ty.clone();
+    let t = lift_meta(m, move |meta| {
+        lean_calls::lean::compiler::lcnf::types::to_lcnf_type(meta, t0.clone())
+    })?;
+    let t = apply_to_any(m, t);
+    let cached = t.clone();
+    m.state().update(|s| {
+        let cache = s.type_cache().clone().insert(ty, cached);
+        s.with_type_cache(cache)
+    });
+    Ok(t)
+}
+
 /// `toLCNF.visitAppArg`: proofs and predicates erased, types and type formers as `.type`, the
 /// rest visited.
 pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
@@ -352,11 +439,11 @@ pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         return Ok(Arg::erased());
     }
     if is_type_former_type(m, ty.clone())? {
-        let ty_lcnf = lt::to_lcnf_type(m, ty)?;
+        let ty_lcnf = to_lcnf_type(m, ty)?;
         if lean_calls::lean::compiler::lcnf::types::is_predicate_type(ty_lcnf) {
             return Ok(Arg::erased());
         }
-        return Ok(Arg::r#type(lt::to_lcnf_type(m, e)?));
+        return Ok(Arg::r#type(to_lcnf_type(m, e)?));
     }
     lt::visit_core(m, e)
 }
@@ -383,7 +470,7 @@ pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
         if is_prop(m, &ty)? || is_type_former_type(m, ty.clone())? {
             xs = xs.push(value);
         } else {
-            let ty_lcnf = lt::to_lcnf_type(m, ty.clone())?;
+            let ty_lcnf = to_lcnf_type(m, ty.clone())?;
             let v = with_expected_type(m, lean_types::Option::some(ty_lcnf.clone()), |m| {
                 lt::visit(m, value.clone())
             })?;
@@ -591,7 +678,7 @@ pub fn visit_cases(
     let prefix = LArray::from_vec(args.iter().take(idx(&arity)).cloned().collect());
     let app = lean_calls::lean::expr::mk_app_n(e.get_app_fn().clone(), &prefix);
     let ty = infer_type(m, &app)?;
-    let mut result_type = lt::to_lcnf_type(m, ty)?;
+    let mut result_type = to_lcnf_type(m, ty)?;
     let type_name = cases_info.ind_name().clone();
     let env = m.inner().inner().env();
     let info =
@@ -790,7 +877,7 @@ fn unreachable_at(m: &mut ToLcnfM<'_>, e: &Expr, arity: usize) -> Res<Arg> {
     without_expected_type(m, |m| {
         eta_or(m, e, arity, |m| {
             let ty = infer_type(m, e)?;
-            let ty = lt::to_lcnf_type(m, ty)?;
+            let ty = to_lcnf_type(m, ty)?;
             lt::mk_unreachable(m, ty)
         })
     })
@@ -1089,7 +1176,7 @@ fn hole<T: Value>() -> T {
 pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) -> Res<Param> {
     use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
     let binder_name = cleanup_binder_name(m.inner_mut(), binder_name)?;
-    let ty_lcnf = lt::to_lcnf_type(m, ty.clone())?;
+    let ty_lcnf = to_lcnf_type(m, ty.clone())?;
     let p = lean_calls::lean::compiler::lcnf::compiler_m::mk_param(
         m.inner_mut(),
         0,
@@ -1853,7 +1940,7 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                                 visit_major(m, n)
                             } else {
                                 let ty = infer_type(m, &e)?;
-                                let ty = lt::to_lcnf_type(m, ty)?;
+                                let ty = to_lcnf_type(m, ty)?;
                                 lt::mk_unreachable(m, ty)
                             }
                         }
