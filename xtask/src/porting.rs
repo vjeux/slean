@@ -844,6 +844,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Data.Iterators.Producers.PersistentHashMap", "server"),
     ("Lean.Util.ForEachExprWhere", "server"),
     // 21:00 (runtime's handoff, the coordinator's rebalance): to elaborator core.
+    ("Lean.Parser!", "elaborator core"),
     ("Lean.PrettyPrinter.Delaborator.Builtins", "elaborator core"),
     ("Lean.PrettyPrinter.Delaborator.SubExpr", "elaborator core"),
     ("Lean.PrettyPrinter.Formatter", "elaborator core"),
@@ -983,7 +984,7 @@ const OWNERS: &[(&str, &str)] = &[
 pub(crate) fn owner(module: &str) -> &'static str {
     OWNERS
         .iter()
-        .find(|(p, _)| module == *p || module.starts_with(&format!("{p}.")))
+        .find(|(p, _)| row_matches(p, module))
         .map(|(_, o)| *o)
         .unwrap_or("frontend")
 }
@@ -1187,10 +1188,12 @@ mod owners_tests {
     fn no_owners_row_is_shadowed() {
         let mut shadowed = vec![];
         for (i, (m, o)) in OWNERS.iter().enumerate() {
-            if let Some((p, po)) = OWNERS[..i]
-                .iter()
-                .find(|(p, _)| *m == *p || m.starts_with(&format!("{p}.")))
-            {
+            // A prefix row is shadowed only by an earlier prefix row covering it; an exact row by any
+            // earlier row matching its module.
+            let base = m.trim_end_matches('!');
+            if let Some((p, po)) = OWNERS[..i].iter().find(|(p, _)| {
+                super::row_matches(p, base) && (m.ends_with('!') || !p.ends_with('!'))
+            }) {
                 shadowed.push(format!("{m} -> {o} (shadowed by {p} -> {po})"));
             }
         }
@@ -1199,5 +1202,15 @@ mod owners_tests {
             "shadowed OWNERS rows:\n{}",
             shadowed.join("\n")
         );
+    }
+}
+
+/// Whether an OWNERS row matches `module`: the module and its submodules, or only the module
+/// itself when the row ends in `!` (an aggregate such as `Lean.Parser!`, whose submodules stay
+/// with their own rows).
+fn row_matches(row: &str, module: &str) -> bool {
+    match row.strip_suffix('!') {
+        Some(exact) => module == exact,
+        None => module == row || module.starts_with(&format!("{row}.")),
     }
 }
