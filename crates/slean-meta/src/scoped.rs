@@ -163,6 +163,54 @@ pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
 
 /// The compiled entries.
 pub mod exports {
+    /// `forallTelescopeImp type k cleanupAnnotations whnfType` (private, Basic.lean:1763):
+    /// `forallTelescopeReducingAuxAux (reducing := false) (maxFVars? := none) type k
+    /// cleanupAnnotations whnfType`.
+    pub fn forall_telescope_imp(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        k: Obj,
+        cleanup: bool,
+        whnf_type: bool,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        m.forall_telescope_aux_aux(false, None, ty, cleanup, whnf_type, telescope_k(&c))
+    }
+    /// `forallBoundedTelescopeImp type maxFVars? k cleanupAnnotations whnfType` (private,
+    /// Basic.lean:1807): `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
+    pub fn forall_bounded_telescope_imp(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        max_fvars: lean_types::Option<Nat>,
+        k: Obj,
+        cleanup: bool,
+        whnf_type: bool,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        m.forall_telescope_reducing_aux(
+            ty,
+            max_of(max_fvars.get()),
+            cleanup,
+            whnf_type,
+            telescope_k(&c),
+        )
+    }
+    /// `fullApproxDefEqImp x` (private, Basic.lean:2306): `x` with `foApprox`, `ctxApprox`,
+    /// `quasiPatternApprox` and `constApprox` set.
+    pub fn full_approx_def_eq_imp(m: &mut MetaM<'_>, x: Obj) -> MetaResult<Obj> {
+        use lean_types::lean::meta::basic::ConfigApi as _;
+        let c = Closure::from_obj(x);
+        crate::generic::with_config_mod(
+            m,
+            |cfg| {
+                cfg.with_fo_approx(true)
+                    .with_ctx_approx(true)
+                    .with_quasi_pattern_approx(true)
+                    .with_const_approx(true)
+            },
+            |m| call(m, &c, vec![]),
+        )
+    }
 
     /// `withLocalContextImp lctx localInsts x`: `x` with both replaced (no cache reset in v4.36).
     pub fn with_local_context_imp(

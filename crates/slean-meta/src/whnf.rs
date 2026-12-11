@@ -22,6 +22,7 @@ use slean_core::rt::views::*;
 slean_core::static_name! {
     N_NAT_ZERO = "Nat.zero";
     N_NAT_SUCC = "Nat.succ";
+    N_DITE = "dite";
     N_NAT_ADD = "Nat.add";
     N_NAT_SUB = "Nat.sub";
     N_NAT_MUL = "Nat.mul";
@@ -1802,6 +1803,67 @@ fn nat_str(n: &Nat) -> String {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+    /// `cleanupNatOffsetMajor e` (private, WHNF.lean:219): an offset `e + k` as `e` (k = 0),
+    /// `Nat.succ e` (k = 1) or `Nat.succ (e + (k - 1))` (`toExpr` of the literal); anything else
+    /// unchanged.
+    pub fn cleanup_nat_offset_major(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        let Some((b, k)) = crate::offset::is_offset_q(m, &e)? else {
+            return Ok(e);
+        };
+        if k == lean_obj::Nat::small(0) {
+            Ok(b)
+        } else if k == lean_obj::Nat::small(1) {
+            Ok(lean_calls::lean::expr::mk_nat_succ(b))
+        } else {
+            let k1 = k.sub(&lean_obj::Nat::small(1));
+            Ok(lean_calls::lean::expr::mk_nat_succ(
+                lean_calls::lean::expr::mk_nat_add(b, slean_data::vocab::expr::mk_nat_lit(k1)),
+            ))
+        }
+    }
+
+    /// `unfoldNestedDIte e` (private, CoreM, WHNF.lean:483): with a `dite` application inside
+    /// (`e.find? (·.isAppOf ``dite)`), each `dite` constant replaced by its value at its
+    /// universe levels (`Core.transform`'s pre-order: a replaced constant is not entered); else
+    /// `e` itself. `getConstInfo ``dite` is slean-core's. The traversals are the runtime's own
+    /// `lean_find_expr`/`lean_replace_expr` (Rust in every slean binary).
+    pub fn unfold_nested_d_ite(
+        m: &mut lean_types::monad::CoreM<'_>,
+        e: Expr,
+    ) -> Result<Expr, lean_types::lean::exception::Exception> {
+        use lean_obj::closure::Closure;
+        let is_dite = Closure::from_fn_with(vec![], 1, |_, args| {
+            let sub = Expr::from_obj(args.into_iter().next().expect("the predicate's argument"));
+            lean_obj::Obj::boxed(lean_calls::lean::expr::is_app_of(&sub, N_DITE.get()) as usize)
+        });
+        if find_expr(is_dite.as_obj(), &e).get().is_none() {
+            return Ok(e);
+        }
+        let info = slean_core::rt::monad_env::get_const_info(m, N_DITE.get().clone())?;
+        let f = Closure::from_fn_with(vec![info.into_obj()], 1, |caps, args| {
+            let sub = Expr::from_obj(args.into_iter().next().expect("the replacement's argument"));
+            match sub.view() {
+                ExprView::Const { decl_name, us } if decl_name == N_DITE.get() => {
+                    let info = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
+                    let v = lean_calls::lean::environment::instantiate_value_level_params_bang(
+                        info,
+                        us.clone(),
+                        true,
+                    );
+                    lean_types::Option::some(v).into_obj()
+                }
+                _ => lean_types::Option::<Expr>::none().into_obj(),
+            }
+        });
+        Ok(replace_expr(f.as_obj(), &e))
+    }
+
+    lean_obj::import! {
+        /// `Expr.findImpl? p e` (`@[extern "lean_find_expr"]`): `p` and `e` borrowed.
+        fn find_expr(p: &lean_obj::Obj, e: &Expr) -> lean_types::Option<Expr> = "lean_find_expr";
+        /// `Expr.replaceImpl f? e` (`@[extern "lean_replace_expr"]`): `f?` and `e` borrowed.
+        fn replace_expr(f: &lean_obj::Obj, e: &Expr) -> Expr = "lean_replace_expr";
+    }
 
     /// `whnfEasyCases e k` with `k` a Lean function `Expr → MetaM Expr`.
     pub fn whnf_easy_cases_e(m: &mut MetaM<'_>, e: Expr, k: lean_obj::Obj) -> MetaResult<Expr> {
