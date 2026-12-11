@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d70c53e8c43b3f8f
+//! ports.txt fingerprint: d5bf58aa036fa06a
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -1799,6 +1799,20 @@ lean_obj::export! {
     port "Lean.Elab.Term.expandTermReturn" = crate::do_::switch::expand_term_return {
         fn l_Lean_Elab_Term_expandTermReturn(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
         boxed l_Lean_Elab_Term_expandTermReturn___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_do_basic_pending;
+    port "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.1863261354._hygCtx._hyg.4" = crate::options_startup::init_fn_experimental_intrinsic {
+        fn l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1863261354____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_do_switch_pending;
+    port "_private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.initFn._@.Lean.Elab.Do.Switch.1835640568._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_do_legacy {
+        fn l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Do_Switch_1835640568____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 

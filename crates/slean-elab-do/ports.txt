@@ -338,3 +338,7 @@ Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM._lam_0 = do_::basic::inst_monad
 Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM = do_::basic::inst_monad_backtrack_saved_state_do_elab_m
 Lean.Elab.Do.mkControlInfoElemAttributeUnsafe = do_::infer_control_info::mk_control_info_elem_attribute_unsafe
 Lean.Elab.Do.mkDoElemElabAttributeUnsafe = do_::basic::mk_do_elem_elab_attribute_unsafe
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.1863261354._hygCtx._hyg.4 = options_startup::init_fn_experimental_intrinsic
+# pending (startup, off until its landing gate): _private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.initFn._@.Lean.Elab.Do.Switch.1835640568._hygCtx._hyg.4 = options_startup::init_fn_backward_do_legacy
