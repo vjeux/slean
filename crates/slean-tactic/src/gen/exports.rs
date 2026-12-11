@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 708168f30b629430
+//! ports.txt fingerprint: 98cf6905cbc2e801
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -5703,6 +5703,12 @@ lean_obj::export! {
         fn l_Lean_MVarId_liftReflToEq(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_liftReflToEq___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2" = crate::meta::tactic::rfl::startup::init_fn_refl_ext {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_1712517898____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::init_fn_refl_attr {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
 }
 
 lean_obj::export! {
@@ -5720,7 +5726,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_Sum, runtime_initialize_Lean_LabelAttribute, runtime_initialize_Lean_Meta_Tactic_Backtrack, runtime_initialize_Lean_Meta_Tactic_Constructor, runtime_initialize_Lean_Meta_Tactic_Repeat, runtime_initialize_Lean_Meta_Tactic_Symm, runtime_initialize_Lean_Elab_Term] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_SolveByElim_SolveByElimConfig_instCoeBacktrackConfig];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_initFn_00___x40_Lean_Meta_Tactic_SolveByElim_1979843508____hygCtx___hyg_2_] meta [];
@@ -5805,6 +5811,7 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_mkAssumptionSet_elab_x27(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_mkAssumptionSet_elab_x27___boxed;
     }
+    global l_Lean_Meta_SolveByElim_SolveByElimConfig_instCoeBacktrackConfig = crate::meta::tactic::solve_by_elim::inst_coe_backtrack_config;
 }
 
 lean_obj::export! {
@@ -6406,21 +6413,6 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.TreeTacAttr.1721268732._hygCtx._hyg.2" = crate::simp_attr_startup::init_fn_tree_tac_ext {
         fn l___private_Lean_Elab_Tactic_TreeTacAttr_0__Std_Internal_initFn_00___x40_Lean_Elab_Tactic_TreeTacAttr_1721268732____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_rfl_pending;
-    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2" = crate::meta::tactic::rfl::startup::init_fn_refl_ext {
-        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_1712517898____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::init_fn_refl_attr {
-        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_solvebyelim_pending;
-    global l_Lean_Meta_SolveByElim_SolveByElimConfig_instCoeBacktrackConfig = crate::meta::tactic::solve_by_elim::inst_coe_backtrack_config;
 }
 
 lean_obj::export! {

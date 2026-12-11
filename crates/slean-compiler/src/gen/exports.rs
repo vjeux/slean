@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 277ce99fb4169899
+//! ports.txt fingerprint: 540741741b57d74a
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -5653,6 +5653,9 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Specialize.4224660852._hygCtx._hyg.2" = crate::lcnf::specialize::startup::init_fn_trace_classes {
         fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Specialize_4224660852____hygCtx___hyg_2_(x0: void) -> eio ();
     }
+    port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@.Lean.Compiler.LCNF.Specialize.2768337261._hygCtx._hyg.2" = crate::lcnf::specialize::spec_cache_ext_startup::init_fn_spec_cache_ext {
+        fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_initFn_00___x40_Lean_Compiler_LCNF_Specialize_2768337261____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -6556,13 +6559,6 @@ lean_obj::export! {
     }
     port "_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4" = crate::config_options_startup::init_fn_compiler_reuse {
         fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_583794373____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_compiler_lcnf_specialize_pending;
-    port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@.Lean.Compiler.LCNF.Specialize.2768337261._hygCtx._hyg.2" = crate::lcnf::specialize::spec_cache_ext_startup::init_fn_spec_cache_ext {
-        fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_initFn_00___x40_Lean_Compiler_LCNF_Specialize_2768337261____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 

@@ -1203,8 +1203,8 @@ Lean.Doc.Parser.withoutVersoSyntax._lam_0 = safe::doc::without_verso_syntax_lam_
 Lean.Parser.parserOfStack._lam_0 = safe::extension::parser_of_stack_lam_0
 
 # Lean.Parser.Tactic.Doc's five persistent extensions (tactic-meta)
-# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.44007290._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_alternative_ext
-# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3047250029._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_known_tactic_tag_ext
-# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2845012366._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_tag_ext
-# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.291731992._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_doc_ext_ext
-# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.754966946._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_name_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.44007290._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_alternative_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3047250029._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_known_tactic_tag_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2845012366._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_tag_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.291731992._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_doc_ext_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.754966946._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_name_ext
