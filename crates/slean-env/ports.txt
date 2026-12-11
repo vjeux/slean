@@ -586,3 +586,4 @@ Lean.Core.instMonadInfoTreeCoreM = globals::core_inst_monad_info_tree_core_m
 Lean.Core.instMonadTraceCoreM = globals::core_inst_monad_trace_core_m
 Lean.Core.instMonadLogCoreM = globals::core_inst_monad_log_core_m
 Lean.instMonadExceptOfExceptionCoreM = globals::inst_monad_except_of_exception_core_m
+Lean.useDiagnosticMsg = globals::use_diagnostic_msg

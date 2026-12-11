@@ -482,3 +482,23 @@ pub fn inst_monad_except_of_exception_core_m() -> Obj {
     )
     .into_obj()
 }
+
+lean_obj::import! {
+    pap fn use_diagnostic_msg_f_pap() -> Closure = "l_Lean_useDiagnosticMsg___lam__2___boxed" / 2;
+    pap fn use_diagnostic_msg_has_synthetic_sorry_pap() -> Closure =
+        "l_Lean_useDiagnosticMsg___lam__1___boxed" / 1;
+    pap fn use_diagnostic_msg_on_missing_context_pap() -> Closure =
+        "l_Lean_useDiagnosticMsg___lam__0___boxed" / 2;
+}
+
+/// `def useDiagnosticMsg : MessageData := MessageData.lazy fun ctx => if diagnostics.get ctx.opts
+/// then pure "" else pure <| .hint' …` (src/Lean/CoreM.lean), `lazy`'s other two arguments its
+/// defaults.
+pub fn use_diagnostic_msg() -> Obj {
+    lean_calls::lean::message::lazy(
+        use_diagnostic_msg_f_pap().into_obj(),
+        use_diagnostic_msg_has_synthetic_sorry_pap().into_obj(),
+        use_diagnostic_msg_on_missing_context_pap().into_obj(),
+    )
+    .into_obj()
+}
