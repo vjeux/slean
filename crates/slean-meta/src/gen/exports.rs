@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6ad49b80a034bbdb
+//! ports.txt fingerprint: 7a4723ad19babea9
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -2989,6 +2989,12 @@ lean_obj::export! {
     port "Lean.Meta.ensureEqnReservedNamesAvailable" = crate::eqns::exports::ensure_eqn_reserved_names_available {
         fn l_Lean_Meta_ensureEqnReservedNamesAvailable(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_ensureEqnReservedNamesAvailable___boxed;
+    }
+    port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.177189230._hygCtx._hyg.2" = crate::eqns_startup::init_fn_eqn_options_ext_lam_0 {
+        fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.222358314._hygCtx._hyg.2" = crate::eqns_startup::init_fn_eqns_ext_lam_0 {
+        fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
     }
     port "Lean.Meta.registerGetEqnsFn" = crate::eqns::exports::register_get_eqns_fn {
         fn l_Lean_Meta_registerGetEqnsFn(x0: lean_obj::Obj, x1: void) -> eio ();

@@ -282,6 +282,12 @@ _private.Lean.Util.PPExt.0.Lean.PPContext.unrestricted = pp_ext::pp_context_unre
 # pending (startup, off until its landing gate): _private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3629515885._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw_on_error
 # pending (startup, off until its landing gate): _private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref
 # pending (startup, off until its landing gate): _private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_ext
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_0
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_1._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_1
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_2._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_2
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_3._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_3
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_4._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_4
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_ext_lam_0
 Lean.formatRawTerm = pp_ext::format_raw_term
 Lean.formatRawGoal = pp_ext::format_raw_goal
 Lean.ppExprWithInfos = pp_ext::pp_expr_with_infos
@@ -749,6 +755,7 @@ Lean.logWarningAt = log::log_warning_at
 Lean.logErrorAt = log::log_error_at
 # pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ref
 # pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext
+_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext_lam_0
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry
