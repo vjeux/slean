@@ -2067,9 +2067,7 @@ pub fn throw_type_mismatch_error(
                     lean_types::init::data::format::basic::Format::nil(),
                 ),
             );
-            lean_calls::lean::elab::term::term_elab_m::meta_throw_error_at_throw_type_mismatch_error(
-                m, msg,
-            )
+            meta_throw_error(m, msg)
         }
         Some(f) => lean_calls::lean::meta::check::throw_app_type_mismatch(m, f, e),
     }
@@ -2932,7 +2930,7 @@ pub fn decorate_error_message_with_lambda_implicit_vars(
             ),
             of_expr(ty),
         );
-        let aux = lean_calls::lean::elab::term::term_elab_m::add_message_context_full_at_throw_error_if_errors(m.inner_mut(), aux)?;
+        let aux = add_message_context_full(m.inner_mut(), aux);
         msg = MessageData::compose(msg, indent_d(aux));
     }
     let msg = MessageData::compose(
@@ -2964,10 +2962,7 @@ pub fn get_fvar_local_decl_bang(
                 lean_obj::Nat::from_u64(14),
                 &LString::new("unreachable code has been reached"),
             );
-            let r = lean_calls::lean::elab::term::term_elab_m::panic_at_get_fvar_local_decl_bang(
-                m, msg,
-            )?;
-            Ok(lean_types::lean::local_context::LocalDecl::from_obj(r))
+            term_panic(msg)
         }
     }
 }
@@ -3994,9 +3989,13 @@ pub fn get_info_tree_with_context_q(
             lean_obj::Nat::from_u64(11),
             &LString::new("getInfoTreeWithContext: overfull tree"),
         );
-        return Ok(
-            lean_calls::lean::elab::term::term_elab_m::panic_at_get_info_tree_with_context_q(msg),
-        );
+        // `panic! …` at `Option InfoTree`: reported, then `default` (`none`).
+        let none = LOption::<lean_types::lean::elab::info_tree::types::InfoTree>::none().into_obj();
+        return Ok(lean_calls::init::prelude::panic_core::<
+            LOption<lean_types::lean::elab::info_tree::types::InfoTree>,
+        >(
+            lean_types::init::prelude::Inhabited::cast_ref(&none), msg
+        ));
     }
     let Some(t) = trees.iter().next().cloned() else {
         return Ok(LOption::none());
@@ -5000,8 +4999,7 @@ pub fn elab_fixed_term_elab(
             MessageData::compose(msg, num(&lean_obj::Nat::from_u64(elabs.len() as u64))),
             text(" fixed term elaborators registered."),
         );
-        lean_calls::lean::elab::term::term_elab_m::throw_error_at_throw_error_if_errors(m, msg)?;
-        unreachable!("throwError returns no value");
+        return throw_error(m, msg);
     };
     lean_obj::closure::Closure::cast_ref(&fe)
         .call(m, vec![expected_type_q.into_obj()])
@@ -5397,4 +5395,46 @@ pub fn mvar_id_is_assigned_spec(m: &mut TermM<'_>, mvar_id: &Obj) -> TermResult<
         .inner()
         .with_state(|s| s.mctx().e_assignment().contains(MVarId::cast_ref(mvar_id)));
     Ok(Obj::boxed(assigned as usize))
+}
+
+/// `addMessageContextFull msg` in `MetaM` (`MetaM`'s `addMessageContext`): the message in the
+/// environment, metavariable context, local context and options.
+pub fn add_message_context_full(
+    m: &mut lean_types::monad::MetaM<'_>,
+    msg: MessageData,
+) -> MessageData {
+    use lean_types::lean::message::{
+        MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
+    };
+    let env = m.inner().with_state(|s| s.env().clone());
+    let mctx = m.with_state(|s| s.mctx().clone());
+    let lctx = m.ctx().lctx().clone();
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts), msg)
+}
+
+/// `throwError msg` in `MetaM` (`Lean.throwError` through
+/// `instAddErrorMessageContextOfAddMessageContextOfMonad`): the message given the full context.
+pub fn meta_throw_error<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    msg: MessageData,
+) -> TermResult<T> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    let r = m.inner().ctx().r#ref().clone();
+    let msg = add_message_context_full(m, msg);
+    Err(Exception::error(r, msg))
+}
+
+/// `Lean.throwError` specialized in `throwTypeMismatchError` (`MetaM`; the symbol hand-written Rust
+/// calls through lean-calls): [`meta_throw_error`].
+pub fn meta_throw_error_spec(m: &mut lean_types::monad::MetaM<'_>, msg: Obj) -> TermResult<Obj> {
+    meta_throw_error(m, MessageData::from_obj(msg))
+}
+
+/// `panic msg` in `TermElabM`: the message reported, then `default`, which is `throw default`.
+fn term_panic<T>(msg: LString) -> TermResult<T> {
+    Err(lean_calls::init::prelude::panic_core::<Exception>(
+        lean_calls::lean::exception::INST_INHABITED_EXCEPTION.get(),
+        msg,
+    ))
 }

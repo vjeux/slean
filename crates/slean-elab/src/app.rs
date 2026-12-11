@@ -3744,7 +3744,7 @@ fn ambiguous_candidate_info(
             ),
             lean_calls::lean::message::of_expr(ty),
         );
-        let msg = lean_calls::lean::elab::term::term_elab_m::add_message_context_full_at_throw_error_if_errors(m.inner_mut(), msg)?;
+        let msg = crate::term::term_elab_m::add_message_context_full(m.inner_mut(), msg);
         let all = lean_calls::lean::data::persistent_array::to_array(
             s.meta().core().to_state().info_state().trees(),
         );

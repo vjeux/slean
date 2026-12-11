@@ -1976,3 +1976,4 @@ _private.Lean.Elab.SetOption.0.Lean.Elab.initFn._@.Lean.Elab.SetOption.198902922
 Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0.spec_3.spec_9 = term::term_elab_m::throw_error_spec (via Lean.Elab.Term.TermElabM)
 Lean.instantiateMVars._at_.Lean.Elab.Term.MVarErrorInfo.logError.spec_0 = term::term_elab_m::instantiate_mvars_spec (via Lean.Elab.Term.TermElabM)
 Lean.MVarId.isAssigned._at_.Lean.Elab.Term.synthesizeInstMVarCore.spec_1 = term::term_elab_m::mvar_id_is_assigned_spec (via Lean.Elab.Term.TermElabM)
+Lean.throwError._at_.Lean.Elab.Term.throwTypeMismatchError.spec_0 = term::term_elab_m::meta_throw_error_spec (via Lean.Meta.MetaM)
