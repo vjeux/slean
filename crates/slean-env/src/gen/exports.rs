@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3f7a914f60caf4c8
+//! ports.txt fingerprint: 25ccd2c152ad3502
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -148,9 +148,9 @@ lean_obj::export! {
         l_Lean_updateEnvAttributesImpl___boxed(O, O) -> O; // Lean.updateEnvAttributesImpl (boxed)
         lean_update_env_attributes(O) -> O; // Lean.updateEnvAttributesImpl def (Object, Void) : Object
     ];
-    aliases [l_Lean_instBEqAttributeApplicationTime, l_Lean_instBEqAttributeKind, l_Lean_instInhabitedAttributeImpl, l_Lean_instInhabitedAttributeImplCore, l_Lean_instInhabitedAttributeImplCore_default, l_Lean_instInhabitedAttributeImpl_default, l_Lean_instMonadLiftImportMAttrM, l_Lean_instToStringAttributeKind];
+    aliases [l_Lean_instInhabitedAttributeImpl, l_Lean_instInhabitedAttributeImplCore, l_Lean_instInhabitedAttributeImplCore_default, l_Lean_instInhabitedAttributeImpl_default];
     globals [l_Lean_attributeExtension, l_Lean_attributeImplBuilderTableRef, l_Lean_attributeMapRef, l_Lean_instInhabitedAttributeExtensionState, l_Lean_instInhabitedAttributeExtensionState_default, l_Lean_instInhabitedTagAttribute, l_Lean_instInhabitedTagAttribute_default, l_Lean_AttributeImplCore_ref___autoParam, l_Lean_registerEnumAttributes___auto__1, l_Lean_registerTagAttribute___auto__1];
-    scalar_globals [l_Lean_instInhabitedAttributeApplicationTime: u8, l_Lean_instInhabitedAttributeApplicationTime_default: u8, l_Lean_instInhabitedAttributeKind: u8, l_Lean_instInhabitedAttributeKind_default: u8];
+    scalar_globals [];
     port "Lean.TagAttribute.hasTag" = crate::attributes::has_tag {
         fn l_Lean_TagAttribute_hasTag(x0: &lean_types::lean::attributes::TagAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_TagAttribute_hasTag___boxed;
@@ -377,6 +377,14 @@ lean_obj::export! {
         fn l_Lean_instBEqAttributeKind_beq(x0: u8 as lean_types::lean::attributes::AttributeKind, x1: u8 as lean_types::lean::attributes::AttributeKind) -> bool;
         boxed l_Lean_instBEqAttributeKind_beq___boxed;
     }
+    global l_Lean_instBEqAttributeApplicationTime = crate::globals::inst_beq_attribute_application_time;
+    global l_Lean_instBEqAttributeKind = crate::globals::inst_beq_attribute_kind;
+    global l_Lean_instMonadLiftImportMAttrM = crate::globals::inst_monad_lift_import_m_attr_m;
+    global l_Lean_instToStringAttributeKind = crate::globals::inst_to_string_attribute_kind;
+    global l_Lean_instInhabitedAttributeApplicationTime: u8 = crate::globals::inst_inhabited_attribute_application_time;
+    global l_Lean_instInhabitedAttributeApplicationTime_default: u8 = crate::globals::inst_inhabited_attribute_application_time_default;
+    global l_Lean_instInhabitedAttributeKind: u8 = crate::globals::inst_inhabited_attribute_kind;
+    global l_Lean_instInhabitedAttributeKind_default: u8 = crate::globals::inst_inhabited_attribute_kind_default;
 }
 
 lean_obj::export! {
@@ -599,9 +607,9 @@ lean_obj::export! {
         l___private_Lean_CoreM_0__Lean_mapErrorImp(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
         l___private_Lean_CoreM_0__Lean_mapErrorImp___boxed(O, O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp (boxed)
     ];
-    aliases [l_Lean_Core_instMonadDeclNameGeneratorCoreM, l_Lean_Core_instMonadEnvCoreM, l_Lean_Core_instMonadInfoTreeCoreM, l_Lean_Core_instMonadLiftIOCoreM, l_Lean_Core_instMonadLogCoreM, l_Lean_Core_instMonadNameGeneratorCoreM, l_Lean_Core_instMonadOptionsCoreM, l_Lean_Core_instMonadQuotationCoreM, l_Lean_Core_instMonadRecDepthCoreM, l_Lean_Core_instMonadRefCoreM, l_Lean_Core_instMonadResolveNameCoreM, l_Lean_Core_instMonadTraceCoreM, l_Lean_Core_instMonadWithOptionsCoreM, l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags, l_Lean_instInhabitedDeclNameGenerator, l_Lean_instInhabitedDeclNameGenerator_default, l_Lean_instMonadExceptOfExceptionCoreM, l_Lean_instMonadRuntimeExceptionCoreM];
+    aliases [l_Lean_Core_instMonadDeclNameGeneratorCoreM, l_Lean_Core_instMonadEnvCoreM, l_Lean_Core_instMonadInfoTreeCoreM, l_Lean_Core_instMonadLogCoreM, l_Lean_Core_instMonadNameGeneratorCoreM, l_Lean_Core_instMonadOptionsCoreM, l_Lean_Core_instMonadQuotationCoreM, l_Lean_Core_instMonadRecDepthCoreM, l_Lean_Core_instMonadRefCoreM, l_Lean_Core_instMonadResolveNameCoreM, l_Lean_Core_instMonadTraceCoreM, l_Lean_instInhabitedDeclNameGenerator, l_Lean_instInhabitedDeclNameGenerator_default, l_Lean_instMonadExceptOfExceptionCoreM];
     globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_instAddMessageContextCoreM, l_Lean_Core_instInhabitedCache, l_Lean_Core_instInhabitedCache_default, l_Lean_Core_instMonadCoreM, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_instInhabitedRecordedDeps, l_Lean_instInhabitedRecordedDeps_default, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats, l_Lean_useDiagnosticMsg, l_Lean_Core_Context_optionFlags__eq___autoParam, l_Lean_Core_mkSnapshot_x3f___auto__1, l_Lean_Core_wrapAsyncAsSnapshot___auto__1];
-    scalar_globals [l_Lean_instInhabitedOptionFlags: u16, l_Lean_instInhabitedOptionFlags_default: u16];
+    scalar_globals [];
     port "Lean.DeclNameGenerator.mkChild" = crate::core_m::decl_name_gen_mk_child {
         fn l_Lean_DeclNameGenerator_mkChild(x0: lean_types::lean::core_m::DeclNameGenerator) -> lean_types::Prod<lean_types::lean::core_m::DeclNameGenerator, lean_types::lean::core_m::DeclNameGenerator>;
     }
@@ -807,6 +815,13 @@ lean_obj::export! {
         boxed l_Lean_Core_withRestoreOrSaveFull___boxed;
         red_arg l_Lean_Core_withRestoreOrSaveFull___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_Core_withRestoreOrSaveFull___redArg___boxed;
     }
+    global l_Lean_Core_instMonadLiftIOCoreM = crate::globals::core_inst_monad_lift_io_core_m;
+    global l_Lean_Core_instMonadWithOptionsCoreM = crate::globals::core_inst_monad_with_options_core_m;
+    global l_Lean_instBEqOptionFlags = crate::globals::inst_beq_option_flags;
+    global l_Lean_instHashableOptionFlags = crate::globals::inst_hashable_option_flags;
+    global l_Lean_instMonadRuntimeExceptionCoreM = crate::globals::inst_monad_runtime_exception_core_m;
+    global l_Lean_instInhabitedOptionFlags: u16 = crate::globals::inst_inhabited_option_flags;
+    global l_Lean_instInhabitedOptionFlags_default: u16 = crate::globals::inst_inhabited_option_flags_default;
 }
 
 lean_obj::export! {
@@ -1285,9 +1300,9 @@ lean_obj::export! {
         l_Lean_importImageSave___boxed = slean_import_image_save(O borrowed, O borrowed, u32, u32, O borrowed, O borrowed, O borrowed, void) -> O; // Lean.importImageSave (boxed, over its extern symbol)
         l_Lean_updateEnvAttributes___boxed = lean_update_env_attributes(O, void) -> O; // Lean.updateEnvAttributes (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_EnvExtensionStateSpec, l_Lean_Environment_instBEqVisibility, l_Lean_instBEqAsyncBranch, l_Lean_instBEqConstantKind, l_Lean_instBEqModuleIdx, l_Lean_instHashableModuleIdx, l_Lean_instInhabitedDeclChangeLog, l_Lean_instInhabitedDeclChangeLog_default, l_Lean_instInhabitedModuleData, l_Lean_instInhabitedModuleData_default, l_Lean_instOrdOLeanLevel, l_Lean_instReprConstantKind, l_Lean_instReprOLeanLevel, l_Lean_instToStringModuleIdx];
-    globals [l_Lean_EnvExtensionEntrySpec, l_Lean_EnvExtension_instInhabitedAsyncMode, l_Lean_EnvExtension_instInhabitedAsyncMode_default, l_Lean_Kernel_instInhabitedDiagnostics, l_Lean_Kernel_instInhabitedDiagnostics_default, l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_instInhabitedAsyncConstantInfo, l_Lean_instInhabitedAsyncConstantInfo_default, l_Lean_instInhabitedAsyncConsts_default, l_Lean_instInhabitedEffectiveImport, l_Lean_instInhabitedEffectiveImport_default, l_Lean_instInhabitedEnvExtensionState, l_Lean_instInhabitedImportState, l_Lean_instInhabitedImportState_default, l_Lean_instInhabitedModuleIdx, l_Lean_instLEOLeanLevel, l_Lean_instLTOLeanLevel, l_Lean_persistentEnvExtensionsRef, l_Lean_Kernel_Environment___private__1, l_Lean_PersistentEnvExtensionDescrCore_name___autoParam, l_Lean_registerEnvExtension___auto__1, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef, l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts];
-    scalar_globals [l_Lean_Environment_instInhabitedVisibility: u8, l_Lean_Environment_instInhabitedVisibility_default: u8, l_Lean_instInhabitedConstantKind: u8, l_Lean_instInhabitedConstantKind_default: u8];
+    aliases [l_Lean_EnvExtensionStateSpec, l_Lean_instInhabitedDeclChangeLog, l_Lean_instInhabitedDeclChangeLog_default, l_Lean_instInhabitedModuleData, l_Lean_instInhabitedModuleData_default];
+    globals [l_Lean_Kernel_instInhabitedDiagnostics, l_Lean_Kernel_instInhabitedDiagnostics_default, l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_instInhabitedAsyncConstantInfo, l_Lean_instInhabitedAsyncConstantInfo_default, l_Lean_instInhabitedAsyncConsts_default, l_Lean_instInhabitedEffectiveImport, l_Lean_instInhabitedEffectiveImport_default, l_Lean_instInhabitedEnvExtensionState, l_Lean_instInhabitedImportState, l_Lean_instInhabitedImportState_default, l_Lean_persistentEnvExtensionsRef, l_Lean_Kernel_Environment___private__1, l_Lean_PersistentEnvExtensionDescrCore_name___autoParam, l_Lean_registerEnvExtension___auto__1, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef, l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts];
+    scalar_globals [];
     port "_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe" = crate::environment::get_state_unsafe {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_obj::Obj;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___boxed;
@@ -1880,6 +1895,25 @@ lean_obj::export! {
         fn l_Lean_instReprOLeanLevel_repr(x0: u8 as lean_types::lean::environment::OLeanLevel, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprOLeanLevel_repr___boxed;
     }
+    global l_Lean_Environment_instBEqVisibility = crate::globals::environment_inst_beq_visibility;
+    global l_Lean_instBEqAsyncBranch = crate::globals::inst_beq_async_branch;
+    global l_Lean_instBEqConstantKind = crate::globals::inst_beq_constant_kind;
+    global l_Lean_instBEqModuleIdx = crate::globals::inst_beq_module_idx;
+    global l_Lean_instHashableModuleIdx = crate::globals::inst_hashable_module_idx;
+    global l_Lean_instOrdOLeanLevel = crate::globals::inst_ord_olean_level;
+    global l_Lean_instReprConstantKind = crate::globals::inst_repr_constant_kind;
+    global l_Lean_instReprOLeanLevel = crate::globals::inst_repr_olean_level;
+    global l_Lean_instToStringModuleIdx = crate::globals::inst_to_string_module_idx;
+    global l_Lean_EnvExtensionEntrySpec = crate::globals::env_extension_entry_spec;
+    global l_Lean_EnvExtension_instInhabitedAsyncMode = crate::globals::env_extension_inst_inhabited_async_mode;
+    global l_Lean_EnvExtension_instInhabitedAsyncMode_default = crate::globals::env_extension_inst_inhabited_async_mode_default;
+    global l_Lean_instInhabitedModuleIdx = crate::globals::inst_inhabited_module_idx;
+    global l_Lean_instLEOLeanLevel = crate::globals::inst_le_olean_level;
+    global l_Lean_instLTOLeanLevel = crate::globals::inst_lt_olean_level;
+    global l_Lean_Environment_instInhabitedVisibility: u8 = crate::globals::environment_inst_inhabited_visibility;
+    global l_Lean_Environment_instInhabitedVisibility_default: u8 = crate::globals::environment_inst_inhabited_visibility_default;
+    global l_Lean_instInhabitedConstantKind: u8 = crate::globals::inst_inhabited_constant_kind;
+    global l_Lean_instInhabitedConstantKind_default: u8 = crate::globals::inst_inhabited_constant_kind_default;
 }
 
 lean_obj::export! {

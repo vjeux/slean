@@ -18,6 +18,7 @@ pub mod environment;
 pub mod error_explanation;
 pub mod exception;
 pub mod extra_mod_uses;
+pub mod globals;
 pub mod hygiene;
 pub mod internal_exception_id;
 pub mod keyed_decls_attribute;
