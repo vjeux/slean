@@ -15,6 +15,7 @@ pub mod lcnf {
     pub mod aux_decl_cache;
     pub mod base_types;
     pub mod basic;
+    pub mod basic_generic;
     pub mod basic_ports;
     pub mod bind;
     pub mod check;
@@ -42,6 +43,7 @@ pub mod lcnf {
     pub mod level;
     pub mod live_vars;
     pub mod main_decls;
+    pub mod monad_dict;
     pub mod monad_scope;
     pub mod mono_types;
     pub mod pass_manager;

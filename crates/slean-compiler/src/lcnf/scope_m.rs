@@ -77,7 +77,7 @@ pub fn with_back_tracking_scope(
     fin: MonadFinally<Obj>,
     x: Obj,
 ) -> Obj {
-    use crate::lcnf::monad_scope::{bind, map};
+    use crate::lcnf::monad_dict::{bind, map};
     let (lift_t, monad) = (lift_t.into_obj(), monad.into_obj());
     let get = lift(
         &lift_t,
@@ -120,7 +120,7 @@ pub fn with_new_scope(
     fin: MonadFinally<Obj>,
     x: Obj,
 ) -> Obj {
-    use crate::lcnf::monad_scope::bind;
+    use crate::lcnf::monad_dict::bind;
     let (lift_t, monad) = (lift_t.into_obj(), monad.into_obj());
     let clear = lift(
         &lift_t,

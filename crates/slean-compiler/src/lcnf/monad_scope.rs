@@ -5,6 +5,7 @@
 //! does. A one-field class (`Pure`, `Bind`, `MonadLift`, `MonadFunctor`, `MonadFinally`) is a
 //! trivial structure, so its dictionary is the field's closure itself.
 
+use crate::lcnf::monad_dict::{bind, erased, pure};
 use lean_containers::tree_set::TreeSetExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
@@ -19,36 +20,6 @@ use std::cmp::Ordering;
 /// `FVarIdSet`'s order: `Name.quickCmp` of the names.
 fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
     lean_containers::name::quick_cmp(a.name(), b.name())
-}
-
-/// An erased (type) argument, as compiled code passes it.
-fn erased() -> Obj {
-    Obj::boxed(0)
-}
-
-/// Object field `i` of a structure instance (a class dictionary).
-fn field(o: &Obj, i: usize) -> Obj {
-    o.ctor()
-        .expect("a class dictionary is a structure instance")
-        .field(i)
-        .clone()
-}
-
-/// `pure v` with the `Monad m` dictionary: `Applicative` is its field 0, `Pure.pure` field 1 of
-/// that.
-pub(crate) fn pure(monad: &Obj, v: Obj) -> Obj {
-    Closure::cast_ref(&field(&field(monad, 0), 1)).apply2(erased(), v)
-}
-
-/// `x >>= k` with the `Monad m` dictionary: `Bind.bind` is its field 1.
-pub(crate) fn bind(monad: &Obj, x: Obj, k: Obj) -> Obj {
-    Closure::cast_ref(&field(monad, 1)).apply4(erased(), erased(), x, k)
-}
-
-/// `f <$> x` with the `Monad m` dictionary: `Functor` is field 0 of `Applicative`, `Functor.map`
-/// its field 0.
-pub(crate) fn map(monad: &Obj, f: Obj, x: Obj) -> Obj {
-    Closure::cast_ref(&field(&field(&field(monad, 0), 0), 0)).apply4(erased(), erased(), f, x)
 }
 
 /// `withScope f x` with the `MonadScope m` dictionary (its field `withScope`,
