@@ -1221,7 +1221,7 @@ pub fn parse_args(
             }
             let cfg_stx = crate::util::arg(stx, 1);
             let config: Config = run_tactic_m(m, lean_types::List::nil(), |t| {
-                lean_calls::lean::elab::tactic::r#do::vc_gen::basic::elab_config(
+                crate::do_::vc_gen::basic::elab_config(
                     t,
                     cfg_stx,
                     Config::mk(true, true, true, false, lean_types::Option::none(), true, false, true),

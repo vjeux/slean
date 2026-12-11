@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5541fd67f0da9b3e
+//! ports.txt fingerprint: 3f6b67f3b6987231
 
 lean_obj::export! {
     module lean_elab_tactic_do_attr = "Lean.Elab.Tactic.Do.Attr";
@@ -1382,14 +1382,6 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_knownJP_x3f(x0: &lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> via lean_types::monad::DoVCGenM<'_>;
         boxed l_Lean_Elab_Tactic_Do_knownJP_x3f___boxed;
         red_arg l_Lean_Elab_Tactic_Do_knownJP_x3f___redArg(x0 borrowed, x1 borrowed, void) boxed l_Lean_Elab_Tactic_Do_knownJP_x3f___redArg___boxed;
-    }
-    port "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.elabConfig.evalConfigItem._lam_0" = crate::do_::vc_gen::basic::eval_config_item_lam_0 {
-        fn l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_elabConfig_evalConfigItem___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_elabConfig_evalConfigItem___lam__0___boxed;
-    }
-    port "Lean.Elab.Tactic.Do.elabConfig._redArg._lam_0" = crate::do_::vc_gen::basic::elab_config_lam_0 {
-        fn l_Lean_Elab_Tactic_Do_elabConfig___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
-        boxed l_Lean_Elab_Tactic_Do_elabConfig___redArg___lam__0___boxed;
     }
     port "Lean.Elab.Tactic.Do.elabConfig" = crate::do_::vc_gen::basic::exports::elab_config {
         fn l_Lean_Elab_Tactic_Do_elabConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean_std::tactic::r#do::syntax::Config, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean_std::tactic::r#do::syntax::Config via lean_types::monad::TacticM<'_>;
