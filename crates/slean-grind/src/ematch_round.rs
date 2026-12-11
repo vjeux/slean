@@ -75,11 +75,23 @@ fn pa(o: &Obj) -> &PersistentArray<EMatchTheorem> {
     PersistentArray::<EMatchTheorem>::cast_ref(o)
 }
 
-/// `ematchCore extraThms` (private): one round of E-matching, its new instances.
-fn ematch_core(g: &mut GoalM<'_>, extra: &LArray<EMatchTheorem>) -> Res<InstanceMap> {
+/// `ematchCore extraThms` (private): one round of E-matching, its new instances, under the
+/// profiler's `grind ematch` category.
+pub fn ematch_core(g: &mut GoalM<'_>, extra: &LArray<EMatchTheorem>) -> Res<InstanceMap> {
     if profiler_on(g) {
-        return lean_calls::lean::meta::tactic::grind::e_match::ematch_core(g, extra.clone());
+        let opts = goal_options(g);
+        let extra = extra.clone();
+        let r = profileit_goal(g, "grind ematch", &opts, move |g| {
+            ematch_core_body(g, &extra).map(Some)
+        })?;
+        return Ok(r.expect("profileit_goal returns its action's result"));
     }
+    ematch_core_body(g, extra)
+}
+
+/// `ematchCore`'s body: nothing when a limit is reached; otherwise the active theorems matched
+/// (modulo the term order), then the new and extra ones, the new theorems with parameters kept.
+fn ematch_core_body(g: &mut GoalM<'_>, extra: &LArray<EMatchTheorem>) -> Res<InstanceMap> {
     if limits_exceeded(g)? {
         return Ok(<InstanceMap as HashMapExt<Name, EMatchTheorem>>::empty());
     }
@@ -180,14 +192,28 @@ pub fn ematch(g: &mut GoalM<'_>, extra: LArray<EMatchTheorem>) -> Res<bool> {
 /// `ematchOnly thms`: one round of E-matching over `thms` only.
 pub fn ematch_only(g: &mut GoalM<'_>, thms: LArray<EMatchTheorem>) -> Res<bool> {
     let num_instances = g.with_state(|s| s.to_goal_state().ematch().num_instances().clone());
-    let profiler = profiler_on(g);
+    let s = if profiler_on(g) {
+        let opts = goal_options(g);
+        let thms = thms.clone();
+        profileit_goal(g, "grind ematch", &opts, move |g| {
+            ematch_only_run(g, &thms).map(Some)
+        })?
+        .expect("profileit_goal returns its action's result")
+    } else {
+        ematch_only_run(g, &thms)?
+    };
+    if config(g).mark_instances() {
+        insert_instances(g, s.instance_map());
+    }
+    Ok(g.with_state(|st| *st.to_goal_state().ematch().num_instances() != num_instances))
+}
+
+/// `ematchOnly.go |>.run`: `thms` matched (not modulo the term order) unless a limit is
+/// reached, from the default context and search state; the final search state.
+fn ematch_only_run(g: &mut GoalM<'_>, thms: &LArray<EMatchTheorem>) -> Res<SearchState> {
     let ctx = default_ctx();
     let (r, s) = StateLayer::run(default_search_state(), g.reborrow(), |sl| -> Res<()> {
         let mut em = ReaderLayer::new(&ctx, sl.reborrow());
-        if profiler {
-            lean_calls::lean::meta::tactic::grind::e_match::ematch_only_go(&mut em, thms.clone())?;
-            return Ok(());
-        }
         let c = ctx.clone().with_use_mt(false);
         em.with_ctx(&c, |em| {
             if limits_exceeded(em.inner_mut().inner_mut())? {
@@ -200,10 +226,7 @@ pub fn ematch_only(g: &mut GoalM<'_>, thms: LArray<EMatchTheorem>) -> Res<bool> 
         })
     });
     r?;
-    if config(g).mark_instances() {
-        insert_instances(g, s.instance_map());
-    }
-    Ok(g.with_state(|st| *st.to_goal_state().ematch().num_instances() != num_instances))
+    Ok(s)
 }
 
 /// `EMatch.M.run x` (`EMatch.lean`): `x` with the default context and search state, its result
@@ -223,4 +246,68 @@ pub fn entry_m_run(g: &mut GoalM<'_>, x: Obj) -> Res<lean_types::Prod<Obj, Searc
 pub fn entry_m_run_prime(g: &mut GoalM<'_>, x: Obj) -> Res<Obj> {
     use lean_types::ProdApi;
     Ok(entry_m_run(g, x)?.fst().clone())
+}
+
+/// The options of the goal's `CoreM` context (`getOptions`).
+fn goal_options(g: &mut GoalM<'_>) -> lean_types::lean::data::options::Options {
+    lean_calls::lean::core_m::checked_options(crate::handles::core(g).ctx())
+}
+
+thread_local! {
+    /// The actions of this thread's `profileit_goal` calls in progress, innermost last: the Lean
+    /// closure `profileitIOUnsafe` applies (on this thread, before it returns) takes its action
+    /// from here, so it captures no Lean value (spec 003 FR13).
+    static PROFILE_ACTIONS_GOAL: std::cell::RefCell<
+        Vec<Box<dyn Fn(&mut GoalM<'_>) -> Result<Obj, Obj>>>,
+    > = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `profileitM Exception category opts x` in `GoalM`: `x` timed under `category` (Lean's
+/// `profileitIOUnsafe` over the action applied to the handle's context), as slean-meta's
+/// `profileit_meta` does in `MetaM`.
+fn profileit_goal<T: Value>(
+    g: &mut GoalM<'_>,
+    category: &str,
+    opts: &lean_types::lean::data::options::Options,
+    x: impl Fn(&mut GoalM<'_>) -> Res<Option<T>> + 'static,
+) -> Res<Option<T>> {
+    use lean_obj::closure::Closure;
+    use lean_types::monad::GoalFamily;
+    let depth = PROFILE_ACTIONS_GOAL.with(|s| {
+        let mut s = s.borrow_mut();
+        s.push(Box::new(move |g| match x(g) {
+            Ok(v) => Ok(lean_types::Option::from_option(v).into_obj()),
+            Err(e) => Err(e.into_obj()),
+        }));
+        s.len()
+    });
+    let action = Closure::from_monadic_fn::<GoalFamily>(0, |g, _| {
+        let f = PROFILE_ACTIONS_GOAL
+            .with(|s| s.borrow_mut().pop())
+            .expect("profileit_goal: the action of this thread's profileitIOUnsafe call");
+        f(g)
+    });
+    // The action applied to the handle's context arguments: an `EIO Exception (Option T)`.
+    let n = <GoalM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
+    });
+    let eio = bind
+        .call(g, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    let r: Res<lean_types::Option<T>> = lean_calls::lean::util::profile::profileit_io_unsafe(
+        &lean_obj::LString::new(category),
+        opts,
+        eio,
+        Name::anonymous(),
+    );
+    // The action is gone once applied; drop it if it was not.
+    PROFILE_ACTIONS_GOAL.with(|s| s.borrow_mut().truncate(depth - 1));
+    r.map(|o| o.get().cloned())
+}
+
+/// `ematchCore extraThms`' C entry signature.
+pub fn entry_ematch_core(g: &mut GoalM<'_>, extra: LArray<EMatchTheorem>) -> Res<InstanceMap> {
+    ematch_core(g, &extra)
 }
