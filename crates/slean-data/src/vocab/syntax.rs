@@ -1491,3 +1491,124 @@ pub mod syntax_node_entries {
         }
     }
 }
+
+/// Port entries of src/Lean/Syntax.lean's monad-generic rewrites (runtime's, from elab-do):
+/// `replaceM` and `rewriteBottomUpM`, continuations over captured instances.
+pub mod rewrite_m_entries {
+    use super::*;
+    use crate::monad::Dict;
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Obj, Value};
+    use lean_types::init::prelude::Monad;
+
+    /// `args.mapM g` for a Rust `g` taking the captures: each result pushed in order.
+    fn map_m(d: &Dict, args: LArray<Syntax>, caps: Vec<Obj>, g: fn(&[Obj], Syntax) -> Obj) -> Obj {
+        fn go(
+            d: &Dict,
+            args: LArray<Syntax>,
+            i: usize,
+            acc: Vec<Obj>,
+            caps: Vec<Obj>,
+            g: fn(&[Obj], Syntax) -> Obj,
+        ) -> Obj {
+            if i >= args.len() {
+                return d.pure(LArray::<Obj>::from_vec(acc).into_obj());
+            }
+            let x = g(&caps, args.get(i).expect("an argument").clone());
+            let mut all = vec![
+                d.inst(),
+                args.into_obj(),
+                LArray::<Obj>::from_vec(acc).into_obj(),
+            ];
+            all.extend(caps);
+            d.bind_with(x, all, move |c, b| {
+                let mut acc: Vec<Obj> = LArray::<Obj>::cast_ref(&c[2]).iter().cloned().collect();
+                acc.push(b);
+                go(
+                    &Dict::of(&c[0]),
+                    LArray::<Syntax>::from_obj(c[1].clone()),
+                    i + 1,
+                    acc,
+                    c[3..].to_vec(),
+                    g,
+                )
+            })
+        }
+        go(d, args, 0, Vec::new(), caps, g)
+    }
+
+    /// `replaceM fn stx`: `fn`'s replacement of a node, else the node over its replaced arguments;
+    /// `fn`'s replacement of a leaf, else the leaf.
+    pub fn replace_m(monad: Monad<Obj>, f: Obj, stx: Syntax) -> Obj {
+        let d = Dict::new(&monad);
+        let x = Closure::cast_ref(&f).apply1(stx.clone().into_obj());
+        match stx.view() {
+            SyntaxView::Node { info, kind, args } => {
+                let caps = vec![
+                    d.inst(),
+                    f.clone(),
+                    info.clone().into_obj(),
+                    kind.clone().into_obj(),
+                    args.clone().into_obj(),
+                ];
+                d.bind_with(x, caps, |c, o| {
+                    let d = Dict::of(&c[0]);
+                    match lean_types::Option::<Obj>::cast_ref(&o).get() {
+                        Some(s) => d.pure(s.clone()),
+                        None => {
+                            let args = LArray::<Syntax>::from_obj(c[4].clone());
+                            let mapped =
+                                map_m(&d, args, vec![c[0].clone(), c[1].clone()], |c, a| {
+                                    replace_m(Monad::from_obj(c[0].clone()), c[1].clone(), a)
+                                });
+                            d.bind_with(
+                                mapped,
+                                vec![d.inst(), c[2].clone(), c[3].clone()],
+                                |c, args| {
+                                    Dict::of(&c[0]).pure(
+                                        Syntax::node(
+                                            SourceInfo::from_obj(c[1].clone()),
+                                            Name::from_obj(c[2].clone()),
+                                            LArray::<Syntax>::from_obj(args),
+                                        )
+                                        .into_obj(),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                })
+            }
+            _ => d.bind_with(x, vec![d.inst(), stx.into_obj()], |c, o| {
+                let r = match lean_types::Option::<Obj>::cast_ref(&o).get() {
+                    Some(s) => s.clone(),
+                    None => c[1].clone(),
+                };
+                Dict::of(&c[0]).pure(r)
+            }),
+        }
+    }
+
+    /// `rewriteBottomUpM fn stx`: a node's arguments rewritten first, then `fn` of the node; `fn`
+    /// of a leaf.
+    pub fn rewrite_bottom_up_m(monad: Monad<Obj>, f: Obj, stx: Syntax) -> Obj {
+        match stx.view() {
+            SyntaxView::Node { info, kind, args } => {
+                let d = Dict::new(&monad);
+                let mapped = map_m(&d, args.clone(), vec![d.inst(), f.clone()], |c, a| {
+                    rewrite_bottom_up_m(Monad::from_obj(c[0].clone()), c[1].clone(), a)
+                });
+                let caps = vec![f, info.clone().into_obj(), kind.clone().into_obj()];
+                d.bind_with(mapped, caps, |c, args| {
+                    let node = Syntax::node(
+                        SourceInfo::from_obj(c[1].clone()),
+                        Name::from_obj(c[2].clone()),
+                        LArray::<Syntax>::from_obj(args),
+                    );
+                    Closure::cast_ref(&c[0]).apply1(node.into_obj())
+                })
+            }
+            _ => Closure::cast_ref(&f).apply1(stx.into_obj()),
+        }
+    }
+}

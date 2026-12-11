@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 88d21edfe9f6f5d9
+//! ports.txt fingerprint: 80b60e4d8632378d
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13353,6 +13353,14 @@ lean_obj::export! {
         fn l_Lean_Syntax_ifNodeKind(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: &lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Syntax_ifNodeKind___boxed;
         red_arg l_Lean_Syntax_ifNodeKind___redArg(x1, x2 borrowed, x3, x4) boxed l_Lean_Syntax_ifNodeKind___redArg___boxed;
+    }
+    port "Lean.Syntax.replaceM" = crate::vocab::syntax::rewrite_m_entries::replace_m {
+        fn l_Lean_Syntax_replaceM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_replaceM___redArg(x1, x2, x3);
+    }
+    port "Lean.Syntax.rewriteBottomUpM" = crate::vocab::syntax::rewrite_m_entries::rewrite_bottom_up_m {
+        fn l_Lean_Syntax_rewriteBottomUpM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_rewriteBottomUpM___redArg(x1, x2, x3);
     }
 }
 
