@@ -128,6 +128,7 @@ pub fn init_ports() {
     });
 }
 
+pub mod deriving_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod options_startup;

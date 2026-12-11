@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 73f23115dbff4513
+//! ports.txt fingerprint: 116faa5454370140
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -97,6 +97,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Deriving.BEq.0.Lean.Elab.Deriving.BEq.mkBEqInstanceHandler" = crate::elab::deriving::beq::exports::mk_beq_instance_handler {
         fn l___private_Lean_Elab_Deriving_BEq_0__Lean_Elab_Deriving_BEq_mkBEqInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Deriving_BEq_0__Lean_Elab_Deriving_BEq_mkBEqInstanceHandler___boxed;
+    }
+    port "_private.Lean.Elab.Deriving.BEq.0.Lean.Elab.Deriving.BEq.initFn._@.Lean.Elab.Deriving.BEq.993467269._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_beq {
+        fn l___private_Lean_Elab_Deriving_BEq_0__Lean_Elab_Deriving_BEq_initFn_00___x40_Lean_Elab_Deriving_BEq_993467269____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_BEq_0__Lean_Elab_Deriving_BEq_initFn_00___x40_Lean_Elab_Deriving_BEq_993467269____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -242,6 +246,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Deriving_DecEq_0__Lean_Elab_Deriving_DecEq_mkDecEqInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Deriving_DecEq_0__Lean_Elab_Deriving_DecEq_mkDecEqInstanceHandler___boxed;
     }
+    port "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.initFn._@.Lean.Elab.Deriving.DecEq.2689463041._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_dec_eq {
+        fn l___private_Lean_Elab_Deriving_DecEq_0__Lean_Elab_Deriving_DecEq_initFn_00___x40_Lean_Elab_Deriving_DecEq_2689463041____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_DecEq_0__Lean_Elab_Deriving_DecEq_initFn_00___x40_Lean_Elab_Deriving_DecEq_2689463041____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -324,6 +332,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Deriving_FromToJson_mkFromJsonInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Deriving_FromToJson_mkFromJsonInstanceHandler___boxed;
     }
+    port "_private.Lean.Elab.Deriving.FromToJson.0.Lean.Elab.Deriving.FromToJson.initFn._@.Lean.Elab.Deriving.FromToJson.2304768170._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_from_to_json {
+        fn l___private_Lean_Elab_Deriving_FromToJson_0__Lean_Elab_Deriving_FromToJson_initFn_00___x40_Lean_Elab_Deriving_FromToJson_2304768170____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_FromToJson_0__Lean_Elab_Deriving_FromToJson_initFn_00___x40_Lean_Elab_Deriving_FromToJson_2304768170____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -365,6 +377,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Deriving_Hashable_mkHashableHandler(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Deriving_Hashable_mkHashableHandler___boxed;
     }
+    port "_private.Lean.Elab.Deriving.Hashable.0.Lean.Elab.Deriving.Hashable.initFn._@.Lean.Elab.Deriving.Hashable.4079464183._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_hashable {
+        fn l___private_Lean_Elab_Deriving_Hashable_0__Lean_Elab_Deriving_Hashable_initFn_00___x40_Lean_Elab_Deriving_Hashable_4079464183____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_Hashable_0__Lean_Elab_Deriving_Hashable_initFn_00___x40_Lean_Elab_Deriving_Hashable_4079464183____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -401,6 +417,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Deriving_mkInhabitedInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Deriving_mkInhabitedInstanceHandler___boxed;
     }
+    port "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.initFn._@.Lean.Elab.Deriving.Inhabited.1810264634._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_inhabited {
+        fn l___private_Lean_Elab_Deriving_Inhabited_0__Lean_Elab_Deriving_initFn_00___x40_Lean_Elab_Deriving_Inhabited_1810264634____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_Inhabited_0__Lean_Elab_Deriving_initFn_00___x40_Lean_Elab_Deriving_Inhabited_1810264634____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -430,6 +450,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Deriving_LawfulBEq_0__Lean_Elab_Deriving_LawfulBEq_mkLawfulBEqInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Deriving_LawfulBEq_0__Lean_Elab_Deriving_LawfulBEq_mkLawfulBEqInstanceHandler___boxed;
     }
+    port "_private.Lean.Elab.Deriving.LawfulBEq.0.Lean.Elab.Deriving.LawfulBEq.initFn._@.Lean.Elab.Deriving.LawfulBEq.3244286355._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_lawful_beq {
+        fn l___private_Lean_Elab_Deriving_LawfulBEq_0__Lean_Elab_Deriving_LawfulBEq_initFn_00___x40_Lean_Elab_Deriving_LawfulBEq_3244286355____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_LawfulBEq_0__Lean_Elab_Deriving_LawfulBEq_initFn_00___x40_Lean_Elab_Deriving_LawfulBEq_3244286355____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -453,6 +477,10 @@ lean_obj::export! {
     port "Lean.Elab.Deriving.mkNonemptyInstanceHandler" = crate::elab::deriving::nonempty::exports::mk_nonempty_instance_handler {
         fn l_Lean_Elab_Deriving_mkNonemptyInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Deriving_mkNonemptyInstanceHandler___boxed;
+    }
+    port "_private.Lean.Elab.Deriving.Nonempty.0.Lean.Elab.Deriving.initFn._@.Lean.Elab.Deriving.Nonempty.1889502729._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_nonempty {
+        fn l___private_Lean_Elab_Deriving_Nonempty_0__Lean_Elab_Deriving_initFn_00___x40_Lean_Elab_Deriving_Nonempty_1889502729____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_Nonempty_0__Lean_Elab_Deriving_initFn_00___x40_Lean_Elab_Deriving_Nonempty_1889502729____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -520,6 +548,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Deriving_Ord_0__Lean_Elab_Deriving_Ord_mkOrdInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Deriving_Ord_0__Lean_Elab_Deriving_Ord_mkOrdInstanceHandler___boxed;
     }
+    port "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.initFn._@.Lean.Elab.Deriving.Ord.1187715530._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_ord {
+        fn l___private_Lean_Elab_Deriving_Ord_0__Lean_Elab_Deriving_Ord_initFn_00___x40_Lean_Elab_Deriving_Ord_1187715530____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_Ord_0__Lean_Elab_Deriving_Ord_initFn_00___x40_Lean_Elab_Deriving_Ord_1187715530____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -548,6 +580,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Deriving.ReflBEq.0.Lean.Elab.Deriving.ReflBEq.mkReflBEqInstanceHandler" = crate::elab::deriving::refl_beq::exports::mk_refl_beq_instance_handler {
         fn l___private_Lean_Elab_Deriving_ReflBEq_0__Lean_Elab_Deriving_ReflBEq_mkReflBEqInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Deriving_ReflBEq_0__Lean_Elab_Deriving_ReflBEq_mkReflBEqInstanceHandler___boxed;
+    }
+    port "_private.Lean.Elab.Deriving.ReflBEq.0.Lean.Elab.Deriving.ReflBEq.initFn._@.Lean.Elab.Deriving.ReflBEq.333339820._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_refl_beq {
+        fn l___private_Lean_Elab_Deriving_ReflBEq_0__Lean_Elab_Deriving_ReflBEq_initFn_00___x40_Lean_Elab_Deriving_ReflBEq_333339820____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_ReflBEq_0__Lean_Elab_Deriving_ReflBEq_initFn_00___x40_Lean_Elab_Deriving_ReflBEq_333339820____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -598,6 +634,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Deriving_Repr_mkReprInstanceHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Deriving_Repr_mkReprInstanceHandler___boxed;
     }
+    port "_private.Lean.Elab.Deriving.Repr.0.Lean.Elab.Deriving.Repr.initFn._@.Lean.Elab.Deriving.Repr.1829928117._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_repr {
+        fn l___private_Lean_Elab_Deriving_Repr_0__Lean_Elab_Deriving_Repr_initFn_00___x40_Lean_Elab_Deriving_Repr_1829928117____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_Repr_0__Lean_Elab_Deriving_Repr_initFn_00___x40_Lean_Elab_Deriving_Repr_1829928117____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -618,6 +658,10 @@ lean_obj::export! {
     port "Lean.Elab.Deriving.SizeOf.mkSizeOfHandler" = crate::elab::deriving::size_of::exports::mk_size_of_handler {
         fn l_Lean_Elab_Deriving_SizeOf_mkSizeOfHandler(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Deriving_SizeOf_mkSizeOfHandler___boxed;
+    }
+    port "_private.Lean.Elab.Deriving.SizeOf.0.Lean.Elab.Deriving.SizeOf.initFn._@.Lean.Elab.Deriving.SizeOf.388027031._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_size_of {
+        fn l___private_Lean_Elab_Deriving_SizeOf_0__Lean_Elab_Deriving_SizeOf_initFn_00___x40_Lean_Elab_Deriving_SizeOf_388027031____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_SizeOf_0__Lean_Elab_Deriving_SizeOf_initFn_00___x40_Lean_Elab_Deriving_SizeOf_388027031____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -670,6 +714,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkToExprInstanceCmds" = crate::elab::deriving::to_expr::exports::mk_to_expr_instance_cmds {
         fn l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_mkToExprInstanceCmds(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Syntax> via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_mkToExprInstanceCmds___boxed;
+    }
+    port "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.initFn._@.Lean.Elab.Deriving.ToExpr.1932707508._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_to_expr {
+        fn l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_initFn_00___x40_Lean_Elab_Deriving_ToExpr_1932707508____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_initFn_00___x40_Lean_Elab_Deriving_ToExpr_1932707508____hygCtx___hyg_2____boxed;
     }
 }
 
