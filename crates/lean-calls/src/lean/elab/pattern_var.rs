@@ -77,16 +77,6 @@ lean_obj::import! {
     #[slot]
     pub fn get_pattern_vars(m: &mut lean_types::monad::TermM<'_>, pattern_stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Syntax>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_getPatternVars"(pattern_stx0, m..6);
 }
-lean_obj::global! {
-    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext`
-    pub static INST_INHABITED_CONTEXT: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::Context> = "l_Lean_Elab_Term_CollectPatternVars_instInhabitedContext";
-    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default`
-    pub static INST_INHABITED_CONTEXT_DEFAULT: lean_types::lean::elab::pattern_var::Context = "l_Lean_Elab_Term_CollectPatternVars_instInhabitedContext_default";
-    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedState`
-    pub static INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::State> = "l_Lean_Elab_Term_CollectPatternVars_instInhabitedState";
-    /// `Lean.Elab.Term.CollectPatternVars.instInhabitedState.default`
-    pub static INST_INHABITED_STATE_DEFAULT: lean_types::lean::elab::pattern_var::State = "l_Lean_Elab_Term_CollectPatternVars_instInhabitedState_default";
-}
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
     /// `Lean.Elab.liftMacroM._at_.Lean.Elab.Term.getPatternVars.spec_0._redArg` (calls-aux.txt)

@@ -14,5 +14,4 @@ pub mod ipc;
 pub mod language_features;
 pub mod text_sync;
 pub mod utf16;
-pub mod window;
 pub mod workspace;

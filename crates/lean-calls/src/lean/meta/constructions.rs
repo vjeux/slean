@@ -8,4 +8,3 @@ pub mod no_confusion;
 pub mod rec_on;
 pub mod sparse_cases_on;
 pub mod sparse_cases_on_eq;
-// `Lean.Meta.Constructions`: 0 imports.
