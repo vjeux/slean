@@ -27,6 +27,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR10 — Heartbeats at the boundary.** Heartbeats MUST follow spec 001 FR5 (DEC-4). A result crossing the boundary reuses the incoming `EST.Out` cell when it is exclusive, as compiled Lean's reset/reuse does, and a constant that Rust code builds once (a trace class's or an option's name) is built outside the heartbeat budget (`lean_obj::LeanLazy`), as Lean builds its closed terms at initialization.
 - **FR11 — A state layer run from a value.** `StateRefT.run x init` from the inner monad (`GoalM.run goal x` from `GrindM`), and `(x ctx).run init` for a `ReaderT C (StateRefT S I)` layer (`ParenthesizerM`/`FormatterM` from `CoreM`), MUST run `x` on a layer over a fresh `ST.Ref` holding `init` (and over `ctx`) and return `x`'s result with the final state read from that cell; the layer's borrow of the cell MUST NOT outlive the run, and the cell MUST be released when the run returns or unwinds (`StateLayer::run`, `Layer::run`).
 - **FR12 — References.** A Lean `IO.Ref`/`ST.Ref` (a builtin reference such as `Lean.Parser.parserAliasesRef`, or a new one) MUST be readable and writable from safe Rust as `ST.Ref.get` (a new reference), `ST.Ref.set` and `ST.Ref.modify` (the value taken out while the function runs, then replaced) do, and an object that is not a reference MUST be refused (`LeanRef`).
+- **FR13 — One throwError.** *(review)* Typed Rust monads MUST throw through slean-core's `rt::monad_env::throw_error` / `throw_error_at` (any `TraceM`: the message's context added, at the current reference, `throw_error_at` replacing it as `withRef` does). slean-env's `exception` module serves the forms that are generic over Lean's instances. No crate MUST define its own.
 
 ## Verification plan
 
@@ -44,6 +45,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR10 | `est_out_reuses_the_decoded_cell`; `lean_lazy_is_heartbeat_neutral` | unit |
 | FR11 | `state_layer_run_owns_a_fresh_cell`; `layer_run_owns_a_fresh_cell` | unit |
 | FR12 | `lean_ref_gets_sets_and_modifies` | unit |
+| FR13 | the oracle's hourly duplicate-helper listing; `review: no crate defines its own throwError` | unit, review |
 
 ## Decision log
 
