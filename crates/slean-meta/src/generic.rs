@@ -46,7 +46,7 @@ type Wrap1 = Arc<
 >;
 
 /// A field of an instance dictionary.
-fn dict_field(o: &Obj, i: usize) -> Obj {
+pub fn dict_field(o: &Obj, i: usize) -> Obj {
     o.ctor().expect("an instance structure").field(i).clone()
 }
 
@@ -1401,7 +1401,7 @@ pub fn map_lambda_let_telescope(
 }
 
 /// `bind x f` through a `Monad` dictionary.
-fn monad_bind(monad: &Monad<Obj>, x: Obj, f: Closure) -> Obj {
+pub fn monad_bind(monad: &Monad<Obj>, x: Obj, f: Closure) -> Obj {
     Closure::from_obj(dict_field(monad.obj(), 1)).apply(vec![
         Obj::boxed(0),
         Obj::boxed(0),
@@ -1411,7 +1411,7 @@ fn monad_bind(monad: &Monad<Obj>, x: Obj, f: Closure) -> Obj {
 }
 
 /// `pure a` through a `Monad` dictionary (`toApplicative.toPure`, a one-field class).
-fn monad_pure(monad: &Monad<Obj>, a: Obj) -> Obj {
+pub fn monad_pure(monad: &Monad<Obj>, a: Obj) -> Obj {
     Closure::from_obj(dict_field(&dict_field(monad.obj(), 0), 1)).apply(vec![Obj::boxed(0), a])
 }
 

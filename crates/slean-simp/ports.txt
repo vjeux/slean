@@ -702,3 +702,6 @@ Lean.Meta.Simp.getUserConfigOption = main::exports::get_user_config_option_e
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearExpr
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Nat.Internal.Linear.Expr.applyPerm
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Nat.Internal.Linear.ExprCnstr.applyPerm
+# pending (batch off until the landing gate): Lean.Meta.ppOrigin = simp_theorems::exports::pp_origin_e
+# pending (batch off until the landing gate): Lean.Meta.ppSimpTheorem = simp_theorems::exports::pp_simp_theorem_e
+# pending (batch off until the landing gate): Lean.Meta.SimpTheorems.erase = simp_theorems::exports::simp_theorems_erase_e

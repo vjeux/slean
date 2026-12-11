@@ -1498,6 +1498,102 @@ pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `ppOrigin o` at a monad `m` (its `Monad` dictionary): `pure` of the message.
+    pub fn pp_origin_e(
+        monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        _env: &lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+        _err: &lean_types::lean::exception::MonadError<lean_obj::Obj>,
+        o: Origin,
+    ) -> lean_obj::Obj {
+        slean_meta::generic::monad_pure(&monad, lean_obj::Value::into_obj(super::pp_origin(&o)))
+    }
+    /// `ppSimpTheorem s` at `m`: `ppOrigin s.origin` bound to `name ++ prio ++ perm`.
+    pub fn pp_simp_theorem_e(
+        monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        env: &lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+        err: &lean_types::lean::exception::MonadError<lean_obj::Obj>,
+        s: SimpTheorem,
+    ) -> lean_obj::Obj {
+        use lean_obj::Value as _;
+        let origin = pp_origin_e(monad.clone(), env, err, s.origin().clone());
+        let perm = if s.perm() { ":perm" } else { "" };
+        let prio = m!(":", of_text(&s.priority().to_string()));
+        let cont = lean_obj::closure::Closure::from_fn_with(
+            vec![
+                monad.clone().into_obj(),
+                prio.into_obj(),
+                Obj::boxed(s.perm() as usize),
+            ],
+            1,
+            |caps, args| {
+                let name = MessageData::from_obj(args.into_iter().next().expect("the name"));
+                let prio = MessageData::cast_ref(&caps[1]).clone();
+                let perm = if caps[2].unbox() == Some(1) {
+                    ":perm"
+                } else {
+                    ""
+                };
+                slean_meta::generic::monad_pure(
+                    lean_types::init::prelude::Monad::cast_ref(&caps[0]),
+                    m!(name, prio, perm).into_obj(),
+                )
+            },
+        );
+        let _ = perm;
+        slean_meta::generic::monad_bind(&monad, origin, cont)
+    }
+    /// `SimpTheorems.erase d thmId` at `m`: `eraseCore` of `thmId` when it is a lemma or (for a
+    /// declaration) a declaration to unfold or with unfold theorems, else of its converse when
+    /// that is a lemma; otherwise Lean's warning (logWarning through the dictionaries) and `d`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn simp_theorems_erase_e(
+        monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
+        add_ctx: lean_types::lean::message::AddMessageContext<lean_obj::Obj>,
+        opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+        d: SimpTheorems,
+        thm_id: Origin,
+    ) -> lean_obj::Obj {
+        use lean_containers::PersistentHashMapExt as _;
+        use lean_obj::Value as _;
+        let direct = super::is_lemma(&d, &thm_id)
+            || match thm_id.view() {
+                OriginView::Decl { decl_name, .. } => {
+                    super::is_decl_to_unfold(&d, decl_name)
+                        || super::to_unfold_thms(&d).contains(decl_name)
+                }
+                _ => false,
+            };
+        if direct {
+            return slean_meta::generic::monad_pure(
+                &monad,
+                super::erase_core(d, &thm_id).into_obj(),
+            );
+        }
+        if let Some(conv) = super::origin_converse(&thm_id)
+            && super::is_lemma(&d, &conv)
+        {
+            return slean_meta::generic::monad_pure(&monad, super::erase_core(d, &conv).into_obj());
+        }
+        let msg = m!(
+            "`",
+            of_name(&super::origin_key(&thm_id)),
+            "` does not have the `[simp]` attribute"
+        );
+        let warn = lc::log::log_warning::<lean_obj::Obj>(monad.clone(), log, add_ctx, opts, msg);
+        let cont = lean_obj::closure::Closure::from_fn_with(
+            vec![monad.clone().into_obj(), d.into_obj()],
+            1,
+            |caps, _| {
+                slean_meta::generic::monad_pure(
+                    lean_types::init::prelude::Monad::cast_ref(&caps[0]),
+                    caps[1].clone(),
+                )
+            },
+        );
+        slean_meta::generic::monad_bind(&monad, warn, cont)
+    }
+
     /// `withSimpGlobalConfig x`.
     pub fn with_simp_global_config(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         super::with_simp_global_config_closure(m, x)
