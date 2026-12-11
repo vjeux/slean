@@ -316,25 +316,29 @@ pub fn with_fun_local_decls_loop(
             i.add(&Nat::from_u64(1)),
             fvars.clone(),
         );
-        let (cont, _scope_cont) =
-            crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
-                let fvar = Expr::cast_ref(&args[0]).clone();
-                with_fun_local_decls_loop(
-                    m,
-                    headers2.clone(),
-                    k2.clone(),
-                    next.clone(),
-                    fvars2.clone().push(fvar),
-                )
-                .map_err(|e| e.into_obj())
+        // `withAuxDecl shortDeclName type declName fun fvar => loop (i+1) (fvars.push fvar)`: the
+        // continuation under the Meta context slean-meta's `withAuxDeclImp` gives its own
+        let (cap, _scope_cap) =
+            crate::scoped::scoped_monadic_fn::<lean_types::monad::MetaFamily>(1, |mm, args| {
+                let x = args
+                    .into_iter()
+                    .next()
+                    .expect("the auxiliary declaration's variable");
+                Ok(lean_types::Prod::new(mm.ctx().clone(), Expr::from_obj(x)).into_obj())
             });
-        return lean_calls::lean::elab::mutual_def::with_aux_decl_at_with_fun_local_decls(
-            m,
-            data.short_decl_name().clone(),
-            data.r#type().clone(),
-            data.decl_name().clone(),
-            cont.into_obj(),
+        let p = lean_types::Prod::<lean_types::lean::meta::basic::Context, Expr>::from_obj(
+            slean_meta::scoped::exports::with_aux_decl_imp(
+                m.inner_mut(),
+                data.short_decl_name().clone(),
+                data.r#type().clone(),
+                data.decl_name().clone(),
+                cap.into_obj(),
+            )?,
         );
+        let (ctx, fvar) = (p.fst().clone(), p.snd().clone());
+        return crate::term::term_elab_m::with_meta_ctx(m, &ctx, |m| {
+            with_fun_local_decls_loop(m, headers2, k2, next, fvars2.push(fvar))
+        });
     }
 }
 
