@@ -21,6 +21,8 @@ slean-data = { path = "../slean-data" }
 slean-rt-std = { path = "../slean-rt-std" }
 # Meta.transform with Rust visitors (StructInst's normalizations).
 slean-meta = { path = "../slean-meta" }
+# recordExtraModUseFromDecl (elab-do's, generic over slean-core's TraceM).
+slean-env = { path = "../slean-env" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }
