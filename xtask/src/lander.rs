@@ -353,10 +353,16 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     }
     let tails = ports_tails(dir);
     set_phase(&set, "regenerate", 1200);
+    // A union changing generator code regenerates everything (`gen-check --all`): which outputs a
+    // generator change affects is not knowable from the changed files (Dec 11: gen1's union
+    // re-ran the exports but not the new closed constants on 11 crates, leaving 360 constants
+    // unexported).
+    let mut gen_args = vec!["xtask", "gen-check", "--base", "origin/main"];
+    if set.iter().any(|b| touches_generator(dir, b)) {
+        gen_args.push("--all");
+    }
     let regen = run_with_budget(
-        Command::new("cargo")
-            .args(["xtask", "gen-check", "--base", "origin/main"])
-            .current_dir(dir),
+        Command::new("cargo").args(&gen_args).current_dir(dir),
         std::time::Duration::from_secs(1200),
     )
     .map(|(o, in_time)| {
