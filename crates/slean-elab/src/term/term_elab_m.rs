@@ -3049,10 +3049,7 @@ pub fn is_let_rec_aux_mvar(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<boo
             .reduce(MessageData::compose)
             .expect("nonempty")
     })?;
-    let root =
-        lean_calls::lean::elab::term::term_elab_m::get_delayed_mvar_root_at_is_let_rec_aux_mvar(
-            m, mvar_id,
-        )?;
+    let root = get_delayed_mvar_root(m, mvar_id);
     let root2 = root.clone();
     slean_core::rt::trace::trace(m, ELAB_LETREC.get(), move || {
         MessageData::compose(
@@ -3577,8 +3574,8 @@ pub fn with_decl_name(m: &mut TermM<'_>, name: Name, x: Obj) -> TermResult<Obj> 
         vec![name.clone().into_obj(), x],
         0,
         |m, caps, _args| {
-            lean_calls::lean::elab::term::term_elab_m::with_decl_name_for_aux_naming_at_with_decl_name(m, Name::from_obj(caps[0].clone()), caps[1].clone())
-            .map_err(|e| e.into_obj())
+            with_decl_name_for_aux_naming(m, Name::from_obj(caps[0].clone()), &caps[1])
+                .map_err(|e| e.into_obj())
         },
     );
     // withSaveParentDeclInfoContext (its specialization in withDeclName): the parent declaration is
@@ -5824,4 +5821,41 @@ pub fn throw_error_with_nested_errors<T>(
         lean_calls::lean::message::to_message_list(LArray::from_vec(msgs)),
     );
     throw_error(m, msg)
+}
+
+/// `getDelayedMVarRoot mvarId` (Lean/MetavarContext.lean): the end of the chain of delayed
+/// assignments' pending metavariables from `mvarId`.
+pub fn get_delayed_mvar_root(m: &mut TermM<'_>, mvar_id: MVarId) -> MVarId {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::metavar_context::{
+        DelayedMetavarAssignmentApi as _, MetavarContextApi as _,
+    };
+    let mctx = m.inner().with_state(|s| s.mctx().clone());
+    let mut id = mvar_id;
+    while let Some(d) = mctx.d_assignment().find(&id) {
+        id = d.mvar_id_pending().clone();
+    }
+    id
+}
+
+/// `withDeclNameForAuxNaming name x` (Lean/CoreM.lean) in `TermElabM`: `x` with Core's auxiliary
+/// declaration name generator reset to `name` (put back after, also on error), unless it already
+/// has that prefix.
+pub fn with_decl_name_for_aux_naming(m: &mut TermM<'_>, name: Name, x: &Obj) -> TermResult<Obj> {
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
+    let ngen = m.inner().inner().with_state(|s| s.aux_decl_n_gen().clone());
+    if lean_calls::init::prelude::name_beq(ngen.name_prefix(), &name) {
+        return run(m, x);
+    }
+    let fresh = DeclNameGenerator::mk(name, lean_obj::Nat::from_u64(1), List::nil());
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_aux_decl_n_gen(fresh));
+    let r = run(m, x);
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_aux_decl_n_gen(ngen));
+    r
 }
