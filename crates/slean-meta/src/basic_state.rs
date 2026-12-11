@@ -1,0 +1,601 @@
+//! Port of part of Lean v4.36.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0) on SAFETY.md's safe API: the state helpers of `MetaM` (the cache and its parts,
+//! the diagnostics counters, the postponed universe constraints), the cache keys and the
+//! configuration keys.
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps as _};
+use crate::imports::MetaResult;
+use lean_containers::PersistentHashMapExt as _;
+use lean_obj::closure::Closure;
+use lean_obj::{Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::basic::{
+    Cache, CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, DefEqCacheKey,
+    DefEqCacheKeyApi as _, Diagnostics, DiagnosticsApi as _, ExprConfigCacheKey,
+    ExprConfigCacheKeyApi as _, InfoCacheKey, InfoCacheKeyApi as _, PostponedEntry, State,
+    StateApi as _,
+};
+use lean_types::prelude::*;
+use slean_core::rt::core_m::CoreOps as _;
+
+type Counter = PersistentHashMap<Name, Nat>;
+
+/// `(← read).configKey` (`Context.configKey`: the keyed configuration's key).
+fn config_key(m: &MetaM<'_>) -> u64 {
+    m.ctx().keyed_config().key()
+}
+
+/// `{}` at any `PersistentHashMap` (the empty map does not depend on its key type).
+fn empty_phash_map() -> Obj {
+    Counter::empty().into_obj()
+}
+
+/// `modifyCache f`.
+pub fn modify_cache(m: &mut MetaM<'_>, f: impl FnOnce(Cache) -> Cache) {
+    m.state().update(|s: State| {
+        let c = s.cache().clone();
+        s.with_cache(f(c))
+    });
+}
+
+/// `resetCache`: `modifyCache fun _ => {}`.
+pub fn reset_cache(m: &mut MetaM<'_>) {
+    let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone();
+    modify_cache(m, |_| empty);
+}
+
+/// `modifyDefEqPermCache fun _ => {}` (`resetDefEqPermCaches`).
+pub fn reset_def_eq_perm_caches(m: &mut MetaM<'_>) {
+    modify_cache(m, |c| {
+        c.with_def_eq_perm(Value::from_obj(empty_phash_map()))
+    });
+}
+
+/// `resetSynthInstanceCache`: the environment's cached synthesis results go, then the cache's.
+pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    m.inner_mut().state().update(|s| {
+        let env = lean_types::lean::core_m::StateApi::env(&s)
+            .clone()
+            .with_synth_cache_raw_q(lean_types::Option::none());
+        s.with_env(env)
+    });
+    modify_cache(m, |c| {
+        c.with_synth_instance(Value::from_obj(empty_phash_map()))
+    });
+}
+
+/// `modifyDiag f`: only when diagnostics are enabled.
+pub fn modify_diag(m: &mut MetaM<'_>, f: impl FnOnce(Diagnostics) -> Diagnostics) {
+    if !m.inner().is_diagnostics_enabled() {
+        return;
+    }
+    m.state().update(|s: State| {
+        let d = s.diag().clone();
+        s.with_diag(f(d))
+    });
+}
+
+/// `counter.insert declName (counter.find? declName + 1, or 1)`.
+fn bump(counter: &Obj, decl_name: Name) -> Obj {
+    let c: Counter = Value::from_obj(counter.clone());
+    let n = match c.find(&decl_name) {
+        Some(n) => n.add(&Nat::small(1)),
+        None => Nat::small(1),
+    };
+    c.insert(decl_name, n).into_obj()
+}
+
+/// `recordUnfold declName`.
+pub fn record_unfold(m: &mut MetaM<'_>, decl_name: Name) {
+    modify_diag(m, |d| {
+        let c = bump(d.unfold_counter(), decl_name);
+        d.with_unfold_counter(c)
+    });
+}
+
+/// `recordUnfoldAxiom declName`.
+pub fn record_unfold_axiom(m: &mut MetaM<'_>, decl_name: Name) {
+    modify_diag(m, |d| {
+        let c = bump(d.unfold_axiom_counter(), decl_name);
+        d.with_unfold_axiom_counter(c)
+    });
+}
+
+/// `resetUnfoldAxiom`.
+pub fn reset_unfold_axiom(m: &mut MetaM<'_>) {
+    modify_diag(m, |d| {
+        d.with_unfold_axiom_counter(Counter::empty().into_obj())
+    });
+}
+
+/// `recordDefEqHeuristic declName`.
+pub fn record_def_eq_heuristic(m: &mut MetaM<'_>, decl_name: Name) {
+    modify_diag(m, |d| {
+        let c = bump(d.heuristic_counter(), decl_name);
+        d.with_heuristic_counter(c)
+    });
+}
+
+/// `recordSynthPendingFailure type`: with diagnostics on, the type's message (with its full
+/// context, since type class resolution changes metavariable and local contexts) recorded once.
+pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
+    use lean_types::lean::message::MessageData;
+    if !m.inner().is_diagnostics_enabled() {
+        return Ok(());
+    }
+    let failures: PersistentHashMap<Expr, MessageData> = {
+        use lean_types::lean::meta::basic::StateApi as _;
+        let d = m.state().diag().clone();
+        Value::from_obj(d.synth_pending_failures().clone())
+    };
+    if failures.contains(&ty) {
+        return Ok(());
+    }
+    let msg = slean_core::rt::trace::TraceM::add_message_context(
+        m,
+        slean_core::m!(slean_core::rt::message::of_expr(&ty)),
+    )?;
+    modify_diag(m, |d| {
+        let f: PersistentHashMap<Expr, MessageData> =
+            Value::from_obj(d.synth_pending_failures().clone());
+        d.with_synth_pending_failures(f.insert(ty, msg).into_obj())
+    });
+    Ok(())
+}
+
+/// `recordInstance declName`.
+pub fn record_instance(m: &mut MetaM<'_>, decl_name: Name) {
+    modify_diag(m, |d| {
+        let c = bump(d.instance_counter(), decl_name);
+        d.with_instance_counter(c)
+    });
+}
+
+/// `getPostponed`.
+pub fn get_postponed(m: &MetaM<'_>) -> PersistentArray<PostponedEntry> {
+    m.with_state(|s: &State| s.postponed().clone())
+}
+
+/// `setPostponed postponed`.
+pub fn set_postponed(m: &mut MetaM<'_>, postponed: PersistentArray<PostponedEntry>) {
+    m.state().update(|s: State| s.with_postponed(postponed));
+}
+
+/// `mkExprConfigCacheKey expr`.
+pub fn mk_expr_config_cache_key(m: &MetaM<'_>, expr: Expr) -> ExprConfigCacheKey {
+    ExprConfigCacheKey::mk(expr, config_key(m))
+}
+
+/// `mkDefEqCacheKey lhs rhs`: the pair ordered by `Expr.quickLt`.
+pub fn mk_def_eq_cache_key(m: &MetaM<'_>, lhs: Expr, rhs: Expr) -> DefEqCacheKey {
+    let key = config_key(m);
+    if lean_calls::lean::expr::quick_lt(&lhs, &rhs) {
+        DefEqCacheKey::mk(lhs, rhs, key)
+    } else {
+        DefEqCacheKey::mk(rhs, lhs, key)
+    }
+}
+
+/// `mkInfoCacheKey expr nargs?`.
+pub fn mk_info_cache_key(
+    m: &MetaM<'_>,
+    expr: Expr,
+    nargs_q: lean_types::Option<Nat>,
+) -> InfoCacheKey {
+    InfoCacheKey::mk(config_key(m), expr, nargs_q)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Saved states
+
+use lean_types::lean::meta::basic::SavedState;
+
+/// `saveState`: `{ core := ← Core.saveState, meta := ← get }`.
+pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
+    let core = lean_calls::lean::core_m::save_state(m.core_mut())?;
+    let meta = m.with_state(|s: &State| s.clone());
+    Ok(SavedState::mk(core, meta))
+}
+
+/// `SynthInstanceCache.rollBack c env`: each key keeps the entries whose recorded dependencies
+/// (tracked generation, change-log position, constant generation) do not exceed `env`'s; a key
+/// left with none is erased, and an unchanged key is not rewritten.
+pub fn synth_instance_cache_roll_back(
+    c: PersistentHashMap<
+        lean_types::lean::meta::basic::SynthInstanceCacheKey,
+        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+    >,
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> PersistentHashMap<
+    lean_types::lean::meta::basic::SynthInstanceCacheKey,
+    lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+> {
+    use lean_types::lean::core_m::RecordedDepsApi as _;
+    use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
+    use lean_types::lean::meta::basic::SynthInstanceCacheEntryApi as _;
+    let tracked_gen = lean_calls::lean::environment::tracked_gen(env);
+    let change_log_size = env.decl_change_log().size().clone();
+    let const_gen = env.const_gen().clone();
+    let valid = |e: &lean_types::lean::meta::basic::SynthInstanceCacheEntry| {
+        let d = e.deps();
+        *d.base_tracked_gen() <= tracked_gen
+            && *d.base_change_log_pos() <= change_log_size
+            && *d.base_const_gen() <= const_gen
+    };
+    c.foldl(c.clone(), |acc, key, entries| {
+        let kept: Vec<_> = entries.iter().filter(|e| valid(e)).cloned().collect();
+        if kept.is_empty() {
+            acc.erase(key)
+        } else if kept.len() == entries.len() {
+            acc
+        } else {
+            acc.insert(key.clone(), lean_types::List::from_vec(kept))
+        }
+    })
+}
+
+/// `SavedState.restore b`: the core state, then the metavariable context, zeta-delta set and
+/// postponed constraints. The cache stays, except type class resolution's: taken back from `b`
+/// when the restored environment is newer, rolled back when the environment's stamps went back.
+pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> {
+    use lean_types::lean::core_m::SavedStateApi as CoreSavedStateApi;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
+    let env = m.env();
+    let restored =
+        lean_types::lean::core_m::StateApi::env(CoreSavedStateApi::to_state(b.core())).clone();
+    let stamps_rolled_back = lean_calls::lean::environment::tracked_gen(&env)
+        != lean_calls::lean::environment::tracked_gen(&restored)
+        || env.decl_change_log().size() != restored.decl_change_log().size()
+        || env.const_gen() != restored.const_gen();
+    lean_calls::lean::core_m::restore(m.core_mut(), b.core())?;
+    let recording = env.recording_const_gen().clone();
+    m.core_mut().state().update(|s| {
+        let e = lean_calls::lean::environment::raise_recording_const_gen(
+            lean_types::lean::core_m::StateApi::env(&s).clone(),
+            recording,
+        );
+        s.with_env(e)
+    });
+    let bm = b.meta().clone();
+    let newer = restored.const_gen() > env.const_gen();
+    m.state().update(|s: State| {
+        let cache = if newer {
+            s.cache()
+                .clone()
+                .with_synth_instance(bm.cache().synth_instance().clone())
+        } else if stamps_rolled_back {
+            let rolled =
+                synth_instance_cache_roll_back(s.cache().synth_instance().clone(), &restored);
+            s.cache().clone().with_synth_instance(rolled)
+        } else {
+            s.cache().clone()
+        };
+        s.with_mctx(bm.mctx().clone())
+            .with_zeta_delta_f_var_ids(bm.zeta_delta_f_var_ids().clone())
+            .with_postponed(bm.postponed().clone())
+            .with_cache(cache)
+    });
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Configuration keys
+
+use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
+use lean_types::lean::meta::basic::{Config, ConfigWithKey, ProjReductionKind};
+
+/// `Config.toKey c`: the configuration's flags packed into a `UInt64`.
+pub fn config_to_key(c: &Config) -> u64 {
+    let b = |v: bool| v as u64;
+    (c.transparency() as u64)
+        | (b(c.fo_approx()) << 3)
+        | (b(c.ctx_approx()) << 4)
+        | (b(c.quasi_pattern_approx()) << 5)
+        | (b(c.const_approx()) << 6)
+        | (b(c.is_def_eq_stuck_ex()) << 7)
+        | (b(c.unification_hints()) << 8)
+        | (b(c.proof_irrelevance()) << 9)
+        | (b(c.assign_synthetic_opaque()) << 10)
+        | (b(c.offset_cnstrs()) << 11)
+        | (b(c.iota()) << 12)
+        | (b(c.beta()) << 13)
+        | (b(c.zeta()) << 14)
+        | (b(c.zeta_delta()) << 15)
+        | (b(c.univ_approx()) << 16)
+        | ((c.eta_struct() as u64) << 17)
+        | ((c.proj() as u64) << 19)
+        | (b(c.zeta_have()) << 21)
+        | (b(c.zeta_unused()) << 22)
+        | (b(c.can_unfold_predicate_config()) << 23)
+}
+
+/// `c.setTransparency transparency` on a keyed configuration: the low three bits of the key.
+pub fn config_with_key_set_transparency(
+    transparency: TransparencyMode,
+    c: &ConfigWithKey,
+) -> ConfigWithKey {
+    ConfigWithKey::mk(
+        c.config().clone().with_transparency(transparency),
+        ((c.key() >> 3) << 3) | transparency as u64,
+    )
+}
+
+/// `Meta.withRestoreOrSaveFull reusableResult? act`: a reusable result restores its Meta state,
+/// then (`Core.withRestoreOrSaveFull`) its Core state and heartbeats (asserting the context is
+/// not recording dependencies) and returns its value; otherwise `act` runs and its value comes
+/// back with the Core state, the heartbeats it took and the Meta state.
+pub fn with_restore_or_save_full(
+    m: &mut MetaM<'_>,
+    reusable: Option<(Obj, lean_types::lean::meta::basic::SavedState)>,
+    act: Obj,
+) -> MetaResult<(Obj, lean_types::lean::meta::basic::SavedState)> {
+    use lean_types::lean::core_m::{ContextApi as _, SavedStateApi as CoreSavedStateApi};
+    use lean_types::lean::meta::basic::SavedStateApi as _;
+    if let Some((_, state)) = &reusable {
+        let meta = state.meta().clone();
+        m.state().update(|_| meta);
+    }
+    let (a, core) = match reusable {
+        Some((val, state)) => {
+            use lean_types::init::prelude::InhabitedApi as _;
+            if m.inner().ctx().is_recording_deps() {
+                let _: Nat = lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+                    lean_obj::LString::new(
+                        "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
+                    ),
+                );
+                return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                    .get()
+                    .default()
+                    .clone());
+            }
+            let core = state.core().clone();
+            let to_state = core.to_state().clone();
+            m.inner_mut().state().update(|_| to_state);
+            let _ = lean_calls::init::system::io::add_heartbeats(core.passed_heartbeats());
+            (val, core)
+        }
+        None => {
+            let start = lean_calls::init::system::io::get_num_heartbeats();
+            let a = Closure::from_obj(act)
+                .call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            let s = m
+                .inner()
+                .with_state(|s: &lean_types::lean::core_m::State| s.clone());
+            let stop = lean_calls::init::system::io::get_num_heartbeats();
+            let core = <lean_types::lean::core_m::SavedState as CoreSavedStateApi>::mk(
+                s,
+                stop.sub(&start),
+            );
+            (a, core)
+        }
+    };
+    let meta = m.with_state(|s: &lean_types::lean::meta::basic::State| s.clone());
+    Ok((a, lean_types::lean::meta::basic::SavedState::mk(core, meta)))
+}
+
+/// The compiled entries.
+pub mod exports {
+
+    /// `Meta.withRestoreOrSaveFull reusableResult? act`.
+    pub fn with_restore_or_save_full(
+        m: &mut MetaM<'_>,
+        reusable: lean_types::Option<
+            lean_types::Prod<Obj, lean_types::lean::meta::basic::SavedState>,
+        >,
+        act: Obj,
+    ) -> MetaResult<lean_types::Prod<Obj, lean_types::lean::meta::basic::SavedState>> {
+        let reusable = reusable.get().map(|p| (p.fst().clone(), p.snd().clone()));
+        let (a, s) = super::with_restore_or_save_full(m, reusable, act)?;
+        Ok(lean_types::Prod::new(a, s))
+    }
+
+    pub fn synth_instance_cache_roll_back(
+        c: PersistentHashMap<
+            lean_types::lean::meta::basic::SynthInstanceCacheKey,
+            lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+        >,
+        env: lean_types::lean::environment::LeanEnvironment,
+    ) -> PersistentHashMap<
+        lean_types::lean::meta::basic::SynthInstanceCacheKey,
+        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+    > {
+        super::synth_instance_cache_roll_back(c, &env)
+    }
+
+    pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
+        super::record_synth_pending_failure(m, ty)
+    }
+
+    pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
+        super::save_state(m)
+    }
+    pub fn saved_state_restore(m: &mut MetaM<'_>, b: SavedState) -> MetaResult<()> {
+        super::saved_state_restore(m, &b)
+    }
+
+    pub fn transparency_mode_to_u64(t: TransparencyMode) -> u64 {
+        t as u64
+    }
+    pub fn eta_struct_mode_to_u64(e: EtaStructMode) -> u64 {
+        e as u64
+    }
+    pub fn proj_reduction_kind_to_u64(p: ProjReductionKind) -> u64 {
+        p as u64
+    }
+    pub fn config_to_key(c: &Config) -> u64 {
+        super::config_to_key(c)
+    }
+    /// `{ config := c }`, the key its default `c.toKey`.
+    pub fn config_to_config_with_key(c: Config) -> ConfigWithKey {
+        let k = super::config_to_key(&c);
+        ConfigWithKey::mk(c, k)
+    }
+    pub fn config_with_key_with_can_unfold_at_matcher_pred(c: ConfigWithKey) -> ConfigWithKey {
+        crate::imports::config_with_key_with_can_unfold_at_matcher_pred(&c)
+    }
+    pub fn config_with_key_set_transparency(
+        transparency: TransparencyMode,
+        c: ConfigWithKey,
+    ) -> ConfigWithKey {
+        super::config_with_key_set_transparency(transparency, &c)
+    }
+    pub fn context_config(c: &lean_types::lean::meta::basic::Context) -> Config {
+        c.keyed_config().config().clone()
+    }
+    pub fn context_config_key(c: &lean_types::lean::meta::basic::Context) -> u64 {
+        c.keyed_config().key()
+    }
+    pub fn context_set_transparency(
+        c: lean_types::lean::meta::basic::Context,
+        transparency: TransparencyMode,
+    ) -> lean_types::lean::meta::basic::Context {
+        let kc = super::config_with_key_set_transparency(transparency, c.keyed_config());
+        c.with_keyed_config(kc)
+    }
+    pub fn param_info_is_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        p.binder_info() == lean_types::lean::expr::BinderInfo::Implicit
+    }
+    pub fn param_info_is_inst_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        p.binder_info() == lean_types::lean::expr::BinderInfo::InstImplicit
+    }
+    pub fn param_info_is_strict_implicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        p.binder_info() == lean_types::lean::expr::BinderInfo::StrictImplicit
+    }
+    pub fn param_info_is_explicit(p: &lean_types::lean::meta::basic::ParamInfo) -> bool {
+        use lean_types::lean::meta::basic::ParamInfoApi as _;
+        p.binder_info() == lean_types::lean::expr::BinderInfo::Default
+    }
+    pub fn abstract_mvars_result_num_mvars(
+        r: &lean_types::lean::meta::basic::AbstractMVarsResult,
+    ) -> Nat {
+        use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
+        Nat::from_u64(r.mvars().len() as u64)
+    }
+    pub fn fvars_size_lt_max_fvars(
+        fvars: &lean_obj::LArray<Expr>,
+        max_fvars_q: &lean_types::Option<Nat>,
+    ) -> bool {
+        match max_fvars_q.get() {
+            Some(n) => Nat::from_u64(fvars.len() as u64) < *n,
+            None => true,
+        }
+    }
+    use super::*;
+
+    fn apply(f: &Obj, x: Obj) -> Obj {
+        Closure::from_obj(f.clone()).apply(vec![x])
+    }
+
+    pub fn modify_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
+        super::modify_cache(m, |c| Cache::from_obj(apply(&f, c.into_obj())));
+        Ok(())
+    }
+    pub fn reset_cache(m: &mut MetaM<'_>) -> MetaResult<()> {
+        super::reset_cache(m);
+        Ok(())
+    }
+    pub fn modify_infer_type_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
+        super::modify_cache(m, |c| {
+            let ic = c.infer_type().clone();
+            c.with_infer_type(Value::from_obj(apply(&f, ic.into_obj())))
+        });
+        Ok(())
+    }
+    pub fn modify_def_eq_transient_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
+        super::modify_cache(m, |c| {
+            let t = c.def_eq_trans().clone();
+            c.with_def_eq_trans(Value::from_obj(apply(&f, t.into_obj())))
+        });
+        Ok(())
+    }
+    pub fn modify_def_eq_perm_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
+        super::modify_cache(m, |c| {
+            let p = c.def_eq_perm().clone();
+            c.with_def_eq_perm(Value::from_obj(apply(&f, p.into_obj())))
+        });
+        Ok(())
+    }
+    pub fn reset_def_eq_perm_caches(m: &mut MetaM<'_>) -> MetaResult<()> {
+        super::reset_def_eq_perm_caches(m);
+        Ok(())
+    }
+    pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) -> MetaResult<()> {
+        super::reset_synth_instance_cache(m);
+        Ok(())
+    }
+    pub fn modify_diag(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
+        super::modify_diag(m, |d| Diagnostics::from_obj(apply(&f, d.into_obj())));
+        Ok(())
+    }
+    pub fn record_unfold(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
+        super::record_unfold(m, decl_name);
+        Ok(())
+    }
+    pub fn record_unfold_axiom(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
+        super::record_unfold_axiom(m, decl_name);
+        Ok(())
+    }
+    pub fn reset_unfold_axiom(m: &mut MetaM<'_>) -> MetaResult<()> {
+        super::reset_unfold_axiom(m);
+        Ok(())
+    }
+    pub fn record_def_eq_heuristic(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
+        super::record_def_eq_heuristic(m, decl_name);
+        Ok(())
+    }
+    pub fn record_instance(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
+        super::record_instance(m, decl_name);
+        Ok(())
+    }
+    pub fn get_postponed(m: &mut MetaM<'_>) -> MetaResult<PersistentArray<PostponedEntry>> {
+        Ok(super::get_postponed(m))
+    }
+    pub fn set_postponed(
+        m: &mut MetaM<'_>,
+        postponed: PersistentArray<PostponedEntry>,
+    ) -> MetaResult<()> {
+        super::set_postponed(m, postponed);
+        Ok(())
+    }
+    pub fn modify_postponed(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
+        let p = super::get_postponed(m);
+        super::set_postponed(m, Value::from_obj(apply(&f, p.into_obj())));
+        Ok(())
+    }
+    pub fn mk_expr_config_cache_key(
+        m: &mut MetaM<'_>,
+        expr: Expr,
+    ) -> MetaResult<ExprConfigCacheKey> {
+        Ok(super::mk_expr_config_cache_key(m, expr))
+    }
+    pub fn mk_def_eq_cache_key(
+        m: &mut MetaM<'_>,
+        lhs: Expr,
+        rhs: Expr,
+    ) -> MetaResult<DefEqCacheKey> {
+        Ok(super::mk_def_eq_cache_key(m, lhs, rhs))
+    }
+    pub fn mk_info_cache_key(
+        m: &mut MetaM<'_>,
+        expr: Expr,
+        nargs_q: lean_types::Option<Nat>,
+    ) -> MetaResult<InfoCacheKey> {
+        Ok(super::mk_info_cache_key(m, expr, nargs_q))
+    }
+}

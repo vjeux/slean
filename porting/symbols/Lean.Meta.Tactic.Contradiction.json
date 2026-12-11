@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Contradiction", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Tactic.Contradiction","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Contradiction"},
+{"boxed":"l_Lean_MVarId_contradiction___boxed","by_library":{"Lean":2},"decl":"Lean.MVarId.contradiction","form":"call","modules":2,"references":2,"symbol":"l_Lean_MVarId_contradiction"},
+{"boxed":"l_Lean_MVarId_contradictionCore___boxed","by_library":{"Lean":7},"decl":"Lean.MVarId.contradictionCore","form":"call","modules":4,"references":7,"symbol":"l_Lean_MVarId_contradictionCore"},
+{"boxed":"l_Lean_Meta_mkGenDiseqMask___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkGenDiseqMask","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkGenDiseqMask"}
+]}

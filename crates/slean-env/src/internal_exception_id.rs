@@ -1,0 +1,58 @@
+//! Lean/InternalExceptionId.lean: an internal exception id is its index (one field).
+
+use lean_obj::{LString, Nat, Value};
+use lean_types::lean::internal_exception_id::InternalExceptionId;
+
+fn idx(id: &InternalExceptionId) -> &Nat {
+    Nat::cast_ref(id.as_obj())
+}
+
+/// `InternalExceptionId.toString id`: `internal exception #<idx>`.
+pub fn to_string(id: InternalExceptionId) -> LString {
+    LString::new(&format!("internal exception #{}", idx(&id)))
+}
+/// The derived `BEq`: equal indices.
+pub fn beq(a: &InternalExceptionId, b: &InternalExceptionId) -> bool {
+    idx(a) == idx(b)
+}
+
+lean_obj::global! {
+    /// `internalExceptionsRef : IO.Ref (Array Name)`.
+    pub static INTERNAL_EXCEPTIONS_REF: lean_obj::Obj = "l_Lean_internalExceptionsRef";
+}
+
+/// `registerInternalExceptionId name`: the next index, once per name (a repeated name is
+/// reported by the original).
+pub fn register_internal_exception_id(
+    name: lean_types::init::prelude::Name,
+) -> Result<InternalExceptionId, lean_types::init::system::io_error::Error> {
+    let r = lean_obj::monad::LeanRef::new(INTERNAL_EXCEPTIONS_REF.get().clone())
+        .expect("internalExceptionsRef: an IO.Ref");
+    let exs = lean_obj::LArray::<lean_types::init::prelude::Name>::from_obj(r.get());
+    if exs
+        .iter()
+        .any(|n| lean_calls::init::prelude::name_beq(n, &name))
+    {
+        return crate::exports::lean_internalexceptionid::originals::register_internal_exception_id(name)
+            .map_err(|e| lean_types::init::system::io_error::Error::from_obj(e.into_obj()));
+    }
+    let next = Nat::small(exs.len());
+    r.set(exs.push(name).into_obj());
+    Ok(InternalExceptionId::from_obj(next.into_obj()))
+}
+
+/// `InternalExceptionId.getName id`: the registered name at the id's index.
+pub fn get_name(
+    id: &InternalExceptionId,
+) -> Result<lean_types::init::prelude::Name, lean_types::init::system::io_error::Error> {
+    let r = lean_obj::monad::LeanRef::new(INTERNAL_EXCEPTIONS_REF.get().clone())
+        .expect("internalExceptionsRef: an IO.Ref");
+    let names = lean_obj::LArray::<lean_types::init::prelude::Name>::from_obj(r.get());
+    let i = idx(id).to_u64().map_or(usize::MAX, |i| i as usize);
+    match names.get(i) {
+        Some(n) => Ok(n.clone()),
+        None => Err(lean_calls::init::system::io_error::user_error(
+            LString::new("invalid internal exception id"),
+        )),
+    }
+}

@@ -1,0 +1,854 @@
+//! Lean/Data/PersistentArray.lean: a 32-way trie of leaves (`root`), the last leaf being built
+//! (`tail`), the size, the root's height (`shift`, in bits of the index) and the index where
+//! `tail` starts (`tailOff`).
+
+use crate::monad::Dict;
+use lean_calls::init::prelude::panic_core;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Inhabited, Monad};
+use lean_types::lean::data::persistent_array::{
+    PersistentArray, PersistentArrayApi, PersistentArrayNode, Stats, StatsApi,
+};
+use lean_types::prelude::*;
+use lean_types::{List, Prod};
+
+type LOption<T> = lean_types::Option<T>;
+type PArr = PersistentArray<Obj>;
+type PNode = PersistentArrayNode<Obj>;
+
+const INIT_SHIFT: usize = 5;
+const BRANCHING: usize = 32;
+
+fn nat(n: usize) -> Nat {
+    Nat::from_u64(n as u64)
+}
+
+/// A natural number as an index: `usize::MAX` when it does not fit, which no array reaches.
+fn index(n: &Nat) -> usize {
+    n.to_u64()
+        .and_then(|n| usize::try_from(n).ok())
+        .unwrap_or(usize::MAX)
+}
+
+/// `USize.ofNat n`: `n` modulo 2⁶⁴.
+fn usize_of_nat(n: &Nat) -> usize {
+    match n.to_u64() {
+        Some(v) => v as usize,
+        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0) as usize,
+    }
+}
+
+fn shl(i: usize, s: usize) -> usize {
+    i.wrapping_shl((s % usize::BITS as usize) as u32)
+}
+
+fn shr(i: usize, s: usize) -> usize {
+    i.wrapping_shr((s % usize::BITS as usize) as u32)
+}
+
+/// `Array.get!`'s out-of-bounds panic, returning `default`.
+fn out_of_bounds<T: Value>(default: &Inhabited<T>) -> T {
+    panic_core(default, LString::new("Error: index out of bounds"))
+}
+
+/// `a.set! i v`: unchanged, after Lean's panic message, when `i` is out of bounds.
+fn set_bang(a: LArray<Obj>, i: usize, v: Obj) -> LArray<Obj> {
+    if i < a.len() {
+        a.set(i, v)
+    } else {
+        let _ = out_of_bounds(&Inhabited::<Obj>::mk(Obj::boxed(0)));
+        a
+    }
+}
+
+/// `a.modify i f`: unchanged when `i` is out of bounds; the element is taken out first, so an
+/// exclusive array and element are updated in place.
+fn modify(mut a: LArray<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> LArray<Obj> {
+    if i >= a.len() {
+        return a;
+    }
+    let mut m = a.make_mut();
+    let v = m.take(i);
+    m.set(i, f(v));
+    drop(m);
+    a
+}
+
+// ----- Nodes -----
+
+/// A node, borrowed: `node cs` (true) or `leaf vs`.
+fn node_of(n: &Obj) -> (bool, &LArray<Obj>) {
+    let c = n
+        .ctor()
+        .unwrap_or_else(|| panic!("PersistentArrayNode: not a node: {n:?}"));
+    (c.tag() == 0, LArray::cast_ref(c.field(0)))
+}
+
+/// The node's array, owned (in place when the node is exclusive).
+fn take_array(mut n: Obj) -> LArray<Obj> {
+    let mut m = n.make_mut().expect("a node");
+    LArray::from_obj(m.take(0))
+}
+
+fn mk_node(cs: LArray<Obj>) -> Obj {
+    Obj::new_ctor(0, [cs.into_obj()], 0).finish()
+}
+
+fn mk_leaf(vs: LArray<Obj>) -> Obj {
+    Obj::new_ctor(1, [vs.into_obj()], 0).finish()
+}
+
+/// `default : PersistentArrayNode α` (derived): `node #[]`.
+fn default_node() -> Obj {
+    mk_node(LArray::new())
+}
+
+/// `PersistentArrayNode.isNode n`.
+pub fn is_node(n: &PNode) -> bool {
+    node_of(n.as_obj()).0
+}
+
+// ----- The array's fields -----
+
+/// A persistent array taken apart: root, tail, size, shift, tailOff (owned; in place when the
+/// array is exclusive), and the array's own cell, which `build` fills again: an update of an
+/// exclusive array allocates no new cell, as Lean's `{ t with … }` does not.
+struct Parts {
+    cell: Obj,
+    root: Obj,
+    tail: LArray<Obj>,
+    size: Nat,
+    shift: usize,
+    tail_off: Nat,
+}
+
+fn parts(t: PArr) -> Parts {
+    let shift = t.shift();
+    let mut o = t.into_obj();
+    let (root, tail, size, tail_off) = {
+        let mut m = o.make_mut().expect("a persistent array");
+        (m.take(0), m.take(1), m.take(2), m.take(3))
+    };
+    Parts {
+        cell: o,
+        root,
+        tail: LArray::from_obj(tail),
+        size: Nat::from_obj(size),
+        shift,
+        tail_off: Nat::from_obj(tail_off),
+    }
+}
+
+fn build(p: Parts) -> PArr {
+    let mut o = p.cell;
+    {
+        // Exclusive since `parts`: no copy.
+        let mut m = o.make_mut().expect("a persistent array");
+        m.set(0, p.root);
+        m.set(1, p.tail.into_obj());
+        m.set(2, p.size.into_obj());
+        m.set(3, p.tail_off.into_obj());
+        m.set_u64(0, p.shift as u64);
+    }
+    PArr::from_obj(o)
+}
+
+// ----- Constants -----
+
+/// `initShift`.
+pub fn init_shift() -> usize {
+    INIT_SHIFT
+}
+/// `branching`.
+pub fn branching() -> usize {
+    BRANCHING
+}
+/// `tooBig`: `USize.size / 8`.
+pub fn too_big() -> Nat {
+    Nat::from_u64(1u64 << 61)
+}
+/// `mul2Shift i shift`.
+pub fn mul2_shift(i: usize, shift: usize) -> usize {
+    shl(i, shift)
+}
+/// `div2Shift i shift`.
+pub fn div2_shift(i: usize, shift: usize) -> usize {
+    shr(i, shift)
+}
+/// `mod2Shift i shift`.
+pub fn mod2_shift(i: usize, shift: usize) -> usize {
+    i & shl(1, shift).wrapping_sub(1)
+}
+/// `mkEmptyArray`.
+pub fn mk_empty_array() -> LArray<Obj> {
+    LArray::new()
+}
+/// `empty`.
+pub fn empty() -> PArr {
+    PArr::mk(
+        PNode::from_obj(mk_node(LArray::new())),
+        LArray::new(),
+        nat(0),
+        INIT_SHIFT,
+        nat(0),
+    )
+}
+/// `isEmpty a`.
+pub fn is_empty(a: &PArr) -> bool {
+    a.size().is_zero()
+}
+
+// ----- Access -----
+
+fn get_aux_obj(inst: &Inhabited<Obj>, mut n: &Obj, mut i: usize, mut shift: usize) -> Obj {
+    loop {
+        let (is_node, a) = node_of(n);
+        if !is_node {
+            return match a.get(i) {
+                Some(v) => v.clone(),
+                None => out_of_bounds(inst),
+            };
+        }
+        match a.get(shr(i, shift)) {
+            Some(c) => {
+                i = mod2_shift(i, shift);
+                shift = shift.wrapping_sub(INIT_SHIFT);
+                n = c;
+            }
+            None => {
+                let _ = out_of_bounds(&Inhabited::<Obj>::mk(default_node()));
+                return out_of_bounds(inst);
+            }
+        }
+    }
+}
+/// `getAux n i shift`.
+pub fn get_aux(inst: &Inhabited<Obj>, n: &PNode, i: usize, shift: usize) -> Obj {
+    get_aux_obj(inst, n.as_obj(), i, shift)
+}
+/// `get! t i`.
+pub fn get_bang(inst: &Inhabited<Obj>, t: &PArr, i: &Nat) -> Obj {
+    if i >= t.tail_off() {
+        match t.tail().get(index(&i.sub(t.tail_off()))) {
+            Some(v) => v.clone(),
+            None => out_of_bounds(inst),
+        }
+    } else {
+        get_aux_obj(inst, t.root().as_obj(), usize_of_nat(i), t.shift())
+    }
+}
+
+fn set_aux_obj(n: Obj, i: usize, shift: usize, a: Obj) -> Obj {
+    if node_of(&n).0 {
+        let j = shr(i, shift);
+        let i = mod2_shift(i, shift);
+        let shift = shift.wrapping_sub(INIT_SHIFT);
+        mk_node(modify(take_array(n), j, |c| set_aux_obj(c, i, shift, a)))
+    } else {
+        mk_leaf(set_bang(take_array(n), i, a))
+    }
+}
+/// `setAux n i shift a`.
+pub fn set_aux(n: PNode, i: usize, shift: usize, a: Obj) -> PNode {
+    PNode::from_obj(set_aux_obj(n.into_obj(), i, shift, a))
+}
+/// `set t i a`.
+pub fn set(t: PArr, i: &Nat, a: Obj) -> PArr {
+    let mut p = parts(t);
+    if i >= &p.tail_off {
+        let j = index(&i.sub(&p.tail_off));
+        p.tail = set_bang(p.tail, j, a);
+    } else {
+        p.root = set_aux_obj(p.root, usize_of_nat(i), p.shift, a);
+    }
+    build(p)
+}
+
+fn modify_aux_obj(f: &Closure, n: Obj, i: usize, shift: usize) -> Obj {
+    if node_of(&n).0 {
+        let j = shr(i, shift);
+        let i = mod2_shift(i, shift);
+        let shift = shift.wrapping_sub(INIT_SHIFT);
+        mk_node(modify(take_array(n), j, |c| modify_aux_obj(f, c, i, shift)))
+    } else {
+        mk_leaf(modify(take_array(n), i, |v| f.apply1(v)))
+    }
+}
+/// `modifyAux f n i shift`.
+pub fn modify_aux(_inst: &Inhabited<Obj>, f: Obj, n: PNode, i: usize, shift: usize) -> PNode {
+    let f = Closure::from_obj(f);
+    PNode::from_obj(modify_aux_obj(&f, n.into_obj(), i, shift))
+}
+/// `modify t i f`.
+pub fn modify_(_inst: &Inhabited<Obj>, t: PArr, i: &Nat, f: Obj) -> PArr {
+    let f = Closure::from_obj(f);
+    let mut p = parts(t);
+    if i >= &p.tail_off {
+        let j = index(&i.sub(&p.tail_off));
+        p.tail = modify(p.tail, j, |v| f.apply1(v));
+    } else {
+        p.root = modify_aux_obj(&f, p.root, usize_of_nat(i), p.shift);
+    }
+    build(p)
+}
+
+// ----- Growing and shrinking -----
+
+fn mk_new_path_obj(shift: usize, a: LArray<Obj>) -> Obj {
+    if shift == 0 {
+        mk_leaf(a)
+    } else {
+        mk_node(LArray::new().push(mk_new_path_obj(shift.wrapping_sub(INIT_SHIFT), a)))
+    }
+}
+/// `mkNewPath shift a`.
+pub fn mk_new_path(shift: usize, a: LArray<Obj>) -> PNode {
+    PNode::from_obj(mk_new_path_obj(shift, a))
+}
+
+fn insert_new_leaf_obj(n: Obj, i: usize, shift: usize, a: LArray<Obj>) -> Obj {
+    if !node_of(&n).0 {
+        return n;
+    }
+    if i < BRANCHING {
+        return mk_node(take_array(n).push(mk_leaf(a)));
+    }
+    let j = shr(i, shift);
+    let i = mod2_shift(i, shift);
+    let shift = shift.wrapping_sub(INIT_SHIFT);
+    let cs = take_array(n);
+    if j < cs.len() {
+        mk_node(modify(cs, j, |c| insert_new_leaf_obj(c, i, shift, a)))
+    } else {
+        mk_node(cs.push(mk_new_path_obj(shift, a)))
+    }
+}
+/// `insertNewLeaf n i shift a`.
+pub fn insert_new_leaf(n: PNode, i: usize, shift: usize, a: LArray<Obj>) -> PNode {
+    PNode::from_obj(insert_new_leaf_obj(n.into_obj(), i, shift, a))
+}
+
+fn mk_new_tail_parts(mut p: Parts) -> Parts {
+    let limit = shl(1, p.shift.wrapping_add(INIT_SHIFT));
+    if p.size <= nat(limit) {
+        let tail = std::mem::replace(&mut p.tail, LArray::new());
+        let last = usize_of_nat(&p.size.sub(&nat(1)));
+        p.root = insert_new_leaf_obj(p.root, last, p.shift, tail);
+    } else {
+        let tail = std::mem::replace(&mut p.tail, LArray::new());
+        let path = mk_new_path_obj(p.shift, tail);
+        p.root = mk_node(LArray::new().push(p.root).push(path));
+        p.shift = p.shift.wrapping_add(INIT_SHIFT);
+    }
+    p.tail_off = p.size.clone();
+    p
+}
+/// `mkNewTail t`.
+pub fn mk_new_tail(t: PArr) -> PArr {
+    build(mk_new_tail_parts(parts(t)))
+}
+
+fn push_parts(mut p: Parts, a: Obj) -> Parts {
+    let old_size = p.size.clone();
+    p.tail = p.tail.push(a);
+    p.size = p.size.add(&nat(1));
+    if p.tail.len() < BRANCHING || old_size >= too_big() {
+        p
+    } else {
+        mk_new_tail_parts(p)
+    }
+}
+/// `push t a`.
+pub fn push(t: PArr, a: Obj) -> PArr {
+    build(push_parts(parts(t), a))
+}
+
+/// `popLeaf n`: the last leaf's array, and the node's children with it removed.
+fn pop_leaf_obj(n: Obj) -> (Option<LArray<Obj>>, LArray<Obj>) {
+    if !node_of(&n).0 {
+        return (Some(take_array(n)), LArray::new());
+    }
+    let cs = take_array(n);
+    if cs.len() == 0 {
+        return (None, LArray::new());
+    }
+    let idx = cs.len() - 1;
+    let mut cs = cs;
+    let last = {
+        let mut m = cs.make_mut();
+        let last = m.take(idx);
+        m.set(idx, default_node());
+        last
+    };
+    match pop_leaf_obj(last) {
+        (None, _) => (None, LArray::new()),
+        (Some(l), new_last) => {
+            if new_last.len() == 0 {
+                let mut cs = cs;
+                cs.make_mut().pop();
+                if cs.len() == 0 {
+                    (Some(l), LArray::new())
+                } else {
+                    (Some(l), cs)
+                }
+            } else {
+                (Some(l), cs.set(idx, mk_node(new_last)))
+            }
+        }
+    }
+}
+/// `popLeaf n`.
+pub fn pop_leaf(n: PNode) -> Prod<LOption<LArray<Obj>>, LArray<PNode>> {
+    let (l, cs) = pop_leaf_obj(n.into_obj());
+    Prod::new(LOption::from_option(l), cs.assume_elems())
+}
+/// `pop t`.
+pub fn pop(t: PArr) -> PArr {
+    let mut p = parts(t);
+    if p.tail.len() > 0 {
+        p.tail.make_mut().pop();
+        p.size = p.size.sub(&nat(1));
+        return build(p);
+    }
+    let root = std::mem::replace(&mut p.root, Obj::boxed(0));
+    let (last, new_roots) = pop_leaf_obj(root.clone());
+    let Some(mut last) = last else {
+        p.root = root;
+        return build(p);
+    };
+    drop(root);
+    last.make_mut().pop();
+    let new_size = p.size.sub(&nat(1));
+    let new_tail_off = new_size.sub(&nat(last.len()));
+    if new_roots.len() == 1 && node_of(new_roots.get(0).unwrap()).0 {
+        PArr::mk(
+            PNode::from_obj(new_roots.get(0).unwrap().clone()),
+            last,
+            new_size,
+            p.shift.wrapping_sub(INIT_SHIFT),
+            new_tail_off,
+        )
+    } else {
+        p.root = mk_node(new_roots);
+        p.size = new_size;
+        p.tail = last;
+        p.tail_off = new_tail_off;
+        build(p)
+    }
+}
+
+// ----- Folds -----
+
+/// Every element of a node, in order.
+fn for_each_node(n: &Obj, f: &mut impl FnMut(&Obj)) {
+    let (is_node, a) = node_of(n);
+    for x in a.iter() {
+        if is_node {
+            for_each_node(x, f);
+        } else {
+            f(x);
+        }
+    }
+}
+
+/// Every element from index `i` of a node of height `shift` (`foldlFromMAux`).
+fn for_each_from(n: &Obj, i: usize, shift: usize, f: &mut impl FnMut(&Obj)) {
+    let (is_node, a) = node_of(n);
+    if !is_node {
+        for x in a.iter().skip(i) {
+            f(x);
+        }
+        return;
+    }
+    let j = shr(i, shift);
+    match a.get(j) {
+        Some(c) => for_each_from(c, mod2_shift(i, shift), shift.wrapping_sub(INIT_SHIFT), f),
+        None => {
+            let _ = out_of_bounds(&Inhabited::<Obj>::mk(default_node()));
+        }
+    }
+    for c in a.iter().skip(j + 1) {
+        for_each_node(c, f);
+    }
+}
+
+/// The elements `foldl t f init start` visits, in order.
+fn for_each(t: &PArr, start: &Nat, f: &mut impl FnMut(&Obj)) {
+    if start.is_zero() {
+        for_each_node(t.root().as_obj(), f);
+        t.tail().iter().for_each(f);
+    } else if start >= t.tail_off() {
+        let from = index(&start.sub(t.tail_off()));
+        t.tail().iter().skip(from).for_each(f);
+    } else {
+        for_each_from(t.root().as_obj(), usize_of_nat(start), t.shift(), f);
+        t.tail().iter().for_each(f);
+    }
+}
+
+/// The elements, in order.
+pub(crate) fn elems(t: &PArr) -> Vec<Obj> {
+    let mut v = Vec::new();
+    for_each(t, &nat(0), &mut |x| v.push(x.clone()));
+    v
+}
+
+/// `foldl t f init start`.
+pub fn foldl(t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
+    let f = Closure::from_obj(f);
+    let mut acc = Some(init);
+    for_each(&t, start, &mut |x| {
+        acc = Some(f.apply2(acc.take().unwrap(), x.clone()));
+    });
+    acc.unwrap()
+}
+/// `foldr t f init`: the tail from the right, then the root from the right.
+pub fn foldr(t: PArr, f: Obj, init: Obj) -> Obj {
+    let f = Closure::from_obj(f);
+    elems(&t)
+        .into_iter()
+        .rev()
+        .fold(init, |acc, x| f.apply2(x, acc))
+}
+/// `filter as p`.
+pub fn filter(as_: PArr, p: Obj) -> PArr {
+    let p = Closure::from_obj(p);
+    let mut out = parts(empty());
+    for x in elems(&as_) {
+        if p.apply1(x.clone()).unbox() == Some(1) {
+            out = push_parts(out, x);
+        }
+    }
+    build(out)
+}
+/// `toArray t`.
+pub fn to_array(t: &PArr) -> LArray<Obj> {
+    LArray::from_vec(elems(t))
+}
+/// `append t₁ t₂`.
+pub fn append(t1: PArr, t2: &PArr) -> PArr {
+    if t1.size().is_zero() {
+        return t2.clone();
+    }
+    let mut p = parts(t1);
+    for x in elems(t2) {
+        p = push_parts(p, x);
+    }
+    build(p)
+}
+/// `findSome? t f`: the first `some` in order.
+pub fn find_some_q(t: PArr, f: Obj) -> LOption<Obj> {
+    let f = Closure::from_obj(f);
+    for x in elems(&t) {
+        let r = LOption::<Obj>::from_obj(f.apply1(x));
+        if r.get().is_some() {
+            return r;
+        }
+    }
+    LOption::from_option(None)
+}
+/// `findSomeRev? t f`: the first `some` from the end.
+pub fn find_some_rev_q(t: PArr, f: Obj) -> LOption<Obj> {
+    let f = Closure::from_obj(f);
+    for x in elems(&t).into_iter().rev() {
+        let r = LOption::<Obj>::from_obj(f.apply1(x));
+        if r.get().is_some() {
+            return r;
+        }
+    }
+    LOption::from_option(None)
+}
+/// `toList t`.
+pub fn to_list(t: &PArr) -> List<Obj> {
+    elems(t)
+        .into_iter()
+        .rev()
+        .fold(List::nil(), |l, x| List::cons(x, l))
+}
+/// `any a p`: in order, stopping at the first `true`.
+pub fn any(a: PArr, p: Obj) -> bool {
+    let p = Closure::from_obj(p);
+    elems(&a)
+        .into_iter()
+        .any(|x| p.apply1(x).unbox() == Some(1))
+}
+/// `all a p`: `!any a fun v => !p v`.
+pub fn all(a: PArr, p: Obj) -> bool {
+    let p = Closure::from_obj(p);
+    elems(&a)
+        .into_iter()
+        .all(|x| p.apply1(x).unbox() == Some(1))
+}
+
+fn map_node(f: &Closure, n: &Obj) -> Obj {
+    let (is_node, a) = node_of(n);
+    if is_node {
+        mk_node(LArray::from_vec(a.iter().map(|c| map_node(f, c)).collect()))
+    } else {
+        mk_leaf(LArray::from_vec(
+            a.iter().map(|x| f.apply1(x.clone())).collect(),
+        ))
+    }
+}
+/// `map f t`: the root, then the tail.
+pub fn map(f: Obj, t: PArr) -> PArr {
+    let f = Closure::from_obj(f);
+    let mut p = parts(t);
+    let root = map_node(&f, &p.root);
+    p.tail = LArray::from_vec(p.tail.iter().map(|x| f.apply1(x.clone())).collect());
+    p.root = root;
+    build(p)
+}
+
+// ----- Monadic folds -----
+
+/// `foldlM t f init start`.
+pub fn foldl_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
+    let mut items = Vec::new();
+    for_each(&t, start, &mut |x| items.push(x.clone()));
+    let items = LArray::from_vec(items);
+    Dict::new(&inst).fold_with(items, 0, init, vec![f], crate::monad::step_item)
+}
+/// `forM t f start`.
+pub fn for_m(inst: Monad<Obj>, t: PArr, f: Obj, start: &Nat) -> Obj {
+    let mut items = Vec::new();
+    for_each(&t, start, &mut |x| items.push(x.clone()));
+    let items = LArray::from_vec(items);
+    Dict::new(&inst).fold_with(
+        items,
+        0,
+        Obj::boxed(0),
+        vec![f],
+        crate::monad::step_item_unit,
+    )
+}
+
+// ----- Statistics and construction -----
+
+fn collect_stats_obj(n: &Obj, s: Stats, d: &Nat) -> Stats {
+    let one = nat(1);
+    let max = if d >= s.depth() {
+        d.clone()
+    } else {
+        s.depth().clone()
+    };
+    let s = Stats::mk(s.num_nodes().add(&one), max, s.tail_size().clone());
+    let (is_node, a) = node_of(n);
+    if !is_node {
+        return s;
+    }
+    let d1 = d.add(&one);
+    a.iter().fold(s, |s, c| collect_stats_obj(c, s, &d1))
+}
+/// `collectStats n s d`.
+pub fn collect_stats(n: &PNode, s: Stats, d: Nat) -> Stats {
+    collect_stats_obj(n.as_obj(), s, &d)
+}
+/// `stats r`.
+pub fn stats(r: &PArr) -> Stats {
+    collect_stats_obj(
+        r.root().as_obj(),
+        Stats::mk(nat(0), nat(0), nat(r.tail().len())),
+        &nat(0),
+    )
+}
+/// `Stats.toString s`.
+pub fn stats_to_string(s: Stats) -> LString {
+    LString::new(&format!(
+        "{{nodes := {}, depth := {}, tail size := {}}}",
+        s.num_nodes(),
+        s.depth(),
+        s.tail_size()
+    ))
+}
+/// `mkPersistentArray n v`: `v` pushed `n` times.
+pub fn mk_persistent_array(n: Nat, v: Obj) -> Obj {
+    let mut p = parts(empty());
+    for _ in 0..index(&n) {
+        p = push_parts(p, v.clone());
+    }
+    build(p).into_obj()
+}
+/// `mkPArray n v`.
+pub fn mk_p_array(n: Nat, v: Obj) -> Obj {
+    mk_persistent_array(n, v)
+}
+/// `List.toPArray' xs`.
+pub fn list_to_p_array(xs: List<Obj>) -> PArr {
+    let mut p = parts(empty());
+    for x in xs.iter() {
+        p = push_parts(p, x.clone());
+    }
+    build(p)
+}
+/// `Array.toPArray' xs`.
+pub fn array_to_p_array(xs: &LArray<Obj>) -> PArr {
+    let mut p = parts(empty());
+    for x in xs.iter() {
+        p = push_parts(p, x.clone());
+    }
+    build(p)
+}
+
+/// `foldrM t f init` (src/Lean/Data/PersistentArray.lean): `foldrMAux f t.root (← t.tail.foldrM
+/// f init)`, the elements from the last (the tail's end) to the first.
+pub fn foldr_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj) -> Obj {
+    let mut items = elems(&t);
+    items.reverse();
+    Dict::new(&inst).fold_with(
+        LArray::from_vec(items),
+        0,
+        init,
+        vec![f],
+        crate::monad::step_item_r,
+    )
+}
+
+// ----- Monadic searches, `forIn` and `mapM` (src/Lean/Data/PersistentArray.lean) -----
+//
+// Each walks the elements in the order Lean's `…Aux` recursion visits them (the root's leaves left
+// to right, then the tail; reversed for the `Rev` forms), its continuation's Lean values its
+// captures (spec 003 FR13).
+
+/// `p items[i]`, then `pure true` at the first `true` (`<||>`), `pure false` past the end.
+fn any_m_from(d: &Dict, items: LArray<Obj>, i: usize, p: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        return d.pure(Obj::boxed(0));
+    };
+    let r = Closure::cast_ref(&p).apply1(x);
+    d.bind_with(r, vec![d.inst(), items.into_obj(), p], move |c, b| {
+        let d = Dict::of(&c[0]);
+        if b.unbox() == Some(1) {
+            d.pure(Obj::boxed(1))
+        } else {
+            any_m_from(&d, LArray::from_obj(c[1].clone()), i + 1, c[2].clone())
+        }
+    })
+}
+
+/// `anyM t p`: `anyMAux p t.root <||> t.tail.anyM p`.
+pub fn any_m(inst: Monad<Obj>, t: PArr, p: Obj) -> Obj {
+    any_m_from(&Dict::new(&inst), LArray::from_vec(elems(&t)), 0, p)
+}
+
+/// `f items[i]`, then `pure (some b)` at the first `some b`, `pure none` past the end.
+pub(crate) fn find_some_m_from(d: &Dict, items: LArray<Obj>, i: usize, f: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        return d.pure(lean_types::Option::<Obj>::none().into_obj());
+    };
+    let r = Closure::cast_ref(&f).apply1(x);
+    d.bind_with(r, vec![d.inst(), items.into_obj(), f], move |c, o| {
+        let d = Dict::of(&c[0]);
+        if lean_types::Option::<Obj>::cast_ref(&o).get().is_some() {
+            d.pure(o)
+        } else {
+            find_some_m_from(&d, LArray::from_obj(c[1].clone()), i + 1, c[2].clone())
+        }
+    })
+}
+
+/// `findSomeM? t f`: the root's leaves, then the tail.
+pub fn find_some_m_q(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
+    find_some_m_from(&Dict::new(&inst), LArray::from_vec(elems(&t)), 0, f)
+}
+
+/// `findSomeRevM? t f`: the tail from its end, then the root's leaves from the last.
+pub fn find_some_rev_m_q(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
+    let mut items = elems(&t);
+    items.reverse();
+    find_some_m_from(&Dict::new(&inst), LArray::from_vec(items), 0, f)
+}
+
+/// `f items[i] b` over `ForInStep` (`.done b` constructor 0, `.yield b` 1), stopping at `.done`.
+fn for_in_from(d: &Dict, items: LArray<Obj>, i: usize, b: Obj, f: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        return d.pure(b);
+    };
+    let r = Closure::cast_ref(&f).apply2(x, b);
+    d.bind_with(r, vec![d.inst(), items.into_obj(), f], move |c, step| {
+        let s = step.ctor().expect("ForInStep");
+        let d = Dict::of(&c[0]);
+        if s.tag() == 0 {
+            d.pure(s.field(0).clone())
+        } else {
+            for_in_from(
+                &d,
+                LArray::from_obj(c[1].clone()),
+                i + 1,
+                s.field(0).clone(),
+                c[2].clone(),
+            )
+        }
+    })
+}
+
+/// `PersistentArray.forIn t init f`: the root's leaves, then the tail, until `.done`.
+pub fn for_in(inst: Monad<Obj>, t: &PArr, init: Obj, f: Obj) -> Obj {
+    for_in_from(&Dict::new(&inst), LArray::from_vec(elems(t)), 0, init, f)
+}
+
+/// `n` with its elements replaced, in order, by the next of `vals`.
+fn rebuild_node(n: &Obj, vals: &mut std::slice::Iter<'_, Obj>) -> Obj {
+    let (is_node, a) = node_of(n);
+    if is_node {
+        mk_node(LArray::from_vec(
+            a.iter().map(|c| rebuild_node(c, vals)).collect(),
+        ))
+    } else {
+        mk_leaf(LArray::from_vec(
+            a.iter()
+                .map(|_| vals.next().expect("a mapped element").clone())
+                .collect(),
+        ))
+    }
+}
+
+/// `f items[i]` pushed onto `acc`; past the end, `t` rebuilt from `acc` in its own shape.
+fn map_m_from(d: &Dict, items: LArray<Obj>, i: usize, acc: LArray<Obj>, f: Obj, t: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        let vals: Vec<Obj> = acc.iter().cloned().collect();
+        let mut it = vals.iter();
+        let mut p = parts(PArr::from_obj(t));
+        p.root = rebuild_node(&p.root, &mut it);
+        p.tail = LArray::from_vec(
+            p.tail
+                .iter()
+                .map(|_| it.next().expect("a mapped element").clone())
+                .collect(),
+        );
+        return d.pure(build(p).into_obj());
+    };
+    let r = Closure::cast_ref(&f).apply1(x);
+    d.bind_with(
+        r,
+        vec![d.inst(), items.into_obj(), acc.into_obj(), f, t],
+        move |c, y| {
+            let d = Dict::of(&c[0]);
+            let acc = LArray::<Obj>::from_obj(c[2].clone()).push(y);
+            map_m_from(
+                &d,
+                LArray::from_obj(c[1].clone()),
+                i + 1,
+                acc,
+                c[3].clone(),
+                c[4].clone(),
+            )
+        },
+    )
+}
+
+/// `mapM f t`: `mapMAux f t.root`, then `t.tail.mapM f`, in `t`'s shape.
+pub fn map_m(inst: Monad<Obj>, f: Obj, t: PArr) -> Obj {
+    let items = LArray::from_vec(elems(&t));
+    map_m_from(&Dict::new(&inst), items, 0, LArray::new(), f, t.into_obj())
+}
+
+lean_obj::import! {
+    pap fn stats_to_string_pap() -> Closure = "l_Lean_PersistentArray_Stats_toString" / 1;
+}
+
+/// `instance : ToString Stats := ⟨Stats.toString⟩` (src/Lean/Data/PersistentArray.lean).
+pub fn inst_to_string_stats() -> Obj {
+    stats_to_string_pap().into_obj()
+}

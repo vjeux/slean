@@ -1,0 +1,1193 @@
+//! Derive macros for the instances Lean's deriving handlers generate (spec 002 FR17,
+//! Lean/Elab/Deriving/*.lean). `cargo xtask abi-gen --safe` puts them on the generated
+//! lean-types, with `#[lean(..)]` attributes describing the Lean type; they are never written by
+//! hand. The derived code follows the handler's: field order, JSON keys, `?` fields, error texts.
+//! It runs over the traits and base instances of lean-types' `derive` module.
+//!
+//! Attributes (one item per attribute):
+//! - `#[lean(name = "Lean.Lsp.Location", rust = Location, structure)]` (or `inductive`, or
+//!   `enumeration` on a Rust enum, whose variants carry `#[lean(ctor = "error")]`);
+//! - structures: `#[lean(field = "range?", get = range_q, ty = T)]` per flattened field, in order
+//!   (`get` a dotted path of getters through parent structures), then
+//!   `#[lean(mk = <expr>)]`, the constructor over the fields' `get` names' last segments;
+//! - inductives: `#[lean(ctor = "baz", variant = Baz, mk = <expr>, fields(a: T = "x", b: U = _))]`
+//!   per constructor: the view variant, its fields (view field, type, binder name or `_` for a
+//!   macro-scoped one) and the constructor over them.
+//! - `LeanConfig` (the descriptor of a configuration type, spec 002 FR20): on structures,
+//!   `#[lean(proj = "S.x", of = "x")]` per flattened field (the projection of the structure
+//!   declaring it), `#[lean(arg = getter, ty = T)]` per constructor field in order (subobjects
+//!   whole) and `#[lean(struct_ctor = "S.mk")]`; `#[lean(config_unsupported)]` on a type Lean's
+//!   `EvalTerm`/`EvalExpr` handler rejects; kind `trivial` (with its field's `arg`) for a
+//!   structure represented by its only field, a configuration structure.
+
+#![forbid(unsafe_code)]
+
+use proc_macro::TokenStream;
+use proc_macro2::TokenStream as Tokens;
+use quote::{format_ident, quote};
+use syn::parse::{Parse, ParseStream};
+use syn::punctuated::Punctuated;
+use syn::{DeriveInput, Expr, Ident, LitStr, Path, Token, Type, parenthesized};
+
+/// One flattened structure field.
+struct Field {
+    /// The Lean field name (`range?`).
+    name: String,
+    /// The getters from the structure to the field.
+    get: Vec<Ident>,
+    ty: Type,
+}
+/// One constructor argument.
+struct Arg {
+    ident: Ident,
+    ty: Type,
+    /// The binder's user name, `None` when macro-scoped.
+    user: Option<String>,
+}
+struct Ctor {
+    name: String,
+    variant: Ident,
+    mk: Expr,
+    args: Vec<Arg>,
+}
+enum Shape {
+    Structure {
+        /// `Repr`: each direct field's name, and its getter unless it is a type or a proof.
+        repr: Vec<(String, Option<Ident>)>,
+        fields: Vec<Field>,
+        /// The constructor over the fields' variables (`FromJson`).
+        mk: Option<Expr>,
+        /// The constructor's own fields (subobjects whole), by getter, for `BEq` and `Hashable`.
+        raw: Vec<Ident>,
+    },
+    Inductive {
+        ctors: Vec<Ctor>,
+        /// `Repr`: each constructor's full name, variant, and explicit arguments (`None` for a type
+        /// or a proof).
+        repr: Vec<(String, Ident, Vec<Option<Ident>>)>,
+    },
+    /// A Rust enum (every constructor nullary): variant, constructor name, and full constructor
+    /// name (`Repr`).
+    Enumeration {
+        ctors: Vec<(Ident, String, Option<String>)>,
+    },
+}
+struct Info {
+    name: String,
+    rust: Path,
+    shape: Shape,
+    /// `LeanConfig`'s items (spec 002 FR20): projections, direct fields, constructor name.
+    config: ConfigItems,
+}
+
+/// The `#[lean(..)]` items only `LeanConfig` reads.
+#[derive(Default)]
+struct ConfigItems {
+    /// `(field, projection function)` per flattened field.
+    projs: Vec<(String, String)>,
+    /// A structure's constructor fields in order (subobjects whole): getter and type.
+    args: Vec<(Ident, Type)>,
+    /// A structure's constructor name.
+    struct_ctor: Option<String>,
+    /// `config_unsupported`: Lean's deriving handler rejects the type (no derived
+    /// `EvalTerm`/`EvalExpr`), so its descriptor type is `Unsupported`.
+    unsupported: bool,
+    /// A trivial structure: the same object as its only field (a configuration structure),
+    /// whose descriptor it takes under its own name.
+    trivial: bool,
+    /// `dflt_arg = <expr>` per constructor field, in order: the field's default (`LeanDefault`).
+    dflt_args: Vec<Expr>,
+    /// `dflt_set = "f", value = <expr>`: an inherited field's default this structure overrides.
+    dflt_sets: Vec<(String, Expr)>,
+}
+
+/// The items of one `#[lean(..)]` attribute.
+enum Item {
+    Type {
+        name: String,
+        rust: Path,
+        kind: Ident,
+    },
+    Field(Field),
+    Raw(Ident),
+    Mk(Expr),
+    Ctor(Ctor),
+    EnumCtor(String, Option<String>),
+    ReprField(String, Option<Ident>),
+    ReprCtor(String, Ident, Vec<Option<Ident>>),
+    /// `proj = "S.x", of = "x"` (LeanConfig).
+    Proj(String, String),
+    /// `arg = getter, ty = T` (LeanConfig).
+    Arg(Ident, Type),
+    /// `struct_ctor = "S.mk"` (LeanConfig).
+    StructCtor(String),
+    /// `config_unsupported` (LeanConfig).
+    ConfigUnsupported,
+    /// `dflt_arg = <expr>` (LeanConfig).
+    DfltArg(Expr),
+    /// `dflt_set = "f", value = <expr>` (LeanConfig).
+    DfltSet(String, Expr),
+}
+
+fn key(input: ParseStream, k: &str) -> syn::Result<()> {
+    let id: Ident = input.parse()?;
+    if id != k {
+        return Err(syn::Error::new(id.span(), format!("expected `{k}`")));
+    }
+    input.parse::<Token![=]>()?;
+    Ok(())
+}
+fn comma(input: ParseStream) -> syn::Result<()> {
+    input.parse::<Token![,]>().map(|_| ())
+}
+
+impl Parse for Arg {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let ident: Ident = input.parse()?;
+        input.parse::<Token![:]>()?;
+        let ty: Type = input.parse()?;
+        input.parse::<Token![=]>()?;
+        let user = if input.peek(Token![_]) {
+            input.parse::<Token![_]>()?;
+            None
+        } else {
+            Some(input.parse::<LitStr>()?.value())
+        };
+        Ok(Arg { ident, ty, user })
+    }
+}
+
+impl Parse for Item {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let head: Ident = input.fork().parse()?;
+        match head.to_string().as_str() {
+            "name" => {
+                key(input, "name")?;
+                let name = input.parse::<LitStr>()?.value();
+                comma(input)?;
+                key(input, "rust")?;
+                let rust: Path = input.parse()?;
+                comma(input)?;
+                let kind: Ident = input.parse()?;
+                Ok(Item::Type { name, rust, kind })
+            }
+            "field" => {
+                key(input, "field")?;
+                let name = input.parse::<LitStr>()?.value();
+                comma(input)?;
+                key(input, "get")?;
+                let get: Punctuated<Ident, Token![.]> =
+                    Punctuated::parse_separated_nonempty(input)?;
+                comma(input)?;
+                key(input, "ty")?;
+                let ty: Type = input.parse()?;
+                Ok(Item::Field(Field {
+                    name,
+                    get: get.into_iter().collect(),
+                    ty,
+                }))
+            }
+            "mk" => {
+                key(input, "mk")?;
+                Ok(Item::Mk(input.parse()?))
+            }
+            "raw" => {
+                key(input, "raw")?;
+                Ok(Item::Raw(input.parse()?))
+            }
+            "ctor" => {
+                key(input, "ctor")?;
+                let name = input.parse::<LitStr>()?.value();
+                if input.is_empty() {
+                    return Ok(Item::EnumCtor(name, None));
+                }
+                if input.peek2(Ident) && input.fork().parse::<Token![,]>().is_ok() {
+                    let fork = input.fork();
+                    fork.parse::<Token![,]>()?;
+                    let k: Ident = fork.parse()?;
+                    if k == "full" {
+                        comma(input)?;
+                        key(input, "full")?;
+                        let full = input.parse::<LitStr>()?.value();
+                        return Ok(Item::EnumCtor(name, Some(full)));
+                    }
+                }
+                comma(input)?;
+                key(input, "variant")?;
+                let variant: Ident = input.parse()?;
+                comma(input)?;
+                key(input, "mk")?;
+                let mk: Expr = input.parse()?;
+                comma(input)?;
+                let f: Ident = input.parse()?;
+                if f != "fields" {
+                    return Err(syn::Error::new(f.span(), "expected `fields`"));
+                }
+                let content;
+                parenthesized!(content in input);
+                let args: Punctuated<Arg, Token![,]> = Punctuated::parse_terminated(&content)?;
+                Ok(Item::Ctor(Ctor {
+                    name,
+                    variant,
+                    mk,
+                    args: args.into_iter().collect(),
+                }))
+            }
+            "reprfield" => {
+                key(input, "reprfield")?;
+                let name = input.parse::<LitStr>()?.value();
+                if input.is_empty() {
+                    return Ok(Item::ReprField(name, None));
+                }
+                comma(input)?;
+                key(input, "get")?;
+                Ok(Item::ReprField(name, Some(input.parse()?)))
+            }
+            "reprctor" => {
+                key(input, "reprctor")?;
+                let full = input.parse::<LitStr>()?.value();
+                comma(input)?;
+                key(input, "variant")?;
+                let variant: Ident = input.parse()?;
+                comma(input)?;
+                let f: Ident = input.parse()?;
+                if f != "args" {
+                    return Err(syn::Error::new(f.span(), "expected `args`"));
+                }
+                let content;
+                parenthesized!(content in input);
+                let mut args = Vec::new();
+                while !content.is_empty() {
+                    if content.peek(Token![_]) {
+                        content.parse::<Token![_]>()?;
+                        args.push(None);
+                    } else {
+                        args.push(Some(content.parse::<Ident>()?));
+                    }
+                    if !content.is_empty() {
+                        content.parse::<Token![,]>()?;
+                    }
+                }
+                Ok(Item::ReprCtor(full, variant, args))
+            }
+            "proj" => {
+                key(input, "proj")?;
+                let proj = input.parse::<LitStr>()?.value();
+                comma(input)?;
+                key(input, "of")?;
+                let of = input.parse::<LitStr>()?.value();
+                Ok(Item::Proj(of, proj))
+            }
+            "arg" => {
+                key(input, "arg")?;
+                let get: Ident = input.parse()?;
+                comma(input)?;
+                key(input, "ty")?;
+                Ok(Item::Arg(get, input.parse()?))
+            }
+            "struct_ctor" => {
+                key(input, "struct_ctor")?;
+                Ok(Item::StructCtor(input.parse::<LitStr>()?.value()))
+            }
+            "config_unsupported" => {
+                let _: Ident = input.parse()?;
+                Ok(Item::ConfigUnsupported)
+            }
+            "dflt_arg" => {
+                key(input, "dflt_arg")?;
+                Ok(Item::DfltArg(input.parse()?))
+            }
+            "dflt_set" => {
+                key(input, "dflt_set")?;
+                let f = input.parse::<LitStr>()?.value();
+                comma(input)?;
+                key(input, "value")?;
+                Ok(Item::DfltSet(f, input.parse()?))
+            }
+            _ => Err(syn::Error::new(
+                head.span(),
+                "unknown `lean` attribute item",
+            )),
+        }
+    }
+}
+
+fn info(input: &DeriveInput) -> syn::Result<Info> {
+    let mut ty: Option<(String, Path, Ident)> = None;
+    let mut fields = Vec::new();
+    let mut raw = Vec::new();
+    let mut mk = None;
+    let mut ctors = Vec::new();
+    let mut repr_fields = Vec::new();
+    let mut repr_ctors = Vec::new();
+    let mut config = ConfigItems::default();
+    for a in input.attrs.iter().filter(|a| a.path().is_ident("lean")) {
+        match a.parse_args::<Item>()? {
+            Item::Type { name, rust, kind } => ty = Some((name, rust, kind)),
+            Item::Field(f) => fields.push(f),
+            Item::Raw(r) => raw.push(r),
+            Item::Mk(e) => mk = Some(e),
+            Item::Ctor(c) => ctors.push(c),
+            Item::ReprField(n, g) => repr_fields.push((n, g)),
+            Item::ReprCtor(full, v, args) => repr_ctors.push((full, v, args)),
+            Item::Proj(of, proj) => config.projs.push((of, proj)),
+            Item::Arg(g, t) => config.args.push((g, t)),
+            Item::StructCtor(c) => config.struct_ctor = Some(c),
+            Item::ConfigUnsupported => config.unsupported = true,
+            Item::DfltArg(e) => config.dflt_args.push(e),
+            Item::DfltSet(f, e) => config.dflt_sets.push((f, e)),
+            Item::EnumCtor(..) => {
+                return Err(syn::Error::new_spanned(
+                    a,
+                    "`ctor = \"..\"` alone goes on a variant",
+                ));
+            }
+        }
+    }
+    let Some((name, rust, kind)) = ty else {
+        return Err(syn::Error::new_spanned(
+            &input.ident,
+            "missing #[lean(name = ..)]",
+        ));
+    };
+    let shape = match kind.to_string().as_str() {
+        "structure" => Shape::Structure {
+            repr: repr_fields,
+            fields,
+            raw,
+            mk,
+        },
+        "inductive" => Shape::Inductive {
+            ctors,
+            repr: repr_ctors,
+        },
+        // A trivial structure (represented by its only field), for `LeanConfig` only.
+        "trivial" => {
+            config.trivial = true;
+            Shape::Structure {
+                repr: Vec::new(),
+                fields: Vec::new(),
+                raw: Vec::new(),
+                mk: None,
+            }
+        }
+        "enumeration" => {
+            let syn::Data::Enum(e) = &input.data else {
+                return Err(syn::Error::new_spanned(
+                    &input.ident,
+                    "`enumeration` needs an enum",
+                ));
+            };
+            let mut cs = Vec::new();
+            for v in &e.variants {
+                let mut ctor = None;
+                for a in v.attrs.iter().filter(|a| a.path().is_ident("lean")) {
+                    if let Item::EnumCtor(n, full) = a.parse_args::<Item>()? {
+                        ctor = Some((n, full));
+                    }
+                }
+                let (n, full) =
+                    ctor.ok_or_else(|| syn::Error::new_spanned(v, "missing #[lean(ctor = ..)]"))?;
+                cs.push((v.ident.clone(), n, full));
+            }
+            Shape::Enumeration { ctors: cs }
+        }
+        k => return Err(syn::Error::new(kind.span(), format!("unknown kind `{k}`"))),
+    };
+    Ok(Info {
+        name,
+        rust,
+        shape,
+        config,
+    })
+}
+
+/// An identifier of the derived code itself, apart from the type's field names (`mixed_site`).
+fn hyg(s: &str) -> Ident {
+    Ident::new(s, proc_macro2::Span::mixed_site())
+}
+fn lit(s: &str) -> LitStr {
+    LitStr::new(s, proc_macro2::Span::call_site())
+}
+/// The variable a structure field binds: its getter path's last segment.
+fn var(f: &Field) -> Ident {
+    f.get.last().expect("a getter").clone()
+}
+/// `self.a().b()` for the getter path `a.b`.
+fn access(this: Tokens, f: &Field) -> Tokens {
+    let mut e = this;
+    for g in &f.get {
+        e = quote!(#e.#g());
+    }
+    e
+}
+
+fn to_json(info: &Info) -> Tokens {
+    let pairs = hyg("pairs");
+    let rust = &info.rust;
+    let rt = quote!(crate::derive);
+    let json = quote!(crate::lean::data::json::basic::Json);
+    let body = match &info.shape {
+        Shape::Structure { fields, .. } => {
+            let pushes = fields.iter().map(|f| {
+                let (key, opt) = match f.name.strip_suffix('?') {
+                    Some(k) => (k.trim_end_matches('?').to_string(), true),
+                    None => (f.name.clone(), false),
+                };
+                let k = lit(&key);
+                let get = access(quote!(self), f);
+                if opt {
+                    quote!(#pairs.extend(#rt::opt::<R, _>(#k, #get));)
+                } else {
+                    quote!(#pairs.push((lean_obj::LString::new(#k), (#get).to_json::<R>()));)
+                }
+            });
+            quote! {
+                let mut #pairs = Vec::new();
+                #(#pushes)*
+                R::mk_obj(#pairs)
+            }
+        }
+        Shape::Inductive { ctors, .. } => {
+            let mut view = rust.clone();
+            if let Some(s) = view.segments.last_mut() {
+                s.ident = format_ident!("{}View", s.ident);
+            }
+            let arms = ctors.iter().map(|c| {
+                let variant = &c.variant;
+                let name = lit(&c.name);
+                let ids: Vec<&Ident> = c.args.iter().map(|a| &a.ident).collect();
+                let pat = if ids.is_empty() {
+                    quote!(#view::#variant { .. })
+                } else {
+                    quote!(#view::#variant { #(#ids,)* .. })
+                };
+                let jsons: Vec<Tokens> = c
+                    .args
+                    .iter()
+                    .map(|a| {
+                        let id = &a.ident;
+                        quote!((#id).to_json::<R>())
+                    })
+                    .collect();
+                let named = c.args.iter().all(|a| a.user.is_some());
+                let rhs = if c.args.is_empty() {
+                    quote!(<#json as crate::lean::data::json::basic::JsonApi>::str(lean_obj::LString::new(#name)))
+                } else if !named && c.args.len() == 1 {
+                    let j = &jsons[0];
+                    quote!(R::mk_obj(vec![(lean_obj::LString::new(#name), #j)]))
+                } else if !named {
+                    quote!(R::mk_obj(vec![(
+                        lean_obj::LString::new(#name),
+                        <#json as crate::lean::data::json::basic::JsonApi>::arr(lean_obj::LArray::from_vec(vec![#(#jsons),*])),
+                    )]))
+                } else {
+                    let users: Vec<LitStr> = c.args.iter().map(|a| lit(a.user.as_deref().unwrap_or(""))).collect();
+                    quote!(R::mk_obj(vec![(
+                        lean_obj::LString::new(#name),
+                        R::mk_obj(vec![#((lean_obj::LString::new(#users), #jsons)),*]),
+                    )]))
+                };
+                quote!(#pat => #rhs,)
+            });
+            quote! {
+                match self.view() {
+                    #(#arms)*
+                    #[allow(unreachable_patterns)]
+                    _ => unreachable!(),
+                }
+            }
+        }
+        Shape::Enumeration { ctors } => {
+            let arms = ctors.iter().map(|(v, n, _)| {
+                let n = lit(n);
+                quote!(#rust::#v => #n,)
+            });
+            quote! {
+                <#json as crate::lean::data::json::basic::JsonApi>::str(lean_obj::LString::new(match self { #(#arms)* }))
+            }
+        }
+    };
+    quote! {
+        impl #rt::ToJson for #rust {
+            fn to_json<R: #rt::JsonRt>(&self) -> #json {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #[allow(unused_imports)]
+                use #rt::ToJson as _;
+                #body
+            }
+        }
+    }
+}
+
+fn from_json(info: &Info) -> Tokens {
+    let (j, jsons, tag) = (hyg("j"), hyg("jsons"), hyg("tag"));
+    let rust = &info.rust;
+    let rt = quote!(crate::derive);
+    let json = quote!(crate::lean::data::json::basic::Json);
+    let tyname = lit(&info.name);
+    let body = match &info.shape {
+        Shape::Structure { fields, mk, .. } => {
+            let Some(mk) = mk else {
+                return syn::Error::new(proc_macro2::Span::call_site(), "missing #[lean(mk = ..)]")
+                    .to_compile_error();
+            };
+            let lets = fields.iter().map(|f| {
+                let v = var(f);
+                let ty = &f.ty;
+                let key = lit(f.name.trim_end_matches('?'));
+                let fname = lit(&f.name);
+                quote! {
+                    let #v = #rt::field_error(#rt::get_obj_val_as::<R, #ty>(#j, #key), #tyname, #fname)?;
+                }
+            });
+            quote! {
+                #(#lets)*
+                Ok(#mk)
+            }
+        }
+        Shape::Inductive { ctors, .. } => {
+            let arms = ctors.iter().map(|c| {
+                let name = lit(&c.name);
+                let mk = &c.mk;
+                if c.args.is_empty() {
+                    return quote!(#name => Ok(#mk),);
+                }
+                let n = c.args.len();
+                let names = if c.args.iter().all(|a| a.user.is_some()) {
+                    let users: Vec<LitStr> = c
+                        .args
+                        .iter()
+                        .map(|a| lit(a.user.as_deref().unwrap_or("")))
+                        .collect();
+                    quote!(Some(&[#(#users),*][..]))
+                } else {
+                    quote!(None)
+                };
+                let lets = c.args.iter().enumerate().map(|(i, a)| {
+                    let id = &a.ident;
+                    let ty = &a.ty;
+                    quote!(let #id = <#ty as #rt::FromJson>::from_json::<R>(&#jsons[#i])?;)
+                });
+                quote! {
+                    #name => {
+                        let #jsons = R::parse_ctor_fields(#j, #name, #n, #names)?;
+                        #(#lets)*
+                        Ok(#mk)
+                    }
+                }
+            });
+            quote! {
+                match R::get_tag_q(#j) {
+                    Some(#tag) => match #tag.as_str() {
+                        #(#arms)*
+                        _ => Err(lean_obj::LString::new("no inductive constructor matched")),
+                    },
+                    None => Err(lean_obj::LString::new("no inductive tag found")),
+                }
+            }
+        }
+        Shape::Enumeration { ctors } => {
+            let arms = ctors.iter().map(|(v, n, _)| {
+                let n = lit(n);
+                quote!(#n => Ok(#rust::#v),)
+            });
+            quote! {
+                match R::get_tag_q(#j) {
+                    Some(#tag) => match #tag.as_str() {
+                        #(#arms)*
+                        _ => Err(lean_obj::LString::new("no inductive constructor matched")),
+                    },
+                    None => Err(lean_obj::LString::new("no inductive tag found")),
+                }
+            }
+        }
+    };
+    quote! {
+        impl #rt::FromJson for #rust {
+            fn from_json<R: #rt::JsonRt>(#j: &#json) -> Result<Self, lean_obj::LString> {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #body
+            }
+        }
+    }
+}
+
+/// `deriving Repr` (Lean/Elab/Deriving/Repr.lean): a structure as `{ f := v, .. }` (a type or a
+/// proof as `_`), a constructor as its full name applied to its explicit arguments.
+fn repr(info: &Info) -> Tokens {
+    let (fields, rhs, nn, prec) = (hyg("fields"), hyg("rhs"), hyg("n"), hyg("prec"));
+    let rust = &info.rust;
+    let rt = quote!(crate::derive);
+    let body = match &info.shape {
+        Shape::Structure { repr, .. } => {
+            let steps = repr.iter().enumerate().map(|(i, (name, get))| {
+                let n = lit(name);
+                let sep = if i == 0 {
+                    quote!()
+                } else {
+                    quote!(#fields = #rt::app(#rt::app(#fields, #rt::text(",")), <Format as FormatApi>::line());)
+                };
+                let value = match get {
+                    None => quote!(#rt::text("_")),
+                    Some(g) => {
+                        let indent = (name.chars().count() + 4) as i64;
+                        quote!(#rt::group(#rt::nest(#indent, #rt::repr_prec::<R, _>(&self.#g(), 0))))
+                    }
+                };
+                quote! {
+                    #sep
+                    #fields = #rt::app(#rt::app(#rt::app(#fields, #rt::text(#n)), #rt::text(" := ")), #value);
+                }
+            });
+            quote! {
+                let mut #fields = <Format as FormatApi>::nil();
+                #(#steps)*
+                let _ = #prec;
+                #rt::bracket("{ ", #fields, " }")
+            }
+        }
+        Shape::Inductive { repr, .. } => {
+            let view = view_of(rust);
+            let arms = repr.iter().map(|(full, variant, args)| {
+                let full = lit(full);
+                let ids: Vec<&Ident> = args.iter().flatten().collect();
+                let steps = args.iter().map(|a| {
+                    let v = match a {
+                        Some(id) => quote!(#rt::repr_prec::<R, _>(&#id, #rt::MAX_PREC)),
+                        None => quote!(#rt::text("_")),
+                    };
+                    quote!(#rhs = #rt::app(#rt::app(#rhs, <Format as FormatApi>::line()), #v);)
+                });
+                quote! {
+                    #view::#variant { #(#ids,)* .. } => {
+                        let mut #rhs = #rt::text(#full);
+                        #(#steps)*
+                        let #nn = if #prec >= #rt::MAX_PREC { 1 } else { 2 };
+                        #rt::add_app_paren(#rt::group(#rt::nest(#nn, #rhs)), #prec)
+                    }
+                }
+            });
+            quote! {
+                match self.view() {
+                    #(#arms)*
+                    #[allow(unreachable_patterns)]
+                    _ => unreachable!(),
+                }
+            }
+        }
+        Shape::Enumeration { ctors } => {
+            let arms = ctors.iter().map(|(v, short, full)| {
+                let full = lit(full.as_deref().unwrap_or(short));
+                quote!(#rust::#v => #full,)
+            });
+            quote! {
+                let #rhs = #rt::text(match self { #(#arms)* });
+                let #nn = if #prec >= #rt::MAX_PREC { 1 } else { 2 };
+                #rt::add_app_paren(#rt::group(#rt::nest(#nn, #rhs)), #prec)
+            }
+        }
+    };
+    quote! {
+        impl #rt::Repr for #rust {
+            fn repr_prec<R: #rt::ReprRt>(&self, #prec: u64) -> crate::init::data::format::basic::Format {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #[allow(unused_imports)]
+                use crate::init::data::format::basic::{Format, FormatApi};
+                #body
+            }
+        }
+    }
+}
+
+/// The view enum of an inductive `rust` (`<T>View`, next to `T`).
+fn view_of(rust: &Path) -> Path {
+    let mut view = rust.clone();
+    if let Some(s) = view.segments.last_mut() {
+        s.ident = format_ident!("{}View", s.ident);
+    }
+    view
+}
+
+/// `deriving Hashable` (Lean/Elab/Deriving/Hashable.lean): `mixHash` from the constructor's
+/// index over its fields' hashes, in order.
+fn hashable(info: &Info) -> Tokens {
+    let h = hyg("h");
+    let rust = &info.rust;
+    let rt = quote!(crate::derive);
+    let body = match &info.shape {
+        Shape::Structure { raw, .. } => {
+            let steps = raw
+                .iter()
+                .map(|g| quote!(#h = #rt::mix_hash(#h, #rt::hash(&self.#g()));));
+            quote! {
+                let mut #h: u64 = 0;
+                #(#steps)*
+                #h
+            }
+        }
+        Shape::Inductive { ctors, .. } => {
+            let view = view_of(rust);
+            let arms = ctors.iter().enumerate().map(|(i, c)| {
+                let variant = &c.variant;
+                let idx = i as u64;
+                let ids: Vec<&Ident> = c.args.iter().map(|a| &a.ident).collect();
+                quote! {
+                    #view::#variant { #(#ids,)* .. } => {
+                        let mut #h: u64 = #idx;
+                        #(#h = #rt::mix_hash(#h, #rt::hash(&#ids));)*
+                        #h
+                    }
+                }
+            });
+            quote! {
+                match self.view() {
+                    #(#arms)*
+                    #[allow(unreachable_patterns)]
+                    _ => unreachable!(),
+                }
+            }
+        }
+        Shape::Enumeration { .. } => quote!(*self as u64),
+    };
+    quote! {
+        impl #rt::Hashable for #rust {
+            fn hash(&self) -> u64 {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #body
+            }
+        }
+    }
+}
+
+/// `deriving BEq` (Lean/Elab/Deriving/BEq.lean): the same constructor and equal fields.
+fn beq(info: &Info) -> Tokens {
+    let other = hyg("other");
+    let rust = &info.rust;
+    let rt = quote!(crate::derive);
+    let body = match &info.shape {
+        Shape::Structure { raw, .. } => {
+            let tests = raw
+                .iter()
+                .map(|g| quote!(#rt::beq(&self.#g(), &#other.#g())));
+            quote!(true #(&& #tests)*)
+        }
+        Shape::Inductive { ctors, .. } => {
+            let view = view_of(rust);
+            let arms = ctors.iter().map(|c| {
+                let variant = &c.variant;
+                let ids: Vec<&Ident> = c.args.iter().map(|a| &a.ident).collect();
+                let others: Vec<Ident> = ids.iter().map(|i| hyg(&format!("other_{}", i.to_string().trim_start_matches("r#")))).collect();
+                quote! {
+                    (#view::#variant { #(#ids,)* .. }, #view::#variant { #(#ids: #others,)* .. }) => {
+                        true #(&& #rt::beq(&#ids, &#others))*
+                    }
+                }
+            });
+            quote! {
+                match (self.view(), #other.view()) {
+                    #(#arms)*
+                    _ => false,
+                }
+            }
+        }
+        Shape::Enumeration { .. } => quote!(*self == *#other),
+    };
+    quote! {
+        impl #rt::BEq for #rust {
+            fn beq(&self, #other: &Self) -> bool {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #body
+            }
+        }
+    }
+}
+
+fn run(input: TokenStream, f: fn(&Info) -> Tokens) -> TokenStream {
+    let input = syn::parse_macro_input!(input as DeriveInput);
+    match info(&input) {
+        Ok(i) => f(&i).into(),
+        Err(e) => e.to_compile_error().into(),
+    }
+}
+
+/// `deriving ToJson` (Lean/Elab/Deriving/FromToJson.lean, `mkToJsonBody`).
+#[proc_macro_derive(ToJson, attributes(lean))]
+pub fn derive_to_json(input: TokenStream) -> TokenStream {
+    run(input, to_json)
+}
+/// `deriving FromJson` (Lean/Elab/Deriving/FromToJson.lean, `mkFromJsonBody`).
+#[proc_macro_derive(FromJson, attributes(lean))]
+pub fn derive_from_json(input: TokenStream) -> TokenStream {
+    run(input, from_json)
+}
+/// `deriving Hashable` (Lean/Elab/Deriving/Hashable.lean).
+#[proc_macro_derive(Hashable, attributes(lean))]
+pub fn derive_hashable(input: TokenStream) -> TokenStream {
+    run(input, hashable)
+}
+/// `deriving Repr` (Lean/Elab/Deriving/Repr.lean).
+#[proc_macro_derive(Repr, attributes(lean))]
+pub fn derive_repr(input: TokenStream) -> TokenStream {
+    run(input, repr)
+}
+/// `deriving BEq` (Lean/Elab/Deriving/BEq.lean).
+#[proc_macro_derive(BEq, attributes(lean))]
+pub fn derive_beq(input: TokenStream) -> TokenStream {
+    run(input, beq)
+}
+
+// ----- LeanConfig (spec 002 FR20): configuration structure descriptors -----
+
+/// The `with_` setter of a getter (`r#type` gives `with_type`).
+fn with_setter(g: &Ident) -> Ident {
+    let s = g.to_string();
+    format_ident!("with_{}", s.strip_prefix("r#").unwrap_or(&s))
+}
+
+/// The path of a view's API trait: its type path with `Api` appended to the last segment.
+fn api_path(rust: &Path) -> Path {
+    let mut p = rust.clone();
+    if let Some(last) = p.segments.last_mut() {
+        last.ident = format_ident!("{}Api", last.ident);
+    }
+    p
+}
+
+/// `|o, v| { config with field := v }` through the field's getter path.
+/// `|o| config.field` through the field's getter path, as an object.
+fn config_getter(rust: &Path, f: &Field) -> Tokens {
+    let rt = quote!(crate::derive_config);
+    let o = hyg("o");
+    let get = access(quote!(<#rust as lean_obj::Value>::cast_ref(#o)), f);
+    quote! {
+        |#o: &lean_obj::Obj| -> lean_obj::Obj {
+            #[allow(unused_imports)]
+            use crate::prelude::*;
+            #rt::IntoConfigValue::into_config_value(#get)
+        }
+    }
+}
+
+fn config_setter(rust: &Path, f: &Field) -> Tokens {
+    let rt = quote!(crate::derive_config);
+    let ty = &f.ty;
+    let n = f.get.len();
+    let vars: Vec<Ident> = (0..n).map(|i| hyg(&format!("s{i}"))).collect();
+    let (o, v) = (hyg("o"), hyg("v"));
+    // s0 = the structure; s(i+1) = s(i).get[i]() for the parents on the way.
+    let mut lets = Vec::new();
+    for i in 0..n - 1 {
+        let (a, b, g) = (&vars[i], &vars[i + 1], &f.get[i]);
+        lets.push(quote!(let #b = #a.#g().clone();));
+    }
+    let last = &vars[n - 1];
+    let lg = with_setter(&f.get[n - 1]);
+    let mut back = quote!(#last.#lg(<#ty as #rt::FromConfigValue>::from_config_value(#v)));
+    for i in (0..n - 1).rev() {
+        let (a, g) = (&vars[i], with_setter(&f.get[i]));
+        back = quote!(#a.#g(#back));
+    }
+    let s0 = &vars[0];
+    quote! {
+        |#o: lean_obj::Obj, #v: lean_obj::Obj| -> lean_obj::Obj {
+            #[allow(unused_imports)]
+            use crate::prelude::*;
+            let #s0 = <#rust as lean_obj::Value>::from_obj(#o);
+            #(#lets)*
+            lean_obj::Value::into_obj(#back)
+        }
+    }
+}
+
+fn lean_config(info: &Info) -> Tokens {
+    let rt = quote!(crate::derive_config);
+    let rust = &info.rust;
+    if info.config.trivial {
+        return lean_config_trivial(info);
+    }
+    if info.config.unsupported {
+        // No derived `EvalTerm`/`EvalExpr`: the type is `Unsupported`, and an enumeration still
+        // converts as a field value.
+        let conv = if matches!(info.shape, Shape::Enumeration { .. }) {
+            quote! {
+                impl #rt::FromConfigValue for #rust {
+                    fn from_config_value(v: lean_obj::Obj) -> Self {
+                        #rt::unbox_scalar(v)
+                    }
+                }
+                impl #rt::IntoConfigValue for #rust {
+                    fn into_config_value(self) -> lean_obj::Obj {
+                        #rt::box_scalar(self)
+                    }
+                }
+            }
+        } else {
+            quote!()
+        };
+        return quote! {
+            #conv
+            impl #rt::LeanConfigTy for #rust {
+                const TY: #rt::ConfigTy = #rt::ConfigTy::Unsupported;
+            }
+        };
+    }
+    let name = lit(&info.name);
+    let vs = hyg("vs");
+    let it = hyg("it");
+    let mut extra = quote!();
+    let (ctors, structure, desc) = match &info.shape {
+        Shape::Structure { fields, .. } => {
+            let fs: Vec<Tokens> = fields
+                .iter()
+                .map(|f| {
+                    let fname = lit(&f.name);
+                    let proj = info
+                        .config
+                        .projs
+                        .iter()
+                        .find(|(of, _)| *of == f.name)
+                        .map(|(_, p)| p.clone())
+                        .unwrap_or_else(|| format!("{}.{}", info.name, f.name));
+                    let proj = lit(&proj);
+                    let ty = &f.ty;
+                    let set = config_setter(rust, f);
+                    let get = config_getter(rust, f);
+                    quote! {
+                        #rt::ConfigField {
+                            name: #fname,
+                            proj: #proj,
+                            ty: <#ty as #rt::LeanConfigTy>::TY,
+                            get: #get,
+                            set: #set,
+                        }
+                    }
+                })
+                .collect();
+            let api = api_path(rust);
+            let arg_tys = info
+                .config
+                .args
+                .iter()
+                .map(|(_, t)| quote!(<#t as #rt::LeanConfigTy>::TY));
+            let mk_args = info.config.args.iter().map(|(_, t)| {
+                quote!(<#t as #rt::FromConfigValue>::from_config_value(#it.next().expect("a field")))
+            });
+            let ctor = lit(&info
+                .config
+                .struct_ctor
+                .clone()
+                .unwrap_or_else(|| format!("{}.mk", info.name)));
+            let ctors = quote! {
+                &[#rt::ConfigCtor {
+                    name: #ctor,
+                    fields: &[#(#arg_tys),*],
+                    mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
+                        #[allow(unused_imports)]
+                        use crate::prelude::*;
+                        #[allow(unused_mut, unused_variables)]
+                        let mut #it = #vs.into_iter();
+                        lean_obj::Value::into_obj(<#rust as #api>::mk(#(#mk_args),*))
+                    },
+                }]
+            };
+            let desc = quote! {
+                impl #rt::LeanConfig for #rust {
+                    fn config_desc() -> &'static #rt::ConfigDesc {
+                        static DESC: #rt::ConfigDesc = #rt::ConfigDesc {
+                            name: #name,
+                            fields: &[#(#fs),*],
+                        };
+                        &DESC
+                    }
+                }
+            };
+            (
+                ctors,
+                quote!(Some(<#rust as #rt::LeanConfig>::config_desc)),
+                desc,
+            )
+        }
+        Shape::Enumeration { ctors } => {
+            extra = quote! {
+                impl #rt::FromConfigValue for #rust {
+                    fn from_config_value(v: lean_obj::Obj) -> Self {
+                        #rt::unbox_scalar(v)
+                    }
+                }
+                impl #rt::IntoConfigValue for #rust {
+                    fn into_config_value(self) -> lean_obj::Obj {
+                        #rt::box_scalar(self)
+                    }
+                }
+            };
+            let cs = ctors.iter().map(|(variant, short, _)| {
+                let full = lit(&format!("{}.{}", info.name, short));
+                quote! {
+                    #rt::ConfigCtor {
+                        name: #full,
+                        fields: &[],
+                        mk: |_: Vec<lean_obj::Obj>| -> lean_obj::Obj {
+                            #rt::box_scalar(#rust::#variant)
+                        },
+                    }
+                }
+            });
+            (quote!(&[#(#cs),*]), quote!(None), quote!())
+        }
+        Shape::Inductive { ctors, .. } => {
+            let cs = ctors.iter().map(|c| {
+                let full = lit(&format!("{}.{}", info.name, c.name));
+                let tys = c.args.iter().map(|a| {
+                    let t = &a.ty;
+                    quote!(<#t as #rt::LeanConfigTy>::TY)
+                });
+                let binds = c.args.iter().map(|a| {
+                    let (id, t) = (&a.ident, &a.ty);
+                    quote! {
+                        let #id = <#t as #rt::FromConfigValue>::from_config_value(
+                            #it.next().expect("a field"),
+                        );
+                    }
+                });
+                let mk = &c.mk;
+                quote! {
+                    #rt::ConfigCtor {
+                        name: #full,
+                        fields: &[#(#tys),*],
+                        mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
+                            #[allow(unused_imports)]
+                            use crate::prelude::*;
+                            #[allow(unused_mut, unused_variables)]
+                            let mut #it = #vs.into_iter();
+                            #(#binds)*
+                            lean_obj::Value::into_obj(#mk)
+                        },
+                    }
+                }
+            });
+            (quote!(&[#(#cs),*]), quote!(None), quote!())
+        }
+    };
+    let dflt = lean_default(info);
+    quote! {
+        #desc
+        #extra
+        #dflt
+        impl #rt::LeanConfigTy for #rust {
+            const TY: #rt::ConfigTy = #rt::ConfigTy::Ind({
+                fn ind() -> &'static #rt::ConfigInd {
+                    static IND: #rt::ConfigInd = #rt::ConfigInd {
+                        name: #name,
+                        ctors: #ctors,
+                        structure: #structure,
+                    };
+                    &IND
+                }
+                ind
+            });
+        }
+    }
+}
+
+/// `LeanConfig` (spec 002 FR20): the descriptor the shared configuration elaborator reads for a
+/// configuration structure or one of its field types (`crate::derive_config`).
+#[proc_macro_derive(LeanConfig, attributes(lean))]
+pub fn derive_lean_config(input: TokenStream) -> TokenStream {
+    run(input, lean_config)
+}
+
+/// `LeanConfig` for a trivial structure: the same object as its only field, a configuration
+/// structure, so its descriptor is that structure's fields under the trivial structure's name,
+/// and its constructor is the identity.
+fn lean_config_trivial(info: &Info) -> Tokens {
+    let rt = quote!(crate::derive_config);
+    let rust = &info.rust;
+    let name = lit(&info.name);
+    let dflt = lean_default(info);
+    let Some((_, pty)) = info.config.args.first() else {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "a trivial structure needs its field's `arg`",
+        )
+        .to_compile_error();
+    };
+    let ctor = lit(&info
+        .config
+        .struct_ctor
+        .clone()
+        .unwrap_or_else(|| format!("{}.mk", info.name)));
+    let vs = hyg("vs");
+    quote! {
+        #dflt
+        impl #rt::LeanConfig for #rust {
+            fn config_desc() -> &'static #rt::ConfigDesc {
+                static DESC: std::sync::OnceLock<#rt::ConfigDesc> = std::sync::OnceLock::new();
+                DESC.get_or_init(|| #rt::ConfigDesc {
+                    name: #name,
+                    fields: <#pty as #rt::LeanConfig>::config_desc().fields,
+                })
+            }
+        }
+        impl #rt::LeanConfigTy for #rust {
+            const TY: #rt::ConfigTy = #rt::ConfigTy::Ind({
+                fn ind() -> &'static #rt::ConfigInd {
+                    static IND: #rt::ConfigInd = #rt::ConfigInd {
+                        name: #name,
+                        ctors: &[#rt::ConfigCtor {
+                            name: #ctor,
+                            fields: &[<#pty as #rt::LeanConfigTy>::TY],
+                            mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
+                                #vs.into_iter().next().expect("one field")
+                            },
+                        }],
+                        structure: Some(<#rust as #rt::LeanConfig>::config_desc),
+                    };
+                    &IND
+                }
+                ind
+            });
+        }
+    }
+}
+
+/// `LeanDefault` from the `dflt_arg` and `dflt_set` items: the constructor over the fields'
+/// defaults, then the overridden inherited fields set through the descriptor (nothing when the
+/// structure has no such items).
+fn lean_default(info: &Info) -> Tokens {
+    if info.config.dflt_args.is_empty() {
+        return quote!();
+    }
+    let rt = quote!(crate::derive_config);
+    let rust = &info.rust;
+    let api = api_path(rust);
+    let args = &info.config.dflt_args;
+    let sets = info.config.dflt_sets.iter().map(|(f, v)| {
+        let f = lit(f);
+        quote! {
+            o = #rt::set_named(
+                <#rust as #rt::LeanConfig>::config_desc(),
+                o,
+                #f,
+                #rt::IntoConfigValue::into_config_value(#v),
+            );
+        }
+    });
+    quote! {
+        impl #rt::LeanDefault for #rust {
+            fn lean_default() -> Self {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #[allow(unused_mut)]
+                let mut o = lean_obj::Value::into_obj(<#rust as #api>::mk(#(#args),*));
+                #(#sets)*
+                <#rust as lean_obj::Value>::from_obj(o)
+            }
+        }
+    }
+}

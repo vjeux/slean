@@ -1,0 +1,421 @@
+//! `Lean.Elab.Tactic.Conv.Basic` (`Lean/Elab/Tactic/Conv/Basic.lean`): `conv` goals
+//! `⊢ lhs = ?rhs` (marked with the `_lhsGoal` annotation), `convert`, the left-hand side
+//! updates and the basic `conv` tactics.
+//!
+//! Not ported yet (the compiled originals run): `evalSepByIndentConv` and the sequence
+//! tactics (they save tactic info for tokens), `conv` itself (`evalConv`, `convTarget`,
+//! `convLocalDecl`), whose syntax quotations and info contexts stay compiled.
+
+use crate::calls;
+use crate::elab::tactic::basic::{
+    eval_tactic, focus, get_main_goal, get_main_target, get_unsolved_goals, lift_meta_tactic1,
+    prune_solved_goals, replace_main_goal, with_main_context,
+};
+use crate::elab::tactic::elab_term::get_fvar_ids;
+use crate::meta::tactic::util::{
+    get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_error,
+};
+use crate::names;
+use crate::runtime::{TacticOps, TacticResult};
+use crate::syntax;
+use lean_types::List;
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::metavar_context::MetavarKind;
+use lean_types::monad::{MetaM, TacticM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+
+fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
+    t.inner_mut().inner_mut()
+}
+
+/// `mkLHSGoal e`: `e` (its weak head normal form unless it is an equality) annotated as a `conv`
+/// goal.
+pub fn mk_lhs_goal(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    if calls::eq_q(&e).is_some() {
+        Ok(lean_calls::lean::expr::mk_lhs_goal_raw(e))
+    } else {
+        let e = m.whnf(e)?;
+        Ok(lean_calls::lean::expr::mk_lhs_goal_raw(e))
+    }
+}
+
+/// `mkConvGoalFor lhs tag`: `(?rhs, ?newGoal)` with `?newGoal : lhs = ?rhs`.
+pub fn mk_conv_goal_for(
+    m: &mut MetaM<'_>,
+    lhs: &Expr,
+    tag: lean_types::init::prelude::Name,
+) -> MetaResult<(Expr, Expr)> {
+    let lhs_type = m.infer_type(lhs.clone())?;
+    let rhs = calls::mk_fresh_expr_mvar(m, lhs_type, MetavarKind::Natural, names::anonymous())?;
+    let eq = calls::mk_eq(m, lhs.clone(), rhs.clone())?;
+    let target_new = lean_calls::lean::expr::mk_lhs_goal_raw(eq);
+    let new_goal = mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
+    Ok((rhs, new_goal))
+}
+
+/// `markAsConvGoal mvarId`.
+pub fn mark_as_conv_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
+    let target = get_type(m, mvar_id)?;
+    if lean_calls::lean::expr::is_lhs_goal_q(&target)
+        .get()
+        .is_some()
+    {
+        return Ok(mvar_id.clone());
+    }
+    let ty = get_type(m, mvar_id)?;
+    let t2 = mk_lhs_goal(m, ty)?;
+    crate::meta::tactic::replace::replace_target_def_eq(m, mvar_id, t2)
+}
+
+/// `mvarId.refl <|> mvarId.inferInstance <|> pure ()` (MetaM's `<|>` backtracks).
+fn close_by_refl_or_instance(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<()> {
+    let s = m.save_state()?;
+    let g1 = g.clone();
+    lean_obj::except::try_catch(
+        m,
+        |m| crate::meta::tactic::refl::refl(m, &g1, true),
+        |m, _| {
+            m.restore(&s)?;
+            let s2 = m.save_state()?;
+            let g2 = g.clone();
+            lean_obj::except::try_catch(
+                m,
+                |m| lean_calls::lean::meta::tactic::util::infer_instance(m, g2).map(drop),
+                |m, _| {
+                    m.restore(&s2)?;
+                    Ok(())
+                },
+            )
+        },
+    )
+}
+
+/// `convert lhs conv`: runs `conv` on `⊢ lhs = ?rhs`, closes what remains by `rfl` or instances,
+/// and returns `(?rhs, ?p)` instantiated.
+pub fn convert(
+    t: &mut TacticM<'_>,
+    lhs: &Expr,
+    conv: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()>,
+) -> TacticResult<(Expr, Expr)> {
+    let (rhs, new_goal) = mk_conv_goal_for(meta(t), lhs, names::anonymous())?;
+    let saved = t.get_goals();
+    let ExprView::Mvar { mvar_id } = new_goal.view() else {
+        unreachable!("a metavariable");
+    };
+    let g = mvar_id.clone();
+    let r = (|| {
+        t.set_goals(List::cons(g, List::nil()));
+        conv(t)?;
+        for g in t.get_goals().iter() {
+            close_by_refl_or_instance(meta(t), g)?;
+        }
+        prune_solved_goals(t);
+        let goals = t.get_goals();
+        if goals.iter().next().is_some() {
+            let msg = m!(
+                "Tactic `conv` failed: There are unsolved goals\n",
+                lean_calls::lean::elab::tactic::basic::goals_to_message_data(goals)
+            );
+            return throw_error(meta(t), msg);
+        }
+        Ok(())
+    })();
+    t.set_goals(saved);
+    r?;
+    let rhs = meta(t).instantiate_mvars(rhs);
+    let new_goal = meta(t).instantiate_mvars(new_goal);
+    Ok((rhs, new_goal))
+}
+
+/// `getLhsRhsCore mvarId`.
+pub fn get_lhs_rhs_core(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<(Expr, Expr)> {
+    m.with_mvar_context(mvar_id, |m| {
+        let ty = get_type(m, mvar_id)?;
+        let r = lean_calls::lean::meta::match_util::match_eq_q(m, ty)?;
+        let Some(p) = r.get() else {
+            return throw_error(
+                m,
+                calls::string_to_message_data(
+                    "Internal error: Conversion-mode tactic found an invalid `conv` goal",
+                ),
+            );
+        };
+        let (_, lr) = (p.fst().clone(), p.snd().clone());
+        Ok((lr.fst().clone(), lr.snd().clone()))
+    })
+}
+
+/// `getLhsRhs`.
+pub fn get_lhs_rhs(t: &mut TacticM<'_>) -> TacticResult<(Expr, Expr)> {
+    let g = get_main_goal(t)?;
+    get_lhs_rhs_core(meta(t), &g)
+}
+
+/// `getLhs`.
+pub fn get_lhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
+    Ok(get_lhs_rhs(t)?.0)
+}
+
+/// `getRhs`.
+pub fn get_rhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
+    Ok(get_lhs_rhs(t)?.1)
+}
+
+/// `updateLhs lhs' h`: `⊢ lhs = rhs` becomes `⊢ lhs' = rhs` using `h : lhs = lhs'`.
+pub fn update_lhs(t: &mut TacticM<'_>, lhs2: Expr, h: Expr) -> TacticResult<()> {
+    let g = get_main_goal(t)?;
+    let rhs = get_rhs(t)?;
+    let eq = calls::mk_eq(meta(t), lhs2, rhs)?;
+    let tag = get_tag(meta(t), &g)?;
+    let new_goal = mk_fresh_expr_synthetic_opaque_mvar(
+        meta(t),
+        lean_calls::lean::expr::mk_lhs_goal_raw(eq),
+        tag,
+    )?;
+    let proof = lean_calls::lean::meta::app_builder::mk_eq_trans(meta(t), h, new_goal.clone())?;
+    calls::assign(meta(t), &g, proof);
+    let ExprView::Mvar { mvar_id } = new_goal.view() else {
+        unreachable!("a metavariable");
+    };
+    replace_main_goal(t, &List::cons(mvar_id.clone(), List::nil()))
+}
+
+/// `changeLhs lhs'`: the definitionally equal `lhs'` for `lhs`.
+pub fn change_lhs(t: &mut TacticM<'_>, lhs2: Expr) -> TacticResult<()> {
+    let rhs = get_rhs(t)?;
+    lift_meta_tactic1(t, |m, g| {
+        let eq = calls::mk_eq(m, lhs2, rhs)?;
+        crate::meta::tactic::replace::replace_target_def_eq(
+            m,
+            &g,
+            lean_calls::lean::expr::mk_lhs_goal_raw(eq),
+        )
+        .map(Some)
+    })
+}
+
+/// `evalWhnf`: `whnf`.
+pub fn eval_whnf(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        let lhs = get_lhs(t)?;
+        let e = meta(t).whnf(lhs)?;
+        change_lhs(t, e)
+    })
+}
+
+/// `evalReduce`: `reduce`.
+pub fn eval_reduce(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        let lhs = get_lhs(t)?;
+        let e = lean_calls::lean::meta::reduce::reduce(meta(t), lhs, true, true, true)?;
+        change_lhs(t, e)
+    })
+}
+
+/// `evalZeta`: `zeta`.
+pub fn eval_zeta(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        let lhs = get_lhs(t)?;
+        let e = lean_calls::lean::meta::transform::zeta_reduce(meta(t), lhs, true, true, true)?;
+        change_lhs(t, e)
+    })
+}
+
+/// `convClear mvarId fvarId`: the hypothesis cleared from the `conv` goal and from its `?rhs`.
+pub fn conv_clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResult<MVarId> {
+    let (lhs, rhs) = get_lhs_rhs_core(m, mvar_id)?;
+    let rhs = m.instantiate_mvars(rhs);
+    let ExprView::Mvar { mvar_id: rhs_mvar } = rhs.view() else {
+        return crate::meta::tactic::clear::clear(m, mvar_id, fvar_id);
+    };
+    let rhs_mvar = rhs_mvar.clone();
+    let rhs_kind = calls::mvar_kind(m, &rhs_mvar)?;
+    let rhs2 = crate::meta::tactic::clear::clear(m, &rhs_mvar, fvar_id)?;
+    calls::set_mvar_kind(m, &rhs2, rhs_kind);
+    let eq = calls::mk_eq(m, lhs, Expr::mvar(rhs2))?;
+    let g2 = crate::meta::tactic::replace::replace_target_def_eq(
+        m,
+        mvar_id,
+        lean_calls::lean::expr::mk_lhs_goal_raw(eq),
+    )?;
+    crate::meta::tactic::clear::clear(m, &g2, fvar_id)
+}
+
+/// `evalClear`: `clear h₁ ... hₙ` in `conv` mode.
+pub fn eval_clear(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let hs: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
+    let fvar_ids = get_fvar_ids(t, &hs)?;
+    let fvar_ids = with_main_context(t, |t| Ok(calls::sort_fvar_ids(meta(t), &fvar_ids)?))?;
+    for f in fvar_ids.iter().rev() {
+        with_main_context(t, |t| {
+            let g = get_main_goal(t)?;
+            let g2 = conv_clear(meta(t), &g, f)?;
+            replace_main_goal(t, &List::cons(g2, List::nil()))
+        })?;
+    }
+    Ok(())
+}
+
+/// `evalNestedConv`'s and `evalConvConvSeq`'s core: `conv => code` on the left-hand side.
+pub fn eval_conv_conv_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        let lhs = get_lhs(t)?;
+        let code = syntax::arg(&syntax::arg(stx, 2), 0);
+        let (lhs_new, proof) = convert(t, &lhs, |t| eval_tactic(t, code))?;
+        update_lhs(t, lhs_new, proof)
+    })
+}
+
+/// `evalParen`: `(convSeq)`.
+pub fn eval_paren(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    eval_tactic(t, syntax::arg(stx, 1))
+}
+
+/// `evalConvSeq`.
+pub fn eval_conv_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    eval_tactic(t, syntax::arg(stx, 0))
+}
+
+/// `evalConvTactic`: `tactic => tacticSeq`.
+pub fn eval_conv_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    eval_tactic(t, syntax::arg(stx, 2))
+}
+
+/// `remarkAsConvGoal`: goals `⊢ a = ?m ..` annotated as `conv` goals again.
+pub fn remark_as_conv_goal(t: &mut TacticM<'_>) -> TacticResult<()> {
+    let goals: Vec<MVarId> = get_unsolved_goals(t).iter().cloned().collect();
+    let mut new_goals = Vec::new();
+    for g in goals {
+        let g2 = meta(t).with_mvar_context(&g, |m| {
+            let target = get_type(m, &g)?;
+            let r = lean_calls::lean::meta::match_util::match_eq_q(m, target.clone())?;
+            if let Some(p) = r.get() {
+                let rhs = p.snd().snd().clone();
+                if matches!(
+                    crate::expr_util::app_fn_args(&rhs).0.view(),
+                    ExprView::Mvar { .. }
+                ) {
+                    let t2 = mk_lhs_goal(m, target)?;
+                    return crate::meta::tactic::replace::replace_target_def_eq(m, &g, t2);
+                }
+            }
+            Ok(g.clone())
+        })?;
+        new_goals.push(g2);
+    }
+    t.set_goals(List::from_vec(new_goals));
+    Ok(())
+}
+
+/// `evalNestedTacticCore`: `tactic' => tacticSeq`.
+pub fn eval_nested_tactic_core(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    eval_tactic(t, syntax::arg(stx, 2))?;
+    remark_as_conv_goal(t)
+}
+
+/// `evalNestedTactic`: `tactic => tacticSeq` with the `conv` annotation removed first.
+pub fn eval_nested_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let seq = syntax::arg(stx, 2);
+    let target = get_main_target(t)?;
+    if lean_calls::lean::expr::is_lhs_goal_q(&target)
+        .get()
+        .is_some()
+    {
+        let inner = lean_calls::lean::expr::mdata_expr_bang(&target);
+        lift_meta_tactic1(t, |m, g| {
+            crate::meta::tactic::replace::replace_target_def_eq(m, &g, inner).map(Some)
+        })?;
+    }
+    focus(t, |t| {
+        eval_tactic(t, seq)?;
+        remark_as_conv_goal(t)
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+    use lean_types::Prod;
+
+    pub fn mk_lhs_goal(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::mk_lhs_goal(m, e)
+    }
+
+    pub fn mk_conv_goal_for(
+        m: &mut MetaM<'_>,
+        lhs: Expr,
+        tag: lean_types::init::prelude::Name,
+    ) -> MetaResult<Prod<Expr, Expr>> {
+        crate::init_ports();
+        let (a, b) = super::mk_conv_goal_for(m, &lhs, tag)?;
+        Ok(Prod::new(a, b))
+    }
+
+    pub fn mark_as_conv_goal(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::mark_as_conv_goal(m, &g)
+    }
+
+    pub fn get_lhs_rhs_core(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<Prod<Expr, Expr>> {
+        crate::init_ports();
+        let (a, b) = super::get_lhs_rhs_core(m, &g)?;
+        Ok(Prod::new(a, b))
+    }
+
+    pub fn update_lhs(t: &mut TacticM<'_>, lhs2: Expr, h: Expr) -> TacticResult<()> {
+        crate::init_ports();
+        super::update_lhs(t, lhs2, h)
+    }
+
+    pub fn change_lhs(t: &mut TacticM<'_>, lhs2: Expr) -> TacticResult<()> {
+        crate::init_ports();
+        super::change_lhs(t, lhs2)
+    }
+
+    pub fn conv_clear(m: &mut MetaM<'_>, g: MVarId, f: FVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::conv_clear(m, &g, &f)
+    }
+
+    pub fn remark_as_conv_goal(t: &mut TacticM<'_>) -> TacticResult<()> {
+        crate::init_ports();
+        super::remark_as_conv_goal(t)
+    }
+
+    pub fn eval_clear(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_clear(t, &stx)
+    }
+
+    pub fn eval_conv_conv_seq(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_conv_conv_seq(t, &stx)
+    }
+
+    macro_rules! tactic_exports {
+        ($($b:ident),* $(,)?) => {
+            $(
+                pub fn $b(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+                    crate::init_ports();
+                    super::$b(t, stx)
+                }
+            )*
+        };
+    }
+
+    tactic_exports!(
+        eval_whnf,
+        eval_reduce,
+        eval_zeta,
+        eval_paren,
+        eval_conv_seq,
+        eval_conv_tactic,
+        eval_nested_tactic_core,
+        eval_nested_tactic,
+    );
+}

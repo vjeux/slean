@@ -1,0 +1,151 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Attr.lean` (Copyright (c) 2024 Lean FRO,
+//! LLC, Apache 2.0): which types the structure and enum analysis may be restricted to, and the
+//! `types [T₁, …, Tₙ]` clause of the `bv_decide` family of tactics.
+//!
+//! `elabBVDecideConfig` is `declare_config_elab`'s generated code (the configuration evaluator's
+//! engine); the trace classes, the option and the attributes are initializers.
+
+use lean_obj::LArray;
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::lean::exception::Exception;
+use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+use slean_core::rt::message::{MessageData, of_str};
+
+type Res<T> = Result<T, Exception>;
+
+crate::name! {
+    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes",
+    SYM_INT_TO_BIT_VEC = "int_toBitVec_sym",
+    META_INT_TO_BIT_VEC = "int_toBitVec_meta",
+}
+
+lean_obj::import! {
+    /// `getConstInfo declName` at `CoreM`, as compiled `isPotentialTypeAnalysisType` specializes it.
+    fn get_const_info(m: &mut CoreM<'_>, n: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
+        "l_Lean_getConstInfo___at___00Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType_spec__0"(n, m..2);
+    /// `isEnumType declName` at `CoreM`, as compiled `isPotentialTypeAnalysisType` specializes it.
+    fn is_enum_type(m: &mut CoreM<'_>, n: Name) -> Result<bool, Exception> =
+        "l_Lean_isEnumType___at___00Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType_spec__1"(n, m..2);
+}
+
+/// `symIntToBitVecName`.
+pub fn sym_int_to_bit_vec_name() -> Name {
+    SYM_INT_TO_BIT_VEC.get().clone()
+}
+
+/// `metaIntToBitVecName`.
+pub fn meta_int_to_bit_vec_name() -> Name {
+    META_INT_TO_BIT_VEC.get().clone()
+}
+
+/// `throwErrorAt ref msg` in `CoreM`.
+fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::trace::TraceM;
+    let r = lean_calls::init::prelude::replace_ref(r, &m.ref_());
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `isPotentialTypeAnalysisType cfg declName`: an enum inductive (when enums are analyzed) or a
+/// non-recursive structure (when structures are).
+pub fn is_potential_type_analysis_type(
+    m: &mut CoreM<'_>,
+    cfg: &BVDecideConfig,
+    decl_name: &Name,
+) -> Res<bool> {
+    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
+    use slean_core::rt::core_m::CoreOps;
+    if cfg.enums() && is_enum_type(m, decl_name.clone())? {
+        return Ok(true);
+    }
+    let env = m.env();
+    if !cfg.structures() || !lean_calls::lean::structure::is_structure(env, decl_name.clone()) {
+        return Ok(false);
+    }
+    let info = get_const_info(m, decl_name.clone())?;
+    let ConstantInfoView::InductInfo { val } = info.view() else {
+        return Ok(false);
+    };
+    Ok(!val.is_rec())
+}
+
+/// `elabBVDecideTypes stx? cfg`: the types of the `types` clause, each once and in order; `none`
+/// without one.
+pub fn elab_bv_decide_types(
+    m: &mut CoreM<'_>,
+    stx: Option<&Syntax>,
+    cfg: &BVDecideConfig,
+) -> Res<Option<Vec<Name>>> {
+    let Some(stx) = stx else {
+        return Ok(None);
+    };
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_BV_TYPES.get()) {
+        return throw_error_at(m, stx, of_str("unexpected `types` clause"));
+    }
+    let sep = lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(2));
+    let args = lean_calls::init::prelude::get_args(&sep);
+    // `ids.getElems`: the identifiers between the separators.
+    let ids: Vec<Syntax> = args.iter().step_by(2).cloned().collect();
+    let mut types: Vec<Name> = Vec::new();
+    for id in &ids {
+        let decl_name =
+            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                m,
+                id.clone(),
+                lean_types::Option::none(),
+            )?;
+        if !is_potential_type_analysis_type(m, cfg, &decl_name)? {
+            let msg = MessageData::compose(
+                MessageData::compose(of_str("`"), lean_calls::lean::message::of_name(decl_name)),
+                of_str(
+                    "` cannot be used in a `types` clause, only non-recursive structures and enum inductives are supported",
+                ),
+            );
+            return throw_error_at(m, id, msg);
+        }
+        if !types
+            .iter()
+            .any(|t| lean_calls::init::prelude::name_beq(t, &decl_name))
+        {
+            types.push(decl_name);
+        }
+    }
+    Ok(Some(types))
+}
+
+/// `isPotentialTypeAnalysisType cfg declName`.
+pub fn entry_is_potential_type_analysis_type(
+    m: &mut CoreM<'_>,
+    cfg: &BVDecideConfig,
+    decl_name: Name,
+) -> Res<bool> {
+    is_potential_type_analysis_type(m, cfg, &decl_name)
+}
+
+/// `elabBVDecideTypes stx? cfg`.
+pub fn entry_elab_bv_decide_types(
+    m: &mut CoreM<'_>,
+    stx: lean_types::Option<TSyntax>,
+    cfg: &BVDecideConfig,
+) -> Res<lean_types::Option<LArray<Name>>> {
+    let stx: Option<Syntax> = stx
+        .get()
+        .map(|s| lean_obj::Value::from_obj(lean_obj::Value::into_obj(s.clone())));
+    Ok(match elab_bv_decide_types(m, stx.as_ref(), cfg)? {
+        Some(t) => lean_types::Option::some(LArray::from_vec(t)),
+        None => lean_types::Option::none(),
+    })
+}
+
+/// `symIntToBitVecName`.
+pub fn entry_sym_int_to_bit_vec_name() -> Name {
+    sym_int_to_bit_vec_name()
+}
+
+/// `metaIntToBitVecName`.
+pub fn entry_meta_int_to_bit_vec_name() -> Name {
+    meta_int_to_bit_vec_name()
+}

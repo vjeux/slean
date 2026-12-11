@@ -1,0 +1,59 @@
+{
+  "suite": "lean-bench",
+  "format": 1,
+  "toolchain": {
+    "spec": "v4.36.0",
+    "dir": "~/.elan/toolchains/leanprover--lean4---v4.36.0",
+    "version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "machine": {
+    "id": "epyc-genoa-40c",
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "started_utc": "2026-12-08T17:28:25Z",
+  "runs": 3,
+  "elapsed_s": 90.415175852,
+  "total_wall_s": 17.0188173,
+  "benchmarks": [
+    {
+      "name": "core/omega",
+      "category": "tactics",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 17.0188173,
+      "user_s": 16.518207,
+      "sys_s": 0.378033,
+      "max_rss_mib": 1477.6,
+      "samples": [
+        {
+          "wall_s": 17.095836738,
+          "user_s": 16.6242,
+          "sys_s": 0.362782,
+          "max_rss_mib": 1477.4,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 17.0188173,
+          "user_s": 16.518207,
+          "sys_s": 0.378033,
+          "max_rss_mib": 1477.6,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 17.459938736,
+          "user_s": 17.038786,
+          "sys_s": 0.318675,
+          "max_rss_mib": 1478.2,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    }
+  ]
+}

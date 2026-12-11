@@ -1,0 +1,517 @@
+//! Port of Lake's `Lake.Build.Actions` (`src/lake/Lake/Build/Actions.lean`): the external
+//! commands that build Lean artifacts (`leanir`, the C compiler and linker, `ar`, `curl`, `tar`)
+//! and the response files of long command lines. `compileLeanModule` (Lean's JSON messages) is
+//! the original's. Lake code is not under a heartbeat budget.
+//!
+//! `LogIO` functions take the log and return the `EResult` (crate::util::elog).
+
+#![forbid(unsafe_code)]
+
+use crate::config::module::add_extension;
+use crate::util::elog::{Failed, Log};
+use crate::util::proc::proc_in;
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::{ListApi, OptionApi, ProdApi};
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi};
+use lean_types::{List, Prod};
+
+fn s(p: &FilePath) -> String {
+    p.to_string().as_str().to_string()
+}
+
+/// `{cmd, args, env}` with the other `SpawnArgs` fields at their defaults (inherited standard
+/// streams and environment, no working directory, no new session).
+fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
+    let cfg = StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit);
+    let args = LArray::from_vec(args.iter().map(|a| LString::new(a)).collect());
+    let env = env
+        .into_iter()
+        .map(|(k, v)| Prod::new(LString::new(k), LOption::some(LString::new(&v))))
+        .collect();
+    SpawnArgs::mk(
+        cfg,
+        LString::new(cmd),
+        args,
+        LOption::none(),
+        LArray::from_vec(env),
+        true,
+        false,
+    )
+}
+
+/// `SearchPath.toString`: the directories joined with the platform's separator.
+fn search_path(dirs: &List<FilePath>) -> String {
+    let sep = if cfg!(windows) { ";" } else { ":" };
+    dirs.iter().map(s).collect::<Vec<_>>().join(sep)
+}
+
+fn create_parent_dirs(log: &mut Log, p: &FilePath) -> Result<(), Failed> {
+    log.io(crate::util::io::create_parent_dirs(p.clone()))
+}
+
+fn run(log: Obj, body: impl FnOnce(&mut Log) -> Result<Obj, Failed>) -> Obj {
+    let mut log = Log::of(log);
+    let r = body(&mut log);
+    log.finish(r)
+}
+
+fn unit(r: Result<(), Failed>) -> Result<Obj, Failed> {
+    r.map(|()| Obj::boxed(0))
+}
+
+/// `Lake.compileLeanIR setupFile irFile cFile leanPath leanir`.
+pub fn compile_lean_ir(
+    setup: FilePath,
+    ir: FilePath,
+    c: FilePath,
+    lean_path: List<FilePath>,
+    leanir: FilePath,
+    log: Obj,
+) -> Obj {
+    run(log, |log| {
+        create_parent_dirs(log, &ir)?;
+        create_parent_dirs(log, &c)?;
+        let args = spawn(
+            &s(&leanir),
+            vec![s(&setup), s(&ir), s(&c)],
+            vec![("LEAN_PATH", search_path(&lean_path))],
+        );
+        unit(proc_in(log, &args, false, &LOption::none()))
+    })
+}
+
+/// `Lake.compileO oFile srcFile moreArgs compiler`.
+pub fn compile_o(
+    o: FilePath,
+    src: FilePath,
+    more: &LArray<LString>,
+    compiler: FilePath,
+    log: Obj,
+) -> Obj {
+    run(log, |log| {
+        create_parent_dirs(log, &o)?;
+        let mut args = vec!["-c".to_string(), "-o".to_string(), s(&o), s(&src)];
+        args.extend(more.iter().map(|a| a.as_str().to_string()));
+        unit(proc_in(
+            log,
+            &spawn(&s(&compiler), args, vec![]),
+            false,
+            &LOption::none(),
+        ))
+    })
+}
+
+/// `mkArgs`: the arguments in a response file `basePath.rsp`, each quoted with `\` and `"`
+/// escaped, and `@` it as the only argument.
+fn mk_args_in<'a>(
+    log: &mut Log,
+    base: &FilePath,
+    args: impl Iterator<Item = &'a str>,
+) -> Result<Vec<String>, Failed> {
+    let rsp = add_extension(&s(base), "rsp");
+    let rsp_path = FilePath::mk(LString::new(&rsp));
+    let h = log.io(lean_calls::init::system::io::mk(&rsp_path, 1))?;
+    for arg in args {
+        let mut line = String::from("\"");
+        for c in arg.chars() {
+            if c == '\\' || c == '"' {
+                line.push('\\');
+            }
+            line.push(c);
+        }
+        line.push_str("\"\n");
+        log.io(lean_calls::init::system::io::put_str(
+            &h,
+            &LString::new(&line),
+        ))?;
+    }
+    Ok(vec![format!("@{rsp}")])
+}
+
+/// `Lake.mkArgs basePath args`.
+pub fn mk_args(base: FilePath, args: &LArray<LString>, log: Obj) -> Obj {
+    run(log, |log| {
+        let r = mk_args_in(log, &base, args.iter().map(|a| a.as_str()))?;
+        let r: Vec<LString> = r.iter().map(|a| LString::new(a)).collect();
+        Ok(LArray::from_vec(r).into_obj())
+    })
+}
+
+/// `Lake.compileStaticLib libFile oFiles ar thin`: `ar rcs [--thin]` of a fresh archive.
+pub fn compile_static_lib(
+    lib: FilePath,
+    o_files: LArray<FilePath>,
+    ar: FilePath,
+    thin: bool,
+    log: Obj,
+) -> Obj {
+    run(log, |log| {
+        create_parent_dirs(log, &lib)?;
+        log.io(crate::util::io::remove_file_if_exists(&lib))?;
+        let mut args = vec!["rcs".to_string()];
+        if thin {
+            args.push("--thin".to_string());
+        }
+        args.push(s(&lib));
+        let files: Vec<String> = o_files.iter().map(s).collect();
+        args.extend(mk_args_in(log, &lib, files.iter().map(String::as_str))?);
+        unit(proc_in(
+            log,
+            &spawn(&s(&ar), args, vec![]),
+            false,
+            &LOption::none(),
+        ))
+    })
+}
+
+fn deployment_env(ver: &LOption<LString>) -> Vec<(&'static str, String)> {
+    match ver.get() {
+        Some(v) => vec![("MACOSX_DEPLOYMENT_TARGET", v.as_str().to_string())],
+        None => vec![],
+    }
+}
+
+fn link(
+    log: &mut Log,
+    out: &FilePath,
+    head: Vec<String>,
+    link_args: &LArray<LString>,
+    linker: &FilePath,
+    ver: &LOption<LString>,
+) -> Result<Obj, Failed> {
+    create_parent_dirs(log, out)?;
+    let mut args = head;
+    args.extend(mk_args_in(log, out, link_args.iter().map(|a| a.as_str()))?);
+    let args = spawn(&s(linker), args, deployment_env(ver));
+    unit(proc_in(log, &args, false, &LOption::none()))
+}
+
+/// `Lake.compileSharedLib libFile linkArgs linker macosxDeploymentTarget?`.
+pub fn compile_shared_lib(
+    lib: FilePath,
+    link_args: &LArray<LString>,
+    linker: FilePath,
+    ver: LOption<LString>,
+    log: Obj,
+) -> Obj {
+    run(log, |log| {
+        let head = vec!["-shared".to_string(), "-o".to_string(), s(&lib)];
+        link(log, &lib, head, link_args, &linker, &ver)
+    })
+}
+
+/// `Lake.compileExe binFile linkArgs linker macosxDeploymentTarget?`.
+pub fn compile_exe(
+    bin: FilePath,
+    link_args: &LArray<LString>,
+    linker: FilePath,
+    ver: LOption<LString>,
+    log: Obj,
+) -> Obj {
+    run(log, |log| {
+        let head = vec!["-o".to_string(), s(&bin)];
+        link(log, &bin, head, link_args, &linker, &ver)
+    })
+}
+
+/// `Lake.download url file headers`: `curl` (or `CURL`) into a fresh file.
+pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
+    run(log, |log| {
+        if lean_calls::init::system::io::path_exists(&file) {
+            log.io(lean_calls::init::system::io::remove_file(&file))?;
+        } else {
+            create_parent_dirs(log, &file)?;
+        }
+        let mut args: Vec<String> = ["-s", "-S", "-f", "-o"].map(String::from).to_vec();
+        args.extend([s(&file), "-L".to_string(), url.as_str().to_string()]);
+        for h in headers.iter() {
+            args.extend(["-H".to_string(), h.as_str().to_string()]);
+        }
+        let curl = lean_calls::init::system::io::get_env(&LString::new("CURL"))
+            .get()
+            .map_or("curl".to_string(), |c| c.as_str().to_string());
+        unit(proc_in(
+            log,
+            &spawn(&curl, args, vec![]),
+            true,
+            &LOption::none(),
+        ))
+    })
+}
+
+/// `Lake.untar file dir gzip`.
+pub fn untar(file: FilePath, dir: FilePath, gzip: bool, log: Obj) -> Obj {
+    run(log, |log| {
+        log.io(lean_calls::init::system::io::create_dir_all(dir.clone()))?;
+        let opts = if gzip { "-xvvz" } else { "-xvv" };
+        let args = vec![
+            opts.to_string(),
+            "-f".to_string(),
+            s(&file),
+            "-C".to_string(),
+            s(&dir),
+        ];
+        unit(proc_in(
+            log,
+            &spawn("tar", args, vec![]),
+            true,
+            &LOption::none(),
+        ))
+    })
+}
+
+/// `Lake.tar dir file gzip excludePaths`.
+pub fn tar(dir: FilePath, file: FilePath, gzip: bool, exclude: &LArray<FilePath>, log: Obj) -> Obj {
+    run(log, |log| {
+        create_parent_dirs(log, &file)?;
+        let mut args = vec!["-cvv".to_string()];
+        if gzip {
+            args.push("-z".to_string());
+        }
+        args.extend(exclude.iter().map(|p| format!("--exclude={}", s(p))));
+        args.extend([
+            "-f".to_string(),
+            s(&file),
+            "-C".to_string(),
+            s(&dir),
+            ".".to_string(),
+        ]);
+        let env = if cfg!(target_os = "macos") {
+            vec![("COPYFILE_DISABLE", "true".to_string())]
+        } else {
+            vec![]
+        };
+        unit(proc_in(
+            log,
+            &spawn("tar", args, env),
+            true,
+            &LOption::none(),
+        ))
+    })
+}
+
+lean_obj::global! {
+    pub static POSTPONE_COMPILE: Obj = "l_Lean_Compiler_compiler_postponeCompile";
+}
+
+lean_obj::import! {
+    /// `Lean.LeanOptions.toOptions`.
+    fn lean_options_to_options(o: Obj) -> Obj = "l_Lean_LeanOptions_toOptions";
+    /// `ToJson ModuleSetup` (derived).
+    fn module_setup_to_json(s: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonModuleSetup_toJson";
+}
+
+/// `Lean.Option.get opts opt` of a Boolean option: its `DataValue.ofBool` (constructor 1) in the
+/// options' map, else its default.
+fn bool_option(opts: &Obj, opt: &Obj) -> bool {
+    use lean_containers::TreeMapExt;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let o = opt.ctor().expect("an Option");
+    let name = Name::cast_ref(o.field(0));
+    let default = o.field(1).unbox() == Some(1);
+    let map = TreeMap::<Name, Obj>::cast_ref(opts.ctor().expect("an Options").field(0));
+    match map.get(lean_containers::name::quick_cmp, name) {
+        Some(v) => match v.ctor() {
+            Some(c) if c.tag() == 1 => c.u8(0) != 0,
+            _ => default,
+        },
+        None => default,
+    }
+}
+
+/// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
+/// write the module's setup file, run `lean` on the file with the artifacts' output options and
+/// `--json`, and log its messages (with the file shown by its relative path) and any other
+/// output. A `ModuleSetup` holds `name`, `package?`, `imports?`, `importArts`, `dynlibs`,
+/// `plugins` and `options`, then the byte `isModule`; `ModuleArtifacts` its optional `lean?`,
+/// `olean?`, `oleanServer?`, `oleanPrivate?`, `ilean?`, `irSig?`, `ir?`, `c?` and `bc?` paths.
+#[allow(clippy::too_many_arguments)]
+pub fn compile_lean_module(
+    lean_file: FilePath,
+    rel_lean_file: FilePath,
+    setup: lean_types::lean::setup::ModuleSetup,
+    setup_file: FilePath,
+    arts: lean_types::lean::setup::ModuleArtifacts,
+    lean_args: LArray<LString>,
+    lean_path: List<FilePath>,
+    lean: FilePath,
+    log: Obj,
+) -> Obj {
+    run(log, |log| {
+        let mut args: Vec<String> = lean_args.iter().map(|a| a.as_str().to_string()).collect();
+        args.push(s(&lean_file));
+        let art = |i: usize| -> Option<FilePath> {
+            LOption::<FilePath>::cast_ref(arts.as_obj().ctor().expect("ModuleArtifacts").field(i))
+                .get()
+                .cloned()
+        };
+        let out_arg = |log: &mut Log, args: &mut Vec<String>, i: usize, flag: &str| {
+            if let Some(f) = art(i) {
+                create_parent_dirs(log, &f)?;
+                args.push(flag.to_string());
+                args.push(s(&f));
+            }
+            Ok::<(), Failed>(())
+        };
+        out_arg(log, &mut args, 1, "-o")?;
+        out_arg(log, &mut args, 4, "-i")?;
+        let sc = setup.as_obj().ctor().expect("a ModuleSetup");
+        let is_module = sc.u8(0) != 0;
+        let postpone = is_module && {
+            let opts = lean_options_to_options(sc.field(6).clone());
+            bool_option(&opts, POSTPONE_COMPILE.get())
+        };
+        if !postpone {
+            out_arg(log, &mut args, 7, "-c")?;
+        }
+        out_arg(log, &mut args, 8, "-b")?;
+        create_parent_dirs(log, &setup_file)?;
+        let json = module_setup_to_json(setup.as_obj().clone());
+        let text =
+            lean_calls::lean::data::json::printer::pretty(json, &lean_obj::Nat::from_u64(80));
+        log.io(lean_calls::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
+        args.push("--setup".to_string());
+        args.push(s(&setup_file));
+        args.push("--json".to_string());
+        crate::util::elog::with_log_error_pos(log, |log| {
+            let spawn_args = spawn(
+                &s(&lean),
+                args,
+                vec![("LEAN_PATH", search_path(&lean_path))],
+            );
+            let out = crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?;
+            use lean_types::init::system::io::OutputApi;
+            let out_log_pos = log.pos();
+            let stdout = out.stdout().as_str().to_string();
+            if !stdout.is_empty() {
+                let mut txt = String::new();
+                for ln in stdout.split('\n') {
+                    let msg = serial_message_of_line(ln);
+                    if let Some(msg) = msg {
+                        if !txt.is_empty() {
+                            log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+                        }
+                        let msg = with_file_name(
+                            msg,
+                            crate::util::file_path::mk_rel_path_string(rel_lean_file.clone()),
+                        );
+                        // `logSerialMessage`: silent messages are not logged.
+                        let silent = msg
+                            .as_obj()
+                            .ctor()
+                            .expect("a SerialMessage")
+                            .field(0)
+                            .ctor()
+                            .expect("a BaseMessage")
+                            .u8(2)
+                            != 0;
+                        if !silent {
+                            log.push_entry(crate::util::log::entry_of_serial_message(msg));
+                        }
+                    } else if !(txt.is_empty() && ln.is_empty()) {
+                        txt.push_str(ln);
+                        txt.push('\n');
+                    }
+                }
+                if !txt.is_empty() {
+                    log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+                }
+            }
+            let stderr = out.stderr().as_str().to_string();
+            if !stderr.is_empty() {
+                log.push(
+                    crate::util::elog::INFO,
+                    &format!("stderr:\n{}", crate::util::elog::trim_ascii(&stderr)),
+                );
+            }
+            let has_errors = log.has_error_from(out_log_pos);
+            let code = out.exit_code();
+            if code == 1 && has_errors {
+                Err(Failed(log.pos()))
+            } else if code != 0 || has_errors {
+                Err(log.error(&format!("Lean exited with code {code}")))
+            } else {
+                Ok(Obj::boxed(0))
+            }
+        })
+    })
+}
+
+/// `{msg with fileName}`: a `SerialMessage` holds its `BaseMessage String` (whose field 0 is
+/// the file name) and its kind.
+fn with_file_name(
+    msg: lean_types::lean::message::SerialMessage,
+    file: LString,
+) -> lean_types::lean::message::SerialMessage {
+    let mut m = msg.into_obj();
+    {
+        let mut c = m.make_mut().expect("a SerialMessage");
+        let mut base = c.take(0);
+        base.make_mut()
+            .expect("a BaseMessage")
+            .set(0, file.into_obj());
+        c.set(0, base);
+    }
+    lean_types::lean::message::SerialMessage::from_obj(m)
+}
+
+/// `Json.parse ln >>= fromJson?` of a `SerialMessage`.
+fn serial_message_of_line(ln: &str) -> Option<lean_types::lean::message::SerialMessage> {
+    use lean_types::init::prelude::ExceptView;
+    let j = match lean_calls::lean::data::json::parser::parse(LString::new(ln)).view() {
+        ExceptView::Ok { a0 } => a0.clone(),
+        ExceptView::Error { .. } => return None,
+    };
+    match lean_calls::lean::message::inst_from_json_serial_message_from_json(j).view() {
+        ExceptView::Ok { a0 } => Some(a0.clone()),
+        ExceptView::Error { .. } => None,
+    }
+}
+
+/// The macOS bootstrap branch of `LeanLib.recBuildStatic`'s archive: the object files listed one
+/// per line in `<lib>.filelist`, then `libtool -static -o <lib> -filelist <lib>.filelist`.
+pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj) -> Obj {
+    run(log, |log| {
+        create_parent_dirs(log, &lib)?;
+        let lib_s = lib.to_string().as_str().to_string();
+        let filelist = format!("{lib_s}.filelist");
+        let mut contents = String::new();
+        for f in o_files.iter() {
+            contents.push_str(f.to_string().as_str());
+            contents.push('\n');
+        }
+        let fl = FilePath::mk(LString::new(&filelist));
+        log.io(
+            lean_calls::init::system::io::write_file(&fl, &LString::new(&contents)).map(|_| ()),
+        )?;
+        let args = spawn(
+            "libtool",
+            vec![
+                "-static".into(),
+                "-o".into(),
+                lib_s,
+                "-filelist".into(),
+                filelist,
+            ],
+            vec![],
+        );
+        let r = crate::util::proc::proc(args, false, &lean_types::Option::none(), log.take());
+        let c = r.ctor().expect("an EResult");
+        *log = Log::of(c.field(1).clone());
+        if c.tag() == 0 {
+            Ok(c.field(0).clone())
+        } else {
+            Err(Failed(
+                lean_obj::Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize,
+            ))
+        }
+    })
+}
+
+/// `{cmd, args}` spawn arguments with inherited streams and no extra environment.
+pub(crate) fn spawn_args(cmd: &str, args: Vec<String>) -> SpawnArgs {
+    spawn(cmd, args, vec![])
+}

@@ -1,0 +1,4 @@
+{"module": "Lean.Util.SortExprs", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Util.SortExprs","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Util_SortExprs"},
+{"boxed":"l_Lean_sortExprs___boxed","by_library":{"Lean":7},"decl":"Lean.sortExprs","form":"call","modules":2,"references":7,"symbol":"l_Lean_sortExprs"}
+]}

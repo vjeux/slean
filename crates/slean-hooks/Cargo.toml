@@ -1,0 +1,15 @@
+[package]
+name = "slean-hooks"
+description = "The recorders behind lean-patches' read hooks: what each command reads, for incremental builds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+slean-build = { path = "../slean-build" }
+serde_json = "1"
+blake3 = { version = "1", features = ["pure"] }

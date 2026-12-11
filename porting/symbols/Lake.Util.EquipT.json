@@ -1,0 +1,6 @@
+{"module": "Lake.Util.EquipT", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Util.EquipT","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Util_EquipT"},
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.EquipT.instFunctor._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lake_EquipT_instFunctor___redArg"},
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.EquipT.instMonad._redArg","form":"call","modules":4,"references":4,"symbol":"l_Lake_EquipT_instMonad___redArg"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.EquipT.lift._boxed","form":"closure","modules":2,"references":3,"symbol":"l_Lake_EquipT_lift___boxed"}
+]}
