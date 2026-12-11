@@ -3503,10 +3503,16 @@ fn validate_option_value(
             msg,
         )
     });
-    let found =
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-            lean_calls::lean::data::kv_map::str(val),
-        ));
+    // `toMessageData found`: `.ofFormat (format found)` (`instToFormatDataValue`: strings quoted).
+    let fmt = lean_obj::closure::Closure::cast_ref(
+        lean_calls::lean::data::format::INST_TO_FORMAT_DATA_VALUE
+            .get()
+            .as_obj(),
+    )
+    .apply1(val.into_obj());
+    let found = lean_calls::lean::message::of_format(
+        lean_types::init::data::format::basic::Format::from_obj(fmt),
+    );
     crate::log::throw_error(
         m,
         compose(vec![

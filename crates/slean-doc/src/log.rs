@@ -358,9 +358,8 @@ pub fn throw_error_with_nested_errors<'a, H: TraceM<'a>, T>(
 
 /// `Term.mkFreshBinderName` (Lean/Elab/Term/TermElabM.lean) at a `CoreM`-based monad:
 /// `withFreshMacroScope (MonadQuotation.addMacroScope `x)` with `CoreM`'s quotation instance (the
-/// fresh scope `Core.State.nextMacroScope`, bumped; the main module the environment's).
+/// fresh scope `Core.State.nextMacroScope`, bumped; the context `Core.Context.quotContext`).
 pub fn mk_fresh_binder_name<'a, H: TraceM<'a>>(h: &mut H) -> Name {
-    use slean_core::rt::core_m::CoreOps as _;
     let core = h.trace_core_mut();
     let mut fresh = None;
     core.state().update(|s| {
@@ -369,7 +368,7 @@ pub fn mk_fresh_binder_name<'a, H: TraceM<'a>>(h: &mut H) -> Name {
         fresh = Some(n);
         s.with_next_macro_scope(next)
     });
-    let main = lean_calls::lean::environment::main_module(&core.env());
+    let quot_ctx = core.ctx().to_cold().quot_context().clone();
     let x = Name::str(Name::anonymous(), LString::new("x"));
-    lean_calls::init::prelude::lean_add_macro_scope(main, x, fresh.expect("set by the update"))
+    lean_calls::init::prelude::lean_add_macro_scope(quot_ctx, x, fresh.expect("set by the update"))
 }
