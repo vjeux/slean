@@ -1193,24 +1193,35 @@ mod run_meta_m_paps {
     }
 }
 
-/// `ContextInfo.runMetaM info lctx x` without its erased type (its `_redArg`): `x` run on `lctx`
-/// and the info's metavariable context, as `IO` (through `runCoreM`).
+/// `ContextInfo.runMetaM info lctx x` without its erased type (its `_redArg`):
+/// [`context_info_run_meta_m`] on raw objects.
 pub fn context_info_run_meta_m_red_arg(
     info: lean_obj::Obj,
     lctx: lean_obj::Obj,
     x: lean_obj::Obj,
 ) -> lean_obj::Obj {
+    let r = context_info_run_meta_m(
+        lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(info),
+        lean_types::lean::local_context::LocalContext::from_obj(lctx),
+        x,
+    );
+    lean_obj::closure::est_out(r.map_err(lean_obj::Value::into_obj))
+}
+
+/// `ContextInfo.runMetaM info lctx x`: `x` run on `lctx` and the info's metavariable context, as
+/// `IO` (through `runCoreM`).
+pub fn context_info_run_meta_m(
+    info: lean_types::lean::elab::info_tree::types::ContextInfo,
+    lctx: lean_types::lean::local_context::LocalContext,
+    x: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::ProdApi as _;
     use lean_types::lean::elab::info_tree::types::{
-        CommandContextInfoApi as _, ContextInfo, ContextInfoApi as _,
+        CommandContextInfoApi as _, ContextInfoApi as _,
     };
-    let info = ContextInfo::from_obj(info);
     let mctx = info.to_command_context_info().mctx().clone();
-    let meta_ctx = crate::command::meta_context_with(
-        false,
-        lean_types::lean::local_context::LocalContext::from_obj(lctx),
-    );
+    let meta_ctx = crate::command::meta_context_with(false, lctx);
     let f = run_meta_m_paps::run(
         meta_state_with_mctx(mctx).into_obj(),
         x,
@@ -1219,10 +1230,7 @@ pub fn context_info_run_meta_m_red_arg(
     let r = lean_calls::lean::elab::info_tree::main::run_core_m::<
         lean_types::Prod<lean_obj::Obj, lean_obj::Obj>,
     >(info, f.into_obj());
-    lean_obj::closure::est_out(
-        r.map(|p| p.fst().clone())
-            .map_err(lean_obj::Value::into_obj),
-    )
+    r.map(|p| p.fst().clone())
 }
 
 mod reset_info_trees_paps {
@@ -1469,11 +1477,24 @@ mod run_core_m_imports {
     }
 }
 
-/// `ContextInfo.runCoreM info x` without its erased type (its `_redArg`): `x` run under the info's
+/// `ContextInfo.runCoreM info x` without its erased type (its `_redArg`): [`context_info_run_core_m`]
+/// on raw objects.
+pub fn context_info_run_core_m_red_arg(info: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+    let r = context_info_run_core_m(
+        lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(info),
+        x,
+    );
+    lean_obj::closure::est_out(r.map_err(lean_obj::Value::into_obj))
+}
+
+/// `ContextInfo.runCoreM info x`: `x` run under the info's
 /// options (`withOptions`, which a fresh context never records), from a default core context
 /// (file `<InfoTree>`, the info's namespace and open declarations) and a default state on the
 /// info's environment (not exporting) and name generator; the result.
-pub fn context_info_run_core_m_red_arg(info: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+pub fn context_info_run_core_m(
+    info: lean_types::lean::elab::info_tree::types::ContextInfo,
+    x: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::PersistentHashMapExt as _;
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_obj::Value as _;
@@ -1483,9 +1504,8 @@ pub fn context_info_run_core_m_red_arg(info: lean_obj::Obj, x: lean_obj::Obj) ->
         RecordedDepsApi as _, StateApi as _,
     };
     use lean_types::lean::elab::info_tree::types::{
-        CommandContextInfoApi as _, ContextInfo, ContextInfoApi as _,
+        CommandContextInfoApi as _, ContextInfoApi as _,
     };
-    let info = ContextInfo::from_obj(info);
     let cci = info.to_command_context_info();
     let env = lean_calls::lean::environment::set_exporting(cci.env().clone(), false);
     // `{}`: the context's options before `withOptions`, and every field derived from them.
@@ -1555,12 +1575,34 @@ pub fn context_info_run_core_m_red_arg(info: lean_obj::Obj, x: lean_obj::Obj) ->
     let f = lean_obj::closure::Closure::from_fn_local(1, move |_| opts.clone().into_obj());
     let x = run_core_m_imports::with_options_unrestricted(f.into_obj(), x);
     let r = run_core_m_imports::core_m_to_io(x.into_obj(), ctx.into_obj(), st.into_obj());
-    lean_obj::closure::est_out(
-        r.map(|p| {
-            lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::cast_ref(&p)
-                .fst()
-                .clone()
-        })
-        .map_err(lean_obj::Value::into_obj),
+    r.map(|p| {
+        lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::cast_ref(&p)
+            .fst()
+            .clone()
+    })
+}
+
+/// `getResetInfoTrees` (its erased monad dropped): [`get_reset_info_trees_red_arg`].
+pub fn get_reset_info_trees_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    get_reset_info_trees_red_arg(inst_monad.into_obj(), inst_info_tree.into_obj())
+}
+
+/// `withInfoTreeContext x mkInfoTree` (its erased types dropped): [`with_info_tree_context_red_arg`].
+pub fn with_info_tree_context_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
+    x: lean_obj::Obj,
+    mk_info_tree: lean_obj::Obj,
+) -> lean_obj::Obj {
+    with_info_tree_context_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        inst_finally.into_obj(),
+        x,
+        mk_info_tree,
     )
 }

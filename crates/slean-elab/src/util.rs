@@ -346,8 +346,7 @@ pub fn mk_elab_attribute_on_added(
 }
 
 /// `mkElabAttribute γ attrBuiltinName attrName parserNamespace typeName kind attrDeclName` without
-/// its erased type (its `_redArg`): the keyed attribute of `kind` elaborators (keys resolved by
-/// the compiled `evalKey` lambda, as an `import!` pap).
+/// its erased type (its `_redArg`): [`mk_elab_attribute`] on raw objects.
 pub fn mk_elab_attribute_red_arg(
     attr_builtin_name: lean_obj::Obj,
     attr_name: lean_obj::Obj,
@@ -356,20 +355,43 @@ pub fn mk_elab_attribute_red_arg(
     kind: lean_obj::Obj,
     attr_decl_name: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
-    let kind = lean_obj::LString::from_obj(kind);
-    let descr = lean_obj::LString::new(&format!("{} elaborator", kind.as_str()));
-    let def = Def::<lean_obj::Obj>::mk(
+    let r = mk_elab_attribute(
         Name::from_obj(attr_builtin_name),
         Name::from_obj(attr_name),
-        descr,
+        Name::from_obj(parser_namespace),
         Name::from_obj(type_name),
-        elab_attribute_imports::eval_key(parser_namespace).into_obj(),
-        elab_attribute_imports::on_added().into_obj(),
+        lean_obj::LString::from_obj(kind),
+        Name::from_obj(attr_decl_name),
     );
-    let r = lean_calls::lean::keyed_decls_attribute::init(def, Name::from_obj(attr_decl_name));
     lean_obj::closure::est_out(
         r.map(lean_obj::Value::into_obj)
             .map_err(lean_obj::Value::into_obj),
     )
+}
+
+/// `mkElabAttribute γ attrBuiltinName attrName parserNamespace typeName kind attrDeclName`: the
+/// keyed attribute of `kind` elaborators (keys resolved by the compiled `evalKey` lambda, as an
+/// `import!` pap).
+pub fn mk_elab_attribute(
+    attr_builtin_name: Name,
+    attr_name: Name,
+    parser_namespace: Name,
+    type_name: Name,
+    kind: lean_obj::LString,
+    attr_decl_name: Name,
+) -> core::result::Result<
+    lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
+    let descr = lean_obj::LString::new(&format!("{} elaborator", kind.as_str()));
+    let def = Def::<lean_obj::Obj>::mk(
+        attr_builtin_name,
+        attr_name,
+        descr,
+        type_name,
+        elab_attribute_imports::eval_key(parser_namespace.into_obj()).into_obj(),
+        elab_attribute_imports::on_added().into_obj(),
+    );
+    lean_calls::lean::keyed_decls_attribute::init(def, attr_decl_name)
 }

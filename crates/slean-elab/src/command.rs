@@ -1724,3 +1724,19 @@ fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRes
     }
     Ok(())
 }
+
+/// `liftTermElabM x` (its erased type dropped): [`lift_term_elab_m_red_arg`].
+pub fn lift_term_elab_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    lift_term_elab_m_red_arg(m, x)
+}
+
+/// `wrapAsyncAsSnapshot act cancelTk? desc` (its erased type dropped):
+/// [`wrap_async_as_snapshot_red_arg`].
+pub fn wrap_async_as_snapshot(
+    m: &mut CommandM<'_>,
+    act: Obj,
+    cancel_tk_q: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
+    desc: lean_obj::LString,
+) -> CommandResult<Obj> {
+    wrap_async_as_snapshot_red_arg(m, act, cancel_tk_q.into_obj(), desc.into_obj())
+}
