@@ -1129,12 +1129,7 @@ pub(crate) fn io_error_to_exception(
 
 // ----- `Core.throwMaxHeartbeat` (Lean source: src/Lean/CoreM.lean) -----
 
-fn tmh_name(parts: &[&str]) -> Name {
-    use lean_types::init::prelude::NameApi;
-    parts.iter().fold(Name::anonymous(), |n, p| {
-        Name::str(n, lean_obj::LString::new(p))
-    })
-}
+use slean_core::rt::names::name as tmh_name;
 static N_RUNTIME_MAX_HEARTBEATS: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| tmh_name(&["runtime", "maxHeartbeats"]));
 static N_DEBUG_MODULE_NAME_AT_TIMEOUT: lean_obj::LeanLazy<Name> =

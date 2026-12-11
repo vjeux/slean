@@ -94,14 +94,8 @@ fn simple_state_local(ext: &Obj, env: &LeanEnvironment, default: Obj) -> Obj {
     )
 }
 
-fn name(cs: &[&str]) -> Name {
-    cs.iter()
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-}
-
-fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
-}
+use slean_core::rt::message::of_str as text;
+use slean_core::rt::names::name;
 
 /// `recordExtraModUseCore mod isMeta hint`: the use `{ module := mod, isExported :=
 /// (← getEnv).isExporting, isMeta }` added to `extraModUses` unless already there (traced under

@@ -7,8 +7,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{
-    Name, NameApi, PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SubstringRaw, SubstringRawApi,
-    Syntax, SyntaxApi,
+    PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi,
 };
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::prelude::*;
@@ -146,11 +145,7 @@ static G_UNKNOWN_IDENTIFIER_MESSAGE_TAG: lean_obj::LeanLazy<Obj> = lean_obj::Lea
 
 // ----- The `autoParam` syntax of the sources' `:= by …` defaults -----
 
-/// The name with components `cs`.
-fn name(cs: &[&str]) -> Name {
-    cs.iter()
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-}
+use slean_core::rt::names::name;
 
 fn node(kind: &[&str], args: Vec<Syntax>) -> Syntax {
     Syntax::node(SourceInfo::none(), name(kind), LArray::from_vec(args))
