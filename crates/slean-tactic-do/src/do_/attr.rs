@@ -81,18 +81,8 @@ pub fn async_constant_val(
     m: &mut MetaM<'_>,
     decl_name: &Name,
 ) -> MetaResult<lean_types::lean::declaration::ConstantVal> {
-    let info = lean_calls::lean::environment::find_async_q(m.env(), decl_name.clone(), false);
-    match info.get() {
-        Some(c) => Ok(lean_calls::lean::environment::to_constant_val(c.clone())),
-        None => {
-            // `throwUnknownConstant declName`
-            lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
-                m.inner_mut(),
-                decl_name.clone(),
-            )
-            .map(|_| unreachable!())
-        }
-    }
+    let c = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
+    Ok(lean_calls::lean::environment::to_constant_val(c))
 }
 
 /// `mkConst declName (levelParams.map mkLevelParam)`.
@@ -978,15 +968,7 @@ fn async_const_info(
     m: &mut MetaM<'_>,
     decl_name: &Name,
 ) -> MetaResult<lean_types::lean::environment::AsyncConstantInfo> {
-    let info = lean_calls::lean::environment::find_async_q(m.env(), decl_name.clone(), false);
-    match info.get() {
-        Some(c) => Ok(c.clone()),
-        None => lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
-            m.inner_mut(),
-            decl_name.clone(),
-        )
-        .map(<lean_types::lean::environment::AsyncConstantInfo as lean_obj::Value>::from_obj),
-    }
+    slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)
 }
 
 /// `unfoldSpecEqn? declName`: the unfold theorem `declName.eq_def` a definition in a simp set's

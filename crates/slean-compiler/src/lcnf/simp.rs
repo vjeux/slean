@@ -942,16 +942,7 @@ pub(crate) fn get_ind_info(
     if !decl_name.key_eq(ind) {
         return Ok(None);
     }
-    let env = m.env();
-    let info =
-        match lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-            .get()
-            .cloned()
-        {
-            Some(info) => info,
-            // `getConstInfo`'s unknown-constant error (the module's specialization throws it).
-            None => discr_imports::get_const_info(m, decl_name.clone())?,
-        };
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ConstantInfoView::InductInfo { val } = info.view() else {
         return Ok(None);
     };
@@ -970,14 +961,6 @@ pub(crate) fn get_ind_info(
         })
         .collect();
     Ok(Some((us.clone(), params)))
-}
-
-mod discr_imports {
-    lean_obj::import! {
-        /// `getConstInfo declName` at `CoreM` (`getIndInfo?`'s specialization).
-        pub fn get_const_info(m: &mut lean_types::monad::CoreM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> =
-            "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_Simp_getIndInfo_x3f_spec__0"(n, m..2);
-    }
 }
 
 /// Entries for the generated exports of Simp/Basic.lean, Simp/DiscrM.lean and

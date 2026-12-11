@@ -678,7 +678,7 @@ pub fn tactic_mvar_kind_log_error(
         ),
         _ => return Ok(()),
     };
-    lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(m, tactic_code, msg)?;
+    slean_core::rt::log::log_error_at(m, &tactic_code, msg)?;
     Ok(())
 }
 
@@ -707,7 +707,7 @@ pub fn synthesize_pending_inst_mvar(
             return Err(ex);
         }
         if matches!(ex.view(), ExceptionView::Error { .. }) {
-            lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
+            slean_core::rt::log::log_exception(m, &ex)?;
             return Ok(true);
         }
         // `unreachable!`, as Lean reports it.
@@ -1416,7 +1416,7 @@ pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
             m.inner_mut(),
             entry.clone(),
         )?;
-        lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(m, entry.r#ref(), msg)?;
+        slean_core::rt::log::log_error_at(m, entry.r#ref(), msg)?;
     }
     let first = unique.first().cloned().unwrap_or_else(|| {
         lean_calls::lean::meta::basic::INST_INHABITED_POSTPONED_ENTRY_DEFAULT
@@ -1550,7 +1550,7 @@ pub fn resume_postponed(
                             crate::term::term_elab_m::saved_state_restore(m, s, true)?;
                             Ok(false)
                         } else {
-                            lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
+                            slean_core::rt::log::log_exception(m, &ex)?;
                             Ok(true)
                         }
                     }
@@ -1985,7 +1985,7 @@ fn run_tactic_exporting(
                 for mv in mvars.iter() {
                     lean_calls::lean::meta::tactic::util::admit(m.inner_mut(), mv.clone(), true)?;
                 }
-                lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
+                slean_core::rt::log::log_exception(m, &ex)?;
                 Ok(())
             } else {
                 Err(ex)

@@ -76,7 +76,7 @@ pub fn warn_ignored_config(
 ) -> MetaResult<()> {
     let v = config.view();
     if !v.leave {
-        lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(
+        slean_core::rt::log::log_warning(
             m,
             slean_core::rt::message::of_text(
                 "vcgen: the `leave` config option is currently ignored.",
@@ -84,7 +84,7 @@ pub fn warn_ignored_config(
         )?;
     }
     if !v.trivial {
-        lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(
+        slean_core::rt::log::log_warning(
             m,
             slean_core::rt::message::of_text(
                 "vcgen: the `trivial` config option is currently ignored.",
@@ -177,7 +177,7 @@ pub fn parse_invariant_map(
         && crate::util::is_of_kind(&kw, FE_INVARIANTS_KW.get())
         && crate::util::is_of_kind(&crate::util::arg(&kw, 0), &token_invariants_q())
     {
-        lean_calls::lean::elab::tactic::vc_gen::frontend::log_warning_at_term(
+        slean_core::rt::log::log_warning_at(
             m,
             &kw,
             slean_core::rt::message::of_text(
@@ -306,7 +306,7 @@ pub fn elab_remaining_invariants(
         });
     for (n, alt) in entries {
         if !handled.contains(&n) {
-            lean_calls::lean::elab::tactic::vc_gen::frontend::log_warning_at_sym(
+            slean_core::rt::log::log_warning_at(
                 s,
                 &alt,
                 slean_core::rt::message::of_text(&format!(
@@ -762,7 +762,11 @@ pub fn mk_context(
                                         &lean_calls::init::prelude::get_id(&id),
                                     );
                                     return with_ref_term(m, &id, |m| {
-                                        lean_calls::lean::elab::tactic::vc_gen::frontend::throw_unknown_constant_term(m, n)
+                                        slean_core::rt::monad_env::throw_unknown_constant_with(
+                                            m,
+                                            n,
+                                            &mut slean_elab::builtin_notation::term_add_error_message_context,
+                                        )
                                     });
                                 }
                             }
@@ -1211,7 +1215,7 @@ pub fn parse_args(
         |m| {
             let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
             if !lean_calls::lean::data::options::option_get_bool(opts, EXPERIMENTAL_VCGEN.get().clone(), false) {
-                lean_calls::lean::elab::tactic::vc_gen::frontend::log_warning_at_term(
+                slean_core::rt::log::log_warning_at(
                     m,
                     stx,
                     slean_core::rt::message::of_text(

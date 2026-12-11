@@ -269,6 +269,23 @@ pub fn elab_type_ascription(
     }
 }
 
+/// `AddErrorMessageContext.add ref msg` of `TermElabM` (Lean/Elab/Term/TermElabM.lean): the
+/// reference improved by the macro stack (`getBetterRef`), the message in its context with the
+/// macro stack (`addMacroStack`).
+pub fn term_add_error_message_context(
+    m: &mut TermM<'_>,
+    r: Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> TermResult<(Syntax, lean_types::lean::message::MessageData)> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use slean_core::rt::trace::TraceM as _;
+    let stack = m.ctx().macro_stack().clone();
+    let r = crate::util::get_better_ref(&r, &stack);
+    let msg = m.inner_mut().add_message_context(msg)?;
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    Ok((r, crate::util::add_macro_stack_msg(&opts, msg, &stack)))
+}
+
 /// `withLocalDeclD n type k` in `TermElabM`: MetaM's `withLocalDecl` steps (a fresh free
 /// variable in the local context, a local instance when `type` is a class) over the term handle.
 fn with_local_decl_d_term(
@@ -516,7 +533,7 @@ pub fn elab_anonymous_ctor(
         ]);
         use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
         if m.ctx().err_to_sorry() {
-            lean_calls::lean::elab::builtin_notation::log_error_at_elab_anonymous_ctor(m, err_msg)?;
+            slean_core::rt::log::log_error(m, err_msg)?;
         } else {
             return throw(m, err_msg);
         }
@@ -896,9 +913,10 @@ pub fn elab_unsafe(
         ExprView::Const { decl_name, us } => (decl_name.clone(), us.clone()),
         _ => return panic_at(m, 563, 54),
     };
-    let info = lean_calls::lean::elab::builtin_notation::get_const_info_at_elab_unsafe(
+    let info = slean_core::rt::monad_env::get_const_info_with(
         m,
         unsafe_fn.clone(),
+        &mut term_add_error_message_context,
     )?;
     let unsafe_defn = match info.view() {
         ConstantInfoView::DefnInfo { val } => val.clone(),

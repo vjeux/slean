@@ -366,10 +366,7 @@ pub fn check_has_type(
         );
     }
     if !suppress_warning {
-        lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(
-            m,
-            m!("stray checkHasType ", expr, " : ", expected_type),
-        )?;
+        slean_core::rt::log::log_warning(m, m!("stray checkHasType ", expr, " : ", expected_type))?;
     }
     Ok(())
 }
