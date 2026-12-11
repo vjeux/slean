@@ -4085,8 +4085,7 @@ pub fn mk_suggestion(
     use lean_types::lean::data::position::FileMapApi as _;
     match suggestion_mode(m) {
         SuggestionMode::Interactive => {
-            let n = new_strings.len();
-            let ss = c::doc_mk_suggestion_suggestions(n, 0, new_strings);
+            let ss = mk_suggestion_suggestions(&new_strings);
             lift_core(m, |core| {
                 lean_calls::lean::meta::hint::hint(
                     core,
@@ -4109,8 +4108,7 @@ pub fn mk_suggestion(
             let pre = lean_calls::init::data::string::basic::raw_extract(&source, &zero, &b);
             let end = lean_types::init::prelude::PosRaw::mk(Nat::small(source.as_str().len()));
             let post = lean_calls::init::data::string::basic::raw_extract(&source, &e, &end);
-            let n = new_strings.len();
-            let edits = c::doc_mk_suggestion_edits(source, pre, &post, n, 0, new_strings);
+            let edits = mk_suggestion_edits(&source, &pre, &post, &new_strings);
             let lines = lean_calls::init::prelude::to_list(edits);
             let joined = lean_calls::lean::message::join_sep(lines, m!("\n"));
             Ok(m!(
@@ -4778,4 +4776,101 @@ fn term_eval_const_pairs(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Pr
         out.push(Prod::new(n.clone(), v));
     }
     Ok(LArray::from_vec(out))
+}
+
+/// `mkSuggestion`'s interactive suggestions: `newStrings.map fun (s, preInfo?, postInfo?) =>
+/// { suggestion := s, preInfo?, postInfo? }` (a `Hint.Suggestion` over its `TryThis.Suggestion`,
+/// every other field its default).
+fn mk_suggestion_suggestions(
+    new_strings: &LArray<Prod<LString, Prod<LOption<LString>, LOption<LString>>>>,
+) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+    let none = || Obj::boxed(0);
+    LArray::from_vec(
+        new_strings
+            .iter()
+            .map(|p| {
+                // `SuggestionText.string s`.
+                let text = Obj::new_ctor(1, [p.fst().clone().into_obj()], 0).finish();
+                let try_this = Obj::new_ctor(
+                    0,
+                    [
+                        text,
+                        p.snd().fst().clone().into_obj(),
+                        p.snd().snd().clone().into_obj(),
+                        none(),
+                        none(),
+                        none(),
+                    ],
+                    0,
+                )
+                .finish();
+                lean_types::lean::meta::hint::Suggestion::from_obj(
+                    Obj::new_ctor(0, [try_this, none(), none()], 1)
+                        .u8(0, 0)
+                        .finish(),
+                )
+            })
+            .collect(),
+    )
+}
+
+/// `mkSuggestion`'s batch edits: for each new string `s`, the source's lines diffed against the
+/// source with the reference's range replaced by `s` (`diff`, the skips dropped,
+/// `Diff.linesToString`).
+fn mk_suggestion_edits(
+    source: &LString,
+    pre: &LString,
+    post: &LString,
+    new_strings: &LArray<Prod<LString, Prod<LOption<LString>, LOption<LString>>>>,
+) -> LArray<MessageData> {
+    use lean_types::lean::util::diff::Action;
+    use lean_types::{Boxed, BoxedApi as _};
+    let split = |t: &str| LArray::from_vec(t.split('\n').map(LString::new).collect::<Vec<_>>());
+    // `BEq String` (`decEq`), `Inhabited String` (`""`) and `ToString String` (the identity).
+    let beq = || {
+        lean_types::init::prelude::BEq::<LString>::from_obj(
+            lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, a| {
+                Obj::boxed(
+                    (LString::cast_ref(&a[0]).as_str() == LString::cast_ref(&a[1]).as_str())
+                        as usize,
+                )
+            })
+            .into_obj(),
+        )
+    };
+    let inhabited =
+        || lean_types::init::prelude::Inhabited::<LString>::from_obj(LString::new("").into_obj());
+    let to_string = || {
+        lean_types::init::data::to_string::basic::ToString::<LString>::from_obj(
+            lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, mut a| a.remove(0)).into_obj(),
+        )
+    };
+    let lines = split(source.as_str());
+    LArray::from_vec(
+        new_strings
+            .iter()
+            .map(|p| {
+                let s2 = format!("{}{}{}", pre.as_str(), p.fst().as_str(), post.as_str());
+                let d = lean_calls::lean::util::diff::diff(
+                    beq(),
+                    lean_calls::init::prelude::INST_HASHABLE_STRING
+                        .get()
+                        .clone(),
+                    inhabited(),
+                    lines.clone(),
+                    split(&s2),
+                );
+                let kept: Vec<Prod<Boxed<Action>, LString>> = d
+                    .iter()
+                    .filter(|e| e.fst().get() != Action::Skip)
+                    .cloned()
+                    .collect();
+                let text = lean_calls::lean::util::diff::lines_to_string(
+                    to_string(),
+                    LArray::from_vec(kept),
+                );
+                lean_calls::lean::message::string_to_message_data(text)
+            })
+            .collect(),
+    )
 }
