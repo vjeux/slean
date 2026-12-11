@@ -667,3 +667,14 @@ fn apply_go(
         _ => Ok(code.clone()),
     }
 }
+
+/// `builtin_initialize registerTraceClass `Compiler.inferBorrow (inherited := true)`: its `initFn`.
+pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    crate::register_trace_class_init(
+        &["Lean", "Compiler", "LCNF", "InferBorrow"],
+        &["Lean", "Compiler", "LCNF"],
+        419080822,
+        &["Compiler", "inferBorrow"],
+        true,
+    )
+}

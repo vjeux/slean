@@ -322,6 +322,7 @@ Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs = compiler::lcnf::simple_
 Lean.Compiler.LCNF.isSimpleGroundDecl = compiler::lcnf::simple_ground_expr::is_simple_ground_decl
 Lean.Compiler.LCNF.uint64ToByteArrayLE = compiler::lcnf::simple_ground_expr::uint64_to_byte_array_le
 _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround = compiler::lcnf::simple_ground_expr::decl_detect_simple_ground_entry
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.1728217338._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_trace
 # Lean.Compiler.LCNF.EmitUtil:
 Lean.Compiler.LCNF.collectUsedDecls = compiler::lcnf::emit_util::collect_used_decls
 Lean.Compiler.LCNF.usesModuleFrom = compiler::lcnf::emit_util::uses_module_from
@@ -344,6 +345,7 @@ Lean.Compiler.LCNF.getCtorLayout = compiler::lcnf::to_impure_type::get_ctor_layo
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = compiler::lcnf::to_impure::lit_value_impure_type
 Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compiler::lcnf::to_impure::decl_to_impure
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.6355896._hygCtx._hyg.2 = compiler::lcnf::to_impure::init_fn_trace
 # Lean.Compiler.LCNF.ExplicitBoxing:
 _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2 = compiler::lcnf::explicit_boxing::init_fn
 _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = compiler::lcnf::explicit_boxing::requires_boxed_version_entry
@@ -356,15 +358,18 @@ _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run = compiler::
 _private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC = compiler::lcnf::coalesce_rc::code_coalesce_rc_entry
 _private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC = compiler::lcnf::coalesce_rc::decl_coalesce_rc
 # pending (own constants, off until their landing gate): Lean.Compiler.LCNF.coalesceRC = compiler::lcnf::coalesce_rc::coalesce_rc_pass
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.CoalesceRC.3124848603._hygCtx._hyg.2 = compiler::lcnf::coalesce_rc::init_fn
 # Lean.Compiler.LCNF.PropagateBorrow:
 Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows = compiler::lcnf::propagate_borrow::decl_analyze_propagated_borrows_entry
 Lean.Compiler.LCNF.Decl.applyOwnedness = compiler::lcnf::propagate_borrow::decl_apply_ownedness
 # Lean.Compiler.LCNF.ResetReuse:
 _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse = compiler::lcnf::reset_reuse::decl_insert_reset_reuse
 # pending (own constants, off until their landing gate): Lean.Compiler.LCNF.insertResetReuse = compiler::lcnf::reset_reuse::insert_reset_reuse_pass
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ResetReuse.2506150707._hygCtx._hyg.2 = compiler::lcnf::reset_reuse::init_fn
 # Lean.Compiler.LCNF.ExpandResetReuse:
 _private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandResetReuse = compiler::lcnf::expand_reset_reuse::decl_expand_reset_reuse
 # pending (own constants, off until their landing gate): Lean.Compiler.LCNF.expandResetReuse = compiler::lcnf::expand_reset_reuse::expand_reset_reuse_pass
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExpandResetReuse.2743268278._hygCtx._hyg.2 = compiler::lcnf::expand_reset_reuse::init_fn
 # Lean.Compiler.LCNF.InferBorrow:
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = compiler::lcnf::infer_borrow::apply
@@ -424,3 +429,4 @@ Lean.LLVM.Linkage.ghost = compiler::ir::llvm_bindings::linkage_ghost
 Lean.LLVM.Linkage.common = compiler::ir::llvm_bindings::linkage_common
 Lean.LLVM.Linkage.linkerPrivate = compiler::ir::llvm_bindings::linkage_linker_private
 Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linker_private_weak
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.InferBorrow.419080822._hygCtx._hyg.2 = compiler::lcnf::infer_borrow::init_fn

@@ -934,3 +934,14 @@ pub fn lower_result_type_entry(
 ) -> Res<Expr> {
     lower_result_type(m, t, arity.to_u64().map_or(usize::MAX, |a| a as usize))
 }
+
+/// `builtin_initialize registerTraceClass `Compiler.toImpure (inherited := true)`: its `initFn`.
+pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    crate::register_trace_class_init(
+        &["Lean", "Compiler", "LCNF", "ToImpure"],
+        &["Lean", "Compiler", "LCNF"],
+        6355896,
+        &["Compiler", "toImpure"],
+        true,
+    )
+}

@@ -259,3 +259,22 @@ pub(crate) fn hygienic_private_name(module: &[&str], name: &[&str], ctx: u64, hy
     n = Name::str(n, LString::new("_hyg"));
     Name::num(n, Nat::from_u64(hyg))
 }
+
+/// A `builtin_initialize registerTraceClass `<class> (inherited := …)` block's `initFn`: `ref :=
+/// decl_name%`, the `initFn`'s own name (`hygienic_private_name`).
+pub(crate) fn register_trace_class_init(
+    module: &[&str],
+    namespace: &[&str],
+    ctx: u64,
+    class: &[&str],
+    inherited: bool,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let mut name = namespace.to_vec();
+    name.push("initFn");
+    let r = hygienic_private_name(module, &name, ctx, 2);
+    lean_calls::lean::util::trace::register_trace_class(
+        slean_core::rt::names::name(class),
+        inherited,
+        r,
+    )
+}

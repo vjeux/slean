@@ -527,3 +527,14 @@ pub fn expand_reset_reuse_pass() -> lean_types::lean::compiler::lcnf::pass_manag
 lean_obj::import! {
     pap fn expand_reset_reuse_pass_run() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ExpandResetReuse_0__Lean_Compiler_LCNF_Decl_expandResetReuse___boxed" / 6;
 }
+
+/// `builtin_initialize registerTraceClass `Compiler.expandResetReuse (inherited := true)`: its `initFn`.
+pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    crate::register_trace_class_init(
+        &["Lean", "Compiler", "LCNF", "ExpandResetReuse"],
+        &["Lean", "Compiler", "LCNF"],
+        2743268278,
+        &["Compiler", "expandResetReuse"],
+        true,
+    )
+}

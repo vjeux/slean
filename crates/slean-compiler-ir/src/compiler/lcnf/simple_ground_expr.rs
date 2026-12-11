@@ -838,3 +838,14 @@ pub fn add_simple_ground_decl_lam_0(decl_name: Obj, expr: Obj, s: Obj) -> Obj {
 lean_obj::import! {
     pap fn add_simple_ground_decl_modify(decl_name: Obj, expr: Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_addSimpleGroundDecl___lam__0" / 3;
 }
+
+/// `builtin_initialize registerTraceClass `Compiler.simpleGround (inherited := true)`: its `initFn`.
+pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    crate::register_trace_class_init(
+        &["Lean", "Compiler", "LCNF", "SimpleGroundExpr"],
+        &["Lean", "Compiler", "LCNF"],
+        1728217338,
+        &["Compiler", "simpleGround"],
+        true,
+    )
+}

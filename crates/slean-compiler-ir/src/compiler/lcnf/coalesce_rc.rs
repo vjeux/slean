@@ -145,3 +145,14 @@ pub fn coalesce_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pas
 lean_obj::import! {
     pap fn coalesce_rc_pass_run() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_CoalesceRC_0__Lean_Compiler_LCNF_Decl_coalesceRC___boxed" / 6;
 }
+
+/// `builtin_initialize registerTraceClass `Compiler.coalesceRc (inherited := true)`: its `initFn`.
+pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    crate::register_trace_class_init(
+        &["Lean", "Compiler", "LCNF", "CoalesceRC"],
+        &["Lean", "Compiler", "LCNF"],
+        3124848603,
+        &["Compiler", "coalesceRc"],
+        true,
+    )
+}
