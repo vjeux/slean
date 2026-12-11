@@ -7,6 +7,7 @@ pub mod context;
 pub mod context_getters;
 pub mod data;
 pub mod enum_helpers;
+pub mod facet_names;
 pub mod fetch;
 pub mod infos;
 pub mod init_facets;
