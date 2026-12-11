@@ -750,3 +750,6 @@ Lean.Meta.Simp.Arith.Int.ToLinear.dvdCnstr? = arith::int::entry_dvd_cnstr_q
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Types.1833177992._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_instances
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.2384327777._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_proofs
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.3634004939._hygCtx._hyg.4 = options_startup::init_fn_debug_simp_check_have
+# Simproc's addBuiltin and BuiltinSimprocs.Int's reduceUnary (private)
+# pending (batch 26, written, not yet gated): _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.addBuiltin = simproc::add_builtin
+# pending (batch 26, written, not yet gated): _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary = builtin_simprocs::int::entry_reduce_unary
