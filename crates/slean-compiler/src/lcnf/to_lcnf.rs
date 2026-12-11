@@ -157,6 +157,138 @@ fn lift_meta<T: Value>(
     r
 }
 
+/// `lcProof` as a name, and `mkConst ``lcProof []` (the module's closed term).
+fn lc_proof_name() -> Name {
+    crate::closed!(Name, Name::str(Name::anonymous(), LString::new("lcProof")))
+}
+
+/// `isLCProof e` (ToLCNF.lean): `e.isAppOfArity ``lcProof 1`.
+pub fn is_lc_proof(e: &Expr) -> bool {
+    use lean_containers::key::Key;
+    match e.view() {
+        ExprView::App { r#fn, .. } => {
+            matches!(r#fn.view(), ExprView::Const { decl_name, .. } if decl_name.key_eq(&lc_proof_name()))
+        }
+        _ => false,
+    }
+}
+
+/// `mkLcProof p`: `mkApp (mkConst ``lcProof []) p`.
+pub fn mk_lc_proof(p: Expr) -> Expr {
+    Expr::app(
+        crate::closed!(
+            Expr,
+            Expr::r#const(lc_proof_name(), lean_types::List::nil())
+        ),
+        p,
+    )
+}
+
+/// `etaReduceImplicit e`: an implicit lambda `fun {x} => f x`, `x` not free in `f`, becomes `f`,
+/// under any nesting of implicit lambdas. `bi.isImplicit` is `.implicit` only.
+pub fn eta_reduce_implicit(e: Expr) -> Expr {
+    use lean_types::lean::expr::BinderInfo;
+    use slean_core::rt::views::ExprUpdate;
+    let ExprView::Lam {
+        binder_type,
+        body,
+        binder_info,
+        ..
+    } = e.view()
+    else {
+        return e;
+    };
+    if binder_info != BinderInfo::Implicit {
+        return e;
+    }
+    let b2 = eta_reduce_implicit(body.clone());
+    if let ExprView::App { r#fn, arg } = b2.view()
+        && matches!(arg.view(), ExprView::Bvar { de_bruijn_index } if *de_bruijn_index == Nat::from_u64(0))
+        && !lean_calls::lean::expr::has_loose_b_var(r#fn, &Nat::from_u64(0))
+    {
+        return lean_calls::lean::expr::lower_loose_b_vars(
+            r#fn,
+            &Nat::from_u64(1),
+            &Nat::from_u64(1),
+        );
+    }
+    let d = binder_type.clone();
+    e.update_lambda(d, b2)
+}
+
+/// `isTypeFormerType.quick env type`: `true` for a sort under binders, `false` for a bound variable
+/// or an inductive type's application, `undef` otherwise (a `let`, anything else).
+pub fn is_type_former_type_quick(
+    env: lean_types::lean::environment::LeanEnvironment,
+    ty: &Expr,
+) -> lean_types::lean::data::l_bool::LBool {
+    use lean_types::lean::data::l_bool::LBool;
+    use lean_types::lean::declaration::ConstantInfoView;
+    let mut t = ty;
+    loop {
+        match t.view() {
+            ExprView::ForallE { body, .. } => t = body,
+            ExprView::Mdata { expr, .. } => t = expr,
+            ExprView::LetE { .. } => return LBool::Undef,
+            ExprView::Sort { .. } => return LBool::True,
+            ExprView::Bvar { .. } => return LBool::False,
+            _ => {
+                return match t.get_app_fn().view() {
+                    ExprView::Bvar { .. } => LBool::False,
+                    ExprView::Const { decl_name, .. } => {
+                        let info = lean_calls::lean::environment::environment_find_q_(
+                            env,
+                            decl_name.clone(),
+                            false,
+                        );
+                        if matches!(
+                            info.get().map(|c| c.view()),
+                            Some(ConstantInfoView::InductInfo { .. })
+                        ) {
+                            LBool::False
+                        } else {
+                            LBool::Undef
+                        }
+                    }
+                    _ => LBool::Undef,
+                };
+            }
+        }
+    }
+}
+
+/// `mustEtaExpand env e`: whether `e`'s head constant is a recursor, constructor or quotient, a
+/// `casesOn`-like or `noConfusion` declaration, a projection function or `Eq.ndrec` (Lean's `||`
+/// order).
+pub fn must_eta_expand(env: lean_types::lean::environment::LeanEnvironment, e: &Expr) -> bool {
+    use lean_containers::key::Key;
+    use lean_types::lean::declaration::ConstantInfoView;
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        return false;
+    };
+    let info =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false);
+    match info.get().map(|c| c.view()) {
+        Some(
+            ConstantInfoView::RecInfo { .. }
+            | ConstantInfoView::CtorInfo { .. }
+            | ConstantInfoView::QuotInfo { .. },
+        ) => true,
+        _ => {
+            lean_calls::lean::aux_recursor::is_cases_on_like(env.clone(), decl_name.clone())
+                || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
+                || lean_calls::lean::proj_fns::environment_is_projection_fn(env, decl_name.clone())
+                || decl_name.key_eq(&crate::closed!(
+                    Name,
+                    Name::str(
+                        Name::str(Name::anonymous(), LString::new("Eq")),
+                        LString::new("ndrec")
+                    )
+                ))
+        }
+    }
+}
+
 /// `withExpectedType e x`
 fn with_expected_type<R>(
     m: &mut ToLcnfM<'_>,
@@ -185,7 +317,7 @@ fn is_prop(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<bool> {
 /// `toLCNF.visitAppArg`: proofs and predicates erased, types and type formers as `.type`, the
 /// rest visited.
 pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
-    if lt::is_lc_proof(&e) {
+    if is_lc_proof(&e) {
         return Ok(Arg::erased());
     }
     let ty = infer_type(m, &e)?;
@@ -360,9 +492,9 @@ fn f_name() -> Name {
 /// eta-expanded), else an auxiliary function declaration (built in a new scope) bound in the
 /// sequence.
 pub fn visit_lambda(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
-    let b = lt::eta_reduce_implicit(e.clone());
+    let b = eta_reduce_implicit(e.clone());
     let env = m.inner().inner().env();
-    if !matches!(b.view(), ExprView::Lam { .. }) && !lt::must_eta_expand(env, &b) {
+    if !matches!(b.view(), ExprView::Lam { .. }) && !must_eta_expand(env, &b) {
         return lt::visit(m, b);
     }
     let scope = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
@@ -498,7 +630,7 @@ pub fn visit_cases(
                                 };
                                 let ty =
                                     lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
-                                lt::mk_lc_proof(ty)
+                                mk_lc_proof(ty)
                             }
                         };
                         field_args.push(field);
@@ -653,8 +785,8 @@ pub fn visit_and_iff_rec_core(m: &mut ToLcnfM<'_>, e: Expr, minor_pos: &Nat) -> 
     without_expected_type(m, |m| {
         eta_or(m, &e, 5, |m| {
             let args = e.get_app_args();
-            let ha = lt::mk_lc_proof(args[0].clone());
-            let hb = lt::mk_lc_proof(args[1].clone());
+            let ha = mk_lc_proof(args[0].clone());
+            let hb = mk_lc_proof(args[1].clone());
             let minor = args
                 .get(idx(minor_pos))
                 .cloned()
@@ -832,7 +964,7 @@ fn with_inc_rec_depth(
 /// `toLCNF.visit`: proofs and type formers erased, the rest through `visitCore`.
 pub fn visit(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     with_inc_rec_depth(m, |m| {
-        if lt::is_lc_proof(&e) {
+        if is_lc_proof(&e) {
             return Ok(Arg::erased());
         }
         let ty = infer_type(m, &e)?;
@@ -1619,7 +1751,7 @@ pub fn expand_no_confusion_major(m: &mut ToLcnfM<'_>, major: Expr, num_fields: N
             binder_type, body, ..
         } = major.view()
         {
-            let proof = lt::mk_lc_proof(binder_type.clone());
+            let proof = mk_lc_proof(binder_type.clone());
             let next = lean_calls::lean::expr::instantiate1(body, &proof);
             major = next;
             n = n.sub(&Nat::small(1));
