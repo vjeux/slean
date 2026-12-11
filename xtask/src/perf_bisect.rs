@@ -227,6 +227,26 @@ pub fn main(
     }
     if costly.is_empty() {
         println!("perf rust-bisect: no single port costs more than the threshold");
+    } else {
+        // spec 040 FR24: the culprits are confirmed in the full build: every port but them on,
+        // measured against every port on (the search measured each in a group).
+        let named: Vec<&String> = costly.iter().flat_map(|c| &c.ports).collect();
+        let without: Vec<String> = modules
+            .iter()
+            .filter(|m| !named.contains(m))
+            .cloned()
+            .collect();
+        let both = measure(&[modules.clone(), without])?;
+        let delta = both[0] as i64 - both[1] as i64;
+        let sum: i64 = costly.iter().map(|c| c.instructions).sum();
+        println!(
+            "perf rust-bisect: confirmed: every port but the {} culprit(s) {:.3} G, every port on {:.3} G: the culprits cost {:+.3} G together (named {:+.3} G)",
+            named.len(),
+            both[1] as f64 / 1e9,
+            both[0] as f64 / 1e9,
+            delta as f64 / 1e9,
+            sum as f64 / 1e9
+        );
     }
     Ok(())
 }
