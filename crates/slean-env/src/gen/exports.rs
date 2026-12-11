@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 300464c9776facf8
+//! ports.txt fingerprint: 0e53139927520adb
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3654,6 +3654,9 @@ lean_obj::export! {
     port "Lean.logNamedWarning" = crate::log::log_named_warning {
         fn l_Lean_logNamedWarning(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::Name, x6: lean_types::lean::message::MessageData) -> lean_obj::Obj;
         red_arg l_Lean_logNamedWarning___redArg(x1, x2, x3, x4, x5, x6);
+    }
+    port "_private.Lean.Log.0.Lean.initFn._@.Lean.Log.3265821404._hygCtx._hyg.4" = crate::log::init_fn_warning_as_error {
+        fn l___private_Lean_Log_0__Lean_initFn_00___x40_Lean_Log_3265821404____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 

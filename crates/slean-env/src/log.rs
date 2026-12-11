@@ -195,3 +195,9 @@ pub fn log_named_warning(
     let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
     lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 1, false)
 }
+
+slean_data::builtin_options! {
+    namespace "Lean";
+    init_fn_warning_as_error = "warningAsError": Bool = false,
+        "treat warnings as errors";
+}
