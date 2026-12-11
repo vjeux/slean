@@ -917,7 +917,7 @@ pub fn kw_impl_r(
         return Ok(ds::Inl::code(text));
     }
     let (cat_name, k) = candidates.swap_remove(0);
-    c::term_add_const_info_kw(t, s.raw().clone(), k.clone(), LOption::none())?;
+    crate::elab::doc_string::add_const_info(t, |t| t, s.raw().clone(), k.clone(), LOption::none())?;
     if anonymous(&of_q) && suggest {
         let k2 = c::term_unresolve_name_global_avoiding_locals_of_suggestions(t, k.clone(), false)?;
         let sugg = format!(" (of := {})", ds::name_to_string(&k2).as_str());

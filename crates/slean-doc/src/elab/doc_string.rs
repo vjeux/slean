@@ -4671,3 +4671,45 @@ pub(crate) fn smap_const_list(
         lean_types::List::cons(lean_types::Prod::new(k.clone(), v.clone()), l)
     })
 }
+
+/// `addCompletionInfo info` at `DocM`: `pushInfoLeaf (.ofCompletionInfo info)`.
+pub(crate) fn add_completion_info(
+    m: &mut DocM<'_>,
+    info: lean_types::lean::elab::info_tree::types::CompletionInfo,
+) -> R<()> {
+    use lean_types::lean::elab::info_tree::types::InfoApi as _;
+    push_info_leaf(m, Info::of_completion_info(info));
+    Ok(())
+}
+
+/// `addConstInfo stx n expectedType?` at a `TermElabM`-based monad: a term info leaf for the
+/// constant (`mkConstWithLevelParams n`, the empty local context, no elaborator).
+pub(crate) fn add_const_info<'a, H: slean_core::rt::trace::TraceM<'a>>(
+    h: &mut H,
+    term: impl FnOnce(&mut H) -> &mut TermM<'a>,
+    stx: Syntax,
+    n: Name,
+    expected_type: LOption<lean_types::lean::expr::Expr>,
+) -> R<()> {
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfo, ElabInfoApi as _, InfoApi as _, TermInfo, TermInfoApi as _,
+    };
+    // `mkConstWithLevelParams n`: `mkConst n (info.levelParams.map mkLevelParam)`.
+    let info = crate::log::get_const_info(h, &n)?;
+    let levels: Vec<lean_types::lean::level::Level> =
+        lean_calls::lean::declaration::level_params(&info)
+            .iter()
+            .map(|p| lean_types::lean::level::Level::param(p.clone()))
+            .collect();
+    let e = lean_types::lean::expr::Expr::r#const(n, lean_types::List::from_vec(levels));
+    let ti = TermInfo::mk(
+        ElabInfo::mk(Name::anonymous(), stx),
+        lean_calls::lean::local_context::EMPTY.get().clone(),
+        expected_type,
+        e,
+        false,
+        false,
+    );
+    slean_elab::info_tree::main::push_info_leaf(term(h), Info::of_term_info(ti));
+    Ok(())
+}

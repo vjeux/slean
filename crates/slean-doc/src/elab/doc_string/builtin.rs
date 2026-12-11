@@ -236,7 +236,13 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                             LOption::none(),
                         )
                     })?;
-                    c::doc_add_const_info_name(m, n.raw().clone(), x.clone(), LOption::none())?;
+                    crate::elab::doc_string::add_const_info(
+                        m,
+                        |m| crate::elab::doc_string::term(m),
+                        n.raw().clone(),
+                        x.clone(),
+                        LOption::none(),
+                    )?;
                     x
                 }
                 None => {
@@ -1413,7 +1419,13 @@ pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
             m,
             |m| {
                 let t = get_conv_tactic(m, s.raw(), code.clone())?;
-                c::doc_add_const_info_name(m, s.raw().clone(), t.clone(), LOption::none())?;
+                crate::elab::doc_string::add_const_info(
+                    m,
+                    |m| crate::elab::doc_string::term(m),
+                    s.raw().clone(),
+                    t.clone(),
+                    LOption::none(),
+                )?;
                 Ok(Ok(t))
             },
             |_, e: Exception| Ok(Err(e)),
@@ -1710,7 +1722,13 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
                 st.with_open_decls(decls)
             });
             if ds::term(m).get_info_state().enabled() {
-                c::doc_add_const_info_name(m, id_stx.raw().clone(), decl_name, LOption::none())?;
+                crate::elab::doc_string::add_const_info(
+                    m,
+                    |m| crate::elab::doc_string::term(m),
+                    id_stx.raw().clone(),
+                    decl_name,
+                    LOption::none(),
+                )?;
             }
         }
     }
@@ -1728,7 +1746,7 @@ pub fn set_option(
     use lean_types::lean::elab::info_tree::types::{
         CompletionInfo, CompletionInfoApi, Info, InfoApi, OptionInfo, OptionInfoApi,
     };
-    c::doc_add_completion_info(m, CompletionInfo::option(option.raw().clone()))?;
+    crate::elab::doc_string::add_completion_info(m, CompletionInfo::option(option.raw().clone()))?;
     let option_name = lean_calls::init::prelude::get_id(option.raw());
     let r = option.raw().clone();
     let decl = {
@@ -1954,7 +1972,13 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
             exns.push(Exception::error(s.raw().clone(), msg));
         } else {
             let found = found[0].internal_name().clone();
-            c::doc_add_const_info_name(m, s.raw().clone(), found.clone(), LOption::none())?;
+            crate::elab::doc_string::add_const_info(
+                m,
+                |m| crate::elab::doc_string::term(m),
+                s.raw().clone(),
+                found.clone(),
+                LOption::none(),
+            )?;
             let inst = c::INST_TYPE_NAME_TACTIC.get();
             return Ok(inline_custom(
                 inst.data(),
@@ -2344,7 +2368,10 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                         .into_obj();
                         let res = parsing::parse_verso_code_prime(m, &p, &s)?;
                         let (stx, err) = (res.fst().clone(), res.snd().get());
-                        c::doc_add_completion_info(m, CompletionInfo::option(at(&stx, 0)))?;
+                        crate::elab::doc_string::add_completion_info(
+                            m,
+                            CompletionInfo::option(at(&stx, 0)),
+                        )?;
                         if err {
                             Err(e1.clone())
                         } else {
@@ -2380,7 +2407,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                     .collect();
                 let cstx =
                     lean_calls::init::syntax::set_args(stx.clone(), LArray::from_vec(first3));
-                c::doc_add_completion_info(m, CompletionInfo::option(cstx))?;
+                crate::elab::doc_string::add_completion_info(m, CompletionInfo::option(cstx))?;
                 let option_name = lean_calls::init::prelude::erase_macro_scopes(
                     &lean_calls::init::prelude::get_id(id.raw()),
                 );
