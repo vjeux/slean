@@ -20,6 +20,9 @@ pub mod meta;
 pub mod meta_startup;
 pub mod quote;
 pub mod tactic_doc_attrs;
+/// slean-parser's port of `Lean.Parser.Tactic.Doc`, whose entries this crate holds with the
+/// module's attributes (one export block per module).
+pub use slean_parser::safe::tactic_doc as parser_tactic_doc;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {

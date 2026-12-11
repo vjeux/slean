@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 43ac5747e8fc3029
+//! ports.txt fingerprint: a3523981529405ae
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -403,6 +403,10 @@ lean_obj::export! {
     global l___private_Lean_DocString_Links_0__Lean_fallbackManualRoot = crate::safe::links::fallback_manual_root;
     global l_Lean_errorExplanationManualDomain = crate::safe::links::error_explanation_manual_domain;
     global l_Lean_manualDomains = crate::safe::links::manual_domains;
+    port "_private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._hygCtx._hyg.2" = crate::safe::links::init_fn_manual_root {
+        fn l___private_Lean_DocString_Links_0__Lean_initFn_00___x40_Lean_DocString_Links_3730308748____hygCtx___hyg_2_(x0: void) -> eio lean_obj::LString;
+        boxed l___private_Lean_DocString_Links_0__Lean_initFn_00___x40_Lean_DocString_Links_3730308748____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3335,65 +3339,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_parser_tactic_doc = "Lean.Parser.Tactic.Doc";
-    initializers runtime_initialize_Lean_Parser_Tactic_Doc, meta_initialize_Lean_Parser_Tactic_Doc, initialize_Lean_Parser_Tactic_Doc;
-    imports [
-        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
-        Lean_Elab_InfoTree_Main: runtime_initialize_Lean_Elab_InfoTree_Main, initialize_Lean_Elab_InfoTree_Main;
-        Lean_Parser_Attr: runtime_initialize_Lean_Parser_Attr, initialize_Lean_Parser_Attr;
-        Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
-        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
-    ];
-    phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_ExtraModUses] meta [runtime_initialize_Lean_Parser_Attr];
-    forward [
-    ];
-    aliases [];
-    globals [l_Lean_Parser_Tactic_Doc_knownTacticTagExt, l_Lean_Parser_Tactic_Doc_tacticAlternativeExt, l_Lean_Parser_Tactic_Doc_tacticDocExtExt, l_Lean_Parser_Tactic_Doc_tacticNameExt, l_Lean_Parser_Tactic_Doc_tacticTagExt];
-    scalar_globals [];
-    init_steps runtime [init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_44007290____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticAlternativeExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3047250029____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_knownTacticTagExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2845012366____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticTagExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_291731992____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticDocExtExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_754966946____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticNameExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2735967850____hygCtx___hyg_2_] meta [];
-    port "Lean.Parser.Tactic.Doc.isTactic" = crate::safe::tactic_doc::entries::is_tactic {
-        fn l_Lean_Parser_Tactic_Doc_isTactic(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
-        boxed l_Lean_Parser_Tactic_Doc_isTactic___boxed;
-    }
-    port "Lean.Parser.Tactic.Doc.getTacticExtensionString" = crate::safe::tactic_doc::entries::get_tactic_extension_string {
-        fn l_Lean_Parser_Tactic_Doc_getTacticExtensionString(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
-    }
-    port "Lean.Parser.Tactic.Doc.alternativeOfTactic" = crate::safe::tactic_doc::alternative_of_tactic {
-        fn l_Lean_Parser_Tactic_Doc_alternativeOfTactic(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
-    }
-    port "Lean.Parser.Tactic.Doc.getTacticExtensions" = crate::safe::tactic_doc::get_tactic_extensions_rs {
-        fn l_Lean_Parser_Tactic_Doc_getTacticExtensions(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_obj::LString>;
-    }
-    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.bullet" = crate::safe::tactic_doc::entries::bullet {
-        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_getTacticExtensionString_bullet(x0: lean_obj::LString) -> lean_obj::LString;
-    }
-    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.indentLine" = crate::safe::tactic_doc::entries::indent_line {
-        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_getTacticExtensionString_indentLine(x0: &lean_types::init::data::string::defs::Slice) -> lean_obj::LString;
-        boxed l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_getTacticExtensionString_indentLine___boxed;
-    }
-    port "Lean.Parser.Tactic.Doc.tagInfo" = crate::safe::tactic_doc::lookup_entries::tag_info {
-        fn l_Lean_Parser_Tactic_Doc_tagInfo(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
-        red_arg l_Lean_Parser_Tactic_Doc_tagInfo___redArg(x1, x2, x3);
-    }
-    port "Lean.Parser.Tactic.Doc.customTacticName" = crate::safe::tactic_doc::lookup_entries::custom_tactic_name {
-        fn l_Lean_Parser_Tactic_Doc_customTacticName(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
-        red_arg l_Lean_Parser_Tactic_Doc_customTacticName___redArg(x1, x2, x3);
-    }
-    port "Lean.Parser.Tactic.Doc.aliases" = crate::safe::tactic_doc::enumerate_entries::aliases {
-        fn l_Lean_Parser_Tactic_Doc_aliases(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
-        red_arg l_Lean_Parser_Tactic_Doc_aliases___redArg(x1, x2, x3);
-    }
-    port "Lean.Parser.Tactic.Doc.allTags" = crate::safe::tactic_doc::enumerate_entries::all_tags {
-        fn l_Lean_Parser_Tactic_Doc_allTags(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_obj::Obj;
-        red_arg l_Lean_Parser_Tactic_Doc_allTags___redArg(x1, x2);
-    }
-    port "Lean.Parser.Tactic.Doc.allTagsWithInfo" = crate::safe::tactic_doc::enumerate_entries::all_tags_with_info {
-        fn l_Lean_Parser_Tactic_Doc_allTagsWithInfo(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_obj::Obj;
-        red_arg l_Lean_Parser_Tactic_Doc_allTagsWithInfo___redArg(x1, x2);
-    }
-}
-
-lean_obj::export! {
     module lean_parser_term_doc = "Lean.Parser.Term.Doc";
     initializers runtime_initialize_Lean_Parser_Term_Doc, meta_initialize_Lean_Parser_Term_Doc, initialize_Lean_Parser_Term_Doc;
     imports [
@@ -3852,5 +3797,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_docstring_extension, lean_docstring_formatter, lean_docstring_links, lean_docstring_markdown, lean_docstring_parser, lean_docstring_syntax, lean_docstring_view, lean_parser_basic, lean_parser_extension, lean_parser_module, lean_parser_strinterpolation, lean_parser_tactic_doc, lean_parser_term_doc, lean_parser_types];
+    entry_points [lean_docstring_extension, lean_docstring_formatter, lean_docstring_links, lean_docstring_markdown, lean_docstring_parser, lean_docstring_syntax, lean_docstring_view, lean_parser_basic, lean_parser_extension, lean_parser_module, lean_parser_strinterpolation, lean_parser_term_doc, lean_parser_types];
 }
