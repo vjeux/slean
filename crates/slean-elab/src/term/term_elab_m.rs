@@ -3314,12 +3314,7 @@ pub fn adapt_expander(
             .map_err(|e| e.into_obj())
         },
     );
-    let r = lean_calls::lean::elab::term::term_elab_m::with_macro_expansion_at_elab_term_aux(
-        m,
-        stx,
-        stx2,
-        k.into_obj(),
-    )?;
+    let r = with_macro_expansion(m, stx, stx2, k.into_obj())?;
     Ok(Expr::from_obj(r))
 }
 
@@ -4759,8 +4754,8 @@ pub fn elab_term_aux(
                                             .map_err(|e| e.into_obj())
                                         },
                                     );
-                                lean_calls::lean::elab::term::term_elab_m::with_macro_expansion_at_elab_term_aux(m, s_before, s_new, x.into_obj())
-                                .map_err(|e| e.into_obj())
+                                with_macro_expansion(m, s_before, s_new, x.into_obj())
+                                    .map_err(|e| e.into_obj())
                             },
                         );
                         with_term_info_context_prime(
@@ -5474,4 +5469,35 @@ fn term_panic<T>(msg: LString) -> TermResult<T> {
         lean_calls::lean::exception::INST_INHABITED_EXCEPTION.get(),
         msg,
     ))
+}
+
+/// `withMacroExpansion beforeStx afterStx x` in `TermElabM`: `x` with the expansion on the macro
+/// stack, the trees it adds under a macro expansion info node (`withMacroExpansionInfo`, its
+/// local context read after `x`).
+pub fn with_macro_expansion(
+    m: &mut TermM<'_>,
+    before: Syntax,
+    after: Syntax,
+    x: Obj,
+) -> TermResult<Obj> {
+    use lean_types::lean::elab::info_tree::types::{
+        Info, InfoApi as _, InfoTree, InfoTreeApi as _, MacroExpansionInfo,
+        MacroExpansionInfoApi as _,
+    };
+    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi as _};
+    let (b, a) = (before.clone(), after.clone());
+    crate::info_tree::main::with_info_tree_context_with(
+        m,
+        |m| {
+            let ctx = m.ctx().clone();
+            let stack = List::cons(MacroStackElem::mk(b, a), ctx.macro_stack().clone());
+            let ctx = ctx.with_macro_stack(stack);
+            m.with_ctx(&ctx, |m| run(m, &x))
+        },
+        |m, trees| {
+            let lctx = m.inner().ctx().lctx().clone();
+            let info = Info::of_macro_expansion_info(MacroExpansionInfo::mk(lctx, before, after));
+            Ok(InfoTree::node(info, trees))
+        },
+    )
 }

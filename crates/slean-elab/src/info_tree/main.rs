@@ -3520,3 +3520,28 @@ pub fn with_saved_partial_info_context_with<H: InfoTreeM, R, E>(
     t.modify_info_state(|s| s.with_trees(merged));
     r
 }
+
+/// `withInfoTreeContext x mkInfoTree` at a monad with its own info state: with info trees enabled,
+/// `x` with fresh info trees, then the tree `mkInfoTree` makes of the trees it added pushed onto
+/// the saved ones, also when `x` throws (an exception of `mkInfoTree` replaces `x`'s outcome).
+pub fn with_info_tree_context_with<H: InfoTreeM, R, E>(
+    t: &mut H,
+    x: impl FnOnce(&mut H) -> Result<R, E>,
+    mk_info_tree: impl FnOnce(
+        &mut H,
+        lean_types::lean::data::persistent_array::PersistentArray<InfoTree>,
+    ) -> Result<InfoTree, E>,
+) -> Result<R, E> {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    if !t.get_info_state().enabled() {
+        return x(t);
+    }
+    let trees_saved = t.get_info_state().trees().clone();
+    t.modify_info_state(|s| s.with_trees(lean_calls::lean::data::persistent_array::empty()));
+    let r = x(t);
+    let trees = t.get_info_state().trees().clone();
+    let tree = mk_info_tree(t, trees)?;
+    t.modify_info_state(|s| s.with_trees(trees_saved.push(tree)));
+    r
+}
