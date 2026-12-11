@@ -8,9 +8,18 @@ use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
-fn c(s: &str) -> Expr {
-    mk_const(super::closed::mk_name(s), List::nil())
-}
+/// `Name.toExprAux.go`'s and `mkStr`'s closed terms (spec 002 FR16): built once, as the compiled
+/// code's `_closed_N` are (a per-call `mkConst` of a parsed name is what made these entries cost
+/// +13 G instructions on core/omega, oracle Dec 10).
+static NAME_STR: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| mk_const(super::closed::mk_name("Lean.Name.str"), List::nil()));
+static NAME_NUM: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| mk_const(super::closed::mk_name("Lean.Name.num"), List::nil()));
+static NAME_ANONYMOUS: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
+    mk_const(super::closed::mk_name("Lean.Name.anonymous"), List::nil())
+});
+static N_LEAN_NAME: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| super::closed::mk_name("Lean.Name"));
 /// `Name.toExprAux.isSimple n sz`.
 fn is_simple(n: &Name, sz: usize) -> bool {
     match n.view() {
@@ -22,9 +31,11 @@ fn is_simple(n: &Name, sz: usize) -> bool {
 /// `Name.toExprAux.go`.
 fn go(n: &Name) -> Expr {
     match n.view() {
-        NameView::Str { pre, str } => mk_app2(c("Lean.Name.str"), go(pre), mk_str_lit(str.clone())),
-        NameView::Num { pre, i } => mk_app2(c("Lean.Name.num"), go(pre), mk_nat_lit(i.clone())),
-        _ => c("Lean.Name.anonymous"),
+        NameView::Str { pre, str } => {
+            mk_app2(NAME_STR.get().clone(), go(pre), mk_str_lit(str.clone()))
+        }
+        NameView::Num { pre, i } => mk_app2(NAME_NUM.get().clone(), go(pre), mk_nat_lit(i.clone())),
+        _ => NAME_ANONYMOUS.get().clone(),
     }
 }
 /// `Name.toExprAux n`.
@@ -42,7 +53,7 @@ pub fn name_to_expr_aux(n: Name) -> Expr {
     }
     let f = mk_const(
         Name::str(
-            super::closed::mk_name("Lean.Name"),
+            N_LEAN_NAME.get().clone(),
             LString::new(&format!("mkStr{}", args.len())),
         ),
         List::nil(),
@@ -53,22 +64,22 @@ pub fn name_to_expr_aux(n: Name) -> Expr {
 
 /// `instToExprInt.mkNat n`: `@OfNat.ofNat Int (rawNatLit n) (instOfNat (rawNatLit n))`.
 pub fn inst_to_expr_int_mk_nat(n: lean_obj::Nat) -> lean_types::lean::expr::Expr {
-    use crate::vocab::expr::{mk_app3, mk_const, mk_raw_nat_lit};
-    let name = |s: &str| {
-        s.split('.')
-            .fold(lean_types::init::prelude::Name::anonymous(), |n, p| {
-                lean_types::init::prelude::Name::str(n, lean_obj::LString::new(p))
-            })
-    };
-    let zero = lean_calls::lean::level::LEVEL_ZERO.get().clone();
+    use crate::vocab::expr::{mk_app3, mk_raw_nat_lit};
+    // `instToExprInt.mkNat._closed_5/_8/_11`: built once.
+    static OF_NAT0: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
+        let zero = lean_calls::lean::level::LEVEL_ZERO.get().clone();
+        mk_const(
+            super::closed::mk_name("OfNat.ofNat"),
+            lean_types::List::from_vec(vec![zero]),
+        )
+    });
+    static INT: lean_obj::LeanLazy<Expr> =
+        lean_obj::LeanLazy::new(|| mk_const(super::closed::mk_name("Int"), List::nil()));
+    static INST_OF_NAT: lean_obj::LeanLazy<Expr> =
+        lean_obj::LeanLazy::new(|| mk_const(super::closed::mk_name("instOfNat"), List::nil()));
     let r = mk_raw_nat_lit(n);
-    let of_nat = mk_const(name("OfNat.ofNat"), lean_types::List::from_vec(vec![zero]));
-    let int = mk_const(name("Int"), lean_types::List::nil());
-    let inst = lean_types::lean::expr::Expr::app(
-        mk_const(name("instOfNat"), lean_types::List::nil()),
-        r.clone(),
-    );
-    mk_app3(of_nat, int, r, inst)
+    let inst = lean_types::lean::expr::Expr::app(INST_OF_NAT.get().clone(), r.clone());
+    mk_app3(OF_NAT0.get().clone(), INT.get().clone(), r, inst)
 }
 
 /// Lean/ToExpr.lean's instances of the parametric types and the `mkNat`/`mkInt` helpers of the
