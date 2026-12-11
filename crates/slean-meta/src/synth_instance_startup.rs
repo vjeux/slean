@@ -106,3 +106,53 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
     }
     Ok(Obj::boxed(0))
 }
+
+/// `private def synthInstanceConfig : Config := { isDefEqStuckEx := true, transparency :=
+/// .instances, foApprox := true, ctxApprox := true, constApprox := false, univApprox := false }`
+/// (own constant, spec 002 FR16): the other fields at `Meta.Config`'s defaults.
+pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
+    use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
+    use lean_types::lean::meta::basic::{Config, ConfigApi as _, ProjReductionKind};
+    static C: lean_obj::LeanLazy<Config> = lean_obj::LeanLazy::new(|| {
+        Config::mk(
+            true,  // foApprox
+            true,  // ctxApprox
+            false, // quasiPatternApprox
+            false, // constApprox
+            true,  // isDefEqStuckEx
+            true,  // unificationHints
+            true,  // proofIrrelevance
+            false, // assignSyntheticOpaque
+            true,  // offsetCnstrs
+            TransparencyMode::Instances,
+            EtaStructMode::All,
+            false, // univApprox
+            true,  // iota
+            true,  // beta
+            ProjReductionKind::YesWithDelta,
+            true,  // zeta
+            true,  // zetaDelta
+            true,  // zetaUnused
+            true,  // zetaHave
+            false, // canUnfoldPredicateConfig := .default
+        )
+    });
+    C.get().clone()
+}
+
+/// `Lean.Meta.Instances`' `private def warnClassDefReducibility : Lean.Option Bool := { defValue :=
+/// true, name := `warn.classDefReducibility }` (own constant, spec 002 FR16; the option is
+/// registered in `Lean.Elab.MutualDef`).
+pub fn warn_class_def_reducibility()
+-> lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {
+    use lean_types::BoxedApi as _;
+    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+    static O: lean_obj::LeanLazy<LeanOption<lean_types::Boxed<bool>>> =
+        lean_obj::LeanLazy::new(|| {
+            LeanOption::mk(
+                slean_core::rt::names::name(&["warn", "classDefReducibility"]),
+                lean_types::Boxed::new(true),
+            )
+        });
+    O.get().clone()
+}
