@@ -2934,3 +2934,137 @@ pub fn get_folder_core_unsafe_entry(
         decl_name,
     )
 }
+
+// ----- the `Literal` instances: closures of the compiled literal helpers (now these ports'
+// entries), as the compiled constants build them
+
+lean_obj::import! {
+    pap fn get_nat_lit_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___boxed" / 6;
+    pap fn mk_nat_lit_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___boxed" / 7;
+    pap fn get_string_lit_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___boxed" / 6;
+    pap fn mk_string_lit_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___boxed" / 7;
+    pap fn get_bool_lit_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___boxed" / 6;
+    pap fn mk_bool_lit_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___boxed" / 7;
+    pap fn get_char_lit_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed" / 6;
+    pap fn mk_char_lit_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed" / 7;
+    pap fn uint8_match_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8___lam__0___boxed" / 1;
+    pap fn uint8_ctor_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8___lam__1___boxed" / 1;
+    pap fn uint16_match_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt16___lam__0___boxed" / 1;
+    pap fn uint16_ctor_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt16___lam__1___boxed" / 1;
+    pap fn uint32_match_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32___lam__0___boxed" / 1;
+    pap fn uint32_ctor_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32___lam__1___boxed" / 1;
+    pap fn uint64_match_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64___lam__0___boxed" / 1;
+    pap fn uint64_ctor_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64___lam__1___boxed" / 1;
+}
+
+fn literal_of(get: lean_obj::closure::Closure, mk: lean_obj::closure::Closure) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::simp::constant_fold::{Literal, LiteralApi as _};
+    Literal::<Obj>::mk(get.into_obj(), mk.into_obj()).into_obj()
+}
+
+/// `instLiteralNat`: `⟨getNatLit, mkNatLit⟩`.
+pub fn inst_literal_nat() -> Obj {
+    literal_of(get_nat_lit_pap(), mk_nat_lit_pap())
+}
+/// `instLiteralString`: `⟨getStringLit, mkStringLit⟩`.
+pub fn inst_literal_string() -> Obj {
+    literal_of(get_string_lit_pap(), mk_string_lit_pap())
+}
+/// `instLiteralBool`: `⟨getBoolLit, mkBoolLit⟩`.
+pub fn inst_literal_bool() -> Obj {
+    literal_of(get_bool_lit_pap(), mk_bool_lit_pap())
+}
+/// `instLiteralChar`: `⟨getCharLit, mkCharLit⟩`.
+pub fn inst_literal_char() -> Obj {
+    literal_of(get_char_lit_pap(), mk_char_lit_pap())
+}
+/// `instLiteralUInt8`: `mkUIntInstance (fun | .uint8 x => some x | _ => none) .uint8`.
+pub fn inst_literal_uint8() -> Obj {
+    use lean_obj::Value as _;
+    mk_uint_instance(uint8_match_pap().into_obj(), uint8_ctor_pap().into_obj())
+}
+/// `instLiteralUInt16`.
+pub fn inst_literal_uint16() -> Obj {
+    use lean_obj::Value as _;
+    mk_uint_instance(uint16_match_pap().into_obj(), uint16_ctor_pap().into_obj())
+}
+/// `instLiteralUInt32`.
+pub fn inst_literal_uint32() -> Obj {
+    use lean_obj::Value as _;
+    mk_uint_instance(uint32_match_pap().into_obj(), uint32_ctor_pap().into_obj())
+}
+/// `instLiteralUInt64`.
+pub fn inst_literal_uint64() -> Obj {
+    use lean_obj::Value as _;
+    mk_uint_instance(uint64_match_pap().into_obj(), uint64_ctor_pap().into_obj())
+}
+
+/// `instLiteralUInt8._lam_0 v`: `some x` for `.uint8 x`.
+pub fn inst_literal_uint8_lam_0(v: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    let r = match LitValue::cast_ref(v).view() {
+        LitValueView::Uint8 { val } => lean_types::Option::some(lean_types::Boxed::new(val)),
+        _ => lean_types::Option::none(),
+    };
+    r.into_obj()
+}
+/// `instLiteralUInt8._lam_1 x`: `.uint8 x`.
+pub fn inst_literal_uint8_lam_1(x: u8) -> Obj {
+    lean_obj::Value::into_obj(LitValue::uint8(x))
+}
+/// `instLiteralUInt16._lam_0 v`.
+pub fn inst_literal_uint16_lam_0(v: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    let r = match LitValue::cast_ref(v).view() {
+        LitValueView::Uint16 { val } => lean_types::Option::some(lean_types::Boxed::new(val)),
+        _ => lean_types::Option::none(),
+    };
+    r.into_obj()
+}
+/// `instLiteralUInt16._lam_1 x`.
+pub fn inst_literal_uint16_lam_1(x: u16) -> Obj {
+    lean_obj::Value::into_obj(LitValue::uint16(x))
+}
+/// `instLiteralUInt32._lam_0 v`.
+pub fn inst_literal_uint32_lam_0(v: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    let r = match LitValue::cast_ref(v).view() {
+        LitValueView::Uint32 { val } => lean_types::Option::some(lean_types::Boxed::new(val)),
+        _ => lean_types::Option::none(),
+    };
+    r.into_obj()
+}
+/// `instLiteralUInt32._lam_1 x`.
+pub fn inst_literal_uint32_lam_1(x: u32) -> Obj {
+    lean_obj::Value::into_obj(LitValue::uint32(x))
+}
+/// `instLiteralUInt64._lam_0 v`.
+pub fn inst_literal_uint64_lam_0(v: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    let r = match LitValue::cast_ref(v).view() {
+        LitValueView::Uint64 { val } => lean_types::Option::some(lean_types::Boxed::new(val)),
+        _ => lean_types::Option::none(),
+    };
+    r.into_obj()
+}
+/// `instLiteralUInt64._lam_1 x`.
+pub fn inst_literal_uint64_lam_1(x: u64) -> Obj {
+    lean_obj::Value::into_obj(LitValue::uint64(x))
+}
