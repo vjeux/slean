@@ -2979,41 +2979,60 @@ fn literal_of(get: lean_obj::closure::Closure, mk: lean_obj::closure::Closure) -
     Literal::<Obj>::mk(get.into_obj(), mk.into_obj()).into_obj()
 }
 
+/// The instances, built once (spec 002 FR16): Nat, String, Bool, Char, UInt8, UInt16, UInt32, UInt64.
+static LITERAL_INSTANCES: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_obj::Value as _;
+    LArray::from_vec(vec![
+        literal_of(get_nat_lit_pap(), mk_nat_lit_pap()),
+        literal_of(get_string_lit_pap(), mk_string_lit_pap()),
+        literal_of(get_bool_lit_pap(), mk_bool_lit_pap()),
+        literal_of(get_char_lit_pap(), mk_char_lit_pap()),
+        mk_uint_instance(uint8_match_pap().into_obj(), uint8_ctor_pap().into_obj()),
+        mk_uint_instance(uint16_match_pap().into_obj(), uint16_ctor_pap().into_obj()),
+        mk_uint_instance(uint32_match_pap().into_obj(), uint32_ctor_pap().into_obj()),
+        mk_uint_instance(uint64_match_pap().into_obj(), uint64_ctor_pap().into_obj()),
+    ])
+    .into_obj()
+});
+
+fn literal_instance(i: usize) -> Obj {
+    LArray::<Obj>::cast_ref(LITERAL_INSTANCES.get())
+        .get(i)
+        .cloned()
+        .expect("eight instances")
+}
+
 /// `instLiteralNat`: `⟨getNatLit, mkNatLit⟩`.
 pub fn inst_literal_nat() -> Obj {
-    literal_of(get_nat_lit_pap(), mk_nat_lit_pap())
+    literal_instance(0)
 }
 /// `instLiteralString`: `⟨getStringLit, mkStringLit⟩`.
 pub fn inst_literal_string() -> Obj {
-    literal_of(get_string_lit_pap(), mk_string_lit_pap())
+    literal_instance(1)
 }
 /// `instLiteralBool`: `⟨getBoolLit, mkBoolLit⟩`.
 pub fn inst_literal_bool() -> Obj {
-    literal_of(get_bool_lit_pap(), mk_bool_lit_pap())
+    literal_instance(2)
 }
 /// `instLiteralChar`: `⟨getCharLit, mkCharLit⟩`.
 pub fn inst_literal_char() -> Obj {
-    literal_of(get_char_lit_pap(), mk_char_lit_pap())
+    literal_instance(3)
 }
 /// `instLiteralUInt8`: `mkUIntInstance (fun | .uint8 x => some x | _ => none) .uint8`.
 pub fn inst_literal_uint8() -> Obj {
-    use lean_obj::Value as _;
-    mk_uint_instance(uint8_match_pap().into_obj(), uint8_ctor_pap().into_obj())
+    literal_instance(4)
 }
 /// `instLiteralUInt16`.
 pub fn inst_literal_uint16() -> Obj {
-    use lean_obj::Value as _;
-    mk_uint_instance(uint16_match_pap().into_obj(), uint16_ctor_pap().into_obj())
+    literal_instance(5)
 }
 /// `instLiteralUInt32`.
 pub fn inst_literal_uint32() -> Obj {
-    use lean_obj::Value as _;
-    mk_uint_instance(uint32_match_pap().into_obj(), uint32_ctor_pap().into_obj())
+    literal_instance(6)
 }
 /// `instLiteralUInt64`.
 pub fn inst_literal_uint64() -> Obj {
-    use lean_obj::Value as _;
-    mk_uint_instance(uint64_match_pap().into_obj(), uint64_ctor_pap().into_obj())
+    literal_instance(7)
 }
 
 /// `instLiteralUInt8._lam_0 v`: `some x` for `.uint8 x`.
