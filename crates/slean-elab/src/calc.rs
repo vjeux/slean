@@ -353,11 +353,7 @@ pub fn throw_calc_failure(
                         .default()
                         .clone()
                 });
-                lean_calls::lean::elab::calc::log_error_at_throw_calc_failure(
-                    m,
-                    step.term().raw(),
-                    msg,
-                )?;
+                slean_core::rt::log::log_error_at(m, step.term().raw(), msg)?;
                 failed = true;
             }
             if failed {

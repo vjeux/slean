@@ -134,9 +134,7 @@ pub fn elab_contract_notice(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Ex
                 lean_calls::lean::message::string_to_message_data(get_atom_val(&kw)),
                 "` clause"
             );
-            lean_calls::lean::elab::tactic::r#do::contract::warn_intrinsic_experimental_command(
-                c, &kw, msg,
-            )?;
+            warn_intrinsic_experimental(c, &kw, msg)?;
         }
     }
     Ok(())
@@ -316,11 +314,7 @@ pub fn elab_do_assertion(
             ),
         );
     }
-    lean_calls::lean::elab::tactic::r#do::contract::warn_intrinsic_experimental_do(
-        m,
-        &tk,
-        m!("`assert` element"),
-    )?;
+    warn_intrinsic_experimental(m, &tk, m!("`assert` element"))?;
     let dec = lean_calls::lean::elab::r#do::basic::ensure_unit_at(m, dec, &tk)?;
     // `open scoped Std.WP Lean.Order in $(mkCIdent ``Gadget.assertGadget) $as`
     let core_ctx = m.inner().inner().inner().ctx().clone();
@@ -1066,4 +1060,28 @@ pub mod exports {
         crate::util::init();
         super::elab_contract_notice(c, stx)
     }
+}
+
+/// `Lean.Elab.Do.warnIntrinsicExperimental kw what` (Lean/Elab/Do/Basic.lean): unless
+/// `experimental.intrinsic` is set, a warning at `kw` that `what` is experimental.
+fn warn_intrinsic_experimental<'a, H: slean_core::rt::log::LogM<'a>>(
+    h: &mut H,
+    kw: &Syntax,
+    what: lean_types::lean::message::MessageData,
+) -> Result<(), Exception> {
+    use lean_types::lean::data::options::OptionApi as _;
+    let opts = h.log_options();
+    let opt = lean_calls::lean::elab::r#do::basic::INTRINSIC.get();
+    if slean_core::rt::options::get_bool(&opts, opt.name(), opt.def_value().get()) {
+        return Ok(());
+    }
+    slean_core::rt::log::log_warning_at(
+        h,
+        kw,
+        m!(
+            "The ",
+            what,
+            " is part of the experimental intrinsic verification syntax; `set_option experimental.intrinsic true` acknowledges its experimental status and silences this warning."
+        ),
+    )
 }

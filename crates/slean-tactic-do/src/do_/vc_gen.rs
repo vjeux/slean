@@ -1539,7 +1539,7 @@ fn log_error_at_tactic(
     r: &lean_types::init::prelude::Syntax,
     msg: MessageData,
 ) -> slean_tactic::runtime::TacticResult<()> {
-    lean_calls::lean::elab::tactic::r#do::vc_gen::log_error_at_tactic(t, r, msg).map(drop)
+    slean_core::rt::log::log_error_at(t, r, msg)
 }
 
 crate::name! {
@@ -1868,12 +1868,11 @@ pub fn elab_invariants(
                 )?;
                 Ok(())
             } else {
-                lean_calls::lean::elab::tactic::r#do::vc_gen::log_info_at_tactic(
+                slean_core::rt::log::log_info_at(
                     t,
                     &stx,
                     m!("There were no suggestions for missing invariants."),
                 )
-                .map(drop)
             }
         }
     })

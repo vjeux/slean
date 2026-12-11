@@ -142,7 +142,7 @@ pub fn add_simp_specs(
     ));
     for v in pre.iter() {
         let simp_thm = SimpTheorem::from_obj(v.clone());
-        lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(
+        slean_core::rt::log::log_warning(
             m,
             m!(
                 "`vcgen` uses only post-rewrite simp lemmas as specs; ignoring the pre-rewrite lemma `",

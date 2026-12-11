@@ -432,7 +432,7 @@ pub fn mk_spec_context(
                                         &lean_calls::init::prelude::get_id(&id),
                                     );
                                     return slean_tactic::runtime::TacticCtxOps::with_ref_tactic(t, &id, |t| {
-                                        lean_calls::lean::elab::tactic::r#do::vc_gen::basic::throw_unknown_constant_tactic(t, n)
+                                        slean_core::rt::monad_env::throw_unknown_constant(t, n)
                                     });
                                 }
                             }
@@ -481,11 +481,7 @@ pub fn mk_spec_context(
             match resolved.get().map(|e| e.view()) {
                 Some(ExprView::Const { decl_name, .. }) => {
                     let decl_name = decl_name.clone();
-                    let _info =
-                        lean_calls::lean::elab::tactic::r#do::vc_gen::basic::get_const_info_tactic(
-                            t,
-                            decl_name.clone(),
-                        )?;
+                    let _info = slean_core::rt::monad_env::get_const_info(t, decl_name.clone())?;
                     let thm = t.try_catch_restore(
                         |t| {
                             crate::do_::attr::do_mk_spec_theorem_from_const(
