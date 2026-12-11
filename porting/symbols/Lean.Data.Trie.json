@@ -1,0 +1,8 @@
+{"module": "Lean.Data.Trie", "symbols": [
+{"boxed":null,"by_library":{"Lake":1,"Lean":2},"decl":"Lean.Data.Trie","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_Trie"},
+{"boxed":"l_Lean_Data_Trie_empty___redArg___boxed","by_library":{"Lake":2,"Lean":2},"decl":"Lean.Data.Trie.empty._redArg","form":"call","modules":4,"references":4,"symbol":"l_Lean_Data_Trie_empty___redArg"},
+{"boxed":"l_Lean_Data_Trie_findPrefix___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Data.Trie.findPrefix._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Data_Trie_findPrefix___redArg"},
+{"boxed":"l_Lean_Data_Trie_find_x3f___redArg___boxed","by_library":{"Batteries":1,"Lean":2},"decl":"Lean.Data.Trie.find?._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_Data_Trie_find_x3f___redArg"},
+{"boxed":"l_Lean_Data_Trie_insert___redArg___boxed","by_library":{"Lake":1,"Lean":4},"decl":"Lean.Data.Trie.insert._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Data_Trie_insert___redArg"},
+{"boxed":"l_Lean_Data_Trie_matchPrefix___redArg___boxed","by_library":{"Lake":1,"Lean":1},"decl":"Lean.Data.Trie.matchPrefix._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Data_Trie_matchPrefix___redArg"}
+]}

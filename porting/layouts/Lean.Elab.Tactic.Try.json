@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.Try", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Try":5},"ctor":"Lean.Elab.Tactic.Try.Ctx.mk","field_reads":{"config":{"Lean.Elab.Tactic.Try":11},"originalMaxHeartbeats":{"Lean.Elab.Tactic.Try":5},"root":{"Lean.Elab.Tactic.Try":7},"terminal":{"Lean.Elab.Tactic.Try":6}},"fields":["root","terminal","config","originalMaxHeartbeats"],"matched_by":{"Lean.Elab.Tactic.Try":17}}],"type":"Lean.Elab.Tactic.Try.Ctx"},
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Try":3},"ctor":"Lean.Elab.Tactic.Try.TrySuggestionEntry.mk","field_reads":{"name":{"Lean.Elab.Tactic.Try":1},"prio":{"Lean.Elab.Tactic.Try":4}},"fields":["name","prio"],"matched_by":{"Lean.Elab.Tactic.Try":5}}],"type":"Lean.Elab.Tactic.Try.TrySuggestionEntry"}
+]}

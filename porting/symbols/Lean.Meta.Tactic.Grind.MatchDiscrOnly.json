@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Grind.MatchDiscrOnly", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.MatchDiscrOnly","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly"},
+{"boxed":"l_Lean_Meta_Grind_addSimpMatchDiscrsOnly___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.addSimpMatchDiscrsOnly","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_addSimpMatchDiscrsOnly"},
+{"boxed":"l_Lean_Meta_Grind_eraseSimpMatchDiscrsOnly___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.eraseSimpMatchDiscrsOnly","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_eraseSimpMatchDiscrsOnly"},
+{"boxed":"l_Lean_Meta_Grind_markAsSimpMatchDiscrsOnly___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.markAsSimpMatchDiscrsOnly","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_markAsSimpMatchDiscrsOnly"}
+]}

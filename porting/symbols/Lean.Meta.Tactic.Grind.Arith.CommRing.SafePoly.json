@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly"},
+{"boxed":"l_Lean_Grind_CommRing_Expr_toPolyM_x3f___boxed","by_library":{"Lean":9},"decl":"Lean.Grind.CommRing.Expr.toPolyM?","form":"call","modules":3,"references":9,"symbol":"l_Lean_Grind_CommRing_Expr_toPolyM_x3f"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_findInvNumeralVar_x3f___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Poly.findInvNumeralVar?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Poly_findInvNumeralVar_x3f___redArg"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_simpM_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Grind.CommRing.Poly.simpM?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Grind_CommRing_Poly_simpM_x3f"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_spolM___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Poly.spolM","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Poly_spolM"}
+]}

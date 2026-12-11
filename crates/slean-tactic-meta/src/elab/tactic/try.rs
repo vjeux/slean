@@ -1,0 +1,3873 @@
+//! `Lean.Elab.Tactic.Try` (`Lean/Elab/Tactic/Try.lean`): the `try?` tactic, which runs a script of
+//! candidate tactics and suggests those that work.
+//!
+//! Ported: the accessibility checks, `checkTactic`, the suggestion-list helpers (flattening,
+//! filtering, deduplication, the subgoal analysis behind `<;>` chains, merging `simp`/`grind`
+//! parameter lists), the handler lookup and the `evalAndSuggest` frontend's reporting. Stay
+//! compiled: everything built from syntax quotations (the generated scripts and suggestion
+//! syntax, `mkTrySuggestions`, `mkSeq`, the `evalSuggest*` handlers and their dispatcher), the
+//! `TryTacticM` helpers generic in their result, and the initializers (the `try_tactic` attribute,
+//! the suggestion-generator extension and attribute, the option).
+
+use lean_obj::LArray;
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
+use lean_types::init::r#try::{Config, ConfigApi};
+use lean_types::lean::elab::tactic::r#try::Ctx as TryCtx;
+use lean_types::lean::elab::term::term_elab_m::TacticSavedState;
+use lean_types::lean::expr::{Expr, FVarId};
+use lean_types::lean::keyed_decls_attribute::AttributeEntry;
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::r#try::collect::Result as TryInfo;
+use lean_types::lean::meta::try_this::{
+    Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
+};
+use lean_types::monad::{CoreM, MetaM, TacticM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::core_m::{CoreOps, CoreResult};
+use slean_meta::basic::{LocalDeclExt, MetaOps};
+use slean_meta::imports::MetaResult;
+use slean_tactic::runtime::{TacticOps, TacticResult};
+use slean_tactic::syntax;
+
+use lean_calls::lean::elab::tactic::r#try as orig;
+
+slean_sym::name! {
+    TRY_RESULT = "Lean.Parser.Tactic.tryResult",
+    FAIL = "Lean.Parser.Tactic.fail",
+    STR_LIT = "str",
+    IMPOSSIBLE = "Lean.Parser.Tactic.impossible",
+    DECIDE = "Lean.Parser.Tactic.decide",
+    INTROS = "Lean.Parser.Tactic.intros",
+    EXACT_Q = "Lean.Parser.Tactic.exact?",
+    ONLY_USER_SUGGESTIONS = "debug.tactic.try.onlyUserSuggestions",
+    BY_TACTIC = "Lean.Parser.Term.byTactic",
+    TERM = "term",
+    CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
+    GRIND_EQ = "Lean.Parser.Attr.grindEq",
+    GRIND_MOD = "Lean.Parser.Attr.grindMod",
+    GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
+    GRIND_PARAM = "Lean.Parser.Tactic.grindParam",
+    SIMP_STAR = "Lean.Parser.Tactic.simpStar",
+    TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl",
+    ASSUMPTION = "Lean.Parser.Tactic.assumption",
+    SOLVE_BY_ELIM = "Lean.Parser.Tactic.solveByElim",
+    FUN_INDUCTION = "Lean.Parser.Tactic.funInduction",
+    INDUCTION = "Lean.Parser.Tactic.induction",
+    ELIM_TARGET = "Lean.Parser.Tactic.elimTarget",
+    EXACT = "Lean.Parser.Tactic.exact",
+    EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames",
+    GROUP = "group",
+    FIRST = "Lean.Parser.Tactic.first",
+    TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_",
+    ATTEMPT_ALL = "Lean.Parser.Tactic.attemptAll",
+    ATTEMPT_ALL_PAR = "Lean.Parser.Tactic.attemptAllPar",
+    FIRST_PAR = "Lean.Parser.Tactic.firstPar",
+    SIMP_ALL = "Lean.Parser.Tactic.simpAll",
+    SIMP_ALL_TRACE = "Lean.Parser.Tactic.simpAllTrace",
+    SIMP_ALL_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpAllTraceArgsRest",
+    DSIMP_ARGS = "Lean.Parser.Tactic.dsimpArgs",
+    SEQ_FOCUS = "Lean.Parser.Tactic.tactic_<;>_",
+    TRY_DEBUG = "try.debug",
+    TRY_DEBUG_CHAIN = "try.debug.chain",
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
+    TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed",
+    CDOT = "Lean.cdot",
+    CDOT_TK = "Lean.cdotTk",
+    PAREN = "Lean.Parser.Tactic.paren",
+    GRIND_TRACE = "Lean.Parser.Tactic.grindTrace",
+    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace",
+    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
+    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
+    K_TRY_TRACE = "Lean.Parser.Tactic.tryTrace",
+    K_TRY_TRACE_WITH = "Lean.Parser.Tactic.tryTraceWith",
+    TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry",
+    TACTIC_DONE = "Lean.Parser.Tactic.done",
+    TACTIC_SKIP = "Lean.Parser.Tactic.skip",
+    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
+    SUGGESTIONS = "suggestions",
+    LOCALS = "locals",
+    SIMP = "Lean.Parser.Tactic.simp",
+    GRIND = "Lean.Parser.Tactic.grind",
+    TACTIC = "tactic",
+    TRY_Q = "try?",
+}
+
+fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
+    t.inner_mut().inner_mut()
+}
+
+fn tsyntax(stx: Syntax) -> TSyntax {
+    TSyntax::from_obj(stx.into_obj())
+}
+
+fn raw(t: &TSyntax) -> &Syntax {
+    t.raw()
+}
+
+/// `a == b` on `TSyntax`: `Syntax.structEq` of the raw syntax.
+fn tsyntax_beq(a: &TSyntax, b: &TSyntax) -> bool {
+    lean_calls::init::meta::defs::struct_eq(raw(a), raw(b))
+}
+
+fn contains(tacs: &[TSyntax], t: &TSyntax) -> bool {
+    tacs.iter().any(|x| tsyntax_beq(x, t))
+}
+
+/// `isAccessible fvarId`: whether `fvarId`'s user name is accessible (no macro scopes, not
+/// shadowed).
+fn is_accessible(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResult<bool> {
+    let local_decl = m.get_fvar_decl(fvar_id)?;
+    let user_name = lean_calls::lean::local_context::user_name(&local_decl);
+    if slean_tactic::calls::has_macro_scopes(&user_name) {
+        return Ok(false);
+    }
+    // Shadowed?
+    let lctx = m.lctx();
+    let Some(local_decl2) =
+        lean_calls::lean::local_context::find_from_user_name_q(&lctx, &user_name)
+            .get()
+            .cloned()
+    else {
+        return Ok(false);
+    };
+    Ok(local_decl2.fvar_id() == local_decl.fvar_id())
+}
+
+/// `isExprAccessible e`: whether every free variable of `e` is accessible (an
+/// over-approximation: the variable may be implicit).
+fn is_expr_accessible(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    use lean_types::lean::util::collect_f_vars::StateApi;
+    let e = m.instantiate_mvars(e.clone());
+    let s0 = lean_types::lean::util::collect_f_vars::State::from_obj(
+        lean_calls::lean::util::collect_f_vars::INST_INHABITED_STATE
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let s = lean_calls::lean::util::collect_f_vars::collect_f_vars(s0, e);
+    for fvar_id in s.fvar_ids().iter() {
+        if !is_accessible(m, fvar_id)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `checkTactic savedState tac`: `tac` run in `savedState`, to validate it before suggesting it;
+/// the current state is restored after, in every case.
+pub fn check_tactic(
+    t: &mut TacticM<'_>,
+    saved_state: &TacticSavedState,
+    tac: &TSyntax,
+) -> TacticResult<()> {
+    let curr_state = t.save_state()?;
+    t.restore(saved_state, false)?;
+    let r = slean_tactic::elab::tactic::basic::eval_tactic(t, raw(tac).clone());
+    t.restore(&curr_state, false)?;
+    r
+}
+
+/// `getSuggestionOfTactic tac`: the suggestions `tac` represents (`try_suggestions` lists them).
+fn get_suggestion_of_tactic(tac: &TSyntax) -> Vec<TSyntax> {
+    if syntax::is_of_kind(raw(tac), TRY_RESULT.get()) {
+        syntax::args(&syntax::arg(raw(tac), 1))
+            .iter()
+            .map(|s| tsyntax(s.clone()))
+            .collect()
+    } else {
+        vec![tac.clone()]
+    }
+}
+
+/// `appendSuggestion suggestions tac`.
+fn append_suggestion(suggestions: &[TSyntax], tac: &TSyntax) -> Vec<TSyntax> {
+    let mut r = suggestions.to_vec();
+    r.extend(get_suggestion_of_tactic(tac));
+    r
+}
+
+/// `filterSkipDone tacs`: without `skip` and `done`.
+fn filter_skip_done(tacs: &[TSyntax]) -> Vec<TSyntax> {
+    tacs.iter()
+        .filter(|t| {
+            !syntax::is_of_kind(raw(t), TACTIC_DONE.get())
+                && !syntax::is_of_kind(raw(t), TACTIC_SKIP.get())
+        })
+        .cloned()
+        .collect()
+}
+
+/// The current ref's `SourceInfo` (`SourceInfo.fromRef ref`), as a quotation takes it.
+fn ref_info(c: &CoreM<'_>) -> lean_types::init::prelude::SourceInfo {
+    crate::quote::info(&c.ref_())
+}
+
+/// `$tacs;*`: the tactics separated by `mkAtom ";"`.
+fn semi_sep(tacs: &[TSyntax]) -> Vec<Syntax> {
+    let sep = lean_calls::init::meta::defs::mk_sep_array(
+        &LArray::from_vec(tacs.iter().map(|t| raw(t).clone()).collect()),
+        Syntax::atom(
+            lean_types::init::prelude::SourceInfo::none(),
+            lean_obj::LString::new(";"),
+        ),
+    );
+    sep.iter().cloned().collect()
+}
+
+/// `tacticSeq[tacticSeq1Indented[$tacs;*]]`.
+fn tactic_seq_1_indented(i: &lean_types::init::prelude::SourceInfo, tacs: &[TSyntax]) -> Syntax {
+    use crate::quote::{node, null_node};
+    node(
+        i,
+        TACTIC_SEQ.get(),
+        vec![node(
+            i,
+            TACTIC_SEQ1_INDENTED.get(),
+            vec![null_node(i, semi_sep(tacs))],
+        )],
+    )
+}
+
+/// `mkTrySuggestions tacs`: `try_suggestions tacs*` (the tactic itself when there is one).
+fn mk_try_suggestions(t: &mut TacticM<'_>, tacs: &[TSyntax]) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    if tacs.is_empty() {
+        return slean_tactic::meta::tactic::util::throw_error(
+            meta(t),
+            slean_core::rt::message::of_str("`mkTrySuggestions` failed"),
+        );
+    }
+    if tacs.len() == 1 {
+        return Ok(tacs[0].clone());
+    }
+    let i = ref_info(meta(t).inner());
+    Ok(tsyntax(node(
+        &i,
+        TRY_RESULT.get(),
+        vec![
+            atom(&i, "try_suggestions"),
+            null_node(&i, tacs.iter().map(|t| raw(t).clone()).collect()),
+        ],
+    )))
+}
+
+/// `getTacSeqElems? tseq`: the tactics of `{ t;* }` or `t;*`.
+fn get_tac_seq_elems_q(tseq: &Syntax) -> Option<Vec<TSyntax>> {
+    if !syntax::is_of_kind(tseq, TACTIC_SEQ.get()) {
+        return None;
+    }
+    let s = syntax::arg(tseq, 0);
+    let sep = if syntax::is_of_kind(&s, TACTIC_SEQ_BRACKETED.get()) {
+        syntax::args(&syntax::arg(&s, 1))
+    } else if syntax::is_of_kind(&s, TACTIC_SEQ1_INDENTED.get()) {
+        syntax::args(&syntax::arg(&s, 0))
+    } else {
+        return None;
+    };
+    Some(sep.iter().step_by(2).map(|x| tsyntax(x.clone())).collect())
+}
+
+/// `· tacticSeq`: the sequence, when `tac` has that shape.
+fn cdot_seq(tac: &Syntax) -> Option<Syntax> {
+    if syntax::is_of_kind(tac, CDOT.get())
+        && syntax::is_of_kind(&syntax::arg(tac, 0), CDOT_TK.get())
+        && syntax::is_of_kind(&syntax::arg(tac, 1), TACTIC_SEQ.get())
+    {
+        Some(syntax::arg(tac, 1))
+    } else {
+        None
+    }
+}
+
+/// `isCDotTac tac`.
+fn is_cdot_tac(tac: &TSyntax) -> bool {
+    cdot_seq(raw(tac)).is_some()
+}
+
+/// `appendSeq tacs tac`: `tacs` with `tac`, or with the tactics of a `(tacs)` or `· tacs` without
+/// nested `·`.
+fn append_seq(tacs: &[TSyntax], tac: &TSyntax) -> Vec<TSyntax> {
+    let stx = raw(tac);
+    if syntax::is_of_kind(stx, PAREN.get())
+        && syntax::is_of_kind(&syntax::arg(stx, 1), TACTIC_SEQ.get())
+    {
+        if let Some(tacs2) = get_tac_seq_elems_q(&syntax::arg(stx, 1)) {
+            return tacs.iter().cloned().chain(tacs2).collect();
+        }
+    } else if let Some(tseq) = cdot_seq(stx) {
+        if let Some(tacs2) = get_tac_seq_elems_q(&tseq) {
+            if !tacs2.iter().any(is_cdot_tac) {
+                return tacs.iter().cloned().chain(tacs2).collect();
+            }
+        }
+    }
+    let mut r = tacs.to_vec();
+    r.push(tac.clone());
+    r
+}
+
+/// `mkSeq tacs terminal`: the tactics without `skip`/`done` as one tactic: `done`/`skip` when
+/// none is left, `· tacs` (terminal) or `(tacs)`.
+fn mk_seq(c: &mut CoreM<'_>, tacs: &[TSyntax], terminal: bool) -> CoreResult<TSyntax> {
+    use crate::quote::{atom, node};
+    let tacs = filter_skip_done(tacs);
+    let i = ref_info(c);
+    if tacs.is_empty() {
+        return Ok(tsyntax(if terminal {
+            node(&i, TACTIC_DONE.get(), vec![atom(&i, "done")])
+        } else {
+            node(&i, TACTIC_SKIP.get(), vec![atom(&i, "skip")])
+        }));
+    }
+    if tacs.len() == 1 {
+        return Ok(tacs[0].clone());
+    }
+    Ok(tsyntax(if terminal {
+        node(
+            &i,
+            CDOT.get(),
+            vec![
+                node(&i, CDOT_TK.get(), vec![atom(&i, "·")]),
+                tactic_seq_1_indented(&i, &tacs),
+            ],
+        )
+    } else {
+        node(
+            &i,
+            PAREN.get(),
+            vec![
+                atom(&i, "("),
+                tactic_seq_1_indented(&i, &tacs),
+                atom(&i, ")"),
+            ],
+        )
+    }))
+}
+
+/// `evalSuggestAtomic tac`: runs `tac`; `skip` when it left the goals unchanged.
+fn eval_suggest_atomic(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node};
+    let goals = t.get_goals();
+    slean_tactic::elab::tactic::basic::eval_tactic(t, raw(tac).clone())?;
+    let goals2 = t.get_goals();
+    if goals.iter().eq(goals2.iter()) {
+        let i = ref_info(meta(t).inner());
+        Ok(tsyntax(node(&i, TACTIC_SKIP.get(), vec![atom(&i, "skip")])))
+    } else {
+        Ok(tac.clone())
+    }
+}
+
+/// An optional piece of a quotation pattern: `none` for an empty node, the node's argument
+/// otherwise (`None` outside when the node has another shape, the pattern failing).
+fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
+    if syntax::is_none(stx) {
+        Some(None)
+    } else if lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(1)) {
+        Some(Some(syntax::arg(stx, 0)))
+    } else {
+        None
+    }
+}
+
+/// `$[[$args,*]]?` inline (`[`, args, `]` in a null node): the arguments with their separators.
+fn inline_args(stx: &Syntax) -> Option<Option<Syntax>> {
+    if syntax::is_none(stx) {
+        Some(None)
+    } else if lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(3)) {
+        Some(Some(syntax::arg(stx, 1)))
+    } else {
+        None
+    }
+}
+
+/// The empty null node an omitted optional piece of a quotation pattern must be.
+fn absent(stx: &Syntax) -> bool {
+    lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(0))
+}
+
+/// `$[only%$only]?`: the `only` atom at the user's token.
+fn only_node(i: &lean_types::init::prelude::SourceInfo, only: &Option<Syntax>) -> Syntax {
+    use crate::quote::{atom, info, null_node};
+    null_node(i, only.iter().map(|tok| atom(&info(tok), "only")).collect())
+}
+
+/// `$[[$args,*]]?` built inline: `[`, the arguments with their separators, `]`.
+fn args_inline_node(i: &lean_types::init::prelude::SourceInfo, args: &Option<Syntax>) -> Syntax {
+    use crate::quote::{atom, null_node};
+    match args {
+        Some(a) => null_node(
+            i,
+            vec![
+                atom(i, "["),
+                null_node(i, syntax::args(a).iter().cloned().collect()),
+                atom(i, "]"),
+            ],
+        ),
+        None => null_node(i, vec![]),
+    }
+}
+
+/// `grindTraceToGrind tac`: `grind? cfg only? [params]?` as `grind cfg only? [params]?`.
+fn grind_trace_to_grind(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    let stx = raw(tac);
+    let matched = (|| {
+        if !syntax::is_of_kind(stx, GRIND_TRACE.get()) {
+            return None;
+        }
+        let config = syntax::arg(stx, 1);
+        if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+            return None;
+        }
+        let only = opt1(&syntax::arg(stx, 2))?;
+        let params = inline_args(&syntax::arg(stx, 3))?;
+        Some((config, only, params))
+    })();
+    let Some((config, only, params)) = matched else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let i = ref_info(meta(t).inner());
+    Ok(tsyntax(node(
+        &i,
+        GRIND.get(),
+        vec![
+            atom(&i, "grind"),
+            config,
+            only_node(&i, &only),
+            args_inline_node(&i, &params),
+            null_node(&i, vec![]),
+        ],
+    )))
+}
+
+/// `simpTraceToSimp tac`: `simp? cfg only? [args]? loc?` as `simp cfg only? [args]? loc?`.
+fn simp_trace_to_simp(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    let stx = raw(tac);
+    let matched = (|| {
+        if !syntax::is_of_kind(stx, SIMP_TRACE.get()) || !absent(&syntax::arg(stx, 1)) {
+            return None;
+        }
+        let rest = syntax::arg(stx, 2);
+        if !syntax::is_of_kind(&rest, SIMP_TRACE_ARGS_REST.get()) {
+            return None;
+        }
+        let config = syntax::arg(&rest, 0);
+        if !syntax::is_of_kind(&config, OPT_CONFIG.get()) || !absent(&syntax::arg(&rest, 1)) {
+            return None;
+        }
+        let only = opt1(&syntax::arg(&rest, 2))?;
+        let args_stx = syntax::arg(&rest, 3);
+        let args = if syntax::is_none(&args_stx) {
+            None
+        } else if lean_calls::init::prelude::matches_null(
+            args_stx.clone(),
+            &lean_obj::Nat::small(1),
+        ) {
+            let a = syntax::arg(&args_stx, 0);
+            if !syntax::is_of_kind(&a, SIMP_ARGS.get()) {
+                return None;
+            }
+            Some(syntax::arg(&a, 1))
+        } else {
+            return None;
+        };
+        let loc = opt1(&syntax::arg(&rest, 4))?;
+        Some((config, only, args, loc))
+    })();
+    let Some((config, only, args, loc)) = matched else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let i = ref_info(meta(t).inner());
+    Ok(tsyntax(node(
+        &i,
+        SIMP.get(),
+        vec![
+            atom(&i, "simp"),
+            config,
+            null_node(&i, vec![]),
+            only_node(&i, &only),
+            args_inline_node(&i, &args),
+            null_node(&i, loc.into_iter().collect()),
+        ],
+    )))
+}
+
+/// `checkTerminalGoals`: in a terminal `try?` context, every goal must be solved.
+fn check_terminal_goals(t: &mut TacticM<'_>, ctx: &TryCtx) -> TacticResult<()> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    if ctx.terminal() && t.get_goals().iter().next().is_some() {
+        return slean_tactic::meta::tactic::util::throw_error(
+            meta(t),
+            slean_core::rt::message::of_str("unsolved goals"),
+        );
+    }
+    Ok(())
+}
+
+/// `isSorry tac`.
+fn is_sorry(tac: &TSyntax) -> bool {
+    syntax::is_of_kind(raw(tac), TACTIC_SORRY.get())
+}
+
+/// `filterSorry s`: without `sorry`.
+fn filter_sorry(s: &[TSyntax]) -> Vec<TSyntax> {
+    s.iter().filter(|t| !is_sorry(t)).cloned().collect()
+}
+
+/// `removeDuplicates s`, keeping the first occurrence of each.
+fn remove_duplicates(s: &[TSyntax]) -> Vec<TSyntax> {
+    let mut r: Vec<TSyntax> = Vec::new();
+    for t in s {
+        if !contains(&r, t) {
+            r.push(t.clone());
+        }
+    }
+    r
+}
+
+/// `getSuggestionsCore tac`.
+fn get_suggestions_core(tac: &TSyntax) -> Vec<TSyntax> {
+    let tacs = get_suggestion_of_tactic(tac);
+    let tacs = filter_sorry(&tacs);
+    remove_duplicates(&tacs)
+}
+
+/// `getTacsSolvedAll tacs2`: the tactics that solved every subgoal.
+fn get_tacs_solved_all(tacs2: &[Vec<TSyntax>]) -> Vec<TSyntax> {
+    let Some(first) = tacs2.first() else {
+        return Vec::new();
+    };
+    let mut r = Vec::new();
+    for tac2 in first {
+        if tacs2[1..].iter().all(|ts| contains(ts, tac2)) {
+            r.push(tac2.clone());
+        }
+    }
+    r
+}
+
+/// `eraseTacs tacss tacs`: `tacss` without the tactics of `tacs`.
+fn erase_tacs(tacss: &[Vec<TSyntax>], tacs: &[TSyntax]) -> Vec<Vec<TSyntax>> {
+    tacss
+        .iter()
+        .map(|ts| ts.iter().filter(|t| !contains(tacs, t)).cloned().collect())
+        .collect()
+}
+
+/// `getKindsSolvedAll tacss`: the tactic kinds that solved every subgoal.
+fn get_kinds_solved_all(tacss: &[Vec<TSyntax>]) -> Vec<Name> {
+    let Some(first) = tacss.first() else {
+        return Vec::new();
+    };
+    let mut r = Vec::new();
+    for tacs0 in first {
+        let k = syntax::kind(raw(tacs0));
+        if tacss[1..].iter().all(|tacs| {
+            tacs.iter()
+                .any(|tac| slean_tactic::calls::name_beq(&syntax::kind(raw(tac)), &k))
+        }) {
+            r.push(k);
+        }
+    }
+    r
+}
+
+/// `stx[i]?`.
+fn arg_q(stx: &Syntax, i: usize) -> Option<Syntax> {
+    if i < syntax::num_args(stx) {
+        Some(syntax::arg(stx, i))
+    } else {
+        None
+    }
+}
+
+/// `configHasSuggestionsOrLocals config`: whether the configuration has `+suggestions` or
+/// `+locals`.
+fn config_has_suggestions_or_locals(config: &TSyntax) -> bool {
+    // `optConfig`: (Tactic.optConfig [configItem1, configItem2, ...]); its argument is the null
+    // node of the items.
+    let Some(node) = arg_q(raw(config), 0) else {
+        return false;
+    };
+    syntax::args(&node).iter().any(|config_item| {
+        let Some(pos_config_item) = arg_q(config_item, 0) else {
+            return false;
+        };
+        let Some(ident) = arg_q(&pos_config_item, 1) else {
+            return false;
+        };
+        let id = lean_calls::init::prelude::erase_macro_scopes(&syntax::get_id(&ident));
+        syntax::is_of_kind(&pos_config_item, POS_CONFIG_ITEM.get())
+            && (slean_tactic::calls::name_beq(&id, SUGGESTIONS.get())
+                || slean_tactic::calls::name_beq(&id, LOCALS.get()))
+    })
+}
+
+/// `getEvalFns kind`: the `try?` handlers registered for `kind`.
+fn get_eval_fns(c: &mut CoreM<'_>, kind: &Name) -> List<AttributeEntry<lean_obj::Obj>> {
+    lean_calls::lean::keyed_decls_attribute::get_entries(
+        orig::TRY_TACTIC_ELAB_ATTRIBUTE.get(),
+        c.env(),
+        kind,
+    )
+}
+
+/// `mergeParams ps1 ps2`: `ps1`, then the elements of `ps2` not in it.
+fn merge_params(ps1: &[Syntax], ps2: &[Syntax]) -> Vec<Syntax> {
+    let mut r = ps1.to_vec();
+    for p in ps2 {
+        if !r
+            .iter()
+            .any(|x| lean_calls::init::meta::defs::struct_eq(x, p))
+        {
+            r.push(p.clone());
+        }
+    }
+    r
+}
+
+/// `mergeSimp? tac1 tac2`: one `simp` with both parameter lists, when the calls differ only there.
+fn merge_simp_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
+    use lean_calls::lean::elab::tactic::simp as s;
+    let empty = LArray::new();
+    if !tsyntax_beq(
+        &s::set_simp_params(tac1.clone(), &empty),
+        &s::set_simp_params(tac2.clone(), &empty),
+    ) {
+        return None;
+    }
+    let ps1: Vec<Syntax> = s::get_simp_params(tac1).iter().cloned().collect();
+    let ps2: Vec<Syntax> = s::get_simp_params(tac2).iter().cloned().collect();
+    Some(s::set_simp_params(
+        tac1.clone(),
+        &LArray::from_vec(merge_params(&ps1, &ps2)),
+    ))
+}
+
+/// `mergeGrind? tac1 tac2`.
+fn merge_grind_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
+    use lean_calls::lean::elab::tactic::grind::main as g;
+    let empty = LArray::new();
+    if !tsyntax_beq(
+        &g::set_grind_params(tac1.clone(), &empty),
+        &g::set_grind_params(tac2.clone(), &empty),
+    ) {
+        return None;
+    }
+    let ps1: Vec<Syntax> = g::get_grind_params(tac1).iter().cloned().collect();
+    let ps2: Vec<Syntax> = g::get_grind_params(tac2).iter().cloned().collect();
+    Some(g::set_grind_params(
+        tac1.clone(),
+        &LArray::from_vec(merge_params(&ps1, &ps2)),
+    ))
+}
+
+/// `merge? tac1 tac2`.
+fn merge_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
+    let k = syntax::kind(raw(tac1));
+    if slean_tactic::calls::name_beq(&k, SIMP.get()) {
+        merge_simp_q(tac1, tac2)
+    } else if slean_tactic::calls::name_beq(&k, GRIND.get()) {
+        merge_grind_q(tac1, tac2)
+    } else {
+        None
+    }
+}
+
+/// `isOnlyAndNonOnly tacs2`: whether `tacs2`, all of one kind, mixes `simp only` with `simp`
+/// (or `grind only` with `grind`), a suboptimal combination.
+fn is_only_and_non_only(tacs2: &[TSyntax]) -> bool {
+    use lean_calls::lean::elab::tactic::grind::main::is_grind_only;
+    use lean_calls::lean::elab::tactic::simp::is_simp_only;
+    let Some(first) = tacs2.first() else {
+        return false;
+    };
+    let k = syntax::kind(raw(first));
+    if !tacs2
+        .iter()
+        .all(|t| slean_tactic::calls::name_beq(&syntax::kind(raw(t)), &k))
+    {
+        return false;
+    }
+    if slean_tactic::calls::name_beq(&k, SIMP.get()) {
+        tacs2.iter().any(|t| is_simp_only(t.clone()))
+            && tacs2.iter().any(|t| !is_simp_only(t.clone()))
+    } else if slean_tactic::calls::name_beq(&k, GRIND.get()) {
+        tacs2.iter().any(|t| is_grind_only(t.clone()))
+            && tacs2.iter().any(|t| !is_grind_only(t.clone()))
+    } else {
+        false
+    }
+}
+
+/// `$tac1 <;> $tac2`.
+fn seq_focus(i: &lean_types::init::prelude::SourceInfo, tac1: &TSyntax, tac2: &TSyntax) -> TSyntax {
+    use crate::quote::{atom, node};
+    tsyntax(node(
+        i,
+        SEQ_FOCUS.get(),
+        vec![raw(tac1).clone(), atom(i, "<;>"), raw(tac2).clone()],
+    ))
+}
+
+/// `· $elems` with the given `tacticSeq1Indented` elements (tactics and separators).
+fn cdot_with(i: &lean_types::init::prelude::SourceInfo, elems: Vec<Syntax>) -> TSyntax {
+    use crate::quote::{atom, node, null_node};
+    tsyntax(node(
+        i,
+        CDOT.get(),
+        vec![
+            node(i, CDOT_TK.get(), vec![atom(i, "·")]),
+            node(
+                i,
+                TACTIC_SEQ.get(),
+                vec![node(
+                    i,
+                    TACTIC_SEQ1_INDENTED.get(),
+                    vec![null_node(i, elems)],
+                )],
+            ),
+        ],
+    ))
+}
+
+/// `mergeAll? tacs`: the tactics (all of one kind) merged into one, under `config.merge`.
+fn merge_all_q(ctx: &TryCtx, tacs: &[TSyntax]) -> Option<TSyntax> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    if !ctx.config().merge() || tacs.is_empty() {
+        return None;
+    }
+    let k0 = syntax::kind(raw(&tacs[0]));
+    if tacs.iter().any(|t| syntax::kind(raw(t)) != k0) {
+        return None;
+    }
+    let mut tac = tacs[0].clone();
+    for t in &tacs[1..] {
+        tac = merge_q(&tac, t)?;
+    }
+    Some(tac)
+}
+
+/// `mkChainResult tac1 tacss2`: the `tac1 <;> tac2` (or `· tac1` with one tactic per goal)
+/// suggestions from the suggestions for each goal `tac1` produced.
+fn mk_chain_result(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac1: &TSyntax,
+    tacss2: &[TSyntax],
+) -> TacticResult<TSyntax> {
+    use slean_core::rt::message::{indent_d, of_str, of_syntax};
+    use slean_core::rt::trace::{add_trace, is_tracing_enabled_for};
+    let tacss2: Vec<Vec<TSyntax>> = tacss2.iter().map(get_suggestions_core).collect();
+    if is_tracing_enabled_for(meta(t).inner(), TRY_DEBUG.get()) {
+        add_trace(
+            meta(t),
+            TRY_DEBUG.get(),
+            m!("mkChainResultCore tac1", indent_d(of_syntax(raw(tac1)))),
+        )?;
+        let mut i: u64 = 0;
+        for tacs2 in &tacss2 {
+            i += 1;
+            add_trace(
+                meta(t),
+                TRY_DEBUG.get(),
+                m!("goal #", of_str(&i.to_string()), " tactics"),
+            )?;
+            for tac2 in tacs2 {
+                add_trace(meta(t), TRY_DEBUG.get(), m!("  ", of_syntax(raw(tac2)), ""))?;
+            }
+        }
+        add_trace(meta(t), TRY_DEBUG.get(), of_str("mkChainResult -----"))?;
+    }
+    let mut acc: Vec<TSyntax> = Vec::new();
+    let solved_all = get_tacs_solved_all(&tacss2);
+    for tac2 in &solved_all {
+        let i = ref_info(meta(t).inner());
+        acc.push(seq_focus(&i, tac1, tac2));
+    }
+    // Mixed solutions using tactics in `solvedAll` are suboptimal.
+    let tacss2 = erase_tacs(&tacss2, &solved_all);
+    if is_tracing_enabled_for(meta(t).inner(), TRY_DEBUG_CHAIN.get()) {
+        let kinds: Vec<MessageData> = get_kinds_solved_all(&tacss2)
+            .iter()
+            .map(slean_core::rt::message::of_name)
+            .collect();
+        let kinds = lean_calls::lean::message::of_list(List::from_vec(kinds));
+        add_trace(meta(t), TRY_DEBUG_CHAIN.get(), m!("kinds: ", kinds, ""))?;
+    }
+    let kinds = get_kinds_solved_all(&tacss2);
+    for k in &kinds {
+        mk_chain_result_go(t, ctx, tac1, &tacss2, 0, &mut Vec::new(), Some(k), &mut acc)?;
+    }
+    let tacss2: Vec<Vec<TSyntax>> = tacss2
+        .iter()
+        .map(|s| {
+            s.iter()
+                .filter(|tac| !kinds.contains(&syntax::kind(raw(tac))))
+                .cloned()
+                .collect()
+        })
+        .collect();
+    if (!acc.is_empty() && tacss2.iter().all(|s| !s.is_empty()))
+        || (acc.is_empty() && tacss2.iter().any(|s| !s.is_empty()))
+    {
+        mk_chain_result_go(t, ctx, tac1, &tacss2, 0, &mut Vec::new(), None, &mut acc)?;
+    }
+    mk_try_suggestions(t, &acc)
+}
+
+/// `mkChainResult.go tacss2 i acc kind?`: every combination of one suggestion per goal (of kind
+/// `kind?` when given), `sorry` for a goal without one, into the state `out`.
+#[allow(clippy::too_many_arguments)]
+fn mk_chain_result_go(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac1: &TSyntax,
+    tacss2: &[Vec<TSyntax>],
+    i: usize,
+    acc: &mut Vec<TSyntax>,
+    kind_q: Option<&Name>,
+    out: &mut Vec<TSyntax>,
+) -> TacticResult<()> {
+    use crate::quote::{atom, node, null_node};
+    use lean_types::init::r#try::ConfigApi as _;
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    if ctx
+        .config()
+        .max()
+        .to_small()
+        .is_some_and(|max| out.len() > max)
+    {
+        return Ok(());
+    }
+    if i < tacss2.len() {
+        if tacss2[i].is_empty() {
+            let inf = ref_info(meta(t).inner());
+            acc.push(tsyntax(node(
+                &inf,
+                TACTIC_SORRY.get(),
+                vec![atom(&inf, "sorry")],
+            )));
+            let r = mk_chain_result_go(t, ctx, tac1, tacss2, i + 1, acc, kind_q, out);
+            acc.pop();
+            r?;
+        } else {
+            for tac in &tacss2[i] {
+                if let Some(kind) = kind_q {
+                    if syntax::kind(raw(tac)) != *kind {
+                        continue;
+                    }
+                }
+                acc.push(tac.clone());
+                let r = mk_chain_result_go(t, ctx, tac1, tacss2, i + 1, acc, kind_q, out);
+                acc.pop();
+                r?;
+            }
+        }
+        return Ok(());
+    }
+    let tacs2: Vec<TSyntax> = acc.clone();
+    if kind_q.is_some() && is_only_and_non_only(&tacs2) {
+        return Ok(());
+    }
+    let tac = if let Some(tac2) = merge_all_q(ctx, &tacs2) {
+        let inf = ref_info(meta(t).inner());
+        seq_focus(&inf, tac1, &tac2)
+    } else {
+        let mut bullets = Vec::with_capacity(tacs2.len());
+        for tac2 in &tacs2 {
+            let inf = ref_info(meta(t).inner());
+            bullets.push(raw(&cdot_with(&inf, vec![raw(tac2).clone()])).clone());
+        }
+        let inf = ref_info(meta(t).inner());
+        // `SepArray.ofElems ""`: the separators are `mkNullNode`.
+        let sep = lean_calls::init::meta::defs::mk_sep_array(
+            &LArray::from_vec(bullets),
+            lean_calls::init::prelude::mk_null_node(LArray::new()),
+        );
+        let mut elems = vec![raw(tac1).clone(), null_node(&inf, vec![])];
+        elems.extend(sep.iter().cloned());
+        cdot_with(&inf, elems)
+    };
+    out.push(tac);
+    Ok(())
+}
+
+/// `TacticResult α` (`EStateM.Result Exception SavedState α`) as Rust has it.
+pub(crate) type TryResult<A> =
+    Result<(A, TacticSavedState), (lean_types::lean::exception::Exception, TacticSavedState)>;
+
+/// `observing x`: runs `x`, then restores the state (with the info trees); returns `x`'s result
+/// or exception with the state it ended in. Interrupts and runtime exceptions propagate.
+pub(crate) fn observing<A>(
+    t: &mut TacticM<'_>,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<A>,
+) -> TacticResult<TryResult<A>> {
+    use lean_obj::except::LeanException;
+    let s = t.save_state()?;
+    match x(t) {
+        Ok(e) => {
+            let s_new = t.save_state()?;
+            t.restore(&s, true)?;
+            Ok(Ok((e, s_new)))
+        }
+        Err(ex) if !(LeanException::is_interrupt(&ex) || LeanException::is_runtime(&ex)) => {
+            let s_new = t.save_state()?;
+            t.restore(&s, true)?;
+            Ok(Err((ex, s_new)))
+        }
+        Err(ex) => Err(ex),
+    }
+}
+
+/// `withOriginalHeartbeats x`: `x` under the `maxHeartbeats` recorded at `try?`'s start with a
+/// fresh budget; running out is a regular error.
+pub(crate) fn with_original_heartbeats<R>(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    use slean_tactic::runtime::TacticCtxOps;
+    let original = ctx.original_max_heartbeats().clone();
+    let core_ctx = meta(t).inner().ctx().clone();
+    let cold = core_ctx.to_cold().clone().with_max_heartbeats(original);
+    let core_ctx = slean_core::rt::core_m::copy_of(&core_ctx).with_to_cold(cold);
+    let r = t.with_core_ctx_tactic(&core_ctx, |t| {
+        // `withCurrHeartbeats`
+        let hb = slean_core::rt::imports::get_num_heartbeats();
+        let c = meta(t).inner().ctx().clone();
+        let cold = c.to_cold().clone().with_init_heartbeats(hb);
+        let c = slean_core::rt::core_m::copy_of(&c).with_to_cold(cold);
+        t.with_core_ctx_tactic(&c, x)
+    });
+    match r {
+        Err(ex) if slean_env::core_m::is_max_heartbeat(ex.clone()) => {
+            slean_tactic::meta::tactic::util::throw_error(
+                meta(t),
+                slean_core::rt::message::of_str("tactic exceeded heartbeat limit"),
+            )
+        }
+        r => r,
+    }
+}
+
+/// `trace[try.debug] msg`.
+fn trace_try_debug(t: &mut TacticM<'_>, msg: impl FnOnce() -> MessageData) -> TacticResult<()> {
+    if slean_core::rt::trace::is_tracing_enabled_for(meta(t).inner(), TRY_DEBUG.get()) {
+        slean_core::rt::trace::add_trace(meta(t), TRY_DEBUG.get(), msg())?;
+    }
+    Ok(())
+}
+
+/// The `grind? cfg only? [params]?` pattern: the config.
+fn match_grind_trace(stx: &Syntax) -> Option<Syntax> {
+    if !syntax::is_of_kind(stx, GRIND_TRACE.get()) {
+        return None;
+    }
+    let config = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+        return None;
+    }
+    opt1(&syntax::arg(stx, 2))?;
+    inline_args(&syntax::arg(stx, 3))?;
+    Some(config)
+}
+
+/// `evalSuggestGrindTrace tac`: `grind?` in `try?`: `grind`, or (under `config.only`) the
+/// `grind only` calls it reports.
+fn eval_suggest_grind_trace(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    with_original_heartbeats(t, ctx, |t| {
+        let Some(config_stx) = match_grind_trace(raw(tac)) else {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        };
+        let only = ctx.config().only();
+        let tacs = lean_calls::lean::elab::tactic::grind::main::eval_grind_trace_core(
+            t,
+            raw(tac).clone(),
+            only,
+            false,
+            false,
+        )?;
+        let tacs: Vec<TSyntax> = tacs.iter().cloned().collect();
+        let tac = grind_trace_to_grind(t, tac)?;
+        trace_try_debug(t, || slean_core::rt::message::of_str("`grind` succeeded"))?;
+        slean_tactic::elab::tactic::basic::replace_main_goal(t, &List::nil())?;
+        for tac1 in &tacs {
+            trace_try_debug(t, || {
+                m!(">> ", slean_core::rt::message::of_syntax(raw(tac1)), "")
+            })?;
+        }
+        if only {
+            if config_has_suggestions_or_locals(&tsyntax(config_stx)) {
+                mk_try_suggestions(t, &tacs)
+            } else {
+                let mut all = vec![tac];
+                all.extend(tacs);
+                mk_try_suggestions(t, &all)
+            }
+        } else {
+            Ok(tac)
+        }
+    })
+}
+
+/// `evalSuggestSimpTrace tac`: `simp?` in `try?`: `simp`, or (under `config.only`) also its
+/// `simp only` call.
+fn eval_suggest_simp_trace(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    use lean_types::lean::meta::tactic::simp::types::StatsApi;
+    let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+    t.with_mvar_context_tactic(&g, |t| {
+        // `(tactic| simp? $configStx:optConfig $[only%$only]? $[[$args,*]]? $(loc)?)`
+        let stx = raw(tac);
+        let matched = (|| {
+            if !syntax::is_of_kind(stx, SIMP_TRACE.get()) || !absent(&syntax::arg(stx, 1)) {
+                return None;
+            }
+            let rest = syntax::arg(stx, 2);
+            if !syntax::is_of_kind(&rest, SIMP_TRACE_ARGS_REST.get()) {
+                return None;
+            }
+            let config = syntax::arg(&rest, 0);
+            if !syntax::is_of_kind(&config, OPT_CONFIG.get()) || !absent(&syntax::arg(&rest, 1)) {
+                return None;
+            }
+            opt1(&syntax::arg(&rest, 2))?;
+            let args_stx = syntax::arg(&rest, 3);
+            if !syntax::is_none(&args_stx) {
+                if !lean_calls::init::prelude::matches_null(
+                    args_stx.clone(),
+                    &lean_obj::Nat::small(1),
+                ) || !syntax::is_of_kind(&syntax::arg(&args_stx, 0), SIMP_ARGS.get())
+                {
+                    return None;
+                }
+            }
+            let loc = opt1(&syntax::arg(&rest, 4))?;
+            Some((config, loc))
+        })();
+        let Some((config_stx, loc)) = matched else {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        };
+        with_original_heartbeats(t, ctx, |t| {
+            let tac = simp_trace_to_simp(t, tac)?;
+            let r = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+                t,
+                raw(&tac),
+                false,
+                0,
+                false,
+                lean_obj::Value::into_obj(super::simp_trace::get_simp_theorems_pap()),
+            )?;
+            let loc = match &loc {
+                Some(l) => lean_calls::lean::elab::tactic::location::expand_location(l),
+                None => {
+                    use lean_types::lean::elab::tactic::location::{Location, LocationApi as _};
+                    Location::targets(LArray::new(), true)
+                }
+            };
+            let stats = lean_calls::lean::elab::tactic::simp::simp_location(
+                t,
+                r.ctx().clone(),
+                r.simprocs().clone(),
+                lean_types::Option::none(),
+                loc,
+            )?;
+            trace_try_debug(t, || slean_core::rt::message::of_str("`simp` succeeded"))?;
+            check_terminal_goals(t, ctx)?;
+            if ctx.config().only() {
+                let tac2 =
+                    super::simp_trace::mk_simp_call_stx(meta(t), raw(&tac), stats.used_theorems())?;
+                if config_has_suggestions_or_locals(&tsyntax(config_stx.clone())) {
+                    mk_try_suggestions(t, &[tac2])
+                } else {
+                    mk_try_suggestions(t, &[tac, tac2])
+                }
+            } else {
+                Ok(tac)
+            }
+        })
+    })
+}
+
+/// `evalSuggestSimpAllTrace tac`: `simp_all?` in `try?`.
+fn eval_suggest_simp_all_trace(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    use lean_types::lean::meta::tactic::simp::types::StatsApi;
+    // `(tactic| simp_all? $[!%$_bang]? $configStx:optConfig $(_discharger)? $[only%$_only]? $[[$_args,*]]?)`
+    let stx = raw(tac);
+    let matched = (|| {
+        if !syntax::is_of_kind(stx, SIMP_ALL_TRACE.get()) {
+            return None;
+        }
+        opt1(&syntax::arg(stx, 1))?;
+        let rest = syntax::arg(stx, 2);
+        if !syntax::is_of_kind(&rest, SIMP_ALL_TRACE_ARGS_REST.get()) {
+            return None;
+        }
+        let config = syntax::arg(&rest, 0);
+        if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+            return None;
+        }
+        opt1(&syntax::arg(&rest, 1))?;
+        let only = opt1(&syntax::arg(&rest, 2))?;
+        let args_stx = syntax::arg(&rest, 3);
+        let args = if syntax::is_none(&args_stx) {
+            None
+        } else if lean_calls::init::prelude::matches_null(
+            args_stx.clone(),
+            &lean_obj::Nat::small(1),
+        ) {
+            let a = syntax::arg(&args_stx, 0);
+            if !syntax::is_of_kind(&a, DSIMP_ARGS.get()) {
+                return None;
+            }
+            Some(syntax::arg(&a, 1))
+        } else {
+            return None;
+        };
+        Some((config, only, args))
+    })();
+    let Some((config_stx, only, args)) = matched else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+    t.with_mvar_context_tactic(&g, |t| {
+        with_original_heartbeats(t, ctx, |t| {
+            let has_suggestions_or_locals =
+                config_has_suggestions_or_locals(&tsyntax(config_stx.clone()));
+            // `SimpKind.simpAll` = 1.
+            let config =
+                lean_calls::lean::elab::tactic::simp::elab_simp_config(t, config_stx.clone(), 1)?;
+            let suggestions = {
+                use lean_types::init::meta_types::SimpConfigApi;
+                use lean_types::lean::elab::tactic::simp::SimpConfigWithOptionsApi;
+                config.config().suggestions()
+            };
+            let args_array =
+                super::simp_trace::args_with_suggestions(t, &config, "simp_all", &None)?;
+            let tac_for_exec = if suggestions {
+                let i = ref_info(meta(t).inner());
+                let args = if args_array.is_empty() {
+                    null_node(&i, vec![])
+                } else {
+                    super::simp_trace::args_node(&i, &args_array)
+                };
+                node(
+                    &i,
+                    SIMP_ALL.get(),
+                    vec![
+                        atom(&i, "simp_all"),
+                        node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]),
+                        null_node(&i, vec![]),
+                        null_node(&i, vec![]),
+                        args,
+                    ],
+                )
+            } else {
+                raw(tac).clone()
+            };
+            let r = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+                t,
+                &tac_for_exec,
+                true,
+                1,
+                true,
+                lean_obj::Value::into_obj(super::simp_trace::get_simp_theorems_pap()),
+            )?;
+            let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+            let empty = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get()
+                .clone();
+            let (result, stats) = slean_simp::simp_all::simp_all(
+                meta(t),
+                g,
+                r.ctx().clone(),
+                r.simprocs().clone(),
+                &empty,
+            )?;
+            match result {
+                None => slean_tactic::elab::tactic::basic::replace_main_goal(t, &List::nil())?,
+                Some(g) => slean_tactic::elab::tactic::basic::replace_main_goal(
+                    t,
+                    &List::from_vec(vec![g]),
+                )?,
+            }
+            trace_try_debug(t, || {
+                slean_core::rt::message::of_str("`simp_all` succeeded")
+            })?;
+            check_terminal_goals(t, ctx)?;
+            if ctx.config().only() {
+                let filtered = super::simp_trace::filter_suggestions_and_locals_from_simp_config(
+                    &tsyntax(config_stx.clone()),
+                );
+                let i = ref_info(meta(t).inner());
+                let tac_without_trace = node(
+                    &i,
+                    SIMP_ALL.get(),
+                    vec![
+                        atom(&i, "simp_all"),
+                        raw(&filtered).clone(),
+                        null_node(&i, vec![]),
+                        only_node(&i, &only),
+                        args_inline_node(&i, &args),
+                    ],
+                );
+                let tac2 = super::simp_trace::mk_simp_call_stx(
+                    meta(t),
+                    &tac_without_trace,
+                    stats.used_theorems(),
+                )?;
+                if has_suggestions_or_locals {
+                    mk_try_suggestions(t, &[tac2])
+                } else {
+                    mk_try_suggestions(t, &[tac.clone(), tac2])
+                }
+            } else {
+                Ok(tac.clone())
+            }
+        })
+    })
+}
+
+/// `withNonTerminal`: the context with `terminal := false`.
+fn with_non_terminal(ctx: &TryCtx) -> TryCtx {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    ctx.clone().with_terminal(false)
+}
+
+/// `throwError msg` at `TacticM`.
+fn throw<R>(t: &mut TacticM<'_>, msg: MessageData) -> TacticResult<R> {
+    slean_tactic::meta::tactic::util::throw_error(meta(t), msg)
+}
+
+/// `evalSuggest tac` (`@[extern]`, implemented by `evalSuggestImpl`).
+fn eval_suggest(t: &mut TacticM<'_>, ctx: &TryCtx, tac: &TSyntax) -> TacticResult<TSyntax> {
+    eval_suggest_impl(t, ctx, tac)
+}
+
+/// `evalSuggestExact`: `exact?` in `try?`: the `exact` (or `(expose_names; exact)`) of the proof
+/// library search finds, validated.
+pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    let saved_state = t.save_state()?;
+    let goals: Vec<lean_types::lean::expr::MVarId> = t.get_goals().iter().cloned().collect();
+    let Some((mvar_id, mvar_ids)) = goals.split_first() else {
+        return throw(t, slean_core::rt::message::of_str("no goals"));
+    };
+    let (mvar_id, mvar_ids) = (mvar_id.clone(), mvar_ids.to_vec());
+    let g = mvar_id.clone();
+    t.with_mvar_context_tactic(&g, |t| {
+        let tactic = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+            1,
+            |m, args| {
+                let goals = List::<lean_types::lean::expr::MVarId>::from_obj(args[0].clone());
+                lean_calls::lean::meta::tactic::library_search::solve_by_elim(
+                    m,
+                    List::nil(),
+                    false,
+                    goals,
+                    lean_obj::Nat::small(6),
+                    false,
+                    false,
+                )
+                .map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj)
+            },
+        );
+        let allow_failure = lean_obj::closure::Closure::from_monadic_fn::<
+            lean_types::monad::MetaFamily,
+        >(1, |_, _| Ok(lean_obj::Obj::boxed(0)));
+        let r = lean_calls::lean::meta::tactic::library_search::library_search(
+            meta(t),
+            mvar_id.clone(),
+            lean_obj::Value::into_obj(tactic),
+            lean_obj::Value::into_obj(allow_failure),
+            lean_obj::Nat::small(10),
+            true,
+            false,
+        )?;
+        if r.get().is_some() {
+            return throw(t, slean_core::rt::message::of_str("`exact?` failed"));
+        }
+        let proof =
+            slean_meta::basic::MetaOps::instantiate_mvars(meta(t), Expr::mvar(mvar_id.clone()));
+        let proof = lean_calls::lean::expr::head_beta(proof);
+        let tac = if is_expr_accessible(meta(t), &proof)? {
+            let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+                meta(t),
+                proof,
+                {
+                    use lean_containers::TreeMapExt;
+                    lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+                },
+            )?;
+            let i = ref_info(meta(t).inner());
+            tsyntax(node(
+                &i,
+                EXACT.get(),
+                vec![atom(&i, "exact"), raw(&stx).clone()],
+            ))
+        } else {
+            crate::meta::tactic::try_this::with_exposed_names(meta(t), |m| {
+                let stx =
+                    lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+                        m,
+                        proof,
+                        {
+                            use lean_containers::TreeMapExt;
+                            lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+                        },
+                    )?;
+                let i = ref_info(m.inner());
+                let exact = node(&i, EXACT.get(), vec![atom(&i, "exact"), raw(&stx).clone()]);
+                let expose = node(&i, EXPOSE_NAMES.get(), vec![atom(&i, "expose_names")]);
+                let seq = node(
+                    &i,
+                    TACTIC_SEQ.get(),
+                    vec![node(
+                        &i,
+                        TACTIC_SEQ1_INDENTED.get(),
+                        vec![null_node(&i, vec![expose, atom(&i, ";"), exact])],
+                    )],
+                );
+                Ok(tsyntax(node(
+                    &i,
+                    PAREN.get(),
+                    vec![atom(&i, "("), seq, atom(&i, ")")],
+                )))
+            })?
+        };
+        check_tactic(t, &saved_state, &tac)?;
+        t.set_goals(List::from_vec(mvar_ids.clone()));
+        Ok(tac)
+    })
+}
+
+/// `evalSuggestChain tac1 tac2`: `tac1 <;> tac2` in `try?` (terminal positions only).
+fn eval_suggest_chain(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac1: &TSyntax,
+    tac2: &TSyntax,
+) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node};
+    use lean_types::init::r#try::ConfigApi as _;
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    slean_tactic::elab::tactic::basic::focus(t, |t| {
+        if !ctx.terminal() {
+            let msg = m!(
+                "invalid `<;>` occurrence in non-terminal position for `try?` script",
+                slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(raw(
+                    ctx.root()
+                )))
+            );
+            return throw(t, msg);
+        }
+        let tac1 = eval_suggest(t, &with_non_terminal(ctx), tac1)?;
+        let goals = t.get_goals();
+        t.set_goals(List::nil());
+        let mut tac2s = Vec::new();
+        for goal in goals.iter() {
+            t.set_goals(List::from_vec(vec![goal.clone()]));
+            let tac2b = t.or_else(
+                |t| eval_suggest(t, ctx, tac2),
+                |t| {
+                    if ctx.config().missing() {
+                        let i = ref_info(meta(t).inner());
+                        Ok(tsyntax(node(
+                            &i,
+                            TACTIC_SORRY.get(),
+                            vec![atom(&i, "sorry")],
+                        )))
+                    } else {
+                        throw(t, slean_core::rt::message::of_str("failed"))
+                    }
+                },
+            )?;
+            tac2s.push(tac2b);
+        }
+        if tac2s.iter().all(is_sorry) {
+            return throw(t, slean_core::rt::message::of_str("`<;>` failed"));
+        }
+        mk_chain_result(t, ctx, &tac1, &tac2s)
+    })
+}
+
+/// `evalSuggestSeq tacs`: a tactic sequence in `try?`: in terminal position the last tactic's
+/// suggestions each after the others' results.
+fn eval_suggest_seq(t: &mut TacticM<'_>, ctx: &TryCtx, tacs: &[TSyntax]) -> TacticResult<TSyntax> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    if ctx.terminal() {
+        let mut result: Vec<TSyntax> = Vec::new();
+        let nt = with_non_terminal(ctx);
+        for tac in tacs.iter().take(tacs.len().saturating_sub(1)) {
+            let r = eval_suggest(t, &nt, tac)?;
+            result = append_seq(&result, &r);
+        }
+        // `tacs.back!` (an empty sequence takes the default, `Syntax.missing`).
+        let last = tacs
+            .last()
+            .cloned()
+            .unwrap_or_else(|| tsyntax(syntax::missing()));
+        let last = eval_suggest(t, ctx, &last)?;
+        let mut suggestions = Vec::new();
+        for tac in get_suggestion_of_tactic(&last) {
+            suggestions.push(mk_seq(
+                meta(t).inner_mut(),
+                &append_seq(&result, &tac),
+                true,
+            )?);
+        }
+        mk_try_suggestions(t, &suggestions)
+    } else {
+        let mut r = Vec::with_capacity(tacs.len());
+        for tac in tacs {
+            r.push(eval_suggest(t, ctx, tac)?);
+        }
+        Ok(mk_seq(meta(t).inner_mut(), &r, false)?)
+    }
+}
+
+/// `evalSuggestSeqCore tacs`.
+fn eval_suggest_seq_core(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tacs: &[Syntax],
+) -> TacticResult<TSyntax> {
+    let tacs: Vec<TSyntax> = tacs.iter().map(|s| tsyntax(s.clone())).collect();
+    eval_suggest_seq(t, ctx, &tacs)
+}
+
+/// `evalSuggestTacticSeq s`.
+fn eval_suggest_tactic_seq(t: &mut TacticM<'_>, ctx: &TryCtx, s: &Syntax) -> TacticResult<TSyntax> {
+    let Some(tacs) = get_tac_seq_elems_q(s) else {
+        return throw(t, slean_core::rt::message::of_str("unexpected sequence"));
+    };
+    eval_suggest_seq(t, ctx, &tacs)
+}
+
+/// `evalSuggestFirst tacs`: the first sequence that works.
+fn eval_suggest_first(t: &mut TacticM<'_>, ctx: &TryCtx, tacs: &[Syntax]) -> TacticResult<TSyntax> {
+    if tacs.is_empty() {
+        return throw(
+            t,
+            slean_core::rt::message::of_str("`first` expects at least one argument"),
+        );
+    }
+    eval_suggest_first_go(t, ctx, tacs, 0)
+}
+
+/// `evalSuggestFirst.go i`.
+fn eval_suggest_first_go(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tacs: &[Syntax],
+    i: usize,
+) -> TacticResult<TSyntax> {
+    let seq = tacs.get(i).cloned().unwrap_or_else(syntax::missing);
+    if i == tacs.len().saturating_sub(1) {
+        eval_suggest_tactic_seq(t, ctx, &seq)
+    } else {
+        t.or_else(
+            |t| eval_suggest_tactic_seq(t, ctx, &seq),
+            |t| eval_suggest_first_go(t, ctx, tacs, i + 1),
+        )
+    }
+}
+
+/// `evalSuggestTry tac`: the sequence's suggestion, `skip` when it fails.
+fn eval_suggest_try(t: &mut TacticM<'_>, ctx: &TryCtx, tac: &Syntax) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node};
+    t.or_else(
+        |t| eval_suggest_tactic_seq(t, ctx, tac),
+        |t| {
+            let i = ref_info(meta(t).inner());
+            Ok(tsyntax(node(&i, TACTIC_SKIP.get(), vec![atom(&i, "skip")])))
+        },
+    )
+}
+
+/// `evalSuggestAttemptAll tacs`: every sequence that works, from the first one's state.
+fn eval_suggest_attempt_all(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tacs: &[Syntax],
+) -> TacticResult<TSyntax> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    if !ctx.terminal() {
+        let msg = m!(
+            "invalid occurrence of `attempt_all` in non-terminal position for `try?` script",
+            slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(raw(ctx.root())))
+        );
+        return throw(t, msg);
+    }
+    eval_suggest_attempt_all_go(t, ctx, tacs, 0, None, Vec::new())
+}
+
+/// `evalSuggestAttemptAll.go i saved? acc`.
+fn eval_suggest_attempt_all_go(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tacs: &[Syntax],
+    i: usize,
+    saved_q: Option<TacticSavedState>,
+    acc: Vec<TSyntax>,
+) -> TacticResult<TSyntax> {
+    if i < tacs.len() {
+        match observing(t, |t| eval_suggest_tactic_seq(t, ctx, &tacs[i]))? {
+            Ok((tac, s)) => {
+                trace_try_debug(t, || {
+                    m!(
+                        "`attempt_all` argument succeeded",
+                        slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(raw(
+                            &tac
+                        )))
+                    )
+                })?;
+                let saved = saved_q.or(Some(s));
+                let acc = append_suggestion(&acc, &tac);
+                eval_suggest_attempt_all_go(t, ctx, tacs, i + 1, saved, acc)
+            }
+            Err(_) => eval_suggest_attempt_all_go(t, ctx, tacs, i + 1, saved_q, acc),
+        }
+    } else if let Some(saved) = saved_q {
+        t.restore(&saved, false)?;
+        mk_try_suggestions(t, &acc)
+    } else {
+        throw(t, slean_core::rt::message::of_str("`attempt_all` failed"))
+    }
+}
+
+/// The jobs of `attempt_all_par`/`first_par`: each sequence under `withOriginalHeartbeats`, as
+/// `TacticM` closures.
+/// The jobs run on other threads (`TacticM.par`), so what they capture is marked multi-threaded
+/// (`Shared`), as Lean marks a task closure's fields.
+fn par_jobs(ctx: &TryCtx, tacs: &[Syntax]) -> List<lean_obj::Obj> {
+    List::from_vec(
+        tacs.iter()
+            .map(|seq| {
+                let (ctx, seq) = (
+                    lean_obj::Shared::new(ctx.clone()),
+                    lean_obj::Shared::new(seq.clone()),
+                );
+                lean_obj::Value::into_obj(lean_obj::closure::Closure::from_monadic_fn::<
+                    lean_types::monad::TacticFamily,
+                >(0, move |t, _| {
+                    let (ctx, seq) = (ctx.get(), seq.get());
+                    with_original_heartbeats(t, ctx, |t| eval_suggest_tactic_seq(t, ctx, seq))
+                        .map(lean_obj::Value::into_obj)
+                        .map_err(lean_obj::Value::into_obj)
+                }))
+            })
+            .collect(),
+    )
+}
+
+/// `evalSuggestAttemptAllPar tacs`: `attempt_all` with the sequences run in parallel.
+fn eval_suggest_attempt_all_par(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tacs: &[Syntax],
+) -> TacticResult<TSyntax> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    if !ctx.terminal() {
+        let msg = m!(
+            "invalid occurrence of `attempt_all_par` in non-terminal position for `try?` script",
+            slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(raw(ctx.root())))
+        );
+        return throw(t, msg);
+    }
+    let results =
+        lean_calls::lean::elab::parallel::tactic_m_par::<TSyntax>(t, par_jobs(ctx, tacs))?;
+    let mut acc: Vec<TSyntax> = Vec::new();
+    let mut first_saved: Option<TacticSavedState> = None;
+    for result in results.iter() {
+        if let lean_types::init::prelude::ExceptView::Ok { a0: p } = result.view() {
+            let (tac, s) = (p.fst().clone(), p.snd().clone());
+            trace_try_debug(t, || {
+                m!(
+                    "`attempt_all_par` argument succeeded",
+                    slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(raw(
+                        &tac
+                    )))
+                )
+            })?;
+            acc = append_suggestion(&acc, &tac);
+            if first_saved.is_none() {
+                first_saved = Some(s);
+            }
+        }
+    }
+    if let Some(saved) = first_saved {
+        t.restore(&saved, false)?;
+        mk_try_suggestions(t, &acc)
+    } else {
+        throw(
+            t,
+            slean_core::rt::message::of_str("`attempt_all_par` failed"),
+        )
+    }
+}
+
+/// `evalSuggestFirstPar tacs`: `first` with the sequences run in parallel.
+fn eval_suggest_first_par(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tacs: &[Syntax],
+) -> TacticResult<TSyntax> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    if !ctx.terminal() {
+        let msg = m!(
+            "invalid occurrence of `first_par` in non-terminal position for `try?` script",
+            slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(raw(ctx.root())))
+        );
+        return throw(t, msg);
+    }
+    lean_calls::lean::elab::parallel::tactic_m_par_first::<TSyntax>(t, par_jobs(ctx, tacs), true)
+}
+
+/// `$[| $tacs]*`: the sequences of `first`, `attempt_all`, `attempt_all_par` and `first_par`.
+fn alt_seqs(stx: &Syntax, kind: &Name) -> Option<Vec<Syntax>> {
+    if !syntax::is_of_kind(stx, kind) {
+        return None;
+    }
+    let mut r = Vec::new();
+    for g in syntax::args(&syntax::arg(stx, 1)).iter() {
+        if !syntax::is_of_kind(g, GROUP.get()) {
+            return None;
+        }
+        r.push(syntax::arg(g, 1));
+    }
+    Some(r)
+}
+
+/// `evalSuggestChainTac`.
+fn eval_suggest_chain_tac(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    let stx = raw(tac);
+    if !syntax::is_of_kind(stx, SEQ_FOCUS.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    eval_suggest_chain(
+        t,
+        ctx,
+        &tsyntax(syntax::arg(stx, 0)),
+        &tsyntax(syntax::arg(stx, 2)),
+    )
+}
+
+/// `evalSuggestFirstTac`.
+fn eval_suggest_first_tac(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    let Some(tacs) = alt_seqs(raw(tac), FIRST.get()) else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    eval_suggest_first(t, ctx, &tacs)
+}
+
+/// `evalSuggestParenTac`.
+fn eval_suggest_paren_tac(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    let stx = raw(tac);
+    if !syntax::is_of_kind(stx, PAREN.get())
+        || !syntax::is_of_kind(&syntax::arg(stx, 1), TACTIC_SEQ.get())
+    {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    eval_suggest_tactic_seq(t, ctx, &syntax::arg(stx, 1))
+}
+
+/// `evalSuggestTryTac`.
+fn eval_suggest_try_tac(t: &mut TacticM<'_>, ctx: &TryCtx, tac: &TSyntax) -> TacticResult<TSyntax> {
+    let stx = raw(tac);
+    if !syntax::is_of_kind(stx, TACTIC_TRY.get())
+        || !syntax::is_of_kind(&syntax::arg(stx, 1), TACTIC_SEQ.get())
+    {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    eval_suggest_try(t, ctx, &syntax::arg(stx, 1))
+}
+
+/// `evalSuggestAttemptAllTac`.
+fn eval_suggest_attempt_all_tac(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    let Some(tacs) = alt_seqs(raw(tac), ATTEMPT_ALL.get()) else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    eval_suggest_attempt_all(t, ctx, &tacs)
+}
+
+/// `evalSuggestAttemptAllParTac`.
+fn eval_suggest_attempt_all_par_tac(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    let Some(tacs) = alt_seqs(raw(tac), ATTEMPT_ALL_PAR.get()) else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    eval_suggest_attempt_all_par(t, ctx, &tacs)
+}
+
+/// `evalSuggestFirstParTac`.
+fn eval_suggest_first_par_tac(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    let Some(tacs) = alt_seqs(raw(tac), FIRST_PAR.get()) else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    eval_suggest_first_par(t, ctx, &tacs)
+}
+
+/// `evalSuggestSeq1Tac`.
+fn eval_suggest_seq1_tac(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    let sep_args = lean_calls::init::meta::defs::get_sep_args(&syntax::arg(raw(tac), 0));
+    let tacs: Vec<Syntax> = sep_args.iter().cloned().collect();
+    eval_suggest_seq_core(t, ctx, &tacs)
+}
+
+/// `evalSuggestExactTac`.
+fn eval_suggest_exact_tac(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    _tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    with_original_heartbeats(t, ctx, eval_suggest_exact)
+}
+
+/// `evalSuggestImpl tac` (`evalSuggestCore`): `tac` through its `@[try_tactic]` handlers, or run
+/// as an atomic tactic.
+fn eval_suggest_impl(t: &mut TacticM<'_>, ctx: &TryCtx, tac: &TSyntax) -> TacticResult<TSyntax> {
+    trace_try_debug(t, || {
+        m!("", slean_core::rt::message::of_syntax(raw(tac)), "")
+    })?;
+    let eval_fns = get_eval_fns(meta(t).inner_mut(), &syntax::kind(raw(tac)));
+    let eval_fns: Vec<AttributeEntry<lean_obj::Obj>> = eval_fns.iter().cloned().collect();
+    if eval_fns.is_empty() {
+        let r = with_original_heartbeats(t, ctx, |t| eval_suggest_atomic(t, tac))?;
+        check_terminal_goals(t, ctx)?;
+        return Ok(r);
+    }
+    let s = t.save_state()?;
+    eval_suggest_impl_eval(t, ctx, tac, &s, &eval_fns, Vec::new())
+}
+
+/// `evalSuggestImpl.throwExs tac failures`: the last failure, in its state.
+fn eval_suggest_impl_throw_exs(
+    t: &mut TacticM<'_>,
+    tac: &TSyntax,
+    failures: &[(lean_types::lean::exception::Exception, TacticSavedState)],
+) -> TacticResult<TSyntax> {
+    if let Some((ex, state)) = failures.last() {
+        t.restore(state, true)?;
+        Err(ex.clone())
+    } else {
+        let msg = m!(
+            "unexpected syntax ",
+            slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(raw(tac)))
+        );
+        use slean_tactic::runtime::TacticCtxOps as _;
+        t.with_ref_tactic(raw(tac), |t| throw(t, msg))
+    }
+}
+
+/// `evalSuggestImpl.eval tac s evalFns failures`: the handlers in turn, from state `s`.
+fn eval_suggest_impl_eval(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+    s: &TacticSavedState,
+    eval_fns: &[AttributeEntry<lean_obj::Obj>],
+    mut failures: Vec<(lean_types::lean::exception::Exception, TacticSavedState)>,
+) -> TacticResult<TSyntax> {
+    use lean_types::lean::keyed_decls_attribute::AttributeEntryApi as _;
+    use lean_types::lean::keyed_decls_attribute::OLeanEntryApi as _;
+    let Some((eval_fn, rest)) = eval_fns.split_first() else {
+        return eval_suggest_impl_throw_exs(t, tac, &failures);
+    };
+    let decl_name = eval_fn.to_o_lean_entry().decl_name().clone();
+    let value = eval_fn.value().clone();
+    use lean_obj::except::LeanException;
+    let r = t.try_catch_restore(
+        |t| {
+            t.with_elaborator(decl_name, |t| {
+                use lean_obj::Value as _;
+                let f = lean_obj::closure::Closure::from_obj(value);
+                f.call(
+                    t,
+                    vec![
+                        lean_obj::Value::into_obj(tac.clone()),
+                        lean_obj::Value::into_obj(ctx.clone()),
+                    ],
+                )
+                .map(TSyntax::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+            })
+        },
+        |_, ex| Err(ex),
+    );
+    match r {
+        Ok(v) => Ok(v),
+        Err(ex) if LeanException::is_interrupt(&ex) || LeanException::is_runtime(&ex) => Err(ex),
+        Err(ex) => {
+            use lean_types::lean::exception::ExceptionView;
+            match ex.view() {
+                ExceptionView::Error { .. } => {
+                    failures.push((ex.clone(), t.save_state()?));
+                    t.restore(s, true)?;
+                    eval_suggest_impl_eval(t, ctx, tac, s, rest, failures)
+                }
+                ExceptionView::Internal { .. } => {
+                    if slean_elab::exception::is_unsupported_syntax_exception(&ex) {
+                        t.restore(s, true)?;
+                        eval_suggest_impl_eval(t, ctx, tac, s, rest, failures)
+                    } else if slean_elab::exception::is_abort_tactic_exception(&ex) {
+                        failures.push((ex.clone(), t.save_state()?));
+                        t.restore(s, true)?;
+                        eval_suggest_impl_eval(t, ctx, tac, s, rest, failures)
+                    } else {
+                        Err(ex)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `tacticSeq[tacticSeq1Indented[tac]]` with one tactic.
+fn seq1(i: &lean_types::init::prelude::SourceInfo, tac: &Syntax) -> Syntax {
+    use crate::quote::{node, null_node};
+    node(
+        i,
+        TACTIC_SEQ.get(),
+        vec![node(
+            i,
+            TACTIC_SEQ1_INDENTED.get(),
+            vec![null_node(i, vec![tac.clone()])],
+        )],
+    )
+}
+
+/// `| tac` of `first`-like tactics.
+fn alt_group(i: &lean_types::init::prelude::SourceInfo, tac: &Syntax) -> Syntax {
+    use crate::quote::{atom, node};
+    node(i, GROUP.get(), vec![atom(i, "|"), seq1(i, tac)])
+}
+
+/// `kind tok | tacs*`: `first`, `first_par`, `attempt_all`.
+fn alts(
+    i: &lean_types::init::prelude::SourceInfo,
+    kind: &Name,
+    tok: &str,
+    tacs: &[Syntax],
+) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    node(
+        i,
+        kind,
+        vec![
+            atom(i, tok),
+            null_node(i, tacs.iter().map(|t| alt_group(i, t)).collect()),
+        ],
+    )
+}
+
+/// An identifier as a quotation with `hygiene false` has it: `n` with its text, no scopes.
+fn plain_ident(i: &lean_types::init::prelude::SourceInfo, s: &str) -> Syntax {
+    let n = Name::str(Name::anonymous(), lean_obj::LString::new(s));
+    Syntax::ident(
+        i.clone(),
+        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(s)),
+        n,
+        List::nil(),
+    )
+}
+
+/// `optConfig` with `+item`s.
+fn pos_config(i: &lean_types::init::prelude::SourceInfo, items: &[&str]) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    node(
+        i,
+        OPT_CONFIG.get(),
+        vec![null_node(
+            i,
+            items
+                .iter()
+                .map(|it| {
+                    node(
+                        i,
+                        CONFIG_ITEM.get(),
+                        vec![node(
+                            i,
+                            POS_CONFIG_ITEM.get(),
+                            vec![atom(i, "+"), plain_ident(i, it)],
+                        )],
+                    )
+                })
+                .collect(),
+        )],
+    )
+}
+
+/// `toIdent declName`: the shortest unambiguous name for `declName`, avoiding locals.
+fn to_ident(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Syntax> {
+    let n = orig::unresolve_name_global_avoiding_locals_at_to_ident(m, decl_name.clone(), false)?;
+    Ok(lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone())
+}
+
+/// `mkFirstStx tacs`: `first | tacs*` (the tactic itself when there is one).
+fn mk_first_stx(c: &mut CoreM<'_>, tacs: &[TSyntax]) -> CoreResult<TSyntax> {
+    if tacs.len() == 1 {
+        return Ok(tacs[0].clone());
+    }
+    let i = ref_info(c);
+    let tacs: Vec<Syntax> = tacs.iter().map(|t| raw(t).clone()).collect();
+    Ok(tsyntax(alts(&i, FIRST.get(), "first", &tacs)))
+}
+
+/// `setGrindParams tac params`: `tac` with `[params,*]`.
+fn set_grind_params(tac: &TSyntax, params: &[Syntax]) -> TSyntax {
+    let none = lean_types::init::prelude::SourceInfo::none();
+    let sep = lean_calls::init::meta::defs::mk_sep_array(
+        &LArray::from_vec(params.to_vec()),
+        Syntax::atom(none.clone(), lean_obj::LString::new(",")),
+    );
+    let params_stx = vec![
+        Syntax::atom(none.clone(), lean_obj::LString::new("[")),
+        lean_calls::init::prelude::mk_null_node(sep),
+        Syntax::atom(none, lean_obj::LString::new("]")),
+    ];
+    tsyntax(lean_calls::init::syntax::set_arg(
+        raw(tac).clone(),
+        &lean_obj::Nat::small(3),
+        lean_calls::init::prelude::mk_null_node(LArray::from_vec(params_stx)),
+    ))
+}
+
+/// `mkGrindEqnParams declNames`: `= declName` for each.
+fn mk_grind_eqn_params(m: &mut MetaM<'_>, decl_names: &[Name]) -> MetaResult<Vec<Syntax>> {
+    use crate::quote::{atom, node, null_node};
+    let mut r = Vec::with_capacity(decl_names.len());
+    for d in decl_names {
+        let id = to_ident(m, d)?;
+        let i = ref_info(m.inner());
+        let eq = node(
+            &i,
+            GRIND_EQ.get(),
+            vec![atom(&i, "="), null_node(&i, vec![])],
+        );
+        let md = node(&i, GRIND_MOD.get(), vec![eq]);
+        let lemma = node(&i, GRIND_LEMMA.get(), vec![null_node(&i, vec![md]), id]);
+        r.push(node(&i, GRIND_PARAM.get(), vec![lemma]));
+    }
+    Ok(r)
+}
+
+/// `grind?` (no configuration or parameters).
+fn grind_trace_plain(i: &lean_types::init::prelude::SourceInfo, config: Syntax) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    node(
+        i,
+        GRIND_TRACE.get(),
+        vec![
+            atom(i, "grind?"),
+            config,
+            null_node(i, vec![]),
+            null_node(i, vec![]),
+        ],
+    )
+}
+
+/// `mkGrindStx info`: `grind?`, with the equation and unfolding candidates as parameters.
+fn mk_grind_stx(m: &mut MetaM<'_>, info: &TryInfo) -> MetaResult<TSyntax> {
+    use crate::quote::{node, null_node};
+    use lean_types::lean::meta::tactic::r#try::collect::{OrdSetApi as _, ResultApi as _};
+    let i = ref_info(m.inner());
+    let grind = tsyntax(grind_trace_plain(
+        &i,
+        node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]),
+    ));
+    let mut tacs = vec![grind.clone()];
+    if !info.eqn_candidates().elems().is_empty() {
+        let names: Vec<Name> = info.eqn_candidates().elems().iter().cloned().collect();
+        let params = mk_grind_eqn_params(m, &names)?;
+        tacs.push(set_grind_params(&grind, &params));
+    }
+    if !info.unfold_candidates().elems().is_empty() {
+        let names: Vec<Name> = info.unfold_candidates().elems().iter().cloned().collect();
+        let params = mk_grind_eqn_params(m, &names)?;
+        tacs.push(set_grind_params(&grind, &params));
+    }
+    Ok(mk_first_stx(m.inner_mut(), &tacs)?)
+}
+
+/// `simp? cfg [*]?` as `try?`'s generators write it.
+fn simp_trace_stx(i: &lean_types::init::prelude::SourceInfo, config: Syntax, star: bool) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    let args = if star {
+        null_node(
+            i,
+            vec![node(
+                i,
+                SIMP_ARGS.get(),
+                vec![
+                    atom(i, "["),
+                    null_node(i, vec![node(i, SIMP_STAR.get(), vec![atom(i, "*")])]),
+                    atom(i, "]"),
+                ],
+            )],
+        )
+    } else {
+        null_node(i, vec![])
+    };
+    node(
+        i,
+        SIMP_TRACE.get(),
+        vec![
+            atom(i, "simp?"),
+            null_node(i, vec![]),
+            node(
+                i,
+                SIMP_TRACE_ARGS_REST.get(),
+                vec![
+                    config,
+                    null_node(i, vec![]),
+                    null_node(i, vec![]),
+                    args,
+                    null_node(i, vec![]),
+                ],
+            ),
+        ],
+    )
+}
+
+/// `mkSimpStx`: `first | simp? | simp? [*] | simp? +arith | simp? +arith [*]`.
+fn mk_simp_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+    use crate::quote::{node, null_node};
+    let i = ref_info(c);
+    let plain = || node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]);
+    let tacs = vec![
+        simp_trace_stx(&i, plain(), false),
+        simp_trace_stx(&i, plain(), true),
+        simp_trace_stx(&i, pos_config(&i, &["arith"]), false),
+        simp_trace_stx(&i, pos_config(&i, &["arith"]), true),
+    ];
+    Ok(tsyntax(alts(&i, FIRST.get(), "first", &tacs)))
+}
+
+/// `mkAtomicWithSuggestionsStx`: `first_par | grind? +suggestions | grind? +locals |
+/// grind? +locals +suggestions`.
+fn mk_atomic_with_suggestions_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+    let i = ref_info(c);
+    let tacs = vec![
+        grind_trace_plain(&i, pos_config(&i, &["suggestions"])),
+        grind_trace_plain(&i, pos_config(&i, &["locals"])),
+        grind_trace_plain(&i, pos_config(&i, &["locals", "suggestions"])),
+    ];
+    Ok(tsyntax(alts(&i, FIRST_PAR.get(), "first_par", &tacs)))
+}
+
+/// `mkSimpleTacStx`: `first | (attempt_all | rfl | assumption) | solve_by_elim`.
+fn mk_simple_tac_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    let i = ref_info(c);
+    let rfl = node(&i, TACTIC_RFL.get(), vec![atom(&i, "rfl")]);
+    let assumption = node(&i, ASSUMPTION.get(), vec![atom(&i, "assumption")]);
+    let attempt_all = alts(&i, ATTEMPT_ALL.get(), "attempt_all", &[rfl, assumption]);
+    let paren = node(
+        &i,
+        PAREN.get(),
+        vec![atom(&i, "("), seq1(&i, &attempt_all), atom(&i, ")")],
+    );
+    let solve_by_elim = node(
+        &i,
+        SOLVE_BY_ELIM.get(),
+        vec![
+            atom(&i, "solve_by_elim"),
+            null_node(&i, vec![]),
+            node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+        ],
+    );
+    Ok(tsyntax(alts(
+        &i,
+        FIRST.get(),
+        "first",
+        &[paren, solve_by_elim],
+    )))
+}
+
+/// `(expose_names; tac)`.
+fn expose_names_paren(i: &lean_types::init::prelude::SourceInfo, tac: &TSyntax) -> TSyntax {
+    use crate::quote::{atom, node, null_node};
+    let expose = node(i, EXPOSE_NAMES.get(), vec![atom(i, "expose_names")]);
+    let seq = node(
+        i,
+        TACTIC_SEQ.get(),
+        vec![node(
+            i,
+            TACTIC_SEQ1_INDENTED.get(),
+            vec![null_node(i, vec![expose, atom(i, ";"), raw(tac).clone()])],
+        )],
+    );
+    tsyntax(node(i, PAREN.get(), vec![atom(i, "("), seq, atom(i, ")")]))
+}
+
+/// `fun_induction $e <;> $cont`.
+fn fun_induction_stx(
+    i: &lean_types::init::prelude::SourceInfo,
+    e: Syntax,
+    cont: &TSyntax,
+) -> TSyntax {
+    use crate::quote::{atom, node, null_node};
+    let fi = tsyntax(node(
+        i,
+        FUN_INDUCTION.get(),
+        vec![
+            atom(i, "fun_induction"),
+            e,
+            null_node(i, vec![]),
+            null_node(i, vec![]),
+        ],
+    ));
+    seq_focus(i, &fi, cont)
+}
+
+/// `mkFunIndStx uniques expr cont`: `fun_induction` on the call `expr` (by its function's name when
+/// that is unique), then `cont`.
+fn mk_fun_ind_stx(
+    m: &mut MetaM<'_>,
+    uniques: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    expr: &Expr,
+    cont: &TSyntax,
+) -> MetaResult<TSyntax> {
+    let f = lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(expr));
+    if lean_calls::lean::data::name_map::basic::name_set_contains(uniques, &f) {
+        let id = to_ident(m, &f)?;
+        let i = ref_info(m.inner());
+        return Ok(fun_induction_stx(&i, id, cont));
+    }
+    let is_accessible = is_expr_accessible(m, expr)?;
+    crate::meta::tactic::try_this::with_exposed_names(m, |m| {
+        let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+            m,
+            expr.clone(),
+            {
+                use lean_containers::TreeMapExt;
+                lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+            },
+        )?;
+        let i = ref_info(m.inner());
+        let tac1 = fun_induction_stx(&i, raw(&stx).clone(), cont);
+        if is_accessible {
+            Ok(tac1)
+        } else {
+            let i = ref_info(m.inner());
+            let tac2 = expose_names_paren(&i, &tac1);
+            Ok(mk_first_stx(m.inner_mut(), &[tac1, tac2])?)
+        }
+    })
+}
+
+/// `mkAllFunIndStx info cont`.
+fn mk_all_fun_ind_stx(m: &mut MetaM<'_>, info: &TryInfo, cont: &TSyntax) -> MetaResult<TSyntax> {
+    use lean_types::lean::meta::tactic::fun_ind_collect::SeenCallsApi as _;
+    use lean_types::lean::meta::tactic::r#try::collect::ResultApi as _;
+    let uniques =
+        lean_calls::lean::meta::tactic::fun_ind_collect::uniques(info.fun_ind_candidates());
+    let calls: Vec<Expr> = info.fun_ind_candidates().calls().iter().cloned().collect();
+    let mut tacs = Vec::with_capacity(calls.len());
+    for e in &calls {
+        tacs.push(mk_fun_ind_stx(m, &uniques, e, cont)?);
+    }
+    Ok(mk_first_stx(m.inner_mut(), &tacs)?)
+}
+
+/// `mkIndStx cand cont`: `induction` on the candidate, then `cont`.
+fn mk_ind_stx(
+    m: &mut MetaM<'_>,
+    cand: &lean_types::lean::meta::tactic::r#try::collect::InductionCandidate,
+    cont: &TSyntax,
+) -> MetaResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    use lean_types::lean::meta::tactic::r#try::collect::InductionCandidateApi as _;
+    let fvar = Expr::fvar(cand.fvar_id().clone());
+    let is_accessible = is_expr_accessible(m, &fvar)?;
+    crate::meta::tactic::try_this::with_exposed_names(m, |m| {
+        let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+            m,
+            fvar.clone(),
+            {
+                use lean_containers::TreeMapExt;
+                lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+            },
+        )?;
+        let i = ref_info(m.inner());
+        let target = node(
+            &i,
+            ELIM_TARGET.get(),
+            vec![null_node(&i, vec![]), raw(&stx).clone()],
+        );
+        let ind = tsyntax(node(
+            &i,
+            INDUCTION.get(),
+            vec![
+                atom(&i, "induction"),
+                null_node(&i, vec![target]),
+                null_node(&i, vec![]),
+                null_node(&i, vec![]),
+                null_node(&i, vec![]),
+            ],
+        ));
+        let tac1 = seq_focus(&i, &ind, cont);
+        if is_accessible {
+            Ok(tac1)
+        } else {
+            let i = ref_info(m.inner());
+            let tac2 = expose_names_paren(&i, &tac1);
+            Ok(mk_first_stx(m.inner_mut(), &[tac1, tac2])?)
+        }
+    })
+}
+
+/// `mkAllIndStx info cont`.
+fn mk_all_ind_stx(m: &mut MetaM<'_>, info: &TryInfo, cont: &TSyntax) -> MetaResult<TSyntax> {
+    use lean_types::lean::meta::tactic::r#try::collect::ResultApi as _;
+    let cands: Vec<_> = info.ind_candidates().iter().cloned().collect();
+    let mut tacs = Vec::with_capacity(cands.len());
+    for c in &cands {
+        tacs.push(mk_ind_stx(m, c, cont)?);
+    }
+    Ok(mk_first_stx(m.inner_mut(), &tacs)?)
+}
+
+/// `fail "msg"`.
+fn fail_stx(i: &lean_types::init::prelude::SourceInfo, quoted: &str) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    node(
+        i,
+        FAIL.get(),
+        vec![
+            atom(i, "fail"),
+            null_node(i, vec![node(i, STR_LIT.get(), vec![atom(i, quoted)])]),
+        ],
+    )
+}
+
+/// `optConfig` without items.
+fn empty_config(i: &lean_types::init::prelude::SourceInfo) -> Syntax {
+    use crate::quote::{node, null_node};
+    node(i, OPT_CONFIG.get(), vec![null_node(i, vec![])])
+}
+
+/// `impossible by tac`.
+fn impossible_by(i: &lean_types::init::prelude::SourceInfo, tac: Syntax) -> Syntax {
+    use crate::quote::{atom, node};
+    node(
+        i,
+        IMPOSSIBLE.get(),
+        vec![
+            atom(i, "impossible"),
+            empty_config(i),
+            atom(i, "by"),
+            seq1(i, &tac),
+        ],
+    )
+}
+
+slean_sym::name! {
+    N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo",
+    N_TACTIC_CAT = "tactic",
+}
+
+/// `expandUserTactic tac goal`: runs a user `try?` tactic on `goal` (in a fresh `TermElabM`, state
+/// restored afterwards) and returns it followed by the "Try this" suggestions it recorded in the
+/// info trees (`TryThisInfo` nodes).
+fn expand_user_tactic(
+    m: &mut MetaM<'_>,
+    tac: &TSyntax,
+    goal: &lean_types::lean::expr::MVarId,
+) -> MetaResult<Vec<TSyntax>> {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::ProdApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CustomInfoApi as _, InfoStateApi as _, InfoView,
+    };
+    use lean_types::lean::meta::try_this::{
+        SuggestionApi as _, SuggestionTextView, TryThisInfo, TryThisInfoApi as _,
+    };
+    let (tac, goal) = (tac.clone(), goal.clone());
+    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+        (|| -> MetaResult<LArray<TSyntax>> {
+            let initial_state = lean_calls::lean::elab::term::term_elab_m::save_state(t)?;
+            let trees_of = |t: &mut lean_types::monad::TermM<'_>| {
+                t.inner().inner().get_state().info_state().trees().clone()
+            };
+            let initial_tree_size = PersistentArrayExt::size(&trees_of(t));
+            let r = (|| -> MetaResult<Vec<TSyntax>> {
+                let (tac, goal) = (tac.clone(), goal.clone());
+                let run = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+                    let tac = tac.clone();
+                    let k = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+                        lean_calls::lean::elab::tactic::basic::eval_tactic(t, raw(&tac).clone())
+                            .map_err(Value::into_obj)
+                    });
+                    lean_calls::lean::elab::tactic::basic::run(t, goal.clone(), k.into_obj())
+                        .map(|_| Obj::boxed(0))
+                        .map_err(Value::into_obj)
+                });
+                let _ = orig::with_save_info_context_at_expand_user_tactic(t, run.into_obj())?;
+                let trees = trees_of(t);
+                let env = slean_core::rt::core_m::CoreOps::env(t.inner().inner());
+                let mut acc: Vec<TSyntax> = Vec::new();
+                for i in initial_tree_size..PersistentArrayExt::size(&trees) {
+                    let tree = PersistentArrayExt::get(&trees, i).expect("in bounds").clone();
+                    let f = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |caps, args| {
+                        let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[0]);
+                        let mut acc = LArray::<TSyntax>::from_obj(args[2].clone());
+                        let info = lean_types::lean::elab::info_tree::types::Info::from_obj(args[1].clone());
+                        if let InfoView::OfCustomInfo { i } = info.view() {
+                            if let Some(v) = slean_linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get()) {
+                                let tti = TryThisInfo::from_obj(v);
+                                match tti.suggestion().suggestion().view() {
+                                    SuggestionTextView::Tsyntax { a1, .. } => {
+                                        acc = acc.push(TSyntax::from_obj(raw(a1).clone().into_obj()));
+                                    }
+                                    SuggestionTextView::String { a0 } => {
+                                        if let lean_types::init::prelude::ExceptView::Ok { a0: stx } =
+                                            lean_calls::lean::parser::extension::run_parser_category(
+                                                env.clone(),
+                                                N_TACTIC_CAT.get().clone(),
+                                                a0.clone(),
+                                                lean_obj::LString::new("<input>"),
+                                            )
+                                            .view()
+                                        {
+                                            acc = acc.push(TSyntax::from_obj(stx.clone().into_obj()));
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                        acc.into_obj()
+                    });
+                    let out = slean_elab::info_tree::util::fold_info(
+                        f.into_obj(),
+                        LArray::from_vec(std::mem::take(&mut acc)).into_obj(),
+                        tree,
+                    );
+                    acc = LArray::<TSyntax>::from_obj(out).iter().cloned().collect();
+                }
+                Ok(acc)
+            })();
+            let result = match r {
+                Ok(v) => v,
+                Err(e) if lean_obj::except::LeanException::is_interrupt(&e) => return Err(e),
+                Err(_) => Vec::new(),
+            };
+            lean_calls::lean::elab::term::term_elab_m::restore(t, initial_state, false)?;
+            let mut out = vec![tac.clone()];
+            out.extend(result);
+            Ok(LArray::from_vec(out))
+        })()
+        .map(Value::into_obj)
+        .map_err(Value::into_obj)
+    });
+    let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let r: lean_types::Prod<LArray<TSyntax>, lean_types::lean::elab::term::term_elab_m::TermState> =
+        lean_calls::lean::elab::term::term_elab_m::run(
+            m,
+            body.into_obj(),
+            slean_meta::mk_iff::default_term_context(),
+            st,
+        )?;
+    Ok(r.fst().iter().cloned().collect())
+}
+
+/// `mkTryEvalSuggestStxUnsafe goal info`: the `try?` script: the built-in branches (simple
+/// tactics, `simp`, `grind`, `simp_all`, `impossible`, library suggestions, (function) induction,
+/// `intros` and `exact?`), then the `@[try_suggestion]` generators' tactics.
+fn mk_try_eval_suggest_stx_unsafe(
+    m: &mut MetaM<'_>,
+    goal: &lean_types::lean::expr::MVarId,
+    info: &TryInfo,
+) -> MetaResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::tactic::r#try::TrySuggestionEntryApi as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
+        lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
+        LArray<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry>,
+    >::from_obj(orig::TRY_SUGGESTION_EXTENSION.get().clone());
+    let env = m.inner().env().clone();
+    let inst = lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(LArray::<
+        lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
+    >::new(
+    )));
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    let user_entries =
+        lean_calls::lean::scoped_env_extension::get_state(&inst, &ext, env, &async_mode, false);
+    let mut user_tactics: Vec<TSyntax> = Vec::new();
+    for entry in user_entries.iter() {
+        let r = (|| -> MetaResult<Vec<TSyntax>> {
+            let generator =
+                orig::eval_const_at_mk_try_eval_suggest_stx(m, entry.name().clone(), true)?;
+            let generator = lean_obj::closure::Closure::from_obj(generator);
+            let suggestions = generator
+                .call(
+                    m,
+                    vec![
+                        lean_obj::Value::into_obj(goal.clone()),
+                        lean_obj::Value::into_obj(info.clone()),
+                    ],
+                )
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            let suggestions = LArray::<TSyntax>::from_obj(suggestions);
+            let mut acc = Vec::new();
+            for user_tac in suggestions.iter() {
+                let expanded = expand_user_tactic(m, &user_tac, &goal)?;
+                acc.extend(expanded.iter().cloned());
+            }
+            Ok(acc)
+        })();
+        match r {
+            Ok(acc) => user_tactics.extend(acc),
+            Err(e)
+                if lean_obj::except::LeanException::is_interrupt(&e)
+                    || lean_obj::except::LeanException::is_runtime(&e) =>
+            {
+                return Err(e);
+            }
+            Err(e) => {
+                let msg = m!(
+                    "try_suggestion generator ",
+                    slean_core::rt::message::of_name(entry.name()),
+                    " failed: ",
+                    lean_calls::lean::exception::to_message_data(e),
+                    ""
+                );
+                slean_tactic::log::log_warning(m, msg)?;
+            }
+        }
+    }
+    let opts = m.inner().options().clone();
+    if slean_core::rt::options::get_bool(&opts, ONLY_USER_SUGGESTIONS.get(), false) {
+        let i = ref_info(m.inner());
+        if user_tactics.is_empty() {
+            return Ok(tsyntax(fail_stx(
+                &i,
+                "\"debug.tactic.try.onlyUserSuggestions is set but no user suggestions were produced\"",
+            )));
+        }
+        let tacs: Vec<Syntax> = user_tactics.iter().map(|t| raw(t).clone()).collect();
+        return Ok(tsyntax(alts(
+            &i,
+            ATTEMPT_ALL_PAR.get(),
+            "attempt_all_par",
+            &tacs,
+        )));
+    }
+    let simple = mk_simple_tac_stx(m.inner_mut())?;
+    let simp = mk_simp_stx(m.inner_mut())?;
+    let grind = mk_grind_stx(m, info)?;
+    let i = ref_info(m.inner());
+    let simp_all = node(
+        &i,
+        SIMP_ALL.get(),
+        vec![
+            atom(&i, "simp_all"),
+            empty_config(&i),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+        ],
+    );
+    let atomic = tsyntax(alts(
+        &i,
+        ATTEMPT_ALL_PAR.get(),
+        "attempt_all_par",
+        &[
+            raw(&simple).clone(),
+            raw(&simp).clone(),
+            raw(&grind).clone(),
+            simp_all,
+        ],
+    ));
+    let i = ref_info(m.inner());
+    let decide = node(&i, DECIDE.get(), vec![atom(&i, "decide"), empty_config(&i)]);
+    let simp_plain = node(
+        &i,
+        SIMP.get(),
+        vec![
+            atom(&i, "simp"),
+            empty_config(&i),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+        ],
+    );
+    let grind_plain = node(
+        &i,
+        GRIND.get(),
+        vec![
+            atom(&i, "grind"),
+            empty_config(&i),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+        ],
+    );
+    let impossible = tsyntax(alts(
+        &i,
+        FIRST_PAR.get(),
+        "first_par",
+        &[
+            impossible_by(&i, decide),
+            impossible_by(&i, simp_plain),
+            impossible_by(&i, grind_plain),
+        ],
+    ));
+    let atomic_suggestions = mk_atomic_with_suggestions_stx(m.inner_mut())?;
+    let i = ref_info(m.inner());
+    let atomic_or_suggestions = tsyntax(alts(
+        &i,
+        FIRST.get(),
+        "first",
+        &[raw(&atomic).clone(), raw(&atomic_suggestions).clone()],
+    ));
+    let fun_inds = mk_all_fun_ind_stx(m, info, &atomic_or_suggestions)?;
+    let inds = mk_all_ind_stx(m, info, &atomic_or_suggestions)?;
+    let i = ref_info(m.inner());
+    let intros = node(
+        &i,
+        INTROS.get(),
+        vec![atom(&i, "intros"), null_node(&i, vec![])],
+    );
+    let exact_q = node(
+        &i,
+        EXACT_Q.get(),
+        vec![atom(&i, "exact?"), empty_config(&i), null_node(&i, vec![])],
+    );
+    let first = alts(
+        &i,
+        FIRST.get(),
+        "first",
+        &[raw(&simple).clone(), raw(&simp).clone(), exact_q],
+    );
+    let seq = node(
+        &i,
+        TACTIC_SEQ.get(),
+        vec![node(
+            &i,
+            TACTIC_SEQ1_INDENTED.get(),
+            vec![null_node(&i, vec![intros, atom(&i, ";"), first])],
+        )],
+    );
+    let extra = node(&i, PAREN.get(), vec![atom(&i, "("), seq, atom(&i, ")")]);
+    let mut branches = vec![
+        raw(&atomic).clone(),
+        raw(&impossible).clone(),
+        raw(&atomic_suggestions).clone(),
+        raw(&fun_inds).clone(),
+        raw(&inds).clone(),
+        extra,
+    ];
+    if !user_tactics.is_empty() {
+        let i = ref_info(m.inner());
+        let tacs: Vec<Syntax> = user_tactics.iter().map(|t| raw(t).clone()).collect();
+        branches.push(alts(&i, ATTEMPT_ALL_PAR.get(), "attempt_all_par", &tacs));
+    }
+    let i = ref_info(m.inner());
+    Ok(tsyntax(alts(&i, FIRST.get(), "first", &branches)))
+}
+
+/// `toSuggestion t`: the tactic as a suggestion (the `TSyntax` coercion).
+fn to_suggestion(t: &TSyntax) -> Suggestion {
+    Suggestion::mk(
+        SuggestionText::tsyntax(TACTIC.get().clone(), t.clone()),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    )
+}
+
+/// `getSuggestions tac`.
+fn get_suggestions(tac: &TSyntax) -> Vec<Suggestion> {
+    get_suggestions_core(tac)
+        .iter()
+        .map(to_suggestion)
+        .collect()
+}
+
+/// `throwEvalAndSuggestFailed config`.
+fn throw_eval_and_suggest_failed<T>(t: &mut TacticM<'_>, config: &Config) -> TacticResult<T> {
+    let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+    let msg = if config.missing() {
+        "consider using `grind` manually"
+    } else {
+        "consider using `grind` manually, or `try? +missing` for partial proofs containing `sorry`"
+    };
+    slean_tactic::meta::tactic::util::throw_tactic_ex(
+        meta(t),
+        TRY_Q.get(),
+        &goal,
+        Some(&slean_core::rt::message::of_str(msg)),
+    )
+}
+
+/// `addSuggestions tk s`: one suggestion, or a list, replacing the current reference.
+fn add_suggestions(t: &mut TacticM<'_>, tk: &Syntax, s: &[Suggestion]) -> TacticResult<()> {
+    use slean_core::rt::core_m::CoreOps as _;
+    let orig_span = lean_types::Option::some(meta(t).inner().ref_());
+    let none = lean_calls::lean::message::NIL.get().clone();
+    let c = meta(t).inner_mut();
+    if s.len() == 1 {
+        crate::meta::tactic::try_this::add_suggestion(
+            c,
+            tk,
+            s[0].clone(),
+            orig_span,
+            &lean_obj::LString::new("Try this:"),
+            lean_types::Option::none(),
+            lean_types::lean::meta::hint::DiffGranularity::None,
+            none,
+        )
+    } else {
+        crate::meta::tactic::try_this::add_suggestions(
+            c,
+            tk,
+            &LArray::from_vec(s.to_vec()),
+            orig_span,
+            &lean_obj::LString::new("Try these:"),
+            lean_types::Option::none(),
+            lean_types::lean::meta::hint::DiffGranularity::None,
+            none,
+        )
+    }
+}
+
+/// `evalAndCollectSuggestions tac originalMaxHeartbeats config`: runs `tac` as a `try?` script
+/// (messages suppressed) and returns at most `config.max` of its suggestions.
+pub fn eval_and_collect_suggestions(
+    t: &mut TacticM<'_>,
+    tac: &TSyntax,
+    original_max_heartbeats: &lean_obj::Nat,
+    config: &Config,
+) -> TacticResult<Vec<Suggestion>> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    let ctx = TryCtx::mk(
+        tac.clone(),
+        true,
+        config.clone(),
+        original_max_heartbeats.clone(),
+    );
+    let (tac2, config2) = (tac.clone(), config.clone());
+    let action = std::cell::RefCell::new(Some(move |t: &mut TacticM<'_>| {
+        t.try_catch_restore(
+            |t| eval_suggest(t, &ctx, &tac2),
+            |t, _| throw_eval_and_suggest_failed(t, &config2),
+        )
+    }));
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+        0,
+        move |t, _| {
+            let f = action.borrow_mut().take().expect("run once");
+            f(t).map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj)
+        },
+    );
+    let tac_q: TSyntax = lean_calls::lean::elab::tactic::basic::with_suppressed_messages(
+        t,
+        lean_obj::Value::into_obj(k),
+    )?;
+    let max = config.max().to_small().unwrap_or(usize::MAX);
+    let s: Vec<Suggestion> = get_suggestions(&tac_q).into_iter().take(max).collect();
+    if s.is_empty() {
+        return throw_eval_and_suggest_failed(t, config);
+    }
+    Ok(s)
+}
+
+/// `wrapSuggestionWithBy sugg`: a tactic suggestion as the term `by tac`.
+fn wrap_suggestion_with_by(t: &mut TacticM<'_>, sugg: &Suggestion) -> TacticResult<Suggestion> {
+    use crate::quote::{atom, node};
+    use lean_types::lean::meta::try_this::{
+        SuggestionApi as _, SuggestionTextApi as _, SuggestionTextView,
+    };
+    match sugg.suggestion().view() {
+        SuggestionTextView::Tsyntax { kind, a1: tac } if *kind == *TACTIC.get() => {
+            let i = ref_info(meta(t).inner());
+            let term = tsyntax(node(
+                &i,
+                BY_TACTIC.get(),
+                vec![atom(&i, "by"), seq1(&i, raw(tac))],
+            ));
+            Ok(sugg.clone().with_suggestion(
+                lean_types::lean::meta::try_this::SuggestionText::tsyntax(TERM.get().clone(), term),
+            ))
+        }
+        _ => Ok(sugg.clone()),
+    }
+}
+
+/// `evalAndSuggest tk tac originalMaxHeartbeats config`.
+pub fn eval_and_suggest(
+    t: &mut TacticM<'_>,
+    tk: &Syntax,
+    tac: &TSyntax,
+    original_max_heartbeats: &lean_obj::Nat,
+    config: &Config,
+) -> TacticResult<()> {
+    let s = eval_and_collect_suggestions(t, tac, original_max_heartbeats, config)?;
+    add_suggestions(t, tk, &s)
+}
+
+/// `withUnlimitedHeartbeats x` at `TacticM`: `x` with `maxHeartbeats := 0`, counted from now
+/// (`withCurrHeartbeats`).
+fn with_unlimited_heartbeats<R>(
+    t: &mut TacticM<'_>,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use slean_tactic::runtime::TacticCtxOps;
+    let ctx = meta(t).inner().ctx().clone();
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_max_heartbeats(lean_obj::Nat::small(0));
+    let ctx = slean_core::rt::core_m::copy_of(&ctx).with_to_cold(cold);
+    t.with_core_ctx_tactic(&ctx, |t| {
+        let hb = slean_core::rt::imports::get_num_heartbeats();
+        let ctx = meta(t).inner().ctx().clone();
+        let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
+        let ctx = slean_core::rt::core_m::copy_of(&ctx).with_to_cold(cold);
+        t.with_core_ctx_tactic(&ctx, x)
+    })
+}
+
+/// `getMaxHeartbeats`.
+fn get_max_heartbeats(t: &mut TacticM<'_>) -> lean_obj::Nat {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    meta(t).inner().ctx().to_cold().max_heartbeats().clone()
+}
+
+/// `evalAndSuggestWithBy tk tac originalMaxHeartbeats config footer`: `evalAndSuggest` with each
+/// tactic suggestion wrapped as `by tac`, for term mode.
+fn eval_and_suggest_with_by(
+    t: &mut TacticM<'_>,
+    tk: &Syntax,
+    tac: &TSyntax,
+    original_max_heartbeats: &lean_obj::Nat,
+    config: &Config,
+    footer: lean_types::lean::message::MessageData,
+) -> TacticResult<()> {
+    let suggestions = eval_and_collect_suggestions(t, tac, original_max_heartbeats, config)?;
+    let mut term_suggestions = Vec::new();
+    for s in suggestions.iter() {
+        term_suggestions.push(wrap_suggestion_with_by(t, s)?);
+    }
+    let orig_span = lean_types::Option::some(meta(t).inner().ref_());
+    let c = meta(t).inner_mut();
+    if term_suggestions.len() == 1 {
+        crate::meta::tactic::try_this::add_suggestion(
+            c,
+            tk,
+            term_suggestions[0].clone(),
+            orig_span,
+            &lean_obj::LString::new("Try this:"),
+            lean_types::Option::none(),
+            lean_types::lean::meta::hint::DiffGranularity::None,
+            footer,
+        )
+    } else {
+        crate::meta::tactic::try_this::add_suggestions(
+            c,
+            tk,
+            &LArray::from_vec(term_suggestions),
+            orig_span,
+            &lean_obj::LString::new("Try these:"),
+            lean_types::Option::none(),
+            lean_types::lean::meta::hint::DiffGranularity::None,
+            footer,
+        )
+    }
+}
+
+/// `elabTryCore tk config footer`: `try?` itself: collect what the goal mentions, build the
+/// candidate script, run it and suggest what worked.
+pub fn elab_try_core(
+    t: &mut TacticM<'_>,
+    tk: &Syntax,
+    config: &Config,
+    footer: lean_types::lean::message::MessageData,
+) -> TacticResult<()> {
+    slean_tactic::elab::tactic::basic::focus(t, |t| {
+        slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+            let original_max_heartbeats = get_max_heartbeats(t);
+            with_unlimited_heartbeats(t, |t| {
+                let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+                let info = crate::meta::tactic::r#try::collect::collect(meta(t), &goal, config)?;
+                let stx = mk_try_eval_suggest_stx_unsafe(meta(t), &goal, &info)?;
+                if config.wrap_with_by() {
+                    eval_and_suggest_with_by(t, tk, &stx, &original_max_heartbeats, config, footer)
+                } else {
+                    eval_and_suggest(t, tk, &stx, &original_max_heartbeats, config)
+                }
+            })
+        })
+    })
+}
+
+/// `collectTryCoreSuggestions config`: `elabTryCore`'s suggestions as tactic syntax, not reported.
+pub fn collect_try_core_suggestions(
+    t: &mut TacticM<'_>,
+    config: &Config,
+) -> TacticResult<Vec<TSyntax>> {
+    slean_tactic::elab::tactic::basic::focus(t, |t| {
+        slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+            let original_max_heartbeats = get_max_heartbeats(t);
+            with_unlimited_heartbeats(t, |t| {
+                let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+                let info = crate::meta::tactic::r#try::collect::collect(meta(t), &goal, config)?;
+                let stx = mk_try_eval_suggest_stx_unsafe(meta(t), &goal, &info)?;
+                let suggs =
+                    eval_and_collect_suggestions(t, &stx, &original_max_heartbeats, config)?;
+                Ok(suggs
+                    .iter()
+                    .filter_map(|s| match s.suggestion().view() {
+                        lean_types::lean::meta::try_this::SuggestionTextView::Tsyntax {
+                            kind,
+                            a1,
+                        } if slean_tactic::calls::name_beq(kind, TACTIC.get()) => Some(a1.clone()),
+                        _ => None,
+                    })
+                    .collect())
+            })
+        })
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `Try.Config`'s defaults (`{}`).
+fn default_try_config() -> Config {
+    Config::mk(
+        true,
+        true,
+        false,
+        lean_obj::Nat::small(8),
+        false,
+        true,
+        false,
+        true,
+        false,
+    )
+}
+
+/// `elabTryConfig cfg init logExceptions` (`declare_config_elab elabTryConfig Try.Config`,
+/// `Lean/Elab/Tactic/Try.lean`) through the shared configuration elaborator
+/// (`slean_elab::config_eval::engine`, spec 002 FR20).
+fn elab_try_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: Config,
+    log: bool,
+) -> TacticResult<Config> {
+    let log = log && t.recover();
+    let c = t.inner_mut().inner_mut().inner_mut();
+    slean_elab::config_eval::engine::elab_config(
+        c,
+        &<Config as lean_types::derive_config::LeanConfigTy>::TY,
+        &slean_elab::config_eval::engine::View::default(),
+        cfg,
+        init.into_obj(),
+        log,
+    )
+    .map(Config::from_obj)
+}
+
+/// `evalTryTrace` (`try?`): the configuration elaborated over the defaults, then `elabTryCore`.
+fn eval_try_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_of_kind(stx, K_TRY_TRACE.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let config = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tk = syntax::arg(stx, 0);
+    let config = elab_try_config(t, config, default_try_config(), true)?;
+    elab_try_core(
+        t,
+        &tk,
+        &config,
+        lean_calls::lean::message::NIL.get().clone(),
+    )
+}
+
+/// `evalTryTraceWith` (`try? => tacs`): the script `(tacs)` evaluated with unlimited heartbeats
+/// (`try?`'s own limit recorded for the candidates), its suggestions reported.
+fn eval_try_trace_with(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use crate::quote::{atom, node};
+    if !syntax::is_of_kind(stx, K_TRY_TRACE_WITH.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let config = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tac = syntax::arg(stx, 3);
+    if !syntax::is_of_kind(&tac, TACTIC_SEQ.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tk = syntax::arg(stx, 0);
+    slean_tactic::elab::tactic::basic::focus(t, |t| {
+        slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+            let config = elab_try_config(t, config, default_try_config(), true)?;
+            let original = get_max_heartbeats(t);
+            let i = ref_info(meta(t).inner());
+            let tac = tsyntax(node(
+                &i,
+                PAREN.get(),
+                vec![atom(&i, "("), tac, atom(&i, ")")],
+            ));
+            with_unlimited_heartbeats(t, |t| {
+                if config.wrap_with_by() {
+                    eval_and_suggest_with_by(
+                        t,
+                        &tk,
+                        &tac,
+                        &original,
+                        &config,
+                        lean_calls::lean::message::NIL.get().clone(),
+                    )
+                } else {
+                    eval_and_suggest(t, &tk, &tac, &original, &config)
+                }
+            })
+        })
+    })
+}
+
+/// A `TryTacticM` computation `x` run at `m`.
+fn call_try(
+    m: &mut lean_types::monad::TryTacticM<'_>,
+    x: &lean_obj::Obj,
+) -> TacticResult<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    lean_obj::closure::Closure::cast_ref(x)
+        .call(m, vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+pub mod exports {
+    use super::*;
+
+    /// `evalTryTrace` (the `try?` tactic).
+    pub fn eval_try_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_try_trace(t, &stx)
+    }
+
+    /// `elabTryConfig` (`declare_config_elab elabTryConfig Try.Config`).
+    pub fn elab_try_config(
+        t: &mut TacticM<'_>,
+        cfg: Syntax,
+        init: Config,
+        log: bool,
+    ) -> TacticResult<Config> {
+        crate::init_ports();
+        super::elab_try_config(t, cfg, init, log)
+    }
+
+    /// `evalTryTraceWith` (the `try? => tacs` tactic).
+    pub fn eval_try_trace_with(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_try_trace_with(t, &stx)
+    }
+
+    /// `withNonTerminal x`: `x` with the context's `terminal` false.
+    pub fn with_non_terminal(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        x: Obj,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        let ctx = super::with_non_terminal(m.ctx());
+        m.with_ctx(&ctx, |m| super::call_try(m, &x))
+    }
+
+    /// `focus x` (`fun ctx => Tactic.focus (x ctx)`).
+    pub fn focus(m: &mut lean_types::monad::TryTacticM<'_>, x: Obj) -> TacticResult<Obj> {
+        use lean_obj::monad::MonadHandle as _;
+        crate::init_ports();
+        let ctx = m.ctx().clone();
+        slean_tactic::elab::tactic::basic::focus(m.inner_mut(), |t| {
+            let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
+            super::call_try(&mut m, &x)
+        })
+    }
+
+    /// `observing x`: `x`'s result or exception with the state it ended in, the state restored.
+    pub fn observing(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        x: Obj,
+    ) -> TacticResult<
+        lean_types::init::prelude::Result<
+            lean_types::lean::exception::Exception,
+            TacticSavedState,
+            Obj,
+        >,
+    > {
+        use lean_obj::monad::MonadHandle as _;
+        use lean_types::init::prelude::{Result as EResult, ResultApi as _};
+        crate::init_ports();
+        let ctx = m.ctx().clone();
+        let r = super::observing(m.inner_mut(), |t| {
+            let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
+            super::call_try(&mut m, &x)
+        })?;
+        Ok(match r {
+            Ok((e, s)) => EResult::ok(e, s),
+            Err((ex, s)) => EResult::error(ex, s),
+        })
+    }
+
+    /// `withOriginalHeartbeats x`.
+    pub fn with_original_heartbeats(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        x: Obj,
+    ) -> TacticResult<Obj> {
+        use lean_obj::monad::MonadHandle as _;
+        crate::init_ports();
+        let ctx = m.ctx().clone();
+        super::with_original_heartbeats(m.inner_mut(), &ctx.clone(), |t| {
+            let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
+            super::call_try(&mut m, &x)
+        })
+    }
+
+    pub fn expand_user_tactic(
+        m: &mut MetaM<'_>,
+        tac: TSyntax,
+        goal: lean_types::lean::expr::MVarId,
+    ) -> MetaResult<LArray<TSyntax>> {
+        super::expand_user_tactic(m, &tac, &goal).map(LArray::from_vec)
+    }
+    use lean_obj::Obj;
+
+    pub fn mk_try_eval_suggest_stx_unsafe(
+        m: &mut MetaM<'_>,
+        goal: lean_types::lean::expr::MVarId,
+        info: TryInfo,
+    ) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_try_eval_suggest_stx_unsafe(m, &goal, &info)
+    }
+
+    pub fn eval_and_collect_suggestions(
+        t: &mut TacticM<'_>,
+        tac: TSyntax,
+        original_max_heartbeats: lean_obj::Nat,
+        config: Config,
+    ) -> TacticResult<LArray<Suggestion>> {
+        crate::init_ports();
+        super::eval_and_collect_suggestions(t, &tac, &original_max_heartbeats, &config)
+            .map(LArray::from_vec)
+    }
+
+    pub fn wrap_suggestion_with_by(
+        t: &mut TacticM<'_>,
+        sugg: Suggestion,
+    ) -> TacticResult<Suggestion> {
+        crate::init_ports();
+        super::wrap_suggestion_with_by(t, &sugg)
+    }
+
+    pub fn to_ident(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::to_ident(m, &decl_name).map(tsyntax)
+    }
+
+    pub fn mk_first_stx(c: &mut CoreM<'_>, tacs: LArray<TSyntax>) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_first_stx(c, &vec(&tacs))
+    }
+
+    pub fn set_grind_params(tac: TSyntax, params: &LArray<TSyntax>) -> TSyntax {
+        crate::init_ports();
+        let params: Vec<Syntax> = params.iter().map(|p| raw(p).clone()).collect();
+        super::set_grind_params(&tac, &params)
+    }
+
+    pub fn mk_grind_eqn_params(
+        m: &mut MetaM<'_>,
+        decl_names: LArray<Name>,
+    ) -> MetaResult<LArray<TSyntax>> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_grind_eqn_params(m, &names)
+            .map(|v| LArray::from_vec(v.into_iter().map(tsyntax).collect()))
+    }
+
+    pub fn mk_grind_stx(m: &mut MetaM<'_>, info: TryInfo) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_grind_stx(m, &info)
+    }
+
+    pub fn mk_simp_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_simp_stx(c)
+    }
+
+    pub fn mk_atomic_with_suggestions_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_atomic_with_suggestions_stx(c)
+    }
+
+    pub fn mk_simple_tac_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_simple_tac_stx(c)
+    }
+
+    pub fn mk_fun_ind_stx(
+        m: &mut MetaM<'_>,
+        uniques: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        expr: Expr,
+        cont: TSyntax,
+    ) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_fun_ind_stx(m, uniques, &expr, &cont)
+    }
+
+    pub fn mk_all_fun_ind_stx(
+        m: &mut MetaM<'_>,
+        info: TryInfo,
+        cont: TSyntax,
+    ) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_all_fun_ind_stx(m, &info, &cont)
+    }
+
+    pub fn mk_ind_stx(
+        m: &mut MetaM<'_>,
+        cand: lean_types::lean::meta::tactic::r#try::collect::InductionCandidate,
+        cont: TSyntax,
+    ) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_ind_stx(m, &cand, &cont)
+    }
+
+    pub fn mk_all_ind_stx(m: &mut MetaM<'_>, info: TryInfo, cont: TSyntax) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_all_ind_stx(m, &info, &cont)
+    }
+
+    pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::eval_suggest_exact(t)
+    }
+
+    pub fn eval_suggest_chain(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac1: TSyntax,
+        tac2: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_chain(t, &ctx, &tac1, &tac2)
+    }
+
+    pub fn eval_suggest_seq(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_seq(t, &ctx, &vec(&tacs))
+    }
+
+    pub fn eval_suggest_seq_core(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: LArray<Syntax>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_seq_core(t, &ctx, &tacs.iter().cloned().collect::<Vec<_>>())
+    }
+
+    pub fn eval_suggest_tactic_seq(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        s: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_tactic_seq(t, &ctx, raw(&s))
+    }
+
+    fn seqs(a: &LArray<TSyntax>) -> Vec<Syntax> {
+        a.iter().map(|s| raw(s).clone()).collect()
+    }
+
+    pub fn eval_suggest_first(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: &LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_first(t, &ctx, &seqs(tacs))
+    }
+
+    pub fn eval_suggest_first_go(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: &LArray<TSyntax>,
+        i: lean_obj::Nat,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_first_go(t, &ctx, &seqs(tacs), i.to_small().unwrap_or(usize::MAX))
+    }
+
+    pub fn eval_suggest_try(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_try(t, &ctx, raw(&tac))
+    }
+
+    pub fn eval_suggest_attempt_all(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: &LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_attempt_all(t, &ctx, &seqs(&tacs))
+    }
+
+    pub fn eval_suggest_attempt_all_go(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: &LArray<TSyntax>,
+        i: lean_obj::Nat,
+        saved_q: lean_types::Option<TacticSavedState>,
+        acc: LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_attempt_all_go(
+            t,
+            &ctx,
+            &seqs(&tacs),
+            i.to_small().unwrap_or(usize::MAX),
+            saved_q.get().cloned(),
+            vec(&acc),
+        )
+    }
+
+    pub fn eval_suggest_attempt_all_par(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_attempt_all_par(t, &ctx, &seqs(&tacs))
+    }
+
+    pub fn eval_suggest_first_par(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_first_par(t, &ctx, &seqs(&tacs))
+    }
+
+    pub fn eval_suggest_chain_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_chain_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_first_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_first_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_paren_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_paren_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_try_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_try_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_attempt_all_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_attempt_all_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_attempt_all_par_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_attempt_all_par_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_first_par_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_first_par_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_seq1_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: &TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_seq1_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_exact_tac(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: &TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_exact_tac(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_impl(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_impl(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_impl_eval_suggest_core(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_impl(t, &ctx, &tac)
+    }
+
+    fn failures(
+        a: &LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ) -> Vec<(lean_types::lean::exception::Exception, TacticSavedState)> {
+        use lean_types::lean::elab::tactic::basic::EvalTacticFailureApi as _;
+        a.iter()
+            .map(|f| (f.exception().clone(), f.state().clone()))
+            .collect()
+    }
+
+    pub fn eval_suggest_impl_throw_exs(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+        fs: &LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ) -> TacticResult<TSyntax> {
+        let _ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_impl_throw_exs(t, &tac, &failures(fs))
+    }
+
+    pub fn eval_suggest_impl_eval(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+        s: TacticSavedState,
+        eval_fns: List<AttributeEntry<Obj>>,
+        fs: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        let eval_fns: Vec<AttributeEntry<Obj>> = eval_fns.iter().cloned().collect();
+        super::eval_suggest_impl_eval(t, &ctx, &tac, &s, &eval_fns, failures(&fs))
+    }
+
+    pub fn eval_suggest_grind_trace(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_grind_trace(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_simp_trace(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_simp_trace(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_simp_all_trace(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac: TSyntax,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::eval_suggest_simp_all_trace(t, &ctx, &tac)
+    }
+
+    pub fn merge_all_q(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tacs: &LArray<TSyntax>,
+    ) -> TacticResult<lean_types::Option<TSyntax>> {
+        let ctx = m.ctx().clone();
+        crate::init_ports();
+        Ok(lean_types::Option::from_option(super::merge_all_q(
+            &ctx,
+            &vec(tacs),
+        )))
+    }
+
+    pub fn mk_chain_result(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac1: TSyntax,
+        tacss2: LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::mk_chain_result(t, &ctx, &tac1, &vec(&tacss2))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn mk_chain_result_go(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        tac1: TSyntax,
+        tacss2: LArray<LArray<TSyntax>>,
+        i: lean_obj::Nat,
+        acc: List<TSyntax>,
+        kind_q: lean_types::Option<Name>,
+        s: LArray<TSyntax>,
+    ) -> TacticResult<lean_types::Prod<Obj, LArray<TSyntax>>> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        let tacss2: Vec<Vec<TSyntax>> = tacss2.iter().map(vec).collect();
+        let mut acc: Vec<TSyntax> = acc.iter().cloned().collect();
+        acc.reverse();
+        let mut out = vec(&s);
+        let i = i.to_small().unwrap_or(usize::MAX);
+        super::mk_chain_result_go(t, &ctx, &tac1, &tacss2, i, &mut acc, kind_q.get(), &mut out)?;
+        Ok(lean_types::Prod::new(Obj::boxed(0), LArray::from_vec(out)))
+    }
+
+    pub fn mk_try_suggestions(
+        t: &mut TacticM<'_>,
+        tacs: &LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::mk_try_suggestions(t, &vec(tacs))
+    }
+
+    pub fn get_tac_seq_elems_q(tseq: TSyntax) -> lean_types::Option<LArray<TSyntax>> {
+        crate::init_ports();
+        lean_types::Option::from_option(
+            super::get_tac_seq_elems_q(raw(&tseq)).map(LArray::from_vec),
+        )
+    }
+
+    pub fn is_cdot_tac(tac: TSyntax) -> bool {
+        crate::init_ports();
+        super::is_cdot_tac(&tac)
+    }
+
+    pub fn append_seq(tacs: LArray<TSyntax>, tac: TSyntax) -> LArray<TSyntax> {
+        crate::init_ports();
+        LArray::from_vec(super::append_seq(&vec(&tacs), &tac))
+    }
+
+    pub fn mk_seq(
+        c: &mut CoreM<'_>,
+        tacs: &LArray<TSyntax>,
+        terminal: bool,
+    ) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_seq(c, &vec(tacs), terminal)
+    }
+
+    pub fn eval_suggest_atomic(t: &mut TacticM<'_>, tac: TSyntax) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::eval_suggest_atomic(t, &tac)
+    }
+
+    pub fn grind_trace_to_grind(t: &mut TacticM<'_>, tac: TSyntax) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::grind_trace_to_grind(t, &tac)
+    }
+
+    pub fn simp_trace_to_simp(t: &mut TacticM<'_>, tac: TSyntax) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::simp_trace_to_simp(t, &tac)
+    }
+
+    pub fn check_terminal_goals(m: &mut lean_types::monad::TryTacticM<'_>) -> TacticResult<Obj> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
+        crate::init_ports();
+        super::check_terminal_goals(t, &ctx).map(|()| Obj::boxed(0))
+    }
+
+    fn vec(a: &LArray<TSyntax>) -> Vec<TSyntax> {
+        a.iter().cloned().collect()
+    }
+
+    pub fn is_accessible(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<bool> {
+        crate::init_ports();
+        super::is_accessible(m, &fvar_id)
+    }
+
+    pub fn is_expr_accessible(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
+        crate::init_ports();
+        super::is_expr_accessible(m, &e)
+    }
+
+    pub fn check_tactic(
+        t: &mut TacticM<'_>,
+        saved_state: TacticSavedState,
+        tac: TSyntax,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        super::check_tactic(t, &saved_state, &tac).map(|()| Obj::boxed(0))
+    }
+
+    pub fn get_suggestion_of_tactic(tac: TSyntax) -> LArray<TSyntax> {
+        crate::init_ports();
+        LArray::from_vec(super::get_suggestion_of_tactic(&tac))
+    }
+
+    pub fn append_suggestion(suggestions: LArray<TSyntax>, tac: TSyntax) -> LArray<TSyntax> {
+        crate::init_ports();
+        LArray::from_vec(super::append_suggestion(&vec(&suggestions), &tac))
+    }
+
+    pub fn filter_skip_done(tacs: &LArray<TSyntax>) -> LArray<TSyntax> {
+        crate::init_ports();
+        LArray::from_vec(super::filter_skip_done(&vec(tacs)))
+    }
+
+    pub fn is_sorry(tac: TSyntax) -> bool {
+        crate::init_ports();
+        super::is_sorry(&tac)
+    }
+
+    pub fn filter_sorry(s: &LArray<TSyntax>) -> LArray<TSyntax> {
+        crate::init_ports();
+        LArray::from_vec(super::filter_sorry(&vec(s)))
+    }
+
+    pub fn remove_duplicates(s: &LArray<TSyntax>) -> LArray<TSyntax> {
+        crate::init_ports();
+        LArray::from_vec(super::remove_duplicates(&vec(s)))
+    }
+
+    pub fn get_suggestions_core(tac: TSyntax) -> LArray<TSyntax> {
+        crate::init_ports();
+        LArray::from_vec(super::get_suggestions_core(&tac))
+    }
+
+    pub fn get_tacs_solved_all(tacs2: LArray<LArray<TSyntax>>) -> LArray<TSyntax> {
+        crate::init_ports();
+        let v: Vec<Vec<TSyntax>> = tacs2.iter().map(vec).collect();
+        LArray::from_vec(super::get_tacs_solved_all(&v))
+    }
+
+    pub fn erase_tacs(
+        tacss: LArray<LArray<TSyntax>>,
+        tacs: &LArray<TSyntax>,
+    ) -> LArray<LArray<TSyntax>> {
+        crate::init_ports();
+        let v: Vec<Vec<TSyntax>> = tacss.iter().map(vec).collect();
+        LArray::from_vec(
+            super::erase_tacs(&v, &vec(tacs))
+                .into_iter()
+                .map(LArray::from_vec)
+                .collect(),
+        )
+    }
+
+    pub fn get_kinds_solved_all(tacss: LArray<LArray<TSyntax>>) -> LArray<Name> {
+        crate::init_ports();
+        let v: Vec<Vec<TSyntax>> = tacss.iter().map(vec).collect();
+        LArray::from_vec(super::get_kinds_solved_all(&v))
+    }
+
+    pub fn config_has_suggestions_or_locals(config: &TSyntax) -> bool {
+        crate::init_ports();
+        super::config_has_suggestions_or_locals(config)
+    }
+
+    pub fn get_eval_fns(c: &mut CoreM<'_>, kind: &Name) -> CoreResult<List<AttributeEntry<Obj>>> {
+        crate::init_ports();
+        Ok(super::get_eval_fns(c, kind))
+    }
+
+    pub fn merge_params(ps1: LArray<Syntax>, ps2: &LArray<Syntax>) -> LArray<Syntax> {
+        crate::init_ports();
+        let a: Vec<Syntax> = ps1.iter().cloned().collect();
+        let b: Vec<Syntax> = ps2.iter().cloned().collect();
+        LArray::from_vec(super::merge_params(&a, &b))
+    }
+
+    pub fn merge_q(tac1: TSyntax, tac2: TSyntax) -> lean_types::Option<TSyntax> {
+        crate::init_ports();
+        lean_types::Option::from_option(super::merge_q(&tac1, &tac2))
+    }
+
+    pub fn is_only_and_non_only(tacs2: &LArray<TSyntax>) -> bool {
+        crate::init_ports();
+        super::is_only_and_non_only(&vec(tacs2))
+    }
+
+    pub fn get_suggestions(tac: TSyntax) -> LArray<Suggestion> {
+        crate::init_ports();
+        LArray::from_vec(super::get_suggestions(&tac))
+    }
+
+    /// `toSuggestion t` (private).
+    pub fn to_suggestion(t: TSyntax) -> Suggestion {
+        crate::init_ports();
+        super::to_suggestion(&t)
+    }
+
+    /// `mergeSimp? tac1 tac2` (private).
+    pub fn merge_simp_q(tac1: TSyntax, tac2: TSyntax) -> lean_types::Option<TSyntax> {
+        crate::init_ports();
+        match super::merge_simp_q(&tac1, &tac2) {
+            Some(t) => lean_types::Option::some(t),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `mergeGrind? tac1 tac2` (private).
+    pub fn merge_grind_q(tac1: TSyntax, tac2: TSyntax) -> lean_types::Option<TSyntax> {
+        crate::init_ports();
+        match super::merge_grind_q(&tac1, &tac2) {
+            Some(t) => lean_types::Option::some(t),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    pub fn throw_eval_and_suggest_failed(
+        t: &mut TacticM<'_>,
+        config: &Config,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        super::throw_eval_and_suggest_failed(t, config)
+    }
+
+    pub fn add_suggestions(
+        t: &mut TacticM<'_>,
+        tk: Syntax,
+        s: LArray<Suggestion>,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        let v: Vec<Suggestion> = s.iter().cloned().collect();
+        super::add_suggestions(t, &tk, &v).map(|()| Obj::boxed(0))
+    }
+
+    pub fn elab_try_core(
+        t: &mut TacticM<'_>,
+        tk: Syntax,
+        config: Config,
+        footer: lean_types::lean::message::MessageData,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        super::elab_try_core(t, &tk, &config, footer).map(|()| Obj::boxed(0))
+    }
+
+    pub fn collect_try_core_suggestions(
+        t: &mut TacticM<'_>,
+        config: Config,
+    ) -> TacticResult<LArray<TSyntax>> {
+        crate::init_ports();
+        super::collect_try_core_suggestions(t, &config).map(LArray::from_vec)
+    }
+
+    pub fn eval_and_suggest_with_by(
+        t: &mut TacticM<'_>,
+        tk: Syntax,
+        tac: TSyntax,
+        original_max_heartbeats: lean_obj::Nat,
+        config: Config,
+        footer: lean_types::lean::message::MessageData,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        super::eval_and_suggest_with_by(t, &tk, &tac, &original_max_heartbeats, &config, footer)
+            .map(|()| Obj::boxed(0))
+    }
+
+    pub fn eval_and_suggest(
+        t: &mut TacticM<'_>,
+        tk: Syntax,
+        tac: TSyntax,
+        original_max_heartbeats: lean_obj::Nat,
+        config: Config,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        super::eval_and_suggest(t, &tk, &tac, &original_max_heartbeats, &config)
+            .map(|()| Obj::boxed(0))
+    }
+}
+
+/// `instance : MonadBacktrack SavedState TryTacticM`: `saveState := fun _ => saveState`,
+/// `restoreState s := fun _ => restoreState s` (the tactic state, the reader's context unused).
+pub fn inst_monad_backtrack_saved_state_try_tactic_m()
+-> lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi as _};
+    let save = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TryTacticFamily>(
+        0,
+        |t, _| {
+            t.inner_mut()
+                .save_state()
+                .map(|s| s.into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let restore = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TryTacticFamily>(
+        1,
+        |t, mut args| {
+            let s = TacticSavedState::from_obj(args.pop().expect("one argument"));
+            t.inner_mut()
+                .restore(&s, false)
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    MonadBacktrack::mk(save.into_obj(), restore.into_obj())
+}
+
+/// Global ports of src/Lean/Elab/Tactic/Try.lean's `register_builtin_option` values.
+pub mod option_globals {
+    use lean_obj::LString;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+    use lean_types::prelude::*;
+
+    /// `debug.tactic.try.onlyUserSuggestions : Option Bool` (`defValue := false`).
+    pub fn only_user_suggestions() -> LeanOption<lean_types::Boxed<bool>> {
+        let n = ["debug", "tactic", "try", "onlyUserSuggestions"]
+            .iter()
+            .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
+        LeanOption::mk(n, lean_types::Boxed::new(false))
+    }
+}

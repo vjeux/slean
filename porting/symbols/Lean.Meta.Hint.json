@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.Hint", "symbols": [
+{"boxed":null,"by_library":{"ImportGraph":1,"Lean":6,"Mathlib":1},"decl":"Lean.Meta.Hint","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Meta_Hint"},
+{"boxed":"l_Lean_MessageData_hint___boxed","by_library":{"Lean":48},"decl":"Lean.MessageData.hint","form":"call","modules":19,"references":48,"symbol":"l_Lean_MessageData_hint"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.MessageData.hint._boxed","form":"closure","modules":2,"references":3,"symbol":"l_Lean_MessageData_hint___boxed"},
+{"boxed":"l_Lean_Meta_Hint_mkSuggestionsMessage___boxed","by_library":{"ImportGraph":1,"Lean":2,"Mathlib":2},"decl":"Lean.Meta.Hint.mkSuggestionsMessage","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_Hint_mkSuggestionsMessage"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Meta.Hint.mkSuggestionsMessage._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Hint_mkSuggestionsMessage___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Hint.textInsertionWidget","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Hint_textInsertionWidget"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Hint.tryThisDiffWidget","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Hint_tryThisDiffWidget"}
+]}

@@ -1,0 +1,114 @@
+//! Port of Lean v4.36.0's `src/library/dynlib.cpp` (Copyright Microsoft Corporation, Apache
+//! 2.0; authors Leonardo de Moura, Mac Malone): `Lean.Dynlib.load`, `get?` and
+//! `Symbol.runAsInit` on `dlopen`/`dlsym` (Linux).
+
+use slean_rt::lean::*;
+use std::ffi::{CStr, c_char, c_int, c_void};
+use std::sync::OnceLock;
+
+unsafe extern "C" {
+    fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    fn dlclose(handle: *mut c_void) -> c_int;
+    fn dlerror() -> *mut c_char;
+}
+
+unsafe extern "C-unwind" {
+    /// `IO.userError`'s export (`src/Init/System/IOError.lean`): consumes the message.
+    pub(crate) fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object;
+}
+
+const RTLD_LAZY: c_int = 0x1;
+const RTLD_GLOBAL: c_int = 0x100;
+
+unsafe extern "C-unwind" fn dynlib_finalizer(h: *mut c_void) {
+    // There is no sensible way to handle errors here (the same decision as Rust's libloading).
+    unsafe { dlclose(h) };
+}
+
+unsafe extern "C-unwind" fn noop_foreach(_val: *mut c_void, _fn: *mut lean_object) {}
+
+unsafe extern "C-unwind" fn noop_finalizer(_h: *mut c_void) {}
+
+/// The external classes of library handles and symbols (C++ `initialize_dynlib`).
+fn classes() -> (*mut lean_external_class, *mut lean_external_class) {
+    static CLASSES: OnceLock<(usize, usize)> = OnceLock::new();
+    let (a, b) = *CLASSES.get_or_init(|| {
+        (
+            lean_register_external_class(Some(dynlib_finalizer), Some(noop_foreach)) as usize,
+            lean_register_external_class(Some(noop_finalizer), Some(noop_foreach)) as usize,
+        )
+    });
+    (a as *mut lean_external_class, b as *mut lean_external_class)
+}
+
+fn io_error(msg: &str) -> *mut lean_object {
+    unsafe {
+        let s = lean_mk_string_from_bytes(msg.as_ptr() as *const c_char, msg.len());
+        lean_io_result_mk_error(lean_mk_io_user_error(s))
+    }
+}
+
+fn last_dl_error() -> String {
+    let e = unsafe { dlerror() };
+    if e.is_null() {
+        String::new()
+    } else {
+        unsafe { CStr::from_ptr(e) }.to_string_lossy().into_owned()
+    }
+}
+
+/// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_object {
+    // Both dynlibs and plugins are loaded with RTLD_GLOBAL, so the interpreter finds plugin
+    // definitions that are also imported.
+    let h = unsafe {
+        dlopen(
+            lean_string_cstr(path) as *const c_char,
+            RTLD_LAZY | RTLD_GLOBAL,
+        )
+    };
+    if h.is_null() {
+        return io_error(&format!("error loading library, {}", last_dl_error()));
+    }
+    // its modules' native initializers run when an import runs them, also after an image hit
+    slean_image::note_native_library();
+    unsafe { lean_io_result_mk_ok(lean_alloc_external(classes().0, h)) }
+}
+
+/// `Dynlib.get? : (dynlib : Dynlib) → String → Option dynlib.Symbol`: arguments borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lean_dynlib_get(
+    dynlib: *mut lean_object,
+    name: *mut lean_object,
+) -> *mut lean_object {
+    unsafe {
+        // A valid symbol's address can be NULL: `dlerror` tells failures apart.
+        dlerror();
+        let sym = dlsym(
+            lean_get_external_data(dynlib),
+            lean_string_cstr(name) as *const c_char,
+        );
+        if !dlerror().is_null() {
+            return lean_box(0);
+        }
+        let r = lean_alloc_ctor(1, 1, 0);
+        lean_ctor_set(r, 0, lean_alloc_external(classes().1, sym));
+        r
+    }
+}
+
+/// `Dynlib.Symbol.runAsInit : {dynlib : Dynlib} → dynlib.Symbol → IO Unit`: runs a module
+/// initializer as builtin; arguments borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lean_dynlib_symbol_run_as_init(
+    _dynlib: *mut lean_object,
+    sym: *mut lean_object,
+) -> *mut lean_object {
+    unsafe {
+        let init_fn: unsafe extern "C" fn(u8) -> *mut lean_object =
+            std::mem::transmute(lean_get_external_data(sym));
+        init_fn(1)
+    }
+}

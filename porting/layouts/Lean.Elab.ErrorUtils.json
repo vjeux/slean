@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.ErrorUtils", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.ErrorUtils":4},"ctor":"_private.Lean.Elab.ErrorUtils.0.Lean.HasOxfordStrings.mk","field_reads":{"and":{"Lean.Elab.ErrorUtils":1},"comma":{"Lean.Elab.ErrorUtils":2},"commaAnd":{"Lean.Elab.ErrorUtils":1},"emp":{"Lean.Elab.ErrorUtils":1}},"fields":["emp","and","comma","commaAnd"],"matched_by":{"Lean.Elab.ErrorUtils":4}}],"type":"_private.Lean.Elab.ErrorUtils.0.Lean.HasOxfordStrings"},
+{"ctors":[{"built_by":{"Lean.Elab.ErrorUtils":4},"ctor":"_private.Lean.Elab.ErrorUtils.0.Lean.HasPluralDefaults.mk","field_reads":{},"fields":["singular","plural"],"matched_by":{}}],"type":"_private.Lean.Elab.ErrorUtils.0.Lean.HasPluralDefaults"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.ErrorExplanation", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.ErrorExplanation","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_ErrorExplanation"},
+{"boxed":"l_Lean_ErrorExplanation_summaryWithSeverity___boxed","by_library":{"Lean":2},"decl":"Lean.ErrorExplanation.summaryWithSeverity","form":"call","modules":2,"references":2,"symbol":"l_Lean_ErrorExplanation_summaryWithSeverity"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.errorExplanationExt","form":"global","modules":4,"references":6,"symbol":"l_Lean_errorExplanationExt"}
+]}

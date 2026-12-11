@@ -1,0 +1,5 @@
+{"module": "Lake.Config.Monad", "symbols": [
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.Config.Monad","form":"init","modules":6,"references":6,"symbol":"initialize_Lake_Config_Monad"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.instMonadLakeOfMonadWorkspaceOfFunctor._redArg","form":"call","modules":1,"references":6,"symbol":"l_Lake_instMonadLakeOfMonadWorkspaceOfFunctor___redArg"},
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.instMonadWorkspaceOfMonadLakeOfFunctor._redArg","form":"call","modules":1,"references":7,"symbol":"l_Lake_instMonadWorkspaceOfMonadLakeOfFunctor___redArg"}
+]}

@@ -1,0 +1,1139 @@
+# Ported declarations of Lean's language server (Lean.Server.*, Lean.Widget.*) and their Rust
+# functions (paths from this crate's root). `cargo xtask abi-gen --exports --lean-build <dir>`
+# generates src/gen/exports.rs from this list. New ports stay switched off until their batch's
+# landing gate (spec 004 FR3): "# pending (batch off until the landing gate): " prefixed lines.
+Lean.Server.ServerTask.pure = server::server_task::pure
+Lean.Server.ServerTask.get = server::server_task::get
+Lean.Server.ServerTask.wait = server::server_task::wait
+Lean.Server.ServerTask.mapCheap = server::server_task::map_cheap
+Lean.Server.ServerTask.mapCostly = server::server_task::map_costly
+Lean.Server.ServerTask.bindCheap = server::server_task::bind_cheap
+Lean.Server.ServerTask.bindCostly = server::server_task::bind_costly
+Lean.Server.ServerTask.join = server::server_task::join
+Lean.Server.ServerTask.BaseIO.asTask = server::server_task::base_io_as_task
+Lean.Server.ServerTask.BaseIO.mapTaskCheap = server::server_task::base_io_map_task_cheap
+Lean.Server.ServerTask.BaseIO.mapTaskCostly = server::server_task::base_io_map_task_costly
+Lean.Server.ServerTask.BaseIO.bindTaskCheap = server::server_task::base_io_bind_task_cheap
+Lean.Server.ServerTask.BaseIO.bindTaskCostly = server::server_task::base_io_bind_task_costly
+Lean.Server.ServerTask.EIO.asTask = server::server_task::eio_as_task
+Lean.Server.ServerTask.EIO.mapTaskCheap = server::server_task::eio_map_task_cheap
+Lean.Server.ServerTask.EIO.mapTaskCostly = server::server_task::eio_map_task_costly
+Lean.Server.ServerTask.EIO.bindTaskCheap = server::server_task::eio_bind_task_cheap
+Lean.Server.ServerTask.EIO.bindTaskCostly = server::server_task::eio_bind_task_costly
+Lean.Server.ServerTask.IO.asTask = server::server_task::io_as_task
+Lean.Server.ServerTask.IO.mapTaskCheap = server::server_task::io_map_task_cheap
+Lean.Server.ServerTask.IO.mapTaskCostly = server::server_task::io_map_task_costly
+Lean.Server.ServerTask.IO.bindTaskCheap = server::server_task::io_bind_task_cheap
+Lean.Server.ServerTask.IO.bindTaskCostly = server::server_task::io_bind_task_costly
+Lean.Server.ServerTask.hasFinished = server::server_task::has_finished
+Lean.Server.ServerTask.waitAny = server::server_task::wait_any
+Lean.Server.ServerTask.cancel = server::server_task::cancel
+Lean.Task.asServerTask = server::server_task::as_server_task
+Lean.AsyncList.ofList = server::async_list::of_list
+Lean.AsyncList.waitUntil = server::async_list::wait_until
+Lean.AsyncList.waitAll = server::async_list::wait_all
+Lean.AsyncList.waitFind? = server::async_list::wait_find_q
+Lean.AsyncList.getFinishedPrefix = server::async_list::get_finished_prefix
+Lean.AsyncList.getFinishedPrefixWithTimeout = server::async_list::get_finished_prefix_with_timeout
+_private.Lean.Server.AsyncList.0.Lean.AsyncList.getFinishedPrefixWithTimeout.go = server::async_list::get_finished_prefix_with_timeout_go
+Lean.AsyncList.getFinishedPrefixWithConsistentLatency = server::async_list::get_finished_prefix_with_consistent_latency
+_private.Lean.Server.AsyncList.0.Lean.AsyncList.getFinishedPrefixWithConsistentLatency.sleepWithCancellation = server::async_list::get_finished_prefix_with_consistent_latency_sleep_with_cancellation
+Lean.Lsp.RpcWireFormat.refFieldName = server::rpc::basic::rpc_wire_format_ref_field_name
+Lean.Server.WithRpcRef.mk = server::rpc::basic::with_rpc_ref_mk
+Lean.Server.rpcStoreRef = server::rpc::basic::rpc_store_ref
+Lean.Server.rpcGetRef = server::rpc::basic::rpc_get_ref
+Lean.Server.rpcReleaseRef = server::rpc::basic::rpc_release_ref
+Lean.Server.instRpcEncodableOfFromJsonOfToJson = server::rpc::basic::inst_rpc_encodable_of_from_json_of_to_json
+Lean.Server.instRpcEncodableOption = server::rpc::basic::inst_rpc_encodable_option
+Lean.Server.instRpcEncodableArray = server::rpc::basic::inst_rpc_encodable_array
+Lean.Server.instRpcEncodableProd = server::rpc::basic::inst_rpc_encodable_prod
+Lean.Server.instRpcEncodableStateMRpcObjectStore = server::rpc::basic::inst_rpc_encodable_state_m_rpc_object_store
+Lean.Server.instRpcEncodableWithRpcRefOfTypeName.rpcEncode = server::rpc::basic::inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_encode
+Lean.Server.instRpcEncodableWithRpcRefOfTypeName.rpcDecode = server::rpc::basic::inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode
+Lean.Widget.TaggedText.appendText = widget::tagged_text::append_text
+Lean.Widget.TaggedText.appendTag = widget::tagged_text::append_tag
+Lean.Widget.TaggedText.map = widget::tagged_text::map
+Lean.Widget.TaggedText.rewrite = widget::tagged_text::rewrite
+Lean.Widget.TaggedText.instRpcEncodable = widget::tagged_text::inst_rpc_encodable
+_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState = widget::tagged_text::inst_monad_pretty_format_state_m_tagged_state
+Lean.Widget.TaggedText.prettyTagged = widget::tagged_text::pretty_tagged
+Lean.Widget.TaggedText.stripTags = widget::tagged_text::strip_tags
+_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.stripTags.go = widget::tagged_text::strip_tags_go
+Lean.IO.throwServerError = server::utils::throw_server_error
+Lean.IO.FS.Stream.chainRight = server::utils::chain_right
+Lean.IO.FS.Stream.chainLeft = server::utils::chain_left
+Lean.IO.FS.Stream.withPrefix = server::utils::with_prefix
+Lean.Server.DocumentMeta.mkInputContext = server::utils::document_meta_mk_input_context
+Lean.Server.replaceLspRange = server::utils::replace_lsp_range
+Lean.Server.applyDocumentChange = server::utils::apply_document_change
+Lean.Server.foldDocumentChanges = server::utils::fold_document_changes
+Lean.Server.mkPublishDiagnosticsNotification = server::utils::mk_publish_diagnostics_notification
+Lean.Server.mkFileProgressNotification = server::utils::mk_file_progress_notification
+Lean.Server.mkFileProgressAtPosNotification = server::utils::mk_file_progress_at_pos_notification
+Lean.Server.mkFileProgressDoneNotification = server::utils::mk_file_progress_done_notification
+Lean.Server.mkApplyWorkspaceEditRequest = server::utils::mk_apply_workspace_edit_request
+_private.Lean.Server.Utils.0.Lean.Server.externalUriToName = server::utils::external_uri_to_name
+_private.Lean.Server.Utils.0.Lean.Server.externalNameToUri? = server::utils::external_name_to_uri_q
+Lean.Server.documentUriFromModule? = server::utils::document_uri_from_module_q
+Lean.Server.moduleFromDocumentUri = server::utils::module_from_document_uri
+Lean.Syntax.Range.toLspRange = server::utils::syntax_range_to_lsp_range
+Lean.Widget.CodeWithInfos.pretty = widget::interactive_code::code_with_infos_pretty
+Lean.Widget.SubexprInfo.withDiffTag = widget::interactive_code::subexpr_info_with_diff_tag
+Lean.Widget.tagCodeInfos = widget::interactive_code::tag_code_infos
+_private.Lean.Widget.InteractiveCode.0.Lean.Widget.tagCodeInfos.go = widget::interactive_code::tag_code_infos_go
+Lean.Widget.ppExprTagged = widget::interactive_code::pp_expr_tagged
+Lean.Widget.InteractiveGoalCore.pretty = widget::interactive_goal::interactive_goal_core_pretty
+_private.Lean.Widget.InteractiveGoal.0.Lean.Widget.InteractiveGoalCore.pretty.addLine = widget::interactive_goal::interactive_goal_core_pretty_add_line
+Lean.Widget.InteractiveGoal.pretty = widget::interactive_goal::interactive_goal_pretty
+Lean.Widget.InteractiveTermGoal.pretty = widget::interactive_goal::interactive_term_goal_pretty
+Lean.Widget.InteractiveGoals.append = widget::interactive_goal::interactive_goals_append
+Lean.Widget.addInteractiveHypothesisBundle = widget::interactive_goal::add_interactive_hypothesis_bundle
+_private.Lean.Widget.InteractiveGoal.0.Lean.Widget.addInteractiveHypothesisBundle.ppLetValueExprTagged = widget::interactive_goal::add_interactive_hypothesis_bundle_pp_let_value_expr_tagged
+Lean.Widget.goalToInteractive = widget::interactive_goal::goal_to_interactive
+_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.toDiffTag = widget::diff::expr_diff_tag_to_diff_tag
+_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.toString = widget::diff::expr_diff_tag_to_string
+_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiffTag = widget::diff::inst_to_string_expr_diff_tag
+_private.Lean.Widget.Diff.0.Lean.Widget.instEmptyCollectionExprDiff = widget::diff::inst_empty_collection_expr_diff
+_private.Lean.Widget.Diff.0.Lean.Widget.instAppendExprDiff = widget::diff::inst_append_expr_diff
+_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff = widget::diff::inst_to_string_expr_diff
+_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.insertBeforeChange = widget::diff::expr_diff_insert_before_change
+_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.insertAfterChange = widget::diff::expr_diff_insert_after_change
+_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.withChangePos = widget::diff::expr_diff_with_change_pos
+_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.withChange = widget::diff::expr_diff_with_change
+_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.isEmpty = widget::diff::expr_diff_is_empty
+_private.Lean.Widget.Diff.0.Lean.Widget.exprDiffCore = widget::diff::expr_diff_core
+_private.Lean.Widget.Diff.0.Lean.Widget.exprDiffCore.piDiff = widget::diff::expr_diff_core_pi_diff
+_private.Lean.Widget.Diff.0.Lean.Widget.exprDiff = widget::diff::expr_diff
+_private.Lean.Widget.Diff.0.Lean.Widget.addDiffTags = widget::diff::add_diff_tags
+_private.Lean.Widget.Diff.0.Lean.Widget.diffHypothesesBundle = widget::diff::diff_hypotheses_bundle
+_private.Lean.Widget.Diff.0.Lean.Widget.diffHypothesesBundle.withTypeDiff = widget::diff::diff_hypotheses_bundle_with_type_diff
+_private.Lean.Widget.Diff.0.Lean.Widget.diffHypotheses = widget::diff::diff_hypotheses
+_private.Lean.Widget.Diff.0.Lean.Widget.diffInteractiveGoal = widget::diff::diff_interactive_goal
+Lean.Widget.diffInteractiveGoals = widget::diff::diff_interactive_goals
+Lean.Widget.InteractiveDiagnostic.toDiagnostic = widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.InteractiveDiagnostic.toDiagnostic.prettyTt = widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic_pretty_tt
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.mkPPContext = widget::interactive_diagnostic::mk_pp_context
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux = widget::interactive_diagnostic::msg_to_interactive_aux
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.mkContextInfo = widget::interactive_diagnostic::msg_to_interactive_aux_mk_context_info
+Lean.Widget.msgToInteractive = widget::interactive_diagnostic::msg_to_interactive
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractive.fmtToTT = widget::interactive_diagnostic::msg_to_interactive_fmt_to_tt
+Lean.Widget.msgToInteractiveDiagnostic = widget::interactive_diagnostic::msg_to_interactive_diagnostic
+Lean.Widget.instTypeNameInteractiveMessage = widget::interactive_diagnostic::inst_type_name_interactive_message
+Lean.Widget.instTypeNameInteractiveMessage.unsafe_1 = widget::interactive_diagnostic::inst_type_name_interactive_message
+Lean.Server.RequestCancellationToken.new = server::request_cancellation::request_cancellation_token_new
+Lean.Server.RequestCancellationToken.cancelByCancelRequest = server::request_cancellation::request_cancellation_token_cancel_by_cancel_request
+Lean.Server.RequestCancellationToken.cancelByEdit = server::request_cancellation::request_cancellation_token_cancel_by_edit
+Lean.Server.RequestCancellationToken.requestCancellationTask = server::request_cancellation::request_cancellation_token_request_cancellation_task
+Lean.Server.RequestCancellationToken.editCancellationTask = server::request_cancellation::request_cancellation_token_edit_cancellation_task
+Lean.Server.RequestCancellationToken.cancellationTasks = server::request_cancellation::request_cancellation_token_cancellation_tasks
+Lean.Server.RequestCancellationToken.wasCancelledByCancelRequest = server::request_cancellation::request_cancellation_token_was_cancelled_by_cancel_request
+Lean.Server.RequestCancellationToken.wasCancelledByEdit = server::request_cancellation::request_cancellation_token_was_cancelled_by_edit
+Lean.Server.RequestCancellationToken.wasCancelled = server::request_cancellation::request_cancellation_token_was_cancelled
+Lean.Server.RequestCancellation.requestCancelled = server::request_cancellation::request_cancellation_request_cancelled
+Lean.Server.CancellableM.run = server::request_cancellation::cancellable_m_run
+Lean.Server.CancellableM.checkCancelled = server::request_cancellation::cancellable_m_check_cancelled
+Lean.Lsp.CompletionItem.getFileSource! = server::file_source::completion_item_get_file_source_bang
+Lean.Server.Snapshots.Snapshot.endPos = server::snapshots::snapshot_end_pos
+Lean.Server.Snapshots.Snapshot.env = server::snapshots::snapshot_env
+Lean.Server.Snapshots.Snapshot.msgLog = server::snapshots::snapshot_msg_log
+Lean.Server.Snapshots.Snapshot.infoTree = server::snapshots::snapshot_info_tree
+Lean.Server.Snapshots.Snapshot.isAtEnd = server::snapshots::snapshot_is_at_end
+Lean.Server.Snapshots.Snapshot.runCommandElabM = server::snapshots::snapshot_run_command_elab_m
+Lean.Server.Snapshots.Snapshot.runCoreM = server::snapshots::snapshot_run_core_m
+Lean.Server.Snapshots.Snapshot.runTermElabM = server::snapshots::snapshot_run_term_elab_m
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.go = widget::interactive_diagnostic::msg_to_interactive_aux_go_export
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.pushEmbed = widget::interactive_diagnostic::msg_to_interactive_aux_push_embed
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.withIgnoreTags = widget::interactive_diagnostic::msg_to_interactive_aux_with_ignore_tags
+_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.visit = server::code_actions::provider::exports::visit
+_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.merge = server::code_actions::provider::exports::merge
+_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.go = server::code_actions::provider::exports::go
+Lean.CodeAction.findTactic? = server::code_actions::provider::exports::find_tactic_q
+Lean.CodeAction.findInfoTree? = server::code_actions::provider::exports::find_info_tree_q
+_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkHoleCodeAction.unsafe_1 = server::code_actions::attr::exports::mk_hole_code_action_unsafe_1
+_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkCommandCodeAction.unsafe_1 = server::code_actions::attr::exports::mk_command_code_action_unsafe_1
+Lean.CodeAction.mkHoleCodeAction = server::code_actions::attr::exports::mk_hole_code_action
+Lean.CodeAction.mkCommandCodeAction = server::code_actions::attr::exports::mk_command_code_action
+Lean.CodeAction.CommandCodeActions.insert = server::code_actions::attr::exports::insert
+Lean.CodeAction.insertBuiltin = server::code_actions::attr::exports::insert_builtin
+_private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.compareRanges = server::code_actions::unknown_identifier::exports::compare_ranges
+Lean.Server.FileWorker.collectOpenNamespaces = server::code_actions::unknown_identifier::exports::collect_open_namespaces
+Lean.Server.FileWorker.computeIdQuery? = server::code_actions::unknown_identifier::exports::compute_id_query_q
+_private.Lean.Server.Completion.0.Lean.Server.Completion.filterDuplicateCompletionItems = server::completion::exports::filter_duplicate_completion_items
+Lean.Server.Completion.find? = server::completion::exports::find_q
+_private.Lean.Server.FileWorker.Utils.0.Lean.Server.FileWorker.mkCmdSnaps = server::file_worker::utils::mk_cmd_snaps
+_private.Lean.Server.FileWorker.Utils.0.Lean.Server.FileWorker.mkCmdSnaps.go = server::file_worker::utils::mk_cmd_snaps_go
+Lean.Server.FileWorker.EditableDocumentCore._private_1 = server::file_worker::utils::editable_document_core_private_1
+Lean.Server.FileWorker.EditableDocumentCore.appendDiagnostics = server::file_worker::utils::editable_document_core_append_diagnostics
+Lean.Server.FileWorker.EditableDocumentCore.appendStickyDiagnostic = server::file_worker::utils::editable_document_core_append_sticky_diagnostic
+Lean.Server.FileWorker.EditableDocumentCore.collectCurrentDiagnostics = server::file_worker::utils::editable_document_core_collect_current_diagnostics
+Lean.Server.FileWorker.EditableDocumentCore.update = server::file_worker::utils::editable_document_core_update
+Lean.Server.FileWorker.EditableDocumentCore.publishDiagnostics = server::file_worker::utils::editable_document_core_publish_diagnostics
+Lean.Server.FileWorker.EditableDocument.versionedIdentifier = server::file_worker::utils::editable_document_versioned_identifier
+Lean.Server.FileWorker.RpcSession.new = server::file_worker::utils::rpc_session_new
+Lean.Server.FileWorker.RpcSession.keptAlive = server::file_worker::utils::rpc_session_kept_alive
+Lean.Server.FileWorker.RpcSession.hasExpired = server::file_worker::utils::rpc_session_has_expired
+Lean.Server.RequestError.methodNotFound = server::requests::request_error_method_not_found
+Lean.Server.RequestError.invalidParams = server::requests::request_error_invalid_params
+Lean.Server.RequestError.internalError = server::requests::request_error_internal_error
+Lean.Server.RequestError.ofException = server::requests::request_error_of_exception
+Lean.Server.RequestError.ofIoError = server::requests::request_error_of_io_error
+Lean.Server.RequestError.toLspResponseError = server::requests::request_error_to_lsp_response_error
+Lean.Server.parseRequestParams = server::requests::parse_request_params
+Lean.Server.RequestM.run = server::requests::request_m_run
+Lean.Server.RequestTask.pure = server::requests::request_task_pure
+Lean.Server.RequestM.runInIO = server::requests::request_m_run_in_io
+Lean.Server.RequestM.asTask = server::requests::request_m_as_task
+Lean.Server.RequestM.pureTask = server::requests::request_m_pure_task
+Lean.Server.RequestM.mapTaskCheap = server::requests::request_m_map_task_cheap
+Lean.Server.RequestM.mapTaskCostly = server::requests::request_m_map_task_costly
+Lean.Server.RequestM.bindTaskCheap = server::requests::request_m_bind_task_cheap
+Lean.Server.RequestM.bindTaskCostly = server::requests::request_m_bind_task_costly
+Lean.Server.RequestM.mapRequestTaskCheap = server::requests::request_m_map_request_task_cheap
+Lean.Server.RequestM.mapRequestTaskCostly = server::requests::request_m_map_request_task_costly
+Lean.Server.RequestM.bindRequestTaskCheap = server::requests::request_m_bind_request_task_cheap
+Lean.Server.RequestM.bindRequestTaskCostly = server::requests::request_m_bind_request_task_costly
+Lean.Server.RequestM.parseRequestParams = server::requests::request_m_parse_request_params
+Lean.Server.RequestM.checkCancelled = server::requests::request_m_check_cancelled
+Lean.Server.RequestM.waitFindSnapAux = server::requests::request_m_wait_find_snap_aux
+Lean.Server.RequestM.withWaitFindSnap = server::requests::request_m_with_wait_find_snap
+Lean.Server.RequestM.bindWaitFindSnap = server::requests::request_m_bind_wait_find_snap
+Lean.Server.RequestM.withWaitFindSnapAtPos = server::requests::request_m_with_wait_find_snap_at_pos
+Lean.Server.RequestM.runCommandElabM = server::requests::request_m_run_command_elab_m
+Lean.Server.RequestM.runCoreM = server::requests::request_m_run_core_m
+Lean.Server.RequestM.runTermElabM = server::requests::request_m_run_term_elab_m
+Lean.Server.SerializedLspResponse.toSerializedMessage = server::requests::serialized_lsp_response_to_serialized_message
+Lean.Server.lookupLspRequestHandler = server::requests::lookup_lsp_request_handler
+Lean.Server.isStatefulLspRequestMethod = server::requests::is_stateful_lsp_request_method
+Lean.Server.lookupStatefulLspRequestHandler = server::requests::lookup_stateful_lsp_request_handler
+Lean.Server.partialLspRequestHandlerMethods = server::requests::partial_lsp_request_handler_methods
+Lean.Server.handleOnDidChange = server::requests::handle_on_did_change
+Lean.Server.handleLspRequest = server::requests::handle_lsp_request
+Lean.Server.routeLspRequest = server::requests::route_lsp_request
+Lean.Server.registerLspRequestHandler = server::requests::register_lsp_request_handler
+Lean.Server.chainLspRequestHandler = server::requests::chain_lsp_request_handler
+_private.Lean.Server.Requests.0.Lean.Server.getState! = server::requests::get_state_bang
+_private.Lean.Server.Requests.0.Lean.Server.getIOState! = server::requests::get_io_state_bang
+_private.Lean.Server.Requests.0.Lean.Server.overrideStatefulLspRequestHandler = server::requests::override_stateful_lsp_request_handler
+_private.Lean.Server.Requests.0.Lean.Server.registerStatefulLspRequestHandler = server::requests::register_stateful_lsp_request_handler
+Lean.Server.registerCompleteStatefulLspRequestHandler = server::requests::register_complete_stateful_lsp_request_handler
+Lean.Server.registerPartialStatefulLspRequestHandler = server::requests::register_partial_stateful_lsp_request_handler
+Lean.Server.chainStatefulLspRequestHandler = server::requests::chain_stateful_lsp_request_handler
+Lean.Server.RequestM.sendServerRequest = server::requests::request_m_send_server_request
+Lean.Server.existsBuiltinRpcProcedure = server::rpc::request_handling::exists_builtin_rpc_procedure
+Lean.Server.handleRpcCall = server::rpc::request_handling::handle_rpc_call
+Lean.Server.wrapRpcProcedure = server::rpc::request_handling::wrap_rpc_procedure
+Lean.Server.registerBuiltinRpcProcedure = server::rpc::request_handling::register_builtin_rpc_procedure
+Lean.Server.GoToKind.determineTargetExprs = server::go_to::go_to_kind_determine_target_exprs
+Lean.Server.getInstanceProjectionArg? = server::go_to::get_instance_projection_arg_q
+_private.Lean.Server.GoTo.0.Lean.Server.getInstanceProjectionArg?.reduceToProjection? = server::go_to::get_instance_projection_arg_reduce_to_projection_q
+Lean.Server.isInstanceProjection = server::go_to::is_instance_projection
+Lean.Server.isInstanceProjectionInfoFor = server::go_to::is_instance_projection_info_for
+Lean.Server.GoToM.run = server::go_to::go_to_m_run
+Lean.Server.locationLinksFromDecl = server::go_to::location_links_from_decl
+_private.Lean.Server.GoTo.0.Lean.Server.locationLinksFromDecl.declMod? = server::go_to::location_links_from_decl_decl_mod_q
+Lean.Server.locationLinksFromBinder = server::go_to::location_links_from_binder
+_private.Lean.Server.GoTo.0.Lean.Server.locationLinksFromBinder.binderInfo? = server::go_to::location_links_from_binder_binder_info_q
+Lean.Server.locationLinksDefault = server::go_to::location_links_default
+_private.Lean.Server.GoTo.0.Lean.Server.locationLinksDefault.defaultDeclNames = server::go_to::location_links_default_default_decl_names
+Lean.Server.locationLinksFromErrorNameInfo = server::go_to::location_links_from_error_name_info
+Lean.Server.locationLinksFromInstanceProjection = server::go_to::location_links_from_instance_projection
+_private.Lean.Server.GoTo.0.Lean.Server.locationLinksFromInstanceProjection.extractInstances = server::go_to::location_links_from_instance_projection_extract_instances
+Lean.Server.locationLinksFromTermInfo = server::go_to::location_links_from_term_info
+Lean.Server.locationLinksFromDelabTermInfo = server::go_to::location_links_from_delab_term_info
+Lean.Server.locationLinksFromFieldInfo = server::go_to::location_links_from_field_info
+Lean.Server.locationLinksFromOptionInfo = server::go_to::location_links_from_option_info
+Lean.Server.locationLinksFromCommandInfo = server::go_to::location_links_from_command_info
+Lean.Server.locationLinksOfInfo = server::go_to::location_links_of_info
+_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressItemDataFast = server::completion::completion_item_compression::compress_item_data_fast
+_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressMarkupContentFast = server::completion::completion_item_compression::compress_markup_content_fast
+_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressPositionFast = server::completion::completion_item_compression::compress_position_fast
+_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressRangeFast = server::completion::completion_item_compression::compress_range_fast
+_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressEditFast = server::completion::completion_item_compression::compress_edit_fast
+_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressCompletionTagsFast = server::completion::completion_item_compression::compress_completion_tags_fast
+_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressItemFast = server::completion::completion_item_compression::compress_item_fast
+_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressItemsFast = server::completion::completion_item_compression::compress_items_fast
+Lean.Lsp.ResolvableCompletionList.compressFast = server::completion::completion_item_compression::compress_fast
+Lean.Server.FileWorker.runLakeSetupFile = server::file_worker::setup_file::run_lake_setup_file
+_private.Lean.Server.FileWorker.SetupFile.0.Lean.Server.FileWorker.runLakeSetupFile.processStderr = server::file_worker::setup_file::run_lake_setup_file_process_stderr
+Lean.Server.FileWorker.setupFile = server::file_worker::setup_file::setup_file
+_private.Lean.Server.Completion.CompletionResolution.0.Lean.Lsp.consumeImplicitPrefix = server::completion::completion_resolution::consume_implicit_prefix
+Lean.Lsp.CompletionItem.resolve = server::completion::completion_resolution::completion_item_resolve
+Lean.Server.Completion.resolveCompletionItem? = server::completion::completion_resolution::resolve_completion_item_q
+Lean.String.charactersIn = server::completion::completion_utils::string_characters_in
+_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.goFastScalar = server::completion::completion_utils::string_characters_in_go_fast_scalar
+_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.scan = server::completion::completion_utils::string_characters_in_scan
+_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.go = server::completion::completion_utils::string_characters_in_go
+Lean.Server.Completion.minimizeGlobalIdentifierInContext = server::completion::completion_utils::minimize_global_identifier_in_context
+_private.Lean.Server.Completion.CompletionUtils.0.Lean.Server.Completion.minimizeGlobalIdentifierInContext.shortenInCurrentNamespace = server::completion::completion_utils::minimize_global_identifier_in_context_shorten_in_current_namespace
+_private.Lean.Server.Completion.CompletionUtils.0.Lean.Server.Completion.minimizeGlobalIdentifierInContext.shortenInOpenNamespace = server::completion::completion_utils::minimize_global_identifier_in_context_shorten_in_open_namespace
+Lean.Server.Completion.unfoldDefinitionGuarded? = server::completion::completion_utils::unfold_definition_guarded_q
+Lean.Server.Completion.getDotCompletionTypeNames = server::completion::completion_utils::get_dot_completion_type_names
+Lean.Server.Completion.getDotIdCompletionTypeNames = server::completion::completion_utils::get_dot_id_completion_type_names
+_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.filterDuplicateCompletionInfos = server::completion::completion_info_selection::filter_duplicate_completion_infos
+_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.filterDuplicateCompletionInfos.eq = server::completion::completion_info_selection::filter_duplicate_completion_infos_eq
+Lean.Server.Completion.findCompletionInfosAt = server::completion::completion_info_selection::find_completion_infos_at
+_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.findCompletionInfosAt.go = server::completion::completion_info_selection::find_completion_infos_at_go
+_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.findCompletionInfosAt.containsHoverPos = server::completion::completion_info_selection::find_completion_infos_at_contains_hover_pos
+Lean.Server.Completion.findPrioritizedCompletionPartitionsAt = server::completion::completion_info_selection::find_prioritized_completion_partitions_at
+Lean.Server.Completion.getCompletionKindForDecl = server::completion::eligible_header_decls::get_completion_kind_for_decl
+Lean.Server.Completion.getCompletionTagsForDecl = server::completion::eligible_header_decls::get_completion_tags_for_decl
+Lean.Server.Completion.getEligibleHeaderDecls = server::completion::eligible_header_decls::get_eligible_header_decls
+Lean.Server.Completion.allowCompletion = server::completion::eligible_header_decls::allow_completion
+Lean.Server.Completion.forEligibleDeclsM = server::completion::eligible_header_decls::for_eligible_decls_m
+Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie = server::completion::import_completion::available_imports_to_import_trie
+Lean.Lsp.ImportCompletion.isImportCompletionRequest = server::completion::import_completion::is_import_completion_request
+Lean.Lsp.ImportCompletion.collectAvailableImportsFromLake = server::completion::import_completion::collect_available_imports_from_lake
+Lean.Lsp.ImportCompletion.collectAvailableImports = server::completion::import_completion::collect_available_imports
+Lean.Lsp.ImportCompletion.addCompletionItemData = server::completion::import_completion::add_completion_item_data
+Lean.Lsp.ImportCompletion.find = server::completion::import_completion::find
+Lean.Lsp.ImportCompletion.computeCompletions = server::completion::import_completion::compute_completions
+Lean.Lsp.ImportCompletion.isImportNameCompletionRequest = server::completion::import_completion::is_import_name_completion_request
+Lean.Lsp.ImportCompletion.isImportCmdCompletionRequest = server::completion::import_completion::is_import_cmd_completion_request
+Lean.Lsp.ImportCompletion.computePartialImportCompletions = server::completion::import_completion::compute_partial_import_completions
+Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath = server::completion::import_completion::collect_available_imports_from_src_search_path
+Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens = server::file_worker::semantic_highlighting::compute_absolute_lsp_semantic_tokens
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.insertSurrounding = server::file_worker::semantic_highlighting::handle_overlap_state_insert_surrounding
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.insertSurrounding.go = server::file_worker::semantic_highlighting::handle_overlap_state_insert_surrounding_go
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken = server::file_worker::semantic_highlighting::handle_overlap_state_until_token
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.takeBest = server::file_worker::semantic_highlighting::handle_overlap_state_until_token_take_best
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.better = server::file_worker::semantic_highlighting::handle_overlap_state_until_token_better
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.token = server::file_worker::semantic_highlighting::handle_overlap_state_token
+Lean.Server.FileWorker.handleOverlappingSemanticTokens = server::file_worker::semantic_highlighting::handle_overlapping_semantic_tokens
+Lean.Server.FileWorker.computeDeltaLspSemanticTokens = server::file_worker::semantic_highlighting::compute_delta_lsp_semantic_tokens
+Lean.Server.FileWorker.computeSemanticTokens = server::file_worker::semantic_highlighting::compute_semantic_tokens
+Lean.Server.FileWorker.handleSemanticTokensFull = server::file_worker::semantic_highlighting::handle_semantic_tokens_full
+Lean.Server.FileWorker.handleSemanticTokensDidChange = server::file_worker::semantic_highlighting::handle_semantic_tokens_did_change
+Lean.Server.FileWorker.handleSemanticTokensRange = server::file_worker::semantic_highlighting::handle_semantic_tokens_range
+Lean.Server.FileWorker.dbgShowTokens = server::file_worker::semantic_highlighting::dbg_show_tokens
+Lean.Server.CodeAction.getFileSource! = server::code_actions::basic::code_action_get_file_source_bang
+Lean.Server.addBuiltinCodeActionProvider = server::code_actions::basic::add_builtin_code_action_provider
+_private.Lean.Server.CodeActions.Basic.0.Lean.Server.evalCodeActionProviderUnsafe = server::code_actions::basic::eval_code_action_provider_unsafe
+Lean.Server.Watchdog.parseParams = server::watchdog::parse_params
+Lean.Server.Watchdog.RequestQueueMap.enqueue = server::watchdog::request_queue_map_enqueue
+Lean.Server.Watchdog.RequestQueueMap.erase = server::watchdog::request_queue_map_erase
+Lean.Server.Watchdog.RequestQueueMap.get? = server::watchdog::request_queue_map_get_q
+Lean.Server.Watchdog.RequestQueueMap.contains = server::watchdog::request_queue_map_contains
+Lean.Server.Watchdog.RequestData.clearWorkerRequestData = server::watchdog::request_data_clear_worker_request_data
+Lean.Server.Watchdog.RequestData.enqueue = server::watchdog::request_data_enqueue
+Lean.Server.Watchdog.RequestData.erase = server::watchdog::request_data_erase
+Lean.Server.Watchdog.RequestData.contains = server::watchdog::request_data_contains
+Lean.Server.Watchdog.RequestData.getUri? = server::watchdog::request_data_get_uri_q
+Lean.Server.Watchdog.RequestData.getRequest? = server::watchdog::request_data_get_request_q
+Lean.Server.Watchdog.RequestData.getRequestQueue = server::watchdog::request_data_get_request_queue
+Lean.Server.Watchdog.RequestDataMutex.new = server::watchdog::request_data_mutex_new
+Lean.Server.Watchdog.RequestDataMutex.clearWorkerRequestData = server::watchdog::request_data_mutex_clear_worker_request_data
+Lean.Server.Watchdog.RequestDataMutex.enqueue = server::watchdog::request_data_mutex_enqueue
+Lean.Server.Watchdog.RequestDataMutex.erase = server::watchdog::request_data_mutex_erase
+Lean.Server.Watchdog.RequestDataMutex.contains = server::watchdog::request_data_mutex_contains
+Lean.Server.Watchdog.RequestDataMutex.getUri? = server::watchdog::request_data_mutex_get_uri_q
+Lean.Server.Watchdog.RequestDataMutex.getRequestQueue = server::watchdog::request_data_mutex_get_request_queue
+Lean.Server.Watchdog.FileWorker.stdin = server::watchdog::file_worker_stdin
+Lean.Server.Watchdog.FileWorker.stdout = server::watchdog::file_worker_stdout
+Lean.Server.Watchdog.FileWorker.waitForProc = server::watchdog::file_worker_wait_for_proc
+Lean.Server.Watchdog.FileWorker.killProcAndWait = server::watchdog::file_worker_kill_proc_and_wait
+Lean.Server.Watchdog.ImportData.update = server::watchdog::import_data_update
+Lean.Server.Watchdog.ImportData.eraseImportsOf = server::watchdog::import_data_erase_imports_of
+Lean.Server.Watchdog.ServerRequestData.trackOutboundRequest = server::watchdog::server_request_data_track_outbound_request
+Lean.Server.Watchdog.ServerRequestData.translateInboundResponse = server::watchdog::server_request_data_translate_inbound_response
+Lean.Server.Watchdog.ReferenceData.modifyReferences = server::watchdog::reference_data_modify_references
+Lean.Server.Watchdog.ReferenceData.modifyPendingWaitForILeanRequests = server::watchdog::reference_data_modify_pending_wait_for_i_lean_requests
+Lean.Server.Watchdog.ReferenceData.modifyFinalizedWorkerILeanVersions = server::watchdog::reference_data_modify_finalized_worker_i_lean_versions
+Lean.Server.Watchdog.updateFileWorkers = server::watchdog::update_file_workers
+Lean.Server.Watchdog.getReferences = server::watchdog::get_references
+Lean.Server.Watchdog.modifyReferences = server::watchdog::watchdog_modify_references
+Lean.Server.Watchdog.modifyReferencesIO = server::watchdog::modify_references_io
+Lean.Server.Watchdog.getFileWorker? = server::watchdog::get_file_worker_q
+Lean.Server.Watchdog.fileWorkerExists = server::watchdog::file_worker_exists
+Lean.Server.Watchdog.eraseFileWorker = server::watchdog::erase_file_worker
+Lean.Server.Watchdog.setWorkerState = server::watchdog::set_worker_state
+Lean.Server.Watchdog.getWorkerState = server::watchdog::get_worker_state
+Lean.Server.Watchdog.errorPendingRequests = server::watchdog::error_pending_requests
+Lean.Server.Watchdog.eraseGetPendingRequest = server::watchdog::erase_get_pending_request
+Lean.Server.Watchdog.erasePendingRequest = server::watchdog::erase_pending_request
+Lean.Server.Watchdog.handleILeanHeaderSetupInfo = server::watchdog::handle_i_lean_header_setup_info
+Lean.Server.Watchdog.handleIleanInfoUpdate = server::watchdog::handle_ilean_info_update
+Lean.Server.Watchdog.handleIleanInfoFinal = server::watchdog::handle_ilean_info_final
+Lean.Server.Watchdog.ModuleQueryMatchScore.compare = server::watchdog::module_query_match_score_compare
+Lean.Server.Watchdog.ModuleQueryMatch.fastCompare = server::watchdog::module_query_match_fast_compare
+Lean.Server.Watchdog.ModuleQueryMatch.compare = server::watchdog::module_query_match_compare
+Lean.Server.Watchdog.matchAgainstQuery? = server::watchdog::match_against_query_q
+_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.matchAgainstQuery?.matchDecl? = server::watchdog::match_against_query_match_decl_q
+_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.matchAgainstQuery?.chooseBestMatch? = server::watchdog::match_against_query_choose_best_match_q
+Lean.Server.Watchdog.handleImportClosure = server::watchdog::handle_import_closure
+Lean.Server.Watchdog.findDefinitions = server::watchdog::find_definitions
+Lean.Server.Watchdog.parseRequestParams? = server::watchdog::parse_request_params_q
+Lean.Server.Watchdog.parseNotificationParams? = server::watchdog::parse_notification_params_q
+Lean.Server.Watchdog.parseResponseResult? = server::watchdog::parse_response_result_q
+Lean.Server.Watchdog.bendLocationLinks = server::watchdog::bend_location_links
+Lean.Server.Watchdog.handleResponseSpecialCases = server::watchdog::handle_response_special_cases
+_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.forwardMessages = server::watchdog::forward_messages
+_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.forwardMessages.loop = server::watchdog::forward_messages_loop
+_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.forwardMessages.handleMessage = server::watchdog::forward_messages_handle_message
+Lean.Server.Watchdog.startFileWorker = server::watchdog::start_file_worker
+Lean.Server.Watchdog.terminateFileWorker = server::watchdog::terminate_file_worker
+Lean.Server.Watchdog.tryWriteMessage = server::watchdog::try_write_message
+Lean.Server.Watchdog.notifyAboutStaleDependency = server::watchdog::notify_about_stale_dependency
+Lean.Server.Watchdog.handleReference = server::watchdog::handle_reference
+Lean.Server.Watchdog.CallHierarchyItemData.fromItem? = server::watchdog::call_hierarchy_item_data_from_item_q
+_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.callHierarchyItemOf? = server::watchdog::call_hierarchy_item_of_q
+Lean.Server.Watchdog.handlePrepareCallHierarchy = server::watchdog::handle_prepare_call_hierarchy
+Lean.Server.Watchdog.handlePrepareModuleHierarchy = server::watchdog::handle_prepare_module_hierarchy
+Lean.Server.Watchdog.sortModuleImports = server::watchdog::sort_module_imports
+Lean.Server.Watchdog.handleModuleHierarchyImportedBy = server::watchdog::handle_module_hierarchy_imported_by
+Lean.Server.Watchdog.handlePrepareRename = server::watchdog::handle_prepare_rename
+Lean.Server.Watchdog.handleDidOpen = server::watchdog::handle_did_open
+Lean.Server.Watchdog.handleDidChange = server::watchdog::handle_did_change
+Lean.Server.Watchdog.handleDidSave = server::watchdog::handle_did_save
+Lean.Server.Watchdog.handleDidClose = server::watchdog::handle_did_close
+Lean.Server.Watchdog.handleCancelRequest = server::watchdog::handle_cancel_request
+Lean.Server.Watchdog.forwardNotification = server::watchdog::forward_notification
+Lean.Server.Watchdog.forwardRequestToWorker = server::watchdog::forward_request_to_worker
+Lean.Server.Watchdog.handleNotification = server::watchdog::handle_notification
+Lean.Server.Watchdog.handleResponse = server::watchdog::handle_response
+Lean.Server.Watchdog.handleResponseError = server::watchdog::handle_response_error
+Lean.Server.Watchdog.shutdown = server::watchdog::shutdown
+Lean.Server.Watchdog.runClientTask = server::watchdog::run_client_task
+Lean.Server.Watchdog.mainLoop = server::watchdog::main_loop
+Lean.Server.Watchdog.findWorkerPath = server::watchdog::find_worker_path
+Lean.Server.FileWorker.OutputMessage.ofLspResponse = server::file_worker::output_message_of_lsp_response
+Lean.Server.FileWorker.OutputMessage.ofMsg = server::file_worker::output_message_of_msg
+Lean.Server.FileWorker.WorkerContext.modifyGetPartialHandler = server::file_worker::worker_context_modify_get_partial_handler
+Lean.Server.FileWorker.WorkerContext.modifyPartialHandler = server::file_worker::worker_context_modify_partial_handler
+Lean.Server.FileWorker.WorkerContext.updateRequestsInFlight = server::file_worker::worker_context_update_requests_in_flight
+Lean.Server.FileWorker.WorkerContext.initPendingServerRequest = server::file_worker::worker_context_init_pending_server_request
+Lean.Server.FileWorker.WorkerContext.resolveServerRequestResponse = server::file_worker::worker_context_resolve_server_request_response
+Lean.Server.FileWorker.updatePendingRequests = server::file_worker::update_pending_requests
+Lean.Server.FileWorker.handleCancelRequest = server::file_worker::handle_cancel_request
+Lean.Server.FileWorker.handleRpcKeepAlive = server::file_worker::handle_rpc_keep_alive
+Lean.Server.FileWorker.handleRpcConnect = server::file_worker::handle_rpc_connect
+Lean.Server.FileWorker.parseParams = server::file_worker::parse_params
+Lean.Server.FileWorker.queueRequest = server::file_worker::queue_request
+Lean.Server.FileWorker.handleRpcRelease = server::file_worker::handle_rpc_release
+Lean.Server.FileWorker.updateDocument = server::file_worker::update_document
+Lean.Server.FileWorker.handleDidChange = server::file_worker::handle_did_change
+Lean.Server.FileWorker.handleStaleDependency = server::file_worker::handle_stale_dependency
+Lean.Server.FileWorker.handleNotification = server::file_worker::handle_notification
+Lean.Server.FileWorker.handleResponse = server::file_worker::handle_response
+Lean.Server.FileWorker.handleResponseError = server::file_worker::handle_response_error
+Lean.Server.FileWorker.mainLoop = server::file_worker::main_loop
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoNotification = server::file_worker::mk_ilean_info_notification
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanHeaderSetupInfoNotification = server::file_worker::mk_ilean_header_setup_info_notification
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoUpdateNotification = server::file_worker::mk_ilean_info_update_notification
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoFinalNotification = server::file_worker::mk_ilean_info_final_notification
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkImportClosureNotification = server::file_worker::mk_import_closure_notification
+Lean.Server.ImportInfo.ofImport = server::references::import_info_of_import
+Lean.Server.collectImports = server::references::collect_imports
+Lean.Server.RefInfo.addRef = server::references::ref_info_add_ref
+Lean.Server.RefInfo.toLspRefInfo = server::references::ref_info_to_lsp_ref_info
+Lean.Server.ModuleRefs.addRef = server::references::module_refs_add_ref
+Lean.Server.ModuleRefs.toLspModuleRefs = server::references::module_refs_to_lsp_module_refs
+Lean.Lsp.RefInfo.merge = server::references::lsp_ref_info_merge
+Lean.Lsp.RefInfo.findReferenceLocation? = server::references::lsp_ref_info_find_reference_location_q
+_private.Lean.Server.References.0.Lean.Lsp.RefInfo.findReferenceLocation?.contains = server::references::lsp_ref_info_find_reference_location_q_contains
+Lean.Lsp.RefInfo.contains = server::references::lsp_ref_info_contains
+Lean.Lsp.ModuleRefs.findAt = server::references::lsp_module_refs_find_at
+Lean.Lsp.ModuleRefs.findRange? = server::references::lsp_module_refs_find_range_q
+Lean.Server.Ilean.load = server::references::ilean_load
+Lean.Server.getModuleContainingDecl? = server::references::get_module_containing_decl_q
+Lean.Server.identOf = server::references::ident_of
+Lean.Server.findReferences = server::references::find_references
+Lean.Server.findModuleRefs = server::references::find_module_refs
+Lean.Server.ModuleImport.collapseIdenticalImports? = server::references::module_import_collapse_identical_imports_q
+_private.Lean.Server.References.0.Lean.Server.ModuleImport.collapseIdenticalImports?.collapseMetaKinds = server::references::module_import_collapse_identical_imports_q_collapse_meta_kinds
+Lean.Server.DirectImports.convertImportInfos = server::references::direct_imports_convert_import_infos
+Lean.Server.TransientWorkerILean.hasRefs = server::references::transient_worker_ilean_has_refs
+Lean.Server.References.addIlean = server::references::references_add_ilean
+Lean.Server.References.removeIlean = server::references::references_remove_ilean
+Lean.Server.References.updateWorkerSetupInfo = server::references::references_update_worker_setup_info
+Lean.Server.References.updateWorkerRefs = server::references::references_update_worker_refs
+Lean.Server.References.finalizeWorkerRefs = server::references::references_finalize_worker_refs
+Lean.Server.References.removeWorkerRefs = server::references::references_remove_worker_refs
+Lean.Server.References.allRefs = server::references::references_all_refs
+Lean.Server.References.allDirectImports = server::references::references_all_direct_imports
+Lean.Server.References.getModuleRefs? = server::references::references_get_module_refs_q
+Lean.Server.References.getDirectImports? = server::references::references_get_direct_imports_q
+Lean.Server.References.getDecls? = server::references::references_get_decls_q
+Lean.Server.References.allRefsFor = server::references::references_all_refs_for
+Lean.Server.References.findAt = server::references::references_find_at
+Lean.Server.References.findRange? = server::references::references_find_range_q
+Lean.Server.References.ParentDecl.ofDecls? = server::references::parent_decl_of_decls_q
+Lean.Server.References.referringTo = server::references::references_referring_to
+Lean.Server.References.definitionOf? = server::references::references_definition_of_q
+Lean.Server.References.definitionsMatching = server::references::references_definitions_matching
+Lean.Server.References.importedBy = server::references::references_imported_by
+_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.addCommentAt = server::file_worker::example_hover::hover_add_comment_at
+_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.lines = server::file_worker::example_hover::hover_lines
+Lean.Server.FileWorker.Hover.rewriteExamples = server::file_worker::example_hover::hover_rewrite_examples
+Lean.Elab.InlayHintLinkLocation.toLspLocation = server::file_worker::inlay_hints::inlay_hint_link_location_to_lsp_location
+Lean.Elab.InlayHintLabelPart.toLspInlayHintLabelPart = server::file_worker::inlay_hints::inlay_hint_label_part_to_lsp_inlay_hint_label_part
+Lean.Elab.InlayHintLabel.toLspInlayHintLabel = server::file_worker::inlay_hints::inlay_hint_label_to_lsp_inlay_hint_label
+Lean.Elab.InlayHintKind.toLspInlayHintKind = server::file_worker::inlay_hints::inlay_hint_kind_to_lsp_inlay_hint_kind
+Lean.Elab.InlayHintTextEdit.toLspTextEdit = server::file_worker::inlay_hints::inlay_hint_text_edit_to_lsp_text_edit
+Lean.Elab.InlayHintInfo.toLspInlayHint = server::file_worker::inlay_hints::inlay_hint_info_to_lsp_inlay_hint
+Lean.Server.FileWorker.applyEditToHint? = server::file_worker::inlay_hints::apply_edit_to_hint_q
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch = server::file_worker::widget_requests::kmp_search
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch.buildKMPTable = server::file_worker::widget_requests::kmp_search_build_kmp_table
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.contains = server::file_worker::widget_requests::widget_contains
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.matchEndPos = server::file_worker::widget_requests::match_end_pos
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightStringMatches? = server::file_worker::widget_requests::highlight_string_matches_q
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightStringMatches?.nonMatch? = server::file_worker::widget_requests::highlight_string_matches_q_non_match_q
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateMatches = server::file_worker::widget_requests::advance_tagged_text_highlight_state_update_matches
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateState = server::file_worker::widget_requests::advance_tagged_text_highlight_state_update_state
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState = server::file_worker::widget_requests::advance_tagged_text_highlight_state
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightCodeWithInfos = server::file_worker::widget_requests::popups::highlight_code_with_infos_entry
+Lean.Server.Watchdog.handleWorkspaceSymbol = server::watchdog::handle_workspace_symbol
+Lean.Server.Watchdog.handleDidChangeWatchedFiles = server::watchdog::handle_did_change_watched_files
+Lean.Server.Watchdog.startLoadingReferences = server::watchdog::start_loading_references
+Lean.Server.Watchdog.handleReferenceRequest = server::watchdog::handle_reference_request
+Lean.Server.Watchdog.handleRequest = server::watchdog::handle_request
+Lean.Server.locationLinksFromImport = server::go_to::location_links_from_import
+Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens = server::file_worker::semantic_highlighting::collect_syntax_based_semantic_tokens
+Lean.Server.FileWorker.collectInfoBasedSemanticTokens = server::file_worker::semantic_highlighting::collect_info_based_semantic_tokens
+Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio = server::file_worker::signature_help::candidate_kind_prio
+_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.lineCommentPosition? = server::file_worker::signature_help::line_comment_position_q
+_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.isPositionInLineComment = server::file_worker::signature_help::is_position_in_line_comment
+_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.findSignatureHelp?.determineCandidateKind = server::file_worker::signature_help::determine_candidate_kind
+# draft (batch off until the landing gate; its glue does not type-check yet, spec 016 FR27: the IR borrows the Message; the function takes it owned): _private.Lean.Server.Logging.0.Lean.Server.Logging.messageId? = server::logging::message_id_q
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.isImport = server::file_worker::request_handling::handle_folding_range_is_import
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRange = server::file_worker::request_handling::handle_folding_range_add_range
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRangeFromSyntax = server::file_worker::request_handling::handle_folding_range_add_range_from_syntax
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addCommandRange = server::file_worker::request_handling::handle_folding_range_add_command_range
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRanges = server::file_worker::request_handling::handle_folding_range_add_ranges
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRanges.popRanges = server::file_worker::request_handling::handle_folding_range_add_ranges_pop_ranges
+Lean.Server.FileWorker.handleFoldingRange = server::file_worker::request_handling::handle_folding_range
+Lean.Server.FileWorker.handleDocumentColor = server::file_worker::request_handling::handle_document_color
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleWaitForDiagnostics.waitLoop = server::file_worker::request_handling::handle_wait_for_diagnostics_wait_loop
+Lean.Server.FileWorker.handleWaitForDiagnostics = server::file_worker::request_handling::handle_wait_for_diagnostics
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.publishDiagnostics = server::file_worker::publish_diagnostics
+Lean.Server.FileWorker.sendServerRequest = server::file_worker::send_server_request
+Lean.Server.FileWorker.sendUntypedServerRequest = server::file_worker::send_untyped_server_request
+Lean.Server.FileWorker.emitRequestResponse = server::file_worker::emit_request_response
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.emitRequestResponse.emitResponse = server::file_worker::emit_request_response_emit_response
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots = server::file_worker::report_snapshots
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleTasks = server::file_worker::report_snapshots_handle_tasks
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleFinished = server::file_worker::report_snapshots_handle_finished
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleNode = server::file_worker::report_snapshots_handle_node
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.sendFileProgress = server::file_worker::report_snapshots_send_file_progress
+Lean.Server.FileWorker.handleImportCompletionRequest = server::file_worker::handle_import_completion_request
+Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases = server::file_worker::handle_stateful_pre_request_special_cases
+Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest = server::file_worker::handle_get_interactive_diagnostics_request
+Lean.Server.FileWorker.handlePreRequestSpecialCases? = server::file_worker::handle_pre_request_special_cases_q
+Lean.Server.FileWorker.handlePostRequestSpecialCases = server::file_worker::handle_post_request_special_cases
+Lean.Server.FileWorker.handleRequest = server::file_worker::handle_request
+_private.Lean.Server.Logging.0.Lean.Server.Logging.MessageMethod.all = server::logging::message_method_all
+Lean.Server.Logging.messageMethod? = server::logging::message_method_q
+_private.Lean.Server.Logging.0.Lean.Server.Logging.messageId? = server::logging::message_id_q
+_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed = server::logging::is_msg_allowed
+_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed.method? = server::logging::is_msg_allowed_method_q
+Lean.Server.Logging.LogConfig.ofLspLogConfig = server::logging::of_lsp_log_config
+Lean.Server.Logging.writeLogEntry = server::logging::write_log_entry
+Lean.Server.Watchdog.initAndRunWatchdog = server::watchdog::init_and_run_watchdog
+Lean.Server.Watchdog.watchdogMain = server::watchdog::watchdog_main
+Lean.Server.Watchdog.initAndRunWatchdogAux = server::watchdog::init_and_run_watchdog_aux
+Lean.Server.Watchdog.runMessageLoggingTask = server::watchdog::run_message_logging_task
+Lean.Server.Watchdog.emitServerRequestResponse = server::watchdog::emit_server_request_response
+Lean.Server.Watchdog.emitServerRequestResponseError = server::watchdog::emit_server_request_response_error
+Lean.Server.Watchdog.handleQueryModule = server::watchdog::handle_query_module
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.runRefreshTasks.sleepWithCancellation = server::file_worker::run_refresh_tasks_sleep_with_cancellation
+Lean.Server.FileWorker.runRefreshTasks = server::file_worker::run_refresh_tasks
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initAndRunWorker.writeErrorDiag = server::file_worker::init_and_run_worker_write_error_diag
+Lean.Server.FileWorker.initAndRunWorker = server::file_worker::init_and_run_worker
+Lean.Server.FileWorker.workerMain = server::file_worker::worker_main
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.mkLspOutputChannel = server::file_worker::initialize_worker_mk_lsp_output_channel
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.getImportClosure? = server::file_worker::initialize_worker_get_import_closure_q
+Lean.Server.FileWorker.initializeWorker = server::file_worker::initialize_worker
+_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.evalRpcProcedureUnsafe = server::rpc::request_handling::eval_rpc_procedure_unsafe
+Lean.Server.RpcEncodable.isOptField = server::rpc::deriving::is_opt_field
+_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveStructureInstance = server::rpc::deriving::derive_structure_instance
+_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInductiveInstance = server::rpc::deriving::derive_inductive_instance
+_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInstance = server::rpc::deriving::derive_instance
+_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm = server::rpc::deriving::match_alt_term
+_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4._lam_0 = server::rpc::deriving::coe_match_alt_term
+_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4 = server::rpc::deriving::inst_coe_match_alt_term
+_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview = server::protocol_overview::protocol_overview
+Lean.Server.Watchdog.readMessage = server::watchdog::read_message
+Lean.Server.Watchdog.writeMessage = server::watchdog::write_message
+Lean.Server.Watchdog.writeSerializedMessage = server::watchdog::write_serialized_message
+Lean.Server.registerRpcProcedure = server::rpc::request_handling::register_rpc_procedure
+Lean.Lsp.instFileSourceTextDocumentIdentifier = server::file_source::inst_file_source_text_document_identifier
+Lean.Lsp.instFileSourceDidCloseTextDocumentParams = server::file_source::inst_file_source_did_close_text_document_params
+Lean.Lsp.instFileSourcePlainTermGoalParams = server::file_source::inst_file_source_plain_term_goal_params
+Lean.Lsp.instFileSourceCompletionItem = server::file_source::inst_file_source_completion_item
+Lean.Lsp.instFileSourceDocumentHighlightParams = server::file_source::inst_file_source_document_highlight_params
+Lean.Lsp.instFileSourceRpcReleaseParams = server::file_source::inst_file_source_rpc_release_params
+Lean.Lsp.instFileSourceDocumentSymbolParams = server::file_source::inst_file_source_document_symbol_params
+Lean.Lsp.instFileSourceVersionedTextDocumentIdentifier = server::file_source::inst_file_source_versioned_text_document_identifier
+Lean.Lsp.instFileSourceReferenceParams = server::file_source::inst_file_source_reference_params
+Lean.Lsp.instFileSourceSignatureHelpParams = server::file_source::inst_file_source_signature_help_params
+Lean.Lsp.instFileSourceRpcConnectParams = server::file_source::inst_file_source_rpc_connect_params
+Lean.Lsp.instFileSourcePlainGoalParams = server::file_source::inst_file_source_plain_goal_params
+Lean.Lsp.instFileSourceWaitForDiagnosticsParams = server::file_source::inst_file_source_wait_for_diagnostics_params
+Lean.Lsp.instFileSourceCodeActionParams = server::file_source::inst_file_source_code_action_params
+Lean.Lsp.instFileSourceTextDocumentPositionParams = server::file_source::inst_file_source_text_document_position_params
+Lean.Lsp.instFileSourceHoverParams = server::file_source::inst_file_source_hover_params
+Lean.Lsp.instFileSourceDidOpenTextDocumentParams = server::file_source::inst_file_source_did_open_text_document_params
+Lean.Lsp.instFileSourceCompletionParams = server::file_source::inst_file_source_completion_params
+Lean.Lsp.instFileSourceDidSaveTextDocumentParams = server::file_source::inst_file_source_did_save_text_document_params
+Lean.Lsp.instFileSourceDidChangeTextDocumentParams = server::file_source::inst_file_source_did_change_text_document_params
+Lean.Lsp.instFileSourceDefinitionParams = server::file_source::inst_file_source_definition_params
+Lean.Lsp.instFileSourceTextDocumentEdit = server::file_source::inst_file_source_text_document_edit
+Lean.Lsp.instFileSourceDeclarationParams = server::file_source::inst_file_source_declaration_params
+Lean.Lsp.instFileSourceSemanticTokensParams = server::file_source::inst_file_source_semantic_tokens_params
+Lean.Lsp.instFileSourceRpcCallParams = server::file_source::inst_file_source_rpc_call_params
+Lean.Lsp.instFileSourceDocumentColorParams = server::file_source::inst_file_source_document_color_params
+Lean.Lsp.instFileSourceTypeDefinitionParams = server::file_source::inst_file_source_type_definition_params
+Lean.Lsp.instFileSourceLocation = server::file_source::inst_file_source_location
+Lean.Lsp.instFileSourceSemanticTokensRangeParams = server::file_source::inst_file_source_semantic_tokens_range_params
+Lean.Lsp.instFileSourceInlayHintParams = server::file_source::inst_file_source_inlay_hint_params
+Lean.Lsp.instFileSourceTextDocumentItem = server::file_source::inst_file_source_text_document_item
+Lean.Lsp.instFileSourceRpcKeepAliveParams = server::file_source::inst_file_source_rpc_keep_alive_params
+Lean.Lsp.instFileSourceFoldingRangeParams = server::file_source::inst_file_source_folding_range_params
+Lean.Server.RequestError.fileChanged = server::requests::request_error_file_changed
+Lean.Server.RequestError.requestCancelled = server::requests::request_error_request_cancelled
+Lean.Server.RequestError.rpcNeedsReconnect = server::requests::request_error_rpc_needs_reconnect
+Lean.Server.instMonadLiftIORequestM = server::requests::inst_monad_lift_io_request_m
+Lean.Server.instMonadLiftEIOExceptionRequestM = server::requests::inst_monad_lift_eio_exception_request_m
+Lean.Server.instMonadLiftCancellableMRequestM = server::requests::inst_monad_lift_cancellable_m_request_m
+Lean.Lsp.RefInfo.empty = server::references::ref_info_empty
+Lean.Server.RefInfo.empty = server::references::server_ref_info_empty
+Lean.Server.References.empty = server::references::references_empty
+Lean.Server.instEmptyCollectionDirectImports = server::references::inst_empty_collection_direct_imports
+Lean.Server.Watchdog.workerCfg = server::watchdog::worker_cfg
+Lean.Server.Watchdog.RequestData.empty = server::watchdog::request_data_empty
+Lean.Server.Watchdog.RequestQueueMap.empty = server::watchdog::request_queue_map_empty
+Lean.Server.Watchdog.RequestQueueMap.instEmptyCollection = server::watchdog::request_queue_map_inst_empty_collection
+Lean.Server.Watchdog.mkLeanServerCapabilities = server::watchdog::mk_lean_server_capabilities
+# pending (init! would interpret: the module's other computed constants are not all Rust yet): Lean.Server.FileWorker.noHighlightKinds = server::file_worker::semantic_highlighting::no_highlight_kinds
+# pending (init! would interpret: the module's other computed constants are not all Rust yet): Lean.Server.FileWorker.docKinds = server::file_worker::semantic_highlighting::doc_kinds
+# pending (init! would interpret: the module's other computed constants are not all Rust yet): Lean.Server.FileWorker.keywordSemanticTokenMap = server::file_worker::semantic_highlighting::keyword_semantic_token_map
+Lean.Server.FileWorker.RpcSession.keepAliveTimeMs = server::file_worker::utils::rpc_session_keep_alive_time_ms
+Lean.Lsp.instToStringRpcRef = server::rpc::basic::inst_to_string_rpc_ref
+Lean.Server.instCoeCodeActionLazyCodeAction = server::code_actions::basic::inst_coe_code_action_lazy_code_action
+Lean.Server.instFileSourceCodeAction = server::code_actions::basic::inst_file_source_code_action
+Lean.Server.ServerTask.waitAny._auto_1 = server::server_task::wait_any_auto_1
+Lean.Widget.instAppendInteractiveGoals = widget::interactive_goal::inst_append_interactive_goals
+Lean.Widget.instEmptyCollectionInteractiveGoals = widget::interactive_goal::inst_empty_collection_interactive_goals
+Lean.Server.ServerTask.get._redArg = server::server_task::get_red_arg
+Lean.Server.ServerTask.pure._redArg = server::server_task::pure_red_arg
+Lean.Server.ServerTask.wait._redArg = server::server_task::wait_red_arg
+Lean.Server.ServerTask.cancel._redArg = server::server_task::cancel_red_arg
+Lean.Task.asServerTask._redArg = server::server_task::as_server_task_red_arg
+Lean.Server.RequestM.run._redArg = server::requests::request_m_run_red_arg
+Lean.Server.RequestTask.pure._redArg = server::requests::request_task_pure_red_arg
+Lean.Server.CancellableM.run._redArg = server::request_cancellation::cancellable_m_run_red_arg
+Lean.Server.instCoeTaskServerTask = server::server_task::inst_coe_task_server_task
+Lean.AsyncList.instInhabited = server::async_list::inst_inhabited
+Lean.AsyncList.instCoeList = server::async_list::inst_coe_list
+Lean.Server.instRpcEncodableWithRpcRefOfTypeName = server::rpc::basic::inst_rpc_encodable_with_rpc_ref_of_type_name
+Lean.Server.instCoeTaskServerTask._redArg = server::server_task::inst_coe_task_server_task_red_arg
+Lean.AsyncList.instInhabited._redArg = server::async_list::inst_inhabited_red_arg
+Lean.AsyncList.instCoeList._redArg = server::async_list::inst_coe_list_red_arg
+Lean.Server.CancellableT.run = server::request_cancellation::cancellable_t_run
+Lean.Server.CancellableT.run._redArg = server::request_cancellation::cancellable_t_run_red_arg
+Lean.Server.CancellableT.checkCancelled = server::request_cancellation::cancellable_t_check_cancelled
+Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO = server::request_cancellation::inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io
+Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO._redArg = server::request_cancellation::inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io_red_arg
+Lean.Server.instMonadCancellableOfMonadLift = server::request_cancellation::inst_monad_cancellable_of_monad_lift
+Lean.Server.instMonadCancellableOfMonadLift._redArg = server::request_cancellation::inst_monad_cancellable_of_monad_lift_red_arg
+Lean.Server.RequestCancellation.check = server::request_cancellation::request_cancellation_check
+Lean.Server.RequestCancellation.check._redArg = server::request_cancellation::request_cancellation_check_red_arg
+Lean.Server.RequestM.readDoc = server::requests::request_m_read_doc
+Lean.Server.Watchdog.ReferenceData.modifyReferencesM = server::watchdog::reference_data_modify_references_m
+Lean.Server.Watchdog.RequestQueueMap.instForInProdRequestIDRequestJsonOfMonad = server::watchdog::request_queue_map_inst_for_in
+Lean.Server.Watchdog.RequestQueueMap.instForInProdRequestIDRequestJsonOfMonad._redArg = server::watchdog::request_queue_map_inst_for_in_red_arg
+Lean.Widget.TaggedText.mapM = widget::tagged_text::map_m
+Lean.Widget.TaggedText.forM = widget::tagged_text::for_m
+Lean.Widget.TaggedText.rewriteM = widget::tagged_text::rewrite_m
+Lean.Widget.withGoalCtx = widget::interactive_goal::with_goal_ctx_generic
+Lean.Widget.CodeWithInfos.mergePosMap = widget::interactive_code::code_with_infos_merge_pos_map
+Lean.Server.Test.Runner.Client.NormalizeM.run = server::test::runner::normalize_m_run
+Lean.Server.Test.Runner.Client.normalizedRef = server::test::runner::normalized_ref
+Lean.Server.Test.Runner.Client.SubexprInfo.normalize = server::test::runner::subexpr_info_normalize
+Lean.Server.Test.Runner.Client.Hyp.normalize = server::test::runner::hyp_normalize
+Lean.Server.Test.Runner.Client.InteractiveGoalCore.normalize = server::test::runner::interactive_goal_core_normalize
+Lean.Server.Test.Runner.Client.InteractiveGoal.normalize = server::test::runner::interactive_goal_normalize
+Lean.Server.Test.Runner.Client.InteractiveGoals.normalize = server::test::runner::interactive_goals_normalize
+Lean.Server.Test.Runner.Client.InteractiveTermGoal.normalize = server::test::runner::interactive_term_goal_normalize
+Lean.Server.Test.Runner.Client.MsgEmbed.normalize = server::test::runner::msg_embed_normalize
+Lean.Server.Test.Runner.Client.InteractiveDiagnostic.normalize = server::test::runner::interactive_diagnostic_normalize
+Lean.Server.Test.Runner.Client.normalizeInteractiveDiagnostics = server::test::runner::normalize_interactive_diagnostics
+Lean.Server.Test.Runner.Client.InfoPopup.normalize = server::test::runner::info_popup_normalize
+Lean.Server.Test.Runner.Client.HighlightedSubexprInfo.normalize = server::test::runner::highlighted_subexpr_info_normalize
+Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.normalize = server::test::runner::highlighted_msg_embed_normalize
+Lean.Widget.GetWidgetsResponse.debugJson = server::test::runner::get_widgets_response_debug_json
+Lean.Server.Test.Runner.patchUri = server::test::runner::patch_uri
+Lean.Server.Test.Runner.patchUris = server::test::runner::patch_uris
+Lean.Server.Test.Runner.printOutputLn = server::test::runner::print_output_ln
+Lean.Server.Test.Runner.RunnerM.run = server::test::runner::runner_m_run
+Lean.Server.Test.Runner.advanceRequestNo = server::test::runner::advance_request_no
+Lean.Server.Test.Runner.advanceVersionNo = server::test::runner::advance_version_no
+Lean.Server.Test.Runner.setSynced = server::test::runner::set_synced
+Lean.Server.Test.Runner.setDesynced = server::test::runner::set_desynced
+Lean.Server.Test.Runner.request = server::test::runner::request
+Lean.Server.Test.Runner.requestWithLoggedResponse = server::test::runner::request_with_logged_response
+Lean.Server.Test.Runner.logResponse = server::test::runner::log_response
+Lean.Server.Test.Runner.rpcRequest = server::test::runner::rpc_request
+Lean.Server.Test.Runner.rpcRequestWithLoggedResponse = server::test::runner::rpc_request_with_logged_response
+Lean.Server.Test.Runner.logRpcResponse = server::test::runner::log_rpc_response
+Lean.Server.Test.Runner.reset = server::test::runner::reset
+Lean.Server.Test.Runner.skipLineWithDirective = server::test::runner::skip_line_with_directive
+Lean.Server.Test.Runner.skipLineWithoutDirective = server::test::runner::skip_line_without_directive
+Lean.Server.Test.Runner.expandTraces = server::test::runner::expand_traces
+Lean.Server.Test.Runner.processEdit = server::test::runner::process_edit
+Lean.Server.Test.Runner.processCollectDiagnostics = server::test::runner::process_collect_diagnostics
+Lean.Server.Test.Runner.processWaitForILeans = server::test::runner::process_wait_for_i_leans
+Lean.Server.Test.Runner.processSync = server::test::runner::process_sync
+Lean.Server.Test.Runner.waitForMessage = server::test::runner::wait_for_message
+_private.Lean.Server.Test.Runner.0.Lean.Server.Test.Runner.waitForMessage.loop = server::test::runner::wait_for_message_loop
+Lean.Server.Test.Runner.processWaitFor = server::test::runner::process_wait_for
+Lean.Server.Test.Runner.processCodeAction = server::test::runner::process_code_action
+Lean.Server.Test.Runner.processInteractiveDiagnostics = server::test::runner::process_interactive_diagnostics
+Lean.Server.Test.Runner.processGoals = server::test::runner::process_goals
+Lean.Server.Test.Runner.processTermGoal = server::test::runner::process_term_goal
+Lean.Server.Test.Runner.processWidgets = server::test::runner::process_widgets
+Lean.Server.Test.Runner.processCompletion = server::test::runner::process_completion
+Lean.Server.Test.Runner.processIncomingCallHierarchy = server::test::runner::process_incoming_call_hierarchy
+Lean.Server.Test.Runner.processOutgoingCallHierarchy = server::test::runner::process_outgoing_call_hierarchy
+Lean.Server.Test.Runner.processReferences = server::test::runner::process_references
+Lean.Server.Test.Runner.processSymbols = server::test::runner::process_symbols
+Lean.Server.Test.Runner.processModuleHierarchyImports = server::test::runner::process_module_hierarchy_imports
+Lean.Server.Test.Runner.processModuleHierarchyImportedBy = server::test::runner::process_module_hierarchy_imported_by
+Lean.Server.Test.Runner.processInlayHints = server::test::runner::process_inlay_hints
+Lean.Server.Test.Runner.processGenericRequest = server::test::runner::process_generic_request
+Lean.Server.Test.Runner.processDirective = server::test::runner::process_directive
+Lean.Server.Test.Runner.processLine = server::test::runner::process_line
+Lean.Server.Test.Runner.main = server::test::runner::main
+_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.getUnblockedCancelTk = server::test::cancel::get_unblocked_cancel_tk
+Lean.Server.Test.Cancel.getSyncPromise = server::test::cancel::get_sync_promise
+Lean.Server.Test.Cancel.resolveSyncPromise = server::test::cancel::resolve_sync_promise
+Lean.Server.Test.Cancel.mkTestTask = server::test::cancel::mk_test_task
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticUnblock_1 = server::test::cancel::elab_unblock
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_test_task__1 = server::test::cancel::elab_wait_for_test_task
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_sync__1 = server::test::cancel::elab_wait_for_sync
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticBlock_until_cancelled__1 = server::test::cancel::elab_block_until_cancelled
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_cancel_once_1 = server::test::cancel::elab_wait_for_cancel_once
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_unblock_1 = server::test::cancel::elab_wait_for_unblock
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_unblock_async_1 = server::test::cancel::elab_wait_for_unblock_async
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_cancel_once_async_1 = server::test::cancel::elab_wait_for_cancel_once_async
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_main_cancel_once_async_1 = server::test::cancel::elab_wait_for_main_cancel_once_async
+Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_commandWait_for_cancel_once_command__1 = server::test::cancel::elab_wait_for_cancel_once_command
+Lean.Server.FileWorker.NamespaceEntry.finish = server::file_worker::request_handling::handlers::finish
+Lean.Server.FileWorker.handleHover = server::file_worker::request_handling::handlers::handle_hover
+Lean.Server.FileWorker.handleDefinition = server::file_worker::request_handling::handlers::handle_definition
+Lean.Server.FileWorker.handleCompletionItemResolve = server::file_worker::request_handling::handlers::handle_completion_item_resolve
+Lean.Server.FileWorker.handleDocumentHighlight = server::file_worker::request_handling::handlers::handle_document_highlight
+Lean.Server.FileWorker.findGoalsAt? = server::file_worker::request_handling::handlers::find_goals_at_q
+Lean.Server.FileWorker.handlePlainTermGoal = server::file_worker::request_handling::handlers::handle_plain_term_goal
+Lean.Server.FileWorker.findCompletionCmdDataAtPos = server::file_worker::request_handling::handlers::find_completion_cmd_data_at_pos
+Lean.Server.FileWorker.handleDocumentSymbol = server::file_worker::request_handling::handlers::handle_document_symbol
+Lean.Server.FileWorker.handleCompletion = server::file_worker::request_handling::handlers::handle_completion
+Lean.Server.FileWorker.handlePlainGoal = server::file_worker::request_handling::handlers::handle_plain_goal
+Lean.Server.FileWorker.getInteractiveTermGoal = server::file_worker::request_handling::handlers::get_interactive_term_goal
+Lean.Server.FileWorker.handleSignatureHelp = server::file_worker::request_handling::handlers::handle_signature_help
+Lean.Server.FileWorker.getInteractiveGoals = server::file_worker::request_handling::handlers::get_interactive_goals
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.findGoalsAt?.getPositions = server::file_worker::request_handling::handlers::get_positions
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentSymbol.toDocumentSymbols.popStack = server::file_worker::request_handling::handlers::pop_stack_entry
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentSymbol.toDocumentSymbols = server::file_worker::request_handling::handlers::to_document_symbols_entry
+_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentHighlight.highlightReturn? = server::file_worker::request_handling::handlers::highlight_return_q_entry
+Lean.Server.FileWorker.SignatureHelp.findSignatureHelp? = server::file_worker::signature_help::search::find_signature_help_q
+Lean.Server.FileWorker.SignatureHelp.determineSignatureHelp = server::file_worker::signature_help::search::determine_signature_help
+Lean.Server.FileWorker.handleInlayHints = server::file_worker::inlay_hints::hints::handle_inlay_hints
+Lean.Server.FileWorker.handleInlayHintsDidChange = server::file_worker::inlay_hints::hints::handle_inlay_hints_did_change
+_private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.handleInlayHintsDidChange.updateOldInlayHints = server::file_worker::inlay_hints::hints::update_old_inlay_hints
+_private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.handleInlayHintsDidChange.determineLastEditTimestamp? = server::file_worker::inlay_hints::hints::determine_last_edit_timestamp_q
+Lean.Widget.makePopup = server::file_worker::widget_requests::popups::make_popup
+Lean.Widget.lazyTraceChildrenToInteractive = server::file_worker::widget_requests::popups::lazy_trace_children_to_interactive
+Lean.Widget.highlightMatches = server::file_worker::widget_requests::popups::highlight_matches
+Lean.Widget.instRpcEncodableHighlightedSubexprInfo._lam_0 = server::file_worker::widget_requests::rpc_encode_highlighted_subexpr_info
+Lean.Widget.instRpcEncodableHighlightedSubexprInfo._lam_1 = server::file_worker::widget_requests::rpc_decode_highlighted_subexpr_info
+Lean.Widget.instRpcEncodableHighlightedSubexprInfo = server::file_worker::widget_requests::inst_rpc_encodable_highlighted_subexpr_info
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens = server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go = server::file_worker::semantic_highlighting::verso::collect_verso_tokens_go
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok = server::file_worker::semantic_highlighting::verso::tok
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.codeLine = server::file_worker::semantic_highlighting::verso::code_line
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goArg = server::file_worker::semantic_highlighting::verso::go_arg
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goTarget = server::file_worker::semantic_highlighting::verso::go_target
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goCode = server::file_worker::semantic_highlighting::verso::go_code
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goItem = server::file_worker::semantic_highlighting::verso::go_item
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDelimited = server::file_worker::semantic_highlighting::verso::go_delimited
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDesc = server::file_worker::semantic_highlighting::verso::go_desc
+Lean.Server.combineIdents = server::references::combine::combine_idents
+Lean.Server.dedupReferences = server::references::combine::dedup_references
+Lean.Server.Watchdog.handleCallHierarchyIncomingCalls = server::watchdog::hashed::handle_call_hierarchy_incoming_calls
+Lean.Server.Watchdog.handleCallHierarchyOutgoingCalls = server::watchdog::hashed::handle_call_hierarchy_outgoing_calls
+Lean.Server.Watchdog.handleModuleHierarchyImports = server::watchdog::hashed::handle_module_hierarchy_imports
+Lean.Server.Watchdog.handleRename = server::watchdog::hashed::handle_rename
+_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.handleCallHierarchyIncomingCalls.collapseSameIncomingCalls = server::watchdog::hashed::collapse_same_incoming_calls
+_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.handleCallHierarchyOutgoingCalls.collapseSameOutgoingCalls = server::watchdog::hashed::collapse_same_outgoing_calls
+Lean.Server.FileWorker.setupImports = server::file_worker::setup::setup_imports
+Lean.Server.FileWorker.InlayHintState.init = server::file_worker::inlay_hints::consts::inlay_hint_state_init
+Lean.Server.Test.Runner.Client.instToJsonRpcRef = server::test::runner::consts::inst_to_json_rpc_ref
+Lean.Server.Test.Runner.Client.instFromJsonRpcRef = server::test::runner::consts::inst_from_json_rpc_ref
+Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance = server::test::runner::consts::inst_from_json_panel_widget_instance
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findClosestInfoWithLocalContextAt? = server::completion::synthetic_completion::exports::find_closest_info_with_local_context_at_q
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticIdentifierCompletion? = server::completion::synthetic_completion::exports::find_synthetic_identifier_completion_q
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion = server::completion::synthetic_completion::exports::is_synthetic_tactic_completion
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findOutermostContextInfo? = server::completion::synthetic_completion::exports::find_outermost_context_info_q
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticTacticCompletion? = server::completion::synthetic_completion::exports::find_synthetic_tactic_completion_q
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findExpectedTypeAt = server::completion::synthetic_completion::exports::find_expected_type_at
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticStructFieldCompletion = server::completion::synthetic_completion::exports::is_synthetic_struct_field_completion
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticFieldCompletion? = server::completion::synthetic_completion::exports::find_synthetic_field_completion_q
+Lean.Server.Completion.findSyntheticCompletions = server::completion::synthetic_completion::exports::find_synthetic_completions
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.normPrivateName? = server::completion::completion_collectors::exports::norm_private_name_q
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.matchDecl? = server::completion::completion_collectors::exports::match_decl_q
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.matchAtomic = server::completion::completion_collectors::exports::match_atomic
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate = server::completion::completion_collectors::exports::truncate
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.stripPrivatePrefix = server::completion::completion_collectors::exports::strip_private_prefix
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.cmpModPrivate = server::completion::completion_collectors::exports::cmp_mod_private
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.NameSetModPrivate.ofArray = server::completion::completion_collectors::exports::name_set_mod_private_of_array
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.getDotCompletionTypeNameSet = server::completion::completion_collectors::exports::get_dot_completion_type_name_set
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDefEqToAppOf = server::completion::completion_collectors::exports::is_def_eq_to_app_of
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotCompletionMethod = server::completion::completion_collectors::exports::is_dot_completion_method
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotIdCompletionMethod.visit = server::completion::completion_collectors::exports::is_dot_id_completion_method_visit
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotIdCompletionMethod = server::completion::completion_collectors::exports::is_dot_id_completion_method
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.findEndSectionCompletionCandidates = server::completion::completion_collectors::exports::find_end_section_completion_candidates
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.findEndSectionCompletionCandidates.mkCandidate = server::completion::completion_collectors::exports::mk_candidate
+Lean.Server.Completion.endSectionCompletion = server::completion::completion_collectors::exports::end_section_completion
+Lean.Server.Completion.tacticCompletion = server::completion::completion_collectors::exports::tactic_completion
+Lean.Widget.addBuiltinModule = widget::user_widget::exports::add_builtin_module
+Lean.Widget.instToModuleModule = widget::user_widget::inst_to_module_module
+Lean.Widget.addPanelWidgetGlobal = widget::user_widget::add_panel_widget_global
+Lean.Widget.addPanelWidgetScoped = widget::user_widget::add_panel_widget_scoped
+Lean.Widget.addPanelWidgetLocal = widget::user_widget::add_panel_widget_local
+Lean.Widget.erasePanelWidget = widget::user_widget::erase_panel_widget
+Lean.Widget.instToModuleUserWidgetDefinition = widget::user_widget::inst_to_module_user_widget_definition
+_private.Lean.Widget.UserWidget.0.Lean.Widget.evalUserWidgetDefinitionUnsafe = widget::user_widget::eval_user_widget_definition_unsafe
+Lean.Widget.evalPanelWidgets = widget::user_widget::exports::eval_panel_widgets
+Lean.Widget.WidgetInstance.ofHash = widget::user_widget::exports::of_hash
+Lean.Widget.savePanelWidgetInfo = widget::user_widget::exports::save_panel_widget_info
+Lean.Widget.widgetInfosAt? = widget::user_widget::exports::widget_infos_at_q
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addItem = server::completion::completion_collectors::exports::add_item
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addUnresolvedCompletionItem = server::completion::completion_collectors::exports::add_unresolved_completion_item
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addUnresolvedCompletionItemForDecl = server::completion::completion_collectors::exports::add_unresolved_completion_item_for_decl
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addKeywordCompletionItem = server::completion::completion_collectors::exports::add_keyword_completion_item
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addNamespaceCompletionItem = server::completion::completion_collectors::exports::add_namespace_completion_item
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.bestLabelForDecl? = server::completion::completion_collectors::exports::best_label_for_decl_q
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.runM = server::completion::completion_collectors::exports::run_m
+Lean.Server.Completion.fieldIdCompletion = server::completion::completion_collectors::exports::field_id_completion
+Lean.CodeAction.holeCodeActionProvider = server::code_actions::provider::exports::hole_code_action_provider
+Lean.CodeAction.cmdCodeActionProvider = server::code_actions::provider::exports::cmd_code_action_provider
+Lean.Server.handleCodeAction = server::code_actions::handlers::exports::handle_code_action
+Lean.Server.handleCodeActionResolve = server::code_actions::handlers::exports::handle_code_action_resolve
+Lean.Widget.getWidgetSource = widget::user_widget::exports::get_widget_source
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest? = server::completion::synthetic_completion::exports::find_best_q
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest?.choose = server::completion::synthetic_completion::exports::find_best_choose
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest?.isBetter = server::completion::synthetic_completion::exports::find_best_is_better
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findClosestInfoWithLocalContextAt?.isBetter = server::completion::synthetic_completion::exports::closest_is_better
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isCursorOnWhitespace = server::completion::synthetic_completion::exports::is_cursor_on_whitespace
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isCursorInProperWhitespace = server::completion::synthetic_completion::exports::is_cursor_in_proper_whitespace
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.countLeadingSpaces = server::completion::synthetic_completion::exports::count_leading_spaces
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.getTacticsNode? = server::completion::synthetic_completion::exports::get_tactics_node_q
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.go = server::completion::synthetic_completion::exports::tactic_go
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isAtExpectedTacticIndentation = server::completion::synthetic_completion::exports::is_at_expected_tactic_indentation
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionAfterSemicolon = server::completion::synthetic_completion::exports::is_completion_after_semicolon
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionInEmptyTacticBlock = server::completion::synthetic_completion::exports::is_completion_in_empty_tactic_block
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionOnTacticBlockIndentation = server::completion::synthetic_completion::exports::is_completion_on_tactic_block_indentation
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isEmpty = server::completion::synthetic_completion::exports::is_empty
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isEmptyTacticBlock = server::completion::synthetic_completion::exports::is_empty_tactic_block
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findOutermostContextInfo?.go = server::completion::synthetic_completion::exports::find_outermost_context_info_go
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.foldWithLeadingToken = server::completion::synthetic_completion::exports::fold_with_leading_token
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.foldWithLeadingToken.go = server::completion::synthetic_completion::exports::fold_with_leading_token_go_export
+_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findWithLeadingToken? = server::completion::synthetic_completion::exports::find_with_leading_token_q
+Lean.Widget.getWidgets = widget::user_widget::exports::get_widgets
+_private.Lean.Widget.Commands.0.Lean.Widget.elabWidgetInstanceSpecAux = widget::commands::elab_widget_instance_spec_aux
+Lean.Widget.elabWidgetInstanceSpec = widget::commands::elab_widget_instance_spec
+Lean.Widget.elabShowPanelWidgetsCmd = widget::commands::elab_show_panel_widgets_cmd
+Lean.Widget.elabWidgetCmd = widget::commands::elab_widget_cmd
+Lean.Server.FileWorker.computeDotQuery? = server::code_actions::unknown_identifier::exports::compute_dot_query_q
+Lean.Server.FileWorker.computeDotIdQuery? = server::code_actions::unknown_identifier::exports::compute_dot_id_query_q
+Lean.Server.FileWorker.computeQueries = server::code_actions::unknown_identifier::exports::compute_queries
+Lean.Server.FileWorker.mkUnknownIdentifierCodeActionData = server::code_actions::unknown_identifier::exports::mk_unknown_identifier_code_action_data
+# pending (own constants, off until their landing gate): Lean.Server.FileWorker.importAllUnknownIdentifiersProvider = server::code_actions::unknown_identifier_startup::import_all_unknown_identifiers_provider
+# pending (own constants, off until their landing gate): Lean.Server.FileWorker.importUnknownIdentifiersProvider = server::code_actions::unknown_identifier_startup::import_unknown_identifiers_provider
+Lean.Server.FileWorker.importAllUnknownIdentifiersCodeAction = server::code_actions::unknown_identifier::exports::import_all_unknown_identifiers_code_action
+Lean.Server.FileWorker.waitUnknownIdentifierRanges = server::code_actions::unknown_identifier::exports::wait_unknown_identifier_ranges
+Lean.Server.FileWorker.waitAllUnknownIdentifierMessageRanges = server::code_actions::unknown_identifier::exports::wait_all_unknown_identifier_message_ranges
+_private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.mkImportText = server::code_actions::unknown_identifier::exports::mk_import_text
+Lean.Server.FileWorker.handleUnknownIdentifierCodeAction = server::code_actions::unknown_identifier::exports::handle_unknown_identifier_code_action
+Lean.Server.FileWorker.handleResolveImportAllUnknownIdentifiersCodeAction? = server::code_actions::unknown_identifier::exports::handle_resolve_import_all_unknown_identifiers_code_action_q
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.idCompletionCore = server::completion::completion_collectors::exports::id_completion_core
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.idCompletionCore.searchAlias = server::completion::completion_collectors::exports::search_alias
+Lean.Server.Completion.dotCompletion = server::completion::completion_collectors::exports::dot_completion
+Lean.Server.Completion.dotIdCompletion = server::completion::completion_collectors::exports::dot_id_completion
+Lean.Server.Completion.optionCompletion = server::completion::completion_collectors::exports::option_completion
+Lean.Server.Completion.errorNameCompletion = server::completion::completion_collectors::exports::error_name_completion
+Lean.Server.Completion.idCompletion = server::completion::completion_collectors::exports::id_completion
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate.go = server::completion::completion_collectors::exports::truncate_go
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.completeNamespaces = server::completion::completion_collectors::exports::complete_namespaces
+_private.Lean.Widget.UserWidget.0.Lean.Widget.evalModuleUnsafe = widget::user_widget::exports::eval_module_unsafe
+_private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe = widget::user_widget::exports::eval_widget_instance_unsafe
+_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.argKinds = library_suggestions::basic::arg_kinds
+_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.foldUnsafe = library_suggestions::basic::fold_unsafe
+_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe = library_suggestions::basic::relevant_constants_of_each_unsafe
+Lean.Expr.relevantConstants = library_suggestions::basic::relevant_constants
+Lean.Expr.relevantConstantsAsSet = library_suggestions::basic::relevant_constants_as_set
+Lean.MVarId.getConstants = library_suggestions::basic::mvar_id_get_constants
+Lean.MVarId.getRelevantConstants = library_suggestions::basic::mvar_id_get_relevant_constants
+Lean.LibrarySuggestions.ppSelector = library_suggestions::basic::pp_selector
+Lean.LibrarySuggestions.Selector.postFilter = library_suggestions::basic::selector_post_filter
+Lean.LibrarySuggestions.Selector.maxSuggestions = library_suggestions::basic::selector_max_suggestions
+Lean.LibrarySuggestions.Selector.combine = library_suggestions::basic::selector_combine
+Lean.LibrarySuggestions.Selector.filterGrindAnnotated = library_suggestions::basic::selector_filter_grind_annotated
+Lean.LibrarySuggestions.Selector.intersperse = library_suggestions::basic::selector_intersperse
+Lean.LibrarySuggestions.isDeniedModule = library_suggestions::basic::is_denied_module
+Lean.LibrarySuggestions.isDeniedPremise = library_suggestions::basic::is_denied_premise
+Lean.LibrarySuggestions.empty = library_suggestions::basic::empty
+Lean.LibrarySuggestions.random = library_suggestions::basic::random
+Lean.LibrarySuggestions.currentFile = library_suggestions::basic::current_file
+Lean.LibrarySuggestions.getSelectorImpl = library_suggestions::basic::get_selector_impl
+Lean.LibrarySuggestions.select = library_suggestions::basic::select
+_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants = library_suggestions::symbol_frequency::imported_relevant_constants
+Lean.LibrarySuggestions.symbolFrequencyMap = library_suggestions::symbol_frequency::symbol_frequency_map
+Lean.LibrarySuggestions.symbolFrequency = library_suggestions::symbol_frequency::symbol_frequency
+Lean.LibrarySuggestions.evalSuggestions = library_suggestions::basic::eval_suggestions
+Lean.LibrarySuggestions.elabSetLibrarySuggestions = library_suggestions::basic::elab_set_library_suggestions
+_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightedScore = library_suggestions::me_po::weighted_score
+_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightFunction = library_suggestions::me_po::weight_function
+_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.frequencyScore = library_suggestions::me_po::frequency_score
+_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.unweightedScore = library_suggestions::me_po::unweighted_score
+_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.mepo = library_suggestions::me_po::mepo
+Lean.LibrarySuggestions.mepoSelector = library_suggestions::me_po::mepo_selector
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf = library_suggestions::sine_qua_non::triggers_of
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbolsUsing = library_suggestions::sine_qua_non::trigger_symbols_using
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbols = library_suggestions::sine_qua_non::trigger_symbols
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.prepareTriggers = library_suggestions::sine_qua_non::prepare_triggers
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap = library_suggestions::sine_qua_non::sine_qua_non_trigger_map
+Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTheorems = library_suggestions::sine_qua_non::sine_qua_non_theorems
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersFor = library_suggestions::sine_qua_non::sine_qua_non_triggers_for
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean = library_suggestions::sine_qua_non::inst_ord_prod_float_name
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.frequencyScore = library_suggestions::sine_qua_non::frequency_score
+Lean.LibrarySuggestions.SineQuaNon.sineQuaNon = library_suggestions::sine_qua_non::sine_qua_non
+Lean.LibrarySuggestions.sineQuaNonSelector = library_suggestions::sine_qua_non::sine_qua_non_selector
+Lean.IR.leanMainFn = compiler::ir::emit_llvm::lean_main_fn
+Lean.IR.EmitLLVM.instInhabitedM = compiler::ir::emit_llvm::inst_inhabited_m
+Lean.IR.LLVM.size_tType = compiler::ir::emit_llvm::size_t_type
+Lean.IR.LLVM.unsignedType = compiler::ir::emit_llvm::unsigned_type
+Lean.IR.LLVM.getOrAddFunction = compiler::ir::emit_llvm::get_or_add_function
+Lean.IR.LLVM.getOrAddGlobal = compiler::ir::emit_llvm::get_or_add_global
+Lean.IR.EmitLLVM.toHexDigit = compiler::ir::emit_llvm::to_hex_digit
+Lean.IR.EmitLLVM.quoteString = compiler::ir::emit_llvm::quote_string
+Lean.IR.EmitLLVM.IRType.isIntegerType = compiler::ir::emit_llvm::ir_type_is_integer_type
+Lean.IR.EmitLLVM.ensureHasDefault' = compiler::ir::emit_llvm::ensure_has_default_prime
+Lean.IR.getLeanHBcPath = compiler::ir::emit_llvm::get_lean_h_bc_path
+Lean.IR.getModuleGlobals = compiler::ir::emit_llvm::get_module_globals
+Lean.IR.getModuleFunctions = compiler::ir::emit_llvm::get_module_functions
+Lean.IR.emitLLVM = compiler::ir::emit_llvm::emit_llvm
+# Lean.Compiler.IR.EmitLLVM's M-monad functions are Rust methods of compiler::ir::emit_llvm; their compiled copies are reached only from the module's own replaced declarations (oracle refscan --module, the coordinator's Dec 10 ruling):
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.RefcountKind.ctorElim
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.RefcountKind.ctorElim._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.RefcountKind.dec.elim
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.RefcountKind.dec.elim._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.RefcountKind.inc.elim
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.RefcountKind.inc.elim._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.ShouldForwardControlFlow.ctorElim
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.ShouldForwardControlFlow.ctorElim._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.ShouldForwardControlFlow.no.elim
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.ShouldForwardControlFlow.no.elim._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.ShouldForwardControlFlow.yes.elim
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.ShouldForwardControlFlow.yes.elim._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.addJpToState
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.addJpToState._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.addVarToState
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.addVarToState._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.buildIfThenElse_
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.buildIfThen_
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.buildLeanBoolTrue?
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.buildLeanBoolTrue?._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.buildPrologueAlloca
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.buildPrologueAlloca._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.buildWhile_
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.builderAppendBasicBlock
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.builderAppendBasicBlock._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.builderGetInsertionFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.builderGetInsertionFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callIODeclInitFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callIODeclInitFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanAllocClosureFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanAllocClosureFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanAllocCtor
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanAllocCtor._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanBox
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanBox._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCStrToNatFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCStrToNatFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanClosureSetFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanClosureSetFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorGet
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorGet._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorGetUsize
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorGetUsize._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorRelease
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorRelease._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorSet
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorSet._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorSetTag
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanCtorSetTag._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanDecRef
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanDecRef._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanFinalizeTaskManager
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanFinalizeTaskManager._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOMarkEndInitialization
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOMarkEndInitialization._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOMkWorld
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOMkWorld._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultGetValue
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultGetValue._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultIsError
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultIsError._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultIsOk
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultIsOk._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultMKOk
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultMKOk._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultShowError
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIOResultShowError._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanInitTaskManager
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanInitTaskManager._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanInitialize
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanInitialize._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanInitializeRuntimeModule
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanInitializeRuntimeModule._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIsExclusive
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIsExclusive._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIsScalar
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanIsScalar._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanMainFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanMainFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanMarkPersistentFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanMarkPersistentFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanMkString
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanMkString._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanMkStringUncheckedFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanMkStringUncheckedFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanObjTag
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanObjTag._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanRefcountFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanRefcountFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanSetPanicMessages
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanSetPanicMessages._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanSetupLibUV
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanSetupLibUV._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanUnboxUint32
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanUnboxUint32._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanUnsignedToNatFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callLeanUnsignedToNatFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callModInitFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callModInitFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callPureDeclInitFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callPureDeclInitFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.callUnboxForType
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.constInt64
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.constInt64._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.constInt8
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.constInt8._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.constIntSizeT
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.constIntSizeT._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.constIntUnsigned
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.constIntUnsigned._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.declareVar
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.declareVars
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitAllocCtor
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitAllocCtor._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitApp
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitArgSlot_
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitArgVal
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitBlock
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitBox
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitCase
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitCtor
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitCtorSetArgs
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitDec
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitDecl
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitDeclAux
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitDeclInit
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitDel
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitExternCall
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitExternDeclAux
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitFnArgs
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitFnBody
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitFnDecl
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitFnDeclAux
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitFnDecls
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitFns
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitFullApp
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitInc
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitInitFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitIsShared
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitJDecl
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitJDecl._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitJmp
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitJp
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitJp._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitLhsSlotStore
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitLhsSlotStore._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitLhsSlot_
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitLhsVal
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitLhsVal._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitLit
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitMainFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitMainFnIfNeeded
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitNumLit
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitOffset
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitOffset._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitPartialApp
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitProj
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitReset
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitReuse
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitSProj
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitSSet
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitSet
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitSetTag
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitSimpleExternalCall
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitTag
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitTailCall
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitUProj
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitUSet
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitUnbox
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitUnreachable
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitUnreachable._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.emitVDecl
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getDecl
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getDecl._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getEnv
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getEnv._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getFunIdTy
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getLLVMModule
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getLLVMModule._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getModName
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getModName._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getOrAddFunIdValue
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getOrCreateFunctionPrototype
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.getOrCreateFunctionPrototype._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.hasMainFn
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.hasMainFn._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.main
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.throwInvalidExportName
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.throwInvalidExportName._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toCInitName
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toCInitName._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toCName
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toCName._redArg
+# unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toLLVMType
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.maybeWithoutTopLevelHighlight = server::file_worker::widget_requests::popups::private_entries::maybe_without_top_level_highlight_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.findTaggedTextMatches = server::file_worker::widget_requests::popups::private_entries::find_tagged_text_matches_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightTaggedText = server::file_worker::widget_requests::popups::private_entries::highlight_tagged_text_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightTaggedText.go = server::file_worker::widget_requests::popups::private_entries::highlight_tagged_text_go_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.go = server::file_worker::widget_requests::popups::private_entries::highlight_interactive_message_with_exprs_go_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopup = server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopupAux = server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_aux_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedCodeWithInfos.ofCodeWithInfos = server::file_worker::widget_requests::popups::private_entries::of_code_with_infos_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedMsgEmbed.traceChildrenOfMsgEmbed = server::file_worker::widget_requests::popups::private_entries::trace_children_of_msg_embed_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedMsgEmbed.ofMsgEmbed = server::file_worker::widget_requests::popups::private_entries::of_msg_embed_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedInteractiveMessage.ofInteractiveMessage = server::file_worker::widget_requests::popups::private_entries::of_interactive_message_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs = server::file_worker::widget_requests::popups::private_entries::highlight_interactive_message_with_exprs_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.unfoldMessageDataTracesContaining = server::file_worker::widget_requests::popups::private_entries::unfold_message_data_traces_containing_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightMatchesAux = server::file_worker::widget_requests::popups::private_entries::highlight_matches_aux_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.toText = server::file_worker::widget_requests::popups::private_entries::to_text_e
+Lean.Server.FileWorker.instTypeNameInlayHintState = server::file_worker::inlay_hints::inst_type_name_inlay_hint_state
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Widget.Diff.0.Lean.Widget.initFn._@.Lean.Widget.Diff.2925400476._hygCtx._hyg.4 = options_startup::init_fn_show_tactic_diff
