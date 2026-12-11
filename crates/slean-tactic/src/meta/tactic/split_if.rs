@@ -118,7 +118,11 @@ fn nat(n: &lean_obj::Nat) -> usize {
 }
 
 /// `isCandidate? env ctx e`.
-fn is_candidate(m: &MetaM<'_>, ctx: &FindCtx<'_>, e: &Expr) -> Option<Expr> {
+fn is_candidate(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    ctx: &FindCtx<'_>,
+    e: &Expr,
+) -> Option<Expr> {
     let ret = |e: Expr| {
         if ctx.exception_set.iter().any(|x| calls::expr_eqv(x, &e)) {
             None
@@ -134,12 +138,9 @@ fn is_candidate(m: &MetaM<'_>, ctx: &FindCtx<'_>, e: &Expr) -> Option<Expr> {
     }
     if ctx.kind.consider_match() {
         let info: Option<MatcherInfo> =
-            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(
-                m.env().clone(),
-                e,
-            )
-            .get()
-            .cloned();
+            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), e)
+                .get()
+                .cloned();
         if let Some(info) = info {
             let args = e.get_app_args();
             let first =
@@ -173,7 +174,7 @@ fn visit(
     if !visited.insert(lean_obj::Value::as_obj(e).addr()) {
         return Ok(None);
     }
-    if let Some(c) = is_candidate(m, ctx, e) {
+    if let Some(c) = is_candidate(&m.env().clone(), ctx, e) {
         return Ok(Some(c));
     }
     if e.loose_bvar_range() == 0 && lean_calls::lean::meta::infer_type::is_proof(m, e.clone())? {
@@ -735,6 +736,22 @@ pub mod exports {
             Some(x) => lean_types::Option::some(x),
             None => lean_types::Option::none(),
         }
+    }
+
+    /// `FindSplitImpl.isCandidate? env ctx e` (private).
+    pub fn is_candidate_q(
+        env: lean_types::lean::environment::LeanEnvironment,
+        ctx: &lean_types::lean::meta::tactic::split_if::Context,
+        e: Expr,
+    ) -> lean_types::Option<Expr> {
+        use lean_types::lean::meta::tactic::split_if::ContextApi as _;
+        crate::init_ports();
+        let ex = exception_vec(ctx.exception_set());
+        let fctx = super::FindCtx {
+            exception_set: &ex,
+            kind: SplitKind::from_u8(ctx.kind() as u8),
+        };
+        opt(super::is_candidate(&env, &fctx, &e))
     }
 
     /// `findSplit?.find? kind exceptionSet e` (private).
