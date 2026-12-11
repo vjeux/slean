@@ -466,5 +466,5 @@ Lean.pp.analyze.trustKnownFOType2TypeHOFuns = delab_analyze::option_globals::tru
 Lean.pp.analyze.omitMax = delab_analyze::option_globals::omit_max
 Lean.pp.analyze.knowsType = delab_analyze::option_globals::knows_type
 Lean.pp.analyze.explicitHoles = delab_analyze::option_globals::explicit_holes
-# pending (runtime, reached batch 13): Lean.PrettyPrinter.Delaborator.OptionsPerPos.merge = delab_consts::options_per_pos_merge
-# pending (runtime, reached batch 13): Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.toPos = delab_consts::hole_iterator_to_pos
+Lean.PrettyPrinter.Delaborator.OptionsPerPos.merge = delab_consts::options_per_pos_merge
+Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.toPos = delab_consts::hole_iterator_to_pos

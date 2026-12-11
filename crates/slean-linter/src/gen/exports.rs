@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0dfaf14c5c0dfb25
+//! ports.txt fingerprint: 6253142f71734150
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -636,8 +636,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Parser_Syntax, runtime_initialize_Lean_Meta_Tactic_Simp_RegisterCommand, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
         l_Lean_Linter_MissingDocs_addHandler(O, O, O, O) -> O; // Lean.Linter.MissingDocs.addHandler def (Object, TObject, TObject, Object) : Object
-        l_Lean_Linter_MissingDocs_mkHandlerUnsafe(O, O) -> O; // Lean.Linter.MissingDocs.mkHandlerUnsafe def (TObject, @& Object, Void) : Object
-        l_Lean_Linter_MissingDocs_mkHandlerUnsafe___boxed(O, O, O) -> O; // Lean.Linter.MissingDocs.mkHandlerUnsafe (boxed)
     ];
     aliases [];
     globals [l_Lean_Linter_MissingDocs_builtinHandlersRef, l_Lean_Linter_MissingDocs_missingDocsExt, l_Lean_Linter_linter_missingDocs];
@@ -784,6 +782,10 @@ lean_obj::export! {
     }
     port "Lean.Linter.MissingDocs.getHandlers" = crate::missing_docs::get_handlers {
         fn l_Lean_Linter_MissingDocs_getHandlers(x0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::Obj;
+    }
+    port "Lean.Linter.MissingDocs.mkHandlerUnsafe" = crate::missing_docs::mk_handler_unsafe {
+        fn l_Lean_Linter_MissingDocs_mkHandlerUnsafe(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Linter_MissingDocs_mkHandlerUnsafe___boxed;
     }
 }
 
@@ -1008,14 +1010,6 @@ lean_obj::export! {
     port "Lean.Linter.EnvLinter.formatLinterResults" = crate::env_linter_frontend::entries::format_linter_results {
         fn l_Lean_Linter_EnvLinter_formatLinterResults(x0: lean_obj::LArray<lean_types::Prod<lean_types::lean::linter::env_linter::basic::NamedEnvLinter, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_types::lean::message::MessageData>>>, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: bool, x3: lean_obj::LString, x4: lean_obj::Nat, x5: bool, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Linter_EnvLinter_formatLinterResults___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_linter_missingdocs_pending;
-    port "Lean.Linter.MissingDocs.mkHandlerUnsafe" = crate::missing_docs::mk_handler_unsafe {
-        fn l_Lean_Linter_MissingDocs_mkHandlerUnsafe(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
-        boxed l_Lean_Linter_MissingDocs_mkHandlerUnsafe___boxed;
     }
 }
 

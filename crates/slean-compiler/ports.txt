@@ -826,5 +826,5 @@ _private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.isErasedCompatible.go
 Lean.Compiler.LCNF.Decl.pullLetDecls = lcnf::pull_let_decls::entries::decl_pull_let_decls
 _private.Lean.Compiler.LCNF.PullLetDecls.0.Lean.Compiler.LCNF.PullLetDecls.withCheckpoint.go = lcnf::pull_let_decls::entries::with_checkpoint_go
 Lean.Compiler.LCNF.pullInstances = lcnf::pull_let_decls::pull_instances
-# pending (runtime, reached batch 12): Lean.Compiler.LCNF.instDecidableLtPhase = lcnf::pass_manager::phase_order_entries::inst_decidable_lt_phase
-# pending (runtime, reached batch 12): Lean.Compiler.LCNF.instDecidableLePhase = lcnf::pass_manager::phase_order_entries::inst_decidable_le_phase
+Lean.Compiler.LCNF.instDecidableLtPhase = lcnf::pass_manager::phase_order_entries::inst_decidable_lt_phase
+Lean.Compiler.LCNF.instDecidableLePhase = lcnf::pass_manager::phase_order_entries::inst_decidable_le_phase
