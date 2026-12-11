@@ -21,8 +21,8 @@ pub fn eval_cbv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
         let opts = meta(t).inner().options().clone();
         if slean_core::rt::options::get_bool(&opts, CBV_WARNING.get(), false) {
-            lean_calls::lean::elab::tactic::conv::cbv::log_warning_at_at_eval_cbv(
-                t,
+            slean_tactic::log::log_warning_at(
+                meta(t),
                 stx,
                 slean_core::rt::message::of_str(
                     "The `cbv` usage warning option is enabled. Disable it by setting `set_option cbv.warning false`.",

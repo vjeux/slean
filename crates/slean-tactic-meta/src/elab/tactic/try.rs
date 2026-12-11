@@ -2502,7 +2502,7 @@ fn mk_try_eval_suggest_stx_unsafe(
                     lean_calls::lean::exception::to_message_data(e),
                     ""
                 );
-                orig::log_warning_at_try_meta(m, msg)?;
+                slean_tactic::log::log_warning(m, msg)?;
             }
         }
     }

@@ -26,8 +26,6 @@ use slean_core::rt::core_m::CoreResult;
 use slean_meta::imports::MetaResult;
 use slean_tactic::runtime::{TacticCtxOps, TacticOps, TacticResult};
 
-use lean_calls::lean::meta::tactic::try_this as orig;
-
 slean_sym::name! {
     TERM = "term",
     TACTIC = "tactic",
@@ -92,7 +90,7 @@ pub fn add_suggestion(
         code_action_prefix,
         false,
     )?;
-    orig::log_info_at_at_add_suggestion(
+    slean_tactic::log::log_info_at(
         c,
         r#ref,
         m!(
@@ -142,7 +140,7 @@ pub fn add_suggestions(
         code_action_prefix,
         true,
     )?;
-    orig::log_info_at_at_add_suggestion(
+    slean_tactic::log::log_info_at(
         c,
         r#ref,
         m!(
@@ -626,7 +624,7 @@ pub fn add_have_suggestion(
     if let Some(check_state) = check_state_q {
         let Some((tac2, msg2)) = mk_validated_tactic(t, &tac, &msg, check_state, None)? else {
             let m = mk_failed_to_make_tactic_msg(m!("a proof"), msg);
-            return orig::log_info_at_add_exact_suggestion(t, m).map(drop);
+            return slean_tactic::log::log_info(meta(t), m);
         };
         tac = tac2;
         msg = msg2;
@@ -769,7 +767,7 @@ pub fn add_rewrite_suggestion(
                 m!("an applicable rewrite lemma"),
                 m!(tac_msg, extra_msg),
             );
-            return orig::log_info_at_add_exact_suggestion(t, msg).map(drop);
+            return slean_tactic::log::log_info(meta(t), msg);
         };
         tac = tac2;
         tac_msg = tac_msg2;
@@ -834,7 +832,7 @@ pub fn add_exact_suggestion(
         ),
         SumView::Inr { val: message } => {
             if tactic_error_as_info {
-                orig::log_info_at_add_exact_suggestion(t, message.clone()).map(drop)
+                slean_tactic::log::log_info(meta(t), message.clone())
             } else {
                 slean_tactic::meta::tactic::util::throw_error(meta(t), message.clone())
             }
@@ -889,7 +887,7 @@ pub fn add_exact_suggestions(
         lean_calls::lean::message::NIL.get().clone(),
     )?;
     for message in messages {
-        orig::log_info_at_add_exact_suggestion(t, message)?;
+        slean_tactic::log::log_info(meta(t), message)?;
     }
     Ok(())
 }
