@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7fd2f16128996cff
+//! ports.txt fingerprint: 5c2293af87d2a5cd
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1149,32 +1149,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_SynthInstance, runtime_initialize_Lean_Util_FindMVar, runtime_initialize_Lean_Util_FindLevelMVar, runtime_initialize_Lean_Util_CollectLevelParams, runtime_initialize_Lean_Util_ReplaceLevel, runtime_initialize_Lean_PrettyPrinter_Delaborator_FieldNotation, runtime_initialize_Lean_PrettyPrinter_Delaborator_SubExpr, runtime_initialize_Lean_Elab_Config] meta [];
     forward [
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze(u8, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze def (UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore def (@& Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBool(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBool def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBoolAt(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBoolAt def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBoolAt___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBoolAt (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBool___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBool (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_canBottomUp(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.canBottomUp def (Object, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_canBottomUp___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.canBottomUp (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkKnowsType def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkKnowsType (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType___redArg(O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkKnowsType._redArg def (@& Object, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkKnowsType._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_inspectOutParams(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.inspectOutParams def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_inspectOutParams___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.inspectOutParams (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isTrivialBottomUp def (@& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isTrivialBottomUp (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isTrivialBottomUp._redArg def (@& Object, @& Object, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp___redArg___boxed(O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isTrivialBottomUp._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_tryUnify(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.tryUnify def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_tryUnify___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.tryUnify (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing(O, u8, u8, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing def (Erased, UInt8, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing (boxed)
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___redArg(u8, u8, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing._redArg def (UInt8, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing._redArg (boxed)
     ];
     aliases [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM];
     globals [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default];
@@ -1363,6 +1339,90 @@ lean_obj::export! {
     global l_Lean_pp_analyze_omitMax = crate::delab_analyze::option_globals::omit_max;
     global l_Lean_pp_analyze_knowsType = crate::delab_analyze::option_globals::knows_type;
     global l_Lean_pp_analyze_explicitHoles = crate::delab_analyze::option_globals::explicit_holes;
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.tryUnify" = crate::delab_analyze::analyze_m_entries::try_unify {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_tryUnify(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_tryUnify___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.inspectOutParams" = crate::delab_analyze::analyze_m_entries::inspect_out_params {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_inspectOutParams(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_inspectOutParams___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isTrivialBottomUp" = crate::delab_analyze::analyze_m_entries::is_trivial_bottom_up {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp___redArg(x0 borrowed, x5 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_isTrivialBottomUp___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.canBottomUp" = crate::delab_analyze::analyze_m_entries::can_bottom_up {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_canBottomUp(x0: lean_types::lean::expr::Expr, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: &lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio bool via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_canBottomUp___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing" = crate::delab_analyze::analyze_m_entries::with_knowing {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing(x0: _ O, x1: bool, x2: bool, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkKnowsType" = crate::delab_analyze::analyze_m_entries::check_knows_type {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType___redArg(x0 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_checkKnowsType___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBoolAt" = crate::delab_analyze::analyze_m_entries::annotate_bool_at {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBoolAt(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBoolAt___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBool" = crate::delab_analyze::analyze_m_entries::annotate_bool {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBool(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_annotateBool___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze" = crate::delab_analyze::analyze_m_entries::analyze {
+        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeApp" = crate::delab_analyze::analyze_m_entries::analyze_app {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeApp(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeApp___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeAppStaged" = crate::delab_analyze::analyze_m_entries::analyze_app_staged {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeAppStaged(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeAppStaged___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeConst" = crate::delab_analyze::analyze_m_entries::analyze_const {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeConst(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeConst___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeFVar" = crate::delab_analyze::analyze_m_entries::analyze_fvar {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeFVar(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeFVar___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeLam" = crate::delab_analyze::analyze_m_entries::analyze_lam {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeLam(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeLam___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeLet" = crate::delab_analyze::analyze_m_entries::analyze_let {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeLet(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeLet___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeMData" = crate::delab_analyze::analyze_m_entries::analyze_mdata {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeMData(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeMData___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzePi" = crate::delab_analyze::analyze_m_entries::analyze_pi {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzePi(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzePi___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeProj" = crate::delab_analyze::analyze_m_entries::analyze_proj {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeProj(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeProj___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeSort" = crate::delab_analyze::analyze_m_entries::analyze_sort {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeSort(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeSort___boxed;
+        red_arg l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeSort___redArg(void) boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_analyzeSort___redArg___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.maybeAddBlockImplicit" = crate::delab_analyze::analyze_m_entries::maybe_add_block_implicit {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_maybeAddBlockImplicit(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::AnalyzeM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyze_maybeAddBlockImplicit___boxed;
+    }
 }
 
 lean_obj::export! {

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: adc4b7672cc467ec
+//! ports.txt fingerprint: 95dcb14b7e5548aa
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -5049,7 +5049,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_SpecInfo, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_FVarUtil, runtime_initialize_Lean_Compiler_LCNF_Simp, runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_Level, runtime_initialize_Lean_Compiler_LCNF_Closure, runtime_initialize_Lean_Meta_Transform, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Specialize_addEntry(O, O) -> O; // Lean.Compiler.LCNF.Specialize.addEntry def (Object, Object) : Object
         l_Lean_Compiler_LCNF_Specialize_cacheSpec(O, O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.cacheSpec def (Object, TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_Specialize_cacheSpec___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.cacheSpec (boxed)
         l_Lean_Compiler_LCNF_Specialize_cacheSpec___redArg(O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.cacheSpec._redArg def (Object, TObject, @& TObject, Void) : Object
@@ -5067,6 +5066,9 @@ lean_obj::export! {
         boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main___boxed;
     }
     global l_Lean_Compiler_LCNF_specialize = crate::lcnf::specialize::specialize;
+    port "Lean.Compiler.LCNF.Specialize.addEntry" = crate::lcnf::specialize::cache_entries::add_entry {
+        fn l_Lean_Compiler_LCNF_Specialize_addEntry(x0: lean_types::lean::data::s_map::SMap<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>, x1: lean_types::lean::compiler::lcnf::specialize::CacheEntry) -> lean_types::lean::data::s_map::SMap<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>;
+    }
 }
 
 lean_obj::export! {

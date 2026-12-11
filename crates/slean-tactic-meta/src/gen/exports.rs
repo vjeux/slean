@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cf5c442ec5be1817
+//! ports.txt fingerprint: 5ff1066498e0b592
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1684,12 +1684,6 @@ lean_obj::export! {
         l_Lean_Meta_Try_Collector_OrdSet_isEmpty___boxed(O, O, O, O) -> O; // Lean.Meta.Try.Collector.OrdSet.isEmpty (boxed)
         l_Lean_Meta_Try_Collector_OrdSet_isEmpty___redArg(O) -> u8; // Lean.Meta.Try.Collector.OrdSet.isEmpty._redArg def (@& Object) : UInt8
         l_Lean_Meta_Try_Collector_OrdSet_isEmpty___redArg___boxed(O) -> O; // Lean.Meta.Try.Collector.OrdSet.isEmpty._redArg (boxed)
-        l_Lean_Meta_Try_Collector_checkInductive(O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.checkInductive def (@& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_checkInductive___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.checkInductive (boxed)
-        l_Lean_Meta_Try_Collector_getConfig(O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.getConfig def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_getConfig___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.getConfig (boxed)
-        l_Lean_Meta_Try_Collector_getConfig___redArg(O) -> O; // Lean.Meta.Try.Collector.getConfig._redArg def (@& Object, Void) : Object
-        l_Lean_Meta_Try_Collector_getConfig___redArg___boxed(O, O) -> O; // Lean.Meta.Try.Collector.getConfig._redArg (boxed)
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet def (Erased, @& Object, @& Object) : Object
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet___boxed(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet (boxed)
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg() -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg def (Void) : Object
@@ -1698,31 +1692,7 @@ lean_obj::export! {
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___boxed(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default (boxed)
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg() -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg def (Void) : Object
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg___boxed(O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg (boxed)
-        l_Lean_Meta_Try_Collector_isEligible(O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.isEligible def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_isEligible___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.isEligible (boxed)
-        l_Lean_Meta_Try_Collector_isEligible___redArg(O, O, O, O) -> O; // Lean.Meta.Try.Collector.isEligible._redArg def (@& TObject, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_isEligible___redArg___boxed(O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.isEligible._redArg (boxed)
-        l_Lean_Meta_Try_Collector_saveConst(O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveConst def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_saveConst___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveConst (boxed)
-        l_Lean_Meta_Try_Collector_saveConst___redArg(O, O) -> O; // Lean.Meta.Try.Collector.saveConst._redArg def (TObject, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_saveConst___redArg___boxed(O, O, O) -> O; // Lean.Meta.Try.Collector.saveConst._redArg (boxed)
-        l_Lean_Meta_Try_Collector_saveEqnCandidate(O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveEqnCandidate def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_saveEqnCandidate___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveEqnCandidate (boxed)
-        l_Lean_Meta_Try_Collector_saveFunInd(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveFunInd def (Object, TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_saveFunInd___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveFunInd (boxed)
-        l_Lean_Meta_Try_Collector_saveLibSearchCandidates(O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveLibSearchCandidates def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_saveLibSearchCandidates___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveLibSearchCandidates (boxed)
-        l_Lean_Meta_Try_Collector_saveUnfoldCandidate(O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveUnfoldCandidate def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_saveUnfoldCandidate___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveUnfoldCandidate (boxed)
-        l_Lean_Meta_Try_Collector_saveUnfoldCandidate___redArg(O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveUnfoldCandidate._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_saveUnfoldCandidate___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.saveUnfoldCandidate._redArg (boxed)
         l_Lean_Meta_Try_Collector_visit(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visit def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_visitApp(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visitApp def (Object, TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_visitApp___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visitApp (boxed)
-        l_Lean_Meta_Try_Collector_visitConst(O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visitConst def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_visitConst___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visitConst (boxed)
-        l_Lean_Meta_Try_Collector_visitConst___redArg(O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visitConst._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_visitConst___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visitConst._redArg (boxed)
         l_Lean_Meta_Try_Collector_visit___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visit (boxed)
     ];
     aliases [];
@@ -1750,6 +1720,51 @@ lean_obj::export! {
     port "Lean.Meta.Try.collect" = crate::meta::tactic::r#try::collect::exports::collect {
         fn l_Lean_Meta_Try_collect(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::r#try::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::r#try::collect::Result via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Try_collect___boxed;
+    }
+    port "Lean.Meta.Try.Collector.getConfig" = crate::meta::tactic::r#try::collect::m_entries::get_config {
+        fn l_Lean_Meta_Try_Collector_getConfig(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::r#try::Config via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_getConfig___boxed;
+        red_arg l_Lean_Meta_Try_Collector_getConfig___redArg(x0 borrowed, void) boxed l_Lean_Meta_Try_Collector_getConfig___redArg___boxed;
+    }
+    port "Lean.Meta.Try.Collector.saveConst" = crate::meta::tactic::r#try::collect::m_entries::save_const {
+        fn l_Lean_Meta_Try_Collector_saveConst(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_saveConst___boxed;
+        red_arg l_Lean_Meta_Try_Collector_saveConst___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Try_Collector_saveConst___redArg___boxed;
+    }
+    port "Lean.Meta.Try.Collector.isEligible" = crate::meta::tactic::r#try::collect::m_entries::is_eligible {
+        fn l_Lean_Meta_Try_Collector_isEligible(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_isEligible___boxed;
+        red_arg l_Lean_Meta_Try_Collector_isEligible___redArg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Try_Collector_isEligible___redArg___boxed;
+    }
+    port "Lean.Meta.Try.Collector.saveEqnCandidate" = crate::meta::tactic::r#try::collect::m_entries::save_eqn_candidate {
+        fn l_Lean_Meta_Try_Collector_saveEqnCandidate(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_saveEqnCandidate___boxed;
+    }
+    port "Lean.Meta.Try.Collector.saveUnfoldCandidate" = crate::meta::tactic::r#try::collect::m_entries::save_unfold_candidate {
+        fn l_Lean_Meta_Try_Collector_saveUnfoldCandidate(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_saveUnfoldCandidate___boxed;
+        red_arg l_Lean_Meta_Try_Collector_saveUnfoldCandidate___redArg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Try_Collector_saveUnfoldCandidate___redArg___boxed;
+    }
+    port "Lean.Meta.Try.Collector.visitConst" = crate::meta::tactic::r#try::collect::m_entries::visit_const {
+        fn l_Lean_Meta_Try_Collector_visitConst(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_visitConst___boxed;
+        red_arg l_Lean_Meta_Try_Collector_visitConst___redArg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Try_Collector_visitConst___redArg___boxed;
+    }
+    port "Lean.Meta.Try.Collector.saveFunInd" = crate::meta::tactic::r#try::collect::m_entries::save_fun_ind {
+        fn l_Lean_Meta_Try_Collector_saveFunInd(x0: lean_types::lean::expr::Expr, x1: lean_types::init::prelude::Name, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_saveFunInd___boxed;
+    }
+    port "Lean.Meta.Try.Collector.saveLibSearchCandidates" = crate::meta::tactic::r#try::collect::m_entries::save_lib_search_candidates {
+        fn l_Lean_Meta_Try_Collector_saveLibSearchCandidates(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_saveLibSearchCandidates___boxed;
+    }
+    port "Lean.Meta.Try.Collector.visitApp" = crate::meta::tactic::r#try::collect::m_entries::visit_app {
+        fn l_Lean_Meta_Try_Collector_visitApp(x0: lean_types::lean::expr::Expr, x1: lean_types::init::prelude::Name, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_visitApp___boxed;
+    }
+    port "Lean.Meta.Try.Collector.checkInductive" = crate::meta::tactic::r#try::collect::m_entries::check_inductive {
+        fn l_Lean_Meta_Try_Collector_checkInductive(x0: &lean_types::lean::local_context::LocalDecl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TryCollectorM<'_>;
+        boxed l_Lean_Meta_Try_Collector_checkInductive___boxed;
     }
 }
 
