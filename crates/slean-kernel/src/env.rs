@@ -1,0 +1,87 @@
+//! The environment: constants by name, with the order in which they were declared.
+
+use rustc_hash::FxHashMap;
+use slean_term::decl::*;
+use slean_term::*;
+
+/// A constant of the environment.
+#[derive(Clone, Debug)]
+pub struct Entry {
+    /// The constant.
+    pub info: ConstantInfo,
+    /// Its position in declaration order: a declaration checked at position `k` sees
+    /// only constants of order `< k`.
+    pub order: u32,
+}
+
+/// The constants known to the kernel.
+#[derive(Default)]
+pub struct Env {
+    entries: Vec<Entry>,
+    map: FxHashMap<NameId, u32>,
+    /// The entry of each name below `dense.len()` (`u32::MAX`: none), indexed by name id:
+    /// a store's name ids are dense, so most lookups need no hashing.
+    dense: Vec<u32>,
+}
+
+/// The largest name id the dense index covers (larger and local ids use the map).
+const DENSE_NAMES: u32 = 1 << 26;
+
+impl Env {
+    /// An empty environment.
+    pub fn new() -> Env {
+        Env::default()
+    }
+
+    /// The number of constants.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Whether there is no constant.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The constant named `n`, whatever its order.
+    #[inline]
+    pub fn get(&self, n: NameId) -> Option<&Entry> {
+        if let Some(&i) = self.dense.get(n.0 as usize) {
+            return (i != u32::MAX).then(|| &self.entries[i as usize]);
+        }
+        if n.0 < DENSE_NAMES {
+            return None;
+        }
+        self.map.get(&n).map(|&i| &self.entries[i as usize])
+    }
+
+    /// Adds a constant; returns false if the name is taken.
+    pub fn add(&mut self, info: ConstantInfo, order: u32) -> bool {
+        let n = info.name();
+        if self.map.contains_key(&n) {
+            return false;
+        }
+        let i = self.entries.len() as u32;
+        self.map.insert(n, i);
+        if n.0 < DENSE_NAMES {
+            if self.dense.len() <= n.0 as usize {
+                self.dense.resize(n.0 as usize + 1, u32::MAX);
+            }
+            self.dense[n.0 as usize] = i;
+        }
+        self.entries.push(Entry { info, order });
+        true
+    }
+
+    /// Replaces a constant in place (same name).
+    pub fn replace(&mut self, info: ConstantInfo) {
+        if let Some(&i) = self.map.get(&info.name()) {
+            self.entries[i as usize].info = info;
+        }
+    }
+
+    /// Iterates over the constants in insertion order.
+    pub fn iter(&self) -> impl Iterator<Item = &Entry> {
+        self.entries.iter()
+    }
+}

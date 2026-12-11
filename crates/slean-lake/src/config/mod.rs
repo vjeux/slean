@@ -1,0 +1,32 @@
+//! Ports of Lake's `Lake.Config.*` (`src/lake/Lake/Config`), one Rust module per Lean module, on
+//! the safe API (their entries are export!, `gen/exports.rs`). `Lake.Config.Defaults`, whose
+//! definitions are path constants Lean's initializer computes, is Lean's compiled code.
+
+pub mod artifact;
+pub mod cache;
+pub mod config_decl;
+pub mod config_target;
+pub mod context;
+pub mod defaults;
+pub mod dependency;
+pub mod dynlib;
+pub mod env;
+pub mod facet_config;
+pub mod glob;
+pub mod install_path;
+pub mod kinds;
+pub mod lake_config;
+pub mod lang;
+pub mod lean_config;
+pub mod lean_exe;
+pub mod lean_lib;
+pub mod lean_lib_config;
+pub mod module;
+pub mod monad;
+pub mod out_format;
+pub mod package;
+pub mod package_config;
+pub mod pattern;
+pub mod script;
+pub mod target_config;
+pub mod workspace;

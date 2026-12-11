@@ -1,0 +1,463 @@
+//! Lean/Declaration.lean: reducibility hints, the declaration and constant-info records and
+//! their accessors.
+
+use lean_obj::Nat;
+use lean_types::List;
+use lean_types::init::data::ord::basic::Ordering as LOrdering;
+use lean_types::init::prelude::{Name, NameApi};
+use lean_types::lean::declaration::{
+    AxiomVal, AxiomValApi, ConstantInfo, ConstantInfoView, ConstantVal, ConstantValApi,
+    ConstructorVal, ConstructorValApi, Declaration, DeclarationApi, DeclarationView,
+    DefinitionSafety, DefinitionVal, DefinitionValApi, InductiveType, InductiveTypeApi,
+    InductiveVal, InductiveValApi, OpaqueVal, OpaqueValApi, QuotKind, QuotVal, QuotValApi,
+    RecursorRule, RecursorVal, RecursorValApi, ReducibilityHints, ReducibilityHintsApi,
+    ReducibilityHintsView, TheoremValApi,
+};
+use lean_types::lean::expr::Expr;
+use lean_types::prelude::*;
+
+type LOption<T> = lean_types::Option<T>;
+
+/// `ReducibilityHints.getHeightEx h` (`lean_reducibility_hints_get_height`).
+pub fn get_height_ex(h: ReducibilityHints) -> u32 {
+    match h.view() {
+        ReducibilityHintsView::Regular { a0 } => a0,
+        _ => 0,
+    }
+}
+/// `ReducibilityHints.lt a b`: `abbrev` first, then higher definitions first, `opaque` last.
+pub fn hints_lt(a: &ReducibilityHints, b: &ReducibilityHints) -> bool {
+    use ReducibilityHintsView::*;
+    match (a.view(), b.view()) {
+        (Abbrev, Abbrev) => false,
+        (Abbrev, _) => true,
+        (Regular { a0: d1 }, Regular { a0: d2 }) => d1 > d2,
+        (Regular { .. }, Opaque) => true,
+        _ => false,
+    }
+}
+/// `ReducibilityHints.compare a b`.
+pub fn hints_compare(a: &ReducibilityHints, b: &ReducibilityHints) -> LOrdering {
+    use ReducibilityHintsView::*;
+    match (a.view(), b.view()) {
+        (Abbrev, Abbrev) => LOrdering::Eq,
+        (Abbrev, _) => LOrdering::Lt,
+        (Regular { .. }, Abbrev) => LOrdering::Gt,
+        (Regular { a0: d1 }, Regular { a0: d2 }) => match d2.cmp(&d1) {
+            std::cmp::Ordering::Less => LOrdering::Lt,
+            std::cmp::Ordering::Equal => LOrdering::Eq,
+            std::cmp::Ordering::Greater => LOrdering::Gt,
+        },
+        (Regular { .. }, Opaque) => LOrdering::Lt,
+        (Opaque, Opaque) => LOrdering::Eq,
+        (Opaque, _) => LOrdering::Gt,
+        _ => unreachable!(),
+    }
+}
+/// `ReducibilityHints.isAbbrev`.
+pub fn is_abbrev(h: &ReducibilityHints) -> bool {
+    matches!(h.view(), ReducibilityHintsView::Abbrev)
+}
+/// `ReducibilityHints.isRegular`.
+pub fn is_regular(h: &ReducibilityHints) -> bool {
+    matches!(h.view(), ReducibilityHintsView::Regular { .. })
+}
+
+/// `AxiomVal.isUnsafeEx v` (`lean_axiom_val_is_unsafe`).
+pub fn axiom_is_unsafe_ex(v: AxiomVal) -> bool {
+    v.is_unsafe()
+}
+/// `DefinitionVal.getSafetyEx v` (`lean_definition_val_get_safety`).
+pub fn definition_get_safety_ex(v: DefinitionVal) -> DefinitionSafety {
+    v.safety()
+}
+/// `OpaqueVal.isUnsafeEx v` (`lean_opaque_val_is_unsafe`).
+pub fn opaque_is_unsafe_ex(v: OpaqueVal) -> bool {
+    v.is_unsafe()
+}
+/// `mkDefinitionValEx` (`lean_mk_definition_val`).
+#[allow(clippy::too_many_arguments)]
+pub fn mk_definition_val_ex(
+    n: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    value: Expr,
+    hints: ReducibilityHints,
+    safety: DefinitionSafety,
+    all: List<Name>,
+) -> DefinitionVal {
+    DefinitionVal::mk(
+        ConstantVal::mk(n, level_params, ty),
+        value,
+        hints,
+        safety,
+        all,
+    )
+}
+/// `mkInductiveDeclEs` (`lean_mk_inductive_decl`).
+pub fn mk_inductive_decl_es(
+    lparams: List<Name>,
+    nparams: Nat,
+    types: List<InductiveType>,
+    is_unsafe: bool,
+) -> Declaration {
+    Declaration::induct_decl(lparams, nparams, types, is_unsafe)
+}
+/// `Declaration.isUnsafeInductiveDeclEx d` (`lean_is_unsafe_inductive_decl`).
+pub fn is_unsafe_inductive_decl_ex(d: Declaration) -> bool {
+    matches!(
+        d.view(),
+        DeclarationView::InductDecl {
+            is_unsafe: true,
+            ..
+        }
+    )
+}
+/// `Declaration.definitionVal! d`; not a definition panics as the original does.
+pub fn definition_val_bang(d: &Declaration) -> DefinitionVal {
+    match d.view() {
+        DeclarationView::DefnDecl { val } => val.clone(),
+        _ => crate::exports::lean_declaration::originals::definition_val_bang(d),
+    }
+}
+/// `[``Quot]` and `[``Quot, ``Quot.mk, ``Quot.lift, ``Quot.ind]`: closed lists (spec 002 FR16).
+static QUOT_TOP: lean_obj::LeanLazy<List<Name>> =
+    lean_obj::LeanLazy::new(|| List::from_vec(vec![super::closed::QUOT.get().clone()]));
+static QUOT_NAMES: lean_obj::LeanLazy<List<Name>> = lean_obj::LeanLazy::new(|| {
+    List::from_vec(
+        ["Quot", "Quot.mk", "Quot.lift", "Quot.ind"]
+            .iter()
+            .map(|s| super::closed::mk_name(s))
+            .collect(),
+    )
+});
+/// `Declaration.getTopLevelNames d`.
+pub fn get_top_level_names(d: Declaration) -> List<Name> {
+    let one = |c: &ConstantVal| List::from_vec(vec![c.name().clone()]);
+    match d.view() {
+        DeclarationView::AxiomDecl { val } => one(val.to_constant_val()),
+        DeclarationView::DefnDecl { val } => one(val.to_constant_val()),
+        DeclarationView::ThmDecl { val } => one(val.to_constant_val()),
+        DeclarationView::OpaqueDecl { val } => one(val.to_constant_val()),
+        DeclarationView::QuotDecl => QUOT_TOP.get().clone(),
+        DeclarationView::MutualDefnDecl { defns } => List::from_vec(
+            defns
+                .iter()
+                .map(|v| v.to_constant_val().name().clone())
+                .collect(),
+        ),
+        DeclarationView::InductDecl { types, .. } => {
+            List::from_vec(types.iter().map(|t| t.name().clone()).collect())
+        }
+        _ => unreachable!(),
+    }
+}
+/// `Declaration.getNames d`: the top-level names, `Quot`'s four, and each inductive type's
+/// recursor and constructors.
+pub fn get_names(d: Declaration) -> List<Name> {
+    match d.view() {
+        DeclarationView::QuotDecl => QUOT_NAMES.get().clone(),
+        DeclarationView::InductDecl { types, .. } => {
+            let mut v = Vec::new();
+            for t in types.iter() {
+                v.push(t.name().clone());
+                v.push(Name::str(
+                    t.name().clone(),
+                    super::closed::REC.get().clone(),
+                ));
+                v.extend(t.ctors().iter().map(|c| c.name().clone()));
+            }
+            List::from_vec(v)
+        }
+        _ => get_top_level_names(d),
+    }
+}
+/// `mkInductiveValEx` (`lean_mk_inductive_val`).
+#[allow(clippy::too_many_arguments)]
+pub fn mk_inductive_val_ex(
+    n: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    num_params: Nat,
+    num_indices: Nat,
+    all: List<Name>,
+    ctors: List<Name>,
+    num_nested: Nat,
+    is_rec: bool,
+    is_unsafe: bool,
+    is_reflexive: bool,
+) -> InductiveVal {
+    InductiveVal::mk(
+        ConstantVal::mk(n, level_params, ty),
+        num_params,
+        num_indices,
+        all,
+        ctors,
+        num_nested,
+        is_rec,
+        is_unsafe,
+        is_reflexive,
+    )
+}
+/// `InductiveVal.isRecEx v`.
+pub fn inductive_is_rec_ex(v: InductiveVal) -> bool {
+    v.is_rec()
+}
+/// `InductiveVal.isUnsafeEx v`.
+pub fn inductive_is_unsafe_ex(v: InductiveVal) -> bool {
+    v.is_unsafe()
+}
+/// `InductiveVal.isReflexiveEx v`.
+pub fn inductive_is_reflexive_ex(v: InductiveVal) -> bool {
+    v.is_reflexive()
+}
+/// `InductiveVal.numCtors v`.
+pub fn num_ctors(v: &InductiveVal) -> Nat {
+    Nat::from_u64(v.ctors().iter().count() as u64)
+}
+/// `InductiveVal.isNested v`.
+pub fn is_nested(v: &InductiveVal) -> bool {
+    !v.num_nested().is_zero()
+}
+/// `InductiveVal.numTypeFormers v`.
+pub fn num_type_formers(v: &InductiveVal) -> Nat {
+    Nat::from_u64(v.all().iter().count() as u64).add(v.num_nested())
+}
+/// `mkConstructorValEx` (`lean_mk_constructor_val`).
+#[allow(clippy::too_many_arguments)]
+pub fn mk_constructor_val_ex(
+    n: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    induct: Name,
+    cidx: Nat,
+    num_params: Nat,
+    num_fields: Nat,
+    is_unsafe: bool,
+) -> ConstructorVal {
+    ConstructorVal::mk(
+        ConstantVal::mk(n, level_params, ty),
+        induct,
+        cidx,
+        num_params,
+        num_fields,
+        is_unsafe,
+    )
+}
+/// `ConstructorVal.isUnsafeEx v`.
+pub fn constructor_is_unsafe_ex(v: ConstructorVal) -> bool {
+    v.is_unsafe()
+}
+/// `mkRecursorValEx` (`lean_mk_recursor_val`).
+#[allow(clippy::too_many_arguments)]
+pub fn mk_recursor_val_ex(
+    n: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    all: List<Name>,
+    num_params: Nat,
+    num_indices: Nat,
+    num_motives: Nat,
+    num_minors: Nat,
+    rules: List<RecursorRule>,
+    k: bool,
+    is_unsafe: bool,
+) -> RecursorVal {
+    RecursorVal::mk(
+        ConstantVal::mk(n, level_params, ty),
+        all,
+        num_params,
+        num_indices,
+        num_motives,
+        num_minors,
+        rules,
+        k,
+        is_unsafe,
+    )
+}
+/// `RecursorVal.kEx v`.
+pub fn recursor_k_ex(v: RecursorVal) -> bool {
+    v.k()
+}
+/// `RecursorVal.isUnsafeEx v`.
+pub fn recursor_is_unsafe_ex(v: RecursorVal) -> bool {
+    v.is_unsafe()
+}
+/// `RecursorVal.getMajorIdx v`.
+pub fn get_major_idx(v: &RecursorVal) -> Nat {
+    get_first_index_idx(v).add(v.num_indices())
+}
+/// `RecursorVal.getFirstIndexIdx v`.
+pub fn get_first_index_idx(v: &RecursorVal) -> Nat {
+    get_first_minor_idx(v).add(v.num_minors())
+}
+/// `RecursorVal.getFirstMinorIdx v`.
+pub fn get_first_minor_idx(v: &RecursorVal) -> Nat {
+    v.num_params().add(v.num_motives())
+}
+/// `mkQuotValEx` (`lean_mk_quot_val`).
+pub fn mk_quot_val_ex(n: Name, level_params: List<Name>, ty: Expr, kind: QuotKind) -> QuotVal {
+    QuotVal::mk(ConstantVal::mk(n, level_params, ty), kind)
+}
+
+fn constant_val(c: &ConstantInfo) -> &ConstantVal {
+    match c.view() {
+        ConstantInfoView::AxiomInfo { val } => val.to_constant_val(),
+        ConstantInfoView::DefnInfo { val } => val.to_constant_val(),
+        ConstantInfoView::ThmInfo { val } => val.to_constant_val(),
+        ConstantInfoView::OpaqueInfo { val } => val.to_constant_val(),
+        ConstantInfoView::QuotInfo { val } => val.to_constant_val(),
+        ConstantInfoView::InductInfo { val } => val.to_constant_val(),
+        ConstantInfoView::CtorInfo { val } => val.to_constant_val(),
+        ConstantInfoView::RecInfo { val } => val.to_constant_val(),
+        _ => unreachable!(),
+    }
+}
+/// `ConstantInfo.toConstantVal c`.
+pub fn to_constant_val(c: &ConstantInfo) -> ConstantVal {
+    constant_val(c).clone()
+}
+/// `ConstantInfo.isUnsafe c`.
+pub fn is_unsafe(c: &ConstantInfo) -> bool {
+    match c.view() {
+        ConstantInfoView::DefnInfo { val } => val.safety() == DefinitionSafety::Unsafe,
+        ConstantInfoView::AxiomInfo { val } => val.is_unsafe(),
+        ConstantInfoView::OpaqueInfo { val } => val.is_unsafe(),
+        ConstantInfoView::InductInfo { val } => val.is_unsafe(),
+        ConstantInfoView::CtorInfo { val } => val.is_unsafe(),
+        ConstantInfoView::RecInfo { val } => val.is_unsafe(),
+        _ => false,
+    }
+}
+/// `ConstantInfo.isPartial c`.
+pub fn is_partial(c: &ConstantInfo) -> bool {
+    matches!(c.view(), ConstantInfoView::DefnInfo { val } if val.safety() == DefinitionSafety::Partial)
+}
+/// `ConstantInfo.name c`.
+pub fn ci_name(c: &ConstantInfo) -> Name {
+    constant_val(c).name().clone()
+}
+/// `ConstantInfo.levelParams c`.
+pub fn level_params(c: &ConstantInfo) -> List<Name> {
+    constant_val(c).level_params().clone()
+}
+/// `ConstantInfo.numLevelParams c`.
+pub fn num_level_params(c: &ConstantInfo) -> Nat {
+    Nat::from_u64(constant_val(c).level_params().iter().count() as u64)
+}
+/// `ConstantInfo.type c`.
+pub fn ci_type(c: &ConstantInfo) -> Expr {
+    constant_val(c).r#type().clone()
+}
+/// `ConstantInfo.value? c allowOpaque`.
+pub fn value_q(c: ConstantInfo, allow_opaque: bool) -> LOption<Expr> {
+    LOption::from_option(match c.view() {
+        ConstantInfoView::DefnInfo { val } => Some(val.value().clone()),
+        ConstantInfoView::ThmInfo { val } if allow_opaque => Some(val.value().clone()),
+        ConstantInfoView::OpaqueInfo { val } if allow_opaque => Some(val.value().clone()),
+        _ => None,
+    })
+}
+/// `ConstantInfo.hasValue c allowOpaque`.
+pub fn has_value(c: &ConstantInfo, allow_opaque: bool) -> bool {
+    match c.view() {
+        ConstantInfoView::DefnInfo { .. } => true,
+        ConstantInfoView::ThmInfo { .. } | ConstantInfoView::OpaqueInfo { .. } => allow_opaque,
+        _ => false,
+    }
+}
+/// `ConstantInfo.value! c allowOpaque`; no value panics as the original does.
+pub fn value_bang(c: &ConstantInfo, allow_opaque: bool) -> Expr {
+    match c.view() {
+        ConstantInfoView::DefnInfo { val } => val.value().clone(),
+        ConstantInfoView::ThmInfo { val } if allow_opaque => val.value().clone(),
+        ConstantInfoView::OpaqueInfo { val } if allow_opaque => val.value().clone(),
+        _ => lean_calls::lean::declaration::value_bang(c, allow_opaque),
+    }
+}
+/// `ConstantInfo.hints c`: a definition's, else `opaque`.
+pub fn hints(c: &ConstantInfo) -> ReducibilityHints {
+    match c.view() {
+        ConstantInfoView::DefnInfo { val } => val.hints().clone(),
+        _ => ReducibilityHints::opaque(),
+    }
+}
+/// `ConstantInfo.isCtor`.
+pub fn is_ctor(c: &ConstantInfo) -> bool {
+    matches!(c.view(), ConstantInfoView::CtorInfo { .. })
+}
+/// `ConstantInfo.isAxiom`.
+pub fn is_axiom(c: &ConstantInfo) -> bool {
+    matches!(c.view(), ConstantInfoView::AxiomInfo { .. })
+}
+/// `ConstantInfo.isInductive`.
+pub fn is_inductive(c: &ConstantInfo) -> bool {
+    matches!(c.view(), ConstantInfoView::InductInfo { .. })
+}
+/// `ConstantInfo.isDefinition`.
+pub fn is_definition(c: &ConstantInfo) -> bool {
+    matches!(c.view(), ConstantInfoView::DefnInfo { .. })
+}
+/// `ConstantInfo.isTheorem`.
+pub fn is_theorem(c: &ConstantInfo) -> bool {
+    matches!(c.view(), ConstantInfoView::ThmInfo { .. })
+}
+/// `ConstantInfo.inductiveVal! c`; not an inductive panics as the original does.
+pub fn inductive_val_bang(c: &ConstantInfo) -> InductiveVal {
+    match c.view() {
+        ConstantInfoView::InductInfo { val } => val.clone(),
+        _ => lean_calls::lean::declaration::inductive_val_bang(c),
+    }
+}
+/// `ConstantInfo.all c`: the declarations of its mutual block.
+pub fn all(c: &ConstantInfo) -> List<Name> {
+    match c.view() {
+        ConstantInfoView::InductInfo { val } => val.all().clone(),
+        ConstantInfoView::DefnInfo { val } => val.all().clone(),
+        ConstantInfoView::ThmInfo { val } => val.all().clone(),
+        ConstantInfoView::OpaqueInfo { val } => val.all().clone(),
+        _ => List::from_vec(vec![ci_name(c)]),
+    }
+}
+/// `mkRecName declName`.
+pub fn mk_rec_name(n: Name) -> Name {
+    Name::str(n, super::closed::REC.get().clone())
+}
+
+/// `RecursorVal.getMajorInduct v`: the head constant of the major premise's type (the binder at
+/// `getMajorIdx`); an unexpected type shape panics as the original does.
+pub fn recursor_get_major_induct(v: lean_types::lean::declaration::RecursorVal) -> Name {
+    use lean_types::lean::declaration::RecursorValApi;
+    use lean_types::lean::expr::ExprView;
+    let idx = [
+        v.num_params(),
+        v.num_motives(),
+        v.num_minors(),
+        v.num_indices(),
+    ]
+    .iter()
+    .try_fold(0usize, |acc, n| n.to_u64().map(|n| acc + n as usize));
+    let found = idx.and_then(|idx| {
+        let mut e = v.to_constant_val().r#type().clone();
+        for _ in 0..idx {
+            e = match e.view() {
+                ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
+                _ => return None,
+            };
+        }
+        let d = match e.view() {
+            ExprView::ForallE { binder_type, .. } | ExprView::Lam { binder_type, .. } => {
+                binder_type.clone()
+            }
+            _ => return None,
+        };
+        match crate::vocab::expr::get_app_fn(&d).view() {
+            ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
+            _ => None,
+        }
+    });
+    match found {
+        Some(n) => n,
+        None => crate::exports::lean_declaration::originals::recursor_get_major_induct(v.clone()),
+    }
+}

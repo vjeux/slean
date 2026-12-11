@@ -1,0 +1,665 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part four: equational
+//! E-matching theorems (`mkEMatchEqTheoremCore`, `mkEMatchEqBwdTheoremCore`, `mkEMatchEqTheorem`,
+//! `mkEMatchEqTheoremsForDef?`), theorems from declarations (`getProofFor`, `mkEMatchTheorem`,
+//! `mkEMatchTheoremForDecl`), `inferEMatchProofType`, `splitWhileForbidden`, `mkEqBwdPattern`, and
+//! the kind printers (`toAttributeCore`, `toAttribute`, `explainFailure`, `isEqLhs`,
+//! `isDefault`).
+//!
+//! Safe code over MetaM and lean-types views; entries from export!.
+
+use crate::handles::Res;
+use lean_calls::lean::meta::tactic::grind::e_match_theorem as emt;
+use lean_obj::{LArray, LString, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::tactic::grind::extension::{
+    EMatchTheorem, EMatchTheoremConstraint, EMatchTheoremKind, EMatchTheoremKindView,
+    SymbolPriorities,
+};
+use lean_types::lean::meta::tactic::grind::theorems::Origin;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_meta::basic::MetaOps;
+use slean_meta::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    NOT = "Not",
+    AND = "And",
+    OR = "Or",
+    EQ = "Eq",
+    IFF = "Iff",
+    HEQ = "HEq",
+    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
+    CLS_PATTERN = "grind.debug.ematch.pattern",
+}
+
+/// `mkEqBwdPattern u α lhs rhs`.
+pub fn mk_eq_bwd_pattern(u: List<Level>, alpha: Expr, lhs: Expr, rhs: Expr) -> Expr {
+    let c = Expr::r#const(EQ_BWD_PATTERN.get().clone(), u);
+    [alpha, lhs, rhs].into_iter().fold(c, Expr::app)
+}
+
+/// `splitWhileForbidden pat`: the pattern split through `Not`, `And`, `Or` and the equalities.
+pub fn split_while_forbidden(pat: &Expr) -> Vec<Expr> {
+    let (f, args) = spine(pat);
+    if let Some(a) = app_of(&f, &args, NOT.get(), 1) {
+        return split_while_forbidden(&a[0]);
+    }
+    for (n, k, i, j) in [
+        (AND.get(), 2, 0, 1),
+        (OR.get(), 2, 0, 1),
+        (EQ.get(), 3, 1, 2),
+        (IFF.get(), 2, 0, 1),
+        (HEQ.get(), 4, 1, 3),
+    ] {
+        if let Some(a) = app_of(&f, &args, n, k) {
+            let mut l = split_while_forbidden(&a[i]);
+            l.extend(split_while_forbidden(&a[j]));
+            return l;
+        }
+    }
+    vec![pat.clone()]
+}
+
+/// `preprocessMatchCongrEqType type` (private): in a `match` congruence equation, each
+/// discriminant `a` with a hypothesis `h : a = v` (or `HEq a v`) becomes the generalization gadget
+/// `Grind.genPattern h a v` (or `genHEqPattern`) in the equation's left-hand side.
+fn preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    use slean_meta::expr_match::safe::app_args_m;
+    let ty0 = ty.clone();
+    m.forall_telescope_reducing(ty, false, false, |m, hs, result_type| {
+        let lhs = if let Some(a) = app_args_m(m, &result_type, EQ.get(), 3) {
+            a[1].clone()
+        } else if let Some(a) = app_args_m(m, &result_type, HEQ.get(), 4) {
+            a[1].clone()
+        } else {
+            return Ok(ty0);
+        };
+        let (lhs_fn, mut args) = app_fn_args(&lhs);
+        let decl_name = match lhs_fn.view() {
+            lean_types::lean::expr::ExprView::Const { decl_name, .. } => decl_name.clone(),
+            _ => return Ok(ty0),
+        };
+        let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut()).clone();
+        let Some(info) = slean_meta::imports::get_matcher_info_q(&env, &decl_name) else {
+            return Ok(ty0);
+        };
+        // `MatcherInfo.getDiscrRange`: after the parameters and the motive.
+        let start = info
+            .num_params()
+            .to_small()
+            .unwrap_or(usize::MAX)
+            .saturating_add(1);
+        let stop = start.saturating_add(info.num_discrs().to_small().unwrap_or(0));
+        for h in hs {
+            let h_ty = m.infer_type(h.clone())?;
+            let (f, h_args) = spine(&slean_meta::offset::instantiate_mvars_if_mvar_app(m, &h_ty));
+            if let Some(a) = app_of(&f, &h_args, EQ.get(), 3) {
+                let (alpha, l, r) = (a[0].clone(), a[1].clone(), a[2].clone());
+                for i in start..stop {
+                    if args
+                        .get(i)
+                        .is_some_and(|x| lean_calls::lean::expr::eqv(&l, x))
+                    {
+                        let us = const_levels(&f);
+                        args[i] =
+                            crate::e_match_theorem::mk_gen_pattern(us, alpha, h.clone(), l, r);
+                        break;
+                    }
+                }
+            } else if let Some(a) = app_of(&f, &h_args, HEQ.get(), 4) {
+                let (alpha, l, beta, r) = (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
+                for i in start..stop {
+                    if args
+                        .get(i)
+                        .is_some_and(|x| lean_calls::lean::expr::eqv(&l, x))
+                    {
+                        let us = const_levels(&f);
+                        args[i] = crate::e_match_theorem::mk_gen_heq_pattern(
+                            us,
+                            alpha,
+                            beta,
+                            h.clone(),
+                            l,
+                            r,
+                        );
+                        break;
+                    }
+                }
+            }
+        }
+        let lhs_new = args.into_iter().fold(lhs_fn, Expr::app);
+        let (result_fn, mut result_args) = app_fn_args(&result_type);
+        if result_args.len() > 1 {
+            result_args[1] = lhs_new;
+        }
+        let result_type = result_args.into_iter().fold(result_fn, Expr::app);
+        slean_meta::binding::mk_forall_fvars(
+            m,
+            &LArray::from_vec(hs.to_vec()),
+            result_type,
+            false,
+            true,
+            true,
+            lean_types::lean::expr::BinderInfo::Implicit,
+        )
+    })
+}
+
+/// `e.getAppFn` and `e.getAppArgs` (no annotation cleanup).
+fn app_fn_args(e: &Expr) -> (Expr, Vec<Expr>) {
+    let mut f = e.clone();
+    let mut args = Vec::new();
+    while let lean_types::lean::expr::ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        let next = r#fn.clone();
+        f = next;
+    }
+    args.reverse();
+    (f, args)
+}
+
+/// `f.constLevels!` (`[]` for a non-constant, after Lean's panic).
+fn const_levels(f: &Expr) -> List<Level> {
+    match f.view() {
+        lean_types::lean::expr::ExprView::Const { us, .. } => us.clone(),
+        _ => List::nil(),
+    }
+}
+
+/// `inferEMatchProofType proof gen` (private).
+fn infer_ematch_proof_type(m: &mut MetaM<'_>, proof: &Expr, r#gen: bool) -> Res<Expr> {
+    let ty = lean_calls::lean::meta::basic::infer_type(m, proof.clone())?;
+    if emt::is_match_congr_eq_const(m.inner_mut(), proof.clone())? {
+        preprocess_match_congr_eq_type(m, ty)
+    } else if r#gen {
+        detect_generalized_patterns_q(m, ty)
+    } else {
+        Ok(ty)
+    }
+}
+
+fn trace(
+    m: &mut MetaM<'_>,
+    msg: impl FnOnce() -> lean_types::lean::message::MessageData,
+) -> Res<()> {
+    slean_core::rt::trace::trace(m, CLS_PATTERN.get(), msg)
+}
+
+/// `mkEMatchEqTheoremCore origin levelParams proof normalizePattern useLhs gen showInfo`: the
+/// equation's left- (or right-) hand side as its pattern.
+#[allow(clippy::too_many_arguments)]
+pub fn mk_ematch_eq_theorem_core(
+    m: &mut MetaM<'_>,
+    origin: Origin,
+    level_params: LArray<Name>,
+    proof: Expr,
+    normalize_pattern: bool,
+    use_lhs: bool,
+    r#gen: bool,
+    show_info: bool,
+) -> Res<EMatchTheorem> {
+    let ty = infer_ematch_proof_type(m, &proof, r#gen)?;
+    let o = origin.clone();
+    let (num_params, patterns) = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
+        let d = slean_meta::offset::instantiate_mvars_if_mvar_app(m, &ty);
+        let (f, args) = spine(&d);
+        let (lhs, rhs) = if let Some(a) = app_of(&f, &args, EQ.get(), 3) {
+            (a[1].clone(), a[2].clone())
+        } else if let Some(a) = app_of(&f, &args, IFF.get(), 2) {
+            (a[0].clone(), a[1].clone())
+        } else if let Some(a) = app_of(&f, &args, HEQ.get(), 4) {
+            (a[1].clone(), a[3].clone())
+        } else {
+            return slean_meta::synth_instance::throw_error(
+                m,
+                m!(
+                    "invalid E-matching equality theorem, conclusion must be an equality",
+                    indent_expr(&ty)
+                ),
+            );
+        };
+        let pat = if use_lhs { lhs } else { rhs };
+        {
+            let (op, p) = (crate::theorems::pp(o.clone()), pat.clone());
+            trace(m, || {
+                m!(
+                    "mkEMatchEqTheoremCore: origin: ",
+                    op,
+                    ", pat: ",
+                    p,
+                    ", useLhs: ",
+                    if use_lhs { "true" } else { "false" }
+                )
+            })?;
+        }
+        let pat = crate::emt_collect::preprocess_pattern(m, pat, normalize_pattern)?;
+        if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), CLS_PATTERN.get()) {
+            let cfg = crate::e_match_theorem::norm_config();
+            let n = lean_calls::lean::meta::tactic::grind::util::normalize(m, pat.clone(), cfg)?;
+            let p = pat.clone();
+            trace(m, || {
+                m!("mkEMatchEqTheoremCore: after preprocessing: ", p, ", ", n)
+            })?;
+        }
+        let xs_arr = LArray::from_vec(xs.to_vec());
+        let pats = split_while_forbidden(&lean_calls::lean::expr::r_abstract(&pat, &xs_arr));
+        Ok((Nat::from_u64(xs.len() as u64), List::from_vec(pats)))
+    })?;
+    let kind = if use_lhs {
+        EMatchTheoremKind::eq_lhs(r#gen)
+    } else {
+        EMatchTheoremKind::eq_rhs(r#gen)
+    };
+    crate::emt_core::mk_ematch_theorem_core(
+        m,
+        origin,
+        level_params,
+        num_params,
+        proof,
+        patterns,
+        kind,
+        List::nil(),
+        show_info,
+        false,
+    )
+}
+
+/// `mkEMatchEqBwdTheoremCore origin levelParams proof showInfo`: the whole equation (as
+/// `Grind.eqBwdPattern`) as the pattern.
+pub fn mk_ematch_eq_bwd_theorem_core(
+    m: &mut MetaM<'_>,
+    origin: Origin,
+    level_params: LArray<Name>,
+    proof: Expr,
+    show_info: bool,
+) -> Res<EMatchTheorem> {
+    let ty = infer_ematch_proof_type(m, &proof, false)?;
+    let (num_params, patterns) = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
+        let (f, args) = spine(&ty);
+        let Some(a) = app_of(&f, &args, EQ.get(), 3) else {
+            return slean_meta::synth_instance::throw_error(
+                m,
+                m!(
+                    "invalid E-matching `←=` theorem, conclusion must be an equality",
+                    indent_expr(&ty)
+                ),
+            );
+        };
+        let us = match f.view() {
+            lean_types::lean::expr::ExprView::Const { us, .. } => us.clone(),
+            _ => List::nil(),
+        };
+        let pat = mk_eq_bwd_pattern(us, a[0].clone(), a[1].clone(), a[2].clone());
+        let pat = crate::emt_collect::preprocess_pattern(m, pat, true)?;
+        let xs_arr = LArray::from_vec(xs.to_vec());
+        let pat = lean_calls::lean::expr::r_abstract(&pat, &xs_arr);
+        Ok((Nat::from_u64(xs.len() as u64), List::from_vec(vec![pat])))
+    })?;
+    crate::emt_core::mk_ematch_theorem_core(
+        m,
+        origin,
+        level_params,
+        num_params,
+        proof,
+        patterns,
+        EMatchTheoremKind::eq_bwd(),
+        List::nil(),
+        show_info,
+        false,
+    )
+}
+
+/// `getProofFor declName` (private): the theorem's constant at its universe parameters.
+fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
+    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        return slean_meta::synth_instance::throw_error(
+            m,
+            m!("Unknown constant `", decl_name.clone(), "`"),
+        );
+    };
+    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+        let ty = lean_calls::lean::declaration::r_type(&info);
+        if !lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
+            return slean_meta::synth_instance::throw_error(
+                m,
+                m!(
+                    "invalid E-matching theorem `",
+                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    "`, type is not a proposition"
+                ),
+            );
+        }
+    }
+    let us: Vec<Level> = lean_calls::lean::declaration::level_params(&info)
+        .iter()
+        .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+        .collect();
+    Ok(Expr::r#const(decl_name.clone(), List::from_vec(us)))
+}
+
+/// `mkEMatchTheorem declName numParams patterns kind minIndexable cnstrs`.
+pub fn mk_ematch_theorem(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    num_params: Nat,
+    patterns: List<Expr>,
+    kind: EMatchTheoremKind,
+    min_indexable: bool,
+    cnstrs: List<EMatchTheoremConstraint>,
+) -> Res<EMatchTheorem> {
+    let proof = get_proof_for(m, &decl_name)?;
+    crate::emt_core::mk_ematch_theorem_core(
+        m,
+        Origin::decl(decl_name),
+        LArray::new(),
+        num_params,
+        proof,
+        patterns,
+        kind,
+        cnstrs,
+        false,
+        min_indexable,
+    )
+}
+
+/// `mkEMatchEqTheorem declName normalizePattern useLhs gen showInfo`.
+pub fn mk_ematch_eq_theorem(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    normalize_pattern: bool,
+    use_lhs: bool,
+    r#gen: bool,
+    show_info: bool,
+) -> Res<EMatchTheorem> {
+    let proof = get_proof_for(m, &decl_name)?;
+    mk_ematch_eq_theorem_core(
+        m,
+        Origin::decl(decl_name),
+        LArray::new(),
+        proof,
+        normalize_pattern,
+        use_lhs,
+        r#gen,
+        show_info,
+    )
+}
+
+/// `EMatchTheoremKind.toAttributeCore kind`.
+pub fn to_attribute_core(kind: &EMatchTheoremKind) -> &'static str {
+    use EMatchTheoremKindView as V;
+    match kind.view() {
+        V::EqLhs { r#gen: true } => "= gen",
+        V::EqLhs { r#gen: false } => "=",
+        V::EqRhs { r#gen: true } => "=_ gen",
+        V::EqRhs { r#gen: false } => "=_",
+        V::EqBoth { r#gen: false } => "_=_",
+        V::EqBoth { r#gen: true } => "_=_ gen",
+        V::EqBwd => "←=",
+        V::Fwd => "→",
+        V::Bwd { r#gen: false } => "←",
+        V::Bwd { r#gen: true } => "← gen",
+        V::LeftRight => "=>",
+        V::RightLeft => "<=",
+        V::Default { r#gen: false } => ".",
+        V::Default { r#gen: true } => ". gen",
+        _ => "",
+    }
+}
+
+/// `EMatchTheoremKind.toAttribute k minIndexable`.
+pub fn to_attribute(k: &EMatchTheoremKind, min_indexable: bool) -> String {
+    if matches!(k.view(), EMatchTheoremKindView::User) {
+        "[grind]".to_string()
+    } else if min_indexable {
+        format!("[grind! {}]", to_attribute_core(k))
+    } else {
+        format!("[grind {}]", to_attribute_core(k))
+    }
+}
+
+/// `EMatchTheoremKind.explainFailure k` (private).
+fn explain_failure(k: &EMatchTheoremKind) -> Res<&'static str> {
+    use EMatchTheoremKindView as V;
+    Ok(match k.view() {
+        V::EqLhs { .. } => {
+            "failed to find pattern in the left-hand side of the theorem's conclusion"
+        }
+        V::EqRhs { .. } => {
+            "failed to find pattern in the right-hand side of the theorem's conclusion"
+        }
+        V::EqBwd => "failed to use theorem's conclusion as a pattern",
+        V::Fwd => "failed to find patterns in the antecedents of the theorem",
+        V::Bwd { .. } => "failed to find patterns in the theorem's conclusion",
+        V::LeftRight => "failed to find patterns searching from left to right",
+        V::RightLeft => "failed to find patterns searching from right to left",
+        V::Default { .. } => "failed to find patterns",
+        _ => {
+            return crate::handles::panic_m(
+                "PANIC at Lean.Meta.Grind.EMatchTheoremKind.explainFailure Lean.Meta.Tactic.Grind.EMatchTheorem:333:16: unreachable code has been reached",
+            );
+        }
+    })
+}
+
+/// `EMatchTheoremKind.isEqLhs k`.
+pub fn is_eq_lhs(k: &EMatchTheoremKind) -> bool {
+    matches!(k.view(), EMatchTheoremKindView::EqLhs { .. })
+}
+
+/// `EMatchTheoremKind.isDefault k`.
+pub fn is_default(k: &EMatchTheoremKind) -> bool {
+    matches!(k.view(), EMatchTheoremKindView::Default { .. })
+}
+
+/// `mkEMatchTheoremForDecl declName thmKind prios showInfo minIndexable`.
+pub fn mk_ematch_theorem_for_decl(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    thm_kind: EMatchTheoremKind,
+    prios: SymbolPriorities,
+    show_info: bool,
+    min_indexable: bool,
+) -> Res<EMatchTheorem> {
+    let proof = get_proof_for(m, &decl_name)?;
+    let r = crate::emt_collect::mk_ematch_theorem_with_kind_q(
+        m,
+        Origin::decl(decl_name.clone()),
+        LArray::new(),
+        proof,
+        thm_kind.clone(),
+        prios,
+        true,
+        show_info,
+        min_indexable,
+    )?;
+    match r.get() {
+        Some(t) => Ok(t.clone()),
+        None => {
+            let attr = to_attribute(&thm_kind, min_indexable);
+            let why = explain_failure(&thm_kind)?;
+            slean_meta::synth_instance::throw_error(
+                m,
+                m!(
+                    "`@",
+                    attr.as_str(),
+                    " theorem ",
+                    lean_calls::lean::message::of_const_name(decl_name, false),
+                    "` ",
+                    why,
+                    ", consider using different options or the `grind_pattern` command"
+                ),
+            )
+        }
+    }
+}
+
+/// `mkEMatchEqTheoremsForDef? declName showInfo`: the equation theorems of a definition.
+pub fn mk_ematch_eq_theorems_for_def_q(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    show_info: bool,
+) -> Res<LOption<LArray<EMatchTheorem>>> {
+    let Some(eqns) = lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name)?
+        .get()
+        .cloned()
+    else {
+        return Ok(LOption::none());
+    };
+    let mut out = Vec::with_capacity(eqns.len());
+    for eqn in eqns.iter() {
+        out.push(mk_ematch_eq_theorem(
+            m,
+            eqn.clone(),
+            true,
+            true,
+            false,
+            show_info,
+        )?);
+    }
+    Ok(LOption::some(LArray::from_vec(out)))
+}
+
+// C entry signatures (owned arguments where the compiled code passes them owned).
+
+/// `splitWhileForbidden`'s C entry signature.
+pub fn entry_split_while_forbidden(pat: Expr) -> List<Expr> {
+    List::from_vec(split_while_forbidden(&pat))
+}
+
+/// `toAttributeCore`'s C entry signature.
+pub fn entry_to_attribute_core(k: &EMatchTheoremKind) -> LString {
+    LString::new(to_attribute_core(k))
+}
+
+/// `toAttribute`'s C entry signature.
+pub fn entry_to_attribute(k: &EMatchTheoremKind, min_indexable: bool) -> LString {
+    LString::new(&to_attribute(k, min_indexable))
+}
+
+/// `explainFailure`'s C entry signature.
+pub fn entry_explain_failure(k: &EMatchTheoremKind) -> LString {
+    LString::new(explain_failure(k).unwrap_or(""))
+}
+
+/// `inferEMatchProofType`'s C entry signature.
+pub fn entry_infer_ematch_proof_type(m: &mut MetaM<'_>, proof: Expr, r#gen: bool) -> Res<Expr> {
+    infer_ematch_proof_type(m, &proof, r#gen)
+}
+
+/// `getProofFor`'s C entry signature.
+pub fn entry_get_proof_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
+    get_proof_for(m, &decl_name)
+}
+
+/// `preprocessMatchCongrEqType`'s C entry signature.
+pub fn entry_preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
+    preprocess_match_congr_eq_type(m, ty)
+}
+
+lean_obj::import! {
+    /// `recordExtraModUseFromDecl declName isMeta` at `MetaM` (the module's specialization).
+    fn record_extra_mod_use_from_decl(m: &mut MetaM<'_>, decl_name: Name, is_meta: u8) -> Res<lean_obj::Obj> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_detectGeneralizedPatterns_x3f_spec__2"(decl_name, is_meta, m..4);
+}
+
+slean_sym::name! {
+    GEN_PATTERN = "Lean.Grind.genPattern",
+}
+
+/// `detectGeneralizedPatterns? type` (private): the hypotheses `h : x = e` (or `HEq x e`) of
+/// `type` whose `x` is one of its own variables not in `e` become `Grind.genPattern`
+/// (`genHEqPattern`) markers on `x` in the conclusion; `type` itself when none applies.
+pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
+    use lean_calls::lean::meta::tactic::f_var_subst as fvs;
+    use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
+    record_extra_mod_use_from_decl(m, GEN_PATTERN.get().clone(), 0)?;
+    let ty0 = ty.clone();
+    m.forall_telescope_reducing(ty, false, false, |m, hs, result_type| {
+        // `isTarget? lhs rhs s`.
+        let is_target = |lhs: &Expr,
+                         rhs: &Expr,
+                         s: &FVarSubst|
+         -> Option<(lean_types::lean::expr::FVarId, Expr)> {
+            let lean_types::lean::expr::ExprView::Fvar { fvar_id } = lhs.view() else {
+                return None;
+            };
+            if !hs.iter().any(|h| lean_calls::lean::expr::eqv(h, lhs)) {
+                return None;
+            }
+            if lean_calls::lean::expr::contains_f_var(rhs, fvar_id) {
+                return None;
+            }
+            if fvs::contains(s, fvar_id) {
+                return None;
+            }
+            Some((fvar_id.clone(), fvs::apply(s.clone(), rhs)))
+        };
+        // `{}`: the empty association list.
+        let mut s = FVarSubst::from_obj(lean_obj::Obj::boxed(0));
+        for h in hs {
+            let h_ty = m.infer_type(h.clone())?;
+            let (f, args) = spine(&slean_meta::offset::instantiate_mvars_if_mvar_app(m, &h_ty));
+            if let Some(a) = app_of(&f, &args, EQ.get(), 3) {
+                let (alpha, lhs, rhs) = (a[0].clone(), a[1].clone(), a[2].clone());
+                let Some((fvar_id, rhs)) = is_target(&lhs, &rhs, &s) else {
+                    continue;
+                };
+                let p = crate::e_match_theorem::mk_gen_pattern(
+                    const_levels(&f),
+                    alpha,
+                    h.clone(),
+                    lhs,
+                    rhs,
+                );
+                s = fvs::insert(s, fvar_id, p);
+            } else if let Some(a) = app_of(&f, &args, HEQ.get(), 4) {
+                let (alpha, lhs, beta, rhs) =
+                    (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
+                let Some((fvar_id, rhs)) = is_target(&lhs, &rhs, &s) else {
+                    continue;
+                };
+                let p = crate::e_match_theorem::mk_gen_heq_pattern(
+                    const_levels(&f),
+                    alpha,
+                    beta,
+                    h.clone(),
+                    lhs,
+                    rhs,
+                );
+                s = fvs::insert(s, fvar_id, p);
+            }
+        }
+        if fvs::is_empty(&s) {
+            return Ok(ty0);
+        }
+        let result_type2 = fvs::apply(s, &result_type);
+        if lean_calls::lean::expr::eqv(&result_type2, &result_type) {
+            return Ok(ty0);
+        }
+        slean_meta::binding::mk_forall_fvars(
+            m,
+            &LArray::from_vec(hs.to_vec()),
+            result_type2,
+            false,
+            true,
+            true,
+            lean_types::lean::expr::BinderInfo::Implicit,
+        )
+    })
+}
+
+/// `detectGeneralizedPatterns?`'s C entry signature.
+pub fn entry_detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
+    detect_generalized_patterns_q(m, ty)
+}

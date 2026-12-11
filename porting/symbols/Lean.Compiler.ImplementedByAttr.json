@@ -1,0 +1,5 @@
+{"module": "Lean.Compiler.ImplementedByAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Compiler.ImplementedByAttr","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Compiler_ImplementedByAttr"},
+{"boxed":null,"by_library":{"ImportGraph":1,"Lean":7},"decl":"Lean.Compiler.getImplementedBy?","form":"call","modules":6,"references":8,"symbol":"l_Lean_Compiler_getImplementedBy_x3f"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.setImplementedBy","form":"call","modules":3,"references":3,"symbol":"l_Lean_Compiler_setImplementedBy"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Match.MatchPatternAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Match.MatchPatternAttr","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Match_MatchPatternAttr"},
+{"boxed":"l_Lean_hasMatchPatternAttribute___boxed","by_library":{"Lean":6},"decl":"Lean.hasMatchPatternAttribute","form":"call","modules":3,"references":6,"symbol":"l_Lean_hasMatchPatternAttribute"}
+]}

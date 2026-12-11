@@ -1,0 +1,1891 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Command.lean` (Copyright Microsoft Corporation, Apache
+//! 2.0): the command elaborator's monad accessors and scope management. The elaborator driver,
+//! linters, lifts and instances stay compiled for now.
+
+pub mod with_weak_namespace;
+
+use lean_obj::closure::Closure;
+use lean_obj::{Nat, Obj, Value};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
+use lean_types::lean::elab::command::{ContextApi, StateApi};
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CommandM;
+use lean_types::{List, ListApi};
+
+type CommandResult<T> = Result<T, Exception>;
+
+/// Runs the action `x` (a Lean `CommandElabM` closure) in `m`.
+pub(crate) fn run(m: &mut impl lean_obj::monad::MonadHandle, x: &Obj) -> CommandResult<Obj> {
+    Closure::cast_ref(x)
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)
+}
+
+/// `Command.getRef`: the current reference.
+pub fn get_ref(m: &mut CommandM<'_>) -> CommandResult<Syntax> {
+    Ok(m.ctx().r#ref().clone())
+}
+
+/// `Command.getCurrMacroScope`.
+pub fn get_curr_macro_scope(m: &mut CommandM<'_>) -> CommandResult<Nat> {
+    Ok(m.ctx().curr_macro_scope().clone())
+}
+
+/// `Command.getMainModule`: the environment's main module.
+pub fn get_main_module(m: &mut CommandM<'_>) -> CommandResult<Name> {
+    Ok(m.with_state(|s| lean_calls::lean::environment::main_module(s.env())))
+}
+
+/// `Command.withFreshMacroScope x`: `x` under a fresh macro scope.
+pub fn with_fresh_macro_scope(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    let fresh = m.with_state(|s| s.next_macro_scope().clone());
+    let next = fresh.add(&Nat::from_u64(1));
+    m.state().update(|s| s.with_next_macro_scope(next));
+    let ctx = m.ctx().clone().with_curr_macro_scope(fresh);
+    m.with_ctx(&ctx, |m| run(m, &x))
+}
+
+/// `getScope`: the current (innermost) scope.
+pub fn get_scope(m: &mut CommandM<'_>) -> CommandResult<Scope> {
+    Ok(m.with_state(|s| {
+        s.scopes()
+            .iter()
+            .next()
+            .cloned()
+            .expect("the scope stack is never empty")
+    }))
+}
+
+/// `getScopes`: the scopes, innermost first.
+pub fn get_scopes(m: &mut CommandM<'_>) -> CommandResult<List<Scope>> {
+    Ok(m.with_state(|s| s.scopes().clone()))
+}
+
+/// The scope stack with its head replaced by `f` of it.
+fn map_head(scopes: &List<Scope>, f: impl FnOnce(&Scope) -> Scope) -> List<Scope> {
+    let mut v: Vec<Scope> = scopes.iter().cloned().collect();
+    let head = f(v.first().expect("the scope stack is never empty"));
+    v[0] = head;
+    List::from_vec(v)
+}
+
+/// Applies Lean function `f : Scope → Scope`.
+fn apply_scope_fn(f: &Obj, s: &Scope) -> Scope {
+    Scope::from_obj(Closure::cast_ref(f).apply1(s.clone().into_obj()))
+}
+
+/// `modifyScope f`: the current scope updated by `f`.
+pub fn modify_scope(m: &mut CommandM<'_>, f: Obj) -> CommandResult<()> {
+    m.state().update(|s| {
+        let scopes = map_head(s.scopes(), |h| apply_scope_fn(&f, h));
+        s.with_scopes(scopes)
+    });
+    Ok(())
+}
+
+/// `withScope f x`: `x` with the current scope updated by `f`, restored after (also on error).
+pub fn with_scope(m: &mut CommandM<'_>, f: Obj, x: Obj) -> CommandResult<Obj> {
+    let scopes = m.with_state(|s| s.scopes().clone());
+    if scopes.is_nil() {
+        return run(m, &x);
+    }
+    let updated = map_head(&scopes, |h| apply_scope_fn(&f, h));
+    m.state().update(|s| s.with_scopes(updated));
+    let r = run(m, &x);
+    m.state().update(|s| s.with_scopes(scopes));
+    r
+}
+
+/// `getLevelNames`: the current scope's universe level names.
+pub fn get_level_names(m: &mut CommandM<'_>) -> CommandResult<List<Name>> {
+    Ok(get_scope(m)?.level_names().clone())
+}
+
+/// `logSnapshotTask task`: a snapshot task to report.
+pub fn log_snapshot_task(
+    m: &mut CommandM<'_>,
+    task: lean_types::lean::language::basic::SnapshotTask<
+        lean_types::lean::language::basic::SnapshotTree,
+    >,
+) -> CommandResult<()> {
+    m.state().update(|s| {
+        let tasks = s.snapshot_tasks().clone().push(task);
+        s.with_snapshot_tasks(tasks)
+    });
+    Ok(())
+}
+
+/// `Command.tryCatch x h`: `h` on `x`'s exception, except interrupts.
+pub fn try_catch(m: &mut CommandM<'_>, x: Obj, h: Obj) -> CommandResult<Obj> {
+    match run(m, &x) {
+        Ok(v) => Ok(v),
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex) {
+                return Err(ex);
+            }
+            Closure::cast_ref(&h)
+                .call(m, vec![ex.into_obj()])
+                .map_err(Exception::from_obj)
+        }
+    }
+}
+
+/// `tryCatch._redArg`: `tryCatch` without its erased type argument.
+pub fn try_catch_red_arg(m: &mut CommandM<'_>, x: Obj, h: Obj) -> CommandResult<Obj> {
+    try_catch(m, x, h)
+}
+
+/// `withMacroExpansion beforeStx afterStx x`: `x` with that expansion on the macro stack, under
+/// a macro expansion info node.
+pub fn with_macro_expansion(
+    m: &mut CommandM<'_>,
+    before_stx: Syntax,
+    after_stx: Syntax,
+    x: Obj,
+) -> CommandResult<Obj> {
+    use lean_types::lean::elab::info_tree::types::{
+        Info, InfoApi, MacroExpansionInfo, MacroExpansionInfoApi,
+    };
+    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
+    let (b2, a2) = (before_stx.clone(), after_stx.clone());
+    crate::info_tree::main::with_info_context(
+        m,
+        move |m| {
+            let elem = MacroStackElem::mk(b2, a2);
+            let stack = List::cons(elem, m.ctx().macro_stack().clone());
+            let ctx = m.ctx().clone().with_macro_stack(stack);
+            m.with_ctx(&ctx, |m| run(m, &x))
+        },
+        move |_| {
+            Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                lean_calls::lean::local_context::EMPTY.get().clone(),
+                before_stx,
+                after_stx,
+            )))
+        },
+    )
+}
+
+static NO_ELAB: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["no_elab"]));
+
+/// `elabCommandUsing s stx elabFns`: the first command elaborator that supports `stx` (each under
+/// its info tree, without incrementality unless it supports it); an unsupported-syntax signal
+/// restores `s` and tries the next one.
+pub fn elab_command_using(
+    m: &mut CommandM<'_>,
+    s: lean_types::lean::elab::command::State,
+    stx: Syntax,
+    elab_fns: List<lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>>,
+) -> CommandResult<()> {
+    use lean_calls::lean::elab::command::{mk_info_tree, without_command_incrementality};
+    use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
+    use lean_types::monad::CommandFamily;
+    for elab_fn in elab_fns.iter() {
+        let decl_name = elab_fn.to_o_lean_entry().decl_name().clone();
+        let value = elab_fn.value().clone();
+        let r = (|| -> CommandResult<()> {
+            let incremental = is_incremental_elab(m, &decl_name)?;
+            let caps = vec![
+                decl_name.clone().into_obj(),
+                stx.clone().into_obj(),
+                value.clone(),
+            ];
+            let act = Closure::from_monadic_fn_with::<CommandFamily>(caps, 0, |m, caps, _| {
+                let dn = Name::from_obj(caps[0].clone());
+                let st = Syntax::from_obj(caps[1].clone());
+                let v = caps[2].clone();
+                let st2 = st.clone();
+                crate::info_tree::main::with_info_tree_context(
+                    m,
+                    |m| {
+                        Closure::cast_ref(&v)
+                            .call(m, vec![st.clone().into_obj()])
+                            .map_err(Exception::from_obj)
+                    },
+                    move |m, trees| mk_info_tree(m, dn, st2, trees),
+                )
+                .map_err(|e| e.into_obj())
+            });
+            without_command_incrementality::<Obj>(m, !incremental, act.into_obj())?;
+            Ok(())
+        })();
+        match r {
+            Ok(()) => return Ok(()),
+            Err(ex) => {
+                if !lean_calls::lean::exception::is_interrupt(&ex)
+                    && crate::exception::is_unsupported_syntax_exception(&ex)
+                {
+                    let s2 = s.clone();
+                    m.state().update(|_| s2);
+                    continue;
+                }
+                return Err(ex);
+            }
+        }
+    }
+    let st = stx.clone();
+    crate::info_tree::main::with_info_tree_context(
+        m,
+        |m| {
+            use lean_types::lean::message::MessageDataApi as _;
+            let msg = lean_types::lean::message::MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "unexpected syntax",
+                )),
+                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(st)),
+            );
+            throw_error(m, msg)
+        },
+        move |m, trees| mk_info_tree(m, NO_ELAB.get().clone(), stx, trees),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Universe levels, bracketed binder ids and variable declarations.
+
+/// `getVarDecls s`: the current scope's `variable` binders.
+pub fn get_var_decls(
+    s: &lean_types::lean::elab::command::State,
+) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> {
+    // `head!` of the scope stack, never empty (the default scope has no variables).
+    match s.scopes().iter().next() {
+        Some(scope) => scope.var_decls().clone(),
+        None => lean_obj::LArray::new(),
+    }
+}
+
+/// `addUnivLevel idStx`: `universe u`: the level name added to the current scope (an error when
+/// already declared).
+pub fn add_univ_level(m: &mut CommandM<'_>, id_stx: &Syntax) -> CommandResult<()> {
+    let id = lean_calls::init::prelude::get_id(id_stx);
+    let ctx = m.ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(id_stx, ctx.r#ref());
+    let ref_ctx = ctx.with_ref(new_ref);
+    let level_names = get_level_names(m)?;
+    if level_names
+        .iter()
+        .any(|n| lean_calls::init::prelude::name_beq(n, &id))
+    {
+        // throwAlreadyDeclaredUniverseLevel (Lean.Elab.Exception)
+        use lean_types::lean::message::{MessageData, MessageDataApi as _};
+        let msg = MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "a universe level named `",
+                )),
+                lean_calls::lean::message::of_name(id),
+            ),
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                "` has already been declared",
+            )),
+        );
+        return m.with_ctx(&ref_ctx, |m| throw_error(m, msg));
+    }
+    m.state().update(|s| {
+        let scopes = map_head(s.scopes(), |h| {
+            let names: Vec<Name> = std::iter::once(id.clone())
+                .chain(h.level_names().iter().cloned())
+                .collect();
+            h.clone().with_level_names(List::from_vec(names))
+        });
+        s.with_scopes(scopes)
+    });
+    Ok(())
+}
+
+static K_EXPLICIT_BINDER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    crate::options::name_of(&["Lean", "Parser", "Term", "explicitBinder"])
+});
+static K_IMPLICIT_BINDER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    crate::options::name_of(&["Lean", "Parser", "Term", "implicitBinder"])
+});
+static K_STRICT_IMPLICIT_BINDER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    crate::options::name_of(&["Lean", "Parser", "Term", "strictImplicitBinder"])
+});
+static K_INST_BINDER: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Lean", "Parser", "Term", "instBinder"]));
+
+/// `getBracketedBinderIds binder`: the names a bracketed binder introduces (`[C]` introduces an
+/// anonymous one).
+pub fn get_bracketed_binder_ids(
+    _m: &mut CommandM<'_>,
+    stx: Syntax,
+) -> CommandResult<lean_obj::LArray<Name>> {
+    use lean_calls::init::prelude::{get_arg, get_args, get_id, is_of_kind, matches_null};
+    let n = |i: u64| Nat::from_u64(i);
+    let ids = |s: &Syntax| -> lean_obj::LArray<Name> {
+        lean_obj::LArray::from_vec(get_args(&get_arg(s, &n(1))).iter().map(get_id).collect())
+    };
+    let opt_ok =
+        |a: &Syntax| lean_calls::init::meta::defs::is_none(a) || matches_null(a.clone(), &n(2));
+    if is_of_kind(stx.clone(), K_EXPLICIT_BINDER.get())
+        || is_of_kind(stx.clone(), K_IMPLICIT_BINDER.get())
+    {
+        if !opt_ok(&get_arg(&stx, &n(2))) {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+        return Ok(ids(&stx));
+    }
+    if is_of_kind(stx.clone(), K_STRICT_IMPLICIT_BINDER.get()) {
+        if !matches_null(get_arg(&stx, &n(2)), &n(2)) {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+        return Ok(ids(&stx));
+    }
+    if is_of_kind(stx.clone(), K_INST_BINDER.get()) {
+        let a1 = get_arg(&stx, &n(1));
+        if matches_null(a1.clone(), &n(2)) {
+            return Ok(lean_obj::LArray::from_vec(vec![get_id(&get_arg(
+                &a1,
+                &n(0),
+            ))]));
+        }
+        if matches_null(a1, &n(0)) {
+            return Ok(lean_obj::LArray::from_vec(vec![
+                <Name as lean_types::init::prelude::NameApi>::anonymous(),
+            ]));
+        }
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+/// `visibility.ofBool isPublic`: the `public` or `private` modifier syntax.
+pub fn visibility_of_bool(is_public: bool) -> lean_types::init::prelude::TSyntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+    let (kind, atom) = if is_public {
+        (
+            crate::options::name_of(&["Lean", "Parser", "Command", "public"]),
+            "public",
+        )
+    } else {
+        (
+            crate::options::name_of(&["Lean", "Parser", "Command", "private"]),
+            "private",
+        )
+    };
+    // `SourceInfo.fromRef Syntax.missing` is `.none`.
+    let info = SourceInfo::none();
+    let stx = lean_calls::init::prelude::node1(
+        info.clone(),
+        kind,
+        Syntax::atom(info, lean_obj::LString::new(atom)),
+    );
+    lean_types::init::prelude::TSyntax::from_obj(stx.into_obj())
+}
+
+/// `visibility.ofAttrKind attrKind`: `private` for a `local` attribute kind, `public` otherwise.
+pub fn visibility_of_attr_kind(
+    attr_kind: lean_types::init::prelude::TSyntax,
+) -> lean_types::init::prelude::TSyntax {
+    let attr_kind = Syntax::from_obj(attr_kind.into_obj());
+    let n = |i: u64| Nat::from_u64(i);
+    let is_local = lean_calls::init::prelude::is_of_kind(
+        attr_kind.clone(),
+        &crate::options::name_of(&["Lean", "Parser", "Term", "attrKind"]),
+    ) && {
+        let a0 = lean_calls::init::prelude::get_arg(&attr_kind, &n(0));
+        lean_calls::init::prelude::matches_null(a0.clone(), &n(1))
+            && lean_calls::init::prelude::is_of_kind(
+                lean_calls::init::prelude::get_arg(&a0, &n(0)),
+                &crate::options::name_of(&["Lean", "Parser", "Term", "local"]),
+            )
+    };
+    visibility_of_bool(!is_local)
+}
+
+/// `adaptExpander exp`: a command elaborator expanding with `exp`, then elaborating the result
+/// (recorded as a macro expansion).
+pub fn adapt_expander(m: &mut CommandM<'_>, exp: Obj, stx: Syntax) -> CommandResult<()> {
+    let stx2 = Closure::cast_ref(&exp)
+        .call(m, vec![stx.clone().into_obj()])
+        .map_err(Exception::from_obj)?;
+    let stx2 = Syntax::from_obj(stx2);
+    let k = Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
+        vec![stx2.clone().into_obj()],
+        0,
+        |m, caps, _args| {
+            elab_command(m, Syntax::from_obj(caps[0].clone()))
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    with_macro_expansion(m, stx, stx2, k.into_obj())?;
+    Ok(())
+}
+
+/// `mkInfoTree elaborator stx trees`: the command's info node over `trees`, in the command's
+/// context.
+pub fn mk_info_tree(
+    m: &mut CommandM<'_>,
+    elaborator: Name,
+    stx: Syntax,
+    trees: lean_types::lean::data::persistent_array::PersistentArray<
+        lean_types::lean::elab::info_tree::types::InfoTree,
+    >,
+) -> CommandResult<lean_types::lean::elab::info_tree::types::InfoTree> {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi, CommandInfo, CommandInfoApi, ElabInfo,
+        ElabInfoApi, Info, InfoApi, InfoTree, InfoTreeApi, PartialContextInfo,
+        PartialContextInfoApi,
+    };
+    let file_map = m.ctx().file_map().clone();
+    let scope = get_scope(m)?;
+    let (env, ngen) = m.with_state(|s| (s.env().clone(), s.ngen().clone()));
+    let tree = InfoTree::node(
+        Info::of_command_info(CommandInfo::mk(ElabInfo::mk(elaborator, stx))),
+        trees,
+    );
+    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        .get()
+        .default()
+        .clone();
+    let cctx = CommandContextInfo::mk(
+        env.clone(),
+        lean_types::Option::some(env),
+        file_map,
+        mctx,
+        scope.opts().clone(),
+        scope.curr_namespace().clone(),
+        scope.open_decls().clone(),
+        ngen,
+    );
+    Ok(InfoTree::context(
+        PartialContextInfo::command_ctx(cctx),
+        tree,
+    ))
+}
+
+/// `runTermElabM elabFn`: `elabFn xs` lifted to `CommandElabM`, with `xs` the scope's `variable`s
+/// elaborated as free variables (auto-bound implicits allowed, the section's messages not
+/// repeated).
+pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj> {
+    use lean_types::monad::TermFamily;
+    let scope = get_scope(m)?;
+    let var_decls = scope.var_decls().clone();
+    let var_uids = scope.var_u_ids().clone();
+    let body = Closure::from_monadic_fn_with::<TermFamily>(
+        vec![var_uids.into_obj(), elab_fn],
+        1,
+        |m, caps, args| {
+            let var_uids = lean_obj::LArray::<Name>::from_obj(caps[0].clone());
+            let xs = lean_obj::LArray::<lean_types::lean::expr::Expr>::from_obj(args[0].clone());
+            run_term_elab_m_body(m, &var_uids, &caps[1], xs).map_err(|e| e.into_obj())
+        },
+    );
+    let binders = lean_obj::LArray::from_vec(
+        var_decls
+            .iter()
+            .map(|d| Syntax::from_obj(d.clone().into_obj()))
+            .collect(),
+    );
+    let with_binders = Closure::from_monadic_fn_with::<TermFamily>(
+        vec![binders.into_obj(), body.into_obj()],
+        0,
+        |m, caps, _args| {
+            lean_calls::lean::elab::binders::elab_binders::<Obj>(
+                m,
+                lean_obj::LArray::<Syntax>::from_obj(caps[0].clone()),
+                caps[1].clone(),
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let x = Closure::from_monadic_fn_with::<TermFamily>(
+        vec![with_binders.into_obj()],
+        0,
+        |m, caps, _args| {
+            crate::term::term_elab_m::with_auto_bound_implicit(m, caps[0].clone())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(m, x.into_obj())
+}
+
+/// The body of `runTermElabM` under the scope's binders `xs`.
+
+fn run_term_elab_m_body(
+    m: &mut lean_types::monad::TermM<'_>,
+    var_uids: &lean_obj::LArray<Name>,
+    elab_fn: &Obj,
+    xs: lean_obj::LArray<lean_types::lean::expr::Expr>,
+) -> CommandResult<Obj> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::expr::Expr;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
+    let mut fvars = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Expr>::empty();
+    for (uid, x) in var_uids.iter().zip(xs.iter()) {
+        fvars = fvars.insert(lean_containers::name::quick_cmp, uid.clone(), x.clone());
+    }
+    let ctx = m.ctx().clone().with_section_f_vars(fvars.into_obj());
+    let elab_fn = elab_fn.clone();
+    m.with_ctx(&ctx, move |m| {
+        lean_calls::lean::core_m::reset_message_log(m.inner_mut().inner_mut())?;
+        let xs =
+            crate::term::term_elab_m::add_auto_bound_implicits(m, &xs, lean_types::Option::none())?;
+        if xs.iter().all(lean_calls::lean::expr::is_f_var) {
+            let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                vec![elab_fn.clone(), xs.clone().into_obj()],
+                0,
+                |m, caps, _args| Closure::cast_ref(&caps[0]).call(m, vec![caps[1].clone()]),
+            );
+            return crate::term::term_elab_m::without_auto_bound_implicit(m, k.into_obj());
+        }
+        let sort0 =
+            lean_calls::lean::expr::mk_sort(lean_calls::lean::level::LEVEL_ZERO.get().clone());
+        let ctx_type = lean_calls::lean::meta::for_each_expr::mk_forall_f_vars_prime(
+            m.inner_mut(),
+            xs.clone(),
+            sort0,
+        )?;
+        // `fun xs _ => withoutAutoBoundImplicit <| elabFn xs`
+        let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            vec![elab_fn.clone()],
+            2,
+            |m, caps, args| {
+                let inner = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                    vec![caps[0].clone(), args[0].clone()],
+                    0,
+                    |m, caps, _args| Closure::cast_ref(&caps[0]).call(m, vec![caps[1].clone()]),
+                );
+                crate::term::term_elab_m::without_auto_bound_implicit(m, inner.into_obj())
+                    .map_err(|e| e.into_obj())
+            },
+        );
+        let n = xs.len() as u64;
+        let telescope = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            vec![ctx_type.into_obj(), k.into_obj()],
+            0,
+            move |m, caps, _args| {
+                lean_calls::lean::elab::command::forall_bounded_telescope_at_run_term_elab_m(
+                    m,
+                    lean_types::lean::expr::Expr::from_obj(caps[0].clone()),
+                    lean_types::Option::some(Nat::from_u64(n)),
+                    caps[1].clone(),
+                    false,
+                    false,
+                )
+                .map_err(|e| e.into_obj())
+            },
+        );
+        let empty_insts = lean_obj::LArray::<Obj>::new().into_obj();
+        lean_calls::lean::elab::command::with_lctx_at_run_term_elab_m(
+            m,
+            lean_calls::lean::local_context::EMPTY.get().clone(),
+            empty_insts,
+            telescope.into_obj(),
+        )
+    })
+}
+
+/// `withInitQuotContext hint? act`: with a hint, `act` under a fresh quotation context
+/// `<mainModule>.<idx>._hygCtx` (the first unused one from the hint) and the first frontend macro
+/// scope, the next macro scope restored afterwards.
+pub fn with_init_quot_context(
+    m: &mut CommandM<'_>,
+    hint_q: lean_types::Option<lean_types::Boxed<u64>>,
+    act: Obj,
+) -> CommandResult<()> {
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::{BoxedApi as _, OptionApi as _};
+    let Some(hint) = hint_q.get().map(|h| h.get()) else {
+        Closure::cast_ref(&act)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)?;
+        return Ok(());
+    };
+    let main = get_main_module(m)?;
+    let ctx_name = |idx: u64| {
+        lean_calls::init::prelude::mk_str(
+            lean_calls::init::prelude::mk_num(main.clone(), Nat::from_u64(idx)),
+            lean_obj::LString::new("_hygCtx"),
+        )
+    };
+    let mut idx = u64::from(hint as u32);
+    while m.with_state(|s| {
+        s.used_quot_ctxts()
+            .contains(lean_containers::name::quick_cmp, &ctx_name(idx))
+    }) {
+        idx += 1;
+    }
+    let quot_ctx = ctx_name(idx);
+    let next_macro_scope = m.with_state(|s| s.next_macro_scope().clone());
+    let first = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        .get()
+        .clone();
+    let r = (|| -> CommandResult<()> {
+        let (qc, first1) = (quot_ctx.clone(), first.clone());
+        m.state().update(move |s| {
+            let used = s
+                .used_quot_ctxts()
+                .clone()
+                .insert(lean_containers::name::quick_cmp, qc);
+            let next = Nat::from_u64(first1.to_u64().unwrap_or(1) + 1);
+            s.with_used_quot_ctxts(used).with_next_macro_scope(next)
+        });
+        let ctx = m
+            .ctx()
+            .clone()
+            .with_quot_context_q(lean_types::Option::some(quot_ctx))
+            .with_curr_macro_scope(first);
+        m.with_ctx(&ctx, |m| {
+            Closure::cast_ref(&act)
+                .call(m, vec![])
+                .map(|_| ())
+                .map_err(Exception::from_obj)
+        })
+    })();
+    m.state()
+        .update(move |s| s.with_next_macro_scope(next_macro_scope));
+    r
+}
+
+// `instance : MonadLog CommandElabM` (Lean.Elab.Command): the dictionary is built from the
+// exported Rust lambdas below, as compiled Lean builds it from its `_lam_N`s.
+mod monad_log_paps {
+    lean_obj::import! {
+        pub pap fn get_file_map() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__0___boxed" / 3;
+        pub pap fn get_file_name() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__1___boxed" / 3;
+        pub pap fn has_errors() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__2___boxed" / 3;
+        pub pap fn is_trace_tag(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__3___boxed" / 2;
+        pub pap fn log_message() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadLogCommandElabM___lam__4___boxed" / 4;
+        pub pap fn get_ref() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_getRef___boxed" / 3;
+    }
+}
+
+/// `instMonadLogCommandElabM`: `MonadLog CommandElabM`.
+pub fn inst_monad_log_command_elab_m() -> lean_types::lean::log::MonadLog<Obj> {
+    use lean_types::lean::log::MonadLogApi as _;
+    lean_types::lean::log::MonadLog::mk(
+        Value::from_obj(monad_log_paps::get_file_map().into_obj()),
+        monad_log_paps::get_ref().into_obj(),
+        monad_log_paps::get_file_name().into_obj(),
+        monad_log_paps::has_errors().into_obj(),
+        monad_log_paps::log_message().into_obj(),
+    )
+}
+
+/// `instMonadLogCommandElabM`'s `getFileMap := return (← read).fileMap`.
+pub fn inst_monad_log_get_file_map(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.ctx().file_map().clone().into_obj())
+}
+
+/// `instMonadLogCommandElabM`'s `getFileName := return (← read).fileName`.
+pub fn inst_monad_log_get_file_name(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.ctx().file_name().clone().into_obj())
+}
+
+/// `instMonadLogCommandElabM`'s `hasErrors := return (← get).messages.hasErrors`.
+pub fn inst_monad_log_has_errors(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(Obj::boxed(
+        m.with_state(|s| lean_calls::lean::message::has_errors(s.messages())) as usize,
+    ))
+}
+
+/// `instMonadLogCommandElabM`'s tag test `(· matches `trace)` (compiled with the
+/// `suppressElabErrors` flag it is reached under as `b`).
+pub fn inst_monad_log_is_trace_tag(b: u8, n: &Obj) -> u8 {
+    use lean_types::init::prelude::NameView;
+    let n = Name::from_obj(n.clone());
+    match n.view() {
+        NameView::Str { pre, str }
+            if matches!(pre.view(), NameView::Anonymous) && str.as_str() == "trace" =>
+        {
+            b
+        }
+        _ => 0,
+    }
+}
+
+/// `instMonadLogCommandElabM`'s `logMessage msg`: `msg` added to the messages under the current
+/// naming context (only trace messages while elaboration errors are suppressed).
+pub fn inst_monad_log_log_message(m: &mut CommandM<'_>, msg: Obj) -> CommandResult<Obj> {
+    use lean_types::lean::message::{
+        BaseMessageApi as _, MessageData, MessageDataApi as _, NamingContext, NamingContextApi as _,
+    };
+    let msg = lean_types::lean::message::BaseMessage::<MessageData>::from_obj(msg);
+    if m.ctx().suppress_elab_errors() {
+        let p = monad_log_paps::is_trace_tag(Obj::boxed(1));
+        if !lean_calls::lean::message::has_tag(p.into_obj(), msg.data().clone()) {
+            return Ok(Obj::boxed(0));
+        }
+    }
+    let scope = get_scope(m)?;
+    let curr_namespace = scope.curr_namespace().clone();
+    let scope = get_scope(m)?;
+    let nc = NamingContext::mk(curr_namespace, scope.open_decls().clone());
+    let data = MessageData::with_naming_context(nc, msg.data().clone());
+    let msg = msg.with_data(data);
+    m.state().update(|s| {
+        let log = lean_calls::lean::message::add(msg, s.messages().clone());
+        s.with_messages(log)
+    });
+    Ok(Obj::boxed(0))
+}
+
+// `instance : MonadRef CommandElabM`, `instance : MonadOptions CommandElabM` and
+// `instance : MonadTrace CommandElabM` (Lean.Elab.Command), built from exported Rust lambdas.
+mod monad_paps {
+    lean_obj::import! {
+        pub pap fn get_ref() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_getRef___boxed" / 3;
+        pub pap fn with_ref() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadRefCommandElabM___lam__0___boxed" / 6;
+        pub pap fn get_options(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadOptionsCommandElabM___lam__0___boxed" / 4;
+        pub pap fn modify_trace_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadTraceCommandElabM___lam__0___boxed" / 4;
+        pub pap fn get_trace_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadTraceCommandElabM___lam__1___boxed" / 3;
+        pub pap fn get_inherited_trace_options(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadTraceCommandElabM___lam__2___boxed" / 4;
+    }
+}
+
+/// `instMonadRefCommandElabM`: `MonadRef CommandElabM`.
+pub fn inst_monad_ref_command_elab_m() -> lean_types::init::prelude::MonadRef<Obj> {
+    use lean_types::init::prelude::MonadRefApi as _;
+    lean_types::init::prelude::MonadRef::mk(
+        monad_paps::get_ref().into_obj(),
+        monad_paps::with_ref().into_obj(),
+    )
+}
+
+/// `instMonadRefCommandElabM`'s `withRef ref x := withReader ({ · with ref }) x`.
+pub fn inst_monad_ref_with_ref(m: &mut CommandM<'_>, r#ref: Obj, x: Obj) -> CommandResult<Obj> {
+    let ctx = m.ctx().clone().with_ref(Syntax::from_obj(r#ref));
+    m.with_ctx(&ctx, |m| run(m, &x))
+}
+
+/// `instMonadOptionsCommandElabM`: `MonadOptions CommandElabM` (both fields the same closure).
+pub fn inst_monad_options_command_elab_m() -> lean_types::lean::data::options::MonadOptions<Obj> {
+    use lean_types::lean::data::options::MonadOptionsApi as _;
+    let default = lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE
+        .get()
+        .clone()
+        .into_obj();
+    let get = monad_paps::get_options(default).into_obj();
+    lean_types::lean::data::options::MonadOptions::mk(get.clone(), get)
+}
+
+/// `instMonadOptionsCommandElabM`'s `getOptions := return (← get).scopes.head!.opts` (the
+/// captured default scope is `head!`'s fallback; the stack is never empty).
+pub fn inst_monad_options_get_options(m: &mut CommandM<'_>, _default: &Obj) -> CommandResult<Obj> {
+    Ok(get_scope(m)?.opts().clone().into_obj())
+}
+
+/// `instMonadTraceCommandElabM`: `MonadTrace CommandElabM`.
+pub fn inst_monad_trace_command_elab_m() -> lean_types::lean::util::trace::MonadTrace<Obj> {
+    use lean_types::lean::util::trace::MonadTraceApi as _;
+    let inherited = lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+        .get()
+        .clone();
+    lean_types::lean::util::trace::MonadTrace::mk(
+        monad_paps::modify_trace_state().into_obj(),
+        monad_paps::get_trace_state().into_obj(),
+        monad_paps::get_inherited_trace_options(inherited).into_obj(),
+    )
+}
+
+/// `instMonadTraceCommandElabM`'s `modifyTraceState f := modify ({ · with traceState := f · })`.
+pub fn inst_monad_trace_modify_trace_state(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
+    m.state().update(|s| {
+        let ts = s.trace_state().clone();
+        let ts = Value::from_obj(Closure::cast_ref(&f).apply1(ts.into_obj()));
+        s.with_trace_state(ts)
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `instMonadTraceCommandElabM`'s `getTraceState := return (← get).traceState`.
+pub fn inst_monad_trace_get_trace_state(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.trace_state().clone().into_obj()))
+}
+
+/// `instMonadTraceCommandElabM`'s `getInheritedTraceOptions := inheritedTraceOptions.get` (the
+/// reference captured).
+pub fn inst_monad_trace_get_inherited_trace_options(
+    _m: &mut CommandM<'_>,
+    r: &Obj,
+) -> CommandResult<Obj> {
+    let r = lean_obj::monad::LeanRef::<Obj>::new(r.clone())
+        .expect("inheritedTraceOptions is a reference");
+    Ok(r.get())
+}
+
+mod macro_adapter_paps {
+    lean_obj::import! {
+        pub pap fn get_next_macro_scope() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadMacroAdapterCommandElabM___lam__0___boxed" / 3;
+        pub pap fn set_next_macro_scope() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadMacroAdapterCommandElabM___lam__1___boxed" / 4;
+    }
+}
+
+/// `instMonadMacroAdapterCommandElabM`: `MonadMacroAdapter CommandElabM` (over
+/// `instMonadQuotationCommandElabM`).
+pub fn inst_monad_macro_adapter_command_elab_m()
+-> lean_types::lean::elab::util::MonadMacroAdapter<Obj> {
+    use lean_types::lean::elab::util::MonadMacroAdapterApi as _;
+    lean_types::lean::elab::util::MonadMacroAdapter::mk(
+        lean_calls::lean::elab::command::INST_MONAD_QUOTATION_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        macro_adapter_paps::get_next_macro_scope().into_obj(),
+        macro_adapter_paps::set_next_macro_scope().into_obj(),
+    )
+}
+
+/// `instMonadMacroAdapterCommandElabM`'s `getNextMacroScope := return (← get).nextMacroScope`.
+pub fn inst_monad_macro_adapter_get_next_macro_scope(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.next_macro_scope().clone().into_obj()))
+}
+
+/// `instMonadMacroAdapterCommandElabM`'s `setNextMacroScope next := modify ({ · with nextMacroScope := next })`.
+pub fn inst_monad_macro_adapter_set_next_macro_scope(
+    m: &mut CommandM<'_>,
+    next: Obj,
+) -> CommandResult<Obj> {
+    m.state()
+        .update(|s| s.with_next_macro_scope(Value::from_obj(next)));
+    Ok(Obj::boxed(0))
+}
+
+mod env_name_paps {
+    lean_obj::import! {
+        pub pap fn get_env() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadEnvCommandElabM___lam__0___boxed" / 3;
+        pub pap fn modify_env() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadEnvCommandElabM___lam__1___boxed" / 4;
+        pub pap fn get_decl_ngen() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadDeclNameGeneratorCommandElabM___lam__0___boxed" / 3;
+        pub pap fn set_decl_ngen() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadDeclNameGeneratorCommandElabM___lam__1___boxed" / 4;
+        pub pap fn get_curr_namespace() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadResolveNameCommandElabM___lam__0___boxed" / 3;
+        pub pap fn get_open_decls() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadResolveNameCommandElabM___lam__1___boxed" / 3;
+    }
+}
+
+/// `instMonadEnvCommandElabM`: `MonadEnv CommandElabM` (the state's environment).
+pub fn inst_monad_env_command_elab_m() -> lean_types::lean::environment::MonadEnv<Obj> {
+    use lean_types::lean::environment::MonadEnvApi as _;
+    lean_types::lean::environment::MonadEnv::mk(
+        env_name_paps::get_env().into_obj(),
+        env_name_paps::modify_env().into_obj(),
+    )
+}
+
+/// `instMonadEnvCommandElabM`'s `getEnv := return (← get).env`.
+pub fn inst_monad_env_get_env(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.env().clone()).into_obj())
+}
+
+/// `instMonadEnvCommandElabM`'s `modifyEnv f := modify fun s => { s with env := f s.env }`.
+pub fn inst_monad_env_modify_env(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
+    m.state().update(|s| {
+        let env = s.env().clone();
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            Closure::cast_ref(&f).apply1(env.into_obj()),
+        );
+        s.with_env(env)
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `instMonadDeclNameGeneratorCommandElabM`: `MonadDeclNameGenerator CommandElabM` (the state's
+/// `auxDeclNGen`).
+pub fn inst_monad_decl_name_generator_command_elab_m()
+-> lean_types::lean::core_m::MonadDeclNameGenerator<Obj> {
+    use lean_types::lean::core_m::MonadDeclNameGeneratorApi as _;
+    lean_types::lean::core_m::MonadDeclNameGenerator::mk(
+        env_name_paps::get_decl_ngen().into_obj(),
+        env_name_paps::set_decl_ngen().into_obj(),
+    )
+}
+
+/// `instMonadDeclNameGeneratorCommandElabM`'s `getDeclNGen := return (← get).auxDeclNGen`.
+pub fn inst_monad_decl_name_generator_get(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.aux_decl_n_gen().clone()).into_obj())
+}
+
+/// `instMonadDeclNameGeneratorCommandElabM`'s `setDeclNGen ngen := modify ({ · with auxDeclNGen := ngen })`.
+pub fn inst_monad_decl_name_generator_set(m: &mut CommandM<'_>, ngen: Obj) -> CommandResult<Obj> {
+    m.state().update(|s| {
+        s.with_aux_decl_n_gen(lean_types::lean::core_m::DeclNameGenerator::from_obj(ngen))
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `instMonadResolveNameCommandElabM`: `MonadResolveName CommandElabM` (the current scope's
+/// namespace and open declarations).
+pub fn inst_monad_resolve_name_command_elab_m()
+-> lean_types::lean::resolve_name::MonadResolveName<Obj> {
+    use lean_types::lean::resolve_name::MonadResolveNameApi as _;
+    lean_types::lean::resolve_name::MonadResolveName::mk(
+        env_name_paps::get_curr_namespace().into_obj(),
+        env_name_paps::get_open_decls().into_obj(),
+    )
+}
+
+/// `instMonadResolveNameCommandElabM`'s `getCurrNamespace := return (← getScope).currNamespace`.
+pub fn inst_monad_resolve_name_get_curr_namespace(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(get_scope(m)?.curr_namespace().clone().into_obj())
+}
+
+/// `instMonadResolveNameCommandElabM`'s `getOpenDecls := return (← getScope).openDecls`.
+pub fn inst_monad_resolve_name_get_open_decls(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(get_scope(m)?.open_decls().clone().into_obj())
+}
+
+mod rec_depth_paps {
+    lean_obj::import! {
+        pub pap fn with_rec_depth() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadRecDepthCommandElabM___lam__0___boxed" / 6;
+        pub pap fn get_rec_depth() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadRecDepthCommandElabM___lam__1___boxed" / 3;
+        pub pap fn get_max_rec_depth() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadRecDepthCommandElabM___lam__2___boxed" / 3;
+    }
+}
+
+/// `instMonadRecDepthCommandElabM`: `MonadRecDepth CommandElabM`.
+pub fn inst_monad_rec_depth_command_elab_m() -> lean_types::lean::exception::MonadRecDepth<Obj> {
+    use lean_types::lean::exception::MonadRecDepthApi as _;
+    lean_types::lean::exception::MonadRecDepth::mk(
+        rec_depth_paps::with_rec_depth().into_obj(),
+        rec_depth_paps::get_rec_depth().into_obj(),
+        rec_depth_paps::get_max_rec_depth().into_obj(),
+    )
+}
+
+/// `instMonadRecDepthCommandElabM`'s `withRecDepth d x := withReader ({ · with currRecDepth := d }) x`.
+pub fn inst_monad_rec_depth_with_rec_depth(
+    m: &mut CommandM<'_>,
+    d: Obj,
+    x: Obj,
+) -> CommandResult<Obj> {
+    let ctx = m.ctx().clone().with_curr_rec_depth(Nat::from_obj(d));
+    m.with_ctx(&ctx, |m| run(m, &x))
+}
+
+/// `instMonadRecDepthCommandElabM`'s `getRecDepth := return (← read).currRecDepth`.
+pub fn inst_monad_rec_depth_get_rec_depth(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.ctx().curr_rec_depth().clone().into_obj())
+}
+
+/// `instMonadRecDepthCommandElabM`'s `getMaxRecDepth := return (← get).maxRecDepth`.
+pub fn inst_monad_rec_depth_get_max_rec_depth(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.max_rec_depth().clone()).into_obj())
+}
+
+mod info_except_paps {
+    lean_obj::import! {
+        pub pap fn get_info_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadInfoTreeCommandElabM___lam__0___boxed" / 3;
+        pub pap fn modify_info_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadInfoTreeCommandElabM___lam__1___boxed" / 4;
+        pub pap fn throw() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadExceptOfExceptionCommandElabM___lam__0___boxed" / 5;
+        pub pap fn try_catch() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_tryCatch___boxed" / 6;
+        pub pap fn lift_io() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_liftIO___boxed" / 5;
+    }
+}
+
+/// `instMonadInfoTreeCommandElabM`: `MonadInfoTree CommandElabM` (the state's `infoState`).
+pub fn inst_monad_info_tree_command_elab_m()
+-> lean_types::lean::elab::info_tree::types::MonadInfoTree<Obj> {
+    use lean_types::lean::elab::info_tree::types::MonadInfoTreeApi as _;
+    lean_types::lean::elab::info_tree::types::MonadInfoTree::mk(
+        info_except_paps::get_info_state().into_obj(),
+        info_except_paps::modify_info_state().into_obj(),
+    )
+}
+
+/// `instMonadInfoTreeCommandElabM`'s `getInfoState := return (← get).infoState`.
+pub fn inst_monad_info_tree_get_info_state(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.info_state().clone()).into_obj())
+}
+
+/// `instMonadInfoTreeCommandElabM`'s `modifyInfoState f := modify fun s => { s with infoState := f s.infoState }`.
+pub fn inst_monad_info_tree_modify_info_state(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
+    m.state().update(|s| {
+        let info = s.info_state().clone();
+        let info = lean_types::lean::elab::info_tree::types::InfoState::from_obj(
+            Closure::cast_ref(&f).apply1(info.into_obj()),
+        );
+        s.with_info_state(info)
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `instMonadExceptOfExceptionCommandElabM`: `MonadExceptOf Exception CommandElabM` (`throw` and
+/// `Command.tryCatch`).
+pub fn inst_monad_except_of_exception_command_elab_m()
+-> lean_types::init::prelude::MonadExceptOf<Obj> {
+    use lean_types::init::prelude::MonadExceptOfApi as _;
+    lean_types::init::prelude::MonadExceptOf::mk(
+        info_except_paps::throw().into_obj(),
+        info_except_paps::try_catch().into_obj(),
+    )
+}
+
+/// `instMonadExceptOfExceptionCommandElabM`'s `throw ex := throw ex`.
+pub fn inst_monad_except_of_throw(_m: &mut CommandM<'_>, ex: Obj) -> CommandResult<Obj> {
+    Err(Exception::from_obj(ex))
+}
+
+/// `instMonadLiftTIOCommandElabM`: `MonadLiftT IO CommandElabM` (a one-field structure: `liftIO`).
+pub fn inst_monad_lift_t_io_command_elab_m() -> Obj {
+    info_except_paps::lift_io().into_obj()
+}
+
+/// `liftIO x`: `x` run, its `IO.Error` an `Exception.error` at the context's reference.
+pub fn lift_io(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    let r = Closure::cast_ref(&x).apply1(Obj::boxed(0));
+    lean_obj::closure::decode_est_out(r).map_err(|e| {
+        use lean_types::init::data::format::basic::FormatApi as _;
+        use lean_types::lean::exception::ExceptionApi as _;
+        let text = lean_calls::init::system::io_error::to_string(
+            lean_types::init::system::io_error::Error::from_obj(e),
+        );
+        let msg = lean_calls::lean::message::of_format(
+            lean_types::init::data::format::basic::Format::text(text),
+        );
+        Exception::error(m.ctx().r#ref().clone(), msg)
+    })
+}
+
+/// `withLoggingExceptions x`: `x` with its exception logged (`withLogging`), and any exception
+/// from the logging itself dropped (`EIO.catchExceptions … fun _ => pure ()`).
+pub fn with_logging_exceptions(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    if let Err(ex) = run(m, &x) {
+        let _ = log_exception(m, ex);
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `recordUsedSyntaxKinds stx` (private in Lean): every non-builtin syntax kind in `stx` recorded
+/// as a meta use of its declaring module.
+pub fn record_used_syntax_kinds(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<Obj> {
+    use lean_types::init::prelude::SyntaxView;
+    if let SyntaxView::Node { kind, .. } = stx.view() {
+        let set = lean_obj::monad::LeanRef::<Obj>::new(
+            lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF
+                .get()
+                .clone(),
+        )
+        .expect("builtinSyntaxNodeKindSetRef is a reference")
+        .get();
+        if !lean_containers::phash_map::PersistentHashMapExt::contains(
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::cast_ref(
+                &set,
+            ),
+            kind,
+        ) {
+            lean_calls::lean::elab::command::record_extra_mod_use_from_decl_at_elab_command_go(
+                m,
+                kind.clone(),
+                true,
+            )?;
+        }
+    }
+    for a in crate::quot::args(&stx) {
+        record_used_syntax_kinds(m, a)?;
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `liftAttrM x` (private in Lean): the `AttrM` (`CoreM`) action lifted with `liftCoreM`.
+pub fn lift_attr_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    lift_core_m(m, x)
+}
+
+/// `liftCoreM x`: `x` run by `runCore` under `observing` (interrupts and runtime exceptions pass
+/// through), its exception rethrown in `CommandElabM`.
+pub fn lift_core_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
+    let obs = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+        vec![x],
+        0,
+        |cm, caps, _| match Closure::cast_ref(&caps[0]).call(cm, vec![]) {
+            Ok(a) => Ok(Except::<Exception, Obj>::ok(a).into_obj()),
+            Err(e) => {
+                let ex = Exception::from_obj(e.clone());
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    Err(e)
+                } else {
+                    Ok(Except::<Exception, Obj>::error(ex).into_obj())
+                }
+            }
+        },
+    );
+    let r = lean_calls::lean::elab::command::run_core::<Except<Exception, Obj>>(m, obs.into_obj())?;
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!("Except has two constructors"),
+    }
+}
+
+/// `elabCommand stx`: the command elaborated (`elabCommand.go`, compiled), the trace messages
+/// logged afterwards whatever happened (`finally addTraceAsMessages`; its error wins).
+pub fn elab_command(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    let r = lean_calls::lean::elab::command::elab_command_go(m, stx);
+    lean_calls::lean::elab::command::add_trace_as_messages_at_wrap_async_as_snapshot(m)?;
+    r.map(|_| ())
+}
+
+/// `withoutCommandIncrementality cond act`: `act` with incremental reuse switched off when
+/// `cond` (the old snapshot's elaboration cancelled, the snapshot bundle dropped from the context;
+/// under `trace.Elab.reuse` the dropped reuse is reported on stderr).
+pub fn without_command_incrementality(
+    m: &mut CommandM<'_>,
+    cond: bool,
+    act: Obj,
+) -> CommandResult<Obj> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::language::basic::{SnapshotBundleApi as _, SyntaxGuardedApi as _};
+    let opts = get_scope(m)?.opts().clone();
+    let ctx = m.ctx().clone();
+    let snap = ctx.snap_q().get().cloned();
+    if cond {
+        if let Some(old) = snap.as_ref().and_then(|s| s.old_q().get().cloned()) {
+            let inst = lean_calls::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
+                .get()
+                .clone();
+            lean_calls::lean::language::basic::cancel_rec(inst, old.val().clone());
+        }
+    }
+    let snap = snap.filter(|s| {
+        if let Some(old) = s.old_q().get() {
+            let reuse = crate::quot::name(&["trace", "Elab", "reuse"]);
+            if cond && lean_calls::lean::data::options::options_get_bool(&opts, &reuse, false) {
+                let f = lean_calls::init::data::format::syntax::format_stx(
+                    old.stx().clone(),
+                    lean_types::Option::none(),
+                    false,
+                );
+                let s = lean_calls::init::data::format::basic::pretty(
+                    f,
+                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                    Nat::from_u64(0),
+                    Nat::from_u64(0),
+                );
+                let msg = lean_obj::LString::new(&format!(
+                    "reuse stopped: guard failed at {}",
+                    s.as_str()
+                ));
+                let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
+                let _: Obj = lean_calls::init::util::dbg_trace(msg, k.into_obj());
+            }
+        }
+        !cond
+    });
+    let ctx = ctx.with_snap_q(match snap {
+        Some(s) => lean_types::Option::some(s),
+        None => lean_types::Option::none(),
+    });
+    m.with_ctx(&ctx, |m| run(m, &act))
+}
+
+fn linters_ref(r: &lean_obj::Obj) -> lean_obj::monad::LeanRef<lean_obj::LArray<Obj>> {
+    lean_obj::monad::LeanRef::<lean_obj::LArray<Obj>>::new(r.clone())
+        .expect("the linters are a reference")
+}
+
+/// `addLinter l`: `l` appended to the registered linters.
+pub fn add_linter(
+    l: lean_types::lean::elab::command::Linter,
+) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
+    let r = linters_ref(lean_calls::lean::elab::command::LINTERS_REF.get());
+    let ls = r.get();
+    r.set(ls.push(l.into_obj()));
+    Ok(())
+}
+
+/// `addModuleLinter l`: `l` appended to the registered module linters.
+pub fn add_module_linter(
+    l: lean_types::lean::elab::command::ModuleLinter,
+) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
+    let r = linters_ref(lean_calls::lean::elab::command::MODULE_LINTERS_REF.get());
+    let ls = r.get();
+    r.set(ls.push(l.into_obj()));
+    Ok(())
+}
+
+mod wrap_async_paps {
+    lean_obj::import! {
+        pub pap fn act(st: lean_obj::Obj, act: lean_obj::Obj, ctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_wrapAsync___redArg___lam__0___boxed" / 5;
+    }
+}
+
+/// The function `wrapAsync` returns (its `_lam_0`): `act a` run under the captured context, from
+/// the captured state; the final state is dropped.
+pub fn wrap_async_act(st: Obj, act: Obj, ctx: Obj, a: Obj) -> Obj {
+    // `(act a).run ctx |>.run' st`: a fresh state reference; `act`'s `EST.Out` already carries just
+    // its value.
+    let r = lean_calls::init::system::io::mk_ref(st);
+    Closure::cast_ref(&act).apply4(a, ctx, r, Obj::boxed(0))
+}
+
+/// `wrapAsync act cancelTk?`: `act` as a function runnable on another thread, under the current
+/// context (with `cancelTk?`) and a copy of the state whose name generators are children of the
+/// current ones (the parents advanced, so names stay distinct).
+pub fn wrap_async(
+    m: &mut CommandM<'_>,
+    act: Obj,
+    cancel_tk_q: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
+) -> CommandResult<Obj> {
+    use lean_types::ProdApi as _;
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    let ctx = m.ctx().clone().with_cancel_tk_q(cancel_tk_q);
+    let ngen = m.with_state(|s| s.ngen().clone());
+    let child = NameGenerator::mk(
+        <Name as lean_types::init::prelude::NameApi>::num(
+            ngen.name_prefix().clone(),
+            ngen.idx().clone(),
+        ),
+        Nat::from_u64(1),
+    );
+    let parent = NameGenerator::mk(
+        ngen.name_prefix().clone(),
+        ngen.idx().add(&Nat::from_u64(1)),
+    );
+    m.state_ref().modify(|s| s.with_ngen(parent));
+    let decl_ngen = m.with_state(|s| s.aux_decl_n_gen().clone());
+    let kids = lean_calls::lean::core_m::mk_child(decl_ngen);
+    m.state_ref()
+        .modify(|s| s.with_aux_decl_n_gen(kids.snd().clone()));
+    let st = m
+        .with_state(|s| s.clone())
+        .with_aux_decl_n_gen(kids.fst().clone())
+        .with_ngen(child);
+    Ok(wrap_async_paps::act(st.into_obj(), act, ctx.into_obj()).into_obj())
+}
+
+/// `mkTermContext ctx s` (private in Lean): the term elaborator's context for a command: the macro
+/// stack, the scope's `variable`s as section variables (their binder names to their unique
+/// names) and the scope's `noncomputable`/`meta` flags, every other field at its default.
+pub fn mk_term_context(
+    m: &mut CommandM<'_>,
+    ctx: &lean_types::lean::elab::command::Context,
+    s: &lean_types::lean::elab::command::State,
+) -> CommandResult<lean_types::lean::elab::term::term_elab_m::Context> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let scope = s
+        .scopes()
+        .iter()
+        .next()
+        .cloned()
+        .expect("the scope stack is never empty");
+    let mut ids: Vec<Name> = Vec::new();
+    for d in scope.var_decls().iter() {
+        ids.extend(
+            get_bracketed_binder_ids(m, Syntax::from_obj(d.clone().into_obj()))?
+                .iter()
+                .cloned(),
+        );
+    }
+    let mut section_vars =
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::empty();
+    for (id, uid) in ids.into_iter().zip(scope.var_u_ids().iter()) {
+        section_vars = section_vars.insert(lean_containers::name::quick_cmp, id, uid.clone());
+    }
+    Ok(crate::term::term_elab_m::default_term_context()
+        .with_macro_stack(ctx.macro_stack().clone())
+        .with_section_vars(section_vars.into_obj())
+        .with_is_noncomputable_section(scope.is_noncomputable())
+        .with_is_meta_section(scope.is_meta()))
+}
+
+/// `mkMetaContext`: the default `Meta.Context` with first-order, context and quasi-pattern
+/// approximations on (the context `liftTermElabM` and the environment linters run in).
+pub fn mk_meta_context() -> lean_types::lean::meta::basic::Context {
+    meta_context_with(true, lean_calls::lean::local_context::EMPTY.get().clone())
+}
+
+/// The default `Meta.Context` on `lctx`, with first-order, context and quasi-pattern
+/// approximations on when `approx` (`mkMetaContext`).
+pub(crate) fn meta_context_with(
+    approx: bool,
+    lctx: lean_types::lean::local_context::LocalContext,
+) -> lean_types::lean::meta::basic::Context {
+    use lean_types::OptionApi as _;
+    use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
+    use lean_types::lean::meta::basic::{
+        Config, ConfigApi as _, Context, ContextApi as _, ProjReductionKind,
+    };
+    let config = Config::mk(
+        approx,
+        approx,
+        approx,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+        TransparencyMode::from_repr(1),
+        EtaStructMode::from_repr(0),
+        true,
+        true,
+        true,
+        ProjReductionKind::from_repr(2),
+        true,
+        true,
+        true,
+        true,
+        false,
+    );
+    Context::mk(
+        lean_calls::lean::meta::basic::to_config_with_key(config),
+        false,
+        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
+            lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        lctx,
+        lean_obj::LArray::new(),
+        lean_types::Option::none(),
+        Nat::from_u64(0),
+        lean_types::Option::none(),
+        false,
+        false,
+        true,
+    )
+}
+
+/// `mkState env messages opts`: a command elaborator state for `env` with one scope (header `""`,
+/// options `opts`), `maxRecDepth` read from `opts`, private auxiliary declaration names, fresh
+/// name generators and info trees enabled.
+pub fn mk_state(
+    env: lean_types::lean::environment::LeanEnvironment,
+    messages: lean_types::lean::message::MessageLog,
+    opts: lean_types::lean::data::options::Options,
+) -> lean_types::lean::elab::command::State {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
+    use lean_types::lean::elab::command::{State, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
+    use lean_types::{ListApi as _, OptionApi as _};
+    let scope = Scope::mk(
+        lean_obj::LString::new(""),
+        opts.clone(),
+        Name::anonymous(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_obj::LArray::new(),
+        lean_obj::LArray::new(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        false,
+        false,
+        false,
+        lean_types::List::nil(),
+    );
+    // `maxRecDepth.get opts`
+    let max_rec_depth = {
+        use lean_types::lean::data::kv_map::DataValueView;
+        use lean_types::lean::data::options::OptionApi as _;
+        let o = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+        let found = lean_calls::lean::data::options::find_q(&opts, o.name());
+        match found.get().map(|v| v.view()) {
+            Some(DataValueView::OfNat { v }) => v.clone(),
+            _ => o.def_value().clone(),
+        }
+    };
+    let aux_decl_n_gen = lean_calls::lean::core_m::of_prefix(
+        lean_calls::lean::modifiers::mk_private_name(&env, Name::anonymous()),
+    );
+    let info_state = InfoState::mk(
+        true,
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+    );
+    State::mk(
+        env,
+        messages,
+        lean_types::List::cons(scope, lean_types::List::nil()),
+        lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+            .get()
+            .clone(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&Nat::from_u64(1)),
+        max_rec_depth,
+        lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+            .get()
+            .clone(),
+        aux_decl_n_gen,
+        info_state,
+        TraceState::mk(
+            0,
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        lean_obj::LArray::new(),
+        lean_types::Option::none(),
+        lean_obj::LArray::new(),
+    )
+}
+
+/// `StatefulLinter.prevStateImpl l prev` (private in Lean): the linter's previous state, at its
+/// index (`prev[l.idx]!`, the state cast back).
+pub fn stateful_linter_prev_state_impl(l: &Obj, prev: &Obj) -> Obj {
+    let (l, prev) = (
+        Nat::from_obj(l.clone()),
+        lean_obj::LArray::<Obj>::from_obj(prev.clone()),
+    );
+    match l.to_small().and_then(|i| prev.get(i)) {
+        Some(s) => s.clone(),
+        None => lean_calls::init::prelude::panic_core(
+            lean_calls::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
+            lean_obj::LString::new("Error: index out of bounds"),
+        ),
+    }
+}
+
+/// `StatefulLinter.preStateImpl l preSt` (private in Lean): the linter's pre-phase output, at its
+/// index (`preSt[l.idx]!`, none out of bounds).
+pub fn stateful_linter_pre_state_impl(l: &Obj, pre_st: &Obj) -> Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::InhabitedApi as _;
+    let (l, pre_st) = (
+        Nat::from_obj(l.clone()),
+        lean_obj::LArray::<Obj>::from_obj(pre_st.clone()),
+    );
+    match l.to_small().and_then(|i| pre_st.get(i)) {
+        Some(s) => s.clone(),
+        None => lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(lean_types::Option::<Obj>::none().into_obj()),
+            lean_obj::LString::new("Error: index out of bounds"),
+        ),
+    }
+}
+
+/// The trace message of `wrapAsyncAsSnapshot`'s `Elab.async` node (its `_lam_0`, `fun _ => return
+/// desc`).
+pub fn wrap_async_as_snapshot_desc_msg(
+    _m: &mut CommandM<'_>,
+    desc: Obj,
+    _x: &Obj,
+) -> CommandResult<Obj> {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    let fmt = Format::text(lean_obj::LString::from_obj(desc));
+    Ok(lean_calls::lean::message::of_format(fmt).into_obj())
+}
+
+mod wrap_async_as_snapshot_paps {
+    lean_obj::import! {
+        pub pap fn desc_msg(desc: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__0___boxed" / 5;
+        pub pap fn act(act: lean_obj::Obj, desc_msg: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__2___boxed" / 6;
+        pub pap fn run(f: lean_obj::Obj, desc: lean_obj::Obj, ctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__3___boxed" / 5;
+    }
+}
+
+/// `wrapAsyncAsSnapshot act cancelTk? desc` without its erased type (its `_redArg`): `act` wrapped
+/// to run on another thread (`wrapAsync`) with isolated streams under an `Elab.async` trace node,
+/// its messages, traces and snapshot tasks reported as a snapshot tree (the wrapped action and
+/// the final conversion are compiled lambdas, as `import!` paps).
+pub fn wrap_async_as_snapshot_red_arg(
+    m: &mut CommandM<'_>,
+    act: Obj,
+    cancel_tk_q: Obj,
+    desc: Obj,
+) -> CommandResult<Obj> {
+    let msg = wrap_async_as_snapshot_paps::desc_msg(desc.clone());
+    let wrapped = wrap_async_as_snapshot_paps::act(act, msg.into_obj());
+    let f = wrap_async(
+        m,
+        wrapped.into_obj(),
+        lean_types::Option::from_obj(cancel_tk_q),
+    )?;
+    let ctx = m.ctx().clone().into_obj();
+    Ok(wrap_async_as_snapshot_paps::run(f, desc, ctx).into_obj())
+}
+
+/// `liftTermElabM`'s `TermElabM` action (its `_lam_0`): `observing (try withSaveInfoContext x
+/// finally Meta.reportDiag)` (every exception caught, the `finally`'s replacing `x`'s).
+pub fn lift_term_elab_m_body(
+    m: &mut lean_types::monad::TermM<'_>,
+    x: Obj,
+) -> core::result::Result<Obj, Exception> {
+    use lean_types::init::prelude::{Except, ExceptApi as _};
+    let r = lean_calls::lean::elab::term::term_elab_m::with_save_info_context_at_without_modifying_elab_meta_state_with_info(
+        m, x,
+    );
+    let d = lean_calls::lean::meta::diagnostics::report_diag(m.inner_mut());
+    let ex: Except<Exception, Obj> = match (r, d) {
+        (_, Err(e)) | (Err(e), Ok(_)) => Except::error(e),
+        (Ok(a), Ok(_)) => Except::ok(a),
+    };
+    Ok(ex.into_obj())
+}
+
+/// `liftTermElabM`'s `CoreM` action (its `_lam_1`): the `TermElabM` action run from the given
+/// term and meta contexts and states, with its final states.
+pub fn lift_term_elab_m_run(
+    m: &mut lean_types::monad::CoreM<'_>,
+    meta_state: Obj,
+    f: Obj,
+    term_ctx: Obj,
+    term_state: Obj,
+    meta_ctx: &Obj,
+) -> core::result::Result<Obj, Exception> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::ProdApi as _;
+    let mctx = lean_types::lean::meta::basic::Context::from_obj(meta_ctx.clone());
+    let ms = lean_types::lean::meta::basic::State::from_obj(meta_state);
+    let (r, ms) = lean_obj::monad::Layer::run(&mctx, ms, m.reborrow(), |mm| {
+        let mut m3 = mm.reborrow();
+        let meta: &mut lean_types::monad::MetaM<'_> = &mut m3;
+        crate::term::term_elab_m::term_elab_m_run(
+            meta,
+            f,
+            Value::from_obj(term_ctx),
+            Value::from_obj(term_state),
+        )
+    });
+    r.map(|p| lean_types::Prod::new(p.into_obj(), ms.into_obj()).into_obj())
+}
+
+mod lift_term_elab_m_paps {
+    lean_obj::import! {
+        pub pap fn body(x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_liftTermElabM___redArg___lam__0___boxed" / 8;
+        pub pap fn run(meta_state: lean_obj::Obj, f: lean_obj::Obj, term_ctx: lean_obj::Obj, term_state: lean_obj::Obj, meta_ctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_liftTermElabM___redArg___lam__1___boxed" / 8;
+    }
+}
+
+/// `liftTermElabM x` without its erased type (its `_redArg`): `x` run as `TermElabM` from the
+/// command's term context and the scope's universe names (with an empty message log), under
+/// `mkMetaContext`, through `runCore`; its exception rethrown.
+pub fn lift_term_elab_m_red_arg(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
+    use lean_types::{ListApi as _, ProdApi as _};
+    let ctx = m.ctx().clone();
+    let s = m.with_state(|s| s.clone());
+    let scope = s
+        .scopes()
+        .iter()
+        .next()
+        .cloned()
+        .expect("the scope stack is never empty");
+    let term_ctx = mk_term_context(m, &ctx, &s)?;
+    // `{ levelNames := scope.levelNames }`: empty maps (the `leaf` scalar) and lists.
+    let term_state = TermState::mk(
+        scope.level_names().clone(),
+        Obj::boxed(1),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        Obj::boxed(1),
+        lean_types::List::nil(),
+    );
+    let meta_state = crate::info_tree::main::meta_state_with_mctx(
+        lean_types::lean::metavar_context::MetavarContext::from_obj(
+            lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+    );
+    let f0 = lift_term_elab_m_paps::body(x);
+    let f1 = lift_term_elab_m_paps::run(
+        meta_state.into_obj(),
+        f0.into_obj(),
+        term_ctx.into_obj(),
+        term_state.into_obj(),
+        mk_meta_context().into_obj(),
+    );
+    let r: lean_types::Prod<
+        lean_types::Prod<lean_types::init::prelude::Except<Exception, Obj>, Obj>,
+        Obj,
+    > = lean_calls::lean::elab::command::run_core(m, f1.into_obj())?;
+    match r.fst().fst().view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+    }
+}
+
+static SHOW_PARTIAL_SYNTAX_ERRORS: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["showPartialSyntaxErrors"]));
+static GUARD_MSGS_CMD: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Lean", "guardMsgsCmd"]));
+
+/// `(stx.find? (·.isOfKind kind)).isSome`.
+fn contains_kind(stx: &Syntax, kind: &Name) -> bool {
+    use lean_types::init::prelude::SyntaxView;
+    if crate::quot::is_of_kind(stx, kind) {
+        return true;
+    }
+    match stx.view() {
+        SyntaxView::Node { args, .. } => args.iter().any(|a| contains_kind(a, kind)),
+        _ => false,
+    }
+}
+
+/// `elabCommandTopLevel`'s quotation-context hint: `hash` of the command's source text without
+/// its leading and trailing whitespace (`Char.isWhitespace`).
+fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64>> {
+    use lean_types::init::prelude::{PosRawApi as _, SubstringRawApi as _};
+    use lean_types::{BoxedApi as _, OptionApi as _};
+    let Some(ss) = lean_calls::init::meta::defs::get_substring_q(stx, false, false)
+        .get()
+        .cloned()
+    else {
+        return lean_types::Option::none();
+    };
+    let s = ss.str().as_str();
+    let (start, stop) = (
+        ss.start_pos().byte_idx().to_u64().unwrap_or(0) as usize,
+        ss.stop_pos().byte_idx().to_u64().unwrap_or(0) as usize,
+    );
+    let text = s.get(start..stop).unwrap_or("");
+    let trimmed = text.trim_matches(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n');
+    let h = lean_calls::init::prelude::hash(&lean_obj::LString::new(trimmed));
+    lean_types::Option::some(lean_types::Boxed::new(h))
+}
+
+/// `elabCommandTopLevel stx`: `elabCommand stx` as the initial invocation, under `withRef stx` and
+/// the `elaboration` profiler, with elaboration errors suppressed on partial syntax (unless
+/// `showPartialSyntaxErrors`), the quotation context initialized from the source text's hash,
+/// the per-command messages and info trees reset, the syntax kinds recorded and the snapshot
+/// promise resolved after it (also when it throws), then the linters (not for `#guard_msgs`).
+pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
+    use lean_types::monad::CommandFamily;
+    let ctx = m.ctx().clone();
+    let r = lean_calls::init::prelude::replace_ref(&stx, ctx.r#ref());
+    let ctx = ctx.with_ref(r);
+    m.with_ctx(&ctx, |m| {
+        let opts = get_scope(m)?.opts().clone();
+        let stx2 = stx.clone();
+        let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
+            elab_command_top_level_profiled(m, &stx2)
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+        lean_calls::lean::elab::command::profileit_m_at_run_linters(
+            m,
+            &lean_obj::LString::new("elaboration"),
+            &opts,
+            act.into_obj(),
+            Name::anonymous(),
+        )?;
+        Ok(())
+    })
+}
+
+/// `elabCommandTopLevel`'s profiled part (its `_lam_4`).
+fn elab_command_top_level_profiled(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
+    use lean_types::monad::CommandFamily;
+    let opts = get_scope(m)?.opts().clone();
+    let suppress = lean_calls::lean::syntax::has_missing(stx)
+        && !slean_core::rt::options::get_bool(&opts, SHOW_PARTIAL_SYNTAX_ERRORS.get(), false);
+    let ctx = m.ctx().clone().with_suppress_elab_errors(suppress);
+    m.with_ctx(&ctx, |m| {
+        let hint = top_level_quot_hint(stx);
+        let stx2 = stx.clone();
+        let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
+            elab_command_top_level_body(m, &stx2)
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+        with_init_quot_context(m, hint, act.into_obj())
+    })
+}
+
+/// `elabCommandTopLevel`'s body under the quotation context (its `_lam_3`).
+fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    use lean_types::lean::language::basic::SnapshotBundleApi as _;
+    // `{ st with messages := {}, infoState := { enabled := st.infoState.enabled } }`
+    m.state().update(|s| {
+        let enabled = s.info_state().enabled();
+        s.with_messages(lean_calls::lean::message::EMPTY.get().clone())
+            .with_info_state(InfoState::mk(
+                enabled,
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                lean_types::lean::data::persistent_array::PersistentArray::empty(),
+            ))
+    });
+    // `try elabCommand stx finally …`: the finalizer's exception replaces `elabCommand`'s.
+    let r = elab_command(m, stx.clone());
+    record_used_syntax_kinds(m, stx.clone())?;
+    if let Some(snap) = m.ctx().snap_q().get().cloned() {
+        use lean_types::init::prelude::InhabitedApi as _;
+        let default = lean_calls::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT
+            .get()
+            .default()
+            .clone();
+        lean_calls::init::system::promise::resolve(default, snap.new());
+    }
+    r?;
+    if contains_kind(stx, GUARD_MSGS_CMD.get()) {
+        return Ok(());
+    }
+    // `withLogging do unless suppressElabErrors do runLintersAsync stx; runStatefulLintersAsync stx`
+    // (`Command.tryCatch`: interrupts are not caught).
+    let linters = (|| {
+        if !m.ctx().suppress_elab_errors() {
+            lean_calls::lean::elab::command::run_linters_async(m, stx.clone())?;
+        }
+        lean_calls::lean::elab::command::run_stateful_linters_async(m, stx.clone())?;
+        Ok(())
+    })();
+    if let Err(ex) = linters {
+        if lean_calls::lean::exception::is_interrupt(&ex) {
+            return Err(ex);
+        }
+        log_exception(m, ex)?;
+    }
+    Ok(())
+}
+
+/// `liftTermElabM x` (its erased type dropped): [`lift_term_elab_m_red_arg`].
+pub fn lift_term_elab_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    lift_term_elab_m_red_arg(m, x)
+}
+
+/// `wrapAsyncAsSnapshot act cancelTk? desc` (its erased type dropped):
+/// [`wrap_async_as_snapshot_red_arg`].
+pub fn wrap_async_as_snapshot(
+    m: &mut CommandM<'_>,
+    act: Obj,
+    cancel_tk_q: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
+    desc: lean_obj::LString,
+) -> CommandResult<Obj> {
+    wrap_async_as_snapshot_red_arg(m, act, cancel_tk_q.into_obj(), desc.into_obj())
+}
+
+/// `throwError msg` in `CommandElabM` (`Lean.throwError` through
+/// `instAddErrorMessageContextCommandElabM`): the reference improved by the macro stack
+/// (`getBetterRef`), the message given the partial context (`addMessageContextPartial`) and the
+/// macro stack (`addMacroStack`).
+pub fn throw_error<T>(
+    m: &mut CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> CommandResult<T> {
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    use lean_types::lean::message::{
+        MessageData, MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
+    };
+    let ctx = m.ctx().clone();
+    let r = crate::util::get_better_ref(ctx.r#ref(), ctx.macro_stack());
+    let opts = get_scope(m)?.opts().clone();
+    let env = m.with_state(|s| s.env().clone());
+    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        .get()
+        .default()
+        .clone();
+    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let msg = MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts.clone()), msg);
+    let msg = crate::util::add_macro_stack_msg(&opts, msg, ctx.macro_stack());
+    Err(Exception::error(r, msg))
+}
+
+/// `logException ex` in `CommandElabM` (Lean.Elab.Util): an error logged at its reference
+/// (`logErrorAt`), an internal exception logged by name unless it is an abort or an interrupt.
+pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
+    use lean_calls::lean::elab::command::{
+        INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M, INST_MONAD_COMMAND_ELAB_M,
+        INST_MONAD_LOG_COMMAND_ELAB_M, INST_MONAD_OPTIONS_COMMAND_ELAB_M,
+    };
+    use lean_types::lean::exception::ExceptionView;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let act = match ex.view() {
+        ExceptionView::Error { r#ref, msg } => lean_calls::lean::log::log_error_at::<Obj>(
+            INST_MONAD_COMMAND_ELAB_M.get().clone(),
+            INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+            INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+            INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+            r#ref.clone(),
+            msg.clone(),
+        ),
+        ExceptionView::Internal { id, .. } => {
+            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
+                || lean_calls::lean::exception::is_interrupt(&ex)
+            {
+                return Ok(());
+            }
+            let name = match lean_calls::lean::internal_exception_id::get_name(id) {
+                Ok(n) => n,
+                Err(e) => return Err(io_error_to_exception(m, e)),
+            };
+            let msg = MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "internal exception: ",
+                )),
+                lean_calls::lean::message::of_name(name),
+            );
+            lean_calls::lean::log::log_error::<Obj>(
+                INST_MONAD_COMMAND_ELAB_M.get().clone(),
+                INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+                INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+                INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+                msg,
+            )
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("Exception has two constructors"),
+    };
+    run(m, &act).map(|_| ())
+}
+
+/// An `IO.Error` as `liftIO` turns it into an exception: an `Exception.error` at the context's
+/// reference whose message is the error's text.
+fn io_error_to_exception(
+    m: &mut CommandM<'_>,
+    e: lean_types::init::system::io_error::Error,
+) -> Exception {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    let text = lean_calls::init::system::io_error::to_string(e);
+    let msg = lean_calls::lean::message::of_format(
+        lean_types::init::data::format::basic::Format::text(text),
+    );
+    Exception::error(m.ctx().r#ref().clone(), msg)
+}
+
+/// `isIncrementalElab decl` (Lean.Elab.Term) in `CommandElabM`: whether `decl` is a builtin
+/// incremental elaborator or tagged `@[incremental]`.
+pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<bool> {
+    let builtin = lean_obj::monad::LeanRef::<Obj>::new(
+        lean_calls::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
+            .get()
+            .clone(),
+    )
+    .expect("builtinIncrementalElabs is a reference")
+    .get();
+    if lean_calls::lean::data::name_map::basic::name_set_contains(
+        lean_obj::Value::cast_ref(&builtin),
+        decl,
+    ) {
+        return Ok(true);
+    }
+    let env = m.with_state(|s| s.env().clone());
+    Ok(lean_calls::lean::attributes::has_tag(
+        lean_calls::lean::elab::term::INCREMENTAL_ATTR.get(),
+        env,
+        decl.clone(),
+    ))
+}
+
+/// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`; the symbol hand-written
+/// Rust calls through lean-calls): [`throw_error`].
+pub fn throw_error_spec(m: &mut CommandM<'_>, msg: Obj) -> CommandResult<Obj> {
+    throw_error(m, lean_types::lean::message::MessageData::from_obj(msg))
+}
+
+/// `logException` specialized at `runLinters` (`CommandElabM`; the symbol hand-written Rust calls
+/// through lean-calls): [`log_exception`].
+pub fn log_exception_spec(m: &mut CommandM<'_>, ex: Obj) -> CommandResult<Obj> {
+    log_exception(m, Exception::from_obj(ex))?;
+    Ok(Obj::boxed(0))
+}

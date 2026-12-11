@@ -1,0 +1,541 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Quotation/Precheck.lean` (Copyright (c) 2021 Sebastian
+//! Ullrich, Apache 2.0): the eager name analysis of double-backtick quotations (`precheck`, the
+//! registered `[quot_precheck]` hooks, then macro expansion), the builtin hooks for identifiers,
+//! applications, type ascriptions, `@`, choice nodes and the expression-tree elaborators, and the
+//! `precheckedQuot` elaborator.
+//!
+//! The quotation patterns of the hooks check what the compiled matchers check: a node's kind
+//! (`isOfKind`), then fixed argument positions. Safe code over lean-types handles; its C entries
+//! are generated (`ports.txt`, `gen/exports.rs`).
+
+#![forbid(unsafe_code)]
+
+use lean_containers::{TreeMapExt as _, TreeSetExt as _};
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::monad::{PrecheckM, TermM};
+use lean_types::prelude::*;
+
+type R<T> = Result<T, Exception>;
+
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+fn s(text: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(text))
+}
+
+fn cat(parts: Vec<MessageData>) -> MessageData {
+    let mut it = parts.into_iter();
+    let first = it.next().unwrap_or_else(|| s(""));
+    it.fold(first, MessageData::compose)
+}
+
+lean_obj::import! {
+    /// `Linter.logLintIf linterOption stx msg` at `PrecheckM`, as `precheck` specializes it.
+    fn log_lint_if(m: &mut PrecheckM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_Linter_logLintIf___at___00Lean_Elab_Term_Quotation_precheck_spec__2"(opt, stx, msg, m..7);
+    /// `liftMacroM x` at `PrecheckM`, as `precheck` specializes it.
+    fn lift_macro_m(m: &mut PrecheckM<'_>, x: Obj) -> Result<Obj, Exception> =
+        "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_Quotation_precheck_spec__0___redArg"(x, m..7);
+    /// `expandMacro? stx` as a `MacroM` action.
+    pap fn expand_macro_q_pap(stx: Obj) -> lean_obj::closure::Closure = "l_Lean_Macro_expandMacro_x3f___boxed" / 3;
+}
+
+lean_obj::global! {
+    /// `precheckAttribute : KeyedDeclsAttribute Precheck`.
+    pub static PRECHECK_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<Obj> =
+        "l_Lean_Elab_Term_Quotation_precheckAttribute";
+    /// `Linter.linter.deprecated.syntax : Lean.Option Bool`.
+    pub static LINTER_DEPRECATED_SYNTAX: Obj = "l_Lean_Linter_linter_deprecated_syntax";
+}
+
+/// The environment of a `PrecheckM` computation.
+fn env(m: &PrecheckM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+    use slean_core::rt::CoreOps;
+    m.inner().inner().inner().env().clone()
+}
+
+/// `getOptions` in `PrecheckM` (`Core.instMonadOptionsCoreM.checkedOptions`).
+fn options(m: &PrecheckM<'_>) -> lean_types::lean::data::options::Options {
+    lean_calls::lean::core_m::checked_options(m.inner().inner().inner().ctx())
+}
+
+/// `withRef ref x` in `PrecheckM`: `x` with the core context's reference at `ref` (when it has
+/// a position).
+fn with_ref<T>(
+    m: &mut PrecheckM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut PrecheckM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::core_m::ContextApi as _;
+    let core_ctx = m.inner().inner().inner().ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    let ctx = m.ctx();
+    m.inner_mut().with_inner(
+        |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
+        |t| {
+            let mut p = lean_obj::monad::ReaderLayer::new(ctx, t.reborrow());
+            f(&mut p)
+        },
+    )
+}
+
+/// `throwUnsupportedSyntax`.
+fn unsupported<T>() -> R<T> {
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+/// `Quotation.withNewLocal l x`: `x` with `l` a local of the quotation.
+pub fn entry_with_new_local(m: &mut PrecheckM<'_>, l: Name, x: Obj) -> R<Obj> {
+    use lean_types::lean::elab::quotation::precheck::{Context, ContextApi};
+    let set = m
+        .ctx()
+        .quot_l_ctx()
+        .clone()
+        .insert(lean_containers::name::quick_cmp, l);
+    let ctx = Context::mk(set);
+    let x: lean_obj::closure::Closure = Value::from_obj(x);
+    m.with_ctx(&ctx, |m| x.call(m, Vec::new()).map_err(Exception::from_obj))
+}
+
+/// `Quotation.withNewLocals ls x`: `x` with `ls` locals of the quotation.
+pub fn entry_with_new_locals(m: &mut PrecheckM<'_>, ls: &LArray<Name>, x: Obj) -> R<Obj> {
+    use lean_types::lean::elab::quotation::precheck::{Context, ContextApi};
+    let set = ls.iter().fold(m.ctx().quot_l_ctx().clone(), |s, l| {
+        s.insert(lean_containers::name::quick_cmp, l.clone())
+    });
+    let ctx = Context::mk(set);
+    let x: lean_obj::closure::Closure = Value::from_obj(x);
+    m.with_ctx(&ctx, |m| x.call(m, Vec::new()).map_err(Exception::from_obj))
+}
+
+/// `precheck.hasQuotedIdent stx` (private): an identifier occurs in `stx`, outside
+/// antiquotations and hygiene information.
+pub fn has_quoted_ident(stx: &Syntax) -> bool {
+    if let SyntaxView::Ident { .. } = stx.view() {
+        return true;
+    }
+    if lean_calls::lean::syntax::is_any_antiquot(stx.clone()) {
+        return false;
+    }
+    if lean_calls::init::prelude::is_of_kind(stx.clone(), &name(&["hygieneInfo"])) {
+        return false;
+    }
+    match stx.view() {
+        SyntaxView::Node { args, .. } => args.iter().any(has_quoted_ident),
+        _ => false,
+    }
+}
+
+/// `catchInternalId unsupportedSyntaxExceptionId (withRef stx (p stx); pure true) (fun _ => pure false)`:
+/// whether the registered hook `p` handled `stx`.
+fn run_hook(m: &mut PrecheckM<'_>, p: &Obj, stx: &Syntax) -> R<bool> {
+    use lean_obj::except::LeanException as _;
+    let p: &lean_obj::closure::Closure = lean_obj::closure::Closure::cast_ref(p);
+    match with_ref(m, stx, |m| {
+        p.call(m, vec![stx.clone().into_obj()])
+            .map_err(Exception::from_obj)
+    }) {
+        Ok(_) => Ok(true),
+        Err(ex)
+            if !(ex.is_interrupt() || ex.is_runtime())
+                && crate::exception::is_unsupported_syntax_exception(&ex) =>
+        {
+            Ok(false)
+        }
+        Err(ex) => Err(ex),
+    }
+}
+
+/// `precheck stx`: an unbound identifier of the quotation `stx` reported now (deprecated syntax
+/// kinds linted), by the first `[quot_precheck]` hook of its kind, else by its macro expansion.
+pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+    use lean_types::lean::elab::deprecated_syntax::SyntaxDeprecationEntryApi as _;
+    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    // Deprecated syntax kinds in quotations.
+    {
+        let ext = lean_calls::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get();
+        let mode = {
+            use lean_types::lean::environment::{
+                EnvExtensionApi as _, PersistentEnvExtensionApi as _,
+            };
+            lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
+                .to_env_extension()
+                .async_mode()
+                .clone()
+        };
+        let state: Obj = lean_calls::lean::env_extension::get_state(
+            lean_types::init::prelude::Inhabited::mk(Obj::boxed(1)),
+            ext,
+            env(m),
+            &mode,
+            Name::anonymous(),
+        );
+        let state =
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::cast_ref(&state);
+        let found = state.get(lean_containers::name::quick_cmp, &kind).cloned();
+        if let Some(entry) = found {
+            let entry =
+                lean_types::lean::elab::deprecated_syntax::SyntaxDeprecationEntry::cast_ref(&entry);
+            let extra = match entry.text_q().get() {
+                Some(text) => cat(vec![s(": "), s(text.as_str())]),
+                None => s(""),
+            };
+            let msg = cat(vec![
+                s("quotation uses deprecated syntax '"),
+                lean_calls::lean::message::of_name(kind.clone()),
+                s("'"),
+                extra,
+            ]);
+            let opt = LINTER_DEPRECATED_SYNTAX.get().clone();
+            with_ref(m, stx, |m| {
+                log_lint_if(m, opt, stx.clone(), msg).map(|_| ())
+            })?;
+        }
+    }
+    let hooks = lean_calls::lean::keyed_decls_attribute::get_values(
+        PRECHECK_ATTRIBUTE.get(),
+        env(m),
+        &kind,
+    );
+    if let Some(p) = hooks.iter().next()
+        && run_hook(m, p, stx)?
+    {
+        return Ok(());
+    }
+    if lean_calls::lean::syntax::is_any_antiquot(stx.clone()) {
+        return Ok(());
+    }
+    if !has_quoted_ident(stx) {
+        return Ok(());
+    }
+    let expanded = lift_macro_m(m, expand_macro_q_pap(stx.clone().into_obj()).into_obj())?;
+    let expanded: lean_types::Option<Syntax> = Value::from_obj(expanded);
+    if let Some(stx2) = expanded.get() {
+        return precheck(m, stx2);
+    }
+    let msg = cat(vec![
+        s("no macro or `[quot_precheck]` instance for syntax kind `"),
+        lean_calls::lean::message::of_name(kind),
+        s("` found"),
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx.clone())),
+        s(
+            "\nThis means we cannot eagerly check your notation/quotation for unbound identifiers; you can use `set_option quotPrecheck false` to disable this check.",
+        ),
+    ]);
+    crate::port_util::throw_error_at(m, stx, msg)
+}
+
+/// `runPrecheck stx`: `precheck stx` from no quotation locals, when `quotPrecheck` and `hygiene`
+/// are on.
+pub fn run_precheck(m: &mut TermM<'_>, stx: &Syntax) -> R<()> {
+    use lean_types::lean::elab::quotation::precheck::{Context, ContextApi};
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let on = slean_core::rt::options::get_bool(&opts, &name(&["quotPrecheck"]), true)
+        && slean_core::rt::options::get_bool(&opts, &name(&["hygiene"]), true);
+    if !on {
+        return Ok(());
+    }
+    let ctx = Context::mk(lean_types::lean_std::data::tree_set::basic::TreeSet::empty());
+    let mut p = lean_obj::monad::ReaderLayer::new(&ctx, {
+        use lean_obj::monad::MonadHandle as _;
+        m.reborrow()
+    });
+    precheck(&mut p, stx)
+}
+
+/// `isSectionVariable e` (private): `e` is a section variable of the elaboration.
+pub fn is_section_variable(m: &TermM<'_>, e: &Expr) -> bool {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let fvars = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Expr>::cast_ref(
+        m.ctx().section_f_vars(),
+    );
+    fvars.foldl(false, |found, _, v| found || v == e)
+}
+
+/// `precheckIdent stx`: a preresolved identifier, a global (recorded in the info tree), a local
+/// of the quotation, or (with `quotPrecheck.allowSectionVars`) a section variable; anything else
+/// is reported.
+pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+    use lean_obj::except::LeanException as _;
+    let SyntaxView::Ident {
+        val, preresolved, ..
+    } = stx.view()
+    else {
+        return unsupported();
+    };
+    let val = val.clone();
+    if preresolved.iter().next().is_some() {
+        return Ok(());
+    }
+    let globals = crate::info_tree::main::realize_global_name_with_infos(
+        m.inner_mut().inner_mut().inner_mut(),
+        stx,
+        &val,
+    )?;
+    if globals.iter().next().is_some() {
+        return Ok(());
+    }
+    if m.ctx()
+        .quot_l_ctx()
+        .contains(lean_containers::name::quick_cmp, &val)
+    {
+        return Ok(());
+    }
+    let rs = match crate::term::term_elab_m::resolve_name(
+        m.inner_mut(),
+        stx.clone(),
+        val.clone(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_types::Option::none(),
+    ) {
+        Ok(rs) => rs,
+        Err(ex) if !(ex.is_interrupt() || ex.is_runtime()) => lean_types::List::nil(),
+        Err(ex) => return Err(ex),
+    };
+    for r in rs.iter() {
+        let e = r.fst();
+        if let ExprView::Fvar { .. } = e.view() {
+            let allow = slean_core::rt::options::get_bool(
+                &options(m),
+                &name(&["quotPrecheck", "allowSectionVars"]),
+                false,
+            );
+            if allow && is_section_variable(m.inner(), e) {
+                return Ok(());
+            }
+        }
+    }
+    let msg = MessageData::compose(
+        cat(vec![
+            s("Unknown identifier `"),
+            lean_calls::lean::message::of_name(val),
+            s("` at quotation precheck"),
+        ]),
+        lean_calls::lean::message::note(s(
+            "You can use `set_option quotPrecheck false` to disable this check.",
+        )),
+    );
+    crate::port_util::throw_error(m, msg)
+}
+
+/// `stx[i]`.
+fn arg(stx: &Syntax, i: usize) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(i))
+}
+
+fn is_of_kind(stx: &Syntax, k: &[&str]) -> bool {
+    lean_calls::init::prelude::is_of_kind(stx.clone(), &name(k))
+}
+
+/// `precheckApp`: `$f $args*`: the function and every argument (a named argument's value; `..`
+/// skipped).
+pub fn precheck_app(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+    if !is_of_kind(stx, &["Lean", "Parser", "Term", "app"]) {
+        return unsupported();
+    }
+    let f = arg(stx, 0);
+    let args = lean_calls::init::prelude::get_args(&arg(stx, 1));
+    precheck(m, &f)?;
+    for a in args.iter() {
+        if is_of_kind(a, &["Lean", "Parser", "Term", "namedArgument"]) {
+            precheck(m, &arg(a, 3))?;
+        } else if is_of_kind(a, &["Lean", "Parser", "Term", "ellipsis"]) {
+        } else {
+            precheck(m, a)?;
+        }
+    }
+    Ok(())
+}
+
+fn matches_null(stx: &Syntax, n: usize) -> bool {
+    lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(n))
+}
+
+/// `precheckTypeAscription`: `($e : $type)` (both) or `($e :)`.
+pub fn precheck_type_ascription(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+    if !is_of_kind(stx, &["Lean", "Parser", "Term", "typeAscription"]) {
+        return unsupported();
+    }
+    // The quotation's hygienic parenthesis: `hygienicLParen` with an anonymous `hygieneInfo`.
+    let lparen = arg(stx, 0);
+    if !is_of_kind(&lparen, &["Lean", "Parser", "Term", "hygienicLParen"]) {
+        return unsupported();
+    }
+    let info = arg(&lparen, 1);
+    if !is_of_kind(&info, &["hygieneInfo"]) {
+        return unsupported();
+    }
+    if !lean_calls::init::prelude::matches_ident(&arg(&info, 0), &Name::anonymous()) {
+        return unsupported();
+    }
+    let e = arg(stx, 1);
+    let ty = arg(stx, 3);
+    if matches_null(&ty, 1) {
+        precheck(m, &e)?;
+        precheck(m, &arg(&ty, 0))
+    } else if matches_null(&ty, 0) {
+        precheck(m, &e)
+    } else {
+        unsupported()
+    }
+}
+
+/// `precheckExplicit`: `@ $id`.
+pub fn precheck_explicit(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+    if !is_of_kind(stx, &["Lean", "Parser", "Term", "explicit"]) {
+        return unsupported();
+    }
+    precheck(m, &arg(stx, 1))
+}
+
+/// `precheckChoice`: every interpretation prechecked (errors observed, interrupts and runtime
+/// exceptions not); the failed ones reported together.
+pub fn precheck_choice(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+    use lean_obj::except::LeanException as _;
+    let args = lean_calls::init::prelude::get_args(stx);
+    let mut fails: Vec<MessageData> = Vec::new();
+    let mut checks: Vec<Option<Exception>> = Vec::new();
+    for a in args.iter() {
+        match precheck(m, a) {
+            Ok(()) => checks.push(None),
+            Err(ex) if !(ex.is_interrupt() || ex.is_runtime()) => checks.push(Some(ex)),
+            Err(ex) => return Err(ex),
+        }
+    }
+    for (check, a) in checks.into_iter().zip(args.iter()) {
+        if let Some(ex) = check {
+            fails.push(MessageData::compose(
+                MessageData::compose(lean_calls::lean::message::of_syntax(a.clone()), s("\n")),
+                lean_calls::lean::exception::to_message_data(ex),
+            ));
+        }
+    }
+    if fails.is_empty() {
+        return Ok(());
+    }
+    let msg = MessageData::compose(
+        s(
+            "ambiguous notation with at least one interpretation that failed quotation precheck, possible interpretations ",
+        ),
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::join_sep(
+            lean_types::ListApi::from_vec(fails),
+            s("\n\n"),
+        )),
+    );
+    crate::port_util::throw_error_at(m, stx, msg)
+}
+
+/// The expression-tree elaborators (`binrel% f a b` and the like): the function and both
+/// operands.
+fn precheck_tree(m: &mut PrecheckM<'_>, stx: &Syntax, kind: &str, operands: usize) -> R<()> {
+    if !is_of_kind(stx, &["Lean", "Parser", "Term", kind]) {
+        return unsupported();
+    }
+    for i in 1..=operands + 1 {
+        precheck(m, &arg(stx, i))?;
+    }
+    Ok(())
+}
+
+/// `elabPrecheckedQuot._lam_0 singleQuot _`: the quotation itself (`adaptExpander`'s expander).
+pub fn entry_elab_prechecked_quot_lam_0(
+    _m: &mut TermM<'_>,
+    single_quot: Obj,
+    _stx: &Obj,
+) -> R<Obj> {
+    Ok(single_quot)
+}
+
+lean_obj::import! {
+    /// `elabPrecheckedQuot._lam_0` over the quotation.
+    pap fn prechecked_quot_expander(single_quot: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Term_Quotation_elabPrecheckedQuot___lam__0___boxed" / 9;
+}
+
+/// `elabPrecheckedQuot stx expectedType?`: the quotation `stx[1]` prechecked, then elaborated.
+pub fn elab_prechecked_quot(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: lean_types::Option<Expr>,
+) -> R<Expr> {
+    let single_quot = arg(&stx, 1);
+    let exp = prechecked_quot_expander(single_quot.clone().into_obj());
+    run_precheck(m, &lean_calls::lean::syntax::get_quot_content(single_quot))?;
+    crate::term::term_elab_m::adapt_expander(m, exp.into_obj(), stx, expected_type_q)
+}
+
+/// Port entries of the quotation precheck.
+pub mod entries {
+    use super::*;
+
+    pub fn precheck(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        super::precheck(m, &stx)
+    }
+    pub fn has_quoted_ident(stx: Syntax) -> bool {
+        super::has_quoted_ident(&stx)
+    }
+    pub fn run_precheck(m: &mut TermM<'_>, stx: Syntax) -> R<()> {
+        super::run_precheck(m, &stx)
+    }
+    pub fn is_section_variable(m: &mut TermM<'_>, e: &Expr) -> R<bool> {
+        Ok(super::is_section_variable(m, e))
+    }
+    pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        super::precheck_ident(m, &stx)
+    }
+    pub fn precheck_app(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        super::precheck_app(m, &stx)
+    }
+    pub fn precheck_type_ascription(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        super::precheck_type_ascription(m, &stx)
+    }
+    pub fn precheck_explicit(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        super::precheck_explicit(m, &stx)
+    }
+    pub fn precheck_choice(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+        super::precheck_choice(m, stx)
+    }
+    pub fn elab_prechecked_quot(
+        m: &mut TermM<'_>,
+        stx: Syntax,
+        expected_type_q: lean_types::Option<Expr>,
+    ) -> R<Expr> {
+        super::elab_prechecked_quot(m, stx, expected_type_q)
+    }
+    pub fn precheck_binrel(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        precheck_tree(m, &stx, "binrel", 2)
+    }
+    pub fn precheck_binrel_no_prop(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        precheck_tree(m, &stx, "binrel_no_prop", 2)
+    }
+    pub fn precheck_binop(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        precheck_tree(m, &stx, "binop", 2)
+    }
+    pub fn precheck_binop_lazy(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        precheck_tree(m, &stx, "binop_lazy", 2)
+    }
+    pub fn precheck_leftact(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        precheck_tree(m, &stx, "leftact", 2)
+    }
+    pub fn precheck_rightact(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        precheck_tree(m, &stx, "rightact", 2)
+    }
+    pub fn precheck_unop(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
+        precheck_tree(m, &stx, "unop", 1)
+    }
+    /// `precheckHygieneInfo`: nothing to check.
+    pub fn precheck_hygiene_info(_m: &mut PrecheckM<'_>, _stx: &Syntax) -> R<()> {
+        Ok(())
+    }
+}

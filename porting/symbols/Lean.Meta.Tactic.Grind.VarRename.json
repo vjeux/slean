@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Grind.VarRename", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.Grind.VarRename","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_Grind_VarRename"},
+{"boxed":"l_Lean_Meta_Grind_FoundVars_toArray___boxed","by_library":{"Lean":12},"decl":"Lean.Meta.Grind.FoundVars.toArray","form":"call","modules":5,"references":12,"symbol":"l_Lean_Meta_Grind_FoundVars_toArray"},
+{"boxed":null,"by_library":{"Lean":13},"decl":"Lean.Meta.Grind.collectVar","form":"call","modules":7,"references":13,"symbol":"l_Lean_Meta_Grind_collectVar"},
+{"boxed":"l_Lean_Meta_Grind_mkVarRename___boxed","by_library":{"Lean":12},"decl":"Lean.Meta.Grind.mkVarRename","form":"call","modules":5,"references":12,"symbol":"l_Lean_Meta_Grind_mkVarRename"}
+]}

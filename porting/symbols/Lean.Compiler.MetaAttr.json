@@ -1,0 +1,8 @@
+{"module": "Lean.Compiler.MetaAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Compiler.MetaAttr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Compiler_MetaAttr"},
+{"boxed":"l_Lean_getIRPhases___boxed","by_library":{"Lean":7},"decl":"Lean.getIRPhases","form":"call","modules":4,"references":7,"symbol":"l_Lean_getIRPhases"},
+{"boxed":"l_Lean_isDeclMeta___boxed","by_library":{"ImportGraph":1,"Lean":3},"decl":"Lean.isDeclMeta","form":"call","modules":3,"references":4,"symbol":"l_Lean_isDeclMeta"},
+{"boxed":"l_Lean_isMarkedMeta___boxed","by_library":{"Batteries":4,"ImportGraph":4,"Lean":104,"Mathlib":16},"decl":"Lean.isMarkedMeta","form":"call","modules":97,"references":128,"symbol":"l_Lean_isMarkedMeta"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":24,"Mathlib":1},"decl":"Lean.markMeta","form":"call","modules":16,"references":26,"symbol":"l_Lean_markMeta"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.setDeclMeta","form":"call","modules":1,"references":2,"symbol":"l_Lean_setDeclMeta"}
+]}

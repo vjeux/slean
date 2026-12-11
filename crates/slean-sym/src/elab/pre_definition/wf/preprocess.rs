@@ -1,0 +1,296 @@
+//! Port of `isWfParam?`, `mkWfParam`, `anyLetValueIsWfParam`, `numLetsWithValueNotIsWfParam`
+//! and `processParamLet` from Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Preprocess.lean`
+//! (Copyright (c) 2025 Lean FRO, LLC, Apache 2.0): the `wfParam` markers of well-founded
+//! preprocessing, and `preprocess`. The simprocs' registrations and `nonPropHaveToLet` stay
+//! compiled.
+
+use crate::elab::pre_definition::util::{Res, c};
+use lean_obj::{LArray, Nat};
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_core::rt::message::{indent_expr, of_str};
+
+crate::name! {
+    WF_PARAM = "wfParam",
+}
+
+/// `isWfParam? e`: `x` when `e` is `wfParam x`.
+pub fn is_wf_param_q(e: &Expr) -> Option<Expr> {
+    if lean_calls::lean::expr::is_app_of_arity(e, WF_PARAM.get(), Nat::small(2)) {
+        Some(lean_calls::lean::expr::app_arg_bang(e))
+    } else {
+        None
+    }
+}
+
+/// `mkWfParam e`: `wfParam e`.
+pub fn mk_wf_param(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
+    lean_calls::lean::meta::app_builder::mk_app_m(
+        m,
+        WF_PARAM.get().clone(),
+        LArray::from_vec(vec![e.clone()]),
+    )
+}
+
+/// `anyLetValueIsWfParam e`: whether a value of `e`'s leading `let`s is a `wfParam`.
+pub fn any_let_value_is_wf_param(e: &Expr) -> bool {
+    let mut e = e.clone();
+    loop {
+        let ExprView::LetE { value, body, .. } = e.view() else {
+            return false;
+        };
+        if is_wf_param_q(value).is_some() {
+            return true;
+        }
+        let b = body.clone();
+        e = b;
+    }
+}
+
+/// `numLetsWithValueNotIsWfParam e acc`: the leading `let`s before the first `wfParam` value.
+pub fn num_lets_with_value_not_is_wf_param(e: &Expr, acc: &Nat) -> Nat {
+    let mut acc = acc.to_u64().unwrap_or(u64::MAX);
+    let mut e = e.clone();
+    loop {
+        let ExprView::LetE { value, body, .. } = e.view() else {
+            return Nat::from_u64(acc);
+        };
+        if is_wf_param_q(value).is_some() {
+            return Nat::from_u64(acc);
+        }
+        acc = acc.saturating_add(1);
+        let b = body.clone();
+        e = b;
+    }
+}
+
+/// `processParamLet e`: `let x : T := wfParam v; b[x]` becomes `let x : T := v; b[wfParam x]`
+/// (`b[x]` when `T` is a proposition), along `e`'s let telescope.
+pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
+    let ExprView::LetE {
+        r#type,
+        value,
+        body,
+        ..
+    } = e.view()
+    else {
+        return Ok(e.clone());
+    };
+    let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
+    if let Some(v2) = is_wf_param_q(&v) {
+        if slean_meta::infer_type::is_prop(m, &t)? {
+            let e2 = lean_calls::lean::expr::update_let_e_bang(e.clone(), t, v2, b);
+            return process_param_let(m, &e2);
+        }
+        let u = lean_calls::lean::meta::infer_type::get_level(m, t.clone())?;
+        let wf = Expr::app(
+            Expr::app(
+                Expr::r#const(
+                    WF_PARAM.get().clone(),
+                    lean_types::List::cons(u, lean_types::List::nil()),
+                ),
+                t.clone(),
+            ),
+            Expr::bvar(Nat::small(0)),
+        );
+        let b2 = lean_calls::lean::expr::instantiate1(&b, &wf);
+        let e2 = lean_calls::lean::expr::update_let_e_bang(e.clone(), t, v2, b2);
+        return process_param_let(m, &e2);
+    }
+    let num = num_lets_with_value_not_is_wf_param(e, &Nat::small(0));
+    if num.is_zero() {
+        crate::sym_m::lean_panic(
+            "PANIC at _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet Lean.Elab.PreDefinition.WF.Preprocess:142:6: assertion violation: num > 0\n      ",
+        );
+    }
+    let n = num
+        .to_u64()
+        .map_or(usize::MAX, |v| usize::try_from(v).unwrap_or(usize::MAX));
+    slean_meta::imports::lambda_telescope_imp(
+        m,
+        e.clone(),
+        false,
+        true,
+        true,
+        false,
+        Some(n),
+        false,
+        |m, xs, b| {
+            let b2 = process_param_let(m, &b)?;
+            lean_calls::lean::meta::basic::mk_let_f_vars(
+                m,
+                &LArray::from_vec(xs.to_vec()),
+                b2,
+                false,
+                false,
+                lean_types::lean::expr::BinderInfo::Implicit as u8,
+            )
+        },
+    )
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `isWfParam? e`.
+pub fn entry_is_wf_param_q(e: &Expr) -> lean_types::Option<Expr> {
+    lean_types::Option::from_option(is_wf_param_q(e))
+}
+
+/// `mkWfParam e`.
+pub fn entry_mk_wf_param(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    mk_wf_param(m, &e)
+}
+
+/// `anyLetValueIsWfParam e`.
+pub fn entry_any_let_value_is_wf_param(e: &Expr) -> bool {
+    any_let_value_is_wf_param(e)
+}
+
+/// `numLetsWithValueNotIsWfParam e acc`.
+pub fn entry_num_lets_with_value_not_is_wf_param(e: &Expr, acc: Nat) -> Nat {
+    num_lets_with_value_not_is_wf_param(e, &acc)
+}
+
+/// `processParamLet e`.
+pub fn entry_process_param_let(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    process_param_let(m, &e)
+}
+
+/// `getSimpContext`: the `wf_preprocess` simp set's theorems, no congruence theorems, and
+/// `{ Simp.neutralConfig with dsimp := true, congrConsts := false }` (the user options empty).
+pub fn get_simp_context(
+    m: &mut MetaM<'_>,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Context> {
+    use lean_types::init::meta_types::SimpConfigApi;
+    let ext = lean_calls::lean::elab::pre_definition::wf::preprocess::WF_PREPROCESS_SIMP_EXTENSION
+        .get()
+        .clone();
+    let simp_theorems =
+        lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(m.inner_mut(), &ext)?;
+    let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
+        .get()
+        .clone()
+        .with_dsimp(true)
+        .with_congr_consts(false);
+    let congr_theorems =
+        lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+            .get()
+            .clone();
+    lean_calls::lean::meta::tactic::simp::types::mk_context(
+        m,
+        config,
+        LArray::from_vec(vec![simp_theorems]),
+        congr_theorems,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+    )
+}
+
+crate::name! {
+    WF_PREPROCESS = "wf.preprocess",
+    PARAM_PROJ = "Lean.Elab.WF.paramProj",
+    PARAM_MATCHER = "Lean.Elab.WF.paramMatcher",
+    PARAM_LET = "Lean.Elab.WF.paramLet",
+    ELAB_DEFINITION_WF = "Elab.definition.wf",
+}
+
+/// `preprocess e` (with `wf.preprocess` on): `e`'s `let`s made `have`s, its parameters marked
+/// `wfParam`, simplified with the `wf_preprocess` set and the `paramProj`, `paramMatcher` and
+/// `paramLet` simprocs, the markers left over removed and the non-propositional `have`s made
+/// `let`s again, with the proof abstracted over the parameters.
+pub fn preprocess(
+    m: &mut MetaM<'_>,
+    e: Expr,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
+    use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    if !slean_core::rt::options::get_bool(&opts, WF_PREPROCESS.get(), true) {
+        return Ok(SimpResult::mk(e, lean_types::Option::none(), true));
+    }
+    let e = lean_calls::lean::meta::let_to_have::let_to_have(m, e)?;
+    slean_meta::imports::lambda_telescope_imp(
+        m,
+        e.clone(),
+        true,
+        false,
+        true,
+        false,
+        None,
+        false,
+        |m, xs, _| {
+            let mut xs2 = Vec::with_capacity(xs.len());
+            for x in xs {
+                xs2.push(mk_wf_param(m, x)?);
+            }
+            let e1 = lean_calls::lean::expr::beta(e.clone(), LArray::from_vec(xs2));
+            use lean_calls::lean::meta::tactic::simp::simproc::simprocs_add;
+            let sp = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS_DEFAULT
+                .get()
+                .clone();
+            let sp = simprocs_add(m.inner_mut(), sp, PARAM_PROJ.get().clone(), true)?;
+            let sp = simprocs_add(m.inner_mut(), sp, PARAM_MATCHER.get().clone(), false)?;
+            let sp = simprocs_add(m.inner_mut(), sp, PARAM_LET.get().clone(), true)?;
+            let ctx = get_simp_context(m)?;
+            let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get()
+                .clone();
+            let result = lean_calls::lean::meta::tactic::simp::main::simp(
+                m,
+                e1.clone(),
+                ctx,
+                LArray::from_vec(vec![sp]),
+                lean_types::Option::none(),
+                &stats,
+            )?
+            .fst()
+            .clone();
+            let r_expr = result.expr().clone();
+            // remove left-over markers
+            let e2 = slean_meta::transform::core_transform(
+                m.inner_mut(),
+                &r_expr,
+                &mut |_, e| {
+                    let f = lean_calls::lean::expr::get_app_fn(e);
+                    if lean_calls::lean::expr::is_const_of(&f, WF_PARAM.get()) {
+                        let args = lean_calls::lean::expr::get_app_args(e.clone());
+                        if args.len() >= 2 {
+                            let rest: Vec<Expr> = args.iter().skip(2).cloned().collect();
+                            let r = lean_calls::lean::expr::mk_app_n(
+                                args.get(1).cloned().unwrap_or_else(|| e.clone()),
+                                &LArray::from_vec(rest),
+                            );
+                            return Ok(slean_meta::transform::Step::Continue(Some(r)));
+                        }
+                    }
+                    Ok(slean_meta::transform::Step::Continue(None))
+                },
+                &mut slean_meta::transform::core_done,
+            )?;
+            let e3 = lean_calls::lean::elab::pre_definition::wf::preprocess::non_prop_have_to_let(
+                m, e2,
+            )?;
+            let (t1, t2, t3) = (e1.clone(), r_expr.clone(), e3.clone());
+            slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF.get(), || {
+                c(
+                    c(
+                        c(
+                            c(
+                                c(of_str("Attach-introduction:"), indent_expr(&t1)),
+                                of_str("\nto"),
+                            ),
+                            indent_expr(&t2),
+                        ),
+                        of_str("\ncleand up to "),
+                    ),
+                    indent_expr(&t3),
+                )
+            })?;
+            let result = result.with_expr(e3);
+            lean_calls::lean::meta::tactic::simp::types::add_lambdas(
+                m,
+                result,
+                &LArray::from_vec(xs.to_vec()),
+            )
+        },
+    )
+}

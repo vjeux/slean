@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.LetToHave", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.LetToHave":25},"ctor":"_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result.mk","field_reads":{"expr":{"Lean.Meta.LetToHave":32},"type?":{"Lean.Meta.LetToHave":7}},"fields":["expr","type?"],"matched_by":{"Lean.Meta.LetToHave":33}}],"type":"_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result"},
+{"ctors":[{"built_by":{"Lean.Meta.LetToHave":6},"ctor":"_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.State.mk","field_reads":{"count":{"Lean.Meta.LetToHave":5},"results":{"Lean.Meta.LetToHave":5}},"fields":["count","results"],"matched_by":{"Lean.Meta.LetToHave":6}}],"type":"_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.State"}
+]}
