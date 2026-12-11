@@ -160,3 +160,11 @@ pub fn step_opt_item_r(d: &Dict, c: &[Obj], acc: Obj, o: &Obj) -> Obj {
         Some(a) => Closure::cast_ref(&c[0]).apply2(a.clone(), acc),
     }
 }
+
+/// The left-fold step over an `Option`: `pure acc` for `none`, `f acc a` for `some a`.
+pub fn step_opt_item(d: &Dict, c: &[Obj], acc: Obj, o: &Obj) -> Obj {
+    match lean_types::Option::<Obj>::cast_ref(o).get() {
+        None => d.pure(acc),
+        Some(a) => Closure::cast_ref(&c[0]).apply2(acc, a.clone()),
+    }
+}

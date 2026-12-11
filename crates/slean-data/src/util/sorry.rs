@@ -81,7 +81,7 @@ pub fn has_non_synthetic_sorry(e: &Expr) -> bool {
 }
 
 /// The expressions `Declaration.foldExprM` visits, in its order (src/Lean/Declaration.lean).
-fn declaration_exprs(d: &lean_types::lean::declaration::Declaration) -> Vec<Expr> {
+pub(crate) fn declaration_exprs(d: &lean_types::lean::declaration::Declaration) -> Vec<Expr> {
     use lean_types::lean::declaration::DeclarationView;
     use lean_types::prelude::*;
     let mut out = Vec::new();
@@ -123,4 +123,25 @@ fn declaration_exprs(d: &lean_types::lean::declaration::Declaration) -> Vec<Expr
 /// e.hasSorry) false`, stopping at the first expression with a `sorry` (`||` short-circuits).
 pub fn declaration_has_sorry(d: &lean_types::lean::declaration::Declaration) -> bool {
     declaration_exprs(d).iter().any(has_sorry)
+}
+
+/// `Declaration.foldExprM d f a` (src/Lean/Declaration.lean): `f` over the declaration's types and
+/// values in `declaration_exprs`' order.
+pub fn declaration_fold_expr_m(
+    inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    d: lean_types::lean::declaration::Declaration,
+    f: lean_obj::Obj,
+    a: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let items: Vec<lean_obj::Obj> = declaration_exprs(&d)
+        .into_iter()
+        .map(|e| e.into_obj())
+        .collect();
+    crate::monad::Dict::new(&inst).fold_with(
+        lean_obj::LArray::from_vec(items),
+        0,
+        a,
+        vec![f],
+        crate::monad::step_item,
+    )
 }

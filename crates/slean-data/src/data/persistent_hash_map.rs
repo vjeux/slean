@@ -732,3 +732,93 @@ pub fn for_in(
     collect_pairs(map.as_obj(), &mut pairs);
     for_in_from(&Dict::new(&inst), LArray::from_vec(pairs), 0, init, f)
 }
+
+/// The values of a node in `mapMAux`'s order: a collision node's values, an entries node's
+/// entries left to right (a child node's values in place of its reference).
+fn collect_values(n: &Obj, out: &mut Vec<Obj>) {
+    let c = n.ctor().expect("a node");
+    if c.tag() == 1 {
+        out.extend(LArray::<Obj>::cast_ref(c.field(1)).iter().cloned());
+        return;
+    }
+    for e in LArray::<Obj>::cast_ref(c.field(0)).iter() {
+        if e.unbox() == Some(2) {
+            continue;
+        }
+        let ec = e.ctor().expect("an entry");
+        if ec.tag() == 0 {
+            out.push(ec.field(1).clone());
+        } else {
+            collect_values(ec.field(0), out);
+        }
+    }
+}
+
+/// `n` with its values replaced, in `collect_values`' order, by the next of `vals`.
+fn rebuild_values(n: &Obj, vals: &mut std::slice::Iter<'_, Obj>) -> Obj {
+    fn next(vals: &mut std::slice::Iter<'_, Obj>) -> Obj {
+        vals.next().expect("a mapped value").clone()
+    }
+    let c = n.ctor().expect("a node");
+    if c.tag() == 1 {
+        let vs: Vec<Obj> = LArray::<Obj>::cast_ref(c.field(1))
+            .iter()
+            .map(|_| next(vals))
+            .collect();
+        return Obj::new_ctor(1, [c.field(0).clone(), LArray::from_vec(vs).into_obj()], 0).finish();
+    }
+    let mut es = Vec::new();
+    for e in LArray::<Obj>::cast_ref(c.field(0)).iter() {
+        if e.unbox() == Some(2) {
+            es.push(e.clone());
+            continue;
+        }
+        let ec = e.ctor().expect("an entry");
+        if ec.tag() == 0 {
+            es.push(Obj::new_ctor(0, [ec.field(0).clone(), next(vals)], 0).finish());
+        } else {
+            es.push(Obj::new_ctor(1, [rebuild_values(ec.field(0), vals)], 0).finish());
+        }
+    }
+    Obj::new_ctor(0, [LArray::from_vec(es).into_obj()], 0).finish()
+}
+
+/// `f items[i]` pushed onto `acc`; past the end, the map rebuilt from `acc` in its own shape.
+fn map_m_from(d: &Dict, items: LArray<Obj>, i: usize, acc: LArray<Obj>, f: Obj, pm: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        let vals: Vec<Obj> = acc.iter().cloned().collect();
+        return d.pure(rebuild_values(&pm, &mut vals.iter()));
+    };
+    let r = Closure::cast_ref(&f).apply1(x);
+    d.bind_with(
+        r,
+        vec![d.inst(), items.into_obj(), acc.into_obj(), f, pm],
+        move |c, y| {
+            let d = Dict::of(&c[0]);
+            let acc = LArray::<Obj>::from_obj(c[2].clone()).push(y);
+            map_m_from(
+                &d,
+                LArray::from_obj(c[1].clone()),
+                i + 1,
+                acc,
+                c[3].clone(),
+                c[4].clone(),
+            )
+        },
+    )
+}
+
+/// `PersistentHashMap.mapM pm f`: `{ root := ← mapMAux f pm.root }`, the values mapped in
+/// order and the map's shape kept.
+pub fn map_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, pm: PMap, f: Obj) -> Obj {
+    let mut vals = Vec::new();
+    collect_values(pm.as_obj(), &mut vals);
+    map_m_from(
+        &Dict::new(&inst),
+        LArray::from_vec(vals),
+        0,
+        LArray::new(),
+        f,
+        pm.into_obj(),
+    )
+}

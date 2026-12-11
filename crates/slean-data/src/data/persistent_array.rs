@@ -704,3 +704,142 @@ pub fn foldr_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj) -> Obj {
         crate::monad::step_item_r,
     )
 }
+
+// ----- Monadic searches, `forIn` and `mapM` (src/Lean/Data/PersistentArray.lean) -----
+//
+// Each walks the elements in the order Lean's `…Aux` recursion visits them (the root's leaves left
+// to right, then the tail; reversed for the `Rev` forms), its continuation's Lean values its
+// captures (spec 003 FR13).
+
+/// `p items[i]`, then `pure true` at the first `true` (`<||>`), `pure false` past the end.
+fn any_m_from(d: &Dict, items: LArray<Obj>, i: usize, p: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        return d.pure(Obj::boxed(0));
+    };
+    let r = Closure::cast_ref(&p).apply1(x);
+    d.bind_with(r, vec![d.inst(), items.into_obj(), p], move |c, b| {
+        let d = Dict::of(&c[0]);
+        if b.unbox() == Some(1) {
+            d.pure(Obj::boxed(1))
+        } else {
+            any_m_from(&d, LArray::from_obj(c[1].clone()), i + 1, c[2].clone())
+        }
+    })
+}
+
+/// `anyM t p`: `anyMAux p t.root <||> t.tail.anyM p`.
+pub fn any_m(inst: Monad<Obj>, t: PArr, p: Obj) -> Obj {
+    any_m_from(&Dict::new(&inst), LArray::from_vec(elems(&t)), 0, p)
+}
+
+/// `f items[i]`, then `pure (some b)` at the first `some b`, `pure none` past the end.
+pub(crate) fn find_some_m_from(d: &Dict, items: LArray<Obj>, i: usize, f: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        return d.pure(lean_types::Option::<Obj>::none().into_obj());
+    };
+    let r = Closure::cast_ref(&f).apply1(x);
+    d.bind_with(r, vec![d.inst(), items.into_obj(), f], move |c, o| {
+        let d = Dict::of(&c[0]);
+        if lean_types::Option::<Obj>::cast_ref(&o).get().is_some() {
+            d.pure(o)
+        } else {
+            find_some_m_from(&d, LArray::from_obj(c[1].clone()), i + 1, c[2].clone())
+        }
+    })
+}
+
+/// `findSomeM? t f`: the root's leaves, then the tail.
+pub fn find_some_m_q(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
+    find_some_m_from(&Dict::new(&inst), LArray::from_vec(elems(&t)), 0, f)
+}
+
+/// `findSomeRevM? t f`: the tail from its end, then the root's leaves from the last.
+pub fn find_some_rev_m_q(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
+    let mut items = elems(&t);
+    items.reverse();
+    find_some_m_from(&Dict::new(&inst), LArray::from_vec(items), 0, f)
+}
+
+/// `f items[i] b` over `ForInStep` (`.done b` constructor 0, `.yield b` 1), stopping at `.done`.
+fn for_in_from(d: &Dict, items: LArray<Obj>, i: usize, b: Obj, f: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        return d.pure(b);
+    };
+    let r = Closure::cast_ref(&f).apply2(x, b);
+    d.bind_with(r, vec![d.inst(), items.into_obj(), f], move |c, step| {
+        let s = step.ctor().expect("ForInStep");
+        let d = Dict::of(&c[0]);
+        if s.tag() == 0 {
+            d.pure(s.field(0).clone())
+        } else {
+            for_in_from(
+                &d,
+                LArray::from_obj(c[1].clone()),
+                i + 1,
+                s.field(0).clone(),
+                c[2].clone(),
+            )
+        }
+    })
+}
+
+/// `PersistentArray.forIn t init f`: the root's leaves, then the tail, until `.done`.
+pub fn for_in(inst: Monad<Obj>, t: &PArr, init: Obj, f: Obj) -> Obj {
+    for_in_from(&Dict::new(&inst), LArray::from_vec(elems(t)), 0, init, f)
+}
+
+/// `n` with its elements replaced, in order, by the next of `vals`.
+fn rebuild_node(n: &Obj, vals: &mut std::slice::Iter<'_, Obj>) -> Obj {
+    let (is_node, a) = node_of(n);
+    if is_node {
+        mk_node(LArray::from_vec(
+            a.iter().map(|c| rebuild_node(c, vals)).collect(),
+        ))
+    } else {
+        mk_leaf(LArray::from_vec(
+            a.iter()
+                .map(|_| vals.next().expect("a mapped element").clone())
+                .collect(),
+        ))
+    }
+}
+
+/// `f items[i]` pushed onto `acc`; past the end, `t` rebuilt from `acc` in its own shape.
+fn map_m_from(d: &Dict, items: LArray<Obj>, i: usize, acc: LArray<Obj>, f: Obj, t: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        let vals: Vec<Obj> = acc.iter().cloned().collect();
+        let mut it = vals.iter();
+        let mut p = parts(PArr::from_obj(t));
+        p.root = rebuild_node(&p.root, &mut it);
+        p.tail = LArray::from_vec(
+            p.tail
+                .iter()
+                .map(|_| it.next().expect("a mapped element").clone())
+                .collect(),
+        );
+        return d.pure(build(p).into_obj());
+    };
+    let r = Closure::cast_ref(&f).apply1(x);
+    d.bind_with(
+        r,
+        vec![d.inst(), items.into_obj(), acc.into_obj(), f, t],
+        move |c, y| {
+            let d = Dict::of(&c[0]);
+            let acc = LArray::<Obj>::from_obj(c[2].clone()).push(y);
+            map_m_from(
+                &d,
+                LArray::from_obj(c[1].clone()),
+                i + 1,
+                acc,
+                c[3].clone(),
+                c[4].clone(),
+            )
+        },
+    )
+}
+
+/// `mapM f t`: `mapMAux f t.root`, then `t.tail.mapM f`, in `t`'s shape.
+pub fn map_m(inst: Monad<Obj>, f: Obj, t: PArr) -> Obj {
+    let items = LArray::from_vec(elems(&t));
+    map_m_from(&Dict::new(&inst), items, 0, LArray::new(), f, t.into_obj())
+}

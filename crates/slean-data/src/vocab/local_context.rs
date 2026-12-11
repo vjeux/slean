@@ -1093,3 +1093,62 @@ pub fn lctx_foldr(l: LocalContext, f: Obj, init: Obj) -> Obj {
         }
     })
 }
+
+/// `LocalContext.foldlM lctx f init start` (src/Lean/LocalContext.lean): the declarations from
+/// `start`, holes skipped.
+pub fn lctx_foldl_m(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    l: LocalContext,
+    f: Obj,
+    init: Obj,
+    start: &lean_obj::Nat,
+) -> Obj {
+    let t = Value::from_obj(decls(&l).clone().into_obj());
+    let start = start.to_u64().map_or(usize::MAX, |n| n as usize);
+    let items: Vec<Obj> = crate::data::persistent_array::elems(&t)
+        .into_iter()
+        .skip(start)
+        .collect();
+    crate::monad::Dict::new(&inst).fold_with(
+        lean_obj::LArray::from_vec(items),
+        0,
+        init,
+        vec![f],
+        crate::monad::step_opt_item,
+    )
+}
+
+/// The context's declarations, holes dropped, in order.
+fn present_decls(l: &LocalContext) -> Vec<Obj> {
+    let t = Value::from_obj(decls(l).clone().into_obj());
+    crate::data::persistent_array::elems(&t)
+        .into_iter()
+        .filter_map(|o| lean_types::Option::<Obj>::cast_ref(&o).get().cloned())
+        .collect()
+}
+
+/// `LocalContext.findDeclM? lctx f`: `decls.findSomeM?`, a hole `pure none`.
+pub fn lctx_find_decl_m_q(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    l: LocalContext,
+    f: Obj,
+) -> Obj {
+    let items = lean_obj::LArray::from_vec(present_decls(&l));
+    crate::data::persistent_array::find_some_m_from(&crate::monad::Dict::new(&inst), items, 0, f)
+}
+
+/// `LocalContext.findDeclRevM? lctx f`: `decls.findSomeRevM?`, a hole `pure none`.
+pub fn lctx_find_decl_rev_m_q(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    l: LocalContext,
+    f: Obj,
+) -> Obj {
+    let mut items = present_decls(&l);
+    items.reverse();
+    crate::data::persistent_array::find_some_m_from(
+        &crate::monad::Dict::new(&inst),
+        lean_obj::LArray::from_vec(items),
+        0,
+        f,
+    )
+}
