@@ -428,12 +428,18 @@ pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
         opt.name(),
         opt.def_value().get(),
     );
-    let result =
-        lean_calls::lean::elab::structure::compute_structure_resolution_order_at_check_resolution_order(
-            m,
+    let result = {
+        let (monad, env) = meta_monad_env();
+        let action = lean_calls::lean::structure::compute_structure_resolution_order::<Obj>(
+            monad,
+            env,
             struct_name,
             !strict,
-        )?;
+        );
+        lean_types::lean::structure::StructureResolutionOrderResult::from_obj(
+            slean_meta::dicts::run_meta(m.inner_mut(), action)?,
+        )
+    };
     let ro = result.resolution_order().clone();
     trace(m, ELAB_STRUCTURE_RESOLUTION_ORDER.get(), move || {
         let ms: Vec<MessageData> = ro
@@ -503,12 +509,15 @@ pub fn add_parent_instances(
         .collect();
     let mut res_orders: Vec<LArray<Name>> = Vec::new();
     for p in &inst_parents {
-        res_orders.push(
-            lean_calls::lean::elab::structure::get_structure_resolution_order_at_add_parent_instances(
-                m,
+        res_orders.push({
+            let (monad, env) = meta_monad_env();
+            let action = lean_calls::lean::structure::get_structure_resolution_order::<Obj>(
+                monad,
+                env,
                 p.struct_name().clone(),
-            )?,
-        );
+            );
+            LArray::<Name>::from_obj(slean_meta::dicts::run_meta(m, action)?)
+        });
     }
     for p in inst_parents.iter().filter(|p| {
         !res_orders
@@ -4715,14 +4724,20 @@ pub fn resolve_field_defaults(
         .iter()
         .map(|p| p.struct_name().clone())
         .collect();
-    let r = lean_calls::lean::elab::structure::merge_structure_resolution_orders_at_resolve_field_defaults(
-        m,
-        struct_name,
-        LArray::from_vec(parents),
-        true,
-        s,
-    )?;
-    let (res, mut s) = (r.fst().clone(), r.snd().clone());
+    let res = {
+        let (monad, env) = meta_monad_env();
+        let action = lean_calls::lean::structure::merge_structure_resolution_orders::<Obj>(
+            monad,
+            env,
+            struct_name,
+            LArray::from_vec(parents),
+            true,
+        );
+        lean_types::lean::structure::StructureResolutionOrderResult::from_obj(
+            slean_meta::dicts::run_meta(m.inner_mut(), action)?,
+        )
+    };
+    let mut s = s;
     let order: Vec<Name> = res.resolution_order().iter().cloned().collect();
     // `resOrderMap : NameMap Nat` (`insert` keeps the last index of a name).
     let index_of = |n: &Name| -> u64 {
@@ -5215,11 +5230,17 @@ fn structure_prefinalize(
         })?;
         LArray::<lean_types::lean::structure::StructureParentInfo>::from_obj(r)
     };
-    lean_calls::lean::elab::structure::set_structure_parents_at_elab_structure_command(
-        m,
-        decl_name.clone(),
-        parent_infos.clone(),
-    )?;
+    {
+        let (monad, env) = meta_monad_env();
+        let action = lean_calls::lean::structure::set_structure_parents::<Obj>(
+            monad,
+            env,
+            slean_meta::dicts::meta_monad_error(),
+            decl_name.clone(),
+            parent_infos.clone(),
+        );
+        slean_meta::dicts::run_meta(m.inner_mut(), action)?;
+    }
     check_resolution_order(m, decl_name)?;
     // kept in the step, run later by the mutual-inductive driver: captures (spec 003 FR13)
     let caps = pack_captures(vec![

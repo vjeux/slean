@@ -386,3 +386,19 @@ pub(crate) fn set_reducibility_status(
         )
     });
 }
+
+/// `MetaM`'s `Monad` and `MonadEnv`, for generic declarations run at `MetaM` (or the `MetaM` under
+/// `TermElabM`) through `slean_meta::dicts::run_meta`.
+pub(crate) fn meta_monad_env() -> (
+    lean_types::init::prelude::Monad<Obj>,
+    lean_types::lean::environment::MonadEnv<Obj>,
+) {
+    (
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+    )
+}
