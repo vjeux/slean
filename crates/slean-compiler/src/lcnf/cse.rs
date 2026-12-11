@@ -50,31 +50,91 @@ impl std::hash::Hash for ExprKey {
 /// `CSE.State`.
 struct Cse {
     should_elim_fun_decls: bool,
-    map: FxHashMap<ExprKey, FVarId>,
-    /// Each insertion's key and the value it replaced, for `withNewScope`.
-    undo: Vec<(ExprKey, Option<FVarId>)>,
+    map: CseMap,
     subst: HashMap<FVarId, Arg>,
+}
+
+type LMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Expr, FVarId>;
+
+/// `State.map`: the port's map with an undo log for `withNewScope` when the pass runs a
+/// declaration (spec 019 FR3), or Lean's `PHashMap Expr FVarId` for an exported entry called
+/// with its state.
+enum CseMap {
+    Native {
+        map: FxHashMap<ExprKey, FVarId>,
+        /// Each insertion's key and the value it replaced.
+        undo: Vec<(ExprKey, Option<FVarId>)>,
+    },
+    Lean(LMap),
+}
+
+/// What `withNewScope` restores: the undo log's length, or Lean's map.
+enum ScopeMark {
+    Native(usize),
+    Lean(LMap),
+}
+
+impl CseMap {
+    /// `map.find? e`.
+    fn get(&self, e: &Expr) -> Option<FVarId> {
+        use lean_containers::phash_map::PersistentHashMapExt;
+        match self {
+            CseMap::Native { map, .. } => map.get(&ExprKey(e.clone())).cloned(),
+            CseMap::Lean(m) => m.find(e).cloned(),
+        }
+    }
+
+    /// `map := map.insert e f`.
+    fn insert(&mut self, e: Expr, f: FVarId) {
+        use lean_containers::phash_map::PersistentHashMapExt;
+        match self {
+            CseMap::Native { map, undo } => {
+                let key = ExprKey(e);
+                let old = map.insert(key.clone(), f);
+                undo.push((key, old));
+            }
+            CseMap::Lean(m) => {
+                let old = std::mem::replace(m, PersistentHashMapExt::empty());
+                *m = old.insert(e, f);
+            }
+        }
+    }
+
+    fn mark(&self) -> ScopeMark {
+        match self {
+            CseMap::Native { undo, .. } => ScopeMark::Native(undo.len()),
+            CseMap::Lean(m) => ScopeMark::Lean(m.clone()),
+        }
+    }
+
+    fn restore(&mut self, mark: ScopeMark) {
+        match (self, mark) {
+            (CseMap::Native { map, undo }, ScopeMark::Native(len)) => {
+                while undo.len() > len {
+                    let (key, old) = undo.pop().expect("an undo entry");
+                    match old {
+                        Some(v) => map.insert(key, v),
+                        None => map.remove(&key),
+                    };
+                }
+            }
+            (CseMap::Lean(m), ScopeMark::Lean(saved)) => *m = saved,
+            _ => unreachable!("CSE: a scope mark of the other mode"),
+        }
+    }
 }
 
 impl Cse {
     /// `addEntry`.
     fn add_entry(&mut self, value: Expr, f: FVarId) {
-        let key = ExprKey(value);
-        let old = self.map.insert(key.clone(), f);
-        self.undo.push((key, old));
+        self.map.insert(value, f);
     }
 
     /// `withNewScope`: the map as it was before `x`, also when `x` fails.
     fn with_new_scope<R>(&mut self, x: impl FnOnce(&mut Self) -> R) -> R {
-        let mark = self.undo.len();
+        let mark = self.map.mark();
         let r = x(self);
-        while self.undo.len() > mark {
-            let (key, old) = self.undo.pop().expect("an undo entry");
-            match old {
-                Some(v) => self.map.insert(key, v),
-                None => self.map.remove(&key),
-            };
-        }
+        self.map.restore(mark);
         r
     }
 
@@ -111,7 +171,7 @@ impl Cse {
                             PURE,
                             decl.value().clone(),
                         );
-                        match self.map.get(&ExprKey(key.clone())).cloned() {
+                        match self.map.get(&key) {
                             Some(f) => {
                                 // `replaceLet`.
                                 compiler_m::erase_let_decl(m, PURE, &decl)?;
@@ -133,7 +193,7 @@ impl Cse {
                             decl.clone(),
                             &lean_obj::LArray::new(),
                         );
-                        match self.map.get(&ExprKey(value.clone())).cloned() {
+                        match self.map.get(&value) {
                             Some(f) => {
                                 // `replaceFun`.
                                 compiler_m::erase_fun_decl(m, PURE, &decl, true)?;
@@ -228,8 +288,10 @@ pub fn decl_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, decl: Decl) 
 pub fn code_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, code: Code) -> Res<Code> {
     let mut s = Cse {
         should_elim_fun_decls,
-        map: FxHashMap::default(),
-        undo: Vec::new(),
+        map: CseMap::Native {
+            map: FxHashMap::default(),
+            undo: Vec::new(),
+        },
         subst: HashMapExt::empty(),
     };
     s.go(m, &code)
@@ -238,4 +300,107 @@ pub fn code_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, code: Code) 
 /// `CSE.hasNeverExtract v`, exported.
 pub fn has_never_extract_entry(m: &mut CompilerM<'_>, v: LetValue) -> Res<bool> {
     Ok(has_never_extract(m, &v))
+}
+
+/// Port entries of the `CSE.M` functions (`StateRefT CSE.State CompilerM`): Lean's `map` (its
+/// `PHashMap Expr FVarId`) and `subst` (its `FVarSubst`) through [`CseMap::Lean`], taken out of
+/// the handle's cell and put back afterwards, also after an error.
+pub mod entries {
+    use super::*;
+    use lean_obj::{Obj, Value};
+    use lean_types::monad::CseM;
+
+    /// Lean's map and substitution, taken out of the cell (so their updates are in place).
+    fn take(m: &mut CseM<'_>) -> (LMap, HashMap<FVarId, Arg>) {
+        let mut out = None;
+        m.state().update(|s| {
+            out = Some((s.map().clone(), s.subst().clone()));
+            s.with_map(Obj::boxed(0)).with_subst(Obj::boxed(0))
+        });
+        let (map, subst) = out.expect("CSE: the state");
+        (LMap::from_obj(map), HashMap::from_obj(subst))
+    }
+
+    /// The map and substitution back in the cell.
+    fn put(m: &mut CseM<'_>, map: LMap, subst: HashMap<FVarId, Arg>) {
+        m.state()
+            .update(|s| s.with_map(map.into_obj()).with_subst(subst.into_obj()));
+    }
+
+    /// `f` on a [`Cse`] over Lean's state.
+    fn with_cse<T>(
+        m: &mut CseM<'_>,
+        should_elim_fun_decls: bool,
+        f: impl FnOnce(&mut Cse, &mut CompilerM<'_>) -> Res<T>,
+    ) -> Res<T> {
+        let (map, subst) = take(m);
+        let mut cse = Cse {
+            should_elim_fun_decls,
+            map: CseMap::Lean(map),
+            subst,
+        };
+        let r = f(&mut cse, m.inner_mut());
+        let map = match cse.map {
+            CseMap::Lean(map) => map,
+            CseMap::Native { .. } => unreachable!("CSE: Lean's map"),
+        };
+        put(m, map, cse.subst);
+        r
+    }
+
+    /// `CSE.getSubst`: the state's substitution.
+    pub fn get_subst(m: &mut CseM<'_>) -> Res<Obj> {
+        Ok(m.with_state(|s| s.subst().clone()))
+    }
+
+    /// `CSE.addEntry value fvarId`.
+    pub fn add_entry(m: &mut CseM<'_>, value: Expr, fvar_id: FVarId) -> Res<()> {
+        with_cse(m, false, |cse, _| {
+            cse.add_entry(value, fvar_id);
+            Ok(())
+        })
+    }
+
+    /// `CSE.withNewScope x`: `x`, then the map as it was before it (also when `x` fails).
+    pub fn with_new_scope(m: &mut CseM<'_>, x: Obj) -> Res<Obj> {
+        let saved = m.with_state(|s| s.map().clone());
+        let r = lean_obj::closure::Closure::cast_ref(&x)
+            .call(m, Vec::new())
+            .map_err(Exception::from_obj);
+        m.state().update(|s| s.with_map(saved));
+        r
+    }
+
+    /// `CSE.replaceLet decl fvarId`: `decl` erased, its variable replaced by `fvarId`.
+    pub fn replace_let(m: &mut CseM<'_>, decl: LetDecl, fvar_id: FVarId) -> Res<()> {
+        compiler_m::erase_let_decl(m.inner_mut(), PURE, &decl)?;
+        with_cse(m, false, |cse, _| {
+            cse.add_fvar_subst(decl.fvar_id(), &fvar_id);
+            Ok(())
+        })
+    }
+
+    /// `CSE.replaceFun decl fvarId`: `decl` erased (with its body), its variable replaced by
+    /// `fvarId`.
+    pub fn replace_fun(m: &mut CseM<'_>, decl: FunDecl, fvar_id: FVarId) -> Res<()> {
+        compiler_m::erase_fun_decl(m.inner_mut(), PURE, &decl, true)?;
+        with_cse(m, false, |cse, _| {
+            cse.add_fvar_subst(decl.fvar_id(), &fvar_id);
+            Ok(())
+        })
+    }
+
+    /// `Code.cse.go code` (its `shouldElimFunDecls` captured).
+    pub fn code_cse_go(m: &mut CseM<'_>, should_elim_fun_decls: bool, code: Code) -> Res<Code> {
+        with_cse(m, should_elim_fun_decls, |cse, m| cse.go(m, &code))
+    }
+
+    /// `Code.cse.goFunDecl decl` (its `shouldElimFunDecls` captured).
+    pub fn code_cse_go_fun_decl(
+        m: &mut CseM<'_>,
+        should_elim_fun_decls: bool,
+        decl: FunDecl,
+    ) -> Res<FunDecl> {
+        with_cse(m, should_elim_fun_decls, |cse, m| cse.fun_decl(m, &decl))
+    }
 }
