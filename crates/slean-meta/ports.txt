@@ -1261,3 +1261,31 @@ Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Core.viewBindersCoord
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Core.viewBinders
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Core.numBinders
+
+# build track (session 4653518b): Lean.Meta.Transform, Hint, CollectMVars, Sorry and Structure (from elaborator core, Dec 10).
+# pending (batch off until the landing gate): Lean.Meta.Hint.mkSuggestionsMessage = hint::exports::mk_suggestions_message
+# pending (batch off until the landing gate): _private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitChars = hint::exports::split_chars
+# pending (batch off until the landing gate): _private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.maxDiff = hint::exports::max_diff
+# pending (batch off until the landing gate): _private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinEdits = hint::exports::join_edits
+# pending (batch off until the landing gate): _private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinCharDiff = hint::exports::join_char_diff
+# pending (batch off until the landing gate): _private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWordsAux = hint::exports::split_words_aux
+# pending (batch off until the landing gate): _private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.sameParams = structure::exports::eta_struct_same_params
+# pending (batch off until the landing gate): _private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr = structure::exports::eta_struct_get_projected_expr
+# unreferenced (oracle refscan f15534b0: name mode finds only Transform.c's own code; the module mode's outside hits are other modules' own `___at___` specializations): Lean.Core.transform
+# unreferenced (oracle refscan f15534b0: Core.transform's own part): _private.Lean.Meta.Transform.0.Lean.Core.transform.visit
+# unreferenced (oracle refscan f15534b0: Core.transform's own part): _private.Lean.Meta.Transform.0.Lean.Core.transform.visit.visitPost
+# unreferenced (oracle refscan f15534b0: name mode finds only Transform.c's own code; the module mode's outside hits are other modules' own `___at___` specializations): Lean.Meta.transform
+# unreferenced (oracle refscan f15534b0: referenced only by Meta.transform in Transform.c): Lean.Meta.transformWithCache
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitPost
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitLet
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitLambda
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitForall
+# unreferenced (oracle refscan f15534b0: referenced only by getMVarsAtDecl, which is On): Lean.Meta.collectMVarsAtDecl
+# unreferenced (oracle refscan f15534b0: no reference): Lean.Expr.getMVarDependencies
+# unreferenced (oracle refscan f15534b0: referenced only by getMVarDependencies, which is On): _private.Lean.Meta.CollectMVars.0.go
+# unreferenced (oracle refscan f15534b0: referenced only by getMVarDependencies, which is On): _private.Lean.Meta.CollectMVars.0.addMVars
+# unreferenced (oracle refscan f15534b0: no caller outside Sorry.c in Lean's or Mathlib's C or slean's Rust; other modules compile their own specializations): Lean.Meta.forEachSorryM
+# unreferenced (oracle refscan f15534b0: no caller outside Sorry.c in Lean's or Mathlib's C or slean's Rust; other modules compile their own specializations): Lean.Declaration.forEachSorryM
+# unreferenced (oracle refscan f15534b0: no caller outside Structure.c; slean-pp imports the Delaborator's own specialization): Lean.Meta.instantiateStructDefaultValueFn?
+# unreferenced (oracle refscan f15534b0: instantiateStructDefaultValueFn?'s own part): _private.Lean.Meta.Structure.0.Lean.Meta.instantiateStructDefaultValueFn?.go?

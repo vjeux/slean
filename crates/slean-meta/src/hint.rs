@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Hint.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API, first part: the inline diffs of suggestions (`readableDiff` and its
 //! helpers, `mkDiffString`). `Diff.diff` is Lean's compiled specialization (for words and for
-//! characters, imported below). Also `mkDiffJson` and `MessageData.hint`; the suggestion message
-//! itself (`mkSuggestionsMessage`) stays compiled.
+//! characters, imported below). Also `mkDiffJson`, `MessageData.hint` and the suggestion message
+//! itself (`mkSuggestionsMessage`: the code actions' info leaves and the `[apply]` or diff widgets).
 
 #![forbid(unsafe_code)]
 
@@ -112,6 +112,48 @@ fn get_or_panic(v: &[String], i: usize) -> String {
         )
         .as_str()
         .to_string(),
+    }
+}
+
+/// `readableDiff.splitWordsAux s b i r ws` (positions are byte offsets, `String.Pos.Raw`).
+fn split_words_aux(
+    s: &LString,
+    b: lean_types::init::prelude::PosRaw,
+    i: lean_types::init::prelude::PosRaw,
+    r: LArray<LString>,
+    ws: LArray<LString>,
+) -> Prod<LArray<LString>, LArray<LString>> {
+    use lean_calls::init::data::string::basic::raw_extract;
+    use lean_types::init::prelude::{PosRaw, PosRawApi as _};
+    let text = s.as_str();
+    let pos = |p: &PosRaw| {
+        usize::try_from(p.byte_idx().to_u64().unwrap_or(u64::MAX)).unwrap_or(usize::MAX)
+    };
+    let mk = |n: usize| PosRaw::mk(lean_obj::Nat::from_u64(n as u64));
+    let (mut b, mut i) = (b, i);
+    let (mut r, mut ws): (Vec<LString>, Vec<LString>) =
+        (r.iter().cloned().collect(), ws.iter().cloned().collect());
+    loop {
+        let at = pos(&i);
+        if at >= text.len() {
+            r.push(raw_extract(s, &b, &i));
+            return Prod::new(LArray::from_vec(r), LArray::from_vec(ws));
+        }
+        // `i.get s` on a char boundary (as splitWords' scan stays).
+        let c = text[at..].chars().next().unwrap_or('A');
+        if is_whitespace(c) {
+            let end = text[at..]
+                .char_indices()
+                .find(|(_, c)| !is_whitespace(*c))
+                .map_or(text.len(), |(k, _)| at + k);
+            let i2 = mk(end);
+            r.push(raw_extract(s, &b, &i));
+            ws.push(raw_extract(s, &i, &i2));
+            b = i2.clone();
+            i = i2;
+        } else {
+            i = mk(at + c.len_utf8());
+        }
     }
 }
 
@@ -304,13 +346,7 @@ pub fn message_data_hint(
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     use slean_core::rt::core_m::CoreOps as _;
     let r#ref = ref_q.unwrap_or_else(|| m.ref_());
-    let suggs = lean_calls::lean::meta::hint::mk_suggestions_message(
-        m,
-        suggestions,
-        r#ref,
-        code_action_prefix_q,
-        force_list,
-    )?;
+    let suggs = mk_suggestions_message(m, suggestions, r#ref, code_action_prefix_q, force_list)?;
     let msg = MessageData::compose(
         MessageData::compose(slean_core::rt::message::of_str("\n\nHint: "), hint),
         suggs,
@@ -319,6 +355,292 @@ pub fn message_data_hint(
         Name::str(Name::anonymous(), LString::new("hint")),
         msg,
     ))
+}
+
+lean_obj::global! {
+    /// `TypeName TryThisInfo`'s instance (`Lean.Meta.TryThis`), the type tag of the code action's
+    /// `Dynamic`.
+    pub static TRY_THIS_INFO_TYPE_NAME: Obj = "l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_";
+    /// `textInsertionWidget`.
+    pub static TEXT_INSERTION_WIDGET: Obj = "l_Lean_Meta_Hint_textInsertionWidget";
+    /// `tryThisDiffWidget`.
+    pub static TRY_THIS_DIFF_WIDGET: Obj = "l_Lean_Meta_Hint_tryThisDiffWidget";
+}
+
+lean_obj::import! {
+    /// `toMessageData s` (`instToMessageDataSuggestion`: `toMessageData s.toTryThisSuggestion`).
+    fn suggestion_to_message_data(s: Obj) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Hint_instToMessageDataSuggestion___lam__0";
+    /// `return json` in `StateM Server.RpcObjectStore` (`fun s => (json, s)`): a widget's props.
+    pap fn widget_props(json: lean_types::lean::data::json::basic::Json) -> lean_obj::closure::Closure =
+        "l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Meta_Hint_mkSuggestionsMessage_spec__2___lam__0" / 2;
+}
+
+/// `name.str`s of `a.b.c`.
+fn mk_name(parts: &[&str]) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::Name;
+    parts
+        .iter()
+        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+}
+
+/// `pushInfoLeaf info` in `CoreM`: the leaf added to the info trees when they are enabled.
+fn push_info_leaf_core(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    info: lean_types::lean::elab::info_tree::types::Info,
+) {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        InfoState, InfoStateApi as _, InfoTree, InfoTreeApi as _,
+    };
+    let enabled = m.with_state(|s| s.info_state().enabled());
+    if !enabled {
+        return;
+    }
+    let leaf = InfoTree::node(
+        info,
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+    );
+    m.state().update(|s| {
+        let is: InfoState = s.info_state().clone();
+        let trees = is.trees().clone().push(leaf);
+        s.with_info_state(is.with_trees(trees))
+    });
+}
+
+/// `MessageData.ofWidget { id, javascriptHash := w.javascriptHash, props := return json } alt`.
+fn widget_message(
+    id: lean_types::init::prelude::Name,
+    widget: &Obj,
+    json: lean_types::lean::data::json::basic::Json,
+    alt: lean_types::lean::message::MessageData,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::widget::types::{WidgetInstance, WidgetInstanceApi as _};
+    let hash = widget.ctor().expect("a Widget.Module").u64(0);
+    let wi = WidgetInstance::mk(id, hash, widget_props(json).into_obj());
+    MessageData::of_widget(wi, alt)
+}
+
+/// `MessageData.ofFormat (Format.text s)`: a string as a widget's alternative text.
+fn of_text(s: LString) -> lean_types::lean::message::MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    lean_calls::lean::message::of_format(Format::text(s))
+}
+
+/// `(key, v)` of a `json%` object.
+fn json_field(
+    key: &str,
+    v: lean_types::lean::data::json::basic::Json,
+) -> Prod<LString, lean_types::lean::data::json::basic::Json> {
+    Prod::new(LString::new(key), v)
+}
+
+/// `mkSuggestionsMessage suggestions ref codeActionPrefix? forceList`: each suggestion with a range
+/// as an info leaf for its code action (`TryThisInfo`) and a message: an `[apply]` link to its
+/// text, or an inline diff against the replaced text (`tryThisDiffWidget`), listed with bullets
+/// when there are several or `forceList`.
+pub fn mk_suggestions_message(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>,
+    r#ref: lean_types::init::prelude::Syntax,
+    code_action_prefix_q: lean_types::Option<LString>,
+    force_list: bool,
+) -> slean_core::rt::core_m::CoreResult<lean_types::lean::message::MessageData> {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    use lean_types::lean::data::lsp::basic::TextEditApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CustomInfo, CustomInfoApi as _, Info, InfoApi as _,
+    };
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::meta::hint::{DiffGranularity, SuggestionApi as _};
+    use lean_types::lean::meta::try_this::{SuggestionApi as _, TryThisInfo, TryThisInfoApi as _};
+    use lean_types::lean::syntax::RangeApi as _;
+    let smd = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let ref_range = lean_calls::lean::syntax::syntax_get_range_q(&r#ref, false);
+    let mut msg = smd("");
+    for suggestion in suggestions.iter() {
+        let span = suggestion
+            .span_q()
+            .get()
+            .cloned()
+            .unwrap_or_else(|| r#ref.clone());
+        let Some(range) = lean_calls::lean::syntax::syntax_get_range_q(&span, false)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        let tts = suggestion.to_try_this_suggestion().clone();
+        let edit = lean_calls::lean::meta::try_this::process_edit(m, tts.clone(), range.clone())?;
+        let suggestion_text = edit.new_text().clone();
+        let info_ref = lean_calls::lean::syntax::of_range(
+            ref_range.get().cloned().unwrap_or_else(|| range.clone()),
+            true,
+        );
+        let code_action_title = match tts.to_code_action_title_q().get() {
+            Some(f) => LString::from_obj(
+                lean_obj::closure::Closure::from_obj(f.clone())
+                    .apply1(suggestion_text.clone().into_obj()),
+            ),
+            None => {
+                let prefix = code_action_prefix_q
+                    .get()
+                    .map_or_else(|| "Try this: ".to_string(), |p| p.as_str().to_string());
+                LString::new(&(prefix + suggestion_text.as_str()))
+            }
+        };
+        let tti = TryThisInfo::mk(edit.clone(), code_action_title, tts.clone());
+        let dynamic = Obj::new_ctor(
+            0,
+            [TRY_THIS_INFO_TYPE_NAME.get().clone(), tti.into_obj()],
+            0,
+        )
+        .finish();
+        push_info_leaf_core(m, Info::of_custom_info(CustomInfo::mk(info_ref, dynamic)));
+        let source = || {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            use lean_types::lean::data::position::FileMapApi as _;
+            m.ctx().to_cold().file_map().source().clone()
+        };
+        let mut edits: Vec<(Action, String)> = match tts.message_data_q().get() {
+            Some(md) => {
+                let f = lean_calls::lean::message::format(md.clone(), lean_types::Option::none());
+                let s = lean_calls::init::data::format::basic::pretty(
+                    f,
+                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                    lean_obj::Nat::from_u64(0),
+                    lean_obj::Nat::from_u64(0),
+                );
+                vec![(Action::Insert, s.as_str().to_string())]
+            }
+            None => {
+                let contents = lean_calls::init::data::string::basic::raw_extract(
+                    &source(),
+                    range.start(),
+                    range.stop(),
+                );
+                readable_diff(
+                    contents.as_str(),
+                    suggestion_text.as_str(),
+                    suggestion.diff_granularity() as u8,
+                )
+            }
+        };
+        if let Some(preview) = suggestion.preview_span_q().get().and_then(|s| {
+            lean_calls::lean::syntax::syntax_get_range_q(s, false)
+                .get()
+                .cloned()
+        }) && lean_calls::lean::syntax::includes(&preview, &range, false, false)
+        {
+            let src = source();
+            if preview.start().byte_idx() < range.start().byte_idx() {
+                let pre = lean_calls::init::data::string::basic::raw_extract(
+                    &src,
+                    preview.start(),
+                    range.start(),
+                );
+                edits.insert(0, (Action::Skip, pre.as_str().to_string()));
+            }
+            if range.stop().byte_idx() < preview.stop().byte_idx() {
+                let post = lean_calls::init::data::string::basic::raw_extract(
+                    &src,
+                    range.stop(),
+                    preview.stop(),
+                );
+                edits.push((Action::Skip, post.as_str().to_string()));
+            }
+        }
+        let pre_info = tts
+            .pre_info_q()
+            .get()
+            .cloned()
+            .unwrap_or_else(|| LString::new(""));
+        let post_info = tts
+            .post_info_q()
+            .get()
+            .cloned()
+            .unwrap_or_else(|| LString::new(""));
+        let granularity_none = suggestion.diff_granularity() == DiffGranularity::None;
+        let is_diff = (!granularity_none && tts.message_data_q().get().is_none())
+            || suggestion.preview_span_q().get().is_some();
+        let range_json = lean_calls::lean::data::lsp::basic_aux::inst_to_json_range_to_json(
+            edit.range().clone(),
+        );
+        let suggestion_msg = if !is_diff {
+            let accept =
+                lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(vec![
+                    json_field("kind", Json::str(LString::new("text"))),
+                    json_field("hoverText", Json::str(LString::new("Apply suggestion"))),
+                    json_field("linkText", Json::str(LString::new("[apply]"))),
+                ]));
+            let json =
+                lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(vec![
+                    json_field("range", range_json),
+                    json_field("suggestion", Json::str(suggestion_text.clone())),
+                    json_field("acceptSuggestionProps", accept),
+                ]));
+            let apply = widget_message(
+                mk_name(&["Lean", "Meta", "Hint", "textInsertionWidget"]),
+                TEXT_INSERTION_WIDGET.get(),
+                json,
+                of_text(LString::new("[apply]")),
+            );
+            let mut out = MessageData::compose(smd("\n"), apply);
+            out = MessageData::compose(out, smd(" "));
+            out = MessageData::compose(
+                out,
+                lean_calls::lean::message::string_to_message_data(pre_info),
+            );
+            out = MessageData::compose(
+                out,
+                suggestion_to_message_data(suggestion.clone().into_obj()),
+            );
+            MessageData::compose(
+                out,
+                lean_calls::lean::message::string_to_message_data(post_info),
+            )
+        } else {
+            let diff_json = mk_diff_json(&edits);
+            let json =
+                lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(vec![
+                    json_field("diff", diff_json),
+                    json_field("suggestion", Json::str(suggestion_text.clone())),
+                    json_field("range", range_json),
+                ]));
+            let diff_string = if granularity_none {
+                LString::new(&edits.iter().map(|(_, s)| s.as_str()).collect::<String>())
+            } else {
+                LString::new(&mk_diff_string(&edits))
+            };
+            let widget = widget_message(
+                mk_name(&["Lean", "Meta", "Hint", "tryThisDiffWidget"]),
+                TRY_THIS_DIFF_WIDGET.get(),
+                json,
+                of_text(diff_string),
+            );
+            let inner = MessageData::compose(
+                MessageData::compose(
+                    lean_calls::lean::message::string_to_message_data(pre_info),
+                    widget,
+                ),
+                lean_calls::lean::message::string_to_message_data(post_info),
+            );
+            if suggestions.len() == 1 && !force_list {
+                MessageData::compose(smd("\n"), inner)
+            } else {
+                MessageData::compose(
+                    smd("\n"),
+                    MessageData::nest(
+                        lean_obj::Nat::from_u64(2),
+                        MessageData::compose(smd("• "), inner),
+                    ),
+                )
+            }
+        };
+        msg = MessageData::compose(msg, lean_calls::lean::message::nest_d(suggestion_msg));
+    }
+    Ok(msg)
 }
 
 /// The compiled entries.
@@ -374,7 +696,69 @@ pub mod exports {
         to_lean(super::word_diff(s.as_str(), t.as_str()))
     }
     pub fn char_diff(s: LString, t: LString) -> LArray<Edit> {
-        to_lean(join_char_diff(&char_diff_raw(s.as_str(), t.as_str())))
+        to_lean(super::join_char_diff(&char_diff_raw(
+            s.as_str(),
+            t.as_str(),
+        )))
+    }
+    pub fn mk_suggestions_message(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>,
+        r#ref: lean_types::init::prelude::Syntax,
+        code_action_prefix_q: lean_types::Option<LString>,
+        force_list: bool,
+    ) -> slean_core::rt::core_m::CoreResult<lean_types::lean::message::MessageData> {
+        super::mk_suggestions_message(m, suggestions, r#ref, code_action_prefix_q, force_list)
+    }
+    /// `readableDiff.splitChars s`.
+    pub fn split_chars(s: LString) -> LArray<Boxed<u32>> {
+        chars_of(s.as_str())
+    }
+    /// `readableDiff.maxDiff`: `#[(.delete, s), (.insert, s')]`.
+    pub fn max_diff(s: LString, t: LString) -> LArray<Edit> {
+        to_lean(vec![
+            (Action::Delete, s.as_str().to_string()),
+            (Action::Insert, t.as_str().to_string()),
+        ])
+    }
+    /// `readableDiff.joinEdits ds`: consecutive edits of one kind grouped (`α` erased).
+    pub fn join_edits(
+        ds: &LArray<Prod<Boxed<Action>, Obj>>,
+    ) -> LArray<Prod<Boxed<Action>, LArray<Obj>>> {
+        let v: Vec<(Action, Obj)> = ds
+            .iter()
+            .map(|p| (action_of(p.fst()), p.snd().clone()))
+            .collect();
+        LArray::from_vec(
+            super::join_edits(&v)
+                .into_iter()
+                .map(|(a, cs)| Prod::new(Boxed::new(a), LArray::from_vec(cs)))
+                .collect(),
+        )
+    }
+    /// `readableDiff.joinCharDiff d`.
+    pub fn join_char_diff(d: &LArray<Prod<Boxed<Action>, Boxed<u32>>>) -> LArray<Edit> {
+        let v: Vec<(Action, char)> = d
+            .iter()
+            .map(|p| {
+                (
+                    action_of(p.fst()),
+                    char::from_u32(p.snd().get()).unwrap_or('A'),
+                )
+            })
+            .collect();
+        to_lean(super::join_char_diff(&v))
+    }
+    /// `readableDiff.splitWordsAux s b i r ws`: the words of `s` from `b` and the whitespace runs
+    /// between them, scanning from `i`.
+    pub fn split_words_aux(
+        s: &LString,
+        b: lean_types::init::prelude::PosRaw,
+        i: lean_types::init::prelude::PosRaw,
+        r: LArray<LString>,
+        ws: LArray<LString>,
+    ) -> Prod<LArray<LString>, LArray<LString>> {
+        super::split_words_aux(s, b, i, r, ws)
     }
 }
 
