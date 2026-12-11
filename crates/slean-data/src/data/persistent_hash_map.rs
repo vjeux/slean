@@ -826,3 +826,33 @@ pub fn map_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, pm: PMap,
         pm.into_obj(),
     )
 }
+
+lean_obj::import! {
+    pap fn inst_for_in_lam_0_pap(inst: Obj) -> Closure =
+        "l_Lean_PersistentHashMap_instForInProdOfMonad___redArg___lam__0___boxed" / 5;
+}
+
+/// `instance : ForIn m (PersistentHashMap α β) (α × β) := ⟨PersistentHashMap.forIn⟩` (the
+/// one-field class is the native closure of its lambda over the monad).
+pub fn inst_for_in_prod_of_monad(
+    _beq: &BEq<Obj>,
+    _hash: &Hashable<Obj>,
+    inst: Monad<Obj>,
+) -> lean_types::init::core::ForIn<Obj, PMap> {
+    lean_types::init::core::ForIn::from_obj(inst_for_in_lam_0_pap(inst.into_obj()).into_obj())
+}
+
+/// `instForInProdOfMonad`'s `forIn := fun map init f => PersistentHashMap.forIn map init f`
+/// (its `BEq`/`Hashable` are not consulted).
+pub fn inst_for_in_lam_0(inst: Obj, map: &Obj, init: Obj, f: Obj) -> Obj {
+    let beq = BEq::<Obj>::from_obj(Obj::boxed(0));
+    let hash = Hashable::<Obj>::from_obj(Obj::boxed(0));
+    for_in(
+        &beq,
+        &hash,
+        Monad::from_obj(inst),
+        PMap::cast_ref(map),
+        init,
+        f,
+    )
+}

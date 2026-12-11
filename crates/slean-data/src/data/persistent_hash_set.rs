@@ -60,6 +60,34 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, s: PSet, a: Obj) -> bool {
     let ops = ops(&beq, &hash);
     raw::find_entry_aux(&ops, s.as_obj(), ops.hash(&a), &a).is_some()
 }
+/// `PersistentHashSet.forIn s init f`: `PersistentHashMap.forIn s.set init fun p s => f p.1 s`
+/// (the set is its map: a one-field structure).
+pub fn for_in(
+    beq: &BEq<Obj>,
+    hash: &Hashable<Obj>,
+    inst: Monad<Obj>,
+    s: &PSet,
+    init: Obj,
+    f: Obj,
+) -> Obj {
+    let g = Closure::from_fn_with(vec![f], 2, |c, mut args| {
+        let st = args.pop().expect("the state");
+        let p = args.pop().expect("the entry");
+        let a = match p.ctor() {
+            Some(pc) => pc.field(0).clone(),
+            None => unreachable!("a pair"),
+        };
+        Closure::cast_ref(&c[0]).apply2(a, st)
+    });
+    map::for_in(
+        beq,
+        hash,
+        inst,
+        map::PMap::cast_ref(s.as_obj()),
+        init,
+        g.into_obj(),
+    )
+}
 /// `foldM f init s`: `s.set.foldlM (fun d a _ => f d a) init`.
 pub fn fold_m(
     _beq: &BEq<Obj>,
