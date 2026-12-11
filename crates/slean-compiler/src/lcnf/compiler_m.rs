@@ -192,35 +192,44 @@ pub(crate) fn norm_let_value_imp(s: &FVarSubst, e: &LetValue, translator: bool) 
     }
 }
 
-/// `normParam`: `p.update (← normExpr p.type)`.
-pub(crate) fn norm_param(
+/// `normParam`: `p.update (← normExpr p.type)`, at purity `pu`.
+pub(crate) fn norm_param_at(
     m: &mut CompilerM<'_>,
+    pu: Purity,
     s: &FVarSubst,
     p: &Param,
     translator: bool,
 ) -> Result<Param, Exception> {
     let ty = norm_expr_imp(s, p.r#type(), translator);
-    lean_calls::lean::compiler::lcnf::compiler_m::update_param_imp(
-        m,
-        Purity::Pure as u8,
-        p.clone(),
-        ty,
-    )
+    lean_calls::lean::compiler::lcnf::compiler_m::update_param_imp(m, pu as u8, p.clone(), ty)
 }
 
-/// `normParams`: `ps.mapMonoM normParam`.
+/// `normParams`: `ps.mapMonoM normParam`, at purity `pu`.
+pub(crate) fn norm_params_at(
+    m: &mut CompilerM<'_>,
+    pu: Purity,
+    s: &FVarSubst,
+    ps: &LArray<Param>,
+    translator: bool,
+) -> Result<LArray<Param>, Exception> {
+    map_mono_m(ps, |p| norm_param_at(m, pu, s, p, translator))
+}
+
+/// [`norm_params_at`] on pure code.
 pub(crate) fn norm_params(
     m: &mut CompilerM<'_>,
     s: &FVarSubst,
     ps: &LArray<Param>,
     translator: bool,
 ) -> Result<LArray<Param>, Exception> {
-    map_mono_m(ps, |p| norm_param(m, s, p, translator))
+    norm_params_at(m, Purity::Pure, s, ps, translator)
 }
 
-/// `normLetDecl`: `decl.update (← normExpr decl.type) (← normLetValue decl.value)`.
-pub(crate) fn norm_let_decl(
+/// `normLetDecl`: `decl.update (← normExpr decl.type) (← normLetValue decl.value)`, at purity
+/// `pu`.
+pub(crate) fn norm_let_decl_at(
     m: &mut CompilerM<'_>,
+    pu: Purity,
     s: &FVarSubst,
     decl: &LetDecl,
     translator: bool,
@@ -229,26 +238,37 @@ pub(crate) fn norm_let_decl(
     let value = norm_let_value_imp(s, decl.value(), translator);
     lean_calls::lean::compiler::lcnf::compiler_m::update_let_decl_imp(
         m,
-        Purity::Pure as u8,
+        pu as u8,
         decl.clone(),
         ty,
         value,
     )
 }
 
-/// `normFunDeclImp`.
-pub(crate) fn norm_fun_decl(
+/// [`norm_let_decl_at`] on pure code.
+pub(crate) fn norm_let_decl(
     m: &mut CompilerM<'_>,
+    s: &FVarSubst,
+    decl: &LetDecl,
+    translator: bool,
+) -> Result<LetDecl, Exception> {
+    norm_let_decl_at(m, Purity::Pure, s, decl, translator)
+}
+
+/// `normFunDeclImp` at purity `pu`.
+pub(crate) fn norm_fun_decl_at(
+    m: &mut CompilerM<'_>,
+    pu: Purity,
     s: &FVarSubst,
     decl: &FunDecl,
     translator: bool,
 ) -> Result<FunDecl, Exception> {
     let ty = norm_expr_imp(s, decl.r#type(), translator);
-    let params = norm_params(m, s, decl.params(), translator)?;
-    let value = norm_code(m, s, decl.value(), translator)?;
+    let params = norm_params_at(m, pu, s, decl.params(), translator)?;
+    let value = norm_code_at(m, pu, s, decl.value(), translator)?;
     lean_calls::lean::compiler::lcnf::compiler_m::update_fun_decl_imp(
         m,
-        Purity::Pure as u8,
+        pu as u8,
         decl.clone(),
         ty,
         params,
@@ -256,18 +276,43 @@ pub(crate) fn norm_fun_decl(
     )
 }
 
-/// `normCodeImp` on pure code: a declaration is normalized before its continuation; the spine
-/// is walked with the pending rebuilds on a stack.
-pub(crate) fn norm_code(
+/// [`norm_fun_decl_at`] on pure code.
+pub(crate) fn norm_fun_decl(
     m: &mut CompilerM<'_>,
+    s: &FVarSubst,
+    decl: &FunDecl,
+    translator: bool,
+) -> Result<FunDecl, Exception> {
+    norm_fun_decl_at(m, Purity::Pure, s, decl, translator)
+}
+
+/// `normCodeImp` at purity `pu`: a declaration is normalized before its continuation, the
+/// spine walked with the pending rebuilds on a stack; an impure instruction on a variable the
+/// substitution erases ends the code with `mkReturnErased` (`withNormFVarResult`), its
+/// continuation unvisited.
+pub(crate) fn norm_code_at(
+    m: &mut CompilerM<'_>,
+    pu: Purity,
     s: &FVarSubst,
     code: &Code,
     translator: bool,
 ) -> Result<Code, Exception> {
+    use crate::lcnf::basic_ports::entries as up;
     enum Pending {
         Let(Code, LetDecl),
         Fun(Code, FunDecl),
+        Sset(Code, FVarId, Nat, Nat, FVarId, Expr),
+        Oset(Code, FVarId, Nat, Arg),
+        Uset(Code, FVarId, Nat, FVarId),
+        SetTag(Code, FVarId, Nat),
+        Inc(Code, FVarId, Nat, bool, bool),
+        Dec(Code, FVarId, Nat, bool, bool, lean_types::Option<Nat>),
+        Del(Code, FVarId),
     }
+    let fvar = |f: &FVarId| match norm_fvar_imp(s, f, translator) {
+        NormFVarResult::Fvar(f) => Some(f),
+        NormFVarResult::Erased => None,
+    };
     let mut pending = Vec::new();
     let mut c = code.clone();
     let mut k = loop {
@@ -275,50 +320,132 @@ pub(crate) fn norm_code(
             CodeView::Let { decl, k } => {
                 pending.push(Pending::Let(
                     c.clone(),
-                    norm_let_decl(m, s, decl, translator)?,
+                    norm_let_decl_at(m, pu, s, decl, translator)?,
                 ));
                 k.clone()
             }
             CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
                 pending.push(Pending::Fun(
                     c.clone(),
-                    norm_fun_decl(m, s, decl, translator)?,
+                    norm_fun_decl_at(m, pu, s, decl, translator)?,
                 ));
                 k.clone()
             }
-            CodeView::Return { fvar_id } => match norm_fvar_imp(s, fvar_id, translator) {
-                NormFVarResult::Fvar(f) => break code_update_return(&c, f),
-                NormFVarResult::Erased => break mk_return_erased(m, Purity::Pure)?,
+            CodeView::Return { fvar_id } => match fvar(fvar_id) {
+                Some(f) => break code_update_return(&c, f),
+                None => break mk_return_erased(m, pu)?,
             },
-            CodeView::Jmp { fvar_id, args } => match norm_fvar_imp(s, fvar_id, translator) {
-                NormFVarResult::Fvar(f) => {
-                    break code_update_jmp(&c, f, norm_args_imp(s, args, translator));
-                }
-                NormFVarResult::Erased => break mk_return_erased(m, Purity::Pure)?,
+            CodeView::Jmp { fvar_id, args } => match fvar(fvar_id) {
+                Some(f) => break code_update_jmp(&c, f, norm_args_imp(s, args, translator)),
+                None => break mk_return_erased(m, pu)?,
             },
             CodeView::Unreach { r#type } => {
                 break code_update_unreach(&c, norm_expr_imp(s, r#type, translator));
             }
             CodeView::Cases { cases } => {
                 let result_type = norm_expr_imp(s, cases.result_type(), translator);
-                match norm_fvar_imp(s, cases.discr(), translator) {
-                    NormFVarResult::Fvar(discr) => {
+                match fvar(cases.discr()) {
+                    Some(discr) => {
                         let alts = map_mono_m(cases.alts(), |alt| match alt.view() {
                             AltView::Alt { params, code, .. } => {
-                                let params = norm_params(m, s, params, translator)?;
-                                let code = norm_code(m, s, code, translator)?;
+                                let params = norm_params_at(m, pu, s, params, translator)?;
+                                let code = norm_code_at(m, pu, s, code, translator)?;
                                 Ok(alt_update_alt(alt, params, code))
                             }
-                            AltView::Default { code } | AltView::CtorAlt { code, .. } => {
-                                Ok(alt_update_code(alt, norm_code(m, s, code, translator)?))
-                            }
+                            AltView::Default { code } | AltView::CtorAlt { code, .. } => Ok(
+                                alt_update_code(alt, norm_code_at(m, pu, s, code, translator)?),
+                            ),
                         })?;
                         break code_update_cases(&c, result_type, discr, alts);
                     }
-                    NormFVarResult::Erased => break mk_return_erased(m, Purity::Pure)?,
+                    None => break mk_return_erased(m, pu)?,
                 }
             }
-            _ => unreachable!("normCodeImp: impure code in a pure pass"),
+            CodeView::Sset {
+                fvar_id,
+                i,
+                offset,
+                y,
+                ty,
+                k,
+            } => match (fvar(fvar_id), fvar(y)) {
+                (Some(f), Some(y)) => {
+                    let ty = norm_expr_imp(s, ty, translator);
+                    pending.push(Pending::Sset(
+                        c.clone(),
+                        f,
+                        i.clone(),
+                        offset.clone(),
+                        y,
+                        ty,
+                    ));
+                    k.clone()
+                }
+                _ => break mk_return_erased(m, pu)?,
+            },
+            CodeView::Oset { fvar_id, i, y, k } => match fvar(fvar_id) {
+                Some(f) => {
+                    let y = norm_arg_imp(s, y, translator);
+                    pending.push(Pending::Oset(c.clone(), f, i.clone(), y));
+                    k.clone()
+                }
+                None => break mk_return_erased(m, pu)?,
+            },
+            CodeView::Uset { fvar_id, i, y, k } => match (fvar(fvar_id), fvar(y)) {
+                (Some(f), Some(y)) => {
+                    pending.push(Pending::Uset(c.clone(), f, i.clone(), y));
+                    k.clone()
+                }
+                _ => break mk_return_erased(m, pu)?,
+            },
+            CodeView::SetTag { fvar_id, cidx, k } => match fvar(fvar_id) {
+                Some(f) => {
+                    pending.push(Pending::SetTag(c.clone(), f, cidx.clone()));
+                    k.clone()
+                }
+                None => break mk_return_erased(m, pu)?,
+            },
+            CodeView::Inc {
+                fvar_id,
+                n,
+                check,
+                persistent,
+                k,
+            } => match fvar(fvar_id) {
+                Some(f) => {
+                    pending.push(Pending::Inc(c.clone(), f, n.clone(), check, persistent));
+                    k.clone()
+                }
+                None => break mk_return_erased(m, pu)?,
+            },
+            CodeView::Dec {
+                fvar_id,
+                n,
+                check,
+                persistent,
+                objs_q,
+                k,
+            } => match fvar(fvar_id) {
+                Some(f) => {
+                    pending.push(Pending::Dec(
+                        c.clone(),
+                        f,
+                        n.clone(),
+                        check,
+                        persistent,
+                        objs_q.clone(),
+                    ));
+                    k.clone()
+                }
+                None => break mk_return_erased(m, pu)?,
+            },
+            CodeView::Del { fvar_id, k } => match fvar(fvar_id) {
+                Some(f) => {
+                    pending.push(Pending::Del(c.clone(), f));
+                    k.clone()
+                }
+                None => break mk_return_erased(m, pu)?,
+            },
         };
         c = next;
     };
@@ -326,9 +453,32 @@ pub(crate) fn norm_code(
         k = match p {
             Pending::Let(node, decl) => code_update_let(&node, decl, k),
             Pending::Fun(node, decl) => code_update_fun(&node, decl, k),
+            Pending::Sset(node, f, i, offset, y, ty) => {
+                up::update_sset_imp(pu, node, f, i, offset, y, ty, k)
+            }
+            Pending::Oset(node, f, i, y) => up::update_oset_imp(pu, node, f, i, y, k),
+            Pending::Uset(node, f, i, y) => up::update_uset_imp(pu, node, f, i, y, k),
+            Pending::SetTag(node, f, cidx) => up::update_set_tag_imp(pu, node, f, cidx, k),
+            Pending::Inc(node, f, n, check, persistent) => {
+                up::update_inc_imp(pu, node, f, n, check, persistent, k)
+            }
+            Pending::Dec(node, f, n, check, persistent, objs) => {
+                up::update_dec_imp(pu, node, f, n, check, persistent, objs, k)
+            }
+            Pending::Del(node, f) => up::update_del_imp(pu, node, f, k),
         };
     }
     Ok(k)
+}
+
+/// [`norm_code_at`] on pure code.
+pub(crate) fn norm_code(
+    m: &mut CompilerM<'_>,
+    s: &FVarSubst,
+    code: &Code,
+    translator: bool,
+) -> Result<Code, Exception> {
+    norm_code_at(m, Purity::Pure, s, code, translator)
 }
 
 /// `throwError msg` in `CompilerM`: the error at the current reference, with CompilerM's message

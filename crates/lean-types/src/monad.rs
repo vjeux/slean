@@ -323,6 +323,9 @@ impl lean_obj::closure::MonadFamily for LcnfFolderFamily {
 }
 /// `PP.M := ReaderT LocalContext CompilerM` (`Lean/Compiler/LCNF/PrettyPrinter.lean`).
 pub type LcnfPPM<'a> = ReaderLayer<'a, crate::lean::local_context::LocalContext, CompilerM<'a>>;
+/// `NormalizerM pu t := ReaderT (FVarSubst pu) CompilerM` (`Lean/Compiler/LCNF/CompilerM.lean`:
+/// `normFunDeclImp`, `normCodeImp`; the substitution untyped, a `HashMap FVarId (Arg pu)`).
+pub type NormalizerM<'a> = ReaderLayer<'a, lean_obj::Obj, CompilerM<'a>>;
 /// [`LcnfPPM`]'s family (`join`'s printers are `PP.M` actions).
 pub struct LcnfPPFamily;
 impl lean_obj::closure::MonadFamily for LcnfPPFamily {

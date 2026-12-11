@@ -117,6 +117,9 @@ Lean.Compiler.LCNF.StructProjCases.M	StructProjCasesM	5	r-c-c
 Lean.Compiler.LCNF.Simp.ConstantFold.FolderM	LcnfFolderM	5	c-c-c
 # `ReaderT LocalContext CompilerM` (elab-decl: Lean/Compiler/LCNF/PrettyPrinter.lean).
 Lean.Compiler.LCNF.PP.M	LcnfPPM	5	--c-c
+# `NormalizerM pu t := ReaderT (FVarSubst pu) CompilerM` (IR: Lean/Compiler/LCNF/CompilerM.lean's
+# normFunDeclImp and normCodeImp): the substitution, then CompilerM's slots.
+Lean.Compiler.LCNF.NormalizerM	NormalizerM	5	--c-c
 # `StateRefT MkNameState MetaM` (elab-decl: Lean/Elab/DeclNameGen.lean): the expressions seen and
 # the constants named, compared.
 _private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.MkNameM	DeclMkNameM	5	c-c-c
