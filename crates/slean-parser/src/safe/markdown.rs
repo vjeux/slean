@@ -1152,3 +1152,74 @@ pub mod render {
         }
     }
 }
+
+/// `mkInlineMdRenderer α f` / `mkBlockMdRenderer α f` (Lean/DocString/Markdown.lean): a typed
+/// renderer as a renderer of `Dynamic` custom elements; an element of another type renders its
+/// fallback content.
+pub mod renderer_entries {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, LString, Obj, Value};
+    use lean_types::OptionApi as _;
+    use lean_types::init::dynamic::TypeName;
+    use lean_types::lean::doc_string::extension::{ElabBlock, ElabInline};
+    use lean_types::lean::doc_string::types::{Block, Inline};
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::MarkdownM;
+
+    type R<T> = Result<T, Exception>;
+
+    /// `val.get? α`.
+    fn dynamic_get(val: &Obj, inst: &TypeName<Obj>) -> Option<Obj> {
+        lean_calls::init::dynamic::get_q_impl(val, inst)
+            .get()
+            .cloned()
+    }
+
+    fn call(m: &mut MarkdownM<'_>, f: &Obj, args: Vec<Obj>) -> R<LArray<LString>> {
+        Closure::cast_ref(f)
+            .call(m, args)
+            .map(LArray::<LString>::from_obj)
+            .map_err(Exception::from_obj)
+    }
+
+    /// `fun go val content => match val.get? α with | some x => f go x content
+    ///   | none => return joinInlines (← content.mapM go)`.
+    pub fn mk_inline_md_renderer(
+        m: &mut MarkdownM<'_>,
+        inst: &TypeName<Obj>,
+        f: Obj,
+        go: Obj,
+        val: &Obj,
+        content: LArray<Inline<ElabInline>>,
+    ) -> R<LArray<LString>> {
+        if let Some(x) = dynamic_get(val, inst) {
+            return call(m, &f, vec![go, x, content.into_obj()]);
+        }
+        let mut parts = Vec::with_capacity(content.len());
+        for c in content.iter() {
+            parts.push(call(m, &go, vec![c.clone().into_obj()])?);
+        }
+        Ok(super::entries::join_inlines(&LArray::from_vec(parts)))
+    }
+
+    /// `fun goI goB val content => match val.get? α with | some x => f goI goB x content
+    ///   | none => return joinBlocks (← content.mapM goB)`.
+    pub fn mk_block_md_renderer(
+        m: &mut MarkdownM<'_>,
+        inst: &TypeName<Obj>,
+        f: Obj,
+        go_i: Obj,
+        go_b: Obj,
+        val: &Obj,
+        content: LArray<Block<ElabInline, ElabBlock>>,
+    ) -> R<LArray<LString>> {
+        if let Some(x) = dynamic_get(val, inst) {
+            return call(m, &f, vec![go_i, go_b, x, content.into_obj()]);
+        }
+        let mut parts = Vec::with_capacity(content.len());
+        for c in content.iter() {
+            parts.push(call(m, &go_b, vec![c.clone().into_obj()])?);
+        }
+        Ok(super::entries::join_blocks(&LArray::from_vec(parts)))
+    }
+}
