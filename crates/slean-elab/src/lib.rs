@@ -62,6 +62,7 @@ pub mod language {
 }
 pub mod parse_imports_fast;
 pub(crate) mod port_util;
+pub mod print;
 pub mod scoped;
 pub mod set_option;
 pub mod pre_definition {
@@ -95,6 +96,7 @@ pub mod notation;
 pub mod quot;
 pub mod struct_inst_hint;
 pub mod quotation {
+    pub mod elab;
     pub mod precheck;
     pub mod util;
 }

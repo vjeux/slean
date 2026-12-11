@@ -1,0 +1,1052 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Print.lean` (Copyright (c) 2020 Microsoft Corporation,
+//! Leonardo de Moura, Apache 2.0): `#print`, `#print sig`, `#print axioms` and `#print eqns`,
+//! and the messages they log (headers with attributes, modifiers and universe parameters;
+//! definitions, inductives, recursors, structures, equations).
+//!
+//! The messages are composed as Lean's `m!` interpolation composes them. Safe code over
+//! lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::List;
+use lean_types::init::data::format::basic::{Format, FormatApi as _};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::declaration::{
+    ConstantInfo, ConstantInfoView, DefinitionSafety, RecursorRule, RecursorVal,
+};
+use lean_types::lean::elab::command::scope::ScopeApi as _;
+use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
+use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::monad::CommandM;
+use lean_types::prelude::*;
+
+type R<T> = Result<T, Exception>;
+
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+fn s(text: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(text))
+}
+
+/// `MessageData.ofFormat (.text t)`.
+fn text(t: &str) -> MessageData {
+    lean_calls::lean::message::of_format(Format::text(LString::new(t)))
+}
+
+/// `Format.line` as a message.
+fn line() -> MessageData {
+    lean_calls::lean::message::of_format(Format::line())
+}
+
+fn cat(parts: Vec<MessageData>) -> MessageData {
+    let mut it = parts.into_iter();
+    let first = it.next().unwrap_or_else(|| s(""));
+    it.fold(first, MessageData::compose)
+}
+
+fn of_name(n: &Name) -> MessageData {
+    lean_calls::lean::message::of_name(n.clone())
+}
+
+fn of_expr(e: &Expr) -> MessageData {
+    lean_calls::lean::message::of_expr(e.clone())
+}
+
+fn indent_d(m: MessageData) -> MessageData {
+    lean_calls::lean::message::indent_d(m)
+}
+
+lean_obj::import! {
+    /// `logInfo msg` in `CommandElabM` (as `printAxiomLike` specializes it).
+    fn log_info(m: &mut CommandM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_logInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printAxiomLike_spec__0"(msg, m..2);
+    /// `logInfoAt ref msg` in `CommandElabM` (as `elabPrint` specializes it).
+    fn log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_logInfoAt___at___00Lean_Elab_Command_elabPrint_spec__0"(r, msg, m..2);
+    /// `getConstInfo n` in `CommandElabM` (as `printInduct` specializes it).
+    fn get_const_info(m: &mut CommandM<'_>, n: Name) -> Result<ConstantInfo, Exception> =
+        "l_Lean_getConstInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printInduct_spec__0"(n, m..2);
+    /// `throwError msg` in `CommandElabM` (as `throwUnknownId` specializes it).
+    fn throw_error_obj(m: &mut CommandM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_throwError___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_throwUnknownId_spec__0___redArg"(msg, m..2);
+}
+
+/// The environment of a `CommandElabM` computation.
+fn env(m: &mut CommandM<'_>) -> LeanEnvironment {
+    m.with_state(|st| st.env().clone())
+}
+
+/// `getOptions` in `CommandElabM`: the innermost scope's options.
+fn options(m: &mut CommandM<'_>) -> R<lean_types::lean::data::options::Options> {
+    Ok(crate::command::get_scope(m)?.opts().clone())
+}
+
+/// `withRef ref x` in `CommandElabM`.
+fn with_ref<T>(
+    m: &mut CommandM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut CommandM<'_>) -> R<T>,
+) -> R<T> {
+    let ctx = m.ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let ctx = ctx.with_ref(new_ref);
+    m.with_ctx(&ctx, f)
+}
+
+/// `throwUnknownId id` (private).
+pub fn throw_unknown_id<T>(m: &mut CommandM<'_>, id: &Name) -> R<T> {
+    let msg = cat(vec![
+        s("Unknown identifier `"),
+        lean_calls::lean::message::of_const_name(id.clone(), false),
+        s("`"),
+    ]);
+    throw_error_obj(m, msg)?;
+    unreachable!("throwError returns an error")
+}
+
+/// `levelParamsToMessageData levelParams` (private): `.{u, v}`, or nothing.
+pub fn level_params_to_message_data(level_params: &List<Name>) -> MessageData {
+    let mut it = level_params.iter();
+    let Some(u) = it.next() else {
+        return s("");
+    };
+    let mut m = MessageData::compose(s(".{"), of_name(u));
+    for u in it {
+        m = MessageData::compose(MessageData::compose(m, s(", ")), of_name(u));
+    }
+    MessageData::compose(m, s("}"))
+}
+
+fn has_tag(
+    attr: &lean_types::lean::attributes::TagAttribute,
+    env: &LeanEnvironment,
+    n: &Name,
+) -> bool {
+    lean_calls::lean::attributes::has_tag(attr, env.clone(), n.clone())
+}
+
+/// `mkHeader kind id levelParams type safety sig` (private): the attributes, modifiers, kind,
+/// name, universe parameters and type of a declaration (`sig := false`: up to the kind).
+pub fn mk_header(
+    m: &mut CommandM<'_>,
+    kind: &str,
+    id: &Name,
+    level_params: &List<Name>,
+    ty: &Expr,
+    safety: DefinitionSafety,
+    sig: bool,
+) -> R<MessageData> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let mut attrs: Vec<MessageData> = Vec::new();
+    let e = env(m);
+    match lean_calls::lean::reducibility_attrs::get_reducibility_status_core(e.clone(), id.clone())
+    {
+        0 => attrs.push(s("reducible")),
+        2 => attrs.push(s("irreducible")),
+        3 => attrs.push(s("implicit_reducible")),
+        4 => attrs.push(s("instance_reducible")),
+        _ => {}
+    }
+    if lean_calls::lean::environment::header(&e).is_module() {
+        let exported = lean_calls::lean::environment::set_exporting(e.clone(), true);
+        let found = lean_calls::lean::environment::environment_find_q_(exported, id.clone(), false);
+        if found
+            .get()
+            .is_some_and(lean_calls::lean::declaration::is_definition)
+        {
+            attrs.push(s("expose"));
+        }
+    }
+    if has_tag(lean_calls::lean::def_eq_attrib::DEFEQ_ATTR.get(), &e, id) {
+        attrs.push(s("defeq"));
+    } else if has_tag(
+        lean_calls::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get(),
+        &e,
+        id,
+    ) {
+        attrs.push(s("backward_defeq"));
+    }
+    let mut msg = s("");
+    if !attrs.is_empty() {
+        msg = cat(vec![
+            msg,
+            text("@["),
+            lean_calls::lean::message::join_sep(List::from_vec(attrs), text(", ")),
+            text("] "),
+        ]);
+    }
+    match safety {
+        DefinitionSafety::Unsafe => msg = MessageData::compose(msg, text("unsafe ")),
+        DefinitionSafety::Partial => msg = MessageData::compose(msg, text("partial ")),
+        _ => {}
+    }
+    let id_shown = match lean_calls::lean::private_name::private_to_user_name_q(id.clone()).get() {
+        Some(user) => {
+            msg = MessageData::compose(msg, text("private "));
+            let opts = options(m)?;
+            if slean_core::rt::options::get_bool(&opts, &name(&["pp", "privateNames"]), false) {
+                id.clone()
+            } else {
+                user.clone()
+            }
+        }
+        None => id.clone(),
+    };
+    let e = env(m);
+    if lean_calls::lean::modifiers::is_protected(e.clone(), id.clone()) {
+        msg = MessageData::compose(msg, text("protected "));
+    }
+    if lean_calls::lean::compiler::meta_attr::is_marked_meta(e, id.clone()) {
+        msg = MessageData::compose(msg, text("meta "));
+    }
+    if sig {
+        Ok(cat(vec![
+            msg,
+            s(kind),
+            s(" "),
+            of_name(&id_shown),
+            level_params_to_message_data(level_params),
+            s(" : "),
+            of_expr(ty),
+        ]))
+    } else {
+        Ok(MessageData::compose(msg, s(kind)))
+    }
+}
+
+/// `mkOmittedMsg value?` (private): the value, or `<not imported>`.
+pub fn mk_omitted_msg(value_q: &lean_types::Option<Expr>) -> MessageData {
+    match value_q.get() {
+        Some(e) => of_expr(e),
+        None => text("<not imported>"),
+    }
+}
+
+/// `printAxiomLike kind id levelParams type safety` (private).
+pub fn print_axiom_like(
+    m: &mut CommandM<'_>,
+    kind: &str,
+    id: &Name,
+    level_params: &List<Name>,
+    ty: &Expr,
+    safety: DefinitionSafety,
+) -> R<()> {
+    let msg = mk_header(m, kind, id, level_params, ty, safety, true)?;
+    log_info(m, msg).map(|_| ())
+}
+
+/// `printDefLike sigOnly kind id levelParams type value? safety` (private).
+#[allow(clippy::too_many_arguments)]
+pub fn print_def_like(
+    m: &mut CommandM<'_>,
+    sig_only: bool,
+    kind: &str,
+    id: &Name,
+    level_params: &List<Name>,
+    ty: &Expr,
+    value_q: &lean_types::Option<Expr>,
+    safety: DefinitionSafety,
+) -> R<()> {
+    if sig_only {
+        return print_axiom_like(m, kind, id, level_params, ty, safety);
+    }
+    let header = mk_header(m, kind, id, level_params, ty, safety, true)?;
+    let msg = cat(vec![header, text(" :="), line(), mk_omitted_msg(value_q)]);
+    log_info(m, msg).map(|_| ())
+}
+
+/// `printQuot id levelParams type` (private).
+pub fn print_quot(m: &mut CommandM<'_>, id: &Name, level_params: &List<Name>, ty: &Expr) -> R<()> {
+    print_axiom_like(
+        m,
+        "Quotient primitive",
+        id,
+        level_params,
+        ty,
+        DefinitionSafety::Safe,
+    )
+}
+
+fn safety_of(is_unsafe: bool) -> DefinitionSafety {
+    if is_unsafe {
+        DefinitionSafety::Unsafe
+    } else {
+        DefinitionSafety::Safe
+    }
+}
+
+/// `printInduct id levelParams numParams type ctors isUnsafe` (private).
+pub fn print_induct(
+    m: &mut CommandM<'_>,
+    id: &Name,
+    level_params: &List<Name>,
+    num_params: &Nat,
+    ty: &Expr,
+    ctors: &List<Name>,
+    is_unsafe: bool,
+) -> R<()> {
+    let mut msg = mk_header(
+        m,
+        "inductive",
+        id,
+        level_params,
+        ty,
+        safety_of(is_unsafe),
+        true,
+    )?;
+    msg = cat(vec![
+        msg,
+        line(),
+        text("number of parameters: "),
+        text(lean_calls::init::data::repr::repr_fast(num_params.clone()).as_str()),
+    ]);
+    msg = cat(vec![msg, line(), text("constructors:")]);
+    for ctor in ctors.iter() {
+        let cinfo = get_const_info(m, ctor.clone())?;
+        msg = cat(vec![
+            msg,
+            line(),
+            of_name(ctor),
+            text(" : "),
+            of_expr(&lean_calls::lean::declaration::r_type(&cinfo)),
+        ]);
+    }
+    log_info(m, msg).map(|_| ())
+}
+
+lean_obj::import! {
+    /// `printStructure id levelParams numParams type ctor isUnsafe` (compiled until its port).
+    fn print_structure_compiled(m: &mut CommandM<'_>, id: Name, level_params: List<Name>, num_params: Nat, ty: Expr, ctor: Name, is_unsafe: bool) -> Result<Obj, Exception> =
+        "l___private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure"(id, level_params, num_params, ty, ctor, is_unsafe, m..2);
+    /// `addCompletionInfo info` in `CommandElabM` (as `printId` specializes it).
+    fn add_completion_info(m: &mut CommandM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> Result<Obj, Exception> =
+        "l_Lean_Elab_addCompletionInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printId_spec__0"(info, m..2);
+    /// `collectAxioms constName` in `CommandElabM` (as `printAxiomsOf` specializes it).
+    fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> Result<LArray<Name>, Exception> =
+        "l_Lean_collectAxioms___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printAxiomsOf_spec__0"(const_name, m..2);
+    /// `MessageData.ofList ms`: `[m₁, m₂, …]`.
+    fn of_list(ms: List<MessageData>) -> MessageData = "l_Lean_MessageData_ofList"(ms);
+}
+
+/// `printIdCore sigOnly id` (private): the declaration `id` printed by its kind.
+pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: &Name) -> R<()> {
+    use lean_types::lean::declaration::{
+        AxiomValApi as _, ConstantValApi as _, ConstructorValApi as _, DefinitionValApi as _,
+        InductiveValApi as _, OpaqueValApi as _, QuotValApi as _, TheoremValApi as _,
+    };
+    let e = env(m);
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(e.clone(), id.clone(), false)
+            .get()
+            .cloned()
+    else {
+        return throw_unknown_id(m, id);
+    };
+    let some = |v: &Expr| lean_types::Option::some(v.clone());
+    match info.view() {
+        ConstantInfoView::AxiomInfo { val } => {
+            let cv = val.to_constant_val();
+            let (us, t) = (cv.level_params(), cv.r#type());
+            let safety = safety_of(val.is_unsafe());
+            let kind =
+                lean_calls::lean::original_const_kind::get_original_const_kind_q(e, id.clone());
+            use lean_types::lean::environment::ConstantKind;
+            match kind.get().map(|k| k.get()) {
+                Some(ConstantKind::Defn) => print_def_like(
+                    m,
+                    sig_only,
+                    "def",
+                    id,
+                    us,
+                    t,
+                    &lean_types::Option::none(),
+                    safety,
+                ),
+                Some(ConstantKind::Thm) => print_def_like(
+                    m,
+                    sig_only,
+                    "theorem",
+                    id,
+                    us,
+                    t,
+                    &lean_types::Option::none(),
+                    safety,
+                ),
+                _ => print_axiom_like(m, "axiom", id, us, t, safety),
+            }
+        }
+        ConstantInfoView::DefnInfo { val } => {
+            let cv = val.to_constant_val();
+            print_def_like(
+                m,
+                sig_only,
+                "def",
+                id,
+                cv.level_params(),
+                cv.r#type(),
+                &some(val.value()),
+                val.safety(),
+            )
+        }
+        ConstantInfoView::ThmInfo { val } => {
+            let cv = val.to_constant_val();
+            print_def_like(
+                m,
+                sig_only,
+                "theorem",
+                id,
+                cv.level_params(),
+                cv.r#type(),
+                &some(val.value()),
+                DefinitionSafety::Safe,
+            )
+        }
+        ConstantInfoView::OpaqueInfo { val } => {
+            let cv = val.to_constant_val();
+            print_axiom_like(
+                m,
+                "opaque",
+                id,
+                cv.level_params(),
+                cv.r#type(),
+                safety_of(val.is_unsafe()),
+            )
+        }
+        ConstantInfoView::QuotInfo { val } => {
+            let cv = val.to_constant_val();
+            print_quot(m, id, cv.level_params(), cv.r#type())
+        }
+        ConstantInfoView::CtorInfo { val } => {
+            let cv = val.to_constant_val();
+            print_axiom_like(
+                m,
+                "constructor",
+                id,
+                cv.level_params(),
+                cv.r#type(),
+                safety_of(val.is_unsafe()),
+            )
+        }
+        ConstantInfoView::RecInfo { val } => print_recursor(m, sig_only, val),
+        ConstantInfoView::InductInfo { val } => {
+            let cv = val.to_constant_val();
+            let (us, t) = (cv.level_params(), cv.r#type());
+            if lean_calls::lean::structure::is_structure(e, id.clone()) {
+                let ctor = val
+                    .ctors()
+                    .iter()
+                    .next()
+                    .cloned()
+                    .expect("a structure has one constructor");
+                print_structure(m, id, us, val.num_params(), t, &ctor, val.is_unsafe())
+            } else {
+                print_induct(m, id, us, val.num_params(), t, val.ctors(), val.is_unsafe())
+            }
+        }
+        _ => unreachable!("ConstantInfo has eight constructors"),
+    }
+}
+
+/// `printStructure id levelParams numParams type ctor isUnsafe` (private).
+pub fn print_structure(
+    m: &mut CommandM<'_>,
+    id: &Name,
+    level_params: &List<Name>,
+    num_params: &Nat,
+    ty: &Expr,
+    ctor: &Name,
+    is_unsafe: bool,
+) -> R<()> {
+    print_structure_compiled(
+        m,
+        id.clone(),
+        level_params.clone(),
+        num_params.clone(),
+        ty.clone(),
+        ctor.clone(),
+        is_unsafe,
+    )
+    .map(|_| ())
+}
+
+/// `liftCoreM <| realizeGlobalConstWithInfos id`.
+fn realize_global_const_with_infos(m: &mut CommandM<'_>, id: &Syntax) -> R<List<Name>> {
+    let stx = id.clone();
+    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(
+        0,
+        move |cm, _| {
+            crate::info_tree::main::realize_global_const_with_infos(cm, &stx, None)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
+    Ok(List::from_obj(crate::command::lift_core_m(
+        m,
+        x.into_obj(),
+    )?))
+}
+
+/// `printId id` / `printIdSig id` (private): every constant `id` resolves to, printed (its
+/// completion and constant info recorded).
+fn print_id_with(m: &mut CommandM<'_>, id: &Syntax, sig_only: bool) -> R<()> {
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi as _};
+    let info = CompletionInfo::id(
+        id.clone(),
+        lean_calls::init::prelude::get_id(id),
+        false,
+        lean_calls::lean::local_context::EMPTY.get().clone(),
+        lean_types::Option::none(),
+    );
+    add_completion_info(m, info)?;
+    let cs = realize_global_const_with_infos(m, id)?;
+    for c in cs.iter() {
+        print_id_core(m, sig_only, c)?;
+    }
+    Ok(())
+}
+
+/// `printId id` (private).
+pub fn print_id(m: &mut CommandM<'_>, id: &Syntax) -> R<()> {
+    print_id_with(m, id, false)
+}
+
+/// `printIdSig id` (private).
+pub fn print_id_sig(m: &mut CommandM<'_>, id: &Syntax) -> R<()> {
+    print_id_with(m, id, true)
+}
+
+fn is_of_kind(stx: &Syntax, k: &[&str]) -> bool {
+    lean_calls::init::prelude::is_of_kind(stx.clone(), &name(k))
+}
+
+fn arg(stx: &Syntax, i: usize) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+}
+
+/// `elabPrint`: `#print id` or `#print "text"`.
+pub fn elab_print(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    let invalid = |m: &mut CommandM<'_>| -> R<()> {
+        throw_error_obj(m, s("invalid #print command")).map(|_| ())
+    };
+    if !is_of_kind(stx, &["Lean", "Parser", "Command", "print"]) {
+        return invalid(m);
+    }
+    let tk = arg(stx, 0);
+    let x = arg(stx, 1);
+    if is_of_kind(&x, &["ident"]) {
+        return with_ref(m, &tk, |m| print_id(m, &x));
+    }
+    if is_of_kind(&x, &["str"]) {
+        let msg = text(
+            lean_calls::init::meta::defs::get_string(
+                &lean_types::init::prelude::TSyntax::from_obj(x.into_obj()),
+            )
+            .as_str(),
+        );
+        return log_info_at(m, &tk, msg).map(|_| ());
+    }
+    invalid(m)
+}
+
+/// `elabPrintSig`: `#print sig id`.
+pub fn elab_print_sig(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    let r = arg(stx, 0);
+    with_ref(m, &r, |m| print_id_sig(m, &arg(stx, 2)))
+}
+
+/// `printAxiomsOf constName` (private): the axioms `constName` depends on, sorted.
+pub fn print_axioms_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
+    let axioms = collect_axioms(m, const_name.clone())?;
+    let msg = if axioms.is_empty() {
+        cat(vec![
+            s("'"),
+            of_name(const_name),
+            s("' does not depend on any axioms"),
+        ])
+    } else {
+        let mut sorted: Vec<Name> = axioms.iter().cloned().collect();
+        sorted.sort_by(|a, b| {
+            if lean_calls::lean::data::name::lt(a, b) {
+                std::cmp::Ordering::Less
+            } else if lean_calls::lean::data::name::lt(b, a) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        });
+        let ms = sorted
+            .into_iter()
+            .map(|n| lean_calls::lean::message::of_const_name(n, false))
+            .collect();
+        cat(vec![
+            s("'"),
+            of_name(const_name),
+            s("' depends on axioms: "),
+            of_list(List::from_vec(ms)),
+        ])
+    };
+    log_info(m, msg).map(|_| ())
+}
+
+/// `elabPrintAxioms`: `#print axioms id`.
+pub fn elab_print_axioms(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    if !is_of_kind(stx, &["Lean", "Parser", "Command", "printAxioms"]) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let tk = arg(stx, 0);
+    let id = arg(stx, 2);
+    with_ref(m, &tk, |m| {
+        let cs = realize_global_const_with_infos(m, &id)?;
+        for c in cs.iter() {
+            print_axioms_of(m, c)?;
+        }
+        Ok(())
+    })
+}
+
+/// `printEqnsOf constName` (private): the equation theorems of `constName`.
+pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
+    let n = const_name.clone();
+    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+        0,
+        move |tm, _| {
+            lean_calls::lean::meta::eqns::get_eqns_for_q(tm.inner_mut(), n.clone())
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
+    let eqns: lean_types::Option<LArray<Name>> =
+        lean_calls::lean::elab::command::lift_term_elab_m(m, x.into_obj())?;
+    let Some(eqns) = eqns.get().cloned() else {
+        let msg = cat(vec![
+            s("'"),
+            of_name(const_name),
+            s("' does not have equations"),
+        ]);
+        return log_info(m, msg).map(|_| ());
+    };
+    let mut msg = s("equations:");
+    for eq in eqns.iter() {
+        let cinfo = get_const_info(m, eq.clone())?;
+        let (us, t) = (
+            lean_calls::lean::declaration::level_params(&cinfo),
+            lean_calls::lean::declaration::r_type(&cinfo),
+        );
+        let header = mk_header(m, "theorem", eq, &us, &t, DefinitionSafety::Safe, true)?;
+        msg = cat(vec![msg, line(), header]);
+    }
+    log_info(m, msg).map(|_| ())
+}
+
+/// `elabPrintEqns`: `#print equations id`.
+pub fn elab_print_eqns(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    let id = arg(stx, 2);
+    let cs = realize_global_const_with_infos(m, &id)?;
+    for c in cs.iter() {
+        print_eqns_of(m, c)?;
+    }
+    Ok(())
+}
+
+/// `printRecursor.positionsString firstIndex count` (private).
+pub fn positions_string(first_index: &Nat, count: &Nat) -> LString {
+    let one = Nat::small(1);
+    if count.is_zero() {
+        LString::new("")
+    } else if *count == one {
+        LString::new(&format!(" (position {})", first_index.add(&one)))
+    } else {
+        LString::new(&format!(
+            " (positions {}–{})",
+            first_index.add(&one),
+            first_index.add(count)
+        ))
+    }
+}
+
+fn nat_msg(n: &Nat) -> MessageData {
+    text(lean_calls::init::data::repr::repr_fast(n.clone()).as_str())
+}
+
+/// `printRecursor sigOnly recInfo` (private): the recursor's signature and, unless `sigOnly`, its
+/// argument layout and reduction rules.
+pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: &RecursorVal) -> R<()> {
+    use lean_types::lean::declaration::{ConstantValApi as _, RecursorValApi as _};
+    let cv = rec_info.to_constant_val();
+    let rec_name = cv.name().clone();
+    let mut msg = mk_header(
+        m,
+        "recursor",
+        &rec_name,
+        cv.level_params(),
+        cv.r#type(),
+        safety_of(rec_info.is_unsafe()),
+        false,
+    )?;
+    msg = cat(vec![
+        msg,
+        s(" "),
+        lean_calls::lean::pretty_printer::signature(rec_name.clone()),
+    ]);
+    if !sig_only {
+        let field =
+            |label: &str, n: &Nat, pos: LString| cat(vec![s(label), nat_msg(n), s(pos.as_str())]);
+        let zero = Nat::small(0);
+        let (np, nmo, nmi, ni) = (
+            rec_info.num_params(),
+            rec_info.num_motives(),
+            rec_info.num_minors(),
+            rec_info.num_indices(),
+        );
+        msg = cat(vec![
+            msg,
+            line(),
+            field("number of parameters: ", np, positions_string(&zero, np)),
+        ]);
+        msg = cat(vec![
+            msg,
+            line(),
+            field("number of motives: ", nmo, positions_string(np, nmo)),
+        ]);
+        let first_minor = lean_calls::lean::declaration::get_first_minor_idx(rec_info);
+        msg = cat(vec![
+            msg,
+            line(),
+            field(
+                "number of minor premises: ",
+                nmi,
+                positions_string(&first_minor, nmi),
+            ),
+        ]);
+        let first_index = lean_calls::lean::declaration::get_first_index_idx(rec_info);
+        msg = cat(vec![
+            msg,
+            line(),
+            field(
+                "number of indices: ",
+                ni,
+                positions_string(&first_index, ni),
+            ),
+        ]);
+        let major = lean_calls::lean::declaration::get_major_idx(rec_info).add(&Nat::small(1));
+        msg = cat(vec![
+            msg,
+            line(),
+            cat(vec![s("major premise position: "), nat_msg(&major)]),
+        ]);
+        if rec_info.k() {
+            msg = cat(vec![msg, line(), s("supports K-like reduction")]);
+        }
+        if rec_info.rules().iter().next().is_none() {
+            msg = cat(vec![msg, line(), s("rules: (none)")]);
+        } else {
+            msg = cat(vec![msg, line(), s("rules:")]);
+            for rule in rec_info.rules().iter() {
+                let (ri, r) = (rec_info.clone(), rule.clone());
+                let x = lean_obj::closure::Closure::from_monadic_fn_local::<
+                    lean_types::monad::TermFamily,
+                >(0, move |tm, _| {
+                    mk_rule_msg(tm, &ri, &r)
+                        .map(Value::into_obj)
+                        .map_err(Value::into_obj)
+                });
+                let rule_msg: MessageData =
+                    lean_calls::lean::elab::command::lift_term_elab_m(m, x.into_obj())?;
+                msg = MessageData::compose(msg, indent_d(rule_msg));
+            }
+        }
+    }
+    log_info(m, msg).map(|_| ())
+}
+
+lean_obj::import! {
+    /// `panic msg` at `TermElabM MessageData` (as `mkRuleMsg` specializes it).
+    fn panic_rule_msg(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> Result<MessageData, Exception> =
+        "l_panic___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printRecursor_mkRuleMsg_spec__1"(msg, m..6);
+}
+
+/// `printRecursor.mkRuleMsg rule` (private): `rec params motives minors indices (ctor params
+/// fields) ==> rhs`, with proofs shown.
+pub fn mk_rule_msg(
+    m: &mut lean_types::monad::TermM<'_>,
+    rec_info: &RecursorVal,
+    rule: &RecursorRule,
+) -> R<MessageData> {
+    use lean_types::lean::declaration::{
+        ConstantValApi as _, RecursorRuleApi as _, RecursorValApi as _,
+    };
+    use lean_types::lean::level::{Level, LevelApi as _};
+    use slean_meta::basic::MetaOps as _;
+    let (ctx, xs, rhs) =
+        crate::port_util::lambda_telescope_ctx(m.inner_mut(), rule.rhs().clone(), false)?;
+    let num_rec_args = rec_info
+        .num_params()
+        .add(rec_info.num_motives())
+        .add(rec_info.num_minors());
+    let n_rec = num_rec_args
+        .to_u64()
+        .map_or(usize::MAX, |n| n as usize)
+        .min(xs.len());
+    let cv = rec_info.to_constant_val();
+    let levels = List::from_vec(
+        cv.level_params()
+            .iter()
+            .map(|u| Level::param(u.clone()))
+            .collect(),
+    );
+    let xs_v: Vec<Expr> = xs.iter().cloned().collect();
+    let rec_app = lean_calls::lean::expr::mk_app_n(
+        Expr::r#const(cv.name().clone(), levels),
+        &LArray::from_vec(xs_v[..n_rec].to_vec()),
+    );
+    let fields = LArray::from_vec(xs_v[n_rec..].to_vec());
+    if Nat::from_u64(fields.len() as u64) != *rule.nfields() {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Lean.Elab.Print"),
+            &LString::new("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.mkRuleMsg"),
+            Nat::small(143),
+            Nat::small(6),
+            &LString::new(
+                "assertion violation: fields.size == rule.nfields\n      -- We can get the constructor inductive parameters from the type of the major premise,\n      -- taking all arguments before the reported number of indices.\n      -- We can also get the constructor universe levels from this.\n      ",
+            ),
+        );
+        return m.with_inner(|meta| meta.rebind(&ctx), |m| panic_rule_msg(m, msg));
+    }
+    let num_indices = rec_info.num_indices().clone();
+    let n_ind = num_indices.to_u64().map_or(usize::MAX, |n| n as usize);
+    m.with_inner(
+        |meta| meta.rebind(&ctx),
+        |m| {
+            let meta = m.inner_mut();
+            let rec_app_ty = meta.infer_type(rec_app.clone())?;
+            let (ctx2, xs2, _) = crate::port_util::forall_bounded_telescope_ctx(
+                meta,
+                rec_app_ty,
+                Some(n_ind.saturating_add(1)),
+                false,
+                false,
+            )?;
+            let (major_levels, params) = meta.with_ctx(&ctx2, |meta| -> R<_> {
+                let major = xs2.get(n_ind).cloned().expect("the major premise is bound");
+                let major_ty = meta.infer_type(major)?;
+                let t = lean_calls::lean::expr::get_app_fn(&major_ty);
+                let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(major_ty.clone())
+                    .iter()
+                    .cloned()
+                    .collect();
+                let us = lean_calls::lean::expr::const_levels_bang(&t);
+                let keep = args.len().saturating_sub(n_ind);
+                Ok((us, LArray::from_vec(args[..keep].to_vec())))
+            })?;
+            let major = lean_calls::lean::expr::mk_app_n(
+                lean_calls::lean::expr::mk_app_n(
+                    Expr::r#const(rule.ctor().clone(), major_levels),
+                    &params,
+                ),
+                &fields,
+            );
+            let major_ty = meta.infer_type(major.clone())?;
+            let major_type_args: Vec<Expr> = lean_calls::lean::expr::get_app_args(major_ty.clone())
+                .iter()
+                .cloned()
+                .collect();
+            let skip = major_type_args.len().saturating_sub(n_ind);
+            let indices = LArray::from_vec(major_type_args[skip..].to_vec());
+            let lhs = Expr::app(
+                lean_calls::lean::expr::mk_app_n(rec_app.clone(), &indices),
+                major,
+            );
+            let msg = MessageData::compose(
+                of_expr(&lhs),
+                indent_d(MessageData::compose(s("==> "), of_expr(&rhs))),
+            );
+            let recording = {
+                use lean_types::lean::core_m::ContextApi as _;
+                meta.inner().ctx().is_recording_deps()
+            };
+            let pp_proofs = name(&["pp", "proofs"]);
+            slean_meta::synth_instance::with_options_unrestricted_meta(
+                meta,
+                |opts| {
+                    if recording {
+                        lean_calls::lean::core_m::report_violation(opts)
+                    } else {
+                        lean_calls::lean::data::options::set_bool(opts, pp_proofs.clone(), true)
+                    }
+                },
+                &|meta| {
+                    use slean_core::rt::trace::TraceM as _;
+                    meta.add_message_context(msg.clone())
+                },
+            )
+        },
+    )
+}
+
+/// `getFieldOrigin structName field` (private): the field's information at the structure that
+/// introduces it (the first parent providing it, recursively).
+pub fn get_field_origin(
+    m: &mut lean_types::monad::MetaM<'_>,
+    struct_name: &Name,
+    field: &Name,
+) -> R<lean_types::lean::structure::StructureFieldInfo> {
+    use lean_types::lean::structure::StructureParentInfoApi as _;
+    use slean_core::rt::CoreOps as _;
+    let env = m.inner().env().clone();
+    for parent in
+        lean_calls::lean::structure::get_structure_parent_info(env.clone(), struct_name.clone())
+            .iter()
+    {
+        if lean_calls::lean::structure::find_field_q(
+            env.clone(),
+            parent.struct_name().clone(),
+            field,
+        )
+        .get()
+        .is_some()
+        {
+            return get_field_origin(m, parent.struct_name(), field);
+        }
+    }
+    match lean_calls::lean::structure::get_field_info_q(env, struct_name.clone(), field.clone())
+        .get()
+    {
+        Some(fi) => Ok(fi.clone()),
+        None => {
+            let msg = cat(vec![
+                s("no such field "),
+                of_name(field),
+                s(" in "),
+                of_name(struct_name),
+            ]);
+            crate::port_util::throw_error(m, msg)
+        }
+    }
+}
+
+/// Port entries of `Lean.Elab.Print`.
+pub mod entries {
+    use super::*;
+
+    pub fn throw_unknown_id(m: &mut CommandM<'_>, id: Name) -> R<()> {
+        super::throw_unknown_id(m, &id)
+    }
+    pub fn level_params_to_message_data(level_params: List<Name>) -> MessageData {
+        super::level_params_to_message_data(&level_params)
+    }
+    pub fn mk_header(
+        m: &mut CommandM<'_>,
+        kind: LString,
+        id: Name,
+        level_params: List<Name>,
+        ty: Expr,
+        safety: DefinitionSafety,
+        sig: bool,
+    ) -> R<MessageData> {
+        super::mk_header(m, kind.as_str(), &id, &level_params, &ty, safety, sig)
+    }
+    pub fn mk_omitted_msg(value_q: lean_types::Option<Expr>) -> MessageData {
+        super::mk_omitted_msg(&value_q)
+    }
+    pub fn print_axiom_like(
+        m: &mut CommandM<'_>,
+        kind: LString,
+        id: Name,
+        level_params: List<Name>,
+        ty: Expr,
+        safety: DefinitionSafety,
+    ) -> R<()> {
+        super::print_axiom_like(m, kind.as_str(), &id, &level_params, &ty, safety)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn print_def_like(
+        m: &mut CommandM<'_>,
+        sig_only: bool,
+        kind: LString,
+        id: Name,
+        level_params: List<Name>,
+        ty: Expr,
+        value_q: lean_types::Option<Expr>,
+        safety: DefinitionSafety,
+    ) -> R<()> {
+        super::print_def_like(
+            m,
+            sig_only,
+            kind.as_str(),
+            &id,
+            &level_params,
+            &ty,
+            &value_q,
+            safety,
+        )
+    }
+    pub fn print_quot(m: &mut CommandM<'_>, id: Name, level_params: List<Name>, ty: Expr) -> R<()> {
+        super::print_quot(m, &id, &level_params, &ty)
+    }
+    pub fn print_induct(
+        m: &mut CommandM<'_>,
+        id: Name,
+        level_params: List<Name>,
+        num_params: Nat,
+        ty: Expr,
+        ctors: &List<Name>,
+        is_unsafe: bool,
+    ) -> R<()> {
+        super::print_induct(m, &id, &level_params, &num_params, &ty, ctors, is_unsafe)
+    }
+    pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: RecursorVal) -> R<()> {
+        super::print_recursor(m, sig_only, &rec_info)
+    }
+    pub fn mk_rule_msg(
+        m: &mut lean_types::monad::TermM<'_>,
+        rec_info: RecursorVal,
+        rule: RecursorRule,
+    ) -> R<MessageData> {
+        super::mk_rule_msg(m, &rec_info, &rule)
+    }
+    pub fn positions_string(first_index: &Nat, count: &Nat) -> LString {
+        super::positions_string(first_index, count)
+    }
+    pub fn get_field_origin(
+        m: &mut lean_types::monad::MetaM<'_>,
+        struct_name: Name,
+        field: Name,
+    ) -> R<lean_types::lean::structure::StructureFieldInfo> {
+        super::get_field_origin(m, &struct_name, &field)
+    }
+    pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: Name) -> R<()> {
+        super::print_id_core(m, sig_only, &id)
+    }
+    pub fn print_id(m: &mut CommandM<'_>, id: Syntax) -> R<()> {
+        super::print_id(m, &id)
+    }
+    pub fn elab_print(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        super::elab_print(m, &stx)
+    }
+    pub fn print_id_sig(m: &mut CommandM<'_>, id: Syntax) -> R<()> {
+        super::print_id_sig(m, &id)
+    }
+    pub fn elab_print_sig(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+        super::elab_print_sig(m, stx)
+    }
+    pub fn print_axioms_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
+        super::print_axioms_of(m, &const_name)
+    }
+    pub fn elab_print_axioms(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        super::elab_print_axioms(m, &stx)
+    }
+    pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
+        super::print_eqns_of(m, &const_name)
+    }
+    pub fn elab_print_eqns(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+        super::elab_print_eqns(m, stx)
+    }
+}

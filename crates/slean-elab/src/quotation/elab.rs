@@ -1,0 +1,720 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Quotation.lean` (Copyright (c) 2019 Microsoft
+//! Corporation, Sebastian Ullrich, Apache 2.0): the elaboration of syntax quotations as terms
+//! (`stxQuot.expand`) and as `match` patterns (`match_syntax.expand`), and their helpers.
+//!
+//! The quotations of the Lean implementation itself (`` `(alt_idx $rhs) `` and the like) are
+//! built as Lean's compiled code builds them: the reference's source information, the
+//! quotation context as module and the current macro scope ([`crate::quot::Quot`]). Safe code
+//! over lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+
+#![forbid(unsafe_code)]
+
+use lean_containers::{HashSetExt as _, TreeMapExt as _};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::core::{Sum, SumApi as _, SumView};
+use lean_types::init::prelude::{
+    MacroScopesViewApi as _, Name, NameView, SourceInfo, Syntax, SyntaxView, TSyntax,
+};
+use lean_types::lean::elab::quotation::{HeadCheck, HeadCheckView};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::message::MessageData;
+use lean_types::lean_std::data::hash_set::basic::HashSet;
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::monad::TermM;
+use lean_types::prelude::*;
+use lean_types::{List, Prod};
+
+use crate::quot::{Quot, arg, name, num_args};
+
+type R<T> = Result<T, Exception>;
+
+/// A quotation alternative: its patterns and right-hand side (`Alt`).
+pub type Alt = Prod<List<TSyntax>, TSyntax>;
+
+/// `ArrayStxBuilder`: the elements so far, or an array term.
+pub type ArrayStxBuilder = Sum<LArray<TSyntax>, TSyntax>;
+
+fn tsyntax(stx: Syntax) -> TSyntax {
+    TSyntax::from_obj(stx.into_obj())
+}
+
+fn raw(t: &TSyntax) -> Syntax {
+    Syntax::from_obj(t.as_obj().clone())
+}
+
+fn s(text: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(text))
+}
+
+/// The quotation context of a `TermElabM` computation (`MonadQuotation TermElabM`).
+pub(crate) fn quot_of(m: &TermM<'_>) -> Quot {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let core_ctx = m.inner().inner().ctx();
+    let cold = core_ctx.to_cold();
+    Quot::new(
+        core_ctx.r#ref(),
+        cold.quot_context().clone(),
+        cold.curr_macro_scope().clone(),
+    )
+}
+
+lean_obj::import! {
+    /// `panic` at the type of `getSepFromSplice` (`String`).
+    fn panic_string(msg: LString) -> LString =
+        "l_panic___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_getSepFromSplice_spec__0"(msg);
+    /// `quote elems` for an array of terms (`quoteArray`, as `ArrayStxBuilder.build` specializes it).
+    fn quote_array(elems: LArray<TSyntax>) -> TSyntax =
+        "l___private_Init_Meta_Defs_0__Lean_quoteArray___at___00Lean_Elab_Term_Quotation_ArrayStxBuilder_build_spec__0"(elems);
+    /// `panic` at the type of `getQuotKind` (`SyntaxNodeKind`).
+    fn panic_name(msg: LString) -> Name =
+        "l_panic___at___00Lean_Elab_Term_Quotation_getQuotKind_spec__1"(msg);
+}
+
+fn panic_message(decl: &str, line: u64, col: u64, msg: &str) -> LString {
+    lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new("Lean.Elab.Quotation"),
+        &LString::new(decl),
+        Nat::from_u64(line),
+        Nat::from_u64(col),
+        &LString::new(msg),
+    )
+}
+
+/// `getSepFromSplice splice` (private): the separator of an antiquotation splice (its suffix
+/// atom without the trailing `*`).
+pub fn get_sep_from_splice(splice: &Syntax) -> LString {
+    let suffix = lean_calls::lean::syntax::get_antiquot_splice_suffix(splice);
+    if let SyntaxView::Atom { val, .. } = suffix.view() {
+        let s = val.as_str();
+        let cut = s.char_indices().last().map_or(0, |(i, _)| i);
+        LString::new(&s[..cut])
+    } else {
+        panic_string(panic_message(
+            "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.getSepFromSplice",
+            50,
+            4,
+            "unreachable code has been reached",
+        ))
+    }
+}
+
+/// `resolveSectionVariable sectionVars id`: the section variable `id` (or a prefix of it, the
+/// rest as projections) names, with `id`'s macro scopes.
+pub fn resolve_section_variable(section_vars: &Obj, id: Name) -> List<Prod<Name, List<LString>>> {
+    let view = lean_calls::init::prelude::extract_macro_scopes(id);
+    let vars = TreeMap::<Name, Name>::cast_ref(section_vars);
+    let mut cur = view.name().clone();
+    let mut projs: Vec<LString> = Vec::new();
+    loop {
+        let NameView::Str { pre, str: s } = cur.view() else {
+            return List::nil();
+        };
+        let (pre, s) = (pre.clone(), s.clone());
+        let id = lean_calls::init::prelude::review(view.clone().with_name(cur.clone()));
+        if let Some(new_id) = vars.get(lean_containers::name::quick_cmp, &id) {
+            let projs = List::from_vec(projs.into_iter().rev().collect());
+            return List::from_vec(vec![Prod::new(new_id.clone(), projs)]);
+        }
+        projs.push(s);
+        cur = pre;
+    }
+}
+
+/// `ArrayStxBuilder.empty`.
+pub fn array_stx_builder_empty() -> ArrayStxBuilder {
+    Sum::inl(LArray::from_vec(Vec::new()))
+}
+
+/// `ArrayStxBuilder.build b`: the array term.
+pub fn array_stx_builder_build(b: ArrayStxBuilder) -> TSyntax {
+    match b.view() {
+        SumView::Inl { val } => quote_array(val.clone()),
+        SumView::Inr { val } => val.clone(),
+        _ => unreachable!("Sum has two constructors"),
+    }
+}
+
+/// `ArrayStxBuilder.push b elem`.
+pub fn array_stx_builder_push(b: ArrayStxBuilder, elem: Syntax) -> ArrayStxBuilder {
+    match b.view() {
+        SumView::Inl { val } => {
+            let mut v: Vec<TSyntax> = val.iter().cloned().collect();
+            v.push(tsyntax(elem));
+            Sum::inl(LArray::from_vec(v))
+        }
+        SumView::Inr { val } => Sum::inr(lean_calls::init::meta::defs::mk_c_app(
+            name(&["Array", "push"]),
+            LArray::from_vec(vec![raw(val), elem]).into_obj(),
+        )),
+        _ => unreachable!("Sum has two constructors"),
+    }
+}
+
+/// `ArrayStxBuilder.append b arr appendName`.
+pub fn array_stx_builder_append(
+    b: ArrayStxBuilder,
+    arr: Syntax,
+    append_name: Name,
+) -> ArrayStxBuilder {
+    let built = raw(&array_stx_builder_build(b));
+    Sum::inr(lean_calls::init::meta::defs::mk_c_app(
+        append_name,
+        LArray::from_vec(vec![built, arr]).into_obj(),
+    ))
+}
+
+/// `tryAddSyntaxNodeKindInfo stx k`: `stx` recorded as the constant `k` (or `Lean.Parser.Category ++ k`,
+/// for the builtin categories) when it exists.
+pub fn try_add_syntax_node_kind_info(m: &mut TermM<'_>, stx: Syntax, k: Name) -> R<()> {
+    use slean_core::rt::CoreOps as _;
+    let env = m.inner().inner().env().clone();
+    let k = if lean_calls::lean::environment::contains(env.clone(), k.clone(), true) {
+        k
+    } else {
+        let k = lean_calls::init::prelude::name_append(name(&["Lean", "Parser", "Category"]), k);
+        if !lean_calls::lean::environment::contains(env, k.clone(), true) {
+            return Ok(());
+        }
+        k
+    };
+    let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m.inner_mut(), k)?;
+    crate::term::term_elab_m::add_term_info_prime(
+        m,
+        stx,
+        c,
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        Name::anonymous(),
+        false,
+        false,
+    )
+    .map(|_| ())
+}
+
+/// `addNamedQuotInfo stx k`: the name of a `` `(k| … ) `` quotation recorded as `k`.
+pub fn add_named_quot_info(m: &mut TermM<'_>, stx: &Syntax, k: Name) -> R<Name> {
+    if num_args(stx) == 3 && lean_calls::init::meta::defs::is_atom(&arg(stx, 0)) {
+        let a = arg(stx, 0);
+        let s = lean_calls::lean::syntax::get_atom_val(&a);
+        if s.as_str().chars().count() > 3 {
+            let l = lean_calls::init::prelude::syntax_get_pos_q(&a, true);
+            let r = lean_calls::init::prelude::syntax_get_tail_pos_q(&a, true);
+            if let (Some(l), Some(r)) = (l.get(), r.get()) {
+                use lean_types::init::prelude::{PosRawApi as _, SourceInfoApi as _};
+                let info = SourceInfo::synthetic(
+                    lean_types::init::prelude::PosRaw::mk(l.byte_idx().add(&Nat::small(2))),
+                    lean_types::init::prelude::PosRaw::mk(r.byte_idx().sub(&Nat::small(1))),
+                    true,
+                );
+                let n = lean_calls::init::meta::defs::set_info(info, a);
+                try_add_syntax_node_kind_info(m, n, k.clone())?;
+            }
+        }
+    }
+    Ok(k)
+}
+
+/// `withoutExporting x` in `TermElabM`.
+fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    use slean_core::rt::CoreOps as _;
+    let env = m.inner().inner().env().clone();
+    let old = env.is_exporting();
+    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+        return x(m);
+    }
+    crate::port_util::meta_modify_env(m.inner_mut(), |env| {
+        lean_calls::lean::environment::set_exporting(env, false)
+    });
+    let r = x(m);
+    crate::port_util::meta_modify_env(m.inner_mut(), |env| {
+        lean_calls::lean::environment::set_exporting(env, old)
+    });
+    r
+}
+
+/// `getQuotKind stx`: the syntax kind a quotation builds (its named category or parser recorded
+/// in the info tree).
+pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
+    use lean_types::lean::parser::extension::ParserResolutionView;
+    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let is = |parts: &[&str]| kind == name(parts);
+    if is(&["Lean", "Parser", "Command", "quot"]) {
+        return add_named_quot_info(m, stx, name(&["command"]));
+    }
+    if is(&["Lean", "Parser", "Term", "quot"]) {
+        return add_named_quot_info(m, stx, name(&["term"]));
+    }
+    if is(&["Lean", "Parser", "Tactic", "quot"]) {
+        return add_named_quot_info(m, stx, name(&["tactic"]));
+    }
+    if is(&["Lean", "Parser", "Tactic", "quotSeq"]) {
+        return add_named_quot_info(m, stx, name(&["tactic", "seq"]));
+    }
+    if let NameView::Str { pre, str: s } = kind.view()
+        && s.as_str() == "quot"
+    {
+        return add_named_quot_info(m, stx, pre.clone());
+    }
+    if is(&["Lean", "Parser", "Term", "dynamicQuot"]) {
+        let id = arg(stx, 1);
+        let res = without_exporting(m, |m| crate::syntax::elab_parser_name(m, &id))?;
+        return match res.view() {
+            ParserResolutionView::Parser { decl, .. } => Ok(decl.clone()),
+            ParserResolutionView::Category { cat } => Ok(cat.clone()),
+            ParserResolutionView::Alias { .. } => {
+                let n = lean_calls::init::prelude::erase_macro_scopes(
+                    &lean_calls::init::prelude::get_id(&id),
+                );
+                let k = match lean_calls::lean::parser::extension::get_syntax_kind_of_parser_alias_q(
+                    &n,
+                ) {
+                    Ok(k) => k,
+                    Err(e) => {
+                        use lean_types::init::data::format::basic::{Format, FormatApi as _};
+                        use lean_types::lean::core_m::ContextApi as _;
+                        let r = m.inner().inner().ctx().r#ref().clone();
+                        let msg = lean_calls::lean::message::of_format(Format::text(
+                            lean_calls::init::system::io_error::to_string(e),
+                        ));
+                        return Err(Exception::error(r, msg));
+                    }
+                };
+                match k.get() {
+                    Some(k) => Ok(k.clone()),
+                    None => Ok(panic_name(panic_message(
+                        "Lean.Elab.Term.Quotation.getQuotKind",
+                        231,
+                        59,
+                        "value is none",
+                    ))),
+                }
+            }
+            _ => unreachable!("ParserResolution has three constructors"),
+        };
+    }
+    let msg = MessageData::compose(
+        s("unexpected quotation kind "),
+        lean_calls::lean::message::of_name(kind),
+    );
+    crate::port_util::throw_error(m, msg)
+}
+
+fn nat_usize(n: &Nat) -> usize {
+    n.to_u64().expect("a pattern arity fits in a machine word") as usize
+}
+
+/// `(_)` as `Unhygienic.run` builds it.
+fn unhygienic_hole() -> TSyntax {
+    let info = SourceInfo::none();
+    tsyntax(Syntax::node(
+        info.clone(),
+        name(&["Lean", "Parser", "Term", "hole"]),
+        LArray::from_vec(vec![Syntax::atom(info, LString::new("_"))]),
+    ))
+}
+
+/// `noOpMatchAdaptPats taken alt` (private): `alt` with holes for the discriminants `taken`
+/// introduces.
+pub fn no_op_match_adapt_pats(taken: &HeadCheck, alt: Alt) -> Alt {
+    let n = match taken.view() {
+        HeadCheckView::Shape { arity, .. } => match arity.get() {
+            Some(sz) => nat_usize(sz),
+            None => return alt,
+        },
+        HeadCheckView::Slice {
+            num_prefix,
+            num_suffix,
+        } => nat_usize(num_prefix) + 1 + nat_usize(num_suffix),
+        _ => return alt,
+    };
+    let mut pats: Vec<TSyntax> = std::iter::repeat_with(unhygienic_hole).take(n).collect();
+    pats.extend(alt.fst().iter().cloned());
+    Prod::new(List::from_vec(pats), alt.snd().clone())
+}
+
+/// `adaptRhs fn alt` (private): `alt` with `fn` applied to its right-hand side.
+pub fn adapt_rhs(m: &mut TermM<'_>, f: &Obj, alt: Alt) -> R<Alt> {
+    let f: &lean_obj::closure::Closure = lean_obj::closure::Closure::cast_ref(f);
+    let rhs = f
+        .call(m, vec![alt.snd().clone().into_obj()])
+        .map_err(Exception::from_obj)?;
+    Ok(Prod::new(alt.fst().clone(), TSyntax::from_obj(rhs)))
+}
+
+/// `hasNoErrorIfUnused stx` (private): `stx` is `no_error_if_unused% _`, possibly under
+/// `clear% _; …`.
+pub fn has_no_error_if_unused(stx: &Syntax) -> bool {
+    let mut stx = stx.clone();
+    loop {
+        if crate::quot::is_of_kind(&stx, &name(&["Lean", "Parser", "Term", "noErrorIfUnused"])) {
+            return true;
+        }
+        if !crate::quot::is_of_kind(&stx, &name(&["Lean", "Parser", "Term", "clear"])) {
+            return false;
+        }
+        stx = arg(&stx, 3);
+    }
+}
+
+/// `markRhss rhss` (private): every right-hand side tagged with a fresh `alt_idx` (the map from
+/// the tags to the indices), and the indices of those marked `no_error_if_unused%`.
+pub fn mark_rhss(
+    m: &mut TermM<'_>,
+    rhss: &LArray<TSyntax>,
+) -> R<Prod<Obj, Prod<HashSet<Nat>, LArray<TSyntax>>>> {
+    let mut alt_idx_map: TreeMap<Name, Nat> = TreeMap::empty();
+    let mut ignore_if_unused: HashSet<Nat> = HashSet::empty();
+    let mut rhss_new: Vec<TSyntax> = Vec::new();
+    for rhs in rhss.iter() {
+        if has_no_error_if_unused(&raw(rhs)) {
+            ignore_if_unused = ignore_if_unused.insert(Nat::from_u64(rhss_new.len() as u64));
+        }
+        let (idx, rhs) = crate::term::term_elab_m::with_fresh_macro_scope_r(m, |m| {
+            let q = quot_of(m);
+            let idx = q.ident("alt_idx");
+            let rhs = q.node(
+                name(&["Lean", "Parser", "Term", "app"]),
+                vec![idx.clone(), q.null(vec![raw(rhs)])],
+            );
+            (idx, rhs)
+        });
+        alt_idx_map = alt_idx_map.insert(
+            lean_containers::name::quick_cmp,
+            lean_calls::init::prelude::get_id(&idx),
+            Nat::from_u64(rhss_new.len() as u64),
+        );
+        rhss_new.push(tsyntax(rhs));
+    }
+    Ok(Prod::new(
+        alt_idx_map.into_obj(),
+        Prod::new(ignore_if_unused, LArray::from_vec(rhss_new)),
+    ))
+}
+
+/// `findUsedAlts stx altIdxMap` (private): `stx` without the `alt_idx` tags of `altIdxMap`, and
+/// the indices of the tags it had.
+pub fn find_used_alts(stx: Syntax, alt_idx_map: &Obj) -> (Syntax, HashSet<Nat>) {
+    let map = TreeMap::<Name, Nat>::cast_ref(alt_idx_map);
+    let mut used: HashSet<Nat> = HashSet::empty();
+    let stx = find_used_alts_go(map, stx, &mut used);
+    (stx, used)
+}
+
+fn find_used_alts_go(map: &TreeMap<Name, Nat>, stx: Syntax, used: &mut HashSet<Nat>) -> Syntax {
+    if crate::quot::is_of_kind(&stx, &name(&["Lean", "Parser", "Term", "app"])) {
+        let id = arg(&stx, 0);
+        if let SyntaxView::Ident { .. } = id.view() {
+            let args = arg(&stx, 1);
+            if crate::quot::matches_null(&args, 1) {
+                let rhs = arg(&args, 0);
+                let idv = lean_calls::init::prelude::get_id(&id);
+                if let Some(idx) = map.get(lean_containers::name::quick_cmp, &idv) {
+                    *used = std::mem::replace(used, HashSet::empty()).insert(idx.clone());
+                    return rhs;
+                }
+            }
+        }
+    }
+    match stx.view() {
+        SyntaxView::Node { info, kind, args } => {
+            let cs: Vec<Syntax> = args
+                .iter()
+                .map(|c| find_used_alts_go(map, c.clone(), used))
+                .collect();
+            Syntax::node(info.clone(), kind.clone(), LArray::from_vec(cs))
+        }
+        _ => stx,
+    }
+}
+
+lean_obj::import! {
+    /// `logErrorAt ref msg` in `TermElabM` (as `checkUnusedAlts` specializes it).
+    fn log_error_at(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_logErrorAt___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_checkUnusedAlts_spec__1"(r, msg, m..6);
+}
+
+/// `checkUnusedAlts stx alts altIdxMap ignoreIfUnused` (private): an error at every alternative
+/// `stx` does not use (unless marked), and `stx` without its tags.
+pub fn check_unused_alts(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    alts: &LArray<Syntax>,
+    alt_idx_map: &Obj,
+    ignore_if_unused: &HashSet<Nat>,
+) -> R<Syntax> {
+    let (stx, used) = find_used_alts(stx, alt_idx_map);
+    for (i, alt) in alts.iter().enumerate() {
+        let n = Nat::from_u64(i as u64);
+        if !(used.contains(&n) || ignore_if_unused.contains(&n)) {
+            let msg = {
+                use lean_types::init::data::format::basic::{Format, FormatApi as _};
+                let text = format!(
+                    "redundant alternative #{}",
+                    lean_calls::init::data::repr::repr_fast(Nat::from_u64(i as u64 + 1)).as_str()
+                );
+                lean_calls::lean::message::of_format(Format::text(LString::new(&text)))
+            };
+            log_error_at(m, alt, msg)?;
+        }
+    }
+    Ok(stx)
+}
+
+/// `elabNoErrorIfUnused stx expectedType?`: `no_error_if_unused% t` elaborates `t`.
+pub fn elab_no_error_if_unused(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: lean_types::Option<Expr>,
+) -> R<Expr> {
+    if !crate::quot::is_of_kind(&stx, &name(&["Lean", "Parser", "Term", "noErrorIfUnused"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    crate::term::term_elab_m::elab_term(m, arg(&stx, 1), expected_type_q, true, true)
+}
+
+lean_obj::global! {
+    /// `Lean.firstFrontendMacroScope`.
+    pub static FIRST_FRONTEND_MACRO_SCOPE: Nat = "l_Lean_firstFrontendMacroScope";
+}
+
+/// The quotation context of `Unhygienic.run`: no source information, module `UnhygienicMain`,
+/// the first frontend macro scope.
+pub(crate) fn unhygienic_quot() -> Quot {
+    Quot {
+        info: SourceInfo::none(),
+        main_module: name(&["UnhygienicMain"]),
+        scp: FIRST_FRONTEND_MACRO_SCOPE.get().clone(),
+    }
+}
+
+fn decl(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
+    use lean_types::init::prelude::PreresolvedApi as _;
+    lean_types::init::prelude::Preresolved::decl(name(parts), List::nil())
+}
+
+fn namespace(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
+    use lean_types::init::prelude::PreresolvedApi as _;
+    lean_types::init::prelude::Preresolved::namespace(name(parts))
+}
+
+fn app(q: &Quot, f: Syntax, args: Vec<Syntax>) -> Syntax {
+    q.node(
+        name(&["Lean", "Parser", "Term", "app"]),
+        vec![f, q.null(args)],
+    )
+}
+
+/// `getSepStxFromSplice splice` (private): the separator term of a `sepBy` splice
+/// (`mkNullNode` for none, `mkAtom "sep"`), unhygienically.
+pub fn get_sep_stx_from_splice(splice: &Syntax) -> Syntax {
+    let sep = get_sep_from_splice(splice);
+    let q = unhygienic_quot();
+    if sep.as_str().is_empty() {
+        return q.ident_pre(
+            "mkNullNode",
+            name(&["mkNullNode"]),
+            vec![decl(&["Lean", "mkNullNode"])],
+        );
+    }
+    let f = q.ident_pre("mkAtom", name(&["mkAtom"]), vec![decl(&["Lean", "mkAtom"])]);
+    let lit = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_str_lit(sep, SourceInfo::none()).into_obj(),
+    );
+    app(&q, f, vec![lit])
+}
+
+/// `mkTuple es`: `Unit.unit`, `e`, or the nested `Prod.mk` of the elements.
+pub fn mk_tuple(m: &TermM<'_>, es: &[Syntax]) -> Syntax {
+    match es {
+        [] => quot_of(m).ident_pre(
+            "Unit.unit",
+            name(&["Unit", "unit"]),
+            vec![decl(&["Unit", "unit"])],
+        ),
+        [e] => e.clone(),
+        [e0, rest @ ..] => {
+            let stx = mk_tuple(m, rest);
+            let q = quot_of(m);
+            let f = q.ident_pre(
+                "Prod.mk",
+                name(&["Prod", "mk"]),
+                vec![decl(&["Prod", "mk"]), namespace(&["Prod", "mk"])],
+            );
+            app(&q, f, vec![e0.clone(), stx])
+        }
+    }
+}
+
+/// `ArrayStxBuilder.mkNode b k`: the term building the node of kind `k` from the elements
+/// (`Syntax.node1` … `Syntax.node8` for up to eight, else `Syntax.node` over the array).
+pub fn array_stx_builder_mk_node(m: &TermM<'_>, b: ArrayStxBuilder, k: &Name) -> TSyntax {
+    let q = quot_of(m);
+    let kq = crate::quot::quote_name(k);
+    let info = q.ident("info");
+    if let SumView::Inl { val } = b.view()
+        && (1..=8).contains(&val.len())
+    {
+        let n = val.len();
+        let node_n = format!("node{n}");
+        let f = q.ident_pre(
+            &format!("Syntax.{node_n}"),
+            name(&["Syntax", &node_n]),
+            vec![decl(&["Lean", "Syntax", &node_n])],
+        );
+        let mut args = vec![info, kq];
+        args.extend(val.iter().map(raw));
+        return tsyntax(app(&q, f, args));
+    }
+    let f = q.ident_pre(
+        "Syntax.node",
+        name(&["Syntax", "node"]),
+        vec![
+            decl(&["Lean", "Syntax", "node"]),
+            namespace(&["Lean", "Syntax", "node"]),
+        ],
+    );
+    let arr = raw(&array_stx_builder_build(b));
+    tsyntax(app(&q, f, vec![info, kq, arr]))
+}
+
+lean_obj::import! {
+    /// `match_syntax.expand` as a `TermElabM` macro (`adaptExpander`'s argument).
+    pap fn match_syntax_expand_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Term_Quotation_match__syntax_expand___boxed" / 7;
+}
+
+/// `elabMatchSyntax`: `adaptExpander match_syntax.expand`.
+pub fn elab_match_syntax(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: lean_types::Option<Expr>,
+) -> R<Expr> {
+    crate::term::term_elab_m::adapt_expander(
+        m,
+        match_syntax_expand_pap().into_obj(),
+        stx,
+        expected_type_q,
+    )
+}
+
+/// Port entries of `Lean.Elab.Quotation`.
+pub mod entries {
+    use super::*;
+
+    pub fn get_sep_from_splice(splice: &Syntax) -> LString {
+        super::get_sep_from_splice(splice)
+    }
+    pub fn get_sep_stx_from_splice(splice: &Syntax) -> Syntax {
+        super::get_sep_stx_from_splice(splice)
+    }
+    pub fn mk_tuple(m: &mut TermM<'_>, es: LArray<Syntax>) -> R<Syntax> {
+        let es: Vec<Syntax> = es.iter().cloned().collect();
+        Ok(super::mk_tuple(m, &es))
+    }
+    pub fn resolve_section_variable(
+        section_vars: &Obj,
+        id: Name,
+    ) -> List<Prod<Name, List<LString>>> {
+        super::resolve_section_variable(section_vars, id)
+    }
+    /// `resolveSectionVariable.loop`: from `id` (with `projs` already split off) up.
+    pub fn resolve_section_variable_loop(
+        section_vars: &Obj,
+        extraction_result: &lean_types::init::prelude::MacroScopesView,
+        id: Name,
+        projs: List<LString>,
+    ) -> List<Prod<Name, List<LString>>> {
+        let vars = TreeMap::<Name, Name>::cast_ref(section_vars);
+        let mut cur = id;
+        let mut projs: Vec<LString> = projs.iter().cloned().collect();
+        loop {
+            let NameView::Str { pre, str: s } = cur.view() else {
+                return List::nil();
+            };
+            let (pre, s) = (pre.clone(), s.clone());
+            let id =
+                lean_calls::init::prelude::review(extraction_result.clone().with_name(cur.clone()));
+            if let Some(new_id) = vars.get(lean_containers::name::quick_cmp, &id) {
+                return List::from_vec(vec![Prod::new(new_id.clone(), List::from_vec(projs))]);
+            }
+            projs.insert(0, s);
+            cur = pre;
+        }
+    }
+    pub fn array_stx_builder_empty() -> ArrayStxBuilder {
+        super::array_stx_builder_empty()
+    }
+    pub fn array_stx_builder_build(b: ArrayStxBuilder) -> TSyntax {
+        super::array_stx_builder_build(b)
+    }
+    pub fn array_stx_builder_push(b: ArrayStxBuilder, elem: Syntax) -> ArrayStxBuilder {
+        super::array_stx_builder_push(b, elem)
+    }
+    pub fn array_stx_builder_append(
+        b: ArrayStxBuilder,
+        arr: Syntax,
+        append_name: Name,
+    ) -> ArrayStxBuilder {
+        super::array_stx_builder_append(b, arr, append_name)
+    }
+    pub fn array_stx_builder_mk_node(m: &mut TermM<'_>, b: ArrayStxBuilder, k: Name) -> R<TSyntax> {
+        Ok(super::array_stx_builder_mk_node(m, b, &k))
+    }
+    pub fn try_add_syntax_node_kind_info(m: &mut TermM<'_>, stx: Syntax, k: Name) -> R<()> {
+        super::try_add_syntax_node_kind_info(m, stx, k)
+    }
+    pub fn add_named_quot_info(m: &mut TermM<'_>, stx: &Syntax, k: Name) -> R<Name> {
+        super::add_named_quot_info(m, stx, k)
+    }
+    pub fn get_quot_kind(m: &mut TermM<'_>, stx: Syntax) -> R<Name> {
+        super::get_quot_kind(m, &stx)
+    }
+    pub fn no_op_match_adapt_pats(taken: HeadCheck, alt: Alt) -> Alt {
+        super::no_op_match_adapt_pats(&taken, alt)
+    }
+    pub fn adapt_rhs(m: &mut TermM<'_>, f: Obj, alt: Alt) -> R<Alt> {
+        super::adapt_rhs(m, &f, alt)
+    }
+    pub fn has_no_error_if_unused(stx: Syntax) -> bool {
+        super::has_no_error_if_unused(&stx)
+    }
+    pub fn mark_rhss(
+        m: &mut TermM<'_>,
+        rhss: &LArray<TSyntax>,
+    ) -> R<Prod<Obj, Prod<HashSet<Nat>, LArray<TSyntax>>>> {
+        super::mark_rhss(m, rhss)
+    }
+    pub fn find_used_alts(
+        _m: &mut TermM<'_>,
+        stx: Syntax,
+        alt_idx_map: &Obj,
+    ) -> R<Prod<Syntax, HashSet<Nat>>> {
+        let (stx, used) = super::find_used_alts(stx, alt_idx_map);
+        Ok(Prod::new(stx, used))
+    }
+    pub fn check_unused_alts(
+        m: &mut TermM<'_>,
+        stx: Syntax,
+        alts: &LArray<Syntax>,
+        alt_idx_map: &Obj,
+        ignore_if_unused: &HashSet<Nat>,
+    ) -> R<Syntax> {
+        super::check_unused_alts(m, stx, alts, alt_idx_map, ignore_if_unused)
+    }
+    pub fn elab_match_syntax(
+        m: &mut TermM<'_>,
+        stx: Syntax,
+        expected_type_q: lean_types::Option<Expr>,
+    ) -> R<Expr> {
+        super::elab_match_syntax(m, stx, expected_type_q)
+    }
+    pub fn elab_no_error_if_unused(
+        m: &mut TermM<'_>,
+        stx: Syntax,
+        expected_type_q: lean_types::Option<Expr>,
+    ) -> R<Expr> {
+        super::elab_no_error_if_unused(m, stx, expected_type_q)
+    }
+}

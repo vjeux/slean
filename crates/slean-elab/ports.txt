@@ -1698,3 +1698,47 @@ Lean.Elab.runFrontend = frontend::run_frontend
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.foldConfigsM
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.foldConfigsM._redArg
+# Batch Y (kernel-perf, handed over by elab-do): Elab.Quotation.
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.getSepFromSplice = quotation::elab::entries::get_sep_from_splice
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.getSepStxFromSplice = quotation::elab::entries::get_sep_stx_from_splice
+# pending: Lean.Elab.Term.Quotation.mkTuple = quotation::elab::entries::mk_tuple
+# pending: Lean.Elab.Term.Quotation.resolveSectionVariable = quotation::elab::entries::resolve_section_variable
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.resolveSectionVariable.loop = quotation::elab::entries::resolve_section_variable_loop
+# pending: Lean.Elab.Term.Quotation.ArrayStxBuilder.empty = quotation::elab::entries::array_stx_builder_empty
+# pending: Lean.Elab.Term.Quotation.ArrayStxBuilder.build = quotation::elab::entries::array_stx_builder_build
+# pending: Lean.Elab.Term.Quotation.ArrayStxBuilder.push = quotation::elab::entries::array_stx_builder_push
+# pending: Lean.Elab.Term.Quotation.ArrayStxBuilder.append = quotation::elab::entries::array_stx_builder_append
+# pending: Lean.Elab.Term.Quotation.ArrayStxBuilder.mkNode = quotation::elab::entries::array_stx_builder_mk_node
+# pending: Lean.Elab.Term.Quotation.tryAddSyntaxNodeKindInfo = quotation::elab::entries::try_add_syntax_node_kind_info
+# pending: Lean.Elab.Term.Quotation.addNamedQuotInfo = quotation::elab::entries::add_named_quot_info
+# pending: Lean.Elab.Term.Quotation.getQuotKind = quotation::elab::entries::get_quot_kind
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.noOpMatchAdaptPats = quotation::elab::entries::no_op_match_adapt_pats
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.adaptRhs = quotation::elab::entries::adapt_rhs
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.hasNoErrorIfUnused = quotation::elab::entries::has_no_error_if_unused
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.markRhss = quotation::elab::entries::mark_rhss
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.findUsedAlts = quotation::elab::entries::find_used_alts
+# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.checkUnusedAlts = quotation::elab::entries::check_unused_alts
+# pending: Lean.Elab.Term.Quotation.elabMatchSyntax = quotation::elab::entries::elab_match_syntax
+# pending: Lean.Elab.Term.Quotation.elabNoErrorIfUnused = quotation::elab::entries::elab_no_error_if_unused
+# Batch Y (kernel-perf, handed over by elab-do): Elab.Print (printStructure stays compiled for now).
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.throwUnknownId = print::entries::throw_unknown_id
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.levelParamsToMessageData = print::entries::level_params_to_message_data
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.mkHeader = print::entries::mk_header
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.mkOmittedMsg = print::entries::mk_omitted_msg
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printAxiomLike = print::entries::print_axiom_like
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printDefLike = print::entries::print_def_like
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printQuot = print::entries::print_quot
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printInduct = print::entries::print_induct
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor = print::entries::print_recursor
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.mkRuleMsg = print::entries::mk_rule_msg
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.positionsString = print::entries::positions_string
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.getFieldOrigin = print::entries::get_field_origin
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printIdCore = print::entries::print_id_core
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printId = print::entries::print_id
+# pending: Lean.Elab.Command.elabPrint = print::entries::elab_print
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printIdSig = print::entries::print_id_sig
+# pending: Lean.Elab.Command.elabPrintSig = print::entries::elab_print_sig
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printAxiomsOf = print::entries::print_axioms_of
+# pending: Lean.Elab.Command.elabPrintAxioms = print::entries::elab_print_axioms
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printEqnsOf = print::entries::print_eqns_of
+# pending: Lean.Elab.Command.elabPrintEqns = print::entries::elab_print_eqns
