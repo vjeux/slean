@@ -218,13 +218,38 @@ pub fn entry_postprocess(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<bool> {
 
 // ----- `addStructureSimpLemmas`
 
-lean_obj::import! {
-    /// `getConstInfoInduct n` at `PreProcessM`, as compiled `addStructureSimpLemmas` specializes it.
-    fn get_const_info_induct(m: &mut PreProcessM<'_>, n: Name) -> Result<lean_types::lean::declaration::InductiveVal, Exception> =
-        "l_Lean_getConstInfoInduct___at___00Lean_Meta_Tactic_BVDecide_Normalize_addStructureSimpLemmas_spec__1"(n, m..11);
-    /// `getConstVal n` at `PreProcessM`, as compiled `addStructureSimpLemmas` specializes it.
-    fn get_const_val(m: &mut PreProcessM<'_>, n: Name) -> Result<lean_types::lean::declaration::ConstantVal, Exception> =
-        "l_Lean_getConstVal___at___00Lean_Meta_Tactic_BVDecide_Normalize_addStructureSimpLemmas_spec__2"(n, m..11);
+/// `getConstInfoInduct n` (src/Lean/MonadEnv.lean): the inductive, else ``throwError
+/// "`{.ofConstName n}` is not an inductive type"`` (`PreProcessM`'s error context is `MetaM`'s).
+fn get_const_info_induct(
+    m: &mut PreProcessM<'_>,
+    n: Name,
+) -> Result<lean_types::lean::declaration::InductiveVal, Exception> {
+    use slean_core::rt::trace::TraceM as _;
+    let env = m.trace_core().with_state(|s| s.env().clone());
+    if let Some(v) = lean_calls::lean::monad_env::is_inductive_core_q(env, n.clone()).get() {
+        return Ok(v.clone());
+    }
+    let s = |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+    let msg = MessageData::compose(
+        MessageData::compose(s("`"), lean_calls::lean::message::of_const_name(n, false)),
+        s("` is not an inductive type"),
+    );
+    let r = m.trace_core().ctx().r#ref().clone();
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `getConstVal n` (src/Lean/MonadEnv.lean): `findConstVal? n`, else `throwUnknownConstant n`.
+fn get_const_val(
+    m: &mut PreProcessM<'_>,
+    n: Name,
+) -> Result<lean_types::lean::declaration::ConstantVal, Exception> {
+    use slean_core::rt::trace::TraceM as _;
+    let env = m.trace_core().with_state(|s| s.env().clone());
+    match lean_calls::lean::environment::find_const_val_q(env, n.clone(), false).get() {
+        Some(v) => Ok(v.clone()),
+        None => slean_core::rt::monad_env::throw_unknown_constant(m, n),
+    }
 }
 
 /// `addStructureSimpLemmas.mkConstAppWithMVars declName`: `declName ?m₁ … ?mₙ`, a pattern for
