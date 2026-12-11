@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a83c7356a236588f
+//! ports.txt fingerprint: 7fd2f16128996cff
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1175,11 +1175,9 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing (boxed)
         l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___redArg(u8, u8, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing._redArg def (UInt8, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_withKnowing___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_isSimpleHOFun(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.isSimpleHOFun def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_isSimpleHOFun___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.isSimpleHOFun (boxed)
     ];
     aliases [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM];
-    globals [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default, l_Lean_pp_analyze, l_Lean_pp_analyze_checkInstances, l_Lean_pp_analyze_explicitHoles, l_Lean_pp_analyze_knowsType, l_Lean_pp_analyze_omitMax, l_Lean_pp_analyze_trustId, l_Lean_pp_analyze_trustKnownFOType2TypeHOFuns, l_Lean_pp_analyze_trustOfNat, l_Lean_pp_analyze_trustOfScientific, l_Lean_pp_analyze_trustSubst, l_Lean_pp_analyze_trustSubtypeMk, l_Lean_pp_analyze_typeAscriptions];
+    globals [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext, l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default];
     scalar_globals [];
     port "Lean.getPPAnalyze" = crate::delab_options::get_pp_analyze {
         fn l_Lean_getPPAnalyze(x0: &lean_types::lean::data::options::Options) -> bool;
@@ -1337,6 +1335,34 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Delaborator_returnsPi(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_returnsPi___boxed;
     }
+    port "Lean.PrettyPrinter.Delaborator.isSimpleHOFun" = crate::delab_analyze::entries3::is_simple_ho_fun {
+        fn l_Lean_PrettyPrinter_Delaborator_isSimpleHOFun(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_isSimpleHOFun___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.valUnknown" = crate::delab_analyze::entries3::val_unknown {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_valUnknown(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_valUnknown___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.typeUnknown" = crate::delab_analyze::entries3::type_unknown {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_typeUnknown(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_typeUnknown___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable.containsNum" = crate::delab_analyze::entries3::contains_num {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_nameNotRoundtrippable_containsNum(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_nameNotRoundtrippable_containsNum___boxed;
+    }
+    global l_Lean_pp_analyze = crate::delab_analyze::option_globals::analyze;
+    global l_Lean_pp_analyze_checkInstances = crate::delab_analyze::option_globals::check_instances;
+    global l_Lean_pp_analyze_typeAscriptions = crate::delab_analyze::option_globals::type_ascriptions;
+    global l_Lean_pp_analyze_trustSubst = crate::delab_analyze::option_globals::trust_subst;
+    global l_Lean_pp_analyze_trustOfNat = crate::delab_analyze::option_globals::trust_of_nat;
+    global l_Lean_pp_analyze_trustOfScientific = crate::delab_analyze::option_globals::trust_of_scientific;
+    global l_Lean_pp_analyze_trustSubtypeMk = crate::delab_analyze::option_globals::trust_subtype_mk;
+    global l_Lean_pp_analyze_trustId = crate::delab_analyze::option_globals::trust_id;
+    global l_Lean_pp_analyze_trustKnownFOType2TypeHOFuns = crate::delab_analyze::option_globals::trust_known_fo_type2_type_ho_funs;
+    global l_Lean_pp_analyze_omitMax = crate::delab_analyze::option_globals::omit_max;
+    global l_Lean_pp_analyze_knowsType = crate::delab_analyze::option_globals::knows_type;
+    global l_Lean_pp_analyze_explicitHoles = crate::delab_analyze::option_globals::explicit_holes;
 }
 
 lean_obj::export! {
