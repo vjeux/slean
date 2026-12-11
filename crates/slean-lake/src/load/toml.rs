@@ -808,8 +808,6 @@ lean_obj::import! {
     fn mk_input_context(input: LString, file_name: LString, normalize: u8, end_pos: Obj, valid: Obj) -> Obj = "l_Lean_Parser_mkInputContext";
     /// `Lake.Toml.loadToml` (`EIO MessageLog Table`, the raw `EStateM.Result`)
     fn load_toml(ictx: Obj) -> Obj = "l_Lake_Toml_loadToml";
-    /// `Lake.PackageConfig.decodeToml keyName origName t` (DecodeM)
-    fn package_config_decode_toml(key_name: &Obj, orig_name: &Obj, t: Obj, es: Obj) -> Obj = "l_Lake_PackageConfig_decodeToml";
     /// `Lake.decodeTargetDecls pkg prettyName t` (private; DecodeM)
     fn decode_target_decls(pkg: Obj, pretty_name: LString, t: Obj, es: Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_decodeTargetDecls";
     /// `Lean.Name.toString n escape`
@@ -905,11 +903,12 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
     };
     let key_name = name_mk_num(base_name.clone(), ws_idx);
     let pretty_name = name_to_string(base_name.clone(), 0);
-    let (config, es) = decoded(package_config_decode_toml(
-        &key_name,
-        &orig_name,
+    // `PackageConfig.decodeToml keyName origName t`, generated (spec 016 FR51).
+    let (config, es) = decoded(crate::gen_decoders::package_config_decode_toml(
+        lean_types::init::prelude::Name::cast_ref(&key_name),
+        lean_types::init::prelude::Name::cast_ref(&orig_name),
         table.clone(),
-        es,
+        lean_obj::LArray::from_obj(es),
     ));
     let (test_driver, lint_driver) = (field(&config, 12).clone(), field(&config, 14).clone());
     let pkg_decl = Obj::new_ctor(0, [base_name, key_name.clone(), orig_name, config], 0).finish();
