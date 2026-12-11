@@ -73,3 +73,33 @@ pub fn tactic_par_iter(m: &mut TacticM<'_>, jobs: Jobs) -> R<Iter> {
 pub fn tactic_par_iter_greedy(m: &mut TacticM<'_>, jobs: Jobs) -> R<Iter> {
     tactic_greedy_with_cancel(m, lean_obj::Value::into_obj(jobs)).map(iter_of)
 }
+
+lean_obj::import! {
+    fn core_par_tasks(m: &mut CoreM<'_>, jobs: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_mapM_loop___at___00Lean_Core_CoreM_par_spec__0___redArg"(jobs, acc, m..2);
+    fn core_par_collect(m: &mut CoreM<'_>, tasks: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_forIn_x27_loop___at___00Lean_Core_CoreM_par_spec__1___redArg"(tasks, acc, m..2);
+}
+
+/// `IO.iterTasks tasks` (private): the iterator over `tasks` (`⟨{ tasks }⟩`, the list itself).
+pub fn iter_tasks(
+    tasks: &lean_types::List<lean_types::Task<Obj>>,
+) -> lean_types::init::data::iterators::basic::IterM<
+    lean_types::lean::elab::parallel::TaskIterator<Obj>,
+    Obj,
+    Obj,
+> {
+    lean_obj::Value::from_obj(lean_obj::Value::as_obj(tasks).clone())
+}
+
+/// `Lean.Core.CoreM.par jobs`: every job run as a task, each result (with the state it ended
+/// in, or its exception) collected in order; the state is put back as it was.
+pub fn core_par(m: &mut CoreM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+    use lean_types::containers::ListApi as _;
+    let initial = m.get_state();
+    let tasks = core_par_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0))?;
+    let results = core_par_collect(m, tasks, Obj::boxed(0))?;
+    m.state().set(initial);
+    let results: lean_types::List<Obj> = lean_obj::Value::from_obj(results);
+    let mut v: Vec<Obj> = results.iter().cloned().collect();
+    v.reverse();
+    Ok(lean_types::List::from_vec(v))
+}
