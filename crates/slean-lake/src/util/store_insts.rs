@@ -33,8 +33,6 @@ lean_obj::import! {
     fn tree_const_get(cmp: Obj, m: &Obj, k: &Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___redArg";
     fn tree_get(cmp: Obj, m: &Obj, k: &Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_get_x3f___redArg";
     fn tree_insert(cmp: Obj, k: Obj, v: Obj, m: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___redArg";
-    fn name_map_find(m: &Obj, k: &Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg";
-    fn name_map_insert(k: Obj, v: Obj, m: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg";
     fn rb_array_insert(cmp: Obj, a: Obj, k: Obj, v: Obj) -> Obj = "l_Lake_RBArray_insert___redArg";
     pap fn modify_get_pap(e1: Obj, e2: Obj, e3: Obj, r: Obj, f: Obj) -> Closure = "l_ST_Prim_Ref_modifyGetUnsafe___boxed" / 6;
     // NameMap, StateT
@@ -245,4 +243,16 @@ pub fn inst_store1(key: Obj, dstore: Obj) -> Obj {
 /// Its `store a`: `store key a`.
 pub fn inst_store1_lam_0(store: Obj, key: Obj, a: Obj) -> Obj {
     app(&store, vec![key, a])
+}
+
+/// `m.find? k` (`Lean.NameMap.find?`).
+fn name_map_find(m: &Obj, k: &Obj) -> Obj {
+    let k = lean_types::init::prelude::Name::cast_ref(k);
+    lean_calls::lean::data::name_map::basic::find_q::<Obj>(m, k).into_obj()
+}
+
+/// `m.insert k v` (`Lean.NameMap.insert`).
+fn name_map_insert(k: Obj, v: Obj, m: Obj) -> Obj {
+    let k = <lean_types::init::prelude::Name as Value>::from_obj(k);
+    lean_calls::lean::data::name_map::basic::name_map_insert::<Obj>(m, k, v).into_obj()
 }

@@ -19,10 +19,6 @@ use slean_core::rt::core_m::CoreOps;
 type CoreResult<T> = Result<T, Exception>;
 
 lean_obj::import! {
-    /// `throwErrorAt ref msg` in `CoreM` (the module's specialization).
-    fn throw_error_at<T0: lean_obj::Value>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> core::result::Result<T0, Exception> = "l_Lean_throwErrorAt___at___00__private_Lake_Toml_Elab_Value_0__Lake_Toml_elabBoolean_spec__0___redArg"(r, msg, m..2);
-    /// `throwError msg` in `CoreM` (the module's specialization).
-    fn throw_error<T0: lean_obj::Value>(m: &mut CoreM<'_>, msg: MessageData) -> core::result::Result<T0, Exception> = "l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lake_Toml_Elab_Value_0__Lake_Toml_elabBoolean_spec__0_spec__0___redArg"(msg, m..2);
     /// `decodeFloat` (compiled).
     fn decode_float_compiled(s: LString) -> f64 = "l___private_Lake_Toml_Elab_Value_0__Lake_Toml_decodeFloat";
 }
@@ -671,4 +667,19 @@ pub fn elab_val(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<Obj> {
         ));
     }
     throw_error_at(m, &r, msg("ill-formed value syntax"))
+}
+
+/// `throwErrorAt ref msg` in `CoreM`.
+fn throw_error_at<T0>(
+    m: &mut CoreM<'_>,
+    r: &Syntax,
+    msg: MessageData,
+) -> core::result::Result<T0, Exception> {
+    slean_elab::throw::throw_error_at(m, r, msg)
+}
+
+/// `throwError msg` in `CoreM`.
+#[allow(dead_code)]
+fn throw_error<T0>(m: &mut CoreM<'_>, msg: MessageData) -> core::result::Result<T0, Exception> {
+    slean_elab::throw::throw_error(m, msg)
 }

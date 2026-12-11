@@ -2079,12 +2079,12 @@ fn string_to_nat_q(s: &str) -> Option<Nat> {
 // ----- `lake self-check`
 
 lean_obj::import! {
-    /// `repr (opts.elanInstall? : Option ElanInstall)` (this module's specialization)
-    fn repr_elan_install_q(x: Obj, prec: &Nat) -> Obj = "l_Option_repr___at___00__private_Lake_CLI_Main_0__Lake_verifyInstall_spec__0";
-    /// `repr (opts.leanInstall? : Option LeanInstall)`
-    fn repr_lean_install_q(x: Obj, prec: &Nat) -> Obj = "l_Option_repr___at___00__private_Lake_CLI_Main_0__Lake_verifyInstall_spec__2";
-    /// `repr (opts.lakeInstall? : Option LakeInstall)`
-    fn repr_lake_install_q(x: Obj, prec: &Nat) -> Obj = "l_Option_repr___at___00__private_Lake_CLI_Main_0__Lake_verifyInstall_spec__3";
+    /// `repr (i : ElanInstall)` (the derived instance's, precedence unused).
+    fn repr_elan_install(x: Obj) -> Obj = "l_Lake_instReprElanInstall_repr___redArg";
+    /// `repr (i : LeanInstall)`.
+    fn repr_lean_install(x: Obj) -> Obj = "l_Lake_instReprLeanInstall_repr___redArg";
+    /// `repr (i : LakeInstall)`.
+    fn repr_lake_install(x: Obj) -> Obj = "l_Lake_instReprLakeInstall_repr___redArg";
 }
 
 lean_obj::global! {
@@ -3670,4 +3670,34 @@ fn lake_query_kind_cmd(c: &mut Cli) -> R<()> {
         }
     }
     Ok(())
+}
+
+/// `Option.repr` (`src/Init/Data/Repr.lean`) with the element's `repr`: `none`, or
+/// `Repr.addAppParen ("some " ++ reprArg a) prec`.
+fn repr_option(x: Obj, prec: &Nat, repr: fn(Obj) -> Obj) -> Obj {
+    use lean_types::init::data::format::basic::Format;
+    use lean_types::prelude::*;
+    match x.ctor() {
+        None => Format::text(lean_obj::LString::new("none")).into_obj(),
+        Some(c) => {
+            let inner = <Format as lean_obj::Value>::from_obj(repr(c.field(0).clone()));
+            let f = Format::append(Format::text(lean_obj::LString::new("some ")), inner);
+            lean_calls::init::data::repr::add_app_paren(f, prec).into_obj()
+        }
+    }
+}
+
+/// `repr (opts.elanInstall? : Option ElanInstall)`.
+fn repr_elan_install_q(x: Obj, prec: &Nat) -> Obj {
+    repr_option(x, prec, repr_elan_install)
+}
+
+/// `repr (opts.leanInstall? : Option LeanInstall)`.
+fn repr_lean_install_q(x: Obj, prec: &Nat) -> Obj {
+    repr_option(x, prec, repr_lean_install)
+}
+
+/// `repr (opts.lakeInstall? : Option LakeInstall)`.
+fn repr_lake_install_q(x: Obj, prec: &Nat) -> Obj {
+    repr_option(x, prec, repr_lake_install)
 }
