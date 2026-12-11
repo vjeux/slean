@@ -4,6 +4,7 @@
 //! compiled symbols.
 
 pub mod eqns;
+pub mod inhabited_defaults;
 pub mod mk_inhabitant;
 pub mod partial_fixpoint;
 pub mod structural;

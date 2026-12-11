@@ -1252,3 +1252,12 @@ Lean.Meta.Sym.Arith.DenoteExpr = module
 Lean.Meta.Sym.Arith.Functions = module
 Lean.Meta.Sym.Arith.Reify = module
 Lean.Meta.Sym.Arith.MonadVar = module
+# PreDefinition structures' derived Inhabited instances (elab-decl batch 46)
+# pending (batch off until the landing gate): Lean.Elab.PartialFixpoint.instInhabitedEqnInfo.default = elab::pre_definition::inhabited_defaults::partial_fixpoint_eqn_info_default
+# pending (batch off until the landing gate): Lean.Elab.PartialFixpoint.instInhabitedEqnInfo = elab::pre_definition::inhabited_defaults::partial_fixpoint_inst_inhabited_eqn_info
+# pending (batch off until the landing gate): Lean.Elab.Structural.instInhabitedEqnInfo.default = elab::pre_definition::inhabited_defaults::structural_eqn_info_default
+# pending (batch off until the landing gate): Lean.Elab.Structural.instInhabitedEqnInfo = elab::pre_definition::inhabited_defaults::structural_inst_inhabited_eqn_info
+# pending (batch off until the landing gate): Lean.Elab.WF.instInhabitedEqnInfo.default = elab::pre_definition::inhabited_defaults::wf_eqn_info_default
+# pending (batch off until the landing gate): Lean.Elab.WF.instInhabitedEqnInfo = elab::pre_definition::inhabited_defaults::wf_inst_inhabited_eqn_info
+# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default = elab::pre_definition::inhabited_defaults::guess_lex_basic_measure_default
+# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure = elab::pre_definition::inhabited_defaults::guess_lex_inst_inhabited_basic_measure

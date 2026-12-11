@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c460bf61c47e3b0b
+//! ports.txt fingerprint: d08d695be24bfe9e
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -7417,10 +7417,28 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_predefinition_partialfixpoint_eqns_pending;
+    global l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default = crate::elab::pre_definition::inhabited_defaults::partial_fixpoint_eqn_info_default;
+    global l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo = crate::elab::pre_definition::inhabited_defaults::partial_fixpoint_inst_inhabited_eqn_info;
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_structural_eqns_pending;
+    global l_Lean_Elab_Structural_instInhabitedEqnInfo_default = crate::elab::pre_definition::inhabited_defaults::structural_eqn_info_default;
+    global l_Lean_Elab_Structural_instInhabitedEqnInfo = crate::elab::pre_definition::inhabited_defaults::structural_inst_inhabited_eqn_info;
+}
+
+lean_obj::export! {
     pending lean_elab_predefinition_wf_basic_pending;
     port "_private.Lean.Elab.PreDefinition.WF.Basic.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Basic.753368024._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_raw_decreasing_by_goal {
         fn l___private_Lean_Elab_PreDefinition_WF_Basic_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Basic_753368024____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_wf_eqns_pending;
+    global l_Lean_Elab_WF_instInhabitedEqnInfo_default = crate::elab::pre_definition::inhabited_defaults::wf_eqn_info_default;
+    global l_Lean_Elab_WF_instInhabitedEqnInfo = crate::elab::pre_definition::inhabited_defaults::wf_inst_inhabited_eqn_info;
 }
 
 lean_obj::export! {
@@ -7435,6 +7453,8 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.initFn._@.Lean.Elab.PreDefinition.WF.GuessLex.3783957888._hygCtx._hyg.4" = crate::options_startup::init_fn_show_inferred_termination_by {
         fn l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_initFn_00___x40_Lean_Elab_PreDefinition_WF_GuessLex_3783957888____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
+    global l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure_default = crate::elab::pre_definition::inhabited_defaults::guess_lex_basic_measure_default;
+    global l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure = crate::elab::pre_definition::inhabited_defaults::guess_lex_inst_inhabited_basic_measure;
 }
 
 lean_obj::export! {
