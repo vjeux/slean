@@ -47,10 +47,19 @@ Lean.Compiler.LCNF.CompilerM	CompilerM	4	-c-c
 Lean.PrettyPrinter.FormatterM	FormatterM	4	-c-c
 # `ReaderT Context (StateRefT State MetaM)` (runtime's request).
 Lean.PrettyPrinter.Delaborator.DelabM	DelabM	6	-c-c-c
-# `ReaderT Context $ StateRefT State MetaM`: SynthInstance's tabled resolution and isDefEq's
-# assignment check (elaborator core's requests).
-Lean.Meta.SynthInstance.SynthM	SynthM	6	-c-c-c
-Lean.Meta.CheckAssignment.CheckAssignmentM	CheckAssignmentM	6	-c-c-c
+# `ReaderT Context (StateRefT State MetaM)` and `ReaderT Context (StateRefT Result MetaM)`: the
+# delaborator's top-down analysis and `try?`'s collector (tactic-meta's requests).
+Lean.PrettyPrinter.Delaborator.TopDownAnalyze.AnalyzeM	AnalyzeM	6	-c-c-c
+Lean.Meta.Try.Collector.M	TryCollectorM	6	-c-c-c
+# kernel's LCNF passes: `StateRefT ToMonoM.State CompilerM` and `ReaderT Context (StateRefT State
+# CompilerM)`; a pass's own state is restored.
+Lean.Compiler.LCNF.ToMonoM	ToMonoM	5	r-c-c
+Lean.Compiler.LCNF.Specialize.SpecializeM	SpecializeM	6	-r-c-c
+# tactic-do's LCNF modules: InferType's `ReaderT LocalContext CompilerM`, Check's `ReaderT Context
+# (StateRefT State InferTypeM)` and PullLetDecls' `ReaderT Context (StateRefT State CompilerM)`.
+Lean.Compiler.LCNF.InferType.Pure.InferTypeM	LcnfInferTypeM	5	--c-c
+Lean.Compiler.LCNF.Check.Pure.CheckM	LcnfCheckM	7	-r--c-c
+Lean.Compiler.LCNF.PullLetDecls.PullM	LcnfPullM	6	-r-c-c
 # `ReaderT Context (StateRefT State CompilerM)` (the ToLCNF port).
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M	ToLcnfM	6	-c-c-c
 Lean.PrettyPrinter.ParenthesizerM	ParenthesizerM	4	-c-c
@@ -176,6 +185,8 @@ ReaderT Lean.FVarIdSet Lean.Compiler.LCNF.CompilerM	CodeBindM	5	--c-c
 StateRefT (Std.HashSet Lean.FVarId Lean.instBEqFVarId Lean.instHashableFVarId) Lean.Compiler.LCNF.CompilerM	InitialDecisionsM	5	r-c-c
 StateRefT (Std.HashMap Lean.FVarId Lean.Compiler.LCNF.FloatLetIn.Decision Lean.instBEqFVarId Lean.instHashableFVarId) Lean.Compiler.LCNF.FloatLetIn.BaseFloatM	FloatDecisionsM	6	r--c-c
 StateRefT (Array (Lean.Compiler.LCNF.CodeDecl Lean.Compiler.LCNF.Purity.pure)) Lean.Compiler.LCNF.Simp.SimpM	InlineProjM	8	r-r--c-c
+# ElimDead's private `M := StateRefT UsedLocalDecls CompilerM` (IR's ElimDead ports).
+StateRefT Lean.Compiler.LCNF.UsedLocalDecls Lean.Compiler.LCNF.CompilerM	ElimDeadM	5	r-c-c
 Lean.Meta.Grind.AC.ProofM	ACProofM	13	-r-r--r-r-c-c
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.AnalyzeM	AnalyzeM	6	-c-c-c
 Lean.Meta.Try.Collector.M	TryCollectorM	6	-c-c-c

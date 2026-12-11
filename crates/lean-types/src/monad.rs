@@ -899,20 +899,74 @@ pub type FloatDecisionsM<'a> = StateLayer<
 pub type InlineProjM<'a> =
     StateLayer<'a, lean_obj::LArray<crate::lean::compiler::lcnf::basic::CodeDecl>, LcnfSimpM<'a>>;
 
-/// `Lean.Meta.SynthInstance.SynthM := ReaderT Context $ StateRefT State MetaM`
-/// (`Lean/Meta/SynthInstance.lean`).
-pub type SynthM<'a> = Layer<
+/// `StateRefT UsedLocalDecls CompilerM`, ElimDead's private `M`
+/// (`Lean/Compiler/LCNF/ElimDead.lean`; `UsedLocalDecls := FVarIdSet`).
+pub type ElimDeadM<'a> = StateLayer<
     'a,
-    crate::lean::meta::synth_instance::SynthInstanceContext,
-    crate::lean::meta::synth_instance::SynthInstanceState,
-    MetaM<'a>,
+    crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+    CompilerM<'a>,
 >;
 
-/// `Lean.Meta.CheckAssignment.CheckAssignmentM := ReaderT Context $ StateRefT State MetaM`
-/// (`Lean/Meta/ExprDefEq.lean`).
-pub type CheckAssignmentM<'a> = Layer<
+/// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.AnalyzeM := ReaderT Context (StateRefT State
+/// MetaM)` (`Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`).
+pub type AnalyzeM<'a> = Layer<
     'a,
-    crate::lean::meta::expr_def_eq::Context,
-    crate::lean::meta::expr_def_eq::State,
+    crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext,
+    crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState,
     MetaM<'a>,
+>;
+/// [`AnalyzeM`]'s family.
+pub struct AnalyzeFamily;
+impl lean_obj::closure::MonadFamily for AnalyzeFamily {
+    type Handle<'a> = AnalyzeM<'a>;
+}
+
+/// `Lean.Meta.Try.Collector.M := ReaderT Context <| StateRefT Result MetaM`
+/// (`Lean/Meta/Tactic/Try/Collect.lean`).
+pub type TryCollectorM<'a> = Layer<
+    'a,
+    crate::lean::meta::tactic::r#try::collect::Context,
+    crate::lean::meta::tactic::r#try::collect::Result,
+    MetaM<'a>,
+>;
+/// [`TryCollectorM`]'s family.
+pub struct TryCollectorFamily;
+impl lean_obj::closure::MonadFamily for TryCollectorFamily {
+    type Handle<'a> = TryCollectorM<'a>;
+}
+
+/// `Lean.Compiler.LCNF.ToMonoM := StateRefT ToMonoM.State CompilerM`
+/// (`Lean/Compiler/LCNF/ToMono.lean`).
+pub type ToMonoM<'a> = StateLayer<'a, crate::lean::compiler::lcnf::to_mono::State, CompilerM<'a>>;
+
+/// `Lean.Compiler.LCNF.Specialize.SpecializeM := ReaderT Context $ StateRefT State CompilerM`
+/// (`Lean/Compiler/LCNF/Specialize.lean`).
+pub type SpecializeM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::specialize::Context,
+    crate::lean::compiler::lcnf::specialize::State,
+    CompilerM<'a>,
+>;
+
+/// `Lean.Compiler.LCNF.InferType.Pure.InferTypeM := ReaderT LocalContext CompilerM`
+/// (`Lean/Compiler/LCNF/InferType.lean`).
+pub type LcnfInferTypeM<'a> =
+    ReaderLayer<'a, crate::lean::local_context::LocalContext, CompilerM<'a>>;
+
+/// `Lean.Compiler.LCNF.Check.Pure.CheckM := ReaderT Context $ StateRefT State InferTypeM`
+/// (`Lean/Compiler/LCNF/Check.lean`).
+pub type LcnfCheckM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::check::Context,
+    crate::lean::compiler::lcnf::check::State,
+    LcnfInferTypeM<'a>,
+>;
+
+/// `Lean.Compiler.LCNF.PullLetDecls.PullM := ReaderT Context $ StateRefT State CompilerM`
+/// (`Lean/Compiler/LCNF/PullLetDecls.lean`).
+pub type LcnfPullM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::pull_let_decls::Context,
+    crate::lean::compiler::lcnf::pull_let_decls::State,
+    CompilerM<'a>,
 >;
