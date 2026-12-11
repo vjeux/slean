@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c1bd5d6ecbd43518
+//! ports.txt fingerprint: 58a63236eefa9da7
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14380,6 +14380,18 @@ lean_obj::export! {
     port "Lake.loadLakeConfig" = crate::load::toml::load_lake_config {
         fn l_Lake_loadLakeConfig(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_loadLakeConfig___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_util_orderedtagattribute_pending;
+    port "Lake.OrderedTagAttribute.hasTag" = crate::util::ordered_tag_attribute::has_tag {
+        fn l_Lake_OrderedTagAttribute_hasTag(x0: &lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lake_OrderedTagAttribute_hasTag___boxed;
+    }
+    port "Lake.OrderedTagAttribute.getAllEntries" = crate::util::ordered_tag_attribute::get_all_entries {
+        fn l_Lake_OrderedTagAttribute_getAllEntries(x0: &lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lake_OrderedTagAttribute_getAllEntries___boxed;
     }
 }
 

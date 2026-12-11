@@ -3467,3 +3467,5 @@ _private.Lake.Config.OutFormat.0.Lake.instQueryTextModuleHeader = config::out_fo
 _private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFloat = toml::elab_value::decode_float
 _private.Lake.Toml.Elab.Value.0.Lake.Toml.elabInlineTable = toml::elab_value::elab_inline_table
 Lake.Toml.elabVal = toml::elab_value::elab_val
+# pending (batch off until the landing gate): Lake.OrderedTagAttribute.hasTag = util::ordered_tag_attribute::has_tag
+# pending (batch off until the landing gate): Lake.OrderedTagAttribute.getAllEntries = util::ordered_tag_attribute::get_all_entries
