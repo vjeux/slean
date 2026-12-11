@@ -110,7 +110,8 @@ fn mk_theorems_with_bad_key_summary(m: &mut MetaM<'_>, thms: &[SimpTheorem]) -> 
     let mut data = Vec::new();
     for thm in thms {
         let key = origin_to_key(m, thm.origin())?;
-        let pat = lc::meta::discr_tree::basic::keys_as_pattern(m.core_mut(), thm.keys().clone())?;
+        let keys: Vec<_> = thm.keys().iter().cloned().collect();
+        let pat = slean_meta::discr_tree::basic::keys_as_pattern(m.core_mut(), &keys)?;
         data.push(trace_msg(
             C_SIMP.get(),
             true,

@@ -251,7 +251,7 @@ pub fn mk_simple_eq_thm(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> R<O
             }
         },
     );
-    lc::meta::basic::realize_const(m, decl_name.clone(), name.clone(), realize.into_obj())?;
+    crate::realize::realize_const(m, decl_name.clone(), name.clone(), realize.into_obj())?;
     Ok(Some(name.clone()))
 }
 

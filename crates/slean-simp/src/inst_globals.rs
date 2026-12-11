@@ -10,7 +10,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi as _};
@@ -106,13 +105,13 @@ pub mod lams {
     /// `Simp.instAndThenSimproc._lam_0`: `andThen s₁ (s₂ ()) e`.
     pub fn and_then_simproc(m: &mut SimpM<'_>, s1: Obj, s2: Obj, e: Obj) -> R {
         let s2 = Closure::from_obj(s2).apply(vec![Obj::boxed(0)]);
-        Ok(lc::meta::tactic::simp::types::and_then(m, s1, s2, Expr::from_obj(e))?.into_obj())
+        Ok(crate::rewrite::exports::and_then_e(m, s1, s2, Expr::from_obj(e))?.into_obj())
     }
 
     /// `Simp.instAndThenDSimproc._lam_0`: `dandThen s₁ (s₂ ()) e`.
     pub fn and_then_dsimproc(m: &mut SimpM<'_>, s1: Obj, s2: Obj, e: Obj) -> R {
         let s2 = Closure::from_obj(s2).apply(vec![Obj::boxed(0)]);
-        Ok(lc::meta::tactic::simp::types::dand_then(m, s1, s2, Expr::from_obj(e))?.into_obj())
+        Ok(crate::rewrite::exports::dand_then_e(m, s1, s2, Expr::from_obj(e))?.into_obj())
     }
 }
 

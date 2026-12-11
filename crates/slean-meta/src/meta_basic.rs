@@ -341,7 +341,7 @@ fn process_postponed_step(m: &mut MetaM<'_>, exception_on_failure: bool) -> Meta
             if exception_on_failure {
                 use slean_core::rt::core_m::CoreOps;
                 let r = slean_core::rt::imports::replace_ref(p.r#ref(), &m.inner().ref_());
-                let msg = lc::meta::basic::mk_level_error_message(m, p.clone())?;
+                let msg = mk_level_error_message(m, &p)?;
                 let msg = {
                     use slean_core::rt::trace::TraceM;
                     m.add_message_context(msg)?

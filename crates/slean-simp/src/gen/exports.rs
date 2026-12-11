@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 71ea6d3da48aaf64
+//! ports.txt fingerprint: 4518182452fb2609
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3396,70 +3396,6 @@ lean_obj::export! {
         l_Lean_Meta_Simp_Step_done_elim___redArg(O, O) -> O; // Lean.Meta.Simp.Step.done.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Simp_Step_visit_elim(O, O, O, O) -> O; // Lean.Meta.Simp.Step.visit.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Simp_Step_visit_elim___redArg(O, O) -> O; // Lean.Meta.Simp.Step.visit.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Simp_andThen(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.andThen def (Object, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_andThen___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.andThen (boxed)
-        l_Lean_Meta_Simp_dandThen(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.dandThen def (Object, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_dandThen___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.dandThen (boxed)
-        l_Lean_Meta_Simp_getMethods(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getMethods def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_getMethods___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getMethods (boxed)
-        l_Lean_Meta_Simp_getMethods___redArg(O) -> O; // Lean.Meta.Simp.getMethods._redArg def (@& TObject, Void) : Object
-        l_Lean_Meta_Simp_getMethods___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.getMethods._redArg (boxed)
-        l_Lean_Meta_Simp_getUserConfig(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfig def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_getUserConfigOption(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfigOption def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_getUserConfigOption___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfigOption (boxed)
-        l_Lean_Meta_Simp_getUserConfigOption___redArg(O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfigOption._redArg def (Object, @& Object, @& Object, @& Object, Void) : Object
-        l_Lean_Meta_Simp_getUserConfigOption___redArg___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfigOption._redArg (boxed)
-        l_Lean_Meta_Simp_getUserConfig___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfig (boxed)
-        l_Lean_Meta_Simp_getUserConfig___redArg(O) -> O; // Lean.Meta.Simp.getUserConfig._redArg def (@& Object, Void) : Object
-        l_Lean_Meta_Simp_getUserConfig___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.getUserConfig._redArg (boxed)
-        l_Lean_Meta_Simp_modifyDiag(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.modifyDiag def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_modifyDiag___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.modifyDiag (boxed)
-        l_Lean_Meta_Simp_modifyDiag___redArg(O, O, O) -> O; // Lean.Meta.Simp.modifyDiag._redArg def (Object, @& TObject, @& Object, Void) : Object
-        l_Lean_Meta_Simp_modifyDiag___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.modifyDiag._redArg (boxed)
-        l_Lean_Meta_Simp_withDischarger(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withDischarger def (Erased, Object, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withDischarger___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withDischarger (boxed)
-        l_Lean_Meta_Simp_withDischarger___redArg(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withDischarger._redArg def (Object, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withDischarger___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withDischarger._redArg (boxed)
-        l_Lean_Meta_Simp_withFreshCache(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshCache def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withFreshCache___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshCache (boxed)
-        l_Lean_Meta_Simp_withFreshCache___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshCache._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withFreshCache___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshCache._redArg (boxed)
-        l_Lean_Meta_Simp_withInDSimp(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withInDSimp def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withInDSimpWithCache(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withInDSimpWithCache def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withInDSimpWithCache___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withInDSimpWithCache (boxed)
-        l_Lean_Meta_Simp_withInDSimpWithCache___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withInDSimpWithCache._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withInDSimpWithCache___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withInDSimpWithCache._redArg (boxed)
-        l_Lean_Meta_Simp_withInDSimp___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withInDSimp (boxed)
-        l_Lean_Meta_Simp_withInDSimp___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withInDSimp._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withInDSimp___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withInDSimp._redArg (boxed)
-        l_Lean_Meta_Simp_withIncDischargeDepth(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withIncDischargeDepth def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withIncDischargeDepth___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withIncDischargeDepth (boxed)
-        l_Lean_Meta_Simp_withIncDischargeDepth___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withIncDischargeDepth._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withIncDischargeDepth___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withIncDischargeDepth._redArg (boxed)
-        l_Lean_Meta_Simp_withParent(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withParent def (Erased, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withParent___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withParent (boxed)
-        l_Lean_Meta_Simp_withParent___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withParent._redArg def (Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withParent___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withParent._redArg (boxed)
-        l_Lean_Meta_Simp_withPreservedCache(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withPreservedCache def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withPreservedCache___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withPreservedCache (boxed)
-        l_Lean_Meta_Simp_withPreservedCache___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withPreservedCache._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withPreservedCache___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withPreservedCache._redArg (boxed)
-        l_Lean_Meta_Simp_withSimpIndexConfig(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpIndexConfig def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withSimpIndexConfig___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpIndexConfig (boxed)
-        l_Lean_Meta_Simp_withSimpIndexConfig___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpIndexConfig._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withSimpIndexConfig___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpIndexConfig._redArg (boxed)
-        l_Lean_Meta_Simp_withSimpMetaConfig(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpMetaConfig def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withSimpMetaConfig___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpMetaConfig (boxed)
-        l_Lean_Meta_Simp_withSimpMetaConfig___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpMetaConfig._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withSimpMetaConfig___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpMetaConfig._redArg (boxed)
-        l_Lean_Meta_Simp_withSimpTheorems(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpTheorems def (Erased, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withSimpTheorems___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpTheorems (boxed)
-        l_Lean_Meta_Simp_withSimpTheorems___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpTheorems._redArg def (Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withSimpTheorems___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withSimpTheorems._redArg (boxed)
-        l_Lean_Meta_Simp_withUserConfig(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withUserConfig def (Erased, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withUserConfig___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withUserConfig (boxed)
-        l_Lean_Meta_Simp_withUserConfig___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withUserConfig._redArg def (Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withUserConfig___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withUserConfig._redArg (boxed)
     ];
     extern_boxed [
         l_Lean_Meta_Simp_dsimp___boxed = lean_dsimp(O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Simp.dsimp (boxed, over its extern symbol)
@@ -3728,26 +3664,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_mkCongrSimp_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem> via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_mkCongrSimp_x3f___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_simptheorems_pending;
-    port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
-        fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-    port "Lean.Meta.SimpTheorems.addDeclToUnfoldCore" = crate::simp_theorems::exports::add_decl_to_unfold_core {
-        fn l_Lean_Meta_SimpTheorems_addDeclToUnfoldCore(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-    port "Lean.Meta.SimpTheorems.registerDeclToUnfoldThms" = crate::simp_theorems::exports::register_decl_to_unfold_thms {
-        fn l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-    port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
-        fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_types_pending;
     port "Lean.Meta.Simp.andThen" = crate::rewrite::exports::and_then_e {
         fn l_Lean_Meta_Simp_andThen(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_andThen___boxed;
@@ -3830,6 +3746,22 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_getUserConfigOption(x0: _ O, x1: lean_types::lean::data::kv_map::Value<lean_obj::Obj>, x2: &lean_types::lean::data::options::Option<lean_obj::Obj>, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_getUserConfigOption___boxed;
         red_arg l_Lean_Meta_Simp_getUserConfigOption___redArg(x1, x2 borrowed, x4 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_getUserConfigOption___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_simptheorems_pending;
+    port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
+        fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
+    }
+    port "Lean.Meta.SimpTheorems.addDeclToUnfoldCore" = crate::simp_theorems::exports::add_decl_to_unfold_core {
+        fn l_Lean_Meta_SimpTheorems_addDeclToUnfoldCore(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
+    }
+    port "Lean.Meta.SimpTheorems.registerDeclToUnfoldThms" = crate::simp_theorems::exports::register_decl_to_unfold_thms {
+        fn l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
+    }
+    port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
+        fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
     }
 }
 

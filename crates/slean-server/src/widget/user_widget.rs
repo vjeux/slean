@@ -80,7 +80,7 @@ pub fn eval_panel_widgets(m: &mut MetaM<'_>) -> Result<Vec<WidgetInstance>, Exce
             match e.view() {
                 PanelWidgetsExtEntryView::Global { n } => {
                     let c = Expr::r#const(n.clone(), List::nil());
-                    ret.push(uw_calls::eval_widget_instance_unsafe(m, c)?);
+                    ret.push(eval_widget_instance_unsafe_ported(m, c)?);
                 }
                 PanelWidgetsExtEntryView::Local { wi } => ret.push(wi.clone()),
                 _ => unreachable!(),
@@ -254,7 +254,7 @@ pub fn get_widget_source(
                 1,
                 |t, caps, _| {
                     let e = Value::cast_ref(&caps[0]);
-                    let m = uw_calls::eval_module_unsafe(t.inner_mut(), Clone::clone(e))
+                    let m = eval_module_unsafe_ported(t.inner_mut(), Clone::clone(e))
                         .map_err(Value::into_obj)?;
                     let src = WidgetSource::mk(m.javascript().clone());
                     Ok(lean_types::init::prelude::Except::<

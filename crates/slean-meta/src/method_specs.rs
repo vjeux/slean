@@ -571,7 +571,7 @@ pub fn gen_specs(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
             Err(e) => Err(e.into_obj()),
         },
     );
-    lc::meta::basic::realize_const(m, inst_name.clone(), key, realize.into_obj())?;
+    crate::realize::realize_const(m, inst_name.clone(), key, realize.into_obj())?;
     Ok(())
 }
 
