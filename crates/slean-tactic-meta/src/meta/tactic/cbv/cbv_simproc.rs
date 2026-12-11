@@ -308,9 +308,11 @@ pub fn erase_cbv_simproc_attr(c: &mut CoreM<'_>, decl_name: &Name) -> CoreResult
             ),
         );
     }
-    let n = decl_name.clone();
+    let n = decl_name.clone().into_obj();
     c.modify_env(|env| {
-        crate::ext::scoped_modify_state(&simproc_ext(), env, move |s| cbv_simprocs_erase(s, &n))
+        crate::ext::scoped_modify_state(&simproc_ext(), env, vec![n], |caps, s| {
+            cbv_simprocs_erase(s, Name::cast_ref(&caps[0]))
+        })
     });
     Ok(())
 }

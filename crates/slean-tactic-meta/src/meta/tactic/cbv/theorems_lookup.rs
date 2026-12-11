@@ -3,7 +3,7 @@
 //! in an environment extension (it avoids repeated `mkTheoremFromDecl` calls).
 
 use lean_containers::PersistentHashMapExt;
-use lean_obj::{LArray, Obj};
+use lean_obj::{LArray, Obj, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::EnvExtension;
@@ -45,13 +45,15 @@ fn get_cache(m: &mut MetaM<'_>) -> CbvTheoremsLookupState {
     )
 }
 
+/// The cache updated by `f`, over the key and value it records (`captures`).
 fn modify_cache(
     m: &mut MetaM<'_>,
-    f: impl Fn(CbvTheoremsLookupState) -> CbvTheoremsLookupState + 'static,
+    captures: Vec<lean_obj::Obj>,
+    f: fn(&[lean_obj::Obj], CbvTheoremsLookupState) -> CbvTheoremsLookupState,
 ) {
     use slean_core::rt::core_m::CoreOps;
     m.inner_mut()
-        .modify_env(|env| crate::ext::env_ext_modify_state(&ext(), env, f));
+        .modify_env(|env| crate::ext::env_ext_modify_state(&ext(), env, captures, f));
 }
 
 type NameMap<V> = PersistentHashMap<Name, V>;
@@ -75,7 +77,8 @@ pub fn get_eqn_theorems(m: &mut MetaM<'_>, fn_name: &Name) -> MetaResult<Theorem
     }
     let thms = theorems_insert_many(empty_theorems(), &ts);
     let (k, v) = (fn_name.clone(), thms.clone());
-    modify_cache(m, move |cache| {
+    modify_cache(m, vec![k.into_obj(), v.into_obj()], |caps, cache| {
+        let (k, v) = (Name::cast_ref(&caps[0]), Theorems::cast_ref(&caps[1]));
         let eqns = NameMap::<Theorems>::from_obj(cache.eqn_theorems().clone());
         let eqns = eqns.insert(k.clone(), v.clone());
         cache.with_eqn_theorems(eqns.into_obj())
@@ -99,7 +102,8 @@ pub fn get_unfold_theorem(m: &mut MetaM<'_>, fn_name: &Name) -> MetaResult<Optio
     };
     let thm = mk_theorem_from_decl(m, &unfold_eqn)?;
     let (k, v) = (fn_name.clone(), thm.clone());
-    modify_cache(m, move |cache| {
+    modify_cache(m, vec![k.into_obj(), v.into_obj()], |caps, cache| {
+        let (k, v) = (Name::cast_ref(&caps[0]), Theorem::cast_ref(&caps[1]));
         let unfolds = NameMap::<Theorem>::from_obj(cache.unfold_theorems().clone());
         let unfolds = unfolds.insert(k.clone(), v.clone());
         cache.with_unfold_theorems(unfolds.into_obj())
@@ -123,7 +127,8 @@ pub fn get_match_theorems(m: &mut MetaM<'_>, matcher_name: &Name) -> MetaResult<
     }
     let thms = theorems_insert_many(empty_theorems(), &ts);
     let (k, v) = (matcher_name.clone(), thms.clone());
-    modify_cache(m, move |cache| {
+    modify_cache(m, vec![k.into_obj(), v.into_obj()], |caps, cache| {
+        let (k, v) = (Name::cast_ref(&caps[0]), Theorems::cast_ref(&caps[1]));
         let matches = NameMap::<Theorems>::from_obj(cache.match_theorems().clone());
         let matches = matches.insert(k.clone(), v.clone());
         cache.with_match_theorems(matches.into_obj())

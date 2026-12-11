@@ -2371,8 +2371,8 @@ fn expand_user_tactic(
                 let mut acc: Vec<TSyntax> = Vec::new();
                 for i in initial_tree_size..PersistentArrayExt::size(&trees) {
                     let tree = PersistentArrayExt::get(&trees, i).expect("in bounds").clone();
-                    let env = env.clone();
-                    let f = Closure::from_fn(3, move |args| {
+                    let f = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |caps, args| {
+                        let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[0]);
                         let mut acc = LArray::<TSyntax>::from_obj(args[2].clone());
                         let info = lean_types::lean::elab::info_tree::types::Info::from_obj(args[1].clone());
                         if let InfoView::OfCustomInfo { i } = info.view() {

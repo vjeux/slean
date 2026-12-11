@@ -2,8 +2,8 @@
 //! `ScopedEnvExtension.getState`/`modifyState`, through Lean's compiled functions (lean-calls) on
 //! the extensions' global objects.
 
-use lean_obj::Value;
 use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::environment::{
     EnvExtension, EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi, WriteLog,
@@ -23,15 +23,17 @@ pub fn env_ext_get_state<S: Value>(
 }
 
 /// `ext.modifyState env f` for an `EnvExtension σ` (its own async mode, `bumpGen := true`,
-/// `log := .missing`).
+/// `log := .missing`): `f` gets the Lean values it uses as `captures` (the closure's own fixed
+/// arguments, spec 003 FR13).
 pub fn env_ext_modify_state<S: Value>(
     ext: &EnvExtension<S>,
     env: LeanEnvironment,
-    f: impl Fn(S) -> S + 'static,
+    captures: Vec<Obj>,
+    f: fn(&[Obj], S) -> S,
 ) -> LeanEnvironment {
     let mode = ext.async_mode().clone();
-    let f = Closure::from_fn(1, move |mut args| {
-        f(S::from_obj(args.pop().expect("one argument"))).into_obj()
+    let f = Closure::from_fn_with(captures, 1, move |caps, mut args| {
+        f(caps, S::from_obj(args.pop().expect("one argument"))).into_obj()
     });
     lean_calls::lean::environment::env_extension_modify_state(
         ext.clone(),
@@ -61,14 +63,16 @@ pub fn scoped_get_state<A: Value, B: Value, S: Value>(
     lean_calls::lean::scoped_env_extension::get_state(inst, ext, env, &mode, false)
 }
 
-/// `ext.modifyState env f` for a `ScopedEnvExtension α β σ`.
+/// `ext.modifyState env f` for a `ScopedEnvExtension α β σ`, `f` over its `captures` as
+/// [`env_ext_modify_state`]'s.
 pub fn scoped_modify_state<A: Value, B: Value, S: Value>(
     ext: &ScopedEnvExtension<A, B, S>,
     env: LeanEnvironment,
-    f: impl Fn(S) -> S + 'static,
+    captures: Vec<Obj>,
+    f: fn(&[Obj], S) -> S,
 ) -> LeanEnvironment {
-    let f = Closure::from_fn(1, move |mut args| {
-        f(S::from_obj(args.pop().expect("one argument"))).into_obj()
+    let f = Closure::from_fn_with(captures, 1, move |caps, mut args| {
+        f(caps, S::from_obj(args.pop().expect("one argument"))).into_obj()
     });
     lean_calls::lean::scoped_env_extension::modify_state(ext.clone(), env, f.into_obj())
 }
