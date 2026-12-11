@@ -2814,12 +2814,14 @@ pub fn synthesize_inst_mvar_core(
                 indent_expr(ty),
                 msg,
             ];
-            lean_calls::lean::elab::term::term_elab_m::throw_named_error_at_synthesize_inst_mvar_core(
+            return throw_named_error(
                 m,
                 LEAN_SYNTH_INSTANCE_FAILED.get().clone(),
-                parts.into_iter().reduce(MessageData::compose).expect("nonempty"),
-            )?;
-            unreachable!("throwNamedError returns no value")
+                parts
+                    .into_iter()
+                    .reduce(MessageData::compose)
+                    .expect("nonempty"),
+            );
         }
         _ => unreachable!("LOption has three constructors"),
     }
@@ -4241,33 +4243,36 @@ pub fn apply_attributes_core(
         if is_anonymous {
             return Ok(Obj::boxed(0));
         }
-        let body = Closure::from_monadic_fn_with::<TermFamily>(
-            caps.to_vec(),
-            0,
-            |m, caps, _args| {
+        let body =
+            Closure::from_monadic_fn_with::<TermFamily>(caps.to_vec(), 0, |m, caps, _args| {
                 (|| -> TermResult<()> {
-                use lean_types::lean::elab::attributes::AttributeApi as _;
-                let dn = Name::cast_ref(&caps[0]);
-                for attr in LArray::<Attribute>::cast_ref(&caps[1]).iter() {
-                    let exporting = attr.kind() as u8 != lean_types::lean::attributes::AttributeKind::Local as u8
-                        && !lean_calls::lean::private_name::is_private_name(dn);
-                    let k = Closure::from_monadic_fn_with::<TermFamily>(
-                        vec![caps[0].clone(), attr.clone().into_obj(), caps[2].clone()],
-                        0,
-                        |m, caps, _args| {
-                            apply_attribute(m, Name::cast_ref(&caps[0]), Attribute::cast_ref(&caps[1]), Time::cast_ref(&caps[2]))
+                    use lean_types::lean::elab::attributes::AttributeApi as _;
+                    let dn = Name::cast_ref(&caps[0]);
+                    for attr in LArray::<Attribute>::cast_ref(&caps[1]).iter() {
+                        let exporting = attr.kind() as u8
+                            != lean_types::lean::attributes::AttributeKind::Local as u8
+                            && !lean_calls::lean::private_name::is_private_name(dn);
+                        let k = Closure::from_monadic_fn_with::<TermFamily>(
+                            vec![caps[0].clone(), attr.clone().into_obj(), caps[2].clone()],
+                            0,
+                            |m, caps, _args| {
+                                apply_attribute(
+                                    m,
+                                    Name::cast_ref(&caps[0]),
+                                    Attribute::cast_ref(&caps[1]),
+                                    Time::cast_ref(&caps[2]),
+                                )
                                 .map(|()| Obj::boxed(0))
                                 .map_err(|e| e.into_obj())
-                        },
-                    );
-                    lean_calls::lean::elab::term::term_elab_m::with_exporting_at_apply_attributes_core(m, k.into_obj(), exporting)?;
-                }
-                Ok(())
-            })()
-            .map(|()| Obj::boxed(0))
-            .map_err(|e| e.into_obj())
-            },
-        );
+                            },
+                        );
+                        with_exporting(m, k.into_obj(), exporting)?;
+                    }
+                    Ok(())
+                })()
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+            });
         with_decl_name(m, Name::from_obj(caps[0].clone()), body.into_obj())
             .map_err(|e| e.into_obj())
     });
@@ -4889,11 +4894,17 @@ pub fn mvar_error_info_log_error_add_arg_name(
 ) -> TermResult<MessageData> {
     use lean_types::lean::elab::term::term_elab_m::{MVarErrorInfoApi as _, TermStateApi as _};
     let names = m.with_state(|s| s.mvar_arg_names().clone());
-    let found = lean_calls::lean::elab::term::term_elab_m::mvar_arg_names_find_at_add_arg_name(
-        &names,
-        info.mvar_id(),
-    );
-    let Some(arg_name) = found.get().cloned() else {
+    let found = {
+        use lean_containers::tree_map::TreeMapExt as _;
+        use lean_types::lean::expr::MVarIdApi as _;
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<MVarId, Name>::cast_ref(&names)
+            .get(
+                |a, b| lean_containers::name::quick_cmp(a.name(), b.name()),
+                info.mvar_id(),
+            )
+            .cloned()
+    };
+    let Some(arg_name) = found else {
         return Ok(msg);
     };
     if lean_calls::init::prelude::has_macro_scopes(&arg_name) {
@@ -5117,11 +5128,19 @@ pub fn inst_to_string_lval_levels_to_string(
     if levels.iter().next().is_none() {
         return LString::new("");
     }
-    let strs = lean_calls::lean::elab::term::term_elab_m::level_strings_at_levels_to_string(
-        levels,
-        lean_types::List::nil(),
-    );
-    let strs: Vec<String> = strs.iter().map(|s| s.as_str().to_string()).collect();
+    // `levels.map toString` (`Level.instToString`)
+    let to_string = lean_calls::lean::level::INST_TO_STRING
+        .get()
+        .clone()
+        .into_obj();
+    let strs: Vec<String> = levels
+        .iter()
+        .map(|l| {
+            LString::from_obj(Closure::cast_ref(&to_string).apply(vec![l.clone().into_obj()]))
+                .as_str()
+                .to_string()
+        })
+        .collect();
     LString::new(&format!(".{{{}}}", strs.join(",")))
 }
 
@@ -5500,4 +5519,30 @@ pub fn with_macro_expansion(
             Ok(InfoTree::node(info, trees))
         },
     )
+}
+
+/// `withExporting x isExporting` in `TermElabM` (Lean/Environment.lean): `x` with the environment's
+/// exporting flag set (put back after, also on error); nothing changes outside a module or when the
+/// flag already has that value (`modifyEnv` resets the caches).
+pub fn with_exporting(m: &mut TermM<'_>, x: Obj, is_exporting: bool) -> TermResult<Obj> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let old = env.is_exporting();
+    if !lean_calls::lean::environment::header(&env).is_module() || old == is_exporting {
+        return run(m, &x);
+    }
+    slean_meta::imports::meta_modify_env(m.inner_mut(), |e| {
+        lean_calls::lean::environment::set_exporting(e, is_exporting)
+    });
+    let r = run(m, &x);
+    slean_meta::imports::meta_modify_env(m.inner_mut(), |e| {
+        lean_calls::lean::environment::set_exporting(e, old)
+    });
+    r
+}
+
+/// `throwNamedError name msg` in `TermElabM`: [`throw_error`] of the message tagged with the error
+/// name.
+pub fn throw_named_error<T>(m: &mut TermM<'_>, name: Name, msg: MessageData) -> TermResult<T> {
+    throw_error(m, lean_calls::lean::message::tag_with_error_name(msg, name))
 }

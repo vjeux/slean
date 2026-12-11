@@ -1232,11 +1232,7 @@ fn elab_attr_ident(
         )
         .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::term::term_elab_m::with_exporting_at_apply_attributes_core(
-        t,
-        rec.into_obj(),
-        exporting,
-    )?;
+    crate::term::term_elab_m::with_exporting(t, rec.into_obj(), exporting)?;
     lean_calls::lean::elab::term::term_elab_m::apply_attributes(
         t,
         decl_name.clone(),
