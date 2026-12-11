@@ -1,0 +1,1842 @@
+{
+  "date": "2026-12-08T10:44:44Z",
+  "commit": "9f7fa1bb6ebb",
+  "slean": "286ed1babaa6",
+  "reference": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "runs": 3,
+  "items": [
+    {
+      "corpus": "lean-core",
+      "id": "lean-core",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 788370647306,
+        "wall_s": 132.79604058,
+        "user_s": 131.782082,
+        "sys_s": 0.259747,
+        "max_rss_kb": 1202048,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 252508253066,
+        "wall_s": 16.044840151,
+        "user_s": 60.562301,
+        "sys_s": 0.489462,
+        "max_rss_kb": 1543684,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "lean-core/LeanChecker",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 60424510874,
+        "wall_s": 9.2574386,
+        "user_s": 9.156447,
+        "sys_s": 0.028331,
+        "max_rss_kb": 192228,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 19686583824,
+        "wall_s": 1.100197045,
+        "user_s": 3.442135,
+        "sys_s": 0.116505,
+        "max_rss_kb": 299892,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "lean-core/Leanc",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 35000989950,
+        "wall_s": 5.245972377,
+        "user_s": 5.179129,
+        "sys_s": 0.024765,
+        "max_rss_kb": 163880,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 11223882214,
+        "wall_s": 0.655753074,
+        "user_s": 1.741851,
+        "sys_s": 0.066384,
+        "max_rss_kb": 177760,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "lean-core/LeanExport",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 62458340075,
+        "wall_s": 9.582517426,
+        "user_s": 9.482303,
+        "sys_s": 0.029095,
+        "max_rss_kb": 194152,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 20298721642,
+        "wall_s": 0.987724071,
+        "user_s": 3.615443,
+        "sys_s": 0.120176,
+        "max_rss_kb": 324316,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "lean-core/LeanIR",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 68134218392,
+        "wall_s": 10.728198392,
+        "user_s": 10.639878,
+        "sys_s": 0.046486,
+        "max_rss_kb": 204188,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 22385058895,
+        "wall_s": 1.156621985,
+        "user_s": 4.014587,
+        "sys_s": 0.130047,
+        "max_rss_kb": 345340,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "olean/Init/j1",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 314695989686,
+        "wall_s": 52.486354792,
+        "user_s": 51.744034,
+        "sys_s": 0.215679,
+        "max_rss_kb": 584996,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 100408683032,
+        "wall_s": 22.195051544,
+        "user_s": 27.633943,
+        "sys_s": 0.473368,
+        "max_rss_kb": 986040,
+        "major_faults": 0
+      },
+      "notes": [
+        "leanchecker's replay skips unsafe and partial constants, which slean checks"
+      ]
+    },
+    {
+      "corpus": "lean-core",
+      "id": "olean/Lean",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 619430210022,
+        "wall_s": 109.540531134,
+        "user_s": 108.012317,
+        "sys_s": 0.553443,
+        "max_rss_kb": 1665768,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 257037834411,
+        "wall_s": 3.822075647,
+        "user_s": 76.719815,
+        "sys_s": 2.678716,
+        "max_rss_kb": 6252964,
+        "major_faults": 0
+      },
+      "notes": [
+        "leanchecker's replay skips unsafe and partial constants, which slean checks"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/app-lam",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 29170653111,
+        "wall_s": 3.71907968,
+        "user_s": 3.5814909999999998,
+        "sys_s": 0.106145,
+        "max_rss_kb": 1498932,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 22194926760,
+        "wall_s": 12.113148177,
+        "user_s": 11.500416,
+        "sys_s": 0.526851,
+        "max_rss_kb": 1587940,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/args-before-unfold",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 228039675,
+        "wall_s": 0.062837901,
+        "user_s": 0.039118,
+        "sys_s": 0.017614,
+        "max_rss_kb": 105064,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 31615590,
+        "wall_s": 0.024106004,
+        "user_s": 0.009417,
+        "sys_s": 0.008732,
+        "max_rss_kb": 45268,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/beta-ladder",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 10012905316,
+        "wall_s": 1.196805346,
+        "user_s": 1.138042,
+        "sys_s": 0.042539,
+        "max_rss_kb": 549068,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 6357756274,
+        "wall_s": 2.976837345,
+        "user_s": 2.800576,
+        "sys_s": 0.15199,
+        "max_rss_kb": 464040,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/church-numerals",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 294347042,
+        "wall_s": 0.072857247,
+        "user_s": 0.050401,
+        "sys_s": 0.020063,
+        "max_rss_kb": 117664,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 116001581,
+        "wall_s": 0.03304978,
+        "user_s": 0.019477,
+        "sys_s": 0.012483,
+        "max_rss_kb": 45212,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/discarded-argument",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 1001143023,
+        "wall_s": 0.131870104,
+        "user_s": 0.106905,
+        "sys_s": 0.022425,
+        "max_rss_kb": 104516,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 524274840,
+        "wall_s": 0.06692803,
+        "user_s": 0.050348,
+        "sys_s": 0.013858,
+        "max_rss_kb": 45412,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/discarded-argument-match",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 862600733,
+        "wall_s": 0.119086532,
+        "user_s": 0.098128,
+        "sys_s": 0.019103,
+        "max_rss_kb": 106924,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 516658910,
+        "wall_s": 0.0685876,
+        "user_s": 0.054367,
+        "sys_s": 0.011828,
+        "max_rss_kb": 45216,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/folded-constant-first",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 255997157,
+        "wall_s": 0.068171322,
+        "user_s": 0.045973,
+        "sys_s": 0.019984,
+        "max_rss_kb": 107740,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 48078084,
+        "wall_s": 0.026693608,
+        "user_s": 0.01386,
+        "sys_s": 0.008982,
+        "max_rss_kb": 45284,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/folded-constant-last",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 255861517,
+        "wall_s": 0.068544294,
+        "user_s": 0.045753,
+        "sys_s": 0.017164,
+        "max_rss_kb": 107736,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 47969811,
+        "wall_s": 0.026368682,
+        "user_s": 0.012273,
+        "sys_s": 0.007783,
+        "max_rss_kb": 45232,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/fueled-chain",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 777722811,
+        "wall_s": 0.128217176,
+        "user_s": 0.108324,
+        "sys_s": 0.016783,
+        "max_rss_kb": 115044,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 302138104,
+        "wall_s": 0.052590666,
+        "user_s": 0.042854,
+        "sys_s": 0.011808,
+        "max_rss_kb": 45200,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/gf3-matrix-product",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 10887667555,
+        "wall_s": 2.341372864,
+        "user_s": 1.547938,
+        "sys_s": 0.774583,
+        "max_rss_kb": 3730624,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 16915900213,
+        "wall_s": 3.352124642,
+        "user_s": 2.6180909999999997,
+        "sys_s": 0.703021,
+        "max_rss_kb": 3262260,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/grind-field-kernel-cancel",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 154534435433,
+        "wall_s": 29.468690422,
+        "user_s": 29.078963,
+        "sys_s": 0.182864,
+        "max_rss_kb": 387236,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 65616543170,
+        "wall_s": 10.669302993,
+        "user_s": 17.703866,
+        "sys_s": 0.158814,
+        "max_rss_kb": 406792,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/grind-ring-5",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 12969385036,
+        "wall_s": 1.990988061,
+        "user_s": 1.9509400000000001,
+        "sys_s": 0.026446,
+        "max_rss_kb": 270596,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 6039517850,
+        "wall_s": 0.922839343,
+        "user_s": 1.113767,
+        "sys_s": 0.048547,
+        "max_rss_kb": 117312,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/identical-nesting",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181392278,
+        "wall_s": 0.062936198,
+        "user_s": 0.039884,
+        "sys_s": 0.017159,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 3879361,
+        "wall_s": 0.021451374,
+        "user_s": 0.009023,
+        "sys_s": 0.011319,
+        "max_rss_kb": 45260,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/irrelevance-before-evaluation",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 185408754,
+        "wall_s": 0.062607624,
+        "user_s": 0.038876,
+        "sys_s": 0.017676,
+        "max_rss_kb": 104756,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4914123,
+        "wall_s": 0.022164593,
+        "user_s": 0.00821,
+        "sys_s": 0.012669,
+        "max_rss_kb": 45260,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/irrelevance-refutes",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183536658,
+        "wall_s": 0.060532331,
+        "user_s": 0.039201,
+        "sys_s": 0.014731,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4546092,
+        "wall_s": 0.021365891,
+        "user_s": 0.009599,
+        "sys_s": 0.011765,
+        "max_rss_kb": 45336,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/ite-taken-branch",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 116826684969,
+        "wall_s": 20.120278901,
+        "user_s": 19.73332,
+        "sys_s": 0.222947,
+        "max_rss_kb": 1745260,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 79749480323,
+        "wall_s": 12.263284377,
+        "user_s": 18.044975,
+        "sys_s": 0.325859,
+        "max_rss_kb": 1062364,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/ite-taken-branch-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 40634460872,
+        "wall_s": 6.866621159,
+        "user_s": 6.709748,
+        "sys_s": 0.108466,
+        "max_rss_kb": 1741296,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 27144192774,
+        "wall_s": 5.835343749,
+        "user_s": 5.744287,
+        "sys_s": 0.168017,
+        "max_rss_kb": 538908,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/let-fold",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 358723024,
+        "wall_s": 0.080431925,
+        "user_s": 0.055176,
+        "sys_s": 0.020449,
+        "max_rss_kb": 106572,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 54410635,
+        "wall_s": 0.025466552,
+        "user_s": 0.014692,
+        "sys_s": 0.011812,
+        "max_rss_kb": 45276,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/let-ladder",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 6043734123,
+        "wall_s": 0.701175078,
+        "user_s": 0.665438,
+        "sys_s": 0.026698,
+        "max_rss_kb": 348604,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 3502777643,
+        "wall_s": 1.329246791,
+        "user_s": 1.225575,
+        "sys_s": 0.08413,
+        "max_rss_kb": 235640,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/loop-unfolded-once",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 3077421456,
+        "wall_s": 0.42414734,
+        "user_s": 0.399742,
+        "sys_s": 0.018616,
+        "max_rss_kb": 115008,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 916280350,
+        "wall_s": 0.066529835,
+        "user_s": 0.132849,
+        "sys_s": 0.014545,
+        "max_rss_kb": 45220,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/loop-unfolded-once-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 85355086459,
+        "wall_s": 10.250286248,
+        "user_s": 10.151426,
+        "sys_s": 0.020631,
+        "max_rss_kb": 114696,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12727200782,
+        "wall_s": 1.3608164600000001,
+        "user_s": 1.414689,
+        "sys_s": 0.024505,
+        "max_rss_kb": 45248,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-list-deep-n21",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 16164564167,
+        "wall_s": 2.895456804,
+        "user_s": 2.8204320000000003,
+        "sys_s": 0.053853,
+        "max_rss_kb": 717116,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 10998351906,
+        "wall_s": 2.444641925,
+        "user_s": 2.366981,
+        "sys_s": 0.073195,
+        "max_rss_kb": 202100,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-list-deep-n36",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 212055354643,
+        "wall_s": 47.531463826,
+        "user_s": 45.741712,
+        "sys_s": 1.188384,
+        "max_rss_kb": 8174500,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 149735609409,
+        "wall_s": 63.11559733,
+        "user_s": 61.844161,
+        "sys_s": 0.741547,
+        "max_rss_kb": 1980480,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-list-pair-n21",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 110788348413,
+        "wall_s": 21.962194426,
+        "user_s": 21.573176,
+        "sys_s": 0.248413,
+        "max_rss_kb": 4167876,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 84138161880,
+        "wall_s": 32.005158053,
+        "user_s": 30.800514,
+        "sys_s": 1.064838,
+        "max_rss_kb": 3233216,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-list-pair-n7",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 10270748194,
+        "wall_s": 1.8686127479999999,
+        "user_s": 1.817207,
+        "sys_s": 0.035933,
+        "max_rss_kb": 475248,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 7433204763,
+        "wall_s": 1.962588911,
+        "user_s": 1.852691,
+        "sys_s": 0.105322,
+        "max_rss_kb": 278804,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-string-n4",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 21287531562,
+        "wall_s": 3.141631925,
+        "user_s": 3.09803,
+        "sys_s": 0.028139,
+        "max_rss_kb": 161296,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 7133649594,
+        "wall_s": 0.37871585,
+        "user_s": 1.101095,
+        "sys_s": 0.05018,
+        "max_rss_kb": 120824,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-string-pair-n9",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 49208589844,
+        "wall_s": 7.787821249,
+        "user_s": 7.674952,
+        "sys_s": 0.070504,
+        "max_rss_kb": 1042692,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 28318529175,
+        "wall_s": 5.554967289,
+        "user_s": 6.155671,
+        "sys_s": 0.159483,
+        "max_rss_kb": 420124,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-app-lazy-delta",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 12408738352,
+        "wall_s": 2.63539723,
+        "user_s": 2.565334,
+        "sys_s": 0.049414,
+        "max_rss_kb": 637036,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9645893885,
+        "wall_s": 2.679201162,
+        "user_s": 2.527299,
+        "sys_s": 0.140424,
+        "max_rss_kb": 418892,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-applied-struct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 84014856839,
+        "wall_s": 21.493224848,
+        "user_s": 21.179898,
+        "sys_s": 0.21532,
+        "max_rss_kb": 1497256,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 66606740467,
+        "wall_s": 9.503887807,
+        "user_s": 13.914134,
+        "sys_s": 0.474371,
+        "max_rss_kb": 1351140,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-applied-struct-arg-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 28151481099,
+        "wall_s": 7.269278956,
+        "user_s": 7.092426,
+        "sys_s": 0.124447,
+        "max_rss_kb": 1497892,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 45070017342,
+        "wall_s": 5.13525642,
+        "user_s": 9.551199,
+        "sys_s": 0.465702,
+        "max_rss_kb": 1329844,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-applied-struct-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 29327676620,
+        "wall_s": 7.714209769,
+        "user_s": 7.537019,
+        "sys_s": 0.114844,
+        "max_rss_kb": 1497864,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 22534249338,
+        "wall_s": 5.035519501,
+        "user_s": 4.743991,
+        "sys_s": 0.245528,
+        "max_rss_kb": 685220,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-cheap-struct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 219475507,
+        "wall_s": 0.063260321,
+        "user_s": 0.039709,
+        "sys_s": 0.01963,
+        "max_rss_kb": 104768,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14568838,
+        "wall_s": 0.022546198,
+        "user_s": 0.009388,
+        "sys_s": 0.012291,
+        "max_rss_kb": 45208,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-lazy-struct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 199192721,
+        "wall_s": 0.061451742,
+        "user_s": 0.040864,
+        "sys_s": 0.018623,
+        "max_rss_kb": 104760,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 8968717,
+        "wall_s": 0.022610827,
+        "user_s": 0.011495,
+        "sys_s": 0.009279,
+        "max_rss_kb": 45272,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-stuck-struct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 202113977,
+        "wall_s": 0.061857394,
+        "user_s": 0.039423,
+        "sys_s": 0.018104,
+        "max_rss_kb": 104768,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9802030,
+        "wall_s": 0.023618786,
+        "user_s": 0.010115,
+        "sys_s": 0.009589,
+        "max_rss_kb": 45064,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/prop-struct-projections",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 605691545,
+        "wall_s": 0.101093037,
+        "user_s": 0.079482,
+        "sys_s": 0.015114,
+        "max_rss_kb": 110936,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 224683490,
+        "wall_s": 0.031939466,
+        "user_s": 0.033553,
+        "sys_s": 0.014975,
+        "max_rss_kb": 45176,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/refute-cheap-first",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 234031377,
+        "wall_s": 0.066260477,
+        "user_s": 0.043353,
+        "sys_s": 0.017818,
+        "max_rss_kb": 106356,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 5451240,
+        "wall_s": 0.02321098,
+        "user_s": 0.008078,
+        "sys_s": 0.011581,
+        "max_rss_kb": 45224,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/refute-cheap-last",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 1068468662,
+        "wall_s": 0.140253305,
+        "user_s": 0.11685,
+        "sys_s": 0.020546,
+        "max_rss_kb": 106384,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 534978924,
+        "wall_s": 0.068897133,
+        "user_s": 0.056795,
+        "sys_s": 0.009013,
+        "max_rss_kb": 45244,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/repeated-subproblem",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183579473,
+        "wall_s": 0.059395851,
+        "user_s": 0.037632,
+        "sys_s": 0.019607,
+        "max_rss_kb": 104748,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4974239,
+        "wall_s": 0.020961507,
+        "user_s": 0.009481,
+        "sys_s": 0.009281,
+        "max_rss_kb": 45264,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/shared-subterm",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 359075911,
+        "wall_s": 0.076901998,
+        "user_s": 0.048862,
+        "sys_s": 0.019583,
+        "max_rss_kb": 111868,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 115145288,
+        "wall_s": 0.03272964,
+        "user_s": 0.019883,
+        "sys_s": 0.008172,
+        "max_rss_kb": 44992,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/shift-cascade",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 287457555,
+        "wall_s": 0.071352386,
+        "user_s": 0.049985,
+        "sys_s": 0.017962,
+        "max_rss_kb": 106832,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 28863460,
+        "wall_s": 0.025624641,
+        "user_s": 0.011366,
+        "sys_s": 0.008996,
+        "max_rss_kb": 45264,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/short-circuit-and",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 105634524819,
+        "wall_s": 19.308623769,
+        "user_s": 18.959845,
+        "sys_s": 0.235461,
+        "max_rss_kb": 1600700,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 71520230287,
+        "wall_s": 15.983946869,
+        "user_s": 15.81854,
+        "sys_s": 0.175873,
+        "max_rss_kb": 493116,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/short-circuit-and-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 37063239372,
+        "wall_s": 6.924188947,
+        "user_s": 6.802328,
+        "sys_s": 0.088686,
+        "max_rss_kb": 1601352,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 24934664179,
+        "wall_s": 5.224538451,
+        "user_s": 5.096177,
+        "sys_s": 0.180736,
+        "max_rss_kb": 492508,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/unfold-before-literal",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 87206870182,
+        "wall_s": 22.192776477,
+        "user_s": 21.833743,
+        "sys_s": 0.252991,
+        "max_rss_kb": 1497236,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 65719259614,
+        "wall_s": 14.283015734,
+        "user_s": 13.960172,
+        "sys_s": 0.240836,
+        "max_rss_kb": 685248,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/unfold-before-literal-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 29156316939,
+        "wall_s": 7.796412124,
+        "user_s": 7.617015,
+        "sys_s": 0.126663,
+        "max_rss_kb": 1497860,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 22536921952,
+        "wall_s": 5.068317377,
+        "user_s": 4.804531,
+        "sys_s": 0.237491,
+        "max_rss_kb": 685116,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/unfold-before-literal-fallback",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 87369029662,
+        "wall_s": 22.119554155,
+        "user_s": 21.747276,
+        "sys_s": 0.241328,
+        "max_rss_kb": 1497232,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 65719010255,
+        "wall_s": 14.183341169,
+        "user_s": 13.773133,
+        "sys_s": 0.252523,
+        "max_rss_kb": 685120,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/unroll-versus-evaluate",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 198250291,
+        "wall_s": 0.064489245,
+        "user_s": 0.04093,
+        "sys_s": 0.021336,
+        "max_rss_kb": 105104,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 8037985,
+        "wall_s": 0.021977863,
+        "user_s": 0.008778,
+        "sys_s": 0.010484,
+        "max_rss_kb": 45256,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/simp",
+      "mode": "elab",
+      "reference": {
+        "instructions": 89377190721,
+        "wall_s": 16.55725804,
+        "user_s": 16.265991,
+        "sys_s": 0.176421,
+        "max_rss_kb": 814044,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/grind",
+      "mode": "elab",
+      "reference": {
+        "instructions": 42293368729,
+        "wall_s": 9.977171968,
+        "user_s": 9.783697,
+        "sys_s": 0.227848,
+        "max_rss_kb": 743688,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/omega",
+      "mode": "elab",
+      "reference": {
+        "instructions": 97039101416,
+        "wall_s": 15.400555331,
+        "user_s": 15.116977,
+        "sys_s": 0.166535,
+        "max_rss_kb": 1518496,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/decide",
+      "mode": "elab",
+      "reference": {
+        "instructions": 86850579744,
+        "wall_s": 17.339712301,
+        "user_s": 17.005973,
+        "sys_s": 0.21895,
+        "max_rss_kb": 1608972,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/bv-decide",
+      "mode": "elab",
+      "reference": {
+        "instructions": 98958857690,
+        "wall_s": 15.478667095,
+        "user_s": 14.64,
+        "sys_s": 0.404175,
+        "max_rss_kb": 936640,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/interpreter",
+      "mode": "elab",
+      "reference": {
+        "instructions": 203414327375,
+        "wall_s": 17.068159665,
+        "user_s": 16.531069,
+        "sys_s": 0.613583,
+        "max_rss_kb": 1785944,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/compiled",
+      "mode": "elab",
+      "reference": {
+        "instructions": 121669303471,
+        "wall_s": 12.567695776,
+        "user_s": 12.385537,
+        "sys_s": 0.070178,
+        "max_rss_kb": 434760,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/codegen",
+      "mode": "elab",
+      "reference": {
+        "instructions": 95658176531,
+        "wall_s": 16.20683859,
+        "user_s": 15.969629,
+        "sys_s": 0.176095,
+        "max_rss_kb": 789484,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/wf-recursion",
+      "mode": "elab",
+      "reference": {
+        "instructions": 70784796700,
+        "wall_s": 11.125023788,
+        "user_s": 12.181436,
+        "sys_s": 0.515065,
+        "max_rss_kb": 1828744,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/structural",
+      "mode": "elab",
+      "reference": {
+        "instructions": 101408041704,
+        "wall_s": 13.963605091,
+        "user_s": 13.829792,
+        "sys_s": 0.403413,
+        "max_rss_kb": 1911536,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/deriving",
+      "mode": "elab",
+      "reference": {
+        "instructions": 90139585731,
+        "wall_s": 14.717755875,
+        "user_s": 14.202755,
+        "sys_s": 0.470875,
+        "max_rss_kb": 1908168,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/parser-macro",
+      "mode": "elab",
+      "reference": {
+        "instructions": 104630587360,
+        "wall_s": 19.646157328,
+        "user_s": 19.48907,
+        "sys_s": 0.449067,
+        "max_rss_kb": 1216276,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/structures",
+      "mode": "elab",
+      "reference": {
+        "instructions": 80087589098,
+        "wall_s": 12.083232297,
+        "user_s": 11.875515,
+        "sys_s": 0.14897,
+        "max_rss_kb": 540636,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/lake-parallel",
+      "mode": "elab",
+      "reference": {
+        "instructions": 1038933037491,
+        "wall_s": 8.59961428,
+        "user_s": 183.830242,
+        "sys_s": 17.971894,
+        "max_rss_kb": 639964,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/startup",
+      "mode": "elab",
+      "reference": {
+        "instructions": 8032277389,
+        "wall_s": 3.527307641,
+        "user_s": 1.894744,
+        "sys_s": 1.633622,
+        "max_rss_kb": 6876100,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/typeclass-grh",
+      "mode": "elab",
+      "reference": {
+        "instructions": 367834222250,
+        "wall_s": 54.219737729,
+        "user_s": 54.348044,
+        "sys_s": 1.770907,
+        "max_rss_kb": 7010296,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/kernel-grh",
+      "mode": "elab",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference not measured: it does not meet the item's expectation: the reference fails (exit code 1): <dir>/bench/KernelCheck.lean:1:0: error: object file '<dir>/.lake/build/lib/lean/Lib/PadicComparison/Crystalline/CrystallineClasses.olean' of module Lib.PadicComparison.Crystalline.CrystallineClasses does not exist",
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/linter-grh",
+      "mode": "elab",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference not measured: it does not meet the item's expectation: the reference fails (exit code 1): <dir>/bench/grh/EigenQuotient.lean:1:0: error: object file '<dir>/.lake/build/lib/lean/Lib/PadicHodge/Comparison/CrystallineLimit.olean' of module Lib.PadicHodge.Comparison.CrystallineLimit does not exist",
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/aesop",
+      "mode": "elab",
+      "reference": {
+        "instructions": 121325096768,
+        "wall_s": 18.986429024,
+        "user_s": 17.204088,
+        "sys_s": 1.708129,
+        "max_rss_kb": 7101468,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/tactics",
+      "mode": "elab",
+      "reference": {
+        "instructions": 54849000942,
+        "wall_s": 10.426531276,
+        "user_s": 8.654507,
+        "sys_s": 1.659312,
+        "max_rss_kb": 7210888,
+        "major_faults": 0
+      },
+      "slean": null,
+      "notes": [
+        "slean not measured: declined (this build of slean 0.0.0 does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md))"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/simp",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 27601485103,
+        "wall_s": 4.563764524,
+        "user_s": 4.500686,
+        "sys_s": 0.036898,
+        "max_rss_kb": 364764,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 6500036822,
+        "wall_s": 0.470149886,
+        "user_s": 0.865066,
+        "sys_s": 0.055703,
+        "max_rss_kb": 100324,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/grind",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 27968698910,
+        "wall_s": 4.331304666,
+        "user_s": 4.266194,
+        "sys_s": 0.037117,
+        "max_rss_kb": 281456,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 11208172589,
+        "wall_s": 1.150465755,
+        "user_s": 1.9890210000000002,
+        "sys_s": 0.085143,
+        "max_rss_kb": 158020,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/omega",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 21424306848,
+        "wall_s": 3.138870266,
+        "user_s": 3.081514,
+        "sys_s": 0.035705,
+        "max_rss_kb": 393292,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 10505993542,
+        "wall_s": 1.501902385,
+        "user_s": 1.9304139999999999,
+        "sys_s": 0.06835,
+        "max_rss_kb": 150548,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/decide",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 71395429165,
+        "wall_s": 14.527205079,
+        "user_s": 14.304163,
+        "sys_s": 0.135748,
+        "max_rss_kb": 1238032,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 52107991957,
+        "wall_s": 10.104691324,
+        "user_s": 14.87293,
+        "sys_s": 0.446974,
+        "max_rss_kb": 879500,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/bv-decide",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 117855694221,
+        "wall_s": 17.675861662,
+        "user_s": 17.449137,
+        "sys_s": 0.092965,
+        "max_rss_kb": 474580,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 42273833559,
+        "wall_s": 2.503354639,
+        "user_s": 7.046016,
+        "sys_s": 0.295578,
+        "max_rss_kb": 645744,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/interpreter",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 3842022316,
+        "wall_s": 0.501563571,
+        "user_s": 0.471984,
+        "sys_s": 0.022537,
+        "max_rss_kb": 117064,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 1170449535,
+        "wall_s": 0.071926886,
+        "user_s": 0.165212,
+        "sys_s": 0.021993,
+        "max_rss_kb": 45224,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/compiled",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 29863145571,
+        "wall_s": 4.420090019,
+        "user_s": 4.360347,
+        "sys_s": 0.028126,
+        "max_rss_kb": 155688,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9886565783,
+        "wall_s": 0.606778573,
+        "user_s": 1.546205,
+        "sys_s": 0.055384,
+        "max_rss_kb": 153388,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/codegen",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 21466894009,
+        "wall_s": 3.093661517,
+        "user_s": 3.047194,
+        "sys_s": 0.023063,
+        "max_rss_kb": 143920,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 6699656344,
+        "wall_s": 0.381893725,
+        "user_s": 1.05222,
+        "sys_s": 0.049074,
+        "max_rss_kb": 116280,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/wf-recursion",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 53077103467,
+        "wall_s": 7.689877211,
+        "user_s": 7.534943,
+        "sys_s": 0.029748,
+        "max_rss_kb": 192988,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 19789423209,
+        "wall_s": 1.137760548,
+        "user_s": 4.091052,
+        "sys_s": 0.154758,
+        "max_rss_kb": 442204,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/structural",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 37495450941,
+        "wall_s": 5.596248344,
+        "user_s": 5.531329,
+        "sys_s": 0.025793,
+        "max_rss_kb": 163868,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12357274816,
+        "wall_s": 0.571167511,
+        "user_s": 2.011416,
+        "sys_s": 0.091151,
+        "max_rss_kb": 230176,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/deriving",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 77794509350,
+        "wall_s": 11.110185696,
+        "user_s": 11.002378,
+        "sys_s": 0.039066,
+        "max_rss_kb": 234272,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 25856175391,
+        "wall_s": 1.607338837,
+        "user_s": 5.216409,
+        "sys_s": 0.211498,
+        "max_rss_kb": 537192,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/parser-macro",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 4141308965,
+        "wall_s": 0.450665114,
+        "user_s": 0.42002,
+        "sys_s": 0.021031,
+        "max_rss_kb": 118860,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 1118503706,
+        "wall_s": 0.05837428,
+        "user_s": 0.118268,
+        "sys_s": 0.014125,
+        "max_rss_kb": 45232,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/structures",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 2276670282,
+        "wall_s": 0.300774266,
+        "user_s": 0.276427,
+        "sys_s": 0.020228,
+        "max_rss_kb": 110924,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 710912062,
+        "wall_s": 0.054315462,
+        "user_s": 0.093841,
+        "sys_s": 0.019404,
+        "max_rss_kb": 45248,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/lake-parallel",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 453930264837,
+        "wall_s": 99.484180787,
+        "user_s": 98.88133,
+        "sys_s": 0.072777,
+        "max_rss_kb": 161844,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 81995408426,
+        "wall_s": 6.194846534,
+        "user_s": 24.092388,
+        "sys_s": 0.265464,
+        "max_rss_kb": 780312,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/startup",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 49741571435,
+        "wall_s": 7.191274882,
+        "user_s": 7.099333,
+        "sys_s": 0.032774,
+        "max_rss_kb": 206048,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 16777159615,
+        "wall_s": 0.90858939,
+        "user_s": 3.185026,
+        "sys_s": 0.124029,
+        "max_rss_kb": 330872,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/typeclass-grh",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 571819415748,
+        "wall_s": 96.205690674,
+        "user_s": 95.62101,
+        "sys_s": 0.14711,
+        "max_rss_kb": 870500,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 211609775629,
+        "wall_s": 13.145356981,
+        "user_s": 50.3952,
+        "sys_s": 0.416105,
+        "max_rss_kb": 1284896,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/aesop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 61116376160,
+        "wall_s": 8.494746031,
+        "user_s": 8.400978,
+        "sys_s": 0.03281,
+        "max_rss_kb": 221160,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 21172575258,
+        "wall_s": 1.223220145,
+        "user_s": 4.185468,
+        "sys_s": 0.140893,
+        "max_rss_kb": 434288,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/tactics",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 68785894414,
+        "wall_s": 9.773356434,
+        "user_s": 9.661722,
+        "sys_s": 0.037599,
+        "max_rss_kb": 276460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 23940558772,
+        "wall_s": 1.6662876880000002,
+        "user_s": 4.206226,
+        "sys_s": 0.148161,
+        "max_rss_kb": 370508,
+        "major_faults": 0
+      }
+    }
+  ]
+}

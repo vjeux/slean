@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.ErrorUtils", "symbols": [
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.Elab.ErrorUtils","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Elab_ErrorUtils"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"_private.Lean.Elab.ErrorUtils.0.Nat.toOrdinal","form":"call","modules":2,"references":2,"symbol":"l___private_Lean_Elab_ErrorUtils_0__Nat_toOrdinal"}
+]}

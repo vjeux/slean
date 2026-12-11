@@ -1,0 +1,111 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/SearchM.lean` (Copyright
+//! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's model search monad (`SearchM`: the
+//! search kind and the decision stack over `GoalM`), and `FVarIdSet`'s `Name.quickCmp` order.
+//!
+//! Safe code over lean-types handles and lean-containers; entries from export!.
+
+use super::util::{get, modify};
+use crate::handles::{Res, config};
+use lean_containers::{PersistentArrayExt, TreeSetExt};
+use lean_obj::Nat;
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::expr::FVarId;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{Case, CaseKind};
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::monad::{GoalM, SearchM};
+use lean_types::prelude::*;
+use std::cmp::Ordering;
+
+/// `Search.Kind.rat` (constructor 0); `int` is 1.
+pub const KIND_RAT: u8 = 0;
+pub const KIND_INT: u8 = 1;
+
+pub type FVarIdSet = TreeSet<FVarId>;
+pub type Cases = PersistentArray<Case>;
+
+/// `Name.quickCmpAux n₁ n₂`.
+fn quick_cmp_aux(a: &Name, b: &Name) -> Ordering {
+    match (a.view(), b.view()) {
+        (NameView::Anonymous, NameView::Anonymous) => Ordering::Equal,
+        (NameView::Anonymous, _) => Ordering::Less,
+        (_, NameView::Anonymous) => Ordering::Greater,
+        (NameView::Num { pre: p1, i: v1 }, NameView::Num { pre: p2, i: v2 }) => {
+            v1.cmp(v2).then_with(|| quick_cmp_aux(p1, p2))
+        }
+        (NameView::Num { .. }, NameView::Str { .. }) => Ordering::Less,
+        (NameView::Str { .. }, NameView::Num { .. }) => Ordering::Greater,
+        (NameView::Str { pre: p1, str: s1 }, NameView::Str { pre: p2, str: s2 }) => s1
+            .as_str()
+            .cmp(s2.as_str())
+            .then_with(|| quick_cmp_aux(p1, p2)),
+    }
+}
+
+/// `Name.quickCmp n₁ n₂` (`quickCmpImpl`: pointer equality first): hashes, then the structure.
+pub fn quick_cmp(a: &Name, b: &Name) -> Ordering {
+    if a.ptr_eq(b) {
+        return Ordering::Equal;
+    }
+    let ha = <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(a.obj());
+    let hb = <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(b.obj());
+    ha.cmp(&hb).then_with(|| quick_cmp_aux(a, b))
+}
+
+/// `FVarIdSet`'s order (`Name.quickCmp ·.name ·.name`).
+pub fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
+    quick_cmp(a.name(), b.name())
+}
+
+/// The goal under a `SearchM` handle.
+pub fn goal<'b, 'a>(m: &'b mut SearchM<'a>) -> &'b mut GoalM<'a> {
+    m.inner_mut().inner_mut()
+}
+
+/// `isApprox`: rational assignments allowed.
+pub fn is_approx(m: &mut SearchM<'_>) -> Res<bool> {
+    Ok(m.val() == KIND_RAT)
+}
+
+/// `setImprecise`.
+pub fn set_imprecise(m: &mut SearchM<'_>) -> Res<()> {
+    m.inner_mut().state().update(|s| s.with_precise(false));
+    Ok(())
+}
+
+/// `checkMaxSteps`: one more step; whether the cumulative steps exceed `liaSteps`.
+pub fn check_max_steps(m: &mut SearchM<'_>) -> Res<bool> {
+    m.inner_mut().state().update(|s| {
+        let n = s.steps().add(&Nat::small(1));
+        s.with_steps(n)
+    });
+    let local = m.inner_mut().with_state(|s| s.steps().clone());
+    let g = goal(m);
+    let total = get(g)?.steps().add(&local);
+    Ok(total > *config(g).lia_steps())
+}
+
+/// `saveSteps`: the search's steps added to the cutsat state's.
+pub fn save_steps(m: &mut SearchM<'_>) -> Res<()> {
+    let steps = m.inner_mut().with_state(|s| s.steps().clone());
+    modify(goal(m), |s| {
+        let n = s.steps().add(&steps);
+        s.with_steps(n)
+    });
+    Ok(())
+}
+
+/// `mkCase kind`: a decision variable for the case split, with a snapshot of the cutsat state.
+pub fn mk_case(m: &mut SearchM<'_>, kind: CaseKind) -> Res<FVarId> {
+    let g = goal(m);
+    let fvar_id = slean_meta::basic::MetaOps::mk_fresh_fvar_id(crate::handles::meta(g));
+    let saved = get(g)?;
+    let (f, f2) = (fvar_id.clone(), fvar_id.clone());
+    m.inner_mut().state().update(move |s| {
+        let cases = Cases::from_obj(s.cases().clone()).push(Case::mk(kind, f, saved));
+        let dec = s.dec_vars().clone().insert(fvar_cmp, f2);
+        s.with_cases(cases.into_obj()).with_dec_vars(dec)
+    });
+    modify(goal(m), |s| s.with_case_splits(true));
+    Ok(fvar_id)
+}

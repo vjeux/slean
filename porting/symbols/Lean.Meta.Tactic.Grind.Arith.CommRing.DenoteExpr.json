@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr", "symbols": [
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr"}
+]}

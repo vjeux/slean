@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.MBTC", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.MBTC","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_MBTC"},
+{"boxed":"l_Lean_Meta_Grind_mbtc___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.mbtc","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_mbtc"}
+]}

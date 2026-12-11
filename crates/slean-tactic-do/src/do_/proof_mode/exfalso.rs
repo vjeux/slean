@@ -1,0 +1,71 @@
+//! `Lean.Elab.Tactic.Do.ProofMode.Exfalso` (`Lean/Elab/Tactic/Do/ProofMode/Exfalso.lean`):
+//! `mexfalso`.
+
+use crate::do_::proof_mode::basic::mvar_id_bang;
+use crate::do_::proof_mode::m_goal::{mgoal_to_expr, parse_mgoal_q, spred_mk_pure, with_target};
+use crate::util::{app_c1, meta};
+use crate::{cexpr, name};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
+use lean_types::monad::TacticM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_meta::basic::MetaOps;
+use slean_tactic::calls;
+use slean_tactic::elab::tactic::basic::{get_main_goal, replace_main_goal};
+use slean_tactic::meta::tactic::util::{get_type, throw_error};
+use slean_tactic::runtime::{TacticOps, TacticResult};
+
+name! { SPRED_EXFALSO = "Std.Do.SPred.exfalso" }
+cexpr! { FALSE_EXPR = "False" }
+
+/// `falseProp u σs`: `⌜False⌝`.
+pub fn false_prop(u: &Level, σs: &Expr) -> Expr {
+    spred_mk_pure(u, σs, FALSE_EXPR.get())
+}
+
+/// `elabMExfalso`: `mexfalso`.
+pub fn elab_m_exfalso(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
+    let mvar = get_main_goal(t)?;
+    t.with_mvar_context_tactic(&mvar, |t| {
+        let ty = get_type(meta(t), &mvar)?;
+        let g = meta(t).instantiate_mvars(ty);
+        let Some(goal) = parse_mgoal_q(&g) else {
+            return throw_error(meta(t), m!("not in proof mode"));
+        };
+        let new_goal = with_target(&goal, false_prop(goal.u(), goal.u3c3s()));
+        let m = calls::mk_fresh_expr_synthetic_opaque_mvar(
+            meta(t),
+            mgoal_to_expr(&new_goal),
+            Name::anonymous(),
+        )?;
+        let prf = app_c1(
+            SPRED_EXFALSO.get(),
+            goal.u(),
+            &[
+                goal.u3c3s().clone(),
+                goal.hyps().clone(),
+                goal.target().clone(),
+                m.clone(),
+            ],
+        );
+        calls::assign(meta(t), &mvar, prf);
+        replace_main_goal(t, &List::cons(mvar_id_bang(&m), List::nil()))
+    })
+}
+
+/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+pub mod exports {
+    use super::*;
+
+    pub fn false_prop(u: Level, σs: Expr) -> Expr {
+        super::false_prop(&u, &σs)
+    }
+
+    pub fn elab_m_exfalso(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        super::elab_m_exfalso(t, stx)
+    }
+}

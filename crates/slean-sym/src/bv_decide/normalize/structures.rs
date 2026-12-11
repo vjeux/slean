@@ -1,0 +1,417 @@
+//! Port of `structuresPass`'s body and `structuresPass.postprocess` from Lean v4.36.0's
+//! `src/Lean/Meta/Tactic/BVDecide/Normalize/Structures.lean` (Copyright (c) 2025 Lean FRO, LLC,
+//! Apache 2.0): hypotheses about the fields of the interesting structures in the local context,
+//! then the structure simp lemmas. `addStructureSimpLemmas` stays compiled.
+
+use crate::bv_decide::normalize::basic::{map_simp_hyps, target_mvar_id, with_mvar_context};
+use lean_containers::HashSetExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::simp::simp_m::{
+    Config, ConfigApi, Methods, MethodsApi, Result as R, ResultApi,
+};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+    Hyp, HypApi, HypSource, HypSourceApi, PreProcessContextApi, PreProcessStateApi, TypeAnalysisApi,
+};
+use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
+use lean_types::monad::{PreProcessM, SimpFamily, SymM};
+use lean_types::prelude::*;
+use slean_core::rt::message::{MessageData, of_expr, of_str};
+use slean_meta::basic::MetaOps;
+
+type Res<T> = Result<T, Exception>;
+
+crate::name! {
+    META_TACTIC_BV = "Meta.Tactic.bv",
+    H = "h",
+}
+
+fn sym<'b, 'a>(m: &'b mut PreProcessM<'a>) -> &'b mut SymM<'a> {
+    m.inner_mut().inner_mut().inner_mut()
+}
+
+/// `{}`: `Sym.Simp.Methods` whose procedures return `.rfl`.
+fn default_methods() -> Methods {
+    let rfl = || {
+        Closure::from_monadic_fn::<SimpFamily>(1, |_d, _args| Ok(R::rfl(false, false).into_obj()))
+            .into_obj()
+    };
+    Methods::mk(rfl(), rfl())
+}
+
+fn get_app(e: &Expr) -> (Expr, Vec<Expr>) {
+    let (f, args) = crate::elab::pre_definition::structural::b_rec_on::get_app(e);
+    (f, args.to_vec())
+}
+
+/// `getConstInfo declName` (an inductive type or a constructor), `throwError` on another kind.
+fn const_info(
+    m: &mut PreProcessM<'_>,
+    n: &Name,
+    what: &str,
+) -> Res<lean_types::lean::declaration::ConstantInfo> {
+    use slean_core::rt::core_m::CoreOps;
+    let env = sym(m).inner().inner().env();
+    let found = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+        .get()
+        .cloned();
+    match found {
+        Some(i) => Ok(i),
+        None => {
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    of_str("`"),
+                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                ),
+                of_str(what),
+            );
+            slean_meta::imports::throw_error_meta(sym(m).inner_mut(), msg)
+        }
+    }
+}
+
+/// `PreProcessM.addHyps hyps`.
+fn add_hyps(m: &mut PreProcessM<'_>, hyps: Vec<Hyp>) -> Res<()> {
+    for hyp in &hyps {
+        let t = hyp.r#type().clone();
+        slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+            MessageData::compose(of_str("Learned hypothesis: "), of_expr(&t))
+        })?;
+    }
+    let old: Vec<Hyp> = m.with_state(|s| s.hypotheses().iter().cloned().collect());
+    let all = LArray::from_vec(old.into_iter().chain(hyps).collect());
+    m.state().update(|s| s.with_hypotheses(all));
+    Ok(())
+}
+
+/// `structuresPass.postprocess goal`: the hypotheses simplified with the structure and default
+/// type-analysis lemmas.
+pub fn postprocess(m: &mut PreProcessM<'_>, goal: &MVarId) -> Res<bool> {
+    with_mvar_context(m, goal, |m| {
+        let methods = add_structure_simp_lemmas(m, default_methods())?;
+        let methods = super::type_analysis::add_default_type_analysis_lemmas(m, methods)?;
+        let cfg = m.ctx().config().clone();
+        let config = Config::mk(cfg.max_steps().clone(), Nat::small(2));
+        map_simp_hyps(m, &methods, &config)
+    })
+}
+
+type Item = (Expr, Name, lean_types::List<Level>, Vec<Expr>);
+
+/// `structuresPass.run'`.
+pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
+    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
+    use lean_types::lean::structure::StructureInfoApi;
+    use slean_core::rt::core_m::CoreOps;
+    let interesting = m.with_state(|s| s.type_analysis().interesting_structures().clone());
+    if interesting.is_empty() {
+        return Ok(false);
+    }
+    let goal = m.with_state(|s| target_mvar_id(s.target()));
+    with_mvar_context(m, &goal, |m| {
+        let mut worklist: Vec<Item> = Vec::new();
+        let lctx = sym(m).inner().lctx().clone();
+        for decl in crate::elab::pre_definition::eqns::lctx_decls_pub(&lctx) {
+            if lean_calls::lean::local_context::is_let(&decl, false)
+                || lean_calls::lean::local_context::is_implementation_detail(&decl)
+            {
+                continue;
+            }
+            let ty = lean_calls::lean::local_context::r_type(&decl);
+            let (f, args) = get_app(&ty);
+            let ExprView::Const { decl_name, us } = f.view() else {
+                continue;
+            };
+            if interesting.contains(decl_name) {
+                let fv = Expr::fvar(lean_calls::lean::local_context::fvar_id(&decl));
+                let v = crate::sym_m::share(sym(m), fv)?;
+                worklist.push((v, decl_name.clone(), us.clone(), args));
+            }
+        }
+        let mut new_hyps: Vec<Hyp> = Vec::new();
+        let env = sym(m).inner().inner().env();
+        while let Some((value, struct_const, us, params)) = worklist.pop() {
+            let fields =
+                lean_calls::lean::structure::get_structure_info(env.clone(), struct_const.clone())
+                    .field_names()
+                    .len();
+            let ind_info = const_info(m, &struct_const, "` is not an inductive type")?;
+            let ConstantInfoView::InductInfo { val } = ind_info.view() else {
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        of_str("`"),
+                        lean_calls::lean::message::of_const_name(struct_const.clone(), false),
+                    ),
+                    of_str("` is not an inductive type"),
+                );
+                return slean_meta::imports::throw_error_meta(sym(m).inner_mut(), msg);
+            };
+            let ctor = match val.ctors().iter().next() {
+                Some(c) => c.clone(),
+                None => {
+                    crate::sym_m::lean_panic(
+                        "PANIC at List.head! Init.Data.List.BasicAux:80:12: empty list",
+                    );
+                    Name::anonymous()
+                }
+            };
+            let ctor_info = const_info(m, &ctor, "` is not a constructor")?;
+            let ConstantInfoView::CtorInfo { val: ctor_val } = ctor_info.view() else {
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        of_str("`"),
+                        lean_calls::lean::message::of_const_name(ctor.clone(), false),
+                    ),
+                    of_str("` is not a constructor"),
+                );
+                return slean_meta::imports::throw_error_meta(sym(m).inner_mut(), msg);
+            };
+            let ctor_val = ctor_val.clone();
+            let params_arr = LArray::from_vec(params.clone());
+            for proj in 0..fields {
+                let pv = lean_calls::lean::meta::whnf::mk_proj_fn(
+                    sym(m).inner_mut().inner_mut(),
+                    ctor_val.clone(),
+                    us.clone(),
+                    &params_arr,
+                    Nat::from_u64(proj as u64),
+                    value.clone(),
+                )?;
+                let proj_value = crate::sym_m::share(sym(m), pv)?;
+                let proj_type = crate::infer_type::infer_type(sym(m), proj_value.clone())?;
+                if slean_meta::infer_type::is_prop(sym(m).inner_mut(), &proj_type)? {
+                    new_hyps.push(Hyp::mk(
+                        H.get().clone(),
+                        proj_type,
+                        proj_value.clone(),
+                        HypSource::structure_projection(proj_value),
+                    ));
+                } else {
+                    let (f, args) = get_app(&proj_type);
+                    let ExprView::Const { decl_name, us } = f.view() else {
+                        continue;
+                    };
+                    if interesting.contains(decl_name) {
+                        worklist.push((proj_value, decl_name.clone(), us.clone(), args));
+                    }
+                }
+            }
+        }
+        add_hyps(m, new_hyps)?;
+        postprocess(m, &goal)
+    })
+}
+
+/// `structuresPass._lam_1`.
+pub fn entry_structures_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
+    Ok(lean_obj::Obj::boxed(structures_run(m)? as usize))
+}
+
+/// `structuresPass.postprocess goal`.
+pub fn entry_postprocess(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<bool> {
+    postprocess(m, &goal)
+}
+
+// ----- `addStructureSimpLemmas`
+
+lean_obj::import! {
+    /// `getConstInfoInduct n` at `PreProcessM`, as compiled `addStructureSimpLemmas` specializes it.
+    fn get_const_info_induct(m: &mut PreProcessM<'_>, n: Name) -> Result<lean_types::lean::declaration::InductiveVal, Exception> =
+        "l_Lean_getConstInfoInduct___at___00Lean_Meta_Tactic_BVDecide_Normalize_addStructureSimpLemmas_spec__1"(n, m..11);
+    /// `getConstVal n` at `PreProcessM`, as compiled `addStructureSimpLemmas` specializes it.
+    fn get_const_val(m: &mut PreProcessM<'_>, n: Name) -> Result<lean_types::lean::declaration::ConstantVal, Exception> =
+        "l_Lean_getConstVal___at___00Lean_Meta_Tactic_BVDecide_Normalize_addStructureSimpLemmas_spec__2"(n, m..11);
+}
+
+/// `addStructureSimpLemmas.mkConstAppWithMVars declName`: `declName ?m₁ … ?mₙ`, a pattern for
+/// the ext theorems of `declName`.
+fn mk_const_app_with_mvars(m: &mut lean_types::monad::MetaM<'_>, decl_name: Name) -> Res<Expr> {
+    use lean_types::ProdApi;
+    let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m, decl_name)?;
+    let ty = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
+    let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+        m,
+        ty,
+        lean_types::Option::none(),
+        0,
+    )?;
+    Ok(slean_meta::imports::mk_app_n(c, r.fst()))
+}
+
+/// `addStructureSimpLemmas.findExtIffThms info`: the `_iff` forms of the ext theorems of the
+/// type that exist.
+fn find_ext_iff_thms(
+    m: &mut lean_types::monad::MetaM<'_>,
+    info: &lean_types::lean::declaration::InductiveVal,
+) -> Res<Vec<Name>> {
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
+    use lean_types::lean::meta::tactic::ext::ExtTheoremApi;
+    use slean_core::rt::core_m::CoreOps;
+    let pat = mk_const_app_with_mvars(m, info.to_constant_val().name().clone())?;
+    let thms = lean_calls::lean::meta::tactic::ext::get_ext_theorems(m, pat)?;
+    let env = m.inner().env();
+    let mut out = Vec::new();
+    for thm in thms.iter() {
+        let NameView::Str { pre: root, str: s } = thm.decl_name().view() else {
+            continue;
+        };
+        let ext_iff = Name::str(
+            root.clone(),
+            lean_obj::LString::new(&format!("{}_iff", s.as_str())),
+        );
+        if lean_calls::lean::environment::contains(env.clone(), ext_iff.clone(), true) {
+            out.push(ext_iff);
+        }
+    }
+    Ok(out)
+}
+
+/// `addStructureSimpLemmas methods`: the interesting structures' `ext_iff` theorems after the
+/// methods' `post`; pushing their projections into `ite`/`cond` and reducing a projection of a
+/// constructor after their `pre`.
+pub fn add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> Res<Methods> {
+    use lean_containers::{HashMapExt, HashSetExt};
+    use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
+    use lean_types::lean::meta::sym::simp::simp_m::MethodsApi;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysisApi;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::structures::{ProjInfo, ProjInfoApi};
+    use lean_types::lean_std::data::hash_map::basic::HashMap;
+    use lean_types::lean_std::data::hash_set::basic::HashSet;
+    use slean_core::rt::trace::MetaStack;
+    let mut ext_theorems = super::basic::empty_theorems();
+    let mut proj_fns: HashSet<Name> = HashSet::empty();
+    let mut proj_fn_index: HashMap<Name, ProjInfo> = HashMap::empty();
+    let mut ctor_index: HashMap<Name, Nat> = HashMap::empty();
+    let interesting = m.with_state(|s| s.type_analysis().interesting_structures().clone());
+    let env = {
+        use slean_core::rt::core_m::CoreOps;
+        sym(m).inner().inner().env()
+    };
+    let consts: Vec<Name> = interesting.fold(Vec::new(), |mut v, n| {
+        v.push(n.clone());
+        v
+    });
+    for c in consts {
+        let const_info = get_const_info_induct(m, c.clone())?;
+        let ctor = const_info
+            .ctors()
+            .iter()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| {
+                lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+                    lean_calls::init::util::mk_panic_message_with_decl(
+                        &lean_obj::LString::new("Init.Data.List.BasicAux"),
+                        &lean_obj::LString::new("List.head!"),
+                        Nat::small(80),
+                        Nat::small(12),
+                        &lean_obj::LString::new("empty list"),
+                    ),
+                )
+            });
+        let ctor_arity = lean_calls::lean::expr::get_forall_arity(
+            get_const_val(m, ctor.clone())?.r#type().clone(),
+        );
+        ctor_index = ctor_index.insert(ctor.clone(), ctor_arity);
+        for ext_iff_thm in find_ext_iff_thms(m.meta_m_mut(), &const_info)? {
+            let t = ext_iff_thm.clone();
+            slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), move || {
+                MessageData::compose(
+                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                        "Using ext_iff: ",
+                    )),
+                    lean_calls::lean::message::of_name(t),
+                )
+            })?;
+            let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(
+                m.meta_m_mut(),
+                ext_iff_thm,
+            )?;
+            ext_theorems = lean_calls::lean::meta::sym::simp::theorems::insert(ext_theorems, thm);
+        }
+        let struct_info = lean_calls::lean::structure::get_structure_info(env.clone(), c.clone());
+        let fields = {
+            use lean_types::lean::structure::StructureInfoApi;
+            struct_info.field_names().len()
+        };
+        for proj in 0..fields {
+            let Some(proj_fn) = lean_calls::lean::structure::get_proj_fn_q(
+                &struct_info,
+                &Nat::from_u64(proj as u64),
+            )
+            .get()
+            .cloned() else {
+                continue;
+            };
+            let arity = lean_calls::lean::expr::get_forall_arity(
+                get_const_val(m, proj_fn.clone())?.r#type().clone(),
+            );
+            proj_fns = proj_fns.insert(proj_fn.clone());
+            let info = ProjInfo::mk(
+                arity,
+                Nat::from_u64(proj as u64).add(const_info.num_params()),
+                ctor.clone(),
+            );
+            proj_fn_index = proj_fn_index.insert(proj_fn, info);
+        }
+    }
+    let post = super::basic::simproc_and_then(
+        methods.post().clone(),
+        super::basic::theorems_rewrite_simproc(ext_theorems),
+    );
+    // `methods.pre >> applyIteSimproc projFns >> applyCondSimproc projFns >> projCtorProc …`
+    let ite = Closure::from_monadic_fn_with::<SimpFamily>(
+        vec![proj_fns.clone().into_obj()],
+        1,
+        |d, caps, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            super::procs::apply_ite_simproc(d, HashSet::<Name>::cast_ref(&caps[0]), &e)
+                .map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj)
+        },
+    );
+    let cond = Closure::from_monadic_fn_with::<SimpFamily>(
+        vec![proj_fns.into_obj()],
+        1,
+        |d, caps, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            super::procs::apply_cond_simproc(d, HashSet::<Name>::cast_ref(&caps[0]), &e)
+                .map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj)
+        },
+    );
+    let proj_ctor = Closure::from_monadic_fn_with::<SimpFamily>(
+        vec![proj_fn_index.into_obj(), ctor_index.into_obj()],
+        1,
+        |d, caps, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            super::procs::proj_ctor_proc(
+                d,
+                HashMap::<Name, ProjInfo>::cast_ref(&caps[0]),
+                HashMap::<Name, Nat>::cast_ref(&caps[1]),
+                &e,
+            )
+            .map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj)
+        },
+    );
+    let pre = super::basic::simproc_and_then(
+        methods.pre().clone(),
+        super::basic::simproc_and_then(
+            ite.into_obj(),
+            super::basic::simproc_and_then(cond.into_obj(), proj_ctor.into_obj()),
+        ),
+    );
+    Ok(Methods::mk(pre, post))
+}
+
+/// `addStructureSimpLemmas methods`.
+pub fn entry_add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> Res<Methods> {
+    add_structure_simp_lemmas(m, methods)
+}

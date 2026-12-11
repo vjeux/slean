@@ -1,0 +1,847 @@
+//! Port of `Lean.ScopedEnvExtension` (`src/Lean/ScopedEnvExtension.lean`): environment extensions
+//! whose entries are global, local to the current scope, or scoped to a namespace and active once
+//! it is opened. A scoped extension's state is a stack with one state per open scope; opening a
+//! namespace adds its scoped entries to the top state.
+//!
+//! Registration (`registerScopedEnvExtensionUnsafe`), the import function and the monad-generic
+//! `pushScope`/`popScope`/`setDelimitsLocal`/`activateScoped` loops stay Lean's (forwarded by the
+//! generated exports).
+
+use lean_calls::lean::environment as env;
+use lean_containers::{PersistentArrayExt, SMapExt, TreeSetExt, name::quick_cmp};
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::containers::ListView;
+use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::attributes::AttributeKind;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::s_map::SMap;
+use lean_types::lean::environment::{AsyncMode, LeanEnvironment, OLeanEntries, WriteLog};
+use lean_types::lean::scoped_env_extension::{
+    Entry, EntryView, ScopedEntries, ScopedEnvExtension, ScopedEnvExtensionDescr, State, StateStack,
+};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+
+type Descr = ScopedEnvExtensionDescr<Obj, Obj, Obj>;
+type Ext = ScopedEnvExtension<Obj, Obj, Obj>;
+type Stack = StateStack<Obj, Obj, Obj>;
+
+fn closure(f: &Obj) -> &Closure {
+    Closure::cast_ref(f)
+}
+
+/// Field `i` of an owned constructor value, moved out (the value keeps `box(0)` there), so that
+/// updating it and putting it back is in place when the value was exclusive, as Lean's
+/// `{ s with f := g s.f }` is.
+fn take_field<T: Value, F: Value>(x: T, i: usize) -> (T, F) {
+    let mut o = x.into_obj();
+    let f = o.make_mut().expect("a constructor").take(i);
+    (T::from_obj(o), F::from_obj(f))
+}
+
+/// `Descr.tracksScopes`: scope changes are recorded like content changes.
+pub fn tracks_scopes(descr: &Descr) -> bool {
+    descr.track_gen() || descr.log_writes()
+}
+
+fn note(descr: &Descr, s: State<Obj>, b: &Obj) -> State<Obj> {
+    if !tracks_scopes(descr) {
+        return s;
+    }
+    let s = s.with_scope_changed(true);
+    match descr.entry_decl_q().get() {
+        Some(decl) => {
+            let (s, decls): (State<Obj>, LArray<Name>) = take_field(s, 2);
+            let decls = decls.push(Name::from_obj(closure(decl).apply1(b.clone())));
+            s.with_scope_changed_decls(decls)
+        }
+        None => s,
+    }
+}
+
+/// `Descr.noteScopeChange descr s b`: marks `s` changed and records `b`'s declaration.
+pub fn note_scope_change(descr: Descr, s: State<Obj>, b: Obj) -> State<Obj> {
+    note(&descr, s, &b)
+}
+
+/// `ScopedEntries.insert`: appends `b` to the entries of namespace `ns`.
+pub fn scoped_entries_insert(entries: ScopedEntries<Obj>, ns: Name, b: Obj) -> ScopedEntries<Obj> {
+    // `ScopedEntries` is its map.
+    let map = SMap::<Name, Obj>::from_obj(entries.into_obj());
+    let bs = match map.find(&ns) {
+        None => PersistentArray::<Obj>::empty().push(b),
+        Some(bs) => PersistentArray::<Obj>::cast_ref(bs).clone().push(b),
+    };
+    ScopedEntries::mk(map.insert(ns, bs.into_obj()))
+}
+
+/// `stateStack.map f` (`f` applied from the top of the stack down).
+fn map_states(
+    states: List<State<Obj>>,
+    f: impl FnMut(State<Obj>) -> State<Obj>,
+) -> List<State<Obj>> {
+    let v: Vec<State<Obj>> = states.iter().cloned().collect();
+    drop(states);
+    let mapped: Vec<State<Obj>> = v.into_iter().map(f).collect();
+    mapped
+        .into_iter()
+        .rev()
+        .fold(List::nil(), |tail, s| List::cons(s, tail))
+}
+
+/// `{ s with state := addEntry s.state b }`.
+fn add_to_state(descr: &Descr, s: State<Obj>, b: &Obj) -> State<Obj> {
+    let (s, state): (State<Obj>, Obj) = take_field(s, 0);
+    s.with_state(closure(descr.add_entry()).apply2(state, b.clone()))
+}
+
+/// `addEntryFn descr s e`: a global entry goes into every state of the stack, a scoped one into
+/// the namespace's entries and the states where the namespace is active.
+pub fn add_entry_fn(descr: Descr, s: Stack, e: Entry<Obj>) -> Stack {
+    let stack = s.state_stack().clone();
+    let entries = s.scoped_entries().clone();
+    let new_entries = s.new_entries().clone();
+    drop(s);
+    let to_olean = closure(descr.to_o_lean_entry());
+    match e.view() {
+        EntryView::Global { a0: b } => {
+            let new_entries = List::cons(Entry::global(to_olean.apply1(b.clone())), new_entries);
+            let stack = map_states(stack, |st| add_to_state(&descr, st, b));
+            StateStack::mk(stack, entries, new_entries)
+        }
+        EntryView::Scoped { a0: ns, a1: b } => {
+            let entries = scoped_entries_insert(entries, ns.clone(), b.clone());
+            let new_entries = List::cons(
+                Entry::scoped(ns.clone(), to_olean.apply1(b.clone())),
+                new_entries,
+            );
+            let stack = map_states(stack, |st| {
+                if st.active_scopes().contains(quick_cmp, ns) {
+                    let st = add_to_state(&descr, st, b);
+                    note(&descr, st, b)
+                } else {
+                    st
+                }
+            });
+            StateStack::mk(stack, entries, new_entries)
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `exportEntriesFn descr env s`: the new entries, oldest first, through `exportEntry?` into the
+/// exported, server and private module data.
+pub fn export_entries_fn(
+    descr: Descr,
+    env: LeanEnvironment,
+    s: Stack,
+) -> OLeanEntries<LArray<Entry<Obj>>> {
+    let mut parts: [LArray<Entry<Obj>>; 3] = [LArray::new(), LArray::new(), LArray::new()];
+    let entries: Vec<&Entry<Obj>> = s.new_entries().iter().collect();
+    let export = closure(descr.export_entry_q());
+    for entry in entries.into_iter().rev() {
+        let (ns, e) = match entry.view() {
+            EntryView::Global { a0 } => (None, a0),
+            EntryView::Scoped { a0, a1 } => (Some(a0), a1),
+            _ => unreachable!(),
+        };
+        let r = OLeanEntries::<LOption<Obj>>::from_obj(
+            export.apply2(env.clone().into_obj(), e.clone()),
+        );
+        for (part, opt) in parts
+            .iter_mut()
+            .zip([r.exported(), r.server(), r.private()])
+        {
+            if let Some(e) = opt.get() {
+                let entry = match ns {
+                    None => Entry::global(e.clone()),
+                    Some(ns) => Entry::scoped(ns.clone(), e.clone()),
+                };
+                *part = std::mem::take(part).push(entry);
+            }
+        }
+    }
+    let [exported, server, private] = parts;
+    OLeanEntries::mk(exported, server, private)
+}
+
+/// `ScopedEnvExtension.modifyScopes`: applies the stack operation `f` (local to the current
+/// branch, unlogged); when it changes the state in effect and the extension tracks scopes, the
+/// generation is bumped and, with `logWrites`, `changed_decls` are logged.
+/// A scope operation as a recorded entry: its name and argument.
+fn scope_op(name: &str, arg: Obj) -> Obj {
+    Obj::new_ctor(0, [lean_obj::LString::new(name).into_obj(), arg], 0).finish()
+}
+
+fn modify_scopes(
+    ext: Ext,
+    mut env: LeanEnvironment,
+    changed: bool,
+    changed_decls: &[Name],
+    op: Obj,
+    f: impl Fn(Stack) -> Stack + 'static,
+) -> LeanEnvironment {
+    let record = changed && tracks_scopes(ext.descr());
+    if record && ext.descr().log_writes() {
+        for d in changed_decls {
+            env = env::log_decl_change(env, d.clone());
+        }
+    }
+    let f = Closure::from_fn_local(1, move |mut args| {
+        let s = Stack::from_obj(args.pop().expect("one argument"));
+        f(s).into_obj()
+    });
+    let pext = ext.ext().clone();
+    drop(ext);
+    // The scope operation `op` versions the write (its effect depends only on the state).
+    crate::environment::record_op_write(
+        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+            pext.to_env_extension().as_obj(),
+        ),
+        &op,
+    );
+    env::persistent_env_extension_modify_state(
+        pext,
+        env,
+        f.into_obj(),
+        &AsyncMode::local(),
+        Name::anonymous(),
+        record,
+        WriteLog::unlogged(),
+    )
+}
+
+/// `ext.ext.getState (asyncMode := .local) env`.
+fn local_state(ext: &Ext, env: &LeanEnvironment) -> Stack {
+    env::get_state(
+        Inhabited::mk(default_stack()),
+        ext.ext(),
+        env.clone(),
+        &AsyncMode::local(),
+        Name::anonymous(),
+        false,
+    )
+}
+
+/// The derived `Inhabited (StateStack α β σ)` value.
+fn default_stack() -> Stack {
+    StateStack::mk(List::nil(), ScopedEntries::mk(SMap::empty()), List::nil())
+}
+
+/// `ScopedEnvExtension.pushScope`: the new scope starts as a copy of the current state.
+pub fn push_scope(ext: Ext, env: LeanEnvironment) -> LeanEnvironment {
+    modify_scopes(
+        ext,
+        env,
+        false,
+        &[],
+        scope_op("pushScope", Obj::boxed(0)),
+        |s| {
+            let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
+            let stack = match stack.view() {
+                ListView::Nil => stack,
+                ListView::Cons { head, .. } => {
+                    let top = head
+                        .clone()
+                        .with_delimits_local(true)
+                        .with_scope_changed(false)
+                        .with_scope_changed_decls(LArray::new());
+                    List::cons(top, stack)
+                }
+            };
+            s.with_state_stack(stack)
+        },
+    )
+}
+
+/// `ScopedEnvExtension.popScope`.
+pub fn pop_scope(ext: Ext, env: LeanEnvironment) -> LeanEnvironment {
+    let s = local_state(&ext, &env);
+    let ListView::Cons { head: top, tail } = s.state_stack().view() else {
+        return env;
+    };
+    let ListView::Cons { .. } = tail.view() else {
+        return env;
+    };
+    let (changed, decls) = (
+        top.scope_changed(),
+        top.scope_changed_decls()
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>(),
+    );
+    let rest = tail.clone();
+    drop(s);
+    modify_scopes(
+        ext,
+        env,
+        changed,
+        &decls,
+        scope_op("popScope", Obj::boxed(0)),
+        move |s| s.with_state_stack(rest.clone()),
+    )
+}
+
+/// `ScopedEnvExtension.setDelimitsLocal ext env depth`: `delimitsLocal := false` on the top
+/// `depth` states.
+pub fn set_delimits_local(ext: Ext, env: LeanEnvironment, depth: Nat) -> LeanEnvironment {
+    let op = scope_op("setDelimitsLocal", depth.clone().into_obj());
+    let depth = depth.to_small().unwrap_or(usize::MAX);
+    modify_scopes(ext, env, false, &[], op, move |s| {
+        let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
+        let mut n = 0;
+        s.with_state_stack(map_states(stack, |st| {
+            n += 1;
+            if n <= depth {
+                st.with_delimits_local(false)
+            } else {
+                st
+            }
+        }))
+    })
+}
+
+/// `ScopedEnvExtension.writeLog ext b`.
+fn write_log(ext: &Ext, b: &Obj) -> WriteLog {
+    WriteLog::decl(match ext.descr().entry_decl_q().get() {
+        Some(decl) => Name::from_obj(closure(decl).apply1(b.clone())),
+        None => Name::anonymous(),
+    })
+}
+
+/// The extension's own async mode (`ext.toEnvExtension.asyncMode`, `addEntry`'s default).
+fn add_entry_core(ext: Ext, env: LeanEnvironment, entry: Entry<Obj>, b: &Obj) -> LeanEnvironment {
+    let log = write_log(&ext, b);
+    let pext = ext.ext().clone();
+    drop(ext);
+    let mode = pext.to_env_extension().async_mode().clone();
+    env::add_entry(pext, env, entry, &mode, Name::anonymous(), log)
+}
+
+/// `ScopedEnvExtension.addEntry ext env b`: a global entry.
+pub fn add_entry(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironment {
+    add_entry_core(ext, env, Entry::global(b.clone()), &b)
+}
+
+/// `ScopedEnvExtension.addScopedEntry ext env ns b`.
+pub fn add_scoped_entry(ext: Ext, env: LeanEnvironment, ns: Name, b: Obj) -> LeanEnvironment {
+    add_entry_core(ext, env, Entry::scoped(ns, b.clone()), &b)
+}
+
+/// `stateStackModify ext states b`: adds the local entry `b` to the top state, and to the states
+/// below it down to the first that delimits local entries.
+pub fn state_stack_modify(ext: Ext, states: List<State<Obj>>, b: Obj) -> List<State<Obj>> {
+    stack_modify(ext.descr(), states, &b)
+}
+
+fn stack_modify(descr: &Descr, states: List<State<Obj>>, b: &Obj) -> List<State<Obj>> {
+    let ListView::Cons { head, tail } = states.view() else {
+        return states;
+    };
+    let (top, rest) = (head.clone(), tail.clone());
+    drop(states);
+    let top = note(descr, add_to_state(descr, top, b), b);
+    let rest = if top.delimits_local() {
+        rest
+    } else {
+        stack_modify(descr, rest, b)
+    };
+    List::cons(top, rest)
+}
+
+/// `ScopedEnvExtension.addLocalEntry ext env b`.
+pub fn add_local_entry(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironment {
+    let log = write_log(&ext, &b);
+    let descr = ext.descr().clone();
+    let pext = ext.ext().clone();
+    drop(ext);
+    let f = Closure::from_fn_local(1, move |mut args| {
+        let s = Stack::from_obj(args.pop().expect("one argument"));
+        let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
+        s.with_state_stack(stack_modify(&descr, stack, &b))
+            .into_obj()
+    });
+    // `PersistentEnvExtension.modifyState`'s defaults: `bumpGen := true`.
+    env::persistent_env_extension_modify_state(
+        pext,
+        env,
+        f.into_obj(),
+        &AsyncMode::local(),
+        Name::anonymous(),
+        true,
+        log,
+    )
+}
+
+/// `ScopedEnvExtension.addCore env ext b kind ns`.
+pub fn add_core(
+    env: LeanEnvironment,
+    ext: Ext,
+    b: Obj,
+    kind: AttributeKind,
+    ns: Name,
+) -> LeanEnvironment {
+    match kind {
+        AttributeKind::Global => add_entry(ext, env, b),
+        AttributeKind::Local => add_local_entry(ext, env, b),
+        AttributeKind::Scoped => add_scoped_entry(ext, env, ns, b),
+    }
+}
+
+/// `ScopedEnvExtension.getState ext env asyncMode genRecorded`: the top state.
+pub fn get_state(
+    inst: &Inhabited<Obj>,
+    ext: &Ext,
+    env: LeanEnvironment,
+    mode: &AsyncMode,
+    gen_recorded: bool,
+) -> Obj {
+    state_ref(inst, ext, &env, mode, gen_recorded)
+}
+/// `ScopedEnvExtension.getState` on a borrowed environment, the default stack built only on the
+/// original's panic paths (see `environment::persistent_state_ref`).
+pub(crate) fn state_ref(
+    inst: &Inhabited<Obj>,
+    ext: &Ext,
+    env: &LeanEnvironment,
+    mode: &AsyncMode,
+    gen_recorded: bool,
+) -> Obj {
+    let pext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        ext.ext().as_obj(),
+    );
+    let s = Stack::from_obj(crate::environment::persistent_state_ref(
+        || default_stack().into_obj(),
+        pext,
+        env,
+        mode,
+        &Name::anonymous(),
+        gen_recorded,
+    ));
+    match s.state_stack().view() {
+        ListView::Cons { head, .. } => head.state().clone(),
+        // `unreachable!`: Lean panics and returns the default.
+        ListView::Nil => inst.default().clone(),
+    }
+}
+
+/// `ScopedEnvExtension.activateScoped ext env ns`: opening `ns` adds its scoped entries to the
+/// top state.
+pub fn activate_scoped(ext: Ext, env: LeanEnvironment, ns: Name) -> LeanEnvironment {
+    let ns_key = ns.clone().into_obj();
+    let s = local_state(&ext, &env);
+    let ListView::Cons { head: top, tail } = s.state_stack().view() else {
+        return env;
+    };
+    if top.active_scopes().contains(quick_cmp, &ns) {
+        return env;
+    }
+    let (top, stack) = (top.clone(), tail.clone());
+    let bs = s
+        .scoped_entries()
+        .map()
+        .find(&ns)
+        .map(|bs| PersistentArray::<Obj>::cast_ref(bs).clone());
+    drop(s);
+    let (top, active): (
+        State<Obj>,
+        lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    ) = take_field(top, 1);
+    let active = active.insert(quick_cmp, ns);
+    let descr = ext.descr().clone();
+    let top = match &bs {
+        Some(bs) => bs.foldl(
+            top.with_active_scopes(active).with_delimits_local(true),
+            |top, b| note(&descr, add_to_state(&descr, top, b), b),
+        ),
+        None => top.with_active_scopes(active),
+    };
+    let decls: Vec<Name> = match (&bs, descr.entry_decl_q().get()) {
+        (Some(bs), Some(decl)) => bs.foldl(Vec::new(), |mut ds, b| {
+            ds.push(Name::from_obj(closure(decl).apply1(b.clone())));
+            ds
+        }),
+        _ => Vec::new(),
+    };
+    let op = scope_op("activateScoped", ns_key);
+    modify_scopes(ext, env, bs.is_some(), &decls, op, move |s| {
+        s.with_state_stack(List::cons(top.clone(), stack.clone()))
+    })
+}
+
+/// `ScopedEnvExtension.modifyState ext env f`: `f` on the top state, which is then changed.
+pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
+    let tracks = tracks_scopes(ext.descr());
+    let pext = ext.ext().clone();
+    drop(ext);
+    let mode = pext.to_env_extension().async_mode().clone();
+    // `f` is a capture of the Lean closure (spec 003 FR13): an asynchronous extension's update
+    // may run on the thread finishing the kernel check.
+    let g = Closure::from_fn_with(vec![f], 1, move |caps, mut args| {
+        let f = &caps[0];
+        let s = Stack::from_obj(args.pop().expect("one argument"));
+        let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
+        let stack = match stack.view() {
+            ListView::Cons { head, tail } => {
+                let (top, rest) = (head.clone(), tail.clone());
+                drop(stack);
+                let changed = top.scope_changed() || tracks;
+                let (top, state): (State<Obj>, Obj) = take_field(top, 0);
+                let top = top
+                    .with_state(closure(f).apply1(state))
+                    .with_scope_changed(changed);
+                List::cons(top, rest)
+            }
+            ListView::Nil => stack,
+        };
+        s.with_state_stack(stack).into_obj()
+    });
+    // `PersistentEnvExtension.modifyState`'s defaults: the extension's async mode,
+    // `bumpGen := true`, `log := .missing`.
+    env::persistent_env_extension_modify_state(
+        pext,
+        env,
+        g.into_obj(),
+        &mode,
+        Name::anonymous(),
+        true,
+        WriteLog::missing(),
+    )
+}
+
+/// `addImportedFn descr as`: the initial state with the imported global entries added (each
+/// through `ofOLeanEntry` in `ImportM`), the scoped ones collected by namespace, then
+/// `finalizeImport`; one state on the stack.
+pub fn add_imported_fn(
+    descr: Descr,
+    as_: &LArray<LArray<Entry<Obj>>>,
+    ctx: &lean_types::lean::environment::Context,
+) -> Result<Stack, lean_types::init::system::io_error::Error> {
+    use lean_obj::closure::decode_est_out;
+    type IoError = lean_types::init::system::io_error::Error;
+    let io = |r: Obj| decode_est_out(r).map_err(IoError::from_obj);
+    let mut s = io(closure(descr.mk_initial()).apply1(Obj::boxed(0)))?;
+    let mut scoped = ScopedEntries::<Obj>::mk(SMap::empty());
+    let of_olean = closure(descr.of_o_lean_entry());
+    for a in as_.iter() {
+        for e in a.iter() {
+            match e.view() {
+                EntryView::Global { a0 } => {
+                    let b = io(of_olean.apply4(
+                        s.clone(),
+                        a0.clone(),
+                        ctx.clone().into_obj(),
+                        Obj::boxed(0),
+                    ))?;
+                    s = closure(descr.add_entry()).apply2(s, b);
+                }
+                EntryView::Scoped { a0: ns, a1 } => {
+                    let b = io(of_olean.apply4(
+                        s.clone(),
+                        a1.clone(),
+                        ctx.clone().into_obj(),
+                        Obj::boxed(0),
+                    ))?;
+                    scoped = scoped_entries_insert(scoped, ns.clone(), b);
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+    let s = closure(descr.finalize_import()).apply1(s);
+    let state = State::<Obj>::mk(
+        s,
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        true,
+        false,
+        LArray::new(),
+    );
+    Ok(StateStack::mk(
+        List::cons(state, List::nil()),
+        scoped,
+        List::nil(),
+    ))
+}
+
+// ----- Registration: `ScopedEnvExtension.mkInitial`, `registerScopedEnvExtensionUnsafe` -----
+
+type ScopedIoError = lean_types::init::system::io_error::Error;
+
+static NO_SCOPE_CHANGED_DECLS: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| LArray::<Name>::new().into_obj());
+
+/// `ScopedEnvExtension.mkInitial descr`: one scope holding the descriptor's initial state.
+pub fn mk_initial(descr: Descr) -> Result<Stack, ScopedIoError> {
+    use lean_types::lean::scoped_env_extension::{ScopedEntries, State, StateApi, StateStackApi};
+    let st = lean_obj::closure::decode_est_out(
+        Closure::cast_ref(descr.mk_initial()).apply1(Obj::boxed(0)),
+    )
+    .map_err(ScopedIoError::from_obj)?;
+    let scope = State::<Obj>::mk(
+        st,
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        true,
+        false,
+        LArray::from_obj(NO_SCOPE_CHANGED_DECLS.get().clone()),
+    );
+    Ok(Stack::mk(
+        List::cons(scope, List::nil()),
+        ScopedEntries::from_obj(SMap::<Name, PersistentArray<Obj>>::empty().into_obj()),
+        List::nil(),
+    ))
+}
+
+static RSEU_NO_ENTRIES: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| LArray::<Obj>::new().into_obj());
+
+/// `registerScopedEnvExtensionUnsafe`'s `exportEntriesFn` (`_lam_0`): `fun _ => #[]`.
+pub fn rseu_no_entries_lam(_s: &Obj) -> Obj {
+    RSEU_NO_ENTRIES.get().clone()
+}
+
+static RSEU_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    Format::text(lean_obj::LString::new("number of local entries: ")).into_obj()
+});
+
+/// `registerScopedEnvExtensionUnsafe`'s `statsFn` (`_lam_1`): `format "number of local entries: "
+/// ++ format s.newEntries.length`.
+pub fn rseu_stats_lam(s: &Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::scoped_env_extension::StateStackApi;
+    let n = Nat::from_u64(Stack::cast_ref(s).new_entries().iter().count() as u64);
+    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    Format::append(Format::from_obj(RSEU_STATS_PREFIX.get().clone()), text).into_obj()
+}
+
+lean_obj::import! {
+    pap fn scoped_mk_initial_pap(a: Obj, b: Obj, c: Obj, descr: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_mkInitial___boxed" / 5;
+    pap fn scoped_add_imported_fn_pap(a: Obj, b: Obj, c: Obj, descr: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_addImportedFn___boxed" / 7;
+    pap fn scoped_add_entry_fn_pap(a: Obj, b: Obj, c: Obj, descr: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_addEntryFn" / 6;
+    pap fn scoped_export_entries_fn_pap(a: Obj, b: Obj, c: Obj, descr: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_exportEntriesFn" / 6;
+    pap fn rseu_no_entries_lam_pap() -> Closure =
+        "l_Lean_registerScopedEnvExtensionUnsafe___redArg___lam__0___boxed" / 1;
+    pap fn rseu_stats_lam_pap() -> Closure =
+        "l_Lean_registerScopedEnvExtensionUnsafe___redArg___lam__1___boxed" / 1;
+}
+
+/// `registerScopedEnvExtensionUnsafe descr`: a persistent extension of the scoped state stack,
+/// registered in `scopedEnvExtensionsRef` (a `logWrites` extension without `entryDecl?` is
+/// refused through the original).
+pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedIoError> {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
+    };
+    if descr.log_writes() && descr.entry_decl_q().get().is_none() {
+        return crate::exports::lean_scopedenvextension::originals::register_scoped_env_extension_unsafe(descr)
+            .map_err(|e| ScopedIoError::from_obj(e.into_obj()));
+    }
+    let d = || descr.clone().into_obj();
+    let b = || Obj::boxed(0);
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        descr.name().clone(),
+        scoped_mk_initial_pap(b(), b(), b(), d()).into_obj(),
+        scoped_add_imported_fn_pap(b(), b(), b(), d()).into_obj(),
+        scoped_add_entry_fn_pap(b(), b(), b(), d()).into_obj(),
+        scoped_export_entries_fn_pap(b(), b(), b(), d()).into_obj(),
+        rseu_stats_lam_pap().into_obj(),
+        AsyncMode::from_obj(Obj::boxed(2)),
+        LOption::none(),
+        descr.track_gen(),
+        descr.log_writes(),
+    );
+    let pd = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+        core,
+        rseu_no_entries_lam_pap().into_obj(),
+    );
+    let ext = crate::environment::register_persistent_env_extension_unsafe(
+        &Inhabited::mk(Obj::boxed(0)),
+        pd,
+    )?;
+    let r = Ext::mk(descr, lean_obj::Lean::from_obj(ext.into_obj()));
+    let exts_ref = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("scopedEnvExtensionsRef: an IO.Ref");
+    let exts = LArray::<Obj>::from_obj(exts_ref.get());
+    exts_ref.set(exts.push(r.clone().into_obj()).into_obj());
+    Ok(r)
+}
+
+// ----- `registerSimpleScopedEnvExtension` -----
+
+/// `registerSimpleScopedEnvExtension`'s `toOLeanEntry` (`_lam_0`): `id`.
+pub fn rsse_id_lam(x: &Obj) -> Obj {
+    x.clone()
+}
+
+/// `registerSimpleScopedEnvExtension`'s `ofOLeanEntry` (`_lam_1`, an `ImportM` action returning
+/// its `EST.Out` cell): `fun _ a => return a`.
+pub fn rsse_of_olean_entry_lam(_s: &Obj, a: Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(a))
+}
+
+/// `registerSimpleScopedEnvExtension`'s `mkInitial` (`_lam_2`, given the initial state; an `IO`
+/// action returning its `EST.Out` cell): `return descr.initial`.
+pub fn rsse_mk_initial_lam(initial: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(initial))
+}
+
+lean_obj::import! {
+    pap fn rsse_id_lam_pap() -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__0___boxed" / 1;
+    pap fn rsse_of_olean_entry_lam_pap() -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__1___boxed" / 4;
+    pap fn rsse_mk_initial_lam_pap(initial: Obj) -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__2___boxed" / 2;
+}
+
+/// `registerSimpleScopedEnvExtension descr`: a scoped extension whose entries are their own
+/// `.olean` entries.
+pub fn register_simple_scoped_env_extension(
+    descr: lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<Obj, Obj>,
+) -> Result<Obj, ScopedIoError> {
+    use lean_types::lean::scoped_env_extension::{
+        ScopedEnvExtensionDescrApi, SimpleScopedEnvExtensionDescrApi,
+    };
+    let d = Descr::mk(
+        descr.name().clone(),
+        rsse_mk_initial_lam_pap(descr.initial().clone()).into_obj(),
+        rsse_of_olean_entry_lam_pap().into_obj(),
+        rsse_id_lam_pap().into_obj(),
+        descr.add_entry().clone(),
+        descr.finalize_import().clone(),
+        descr.export_entry_q().clone(),
+        descr.track_gen(),
+        descr.log_writes(),
+        descr.entry_decl_q().clone(),
+    );
+    register_scoped_env_extension_unsafe(d).map(|e| e.into_obj())
+}
+
+// ----- `Descr`'s hand-written `Inhabited` instance (Lean source: src/Lean/ScopedEnvExtension.lean),
+// every closure a pap of its exported lambda (or of the compiled `instInhabitedEIO`/`id`) -----
+
+lean_obj::import! {
+    pap fn ied_eio_default_pap(e1: Obj, e2: Obj, inst: Obj) -> Closure =
+        "l_instInhabitedEIO___aux__1___boxed" / 4;
+    pap fn ied_id_pap(e: Obj) -> Closure = "l_id___boxed" / 2;
+    pap fn ied_lam_0_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__0___boxed" / 4;
+    pap fn ied_lam_1_pap(d: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__1___boxed" / 2;
+    pap fn ied_lam_2_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__2___boxed" / 2;
+    pap fn ied_lam_3_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__3___boxed" / 2;
+}
+
+/// The `EST.Out` of `throw default` (`IO.Error`'s default: a user error).
+fn inhabited_default_throw() -> Obj {
+    lean_obj::closure::est_out(Err(lean_calls::init::system::io_error::user_error(
+        lean_obj::LString::new("(`Inhabited.default` for `IO.Error`)"),
+    )
+    .into_obj()))
+}
+
+/// `instInhabitedDescr`'s `ofOLeanEntry` (`_lam_0`, an `ImportM` action): `throw default`.
+pub fn ied_lam_0(_s: &Obj, _e: &Obj, _ctx: &Obj) -> Obj {
+    inhabited_default_throw()
+}
+/// Its `toOLeanEntry` (`_lam_1`, the entry's default fixed): `fun _ => default`.
+pub fn ied_lam_1(d: &Obj, _e: &Obj) -> Obj {
+    d.clone()
+}
+/// Its `addEntry` (`_lam_2`): `fun s _ => s`.
+pub fn ied_lam_2(s: &Obj, _e: &Obj) -> Obj {
+    s.clone()
+}
+/// Its `exportEntry?` (`_lam_3`): every level gets the entry.
+pub fn ied_lam_3(_env: &Obj, e: Obj) -> Obj {
+    use lean_types::lean::environment::OLeanEntriesApi;
+    let some = LOption::<Obj>::some(e).into_obj();
+    OLeanEntries::<Obj>::mk(some.clone(), some.clone(), some).into_obj()
+}
+/// `ScopedEnvExtension.instInhabitedDescr` (given the entry's default, `Inhabited α`): the default
+/// name, initial state and imported entry, `addEntry := fun s _ => s`, and the fields' defaults.
+pub fn inst_inhabited_descr(d: Obj) -> Descr {
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescrApi;
+    let err = lean_calls::init::system::io_error::INST_INHABITED_ERROR
+        .get()
+        .clone();
+    Descr::mk(
+        Name::anonymous(),
+        ied_eio_default_pap(Obj::boxed(0), Obj::boxed(0), err.into_obj()).into_obj(),
+        ied_lam_0_pap().into_obj(),
+        ied_lam_1_pap(d).into_obj(),
+        ied_lam_2_pap().into_obj(),
+        ied_id_pap(Obj::boxed(0)).into_obj(),
+        ied_lam_3_pap().into_obj(),
+        false,
+        false,
+        LOption::none(),
+    )
+}
+/// `ScopedEnvExtension.instInhabitedDescr` as exported (`Inhabited (Descr α β σ)`, given
+/// `Inhabited α`).
+pub fn inst_inhabited_descr_inst(d: Inhabited<Obj>) -> Inhabited<Descr> {
+    Inhabited::from_obj(inst_inhabited_descr(d.into_obj()).into_obj())
+}
+
+/// `ScopedEnvExtension.add ext b kind` (src/Lean/ScopedEnvExtension.lean; runtime's, from elab-do):
+/// `modifyEnv (ext.addCore · b kind (← getCurrNamespace))` (`MonadResolveName m`: its
+/// `getCurrNamespace` first; `MonadEnv m`: its `modifyEnv` second).
+pub fn add(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    resolve: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    ext: Ext,
+    b: Obj,
+    kind: AttributeKind,
+) -> Obj {
+    let d = slean_data::monad::Dict::new(&monad);
+    let get_ns = resolve
+        .as_obj()
+        .ctor()
+        .expect("a MonadResolveName instance")
+        .field(0)
+        .clone();
+    let caps = vec![
+        menv.into_obj(),
+        ext.into_obj(),
+        b,
+        Obj::boxed(kind as usize),
+    ];
+    d.bind_with(get_ns, caps, |c, ns| {
+        use lean_types::lean::environment::MonadEnvApi as _;
+        let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[0]);
+        let f = Closure::from_fn_with(
+            vec![c[1].clone(), c[2].clone(), c[3].clone(), ns],
+            1,
+            |c, a| {
+                let kind = match c[2].unbox() {
+                    Some(0) => AttributeKind::Global,
+                    Some(1) => AttributeKind::Local,
+                    _ => AttributeKind::Scoped,
+                };
+                add_core(
+                    LeanEnvironment::from_obj(a[0].clone()),
+                    Ext::from_obj(c[0].clone()),
+                    c[1].clone(),
+                    kind,
+                    Name::from_obj(c[3].clone()),
+                )
+                .into_obj()
+            },
+        );
+        Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
+    })
+}

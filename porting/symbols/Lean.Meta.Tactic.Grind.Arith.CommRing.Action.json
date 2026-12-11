@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.CommRing.Action", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.Arith.CommRing.Action","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Action"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Action.ring._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Action_ring___boxed"}
+]}

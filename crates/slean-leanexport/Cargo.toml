@@ -1,0 +1,36 @@
+[package]
+name = "slean-leanexport"
+description = "Lean's leanexport (LeanExport, LeanExport.Basic, LeanExport.Parse: the lean4export NDJSON writer and reader) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; kernel-perf track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-core = { path = "../slean-core" }
+slean-panic = { path = "../slean-panic" }
+# The rest of slean's ports, which the driver's code calls (`importModules` and below).
+slean-frontend = { path = "../slean-frontend" }
+# `init!`'s constant evaluator, registered at startup (spec 016 FR22), as for `lake`.
+slean-ir = { path = "../slean-ir" }
+slean-coverage = { path = "../slean-coverage", optional = true }
+
+[[bin]]
+name = "leanexport"
+path = "src/main.rs"
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.
+slean-runtime = ["slean-rt/lean-lib"]
+# Function coverage hooks (`cargo xtask slean --coverage`).
+coverage = ["dep:slean-coverage"]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`).
+memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`).
+asan = ["memcheck", "slean-rt/asan"]

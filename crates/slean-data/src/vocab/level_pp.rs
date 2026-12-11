@@ -1,0 +1,254 @@
+//! More of Lean v4.36.0's `src/Lean/Level.lean` (Copyright Microsoft Corporation, Apache 2.0)
+//! on lean-obj's safe API: the level pretty printer's `PP.toResult`, `Result.succ`/`max`/`imax`
+//! and `Result.quote`, and `Level.quote`.
+
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::{Name, SourceInfo, SourceInfoApi as _, Syntax};
+use lean_types::lean::level::{Level, LevelView, Result as PResult, ResultApi as _, ResultView};
+use lean_types::prelude::*;
+
+type LOption<T> = lean_types::Option<T>;
+
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+/// `Result.succ`.
+pub fn result_succ(r: PResult) -> PResult {
+    match r.view() {
+        ResultView::Offset { a0, a1 } => PResult::offset(a0.clone(), a1.add(&Nat::from_u64(1))),
+        ResultView::Num { a0 } => PResult::num(a0.add(&Nat::from_u64(1))),
+        _ => PResult::offset(r.clone(), Nat::from_u64(1)),
+    }
+}
+
+/// `Result.max`.
+pub fn result_max(f: PResult, g: PResult) -> PResult {
+    match g.view() {
+        ResultView::MaxNode { a0 } => PResult::max_node(List::cons(f, a0.clone())),
+        _ => PResult::max_node(List::from_vec(vec![f, g.clone()])),
+    }
+}
+
+/// `Result.imax`.
+pub fn result_imax(f: PResult, g: PResult) -> PResult {
+    match g.view() {
+        ResultView::ImaxNode { a0 } => PResult::imax_node(List::cons(f, a0.clone())),
+        _ => PResult::imax_node(List::from_vec(vec![f, g.clone()])),
+    }
+}
+
+/// `PP.toResult l` under the context `{ mvars, lIndex? }`.
+pub fn to_result(l: &Level, mvars: bool, l_index: &Obj) -> PResult {
+    match l.view() {
+        LevelView::Zero { .. } => PResult::num(Nat::from_u64(0)),
+        LevelView::Succ { a0, .. } => result_succ(to_result(a0, mvars, l_index)),
+        LevelView::Max { a0, a1, .. } => {
+            let a = to_result(a0, mvars, l_index);
+            let b = to_result(a1, mvars, l_index);
+            result_max(a, b)
+        }
+        LevelView::Imax { a0, a1, .. } => {
+            let a = to_result(a0, mvars, l_index);
+            let b = to_result(a1, mvars, l_index);
+            result_imax(a, b)
+        }
+        LevelView::Param { a0, .. } => PResult::leaf(a0.clone()),
+        LevelView::Mvar { a0, .. } => {
+            if !mvars {
+                return PResult::leaf(name(&["_"]));
+            }
+            let r =
+                lean_obj::closure::Closure::from_obj(l_index.clone()).apply1(a0.clone().into_obj());
+            match LOption::<Nat>::from_obj(r).get() {
+                // `Name.num (Name.mkSimple "?u") (i + 1)`
+                Some(i) => PResult::leaf(Name::num(name(&["?u"]), i.add(&Nat::from_u64(1)))),
+                // `n.name.replacePrefix `_uniq (Name.mkSimple "?_mvar")`
+                None => {
+                    use lean_types::lean::level::LevelMVarIdApi as _;
+                    let n = lean_calls::init::meta::defs::replace_prefix(
+                        a0.name().clone(),
+                        &name(&["_uniq"]),
+                        &name(&["?_mvar"]),
+                    );
+                    PResult::leaf(n)
+                }
+            }
+        }
+    }
+}
+
+/// `Syntax.node info kind args`.
+fn node(kind: Name, args: Vec<Syntax>) -> Syntax {
+    Syntax::node(SourceInfo::none(), kind, LArray::from_vec(args))
+}
+
+/// `Syntax.atom info val`.
+fn atom(val: &str) -> Syntax {
+    Syntax::atom(SourceInfo::none(), LString::new(val))
+}
+
+/// `Syntax.mkNumLit (toString n)` (`quote n`).
+fn num_lit(n: &Nat) -> Syntax {
+    let digits = lean_calls::init::data::repr::repr_fast(n.clone());
+    Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_num_lit(digits, SourceInfo::none()).into_obj(),
+    )
+}
+
+/// `Result.quote r prec`: the level's syntax (`Unhygienic.run` quotations: every info is
+/// `none`), parenthesized when `prec > 0` and it is an offset, `max` or `imax`.
+pub fn result_quote(r: &PResult, prec: &Nat) -> Syntax {
+    let s = match r.view() {
+        ResultView::Leaf { a0 } => {
+            return Syntax::from_obj(
+                lean_calls::init::meta::defs::lean_mk_ident(a0.clone()).into_obj(),
+            );
+        }
+        ResultView::Num { a0 } => return num_lit(a0),
+        ResultView::Offset { a0, a1 } if a1.to_u64() == Some(0) => return result_quote(a0, prec),
+        ResultView::Offset { a0, a1 } => node(
+            name(&["Lean", "Parser", "Level", "addLit"]),
+            vec![result_quote(a0, &Nat::from_u64(65)), atom("+"), num_lit(a1)],
+        ),
+        ResultView::MaxNode { a0 } => {
+            let args: Vec<Syntax> = a0
+                .iter()
+                .map(|x| result_quote(x, &Nat::from_u64(1024)))
+                .collect();
+            node(
+                name(&["Lean", "Parser", "Level", "max"]),
+                vec![atom("max"), node(name(&["null"]), args)],
+            )
+        }
+        ResultView::ImaxNode { a0 } => {
+            let args: Vec<Syntax> = a0
+                .iter()
+                .map(|x| result_quote(x, &Nat::from_u64(1024)))
+                .collect();
+            node(
+                name(&["Lean", "Parser", "Level", "imax"]),
+                vec![atom("imax"), node(name(&["null"]), args)],
+            )
+        }
+    };
+    if prec.to_u64() != Some(0) {
+        node(
+            name(&["Lean", "Parser", "Level", "paren"]),
+            vec![atom("("), s, atom(")")],
+        )
+    } else {
+        s
+    }
+}
+
+/// Port entries.
+pub mod entries {
+    use super::*;
+
+    /// `Lean.Level.PP.Result.succ`.
+    pub fn result_succ(r: PResult) -> PResult {
+        super::result_succ(r)
+    }
+    /// `Lean.Level.PP.Result.max`.
+    pub fn result_max(f: PResult, g: PResult) -> PResult {
+        super::result_max(f, g)
+    }
+    /// `Lean.Level.PP.Result.imax`.
+    pub fn result_imax(f: PResult, g: PResult) -> PResult {
+        super::result_imax(f, g)
+    }
+    /// `Lean.Level.PP.toResult` (`ReaderM Context`: the context `{ mvars, lIndex? }`, its closure
+    /// in object field 0 and `mvars` in scalar byte 0).
+    pub fn to_result(l: Level, ctx: &lean_types::lean::level::Context) -> PResult {
+        let c = ctx.as_obj().ctor().expect("a PP.Context");
+        let l_index = c.field(0).clone();
+        let mvars = c.u8(0) != 0;
+        super::to_result(&l, mvars, &l_index)
+    }
+    /// `Lean.Level.PP.Result.quote`.
+    pub fn result_quote(r: PResult, prec: &Nat) -> Syntax {
+        super::result_quote(&r, prec)
+    }
+    /// `Lean.Level.quote u prec mvars lIndex?`.
+    pub fn level_quote(u: Level, prec: &Nat, mvars: bool, l_index: Obj) -> Syntax {
+        super::result_quote(&super::to_result(&u, mvars, &l_index), prec)
+    }
+}
+
+/// `Format.paren f`: `group (nest 1 ("(" ++ f ++ ")"))` (Init/Data/Format/Basic.lean).
+fn fmt_paren(
+    f: lean_types::init::data::format::basic::Format,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
+    let t = |s: &str| Format::text(LString::new(s));
+    let inner = Format::append(Format::append(t("("), f), t(")"));
+    Format::group(
+        Format::nest(lean_obj::Int::from_i64(1), inner),
+        FlattenBehavior::AllOrNone,
+    )
+}
+
+/// `Result.format r top` (src/Lean/Level.lean): a leaf's name, a number, `f + k`, `max fs` and
+/// `imax fs` (their arguments each after a line break, the whole grouped), parenthesized unless
+/// `top`.
+pub fn result_format(r: &PResult, top: bool) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
+    let t = |s: &str| Format::text(LString::new(s));
+    let paren_if_false = |f: Format, b: bool| if b { f } else { fmt_paren(f) };
+    let lst = |fs: &List<PResult>| {
+        fs.iter().fold(Format::nil(), |acc, x| {
+            Format::append(acc, Format::append(Format::line(), result_format(x, false)))
+        })
+    };
+    match r.view() {
+        ResultView::Leaf { a0 } => Format::text(
+            lean_calls::init::data::to_string::name::to_string(a0.clone(), true),
+        ),
+        ResultView::Num { a0 } => t(&a0.to_string()),
+        ResultView::Offset { a0, a1 } if a1.to_u64() == Some(0) => result_format(a0, top),
+        ResultView::Offset { a0, a1 } => {
+            let f = Format::append(
+                Format::append(result_format(a0, false), t(" + ")),
+                t(&a1.to_string()),
+            );
+            paren_if_false(f, top)
+        }
+        ResultView::MaxNode { a0 } => paren_if_false(
+            Format::group(
+                Format::append(t("max"), lst(a0)),
+                FlattenBehavior::AllOrNone,
+            ),
+            top,
+        ),
+        ResultView::ImaxNode { a0 } => paren_if_false(
+            Format::group(
+                Format::append(t("imax"), lst(a0)),
+                FlattenBehavior::AllOrNone,
+            ),
+            top,
+        ),
+        _ => unreachable!("a level PP result"),
+    }
+}
+
+/// Port entries of the level formatter.
+pub mod format_entries {
+    use super::*;
+
+    /// `Lean.Level.PP.Result.format`.
+    pub fn result_format(r: PResult, top: bool) -> lean_types::init::data::format::basic::Format {
+        super::result_format(&r, top)
+    }
+    /// `Lean.Level.format u mvars lIndex?`: `PP.toResult u |>.format true`.
+    pub fn level_format(
+        u: Level,
+        mvars: bool,
+        l_index: Obj,
+    ) -> lean_types::init::data::format::basic::Format {
+        super::result_format(&super::to_result(&u, mvars, &l_index), true)
+    }
+}

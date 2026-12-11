@@ -1,0 +1,105 @@
+//! Lean's compiler (`src/Lean/Compiler`: LCNF, IR, code generation), ported to Rust on lean-obj's
+//! safe API and lean-types' views, with byte-identical output (PORT-DESIGN.md, SAFETY.md tier 3;
+//! owner: IR). One Rust file per Lean file. Ported declarations are listed in `ports.txt`;
+//! `cargo xtask abi-gen --exports` generates their C entries in `gen/exports.rs` as
+//! `lean_obj::export!` invocations.
+
+#![forbid(unsafe_code)]
+
+pub mod lcnf {
+    pub mod alpha_eqv;
+    pub mod aux_decl_cache;
+    pub mod base_types;
+    pub mod basic;
+    pub mod basic_ports;
+    pub mod bind;
+    pub mod check;
+    pub mod closure;
+    pub mod compatible_types;
+    pub mod compiler_m;
+    pub mod compiler_m_ports;
+    pub mod constant_fold;
+    pub mod constant_fold_tables;
+    pub mod cse;
+    pub mod decl_hash;
+    pub mod depends_on;
+    pub mod elim_dead;
+    pub mod elim_dead_branches;
+    pub mod extract_closed;
+    pub mod fixed_params;
+    pub mod float_let_in;
+    pub mod fvar_util;
+    pub mod infer_type;
+    pub mod internalize;
+    pub mod irrelevant;
+    pub mod join_points;
+    pub mod l_ctx;
+    pub mod lambda_lifting;
+    pub mod level;
+    pub mod live_vars;
+    pub mod main_decls;
+    pub mod mono_types;
+    pub mod pass_manager;
+    pub mod passes;
+    pub mod phase_ext;
+    pub mod pretty_printer;
+    pub mod probing;
+    pub mod public_decls_ext;
+    pub mod pull_fun_decls;
+    pub mod pull_let_decls;
+    pub mod push_proj;
+    pub mod reduce_arity;
+    pub mod reduce_jp_arity;
+    pub mod renaming;
+    pub mod scope_m;
+    pub mod simp;
+    pub mod simp_case;
+    pub mod spec_info;
+    pub mod specialize;
+    pub mod split_scc;
+    pub mod struct_proj_cases;
+    pub mod to_decl;
+    pub mod to_expr;
+    pub mod to_lcnf;
+    pub mod to_mono;
+    pub mod toposort;
+    pub mod types;
+    pub mod util;
+    pub mod visibility;
+}
+
+pub mod config_options_startup;
+#[path = "gen/exports.rs"]
+pub mod exports;
+
+/// A closed term of Lean's compiled code whose identity can reach saved data (a binder name's
+/// prefix in an LCNF declaration, spec 019 FR2): one object per site, shared by every call, as the
+/// compiled C has one static object per closed term. (`.olean` files share constructor objects by
+/// address, not by contents.)
+macro_rules! closed {
+    ($ty:ty, $init:expr) => {{
+        static CELL: std::sync::OnceLock<lean_obj::Shared<$ty>> = std::sync::OnceLock::new();
+        CELL.get_or_init(|| lean_obj::Shared::new($init))
+            .get()
+            .clone()
+    }};
+}
+pub(crate) use closed;
+
+/// Lean's `panic!`/`unreachable!` in a pure function (`mkPanicMessageWithDecl`): prints
+/// `PANIC at {decl} {module}:{line}:{col}: {msg}` as Lean's runtime does, and returns `default`,
+/// the value of the result type's `Inhabited` instance.
+pub(crate) fn panic_at<T: lean_obj::Value>(
+    default: T,
+    decl: &str,
+    module: &str,
+    line: u32,
+    col: u32,
+    msg: &str,
+) -> T {
+    use lean_types::init::prelude::{Inhabited, InhabitedApi};
+    lean_calls::init::prelude::panic_core(
+        &Inhabited::mk(default),
+        lean_obj::LString::new(&format!("PANIC at {decl} {module}:{line}:{col}: {msg}")),
+    )
+}
