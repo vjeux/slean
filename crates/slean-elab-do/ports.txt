@@ -353,3 +353,5 @@ Lean.Elab.Term.Do.instInhabitedCode.default = derived::lean_elab_term_do_inst_in
 # ---- end of derived instances ----
 
 Lean.Elab.Do.warnIntrinsicExperimental = do_::basic::warn_intrinsic_experimental
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Elab.Do = module

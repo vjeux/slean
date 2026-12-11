@@ -680,3 +680,5 @@ Lean.ParserCompiler.registerCombinatorAttribute._lam_0 = parser_compiler::combin
 Lean.ParserCompiler.registerCombinatorAttribute._lam_1 = parser_compiler::combinator_lams::to_array_lam_1
 Lean.ParserCompiler.registerCombinatorAttribute._lam_2 = parser_compiler::combinator_lams::add_entry_lam_2
 Lean.mkStateFromImportedEntries._at_.Lean.ParserCompiler.registerCombinatorAttribute.spec_1 = parser_compiler::combinator_lams::mk_state_from_imported_entries_spec_1
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.PrettyPrinter.Delaborator = module

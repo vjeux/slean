@@ -789,3 +789,7 @@ Lean.Meta.instInhabitedSimpTheorem.default = derived::lean_meta_inst_inhabited_s
 Lean.Meta.instInhabitedSimpTheorems = derived::lean_meta_inst_inhabited_simp_theorems
 Lean.Meta.instInhabitedSimpTheorems.default = derived::lean_meta_inst_inhabited_simp_theorems_default
 # ---- end of derived instances ----
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Meta.Tactic.Simp.Arith.Int = module
+Lean.Meta.Tactic.Simp.Arith.Nat = module
