@@ -244,13 +244,10 @@ pub(crate) fn get_state_port(
             }
         }
     }
-    let found =
-        lean_calls::lean::environment::find_rec_and_parent_q(ac.clone(), async_decl.clone());
-    match found.get() {
-        Some(p) => {
-            let (c, parent) = (p.fst(), p.snd());
+    match find_rec_and_parent(ac, async_decl) {
+        Some((c, parent)) => {
             // `parentExts?`: the parent's, or the local state at the top.
-            let parent_exts = match parent.get() {
+            let parent_exts = match &parent {
                 Some(pc) => pc.exts_q().get().map(|t| t.get()),
                 None => Some(local),
             };
@@ -1199,18 +1196,26 @@ pub fn async_consts_find_rec_and_parent_q(
     aconsts: AsyncConsts,
     n: Name,
 ) -> LOption<lean_types::Prod<AsyncConst, LOption<AsyncConst>>> {
-    let n = &n;
+    LOption::from_option(
+        find_rec_and_parent(&aconsts, &n)
+            .map(|(c, parent)| lean_types::Prod::new(c, LOption::from_option(parent))),
+    )
+}
+/// `findRecAndParent?` as Rust values (no `Option`/pair objects on the way).
+fn find_rec_and_parent(
+    aconsts: &AsyncConsts,
+    n: &Name,
+) -> Option<(AsyncConst, Option<AsyncConst>)> {
     let mut parent: Option<AsyncConst> = None;
-    let mut cur = aconsts;
+    let mut cur = aconsts.clone();
     loop {
-        let Some(c) = async_consts_find_prefix(&cur, n) else {
-            return LOption::none();
-        };
+        let c = async_consts_find_prefix(&cur, n)?;
         if c.const_info().name() == n {
-            return LOption::some(lean_types::Prod::new(c, LOption::from_option(parent)));
+            return Some((c, parent));
         }
+        // privacy the only difference: `n` does not exist (the `add` invariant)
         if private_to_user_name(c.const_info().name()) == private_to_user_name(n) {
-            return LOption::none();
+            return None;
         }
         let nested = aconsts_get(&c);
         parent = Some(c);
@@ -1919,12 +1924,16 @@ lean_obj::import! {
 /// `modifyCheckedAsync env f` (private): `f` over the checked environment (a synchronous task
 /// map) and over the private base.
 pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
+    // Each field is taken out of its (exclusive) parent before it is updated, as the compiled
+    // structure update does, so `f` updates the private base in place instead of copying it.
+    let placeholder = || Obj::boxed(0);
     let checked = task_map_core_e(f.clone(), env.checked().clone().into_obj(), 0, 1, 0);
-    let private = Closure::cast_ref(&f).apply1(env.base().private().clone().into_obj());
-    let base = env
-        .base()
-        .clone()
-        .with_private(KernelEnvironment::from_obj(private));
+    let base = env.base().clone();
+    let env = env.with_base(lean_obj::Lean::from_obj(placeholder()));
+    let private = base.private().clone();
+    let base = base.with_private(KernelEnvironment::from_obj(placeholder()));
+    let private = Closure::cast_ref(&f).apply1(private.into_obj());
+    let base = base.with_private(KernelEnvironment::from_obj(private));
     env.with_checked(lean_types::Task::from_obj(checked))
         .with_base(base)
 }
