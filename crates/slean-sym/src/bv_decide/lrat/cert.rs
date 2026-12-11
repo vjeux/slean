@@ -2,8 +2,8 @@
 //! FRO, LLC, Apache 2.0): loading the SAT solver's LRAT certificate (parsed, optionally
 //! trimmed) and printing it back.
 //!
-//! The `ToExpr LRAT.IntAction` instance and `runExternal` (a `withTempFile` continuation) stay
-//! Lean's. Safe code over lean-types handles, calling compiled Lean through lean-calls; its C
+//! `runExternal` writes the problem to a temporary DIMACS file for the solver.
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C
 //! entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::bv_decide::lrat::trim::{IntAction, trim};
@@ -322,4 +322,135 @@ pub fn inst_to_expr_int_action() -> lean_obj::Obj {
         0,
     )
     .finish()
+}
+
+// ----- `runExternal`: the SAT solver on the problem written to a temporary DIMACS file.
+
+lean_obj::import! {
+    /// `cnf.dimacs`.
+    fn cnf_dimacs(cnf: &lean_obj::Obj) -> LString = "l_Std_Sat_CNF_dimacs"(cnf);
+}
+
+type Assignment = LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>;
+
+/// `runExternal`'s body (`IO.FS.withTempFile`'s continuation).
+#[allow(clippy::too_many_arguments)]
+fn run_external_with(
+    m: &mut CoreM<'_>,
+    cnf: &lean_obj::Obj,
+    handle: &lean_obj::Obj,
+    cnf_path: &FilePath,
+    solver: &FilePath,
+    lrat_path: &FilePath,
+    trim_proofs: bool,
+    timeout: &lean_obj::Nat,
+    binary_proofs: bool,
+    solver_mode: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode,
+) -> Res<lean_types::init::prelude::Except<Assignment, LString>> {
+    use lean_types::init::prelude::{Except, ExceptApi};
+    use lean_types::lean::meta::tactic::bv_decide::external::SolverResultView;
+    with_trace_node(
+        m,
+        META_TACTIC_SAT.get(),
+        default_trace_result,
+        |_, _| Ok(of_text("Serializing SAT problem to DIMACS file")),
+        |m| {
+            let s = cnf_dimacs(cnf);
+            lift_io(m, lean_calls::init::system::io::put_str(handle, &s))?;
+            lift_io(m, lean_calls::init::system::io::flush(handle))?;
+            Ok(())
+        },
+        true,
+        "",
+    )?;
+    let res = with_trace_node(
+        m,
+        META_TACTIC_SAT.get(),
+        default_trace_result,
+        |_, _| Ok(of_text("Running SAT solver")),
+        |m| {
+            crate::bv_decide::external::sat_query(
+                m,
+                solver,
+                cnf_path,
+                lrat_path,
+                timeout,
+                binary_proofs,
+                solver_mode,
+            )
+        },
+        true,
+        "",
+    )?;
+    if let SolverResultView::Sat { assignment } = res.view() {
+        return Ok(Except::error(assignment.clone()));
+    }
+    let lrat_proof = with_trace_node(
+        m,
+        META_TACTIC_SAT.get(),
+        default_trace_result,
+        |_, _| Ok(of_text("Obtaining LRAT certificate")),
+        |m| of_file(m, lrat_path, trim_proofs),
+        true,
+        "",
+    )?;
+    Ok(Except::ok(lrat_proof))
+}
+
+/// `runExternal cnf solver lratPath trimProofs timeout binaryProofs solverMode`: the problem
+/// written to a temporary DIMACS file (removed afterwards), the solver run on it, its LRAT
+/// certificate loaded when unsatisfiable, the assignment when satisfiable.
+#[allow(clippy::too_many_arguments)]
+pub fn run_external(
+    m: &mut CoreM<'_>,
+    cnf: &lean_obj::Obj,
+    solver: &FilePath,
+    lrat_path: &FilePath,
+    trim_proofs: bool,
+    timeout: &lean_obj::Nat,
+    binary_proofs: bool,
+    solver_mode: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode,
+) -> Res<lean_types::init::prelude::Except<Assignment, LString>> {
+    // `IO.FS.withTempFile`: the file removed whatever the continuation does.
+    let file = lift_io(m, lean_calls::init::system::io::create_temp_file())?;
+    let (handle, cnf_path) = (file.fst().clone(), file.snd().clone());
+    let r = run_external_with(
+        m,
+        cnf,
+        &handle,
+        &cnf_path,
+        solver,
+        lrat_path,
+        trim_proofs,
+        timeout,
+        binary_proofs,
+        solver_mode,
+    );
+    lift_io(m, lean_calls::init::system::io::remove_file(&cnf_path))?;
+    r
+}
+
+/// `runExternal cnf solver lratPath trimProofs timeout binaryProofs solverMode`.
+#[allow(clippy::too_many_arguments)]
+pub fn entry_run_external(
+    m: &mut CoreM<'_>,
+    cnf: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>,
+    solver: FilePath,
+    lrat_path: FilePath,
+    trim_proofs: bool,
+    timeout: lean_obj::Nat,
+    binary_proofs: bool,
+    solver_mode: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode,
+) -> Res<lean_types::init::prelude::Except<Assignment, LString>> {
+    use lean_obj::Value;
+    run_external(
+        m,
+        cnf.as_obj(),
+        &solver,
+        &lrat_path,
+        trim_proofs,
+        &timeout,
+        binary_proofs,
+        solver_mode,
+    )
 }
