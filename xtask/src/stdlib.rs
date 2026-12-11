@@ -91,10 +91,10 @@ pub const USAGE: &str =
       target/asan, and the toolchain target/slean-asan-toolchain.
   slean [stdlib flags] [--toolchain-base DIR]
       `stdlib`, then `cargo build --release -p slean-cli -p slean-lake -p slean-leanexport -p
-      slean-leanir`
-      linked with its output, then a toolchain directory target/slean-toolchain (bin/lean =
-      slean, bin/lake = slean's lake, bin/leanexport = slean's leanexport, bin/leanir = slean's
-      leanir; the rest from
+      slean-leanir -p slean-leanchecker` linked with its output, then a toolchain directory
+      target/slean-toolchain (bin/lean = slean, bin/lake = slean's lake, bin/leanexport =
+      slean's leanexport, bin/leanir = slean's leanir, bin/leanchecker = slean's leanchecker;
+      the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
 ";
@@ -332,11 +332,35 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let leanir = bin_dir.join("leanir");
     eprintln!("leanir: {}", leanir.display());
+    // slean's `leanchecker`: LeanChecker's driver linked like `lake` (crates/slean-leanchecker).
+    let leanchecker_link = link_file.with_file_name("leanchecker-link-args.txt");
+    let status = Command::new(&cargo)
+        .current_dir(&root)
+        .args(["build", "--release", "-p", "slean-leanchecker"])
+        .args(&features)
+        .env("CARGO_TARGET_DIR", &target)
+        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
+        .env("SLEAN_LEANCHECKER_LINK_ARGS", &leanchecker_link)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err("cargo build -p slean-leanchecker failed".into());
+    }
+    let leanchecker = bin_dir.join("leanchecker");
+    eprintln!("leanchecker: {}", leanchecker.display());
     let base = match args.value("toolchain-base") {
         Some(d) => PathBuf::from(d),
         None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
     };
-    let toolchain = assemble_toolchain(&slean, &lake, &leanexport, &leanir, &base, &toolchain_dir)?;
+    let toolchain = assemble_toolchain(
+        &slean,
+        &lake,
+        &leanexport,
+        &leanir,
+        &leanchecker,
+        &base,
+        &toolchain_dir,
+    )?;
     // The toolchain records the lean-patches set it links, for the oracle's check.
     let record = crate::lean_build::PATCH_RECORD;
     std::fs::copy(lean_build.join(record), toolchain.join(record))
@@ -361,7 +385,8 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
 
 /// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
 /// library relative to the real path of its executable), `bin/lake` a copy of slean's `lake` and
-/// `bin/leanexport` of slean's `leanexport` and `bin/leanir` of slean's `leanir`;
+/// `bin/leanexport` of slean's `leanexport`, `bin/leanir` of slean's `leanir` and `bin/leanchecker` of
+/// slean's `leanchecker`;
 /// the other executables (the bundled C compiler, ...) are hard links to those of `base`, and
 /// `lib` and `include` link to `base`'s. `base` is the official release when elan has it
 /// (self-contained, with its own C toolchain), else the Lean build.
@@ -370,6 +395,7 @@ fn assemble_toolchain(
     lake: &Path,
     leanexport: &Path,
     leanir: &Path,
+    leanchecker: &Path,
     base: &Path,
     dir: &Path,
 ) -> Result<PathBuf, String> {
@@ -381,6 +407,7 @@ fn assemble_toolchain(
         (lake, "lake"),
         (leanexport, "leanexport"),
         (leanir, "leanir"),
+        (leanchecker, "leanchecker"),
     ] {
         let tmp = bin.join(format!("{name}.tmp"));
         std::fs::copy(from, &tmp)
@@ -391,7 +418,12 @@ fn assemble_toolchain(
         std::fs::read_dir(base.join("bin")).map_err(|e| format!("{}: {e}", base.display()))?;
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if name == "lean" || name == "lake" || name == "leanexport" || name == "leanir" {
+        if name == "lean"
+            || name == "lake"
+            || name == "leanexport"
+            || name == "leanir"
+            || name == "leanchecker"
+        {
             continue;
         }
         let (from, to) = (entry.path(), bin.join(&name));
@@ -490,6 +522,7 @@ fn rust_defined_symbols(cargo: &str, slean_runtime: bool) -> Result<BTreeSet<Str
         .env_remove("SLEAN_LINK_ARGS")
         .env_remove("SLEAN_LAKE_LINK_ARGS")
         .env_remove("SLEAN_LEANEXPORT_LINK_ARGS")
+        .env_remove("SLEAN_LEANCHECKER_LINK_ARGS")
         .stderr(std::process::Stdio::inherit())
         .output()
         .map_err(|e| e.to_string())?;
@@ -776,6 +809,39 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             ));
         }
         let _ = std::fs::write(side(&lake_main_o), &lake_key);
+    }
+
+    // `LeanChecker`, the `leanchecker` driver (one module, outside the packages), for slean's
+    // `leanchecker` (crates/slean-leanchecker): its C `main` becomes `slean_leanchecker_main`.
+    // Its references (some to other modules' specializations) are left out of the ported modules'
+    // required symbols: what Rust does not define stays in the originals it links.
+    let leanchecker_main_c = temp.join("LeanChecker.c");
+    let leanchecker_main_o = out.join("obj/LeanCheckerMain.o");
+    if !leanchecker_main_c.exists() {
+        return Err(format!("{}: missing", leanchecker_main_c.display()));
+    }
+    if force
+        || match (mtime(&leanchecker_main_o), mtime(&leanchecker_main_c)) {
+            (Some(o), Some(c)) => o < c || headers.is_some_and(|h| o < h),
+            _ => true,
+        }
+    {
+        let o = Command::new(&cc)
+            .args(&flags)
+            .arg("-Dmain=slean_leanchecker_main")
+            .arg("-c")
+            .arg(&leanchecker_main_c)
+            .arg("-o")
+            .arg(&leanchecker_main_o)
+            .output()
+            .map_err(|e| format!("{cc}: {e}"))?;
+        if !o.status.success() {
+            return Err(format!(
+                "{}:\n{}",
+                leanchecker_main_c.display(),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
     }
 
     // `LeanExport`, the `leanexport` driver, for slean's `leanexport`: its C `main` becomes
@@ -1300,10 +1366,22 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     ];
     leanexport.extend(leanexport_archives.iter().map(|a| a.display().to_string()));
     leanexport.push("-Wl,--no-whole-archive".into());
-    leanexport.extend(tail);
+    leanexport.extend(tail.iter().cloned());
     let leanexport_file = out.join("leanexport-link-args.txt");
     write_if_changed(&leanexport_file, &(leanexport.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", leanexport_file.display());
+    // The same for slean's `leanchecker`: its driver, then what slean's `lake` links (LeanChecker
+    // imports Lake's manifest and LeanExport's reader), then what `slean` links.
+    let mut leanchecker = vec![
+        leanchecker_main_o.display().to_string(),
+        "-Wl,--whole-archive".to_string(),
+    ];
+    leanchecker.extend(lake_archives.iter().map(|a| a.display().to_string()));
+    leanchecker.push("-Wl,--no-whole-archive".into());
+    leanchecker.extend(tail);
+    let leanchecker_file = out.join("leanchecker-link-args.txt");
+    std::fs::write(&leanchecker_file, leanchecker.join("\n") + "\n").map_err(|e| e.to_string())?;
+    eprintln!("stdlib: wrote {}", leanchecker_file.display());
     Ok(link_file)
 }
 

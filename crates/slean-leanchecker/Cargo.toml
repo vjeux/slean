@@ -1,0 +1,33 @@
+[package]
+name = "slean-leanchecker"
+description = "Lean's leanchecker (LeanChecker: replays a module's constants through the kernel) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; kernel track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-core = { path = "../slean-core" }
+slean-panic = { path = "../slean-panic" }
+# The rest of slean's ports, which the driver's code calls (imports, the kernel's replay).
+slean-frontend = { path = "../slean-frontend" }
+# `leanchecker --from-export` reads lean4export files with LeanExport's reader (ported there).
+slean-leanexport = { path = "../slean-leanexport" }
+# `init!`'s constant evaluator, registered at startup (spec 016 FR22), as for `lake`.
+slean-ir = { path = "../slean-ir" }
+slean-coverage = { path = "../slean-coverage", optional = true }
+
+[[bin]]
+name = "leanchecker"
+path = "src/main.rs"
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.
+slean-runtime = ["slean-rt/lean-lib"]
+coverage = ["dep:slean-coverage"]
