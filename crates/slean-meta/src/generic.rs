@@ -2206,13 +2206,7 @@ pub fn for_each_sorry_m(
             None => monad_pure(monad, Obj::boxed(1)),
         }
     });
-    lean_calls::lean::meta::for_each_expr::for_each_expr_prime(
-        monad,
-        lift,
-        ctl,
-        e,
-        visit.into_obj(),
-    )
+    for_each_expr_prime(monad, lift, ctl, e, visit.into_obj())
 }
 
 /// `decl.forEachSorryM fn`: `decl.forExprM (Meta.forEachSorryM · fn)`.

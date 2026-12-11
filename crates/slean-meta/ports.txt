@@ -1184,14 +1184,14 @@ Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitForall
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitLambda
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitLet
-# pending (batch off until the landing gate): Lean.Meta.instMonadMetaM._lam_0 = basic_misc::exports::inst_monad_meta_m_pure
-# pending (batch off until the landing gate): Lean.Meta.instMonadMetaM._lam_1 = basic_misc::exports::inst_monad_meta_m_bind
-# pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM._redArg._lam_0 = basic_misc::exports::inst_inhabited_meta_m_lam
-# pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM = basic_misc::exports::inst_inhabited_meta_m
-# pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM._redArg = basic_misc::exports::inst_inhabited_meta_m_red_arg
-# pending (batch off until the landing gate): Lean.Meta.forEachExpr' = generic::for_each_expr_prime
-# pending (batch off until the landing gate): Lean.Meta.DiscrTree.Trie.foldValuesM = generic::trie_fold_values_m
-# pending (batch off until the landing gate): Lean.Meta.DiscrTree.Trie.mapArraysM = generic::trie_map_arrays_m
+Lean.Meta.instMonadMetaM._lam_0 = basic_misc::exports::inst_monad_meta_m_pure
+Lean.Meta.instMonadMetaM._lam_1 = basic_misc::exports::inst_monad_meta_m_bind
+Lean.Meta.instInhabitedMetaM._redArg._lam_0 = basic_misc::exports::inst_inhabited_meta_m_lam
+Lean.Meta.instInhabitedMetaM = basic_misc::exports::inst_inhabited_meta_m
+Lean.Meta.instInhabitedMetaM._redArg = basic_misc::exports::inst_inhabited_meta_m_red_arg
+Lean.Meta.forEachExpr' = generic::for_each_expr_prime
+Lean.Meta.DiscrTree.Trie.foldValuesM = generic::trie_fold_values_m
+Lean.Meta.DiscrTree.Trie.mapArraysM = generic::trie_map_arrays_m
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.findCached?
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.cache
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp
@@ -1289,14 +1289,14 @@ _private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr = structure
 # unreferenced (oracle refscan f15534b0: no caller outside Sorry.c in Lean's or Mathlib's C or slean's Rust; other modules compile their own specializations): Lean.Declaration.forEachSorryM
 # unreferenced (oracle refscan f15534b0: no caller outside Structure.c; slean-pp imports the Delaborator's own specialization): Lean.Meta.instantiateStructDefaultValueFn?
 # unreferenced (oracle refscan f15534b0: instantiateStructDefaultValueFn?'s own part): _private.Lean.Meta.Structure.0.Lean.Meta.instantiateStructDefaultValueFn?.go?
-# pending (batch off until the landing gate): Lean.Meta.instBEqExprConfigCacheKey._lam_0 = basic_misc::exports::inst_beq_expr_config_cache_key_lam
-# pending (batch off until the landing gate): Lean.Meta.instBEqExprConfigCacheKey = basic_misc::exports::inst_beq_expr_config_cache_key
-# pending (batch off until the landing gate): Lean.Meta.instHashableExprConfigCacheKey._private_1 = basic_misc::exports::hash_expr_config_cache_key
-# pending (batch off until the landing gate): Lean.Meta.instHashableExprConfigCacheKey = basic_misc::exports::inst_hashable_expr_config_cache_key
-# pending (batch off until the landing gate): Lean.Meta.instHashableInfoCacheKey._private_1 = basic_misc::exports::hash_info_cache_key
-# pending (batch off until the landing gate): Lean.Meta.instHashableInfoCacheKey = basic_misc::exports::inst_hashable_info_cache_key
-# pending (batch off until the landing gate): Lean.Meta.instHashableDefEqCacheKey._private_1 = basic_misc::exports::hash_def_eq_cache_key
-# pending (batch off until the landing gate): Lean.Meta.instHashableDefEqCacheKey = basic_misc::exports::inst_hashable_def_eq_cache_key
+Lean.Meta.instBEqExprConfigCacheKey._lam_0 = basic_misc::exports::inst_beq_expr_config_cache_key_lam
+Lean.Meta.instBEqExprConfigCacheKey = basic_misc::exports::inst_beq_expr_config_cache_key
+Lean.Meta.instHashableExprConfigCacheKey._private_1 = basic_misc::exports::hash_expr_config_cache_key
+Lean.Meta.instHashableExprConfigCacheKey = basic_misc::exports::inst_hashable_expr_config_cache_key
+Lean.Meta.instHashableInfoCacheKey._private_1 = basic_misc::exports::hash_info_cache_key
+Lean.Meta.instHashableInfoCacheKey = basic_misc::exports::inst_hashable_info_cache_key
+Lean.Meta.instHashableDefEqCacheKey._private_1 = basic_misc::exports::hash_def_eq_cache_key
+Lean.Meta.instHashableDefEqCacheKey = basic_misc::exports::inst_hashable_def_eq_cache_key
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractMVars.instMonadMCtxM
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instDecidableEqProjReductionKind
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instInhabitedConfigWithKey
@@ -1310,12 +1310,12 @@ _private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr = structure
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalOption
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instToFormatUnificationHints
-# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0 = canonicalizer::exports::expr_visited_beq
-# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instBEqExprVisited = canonicalizer::exports::inst_beq_expr_visited
-# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0 = canonicalizer::exports::expr_visited_hash
-# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instHashableExprVisited = canonicalizer::exports::inst_hashable_expr_visited
-# pending (batch off until the landing gate): Lean.Meta.viewSubexpr = generic::view_subexpr
-# pending (batch off until the landing gate): Lean.Meta.instMonadMetaM = inst_globals::inst_monad_meta_m
-# pending (batch off until the landing gate): Lean.Meta.instAddMessageContextMetaM = inst_globals::inst_add_message_context_meta_m
-# pending (batch off until the landing gate): Lean.Meta.instAlternativeMetaM._lam_0 = inst_globals::inst_alternative_meta_m_failure
-# pending (batch off until the landing gate): Lean.Meta.instAlternativeMetaM = inst_globals::inst_alternative_meta_m
+Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0 = canonicalizer::exports::expr_visited_beq
+Lean.Meta.Canonicalizer.instBEqExprVisited = canonicalizer::exports::inst_beq_expr_visited
+Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0 = canonicalizer::exports::expr_visited_hash
+Lean.Meta.Canonicalizer.instHashableExprVisited = canonicalizer::exports::inst_hashable_expr_visited
+Lean.Meta.viewSubexpr = generic::view_subexpr
+Lean.Meta.instMonadMetaM = inst_globals::inst_monad_meta_m
+Lean.Meta.instAddMessageContextMetaM = inst_globals::inst_add_message_context_meta_m
+Lean.Meta.instAlternativeMetaM._lam_0 = inst_globals::inst_alternative_meta_m_failure
+Lean.Meta.instAlternativeMetaM = inst_globals::inst_alternative_meta_m
