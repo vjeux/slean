@@ -70,9 +70,6 @@ lean_obj::import! {
     /// `BVLogicalExpr.evalEfficient assign expr`.
     fn bv_logical_eval_efficient(assign: Obj, e: Obj) -> bool =
         "l_Std_Tactic_BVDecide_EfficientEval_BVLogicalExpr_evalEfficient"(assign, e);
-    /// `panic msg` at `CegarM` (the `assert!` in `checkUf`).
-    fn panic_cegar(d: &mut CegarM<'_>, msg: LString) -> Result<Obj, Exception> =
-        "l_panic___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkUf_spec__1"(msg, d..14);
     /// `addFunctionCongruenceLemma`'s `tacticProof`: `simp +contextual only [implies_true]`.
     pap fn congr_tactic_proof(tactic: LString) -> Closure =
         "l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0___boxed" / 6;
@@ -545,7 +542,11 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
                         Nat::small(6),
                         &LString::new("assertion violation: funAtom.funExpr != conflict\n      "),
                     );
-                    panic_cegar(d, msg)?;
+                    // `panic!` in the loop body: the monad's default step (`instInhabitedOfMonad`),
+                    // `.done` with the default accumulator, ends the loop with `addedLemma` false.
+                    let unit = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
+                    let _ = lean_calls::init::prelude::panic_core(&unit, msg);
+                    return Ok(false);
                 }
                 {
                     let (f, c) = (fun_expr.clone(), conflict.clone());
