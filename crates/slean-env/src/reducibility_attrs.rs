@@ -271,11 +271,122 @@ pub mod handler {
 
     type CoreResult<T> = core::result::Result<T, Exception>;
 
-    lean_obj::import! {
-        /// `getConstInfo` specialized to `CoreM` (compiled with `validate`): the declaration, or
-        /// the unknown-constant error.
-        fn get_const_info_core(m: &mut CoreM<'_>, n: Name) -> core::result::Result<ConstantInfo, Exception> =
-            "l_Lean_getConstInfo___at___00__private_Lean_ReducibilityAttrs_0__Lean_validate_spec__2"(n, m..2);
+    /// `getConstInfo n` at `CoreM` (Lean.MonadEnv): `(← getEnv).find? n`, or
+    /// `throwUnknownConstant n`.
+    fn get_const_info_core(m: &mut CoreM<'_>, n: Name) -> CoreResult<ConstantInfo> {
+        let env = env_of(m);
+        match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+            .get()
+            .cloned()
+        {
+            Some(c) => Ok(c),
+            None => throw_unknown_constant_core(m, n),
+        }
+    }
+
+    fn const_name_msg(n: &Name) -> MessageData {
+        slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
+    }
+    fn text(s: &str) -> MessageData {
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
+    }
+    /// `m!` interpolation: the pieces composed left to right.
+    fn cat(parts: Vec<MessageData>) -> MessageData {
+        let mut it = parts.into_iter();
+        let first = it.next().unwrap_or_else(|| text(""));
+        it.fold(first, MessageData::compose)
+    }
+
+    /// `throwUnknownConstant constName` at `CoreM` (Lean.Exception): `Unknown constant` at the
+    /// current reference, `mkUnknownIdentifierMessageCore`'s note added when the name is a
+    /// private or privately imported declaration, tagged `unknownIdentifierMessageTag`.
+    fn throw_unknown_constant_core<T>(m: &mut CoreM<'_>, n: Name) -> CoreResult<T> {
+        use lean_calls::lean::environment as le;
+        use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
+        use lean_types::lean::message::MessageDataContextApi;
+        let c = const_name_msg(&n);
+        let mut msg = MessageData::compose(
+            MessageData::compose(text("Unknown constant `"), c),
+            text("`"),
+        );
+        let env = env_of(m);
+        let anonymous = matches!(n.view(), lean_types::init::prelude::NameView::Anonymous);
+        if !anonymous && env.is_exporting() {
+            let env_priv = le::set_exporting(env.clone(), false);
+            if le::contains(env_priv.clone(), n.clone(), true) {
+                let c = MessageData::with_context(
+                    lean_types::lean::message::MessageDataContext::mk(
+                        env_priv,
+                        lean_types::lean::metavar_context::MetavarContext::cast_ref(
+                            lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+                                .get()
+                                .as_obj(),
+                        )
+                        .clone(),
+                        slean_data::vocab::local_context::lctx_empty(),
+                        slean_data::data::options::consts::options_empty(),
+                    ),
+                    const_name_msg(&n),
+                );
+                let note = match le::get_module_idx_for_q(&env, &n).get() {
+                    None => cat(vec![
+                        text("A private declaration `"),
+                        c,
+                        text(
+                            "` (from the current module) exists but would need to be public to access here.",
+                        ),
+                    ]),
+                    Some(idx) => {
+                        let mods = le::header(&env).module_names().clone();
+                        let i = idx.to_small().unwrap_or(usize::MAX);
+                        // `moduleNames[idx]!`: `getModuleIdxFor?` only returns indices of `moduleNames`.
+                        let md = mods.get(i).cloned().unwrap_or_else(Name::anonymous);
+                        let md = slean_data::vocab::message::message_of_name(md);
+                        if lean_calls::lean::private_name::is_private_name(&n) {
+                            cat(vec![
+                                text("A private declaration `"),
+                                c,
+                                text("` (from `"),
+                                md,
+                                text("`) exists but would need to be public to access here."),
+                            ])
+                        } else {
+                            cat(vec![
+                                text("A public declaration `"),
+                                c,
+                                text(
+                                    "` exists but is imported privately; consider adding `public import ",
+                                ),
+                                md,
+                                text("`."),
+                            ])
+                        }
+                    }
+                };
+                msg = MessageData::compose(msg, slean_data::vocab::message::message_note(note));
+            }
+        }
+        let msg = MessageData::tagged(
+            lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+                .get()
+                .clone(),
+            msg,
+        );
+        // `throwErrorAt (← getRef) msg`: the reference stays the context's.
+        let r = {
+            use lean_types::lean::core_m::ContextApi;
+            m.ctx().r#ref().clone()
+        };
+        let act = lean_obj::closure::Closure::cast_ref(
+            lean_calls::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+                .get()
+                .as_obj(),
+        )
+        .apply1(msg.into_obj());
+        let msg = lean_obj::closure::Closure::from_obj(act)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)?;
+        Err(Exception::error(r, MessageData::from_obj(msg)))
     }
 
     macro_rules! msgs {

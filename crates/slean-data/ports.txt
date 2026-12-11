@@ -282,6 +282,7 @@ Lean.NameSSet.insert = data::name_map::basic::name_s_set_insert
 Lean.NameSSet.contains = data::name_map::basic::name_s_set_contains
 Lean.NameHashSet.insert = data::name_map::basic::name_hash_set_insert
 Lean.NameHashSet.contains = data::name_map::basic::name_hash_set_contains
+Lean.NameHashSet.filter = data::name_map::basic::name_hash_set_filter
 Lean.MacroScopesView.isPrefixOf = data::name_map::basic::macro_scopes_view_is_prefix_of
 Lean.MacroScopesView.isSuffixOf = data::name_map::basic::macro_scopes_view_is_suffix_of
 Lean.mkBoolDataValueEx = data::kv_map::mk_bool_data_value_ex

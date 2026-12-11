@@ -398,6 +398,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Structure, runtime_initialize_Lean_CoreM] meta [];
     forward [
+        l_List_elem___at___00Lean_isAutoDeclOrPrivate__Internal_spec__0(O, O) -> u8; // List.elem._at_.Lean.isAutoDeclOrPrivate_Internal.spec_0 def (@& Object, @& TObject) : UInt8
+        l_List_elem___at___00Lean_isAutoDeclOrPrivate__Internal_spec__0___boxed(O, O) -> O; // List.elem._at_.Lean.isAutoDeclOrPrivate_Internal.spec_0 (boxed)
     ];
     aliases [];
     globals [];
@@ -421,6 +423,8 @@ lean_obj::export! {
     forward [
         l_Lean_ClassEntry_lt(O, O) -> u8; // Lean.ClassEntry.lt def (@& Object, @& Object) : UInt8
         l_Lean_ClassEntry_lt___boxed(O, O) -> O; // Lean.ClassEntry.lt (boxed)
+        l_List_elem___at___00__private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2__spec__1(O, O) -> u8; // List.elem._at_._private.Lean.Class.0.Lean.initFn.«_@».Lean.Class.4052238930._hygCtx._hyg.2.spec_1 def (@& TObject, @& TObject) : UInt8
+        l_List_elem___at___00__private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2__spec__1___boxed(O, O) -> O; // List.elem._at_._private.Lean.Class.0.Lean.initFn.«_@».Lean.Class.4052238930._hygCtx._hyg.2.spec_1 (boxed)
     ];
     aliases [];
     globals [l_Lean_classExtension, l_Lean_instInhabitedClassState, l_Lean_instInhabitedClassState_default];
@@ -1298,11 +1302,13 @@ lean_obj::export! {
         l_Lean_withoutExporting___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.withoutExporting (boxed)
         l_Lean_withoutExporting___redArg(O, O, O, O, u8) -> O; // Lean.withoutExporting._redArg def (Object, Object, TObject, TObject, UInt8) : TObject
         l_Lean_withoutExporting___redArg___boxed(O, O, O, O, O) -> O; // Lean.withoutExporting._redArg (boxed)
+        l_List_toString___at___00Lean_Environment_AddConstAsyncResult_commitConst_spec__1(O) -> O; // List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1 def (TObject) : Object
         l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite(O, O, O) -> O; // _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite def (Erased, Object, @& Object) : Object
         l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite___boxed(O, O, O) -> O; // _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite (boxed)
         lake_environment_add(O, O) -> O; // _private.Lean.Environment.0.Lean.Environment.lakeAdd def (Object, Object) : Object
         lean_elab_environment_to_kernel_env(O) -> O; // Lean.Environment.toKernelEnv def (Object) : Object
         lean_environment_find(O, O) -> O; // Lean.Kernel.Environment.find? def (Object, TObject) : TObject
+        lean_environment_free_regions(O) -> O; // Lean.Environment.freeRegions def (Object, Void) : Object
         lean_environment_quot_init(O) -> u8; // _private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit def (Object) : UInt8
         lean_kernel_diag_is_enabled(O) -> u8; // Lean.Kernel.Environment.Diagnostics.isEnabled def (Object) : UInt8
         lean_kernel_get_diag(O) -> O; // Lean.Kernel.Environment.getDiagnostics def (Object) : Object

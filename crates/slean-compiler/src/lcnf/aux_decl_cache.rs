@@ -20,10 +20,39 @@ lean_obj::import! {
     fn decl_beq(pu: u8, a: &Decl, b: &Decl) -> bool = "l_Lean_Compiler_LCNF_instBEqDecl_beq";
     fn normalize_fvar_ids(m: &mut CoreM<'_>, pu: u8, decl: Decl) -> Result<Decl, Exception> =
         "l_Lean_Compiler_LCNF_normalizeFVarIds"(pu, decl, m..2);
-    fn cache_find_q(m: &mut CoreM<'_>, ext: &Obj, key: &Obj) -> Result<lean_types::Option<Name>, Exception> =
-        "l_Lean_Compiler_LCNF_CacheExtension_find_x3f___at___00Lean_Compiler_LCNF_cacheAuxDecl_spec__0"(ext, key, m..2);
-    fn cache_insert(m: &mut CoreM<'_>, ext: Obj, key: Obj, v: Name) -> Result<Obj, Exception> =
-        "l_Lean_Compiler_LCNF_CacheExtension_insert___at___00Lean_Compiler_LCNF_cacheAuxDecl_spec__1"(ext, key, v, m..2);
+}
+
+/// `auxDeclCacheExt.find? key` (`CacheExtension.find?` with the key's instances), rather than
+/// the compiled specialization `cacheAuxDecl` gets.
+fn cache_find_q(
+    m: &mut CoreM<'_>,
+    ext: &Obj,
+    key: &Obj,
+) -> Result<lean_types::Option<Name>, Exception> {
+    use lean_calls::lean::compiler::lcnf::aux_decl_cache as adc;
+    use lean_types::lean::compiler::lcnf::compiler_m::CacheExtension;
+    lean_calls::lean::compiler::lcnf::compiler_m::find_q(
+        m,
+        adc::INST_B_EQ_AUX_DECL_CACHE_KEY.get().clone(),
+        adc::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().clone(),
+        lean_calls::init::prelude::INST_INHABITED_NAME.get(),
+        <CacheExtension<_, _> as lean_obj::Value>::cast_ref(ext),
+        lean_obj::Value::from_obj(key.clone()),
+    )
+}
+
+/// `auxDeclCacheExt.insert key v` (`CacheExtension.insert`), as [`cache_find_q`].
+fn cache_insert(m: &mut CoreM<'_>, ext: Obj, key: Obj, v: Name) -> Result<Obj, Exception> {
+    use lean_calls::lean::compiler::lcnf::aux_decl_cache as adc;
+    lean_calls::lean::compiler::lcnf::compiler_m::insert(
+        m,
+        adc::INST_B_EQ_AUX_DECL_CACHE_KEY.get().clone(),
+        adc::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().clone(),
+        lean_calls::init::prelude::INST_INHABITED_NAME.get(),
+        lean_obj::Value::from_obj(ext),
+        lean_obj::Value::from_obj(key),
+        v,
+    )
 }
 
 /// `AuxDeclCacheKey.mk pu decl`: a constructor with the `decl` field and the `pu` scalar.

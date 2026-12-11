@@ -66,6 +66,17 @@ pub fn name_hash_set_insert(s: HashSet<Name>, n: Name) -> HashSet<Name> {
     s.insert(n)
 }
 /// `NameHashSet.contains s n`.
+/// `NameHashSet.filter f s`: `Std.HashSet.filter f s` (its buckets filtered in place; the instances
+/// are the set's, which the filter does not use).
+pub fn name_hash_set_filter(f: Obj, s: HashSet<Name>) -> HashSet<Name> {
+    lean_calls::lean_std::data::hash_set::basic::filter(
+        lean_calls::init::prelude::INST_B_EQ.get(),
+        lean_calls::init::prelude::INST_HASHABLE_NAME.get(),
+        f,
+        s,
+    )
+}
+
 pub fn name_hash_set_contains(s: &HashSet<Name>, n: &Name) -> bool {
     s.contains(n)
 }
