@@ -23,6 +23,7 @@ pub mod num_objs;
 pub mod occurs_check;
 pub mod param_minimizer;
 pub mod path;
+pub mod profile;
 pub mod profiler;
 pub mod profiler_server;
 pub mod ptr_set;
