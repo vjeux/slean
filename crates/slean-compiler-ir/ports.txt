@@ -88,6 +88,14 @@ Lean.markBorrowed = compiler::borrowed_annotation::mark_borrowed
 Lean.isMarkedBorrowed = compiler::borrowed_annotation::is_marked_borrowed
 # Lean.Compiler.NeverExtractAttr:
 Lean.hasNeverExtractAttribute = compiler::never_extract_attr::has_never_extract_attribute
+# Lean.Compiler.Options:
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.1849413889._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3304370316._hygCtx._hyg.4 = compiler::options::init_fn_compiler_trace_unnormalized
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3249429079._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check_meta
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.4218354360._hygCtx._hyg.4 = compiler::options::init_fn_compiler_relaxed_meta_check
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4 = compiler::options::init_fn_compiler_ignore_borrow_annotation
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4 = compiler::options::init_fn_compiler_postpone_compile
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4 = compiler::options::init_fn_compiler_in_lean_ir
 # Lean.Compiler.NoncomputableAttr:
 Lean.addNoncomputable = compiler::noncomputable_attr::add_noncomputable
 Lean.isNoncomputable = compiler::noncomputable_attr::is_noncomputable

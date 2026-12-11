@@ -17,6 +17,8 @@ lean-containers = { path = "../lean-containers" }
 slean-env = { path = "../slean-env" }
 # TraceM (`trace[cls] msg`) and the message helpers over CoreM.
 slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
 # The swap and check machinery the generated export! entries call.
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.

@@ -57,6 +57,7 @@ pub mod compiler {
     pub mod never_extract_attr;
     pub mod noncomputable_attr;
     pub mod old;
+    pub mod options;
     pub mod specialize;
 }
 
