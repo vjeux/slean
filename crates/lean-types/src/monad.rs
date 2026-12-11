@@ -970,3 +970,39 @@ pub type LcnfPullM<'a> = Layer<
     crate::lean::compiler::lcnf::pull_let_decls::State,
     CompilerM<'a>,
 >;
+
+/// `Lean.Compiler.LCNF.FindUsed.FindUsedM := ReaderT Context <| StateRefT State CompilerM`
+/// (`Lean/Compiler/LCNF/ReduceArity.lean`).
+pub type FindUsedM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::reduce_arity::FindUsedContext,
+    crate::lean::compiler::lcnf::reduce_arity::State,
+    CompilerM<'a>,
+>;
+
+/// `Lean.Compiler.LCNF.ReduceArity.ReduceM := ReaderT Context CompilerM`
+/// (`Lean/Compiler/LCNF/ReduceArity.lean`).
+pub type ReduceArityM<'a> =
+    ReaderLayer<'a, crate::lean::compiler::lcnf::reduce_arity::ReduceArityContext, CompilerM<'a>>;
+
+/// `Lean.Compiler.LCNF.CSE.M := StateRefT State CompilerM` (`Lean/Compiler/LCNF/CSE.lean`).
+pub type CseM<'a> = StateLayer<'a, crate::lean::compiler::lcnf::cse::State, CompilerM<'a>>;
+
+/// `Lean.Compiler.LCNF.ExtractClosed.ExtractM := StateRefT (Array (CodeDecl .pure)) CompilerM`
+/// (`Lean/Compiler/LCNF/ExtractClosed.lean`).
+pub type ExtractM<'a> =
+    StateLayer<'a, lean_obj::LArray<crate::lean::compiler::lcnf::basic::CodeDecl>, CompilerM<'a>>;
+
+/// `Lean.Compiler.LCNF.ExtractClosed.M := ReaderT Context $ StateRefT State CompilerM`
+/// (`Lean/Compiler/LCNF/ExtractClosed.lean`).
+pub type ExtractClosedM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::extract_closed::Context,
+    crate::lean::compiler::lcnf::extract_closed::State,
+    CompilerM<'a>,
+>;
+
+/// `Lean.Compiler.LCNF.PullFunDecls.PullM := StateRefT (List ToPull) CompilerM`
+/// (`Lean/Compiler/LCNF/PullFunDecls.lean`).
+pub type PullFunDeclsM<'a> =
+    StateLayer<'a, crate::List<crate::lean::compiler::lcnf::pull_fun_decls::ToPull>, CompilerM<'a>>;

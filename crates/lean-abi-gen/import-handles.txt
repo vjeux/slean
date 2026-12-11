@@ -60,6 +60,16 @@ Lean.Compiler.LCNF.Specialize.SpecializeM	SpecializeM	6	-r-c-c
 Lean.Compiler.LCNF.InferType.Pure.InferTypeM	LcnfInferTypeM	5	--c-c
 Lean.Compiler.LCNF.Check.Pure.CheckM	LcnfCheckM	7	-r--c-c
 Lean.Compiler.LCNF.PullLetDecls.PullM	LcnfPullM	6	-r-c-c
+# IR's LCNF passes: ReduceArity's FindUsedM (ReaderT Context (StateRefT State CompilerM)) and
+# ReduceM (ReaderT Context CompilerM), CSE's and ExtractClosed's state monads, ExtractClosed's M
+# (ReaderT Context (StateRefT State CompilerM)) and PullFunDecls' PullM (StateRefT (List ToPull)
+# CompilerM).
+Lean.Compiler.LCNF.FindUsed.FindUsedM	FindUsedM	6	-r-c-c
+Lean.Compiler.LCNF.ReduceArity.ReduceM	ReduceArityM	5	--c-c
+Lean.Compiler.LCNF.CSE.M	CseM	5	r-c-c
+Lean.Compiler.LCNF.ExtractClosed.ExtractM	ExtractM	5	r-c-c
+Lean.Compiler.LCNF.ExtractClosed.M	ExtractClosedM	6	-r-c-c
+Lean.Compiler.LCNF.PullFunDecls.PullM	PullFunDeclsM	5	r-c-c
 # `ReaderT Context (StateRefT State CompilerM)` (the ToLCNF port).
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M	ToLcnfM	6	-c-c-c
 Lean.PrettyPrinter.ParenthesizerM	ParenthesizerM	4	-c-c
