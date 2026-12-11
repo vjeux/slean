@@ -545,22 +545,10 @@ pub mod exports {
     }
 }
 
-/// `getConstInfo n` at `MetaM` (`throwUnknownConstant` for a constant the environment lacks).
-pub fn get_const_info(
-    m: &mut MetaM<'_>,
-    n: &Name,
-) -> MetaResult<lean_types::lean::declaration::ConstantInfo> {
-    let info = lean_calls::lean::environment::environment_find_q_(m.env(), n.clone(), false);
-    match info.get() {
-        Some(i) => Ok(i.clone()),
-        None => slean_meta::imports::throw_unknown_constant(m, n.clone()),
-    }
-}
-
 /// `mkConstWithLevelParams c` at `MetaM`: `c` at its own universe parameters.
 pub fn mk_const_with_level_params(m: &mut MetaM<'_>, c: &Name) -> MetaResult<Expr> {
     use lean_types::lean::declaration::ConstantValApi;
-    let info = get_const_info(m, c)?;
+    let info = slean_core::rt::monad_env::get_const_info(m, c.clone())?;
     let cv = calls::constant_info_val(&info);
     let lvls: Vec<_> = cv
         .level_params()
