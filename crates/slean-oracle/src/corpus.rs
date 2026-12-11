@@ -1111,7 +1111,8 @@ fn run_script(
     src_tree: &Path,
 ) -> Result<ScriptRun, String> {
     let r = run_script_once(ctx, side, item, t, src_tree)?;
-    if transient(side.is_slean, &r) {
+    // A crash is never retried away (spec 040 FR34): only a quick empty failure is.
+    if transient(side.is_slean, &r) && !(side.is_slean && crashed(&r)) {
         return run_script_once(ctx, side, item, t, src_tree);
     }
     Ok(r)
@@ -1283,10 +1284,65 @@ fn run_script_once(
         declined,
         artifacts,
     };
-    if r.exit != Exit::Timeout && cached && !transient(side.is_slean, &r) {
+    // spec 040 FR34: a crashed slean run (a signal: segfault, abort, panic) is a failure, never a
+    // flake: it goes to the crash log and is not cached, so every rerun collects another sample.
+    let crashed = side.is_slean && crashed(&r);
+    if crashed {
+        log_crash(ctx, &item.id, side, &r);
+    }
+    if r.exit != Exit::Timeout && cached && !crashed && !transient(side.is_slean, &r) {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
+}
+
+/// Whether a slean script run crashed: killed by a signal, a child the script reports killed by one
+/// (exit status 129..=159), or a crash message in its log or output.
+fn crashed(r: &ScriptRun) -> bool {
+    let text = format!("{}\n{}", r.log, r.produced.as_deref().unwrap_or(""));
+    matches!(r.exit, Exit::Signal(_))
+        || matches!(r.exit, Exit::Code(c) if (129..=159).contains(&c))
+        || [
+            "Segmentation fault",
+            "core dumped",
+            "Rust panic in thread",
+            "Aborted",
+        ]
+        .iter()
+        .any(|m| text.contains(m))
+}
+
+/// Appends a crash to `<work>/crashes.jsonl`: time, item, slean binary, exit and the log's end
+/// (its backtrace when slean printed one), for the oracle to route to the owner.
+fn log_crash(ctx: &Ctx, id: &str, side: &ScriptSide, r: &ScriptRun) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let tail: String = r
+        .log
+        .chars()
+        .rev()
+        .take(3000)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let line = serde_json::json!({
+        "time": now,
+        "item": id,
+        "slean": side.bin.display().to_string(),
+        "exit": format!("{:?}", r.exit),
+        "log_tail": tail,
+    });
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(ctx.work.join("crashes.jsonl"))
+    {
+        let _ = writeln!(f, "{line}");
+    }
 }
 
 fn check_script(
@@ -2122,6 +2178,38 @@ mod tests {
         assert!(!transient(true, &run(Exit::Code(1), Some(""), 3.0)));
         assert!(!transient(true, &run(Exit::Code(0), Some(""), 0.099)));
         assert!(!transient(true, &run(Exit::Timeout, Some(""), 0.099)));
+    }
+
+    /// spec 040 FR34: a crashed slean run (a signal, a child killed by one, a crash message) is a
+    /// crash, and an ordinary failure is not (positive control).
+    #[test]
+    fn crashed_slean_runs_are_crashes() {
+        let run = |exit, log: &str| ScriptRun {
+            exit,
+            usage: Usage {
+                wall_s: 3.0,
+                user_s: 0.0,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: None,
+            },
+            produced: Some(String::new()),
+            log: log.to_string(),
+            exercised: true,
+            declined: None,
+            artifacts: BTreeMap::new(),
+        };
+        assert!(crashed(&run(Exit::Signal(11), "")));
+        assert!(crashed(&run(Exit::Code(139), "")));
+        assert!(crashed(&run(
+            Exit::Code(1),
+            "run_test.sh: line 3: 123 Segmentation fault (core dumped) lean x"
+        )));
+        assert!(!crashed(&run(Exit::Code(1), "error: unknown identifier")));
+        assert!(!crashed(&run(Exit::Code(0), "")));
     }
 
     /// spec 004 FR4: a result's key covers slean's environment and the harness version:
