@@ -393,3 +393,367 @@ lean_obj::import! {
     pap fn cbv_eval_attr_add_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 7;
     pap fn cbv_eval_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 5;
 }
+
+// ---- Cbv.CbvSimproc (its refs and extensions are global: built `Shared`, Rust closures) ----
+
+/// Cbv.CbvSimproc's `builtin_initialize builtinCbvSimprocDeclsRef : IO.Ref BuiltinCbvSimprocs ←
+/// IO.mkRef {}`: its `initFn`.
+pub fn init_fn_builtin_cbv_simproc_decls_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::HashMapExt as _;
+    use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
+        BuiltinCbvSimprocs, BuiltinCbvSimprocsApi as _,
+    };
+    use lean_types::lean_std::data::hash_map::basic::HashMap;
+    let v = BuiltinCbvSimprocs::mk(HashMap::empty(), HashMap::empty());
+    Ok(
+        lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(v).into_inner(),
+        ))
+        .as_obj()
+        .clone(),
+    )
+}
+
+/// Cbv.CbvSimproc's `builtin_initialize builtinCbvSimprocsRef : IO.Ref CbvSimprocs ← IO.mkRef {}`:
+/// its `initFn`.
+pub fn init_fn_builtin_cbv_simprocs_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    Ok(
+        lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(empty_cbv_simprocs()).into_inner(),
+        ))
+        .as_obj()
+        .clone(),
+    )
+}
+
+/// `{}` of `CbvSimprocs`: three empty discrimination trees and two empty name sets.
+fn empty_cbv_simprocs() -> lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs {
+    use lean_containers::PersistentHashSetExt as _;
+    use lean_types::lean::meta::tactic::cbv::cbv_simproc::{CbvSimprocs, CbvSimprocsApi as _};
+    let tree = || {
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(
+            slean_meta::discr_tree::basic::empty(),
+        ))
+    };
+    let set = || {
+        lean_obj::Value::into_obj(
+            lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+                lean_types::init::prelude::Name,
+            >::empty(),
+        )
+    };
+    CbvSimprocs::mk(tree(), tree(), tree(), set(), set())
+}
+
+/// `{ builtin := (← builtinCbvSimprocDeclsRef.get).keys }` (`newEntries := {}`).
+fn cbv_simproc_decl_ext_initial() -> lean_obj::Obj {
+    use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
+        BuiltinCbvSimprocs, BuiltinCbvSimprocsApi as _, CbvSimprocDeclExtState,
+        CbvSimprocDeclExtStateApi as _,
+    };
+    let r = lean_obj::monad::LeanRef::<BuiltinCbvSimprocs>::new(
+        lean_calls::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROC_DECLS_REF
+            .get()
+            .clone(),
+    )
+    .expect("an IO.Ref");
+    lean_obj::Value::into_obj(CbvSimprocDeclExtState::mk(
+        r.get().keys().clone(),
+        empty_phash_map(),
+    ))
+}
+
+/// Cbv.CbvSimproc's `builtin_initialize cbvSimprocDeclExt : PersistentEnvExtension CbvSimprocDecl
+/// CbvSimprocDecl CbvSimprocDeclExtState ← registerPersistentEnvExtension { mkInitial,
+/// addImportedFn, addEntryFn, exportEntriesFn }`: its `initFn`. The initial and imported states
+/// take the builtin keys from `builtinCbvSimprocDeclsRef`; a module exports its new entries sorted
+/// by `CbvSimprocDecl.lt` (`Name.quickLt`), the same at every level.
+pub fn init_fn_cbv_simproc_decl_ext()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_obj::closure::{Closure, est_out};
+    use lean_obj::{LArray, Value as _};
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
+        PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
+    };
+    use lean_types::lean::meta::discr_tree::types::Key;
+    use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
+        CbvSimprocDecl, CbvSimprocDeclApi as _, CbvSimprocDeclExtState,
+        CbvSimprocDeclExtStateApi as _,
+    };
+    type Entries = PersistentHashMap<lean_types::init::prelude::Name, LArray<Key>>;
+    // `exportEntriesFn`: `s.newEntries.foldl (init := #[]) (·.push { declName, keys })`, then
+    // `qsort CbvSimprocDecl.lt` (the names are distinct, so any sort gives the same array).
+    fn export_entries(s: &lean_obj::Obj) -> LArray<lean_obj::Obj> {
+        let s = CbvSimprocDeclExtState::cast_ref(s);
+        let entries = Entries::from_obj(s.new_entries().clone());
+        let mut decls: Vec<CbvSimprocDecl> = entries.foldl(Vec::new(), |mut v, n, keys| {
+            v.push(CbvSimprocDecl::mk(n.clone(), keys.clone()));
+            v
+        });
+        decls.sort_by(|a, b| lean_containers::name::quick_cmp(a.decl_name(), b.decl_name()));
+        LArray::from_vec(decls.into_iter().map(|d| d.into_obj()).collect())
+    }
+    let mk_initial = Closure::from_fn(1, |_| est_out(Ok(cbv_simproc_decl_ext_initial())));
+    let add_imported = Closure::from_fn(3, |_| est_out(Ok(cbv_simproc_decl_ext_initial())));
+    let add_entry = Closure::from_fn(2, |mut args| {
+        let d = args.pop().expect("two arguments");
+        let s = CbvSimprocDeclExtState::from_obj(args.pop().expect("two arguments"));
+        let d = CbvSimprocDecl::cast_ref(&d);
+        let entries = Entries::from_obj(s.new_entries().clone())
+            .insert(d.decl_name().clone(), d.keys().clone());
+        s.with_new_entries(entries.into_obj()).into_obj()
+    });
+    let export_ex = Closure::from_fn(2, |mut args| {
+        let s = args.pop().expect("two arguments");
+        let es = export_entries(&s);
+        OLeanEntries::<LArray<lean_obj::Obj>>::mk(es.clone(), es.clone(), es).into_obj()
+    });
+    let stats = Closure::from_fn(1, |_| {
+        use lean_types::init::data::format::basic::{Format, FormatApi as _};
+        Format::nil().into_obj()
+    });
+    let core = PersistentEnvExtensionDescrCore::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
+        slean_core::rt::names::name(&["Lean", "Meta", "Tactic", "Cbv", "cbvSimprocDeclExt"]),
+        mk_initial.into_obj(),
+        add_imported.into_obj(),
+        add_entry.into_obj(),
+        export_ex.into_obj(),
+        stats.into_obj(),
+        AsyncMode::main_only(),
+        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
+        false,
+        false,
+    );
+    let export = Closure::from_fn(1, |mut args| {
+        export_entries(&args.pop().expect("one argument")).into_obj()
+    });
+    let descr = PersistentEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
+        core,
+        export.into_obj(),
+    );
+    let default = {
+        use lean_containers::HashMapExt as _;
+        CbvSimprocDeclExtState::mk(
+            lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
+            empty_phash_map(),
+        )
+        .into_obj()
+    };
+    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+        &lean_types::init::prelude::Inhabited::mk(lean_obj::Shared::new(default).into_inner()),
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// Cbv.CbvSimproc's `builtin_initialize cbvSimprocExtension : CbvSimprocExtension ←
+/// registerScopedEnvExtension { name := `cbvSimprocExt, mkInitial := builtinCbvSimprocsRef.get,
+/// ofOLeanEntry := fun _ => toCbvSimprocEntry, toOLeanEntry := (·.toCbvSimprocOLeanEntry),
+/// addEntry := fun s e => s.addCore e.keys e.declName e.phase e.proc }`: its `initFn`.
+pub fn init_fn_cbv_simproc_extension()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::{Closure, est_out};
+    use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
+        CbvSimprocEntry, CbvSimprocEntryApi as _, CbvSimprocOLeanEntry,
+        CbvSimprocOLeanEntryApi as _, CbvSimprocs,
+    };
+    use lean_types::lean::scoped_env_extension::{
+        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
+    };
+    let mk_initial = Closure::from_fn(1, |_| {
+        let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(
+            lean_calls::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROCS_REF
+                .get()
+                .clone(),
+        )
+        .expect("an IO.Ref");
+        est_out(Ok(r.get()))
+    });
+    // `ofOLeanEntry := fun _ => toCbvSimprocEntry` (`ImportM`: the state, the entry, the
+    // context, the world).
+    let of_olean = Closure::from_fn(4, |args| {
+        let mut it = args.into_iter();
+        let _s = it.next();
+        let e = CbvSimprocOLeanEntry::from_obj(it.next().expect("the entry"));
+        let ctx = lean_types::lean::environment::Context::from_obj(it.next().expect("the context"));
+        est_out(
+            crate::meta::tactic::cbv::cbv_simproc::exports::to_cbv_simproc_entry(e, &ctx)
+                .map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj),
+        )
+    });
+    let to_olean = Closure::from_fn(1, |mut args| {
+        CbvSimprocEntry::from_obj(args.pop().expect("one argument"))
+            .to_cbv_simproc_o_lean_entry()
+            .clone()
+            .into_obj()
+    });
+    let add_entry = Closure::from_fn(2, |mut args| {
+        let e = CbvSimprocEntry::from_obj(args.pop().expect("two arguments"));
+        let s = CbvSimprocs::from_obj(args.pop().expect("two arguments"));
+        let o = e.to_cbv_simproc_o_lean_entry();
+        crate::meta::tactic::cbv::cbv_simproc::cbv_simprocs_add_core(
+            s,
+            o.keys().clone(),
+            o.decl_name().clone(),
+            o.phase(),
+            e.proc().clone(),
+        )
+        .into_obj()
+    });
+    let finalize = Closure::from_fn(1, |mut args| args.pop().expect("one argument"));
+    let export = Closure::from_fn(2, |mut args| {
+        let a = args.pop().expect("two arguments");
+        export_uniform(lean_obj::Obj::boxed(0), a)
+    });
+    let descr = ScopedEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
+        slean_core::rt::names::name(&["cbvSimprocExt"]),
+        mk_initial.into_obj(),
+        of_olean.into_obj(),
+        to_olean.into_obj(),
+        add_entry.into_obj(),
+        finalize.into_obj(),
+        export.into_obj(),
+        false,
+        false,
+        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
+    );
+    lean_calls::lean::scoped_env_extension::register_scoped_env_extension_unsafe::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(lean_obj::Shared::new(descr).into_inner())
+    .map(lean_obj::Value::into_obj)
+}
+
+/// Cbv.CbvSimproc's `builtin_initialize registerBuiltinAttribute { name := `cbvSimprocAttr, add :=
+/// addCbvSimprocAttr, erase := eraseCbvSimprocAttr, … }` (after compilation): its `initFn`. Both
+/// closures are the ported functions' symbols (the lambdas eta-reduce).
+pub fn init_fn_cbv_simproc_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "Cbv", "CbvSimproc"],
+        &["Lean", "Meta", "Tactic", "Cbv", "initFn"],
+        735115364,
+        2,
+    );
+    register_builtin_attribute(
+        r,
+        slean_core::rt::names::name(&["cbvSimprocAttr"]),
+        "Cbv simplification procedure",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        add_cbv_simproc_attr_pap(),
+        erase_cbv_simproc_attr_pap(),
+    )
+}
+
+/// Cbv.CbvSimproc's `addBuiltinCbvSimproc declName stx` (`go.run' {}`): an initializer
+/// `declName ++ declare` (fresh) declared as a builtin running `addCbvSimprocBuiltinAttr declName
+/// phase declName`, the phase from `stx[1]`.
+fn add_builtin_cbv_simproc(
+    c: &mut lean_types::monad::CoreM<'_>,
+    decl: lean_types::init::prelude::Name,
+    stx: &lean_types::init::prelude::Syntax,
+) -> CoreR<()> {
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use slean_core::rt::views::*;
+    let phase = crate::meta::tactic::cbv::cbv_simproc::parse_cbv_simproc_phase(
+        &slean_tactic::syntax::arg(stx, 1),
+    );
+    let f = lean_types::lean::expr::Expr::r#const(
+        slean_core::rt::names::name(&["Lean", "Meta", "Tactic", "Cbv", "addCbvSimprocBuiltinAttr"]),
+        lean_types::List::nil(),
+    );
+    let val = [
+        slean_data::vocab::to_expr::name_to_expr_aux(decl.clone()),
+        crate::meta::tactic::cbv::cbv_simproc::cbv_simproc_phase_to_expr(phase),
+        lean_types::lean::expr::Expr::r#const(decl.clone(), lean_types::List::nil()),
+    ]
+    .into_iter()
+    .fold(f, lean_types::lean::expr::Expr::app);
+    run_meta(c, |m| {
+        let init_decl_name = lean_calls::lean::core_m::mk_fresh_user_name(
+            m.inner_mut(),
+            Name::str(decl.clone(), lean_obj::LString::new("declare")),
+        )?;
+        lean_calls::lean::compiler::init_attr::declare_builtin(m.inner_mut(), init_decl_name, val)
+            .map(|_| ())
+    })
+}
+
+/// Cbv.CbvSimproc's `cbvSimprocBuiltinAttr`'s `add` (`_lam_0`): `addBuiltinCbvSimproc declName
+/// stx`.
+pub fn cbv_simproc_builtin_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    decl: lean_obj::Obj,
+    stx: &lean_obj::Obj,
+    _kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    add_builtin_cbv_simproc(
+        c,
+        lean_types::init::prelude::Name::from_obj(decl),
+        lean_types::init::prelude::Syntax::cast_ref(stx),
+    )?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Cbv.CbvSimproc's `cbvSimprocBuiltinAttr`'s `erase` (`_lam_1`): `throwError "Not implemented
+/// yet, [-builtin_cbv_simproc]"`.
+pub fn cbv_simproc_builtin_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    use slean_core::rt::trace::TraceM as _;
+    let r = slean_core::rt::core_m::CoreOps::ref_(c);
+    let msg = c.add_message_context(slean_core::m!(
+        "Not implemented yet, [-builtin_cbv_simproc]"
+    ))?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+/// Cbv.CbvSimproc's `builtin_initialize registerBuiltinAttribute { name :=
+/// `cbvSimprocBuiltinAttr, … }` (after compilation): its `initFn`.
+pub fn init_fn_cbv_simproc_builtin_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "Cbv", "CbvSimproc"],
+        &["Lean", "Meta", "Tactic", "Cbv", "initFn"],
+        3124561870,
+        2,
+    );
+    register_builtin_attribute(
+        r,
+        slean_core::rt::names::name(&["cbvSimprocBuiltinAttr"]),
+        "Builtin cbv simplification procedure",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        cbv_simproc_builtin_attr_add_pap(),
+        cbv_simproc_builtin_attr_erase_pap(),
+    )
+}
+
+lean_obj::import! {
+    pap fn add_cbv_simproc_attr_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_addCbvSimprocAttr___boxed" / 6;
+    pap fn erase_cbv_simproc_attr_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_eraseCbvSimprocAttr___boxed" / 4;
+    pap fn cbv_simproc_builtin_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 6;
+    pap fn cbv_simproc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__1_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 4;
+}
+
+/// `addBuiltinCbvSimproc declName stx` (Cbv.CbvSimproc's private function) as an entry.
+pub fn add_builtin_cbv_simproc_entry(
+    c: &mut lean_types::monad::CoreM<'_>,
+    decl: lean_types::init::prelude::Name,
+    stx: &lean_types::init::prelude::Syntax,
+) -> CoreR<lean_obj::Obj> {
+    add_builtin_cbv_simproc(c, decl, stx)?;
+    Ok(lean_obj::Obj::boxed(0))
+}
