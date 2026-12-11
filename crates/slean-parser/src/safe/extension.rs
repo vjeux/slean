@@ -2732,3 +2732,57 @@ pub mod attr_lams {
         Ok(Obj::boxed(0))
     }
 }
+
+/// `internal.parseQuotWithCurrentStage` and `interpreter.prefer_native`, the option names
+/// `evalInsideQuot`'s function reads and sets (persistent statics).
+static PARSE_QUOT_WITH_CURRENT_STAGE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| b::name(&["internal", "parseQuotWithCurrentStage"]));
+static INTERPRETER_PREFER_NATIVE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| b::name(&["interpreter", "prefer_native"]));
+
+/// Port entry of `evalInsideQuot._lam_1` (aux decl), the function `evalInsideQuot declName p`
+/// gives the parser: inside a quotation, unless suppressed, with
+/// `internal.parseQuotWithCurrentStage` (default false) set and `declName` in the environment,
+/// `declName` evaluated in the current stage (`evalParserConst`, falling back to `f`) under
+/// `interpreter.prefer_native := false`; else `f`.
+pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, c: Obj, s: Obj) -> Obj {
+    use lean_types::lean::parser::types::{
+        CacheableParserContextApi as _, ParserContextCoreApi as _, ParserModuleContextApi as _,
+    };
+    let f = Closure::from_obj(f);
+    let decl_name = Name::from_obj(decl_name);
+    let c = ParserContext::from_obj(c);
+    let s = ParserState::from_obj(s);
+    let core = c.to_parser_context_core();
+    let cc = core.to_cacheable_parser_context();
+    let mctx = core.to_parser_module_context();
+    let go = !cc.quot_depth().is_zero()
+        && !cc.suppress_inside_quot()
+        && lean_calls::lean::data::options::options_get_bool(
+            mctx.options(),
+            PARSE_QUOT_WITH_CURRENT_STAGE.get(),
+            false,
+        )
+        && lean_calls::lean::environment::contains(mctx.env().clone(), decl_name.clone(), true);
+    if !go {
+        return super::types::run(&f, &c, s).into_obj();
+    }
+    super::types::with_reset_cache_fn(
+        |c, s| {
+            let core = c.to_parser_context_core().clone();
+            let opts = core.to_parser_module_context().options().clone();
+            let mctx = core.to_parser_module_context().clone().with_options(
+                lean_calls::lean::data::options::set_bool(
+                    opts,
+                    INTERPRETER_PREFER_NATIVE.get().clone(),
+                    false,
+                ),
+            );
+            let core = core.with_to_parser_module_context(mctx);
+            eval_parser_const_unsafe(decl_name, LOption::some(f), ParserContext::mk(core), s)
+        },
+        &c,
+        s,
+    )
+    .into_obj()
+}

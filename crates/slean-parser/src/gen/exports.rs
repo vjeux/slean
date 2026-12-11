@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 49565c2ff4d1e206
+//! ports.txt fingerprint: bd4c436322f8af6f
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3645,6 +3645,9 @@ lean_obj::export! {
     port "Lean.Parser.mkParserAttributeImpl._lam_0" = crate::safe::extension::attr_lams::add_lam_0 {
         fn l_Lean_Parser_mkParserAttributeImpl___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Parser_mkParserAttributeImpl___lam__0___boxed;
+    }
+    port "Lean.Parser.evalInsideQuot._lam_1" = crate::safe::extension::eval_inside_quot_lam_1 {
+        fn l_Lean_Parser_evalInsideQuot___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
