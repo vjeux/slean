@@ -5675,3 +5675,82 @@ pub fn resolve_dotted_ident_fn_go(
         }
     })
 }
+
+/// `Lean.throwError` specialized in `getElabElimExprInfo` (`MetaM`; the symbol hand-written Rust
+/// calls through lean-calls).
+pub fn throw_error_meta_spec(
+    m: &mut lean_types::monad::MetaM<'_>,
+    msg: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::term::term_elab_m::meta_throw_error(
+        m,
+        lean_types::lean::message::MessageData::from_obj(msg),
+    )
+}
+
+/// `Lean.throwNamedError` specialized in `mkProjAndCheck` (`MetaM`; called through lean-calls):
+/// the message tagged with the error name, thrown with the full context.
+pub fn throw_named_error_meta_spec(
+    m: &mut lean_types::monad::MetaM<'_>,
+    name: lean_obj::Obj,
+    msg: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    let msg = lean_calls::lean::message::tag_with_error_name(
+        lean_types::lean::message::MessageData::from_obj(msg),
+        Name::from_obj(name),
+    );
+    crate::term::term_elab_m::meta_throw_error(m, msg)
+}
+
+/// `instantiateMVars` specialized in `ElabElim.mkMotive` (`MetaM`; called through lean-calls).
+pub fn instantiate_mvars_meta_spec(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use slean_meta::basic::MetaOps as _;
+    Ok(
+        m.instantiate_mvars(lean_types::lean::expr::Expr::from_obj(e))
+            .into_obj(),
+    )
+}
+
+/// `addCompletionInfo info` specialized in `resolveDottedIdentFn` (`TermElabM`; called through
+/// lean-calls): `pushInfoLeaf (.ofCompletionInfo info)`.
+pub fn add_completion_info_term_spec(
+    m: &mut lean_types::monad::TermM<'_>,
+    info: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, Info, InfoApi as _};
+    crate::info_tree::main::push_info_leaf(
+        m,
+        Info::of_completion_info(CompletionInfo::from_obj(info)),
+    );
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `withoutExporting x when` specialized in `resolveLValAux` (`TermElabM`; called through
+/// lean-calls): `withExporting x (isExporting := false)` when `when`, else `x`.
+pub fn without_exporting_term_spec(
+    m: &mut lean_types::monad::TermM<'_>,
+    x: lean_obj::Obj,
+    when: u8,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    if when != 0 {
+        crate::term::term_elab_m::with_exporting(m, x, false)
+    } else {
+        crate::term::term_elab_m::run_action(m, &x)
+    }
+}
+
+/// `throwErrorAt ref msg` specialized in `throwInvalidNamedArg` (`TermElabM`; called through
+/// lean-calls): `withRef ref (throwError msg)`.
+pub fn throw_error_at_term_spec(
+    m: &mut lean_types::monad::TermM<'_>,
+    r: &lean_obj::Obj,
+    msg: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    let msg = lean_types::lean::message::MessageData::from_obj(msg);
+    crate::term::term_elab_m::with_ref(m, Syntax::cast_ref(r), |m| {
+        crate::term::term_elab_m::throw_error(m, msg)
+    })
+}

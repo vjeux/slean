@@ -5546,3 +5546,8 @@ pub fn with_exporting(m: &mut TermM<'_>, x: Obj, is_exporting: bool) -> TermResu
 pub fn throw_named_error<T>(m: &mut TermM<'_>, name: Name, msg: MessageData) -> TermResult<T> {
     throw_error(m, lean_calls::lean::message::tag_with_error_name(msg, name))
 }
+
+/// Runs the `TermElabM` action `x` (an object).
+pub(crate) fn run_action(m: &mut TermM<'_>, x: &Obj) -> TermResult<Obj> {
+    run(m, x)
+}
