@@ -411,3 +411,532 @@ fn binder_info_of(o: &Obj) -> BinderInfo {
         _ => BinderInfo::Default,
     }
 }
+
+/// `withReader f x` on the `MetaM` context.
+fn with_ctx_mod<R>(
+    m: &mut MetaM<'_>,
+    f: impl FnOnce(lean_types::lean::meta::basic::Context) -> lean_types::lean::meta::basic::Context,
+    k: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
+    let ctx = f(slean_core::rt::core_m::copy_of(m.context()));
+    m.with_meta_ctx(&ctx, k)
+}
+
+/// `withConfig f x` with `f` a Rust update of the configuration: `{ ctx with keyedConfig :=
+/// { config := f ctx.config } }` (the key recomputed).
+fn with_config_mod<R>(
+    m: &mut MetaM<'_>,
+    f: impl FnOnce(lean_types::lean::meta::basic::Config) -> lean_types::lean::meta::basic::Config,
+    k: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
+    use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
+    with_ctx_mod(
+        m,
+        |ctx| {
+            let cfg = f(ctx.keyed_config().config().clone());
+            ctx.with_keyed_config(crate::imports::config_to_config_with_key(cfg))
+        },
+        k,
+    )
+}
+
+/// `withTransparency mode x`.
+pub fn with_transparency(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    mode: lean_types::init::meta_types::TransparencyMode,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(move |m, _, k| m.with_transparency(mode, k)),
+    )
+}
+
+/// `withDefault x`.
+pub fn with_default(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    with_transparency(
+        ctl,
+        monad,
+        lean_types::init::meta_types::TransparencyMode::Default,
+        x,
+    )
+}
+
+/// `withReducible x`.
+pub fn with_reducible(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    with_transparency(
+        ctl,
+        monad,
+        lean_types::init::meta_types::TransparencyMode::Reducible,
+        x,
+    )
+}
+
+/// `withReducibleAndInstances x`.
+pub fn with_reducible_and_instances(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    x: Obj,
+) -> Obj {
+    with_transparency(
+        ctl,
+        monad,
+        lean_types::init::meta_types::TransparencyMode::Instances,
+        x,
+    )
+}
+
+/// `withImplicit x`.
+pub fn with_implicit(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    with_transparency(
+        ctl,
+        monad,
+        lean_types::init::meta_types::TransparencyMode::Implicit,
+        x,
+    )
+}
+
+/// `withAtLeastTransparency mode x`.
+pub fn with_at_least_transparency(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    mode: lean_types::init::meta_types::TransparencyMode,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(move |m, _, k| crate::imports::with_at_least_transparency(m, mode, k)),
+    )
+}
+
+/// `withConfig f x` (`f` a Lean `Config → Config`).
+pub fn with_config(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        vec![f],
+        Arc::new(|m, caps, k| {
+            let f = Closure::cast_ref(&caps[0]);
+            with_config_mod(
+                m,
+                |cfg| lean_types::lean::meta::basic::Config::from_obj(f.apply1(cfg.into_obj())),
+                k,
+            )
+        }),
+    )
+}
+
+/// `withConfigWithKey c x`: `c`'s configuration, its key recomputed.
+pub fn with_config_with_key(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    c: lean_types::lean::meta::basic::ConfigWithKey,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        vec![c.into_obj()],
+        Arc::new(|m, caps, k| {
+            use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
+            let c = lean_types::lean::meta::basic::ConfigWithKey::cast_ref(&caps[0]);
+            with_config_mod(m, |_| c.config().clone(), k)
+        }),
+    )
+}
+
+/// `withoutProofIrrelevance x`.
+pub fn without_proof_irrelevance(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| {
+            use lean_types::lean::meta::basic::ConfigApi as _;
+            with_config_mod(m, |c| c.with_proof_irrelevance(false), k)
+        }),
+    )
+}
+
+/// `withAssignableSyntheticOpaque x`.
+pub fn with_assignable_synthetic_opaque(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| {
+            use lean_types::lean::meta::basic::ConfigApi as _;
+            with_config_mod(m, |c| c.with_assign_synthetic_opaque(true), k)
+        }),
+    )
+}
+
+/// `approxDefEq x`: `foApprox`, `ctxApprox` and `quasiPatternApprox` on.
+pub fn approx_def_eq(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| {
+            use lean_types::lean::meta::basic::ConfigApi as _;
+            with_config_mod(
+                m,
+                |c| {
+                    c.with_fo_approx(true)
+                        .with_ctx_approx(true)
+                        .with_quasi_pattern_approx(true)
+                },
+                k,
+            )
+        }),
+    )
+}
+
+/// `fullApproxDefEq x`: `approxDefEq`'s approximations and `constApprox`.
+pub fn full_approx_def_eq(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| {
+            use lean_types::lean::meta::basic::ConfigApi as _;
+            with_config_mod(
+                m,
+                |c| {
+                    c.with_fo_approx(true)
+                        .with_ctx_approx(true)
+                        .with_quasi_pattern_approx(true)
+                        .with_const_approx(true)
+                },
+                k,
+            )
+        }),
+    )
+}
+
+/// `withTrackingZetaDelta x`.
+pub fn with_tracking_zeta_delta(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| crate::closure::with_tracking_zeta_delta(m, k)),
+    )
+}
+
+/// The cache, put back after `k` whatever happens.
+fn keeping_cache(
+    m: &mut MetaM<'_>,
+    fresh: bool,
+    k: &dyn Fn(&mut MetaM<'_>) -> MetaResult<Obj>,
+) -> MetaResult<Obj> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let saved = m.with_state(|s| s.cache().clone());
+    if fresh {
+        let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone();
+        m.state().update(|s| s.with_cache(empty));
+    }
+    let r = k(m);
+    m.state().update(|s| s.with_cache(saved));
+    r
+}
+
+/// `withFreshCache x`: an empty cache, the old one put back.
+pub fn with_fresh_cache(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| keeping_cache(m, true, k)),
+    )
+}
+
+/// `savingCache x`: the cache put back.
+pub fn saving_cache(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| keeping_cache(m, false, k)),
+    )
+}
+
+/// `withCanUnfoldPred p x`.
+pub fn with_can_unfold_pred(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    p: Obj,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        vec![p],
+        Arc::new(|m, caps, k| {
+            use lean_types::lean::meta::basic::ContextApi as _;
+            let p = caps[0].clone();
+            with_ctx_mod(
+                m,
+                |ctx| ctx.with_custom_can_unfold_predicate_q(lean_types::Option::some(p)),
+                k,
+            )
+        }),
+    )
+}
+
+/// `withCanUnfoldAtMatcherPred x`.
+pub fn with_can_unfold_at_matcher_pred(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| {
+            use lean_types::lean::meta::basic::ContextApi as _;
+            with_ctx_mod(
+                m,
+                |ctx| {
+                    let kc = crate::basic_state::exports::config_with_key_with_can_unfold_at_matcher_pred(
+                        ctx.keyed_config().clone(),
+                    );
+                    ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
+                        .with_keyed_config(kc)
+                },
+                k,
+            )
+        }),
+    )
+}
+
+/// `withIncSynthPending x`.
+pub fn with_inc_synth_pending(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| {
+            use lean_types::lean::meta::basic::ContextApi as _;
+            with_ctx_mod(
+                m,
+                |ctx| {
+                    let d = ctx.synth_pending_depth().add(&Nat::small(1));
+                    ctx.with_synth_pending_depth(d)
+                },
+                k,
+            )
+        }),
+    )
+}
+
+/// `withInTypeClassResolution x`.
+pub fn with_in_type_class_resolution(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| {
+            use lean_types::lean::meta::basic::ContextApi as _;
+            with_ctx_mod(m, |ctx| ctx.with_in_type_class_resolution(true), k)
+        }),
+    )
+}
+
+/// `mapMetaM f x` with `f` a Lean `∀ {α}, MetaM α → MetaM α`.
+pub fn map_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, x: Obj) -> Obj {
+    let g = Closure::from_fn_with(vec![f, x], 1, |caps, args| {
+        let rib = Closure::from_obj(args.into_iter().next().expect("runInBase"));
+        let action = rib.apply(vec![Obj::boxed(0), caps[1].clone()]);
+        Closure::cast_ref(&caps[0]).apply(vec![Obj::boxed(0), action])
+    });
+    control_at(&ctl, &monad, g)
+}
+
+/// `map{1,2,3}MetaM f k`: `fun runInBase => f fun b.. => runInBase (k b..)`.
+fn map_n_meta_m(
+    ctl: &MonadControlT<Obj, Obj>,
+    monad: &Monad<Obj>,
+    f: Obj,
+    k: Obj,
+    arity: usize,
+) -> Obj {
+    let g = Closure::from_fn_with(vec![f, k], 1, move |caps, args| {
+        let rib = args.into_iter().next().expect("runInBase");
+        let kk = Closure::from_fn_with(vec![rib, caps[1].clone()], arity, |caps, bs| {
+            let kb = Closure::cast_ref(&caps[1]).apply(bs);
+            Closure::cast_ref(&caps[0]).apply(vec![Obj::boxed(0), kb])
+        });
+        Closure::cast_ref(&caps[0]).apply(vec![Obj::boxed(0), kk.into_obj()])
+    });
+    control_at(ctl, monad, g)
+}
+
+/// `map1MetaM f k`.
+pub fn map1_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, k: Obj) -> Obj {
+    map_n_meta_m(&ctl, &monad, f, k, 1)
+}
+
+/// `map2MetaM f k`.
+pub fn map2_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, k: Obj) -> Obj {
+    map_n_meta_m(&ctl, &monad, f, k, 2)
+}
+
+/// `map3MetaM f k`.
+pub fn map3_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, k: Obj) -> Obj {
+    map_n_meta_m(&ctl, &monad, f, k, 3)
+}
+
+/// `controlAt MetaM fun runInBase => body (runInBase x) caps` with `body` a `MetaM` action built
+/// from the Lean action `runInBase x` (a `mapMetaM` whose wrapper needs the action itself).
+fn control_at_action(
+    ctl: &MonadControlT<Obj, Obj>,
+    monad: &Monad<Obj>,
+    xs: Vec<Obj>,
+    caps: Vec<Obj>,
+    body: fn(&mut MetaM<'_>, &[Obj], &[Obj]) -> MetaResult<Obj>,
+) -> Obj {
+    let n = xs.len();
+    let mut fixed = xs;
+    fixed.extend(caps);
+    let g = Closure::from_fn_with(fixed, 1, move |fcaps, args| {
+        let rib = Closure::from_obj(args.into_iter().next().expect("runInBase"));
+        let mut acaps: Vec<Obj> = fcaps[..n]
+            .iter()
+            .map(|x| rib.apply(vec![Obj::boxed(0), x.clone()]))
+            .collect();
+        acaps.extend(fcaps[n..].iter().cloned());
+        Closure::from_monadic_fn_with::<MetaFamily>(acaps, 0, move |m, acaps, _| {
+            body(m, &acaps[..n], &acaps[n..]).map_err(Value::into_obj)
+        })
+        .into_obj()
+    });
+    control_at(ctl, monad, g)
+}
+
+/// `mapError x f`: `mapErrorImp (runInBase x) f`.
+pub fn map_error(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj, f: Obj) -> Obj {
+    control_at_action(&ctl, &monad, vec![x], vec![f], |m, xs, caps| {
+        crate::scoped::map_error_imp(m, xs[0].clone(), caps[0].clone())
+    })
+}
+
+/// `prependError msg x`: `mapError x fun e => m!"{msg}{indentD e}"`.
+pub fn prepend_error(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    msg: lean_types::lean::message::MessageData,
+    x: Obj,
+) -> Obj {
+    let f = Closure::from_fn_with(vec![msg.into_obj()], 1, |caps, args| {
+        let e = lean_types::lean::message::MessageData::from_obj(
+            args.into_iter().next().expect("the error"),
+        );
+        let msg = lean_types::lean::message::MessageData::cast_ref(&caps[0]).clone();
+        slean_core::m!(msg, slean_core::rt::message::indent_d(e)).into_obj()
+    });
+    map_error(ctl, monad, x, f.into_obj())
+}
+
+/// `orelseMergeErrorsImp x y mergeRef mergeMsg` (private): `y` after an error of `x` (the
+/// environment and metavariable context put back), both errors merged when `y` fails too;
+/// other exceptions pass through.
+fn orelse_merge_errors_imp(
+    m: &mut MetaM<'_>,
+    x: &Obj,
+    y: &Obj,
+    merge_ref: &Obj,
+    merge_msg: &Obj,
+) -> MetaResult<Obj> {
+    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
+    let env = m.env();
+    let mctx = m.mctx();
+    lean_obj::except::try_catch(
+        m,
+        |m| run(m, x),
+        |m, ex: Exception| {
+            crate::imports::meta_modify_env(m, |_| env.clone());
+            m.set_mctx(mctx.clone());
+            let ExceptionView::Error {
+                r#ref: ref1,
+                msg: m1,
+            } = ex.view()
+            else {
+                return Err(ex.clone());
+            };
+            let (ref1, m1) = (ref1.clone(), m1.clone());
+            lean_obj::except::try_catch(
+                m,
+                |m| run(m, y),
+                |_, ex2: Exception| match ex2.view() {
+                    ExceptionView::Error {
+                        r#ref: ref2,
+                        msg: m2,
+                    } => {
+                        let r = Closure::cast_ref(merge_ref)
+                            .apply(vec![ref1.clone().into_obj(), ref2.clone().into_obj()]);
+                        let msg = Closure::cast_ref(merge_msg)
+                            .apply(vec![m1.clone().into_obj(), m2.clone().into_obj()]);
+                        Err(Exception::error(Value::from_obj(r), Value::from_obj(msg)))
+                    }
+                    _ => Err(ex2.clone()),
+                },
+            )
+        },
+    )
+}
+
+/// `orelseMergeErrors x y mergeRef mergeMsg`.
+pub fn orelse_merge_errors(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    x: Obj,
+    y: Obj,
+    merge_ref: Obj,
+    merge_msg: Obj,
+) -> Obj {
+    control_at_action(
+        &ctl,
+        &monad,
+        vec![x, y],
+        vec![merge_ref, merge_msg],
+        |m, xs, caps| orelse_merge_errors_imp(m, &xs[0], &xs[1], &caps[0], &caps[1]),
+    )
+}
+
+/// `liftMetaM x`: `liftM x` through the `MonadLiftT MetaM m` dictionary (a one-field class,
+/// unboxed to its `monadLift`).
+pub fn lift_meta_m(lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>, x: Obj) -> Obj {
+    Closure::from_obj(lift.into_obj()).apply(vec![Obj::boxed(0), x])
+}
