@@ -2588,7 +2588,7 @@ pub fn elab_implicit_lambda_loop(
                 .map_err(|e| e.into_obj())
             },
         );
-        let r = lean_calls::lean::elab::term::term_elab_m::with_local_decl_at_elab_implicit_lambda_loop(
+        let r = with_local_decl(
             m,
             n,
             c as u8,
@@ -3425,7 +3425,7 @@ pub fn with_auto_bound_implicit_loop(
                         .map_err(|e| e.into_obj())
                     },
                 );
-                lean_calls::lean::elab::term::term_elab_m::with_local_decl_at_elab_implicit_lambda_loop(
+                with_local_decl(
                     m,
                     n,
                     lean_types::lean::expr::BinderInfo::Implicit as u8,
@@ -3748,7 +3748,7 @@ fn for_each_expr_with_exposed_level_mvars_visit(
                     .map_err(|e| e.into_obj())
                 },
             );
-            lean_calls::lean::elab::term::term_elab_m::with_local_decl_at_elab_implicit_lambda_loop(
+            with_local_decl(
                 m,
                 binder_name.clone(),
                 binder_info as u8,
@@ -5836,5 +5836,42 @@ pub fn with_decl_name_for_aux_naming(m: &mut TermM<'_>, name: Name, x: &Obj) -> 
         .inner_mut()
         .state()
         .update(|s| s.with_aux_decl_n_gen(ngen));
+    r
+}
+
+/// `withLocalDecl name bi type k kind` in `TermElabM` (`map1MetaM` over `withLocalDeclImp`): `k`
+/// (a `TermElabM` continuation, an object) applied to the new free variable, run with the term
+/// context and state inside the `MetaM` scope; the term state it leaves is kept, also on error.
+pub fn with_local_decl(
+    m: &mut TermM<'_>,
+    name: Name,
+    bi: u8,
+    ty: Expr,
+    k: Obj,
+    kind: u8,
+) -> TermResult<Obj> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::expr::BinderInfo;
+    let bi = match bi {
+        1 => BinderInfo::Implicit,
+        2 => BinderInfo::StrictImplicit,
+        3 => BinderInfo::InstImplicit,
+        _ => BinderInfo::Default,
+    };
+    let tctx = m.ctx().clone();
+    let st0 = m.with_state(|s| s.clone());
+    let mut final_state = None;
+    let r =
+        slean_meta::scoped::with_local_decl_imp(m.inner_mut(), name, bi, ty, kind, |meta, fvar| {
+            let (r, s) = lean_obj::monad::Layer::run(&tctx, st0, meta.reborrow(), |term| {
+                let act = Closure::cast_ref(&k).apply(vec![fvar.into_obj()]);
+                run(term, &act)
+            });
+            final_state = Some(s);
+            r
+        });
+    if let Some(s) = final_state {
+        m.state().set(s);
+    }
     r
 }
