@@ -357,6 +357,30 @@ pub fn mk_category_antiquot_parser(kind: &Name) -> Parser {
     b::mk_antiquot(&s, kind, true, true)
 }
 
+/// `syntax` and `stx`, the category names `categoryParserFnImpl` maps (persistent statics).
+static SYNTAX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| b::name(&["syntax"]));
+static STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| b::name(&["stx"]));
+
+/// The category antiquotation parsers' functions, by category name: `mkCategoryAntiquotParserFn
+/// catName` depends on the name alone, so it is built once per category instead of on every
+/// `categoryParser` call (multi-threaded objects, shared by every thread).
+static CATEGORY_ANTIQUOT_FNS: std::sync::Mutex<
+    Vec<(lean_obj::Shared<Name>, lean_obj::Shared<Closure>)>,
+> = std::sync::Mutex::new(Vec::new());
+
+/// `mkCategoryAntiquotParserFn catName`, memoized.
+fn category_antiquot_fn(cat_name: &Name) -> Closure {
+    let mut fns = CATEGORY_ANTIQUOT_FNS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if let Some((_, f)) = fns.iter().find(|(n, _)| n.get() == cat_name) {
+        return f.clone().into_inner();
+    }
+    let f = lean_obj::Shared::new(b::pfn(&mk_category_antiquot_parser(cat_name)));
+    fns.push((lean_obj::Shared::new(cat_name.clone()), f.clone()));
+    f.into_inner()
+}
+
 /// `categoryParserFnImpl catName ctx s`.
 pub fn category_parser_fn_impl(
     cat_name: &Name,
@@ -364,8 +388,8 @@ pub fn category_parser_fn_impl(
     s: ParserState,
 ) -> ParserState {
     // temporary Hack
-    let cat_name = if *cat_name == b::name(&["syntax"]) {
-        b::name(&["stx"])
+    let cat_name = if cat_name == SYNTAX_CAT.get() {
+        STX_CAT.get().clone()
     } else {
         cat_name.clone()
     };
@@ -376,7 +400,7 @@ pub fn category_parser_fn_impl(
     let st = ext_state(env);
     match st.categories().find(&cat_name) {
         Some(cat) => {
-            let antiquot = b::pfn(&mk_category_antiquot_parser(&cat_name));
+            let antiquot = category_antiquot_fn(&cat_name);
             b::pratt_parser(
                 &cat_name,
                 cat.tables(),
