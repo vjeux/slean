@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0601d0a700ae11b3
+//! ports.txt fingerprint: 708168f30b629430
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -6412,6 +6412,9 @@ lean_obj::export! {
     pending lean_meta_tactic_rfl_pending;
     port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2" = crate::meta::tactic::rfl::startup::init_fn_refl_ext {
         fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_1712517898____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::init_fn_refl_attr {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
