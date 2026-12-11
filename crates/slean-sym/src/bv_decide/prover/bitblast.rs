@@ -1,10 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean` (Copyright (c) 2024
-//! Lean FRO, LLC, Apache 2.0): the reflection proof from an LRAT certificate, and the LRAT
-//! checker prover.
+//! Lean FRO, LLC, Apache 2.0): the reflection proof from an LRAT certificate, the LRAT checker
+//! prover, and the bitblasting prover (Std's AIG bitblasting and CNF conversion called with the
+//! `BVBit` instances, then the external solver).
 //!
-//! `lratBitblaster` stays Lean's: its bitblasting and CNF conversion are specializations of
-//! Std's generic AIG functions to `BVBit` compiled into it, which a port would call through
-//! their instance dictionaries. `mkAuxDecl` (its `withOptions`) stays Lean's too. Safe code over
+//! The auxiliary declarations of the proof are still added by compiled code. Safe code over
 //! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
@@ -198,4 +197,189 @@ pub fn entry_lrat_checker(
     >,
 > {
     lrat_checker(m, &ctx, &goal, &rr)
+}
+
+// ----- `lratBitblaster`: bitblast, CNF, the external solver, then the proof or the
+// counterexample.
+
+crate::name! {
+    META_TACTIC_BV = "Meta.Tactic.bv",
+}
+
+lean_obj::import! {
+    /// `instDecidableEqBVBit` as the closure `AIG.toCNF` takes.
+    pap fn dec_eq_bv_bit_pap() -> lean_obj::closure::Closure =
+        "l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed" / 2;
+    /// `AIG.toGraphviz entry`, as the compiled `lratBitblaster` specializes it.
+    fn to_graphviz(entry: lean_obj::Obj) -> LString =
+        "l_Std_Sat_AIG_toGraphviz___at___00Lean_Meta_Tactic_BVDecide_lratBitblaster_spec__7"(entry);
+}
+
+/// `lratBitblaster ctx goal reflectionResult`: the reflected expression bitblasted to an AIG,
+/// converted to CNF and handed to the external solver; an LRAT certificate closes the goal, a
+/// satisfying assignment becomes the counterexample.
+pub fn lrat_bitblaster(
+    m: &mut LemmaM<'_>,
+    ctx: &TacticContext,
+    goal: &lean_types::lean::expr::MVarId,
+    rr: &ReflectionResult,
+) -> Res<
+    lean_types::init::prelude::Except<
+        lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample,
+        lean_obj::Obj,
+    >,
+> {
+    use lean_obj::Value;
+    use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+    use lean_types::lean::meta::tactic::bv_decide::counterexample::{
+        CounterExample, CounterExampleApi,
+    };
+    use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi;
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogicalApi;
+    use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
+    use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
+    with_trace_node(
+        m,
+        META_TACTIC_BV.get(),
+        default_trace_result,
+        |_, _| Ok(of_text("Preparing LRAT reflection term")),
+        |m| {
+            let bv_expr = rr.sat_expr().bv_expr().clone();
+            let entry = with_trace_node(
+                m,
+                META_TACTIC_BV.get(),
+                default_trace_result,
+                |_, _| Ok(of_text("Bitblasting BVLogicalExpr to AIG")),
+                |_m| {
+                    Ok(lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
+                        bv_expr,
+                    ))
+                },
+                true,
+                "",
+            )?;
+            let aig_size = entry.aig().decls().len();
+            slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+                of_str(&format!("AIG has {aig_size} nodes."))
+            })?;
+            let config = ctx.config().view();
+            if config.graphviz {
+                let path = lean_calls::init::system::file_path::join(
+                    lean_types::init::system::file_path::FilePath::mk(LString::new(".")),
+                    lean_types::init::system::file_path::FilePath::mk(LString::new("aig.gv")),
+                );
+                let gv = to_graphviz(entry.clone().into_obj());
+                let r = lean_calls::init::system::io::write_file(&path, &gv);
+                lift_io_lemma(m, r)?;
+            }
+            let cnf = with_trace_node(
+                m,
+                META_TACTIC_SAT.get(),
+                default_trace_result,
+                |_, _| Ok(of_text("Converting AIG to CNF")),
+                |_m| {
+                    let hashable =
+                        lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
+                            .get()
+                            .clone();
+                    Ok(lean_calls::lean_std::sat::aig::cnf::to_cnf(
+                        &hashable,
+                        &dec_eq_bv_bit_pap().into_obj(),
+                        entry.clone(),
+                    ))
+                },
+                true,
+                "",
+            )?;
+            let res = with_trace_node(
+                m,
+                META_TACTIC_SAT.get(),
+                default_trace_result,
+                |_, _| Ok(of_text("Obtaining external proof certificate")),
+                |m| {
+                    crate::bv_decide::lrat::cert::run_external(
+                        m.meta_m_mut().inner_mut(),
+                        cnf.as_obj(),
+                        ctx.solver(),
+                        ctx.lrat_path(),
+                        config.trim_proofs,
+                        config.timeout,
+                        config.binary_proofs,
+                        config.solver_mode,
+                    )
+                },
+                true,
+                "",
+            )?;
+            match res.view() {
+                ExceptView::Ok { a0: cert } => {
+                    slean_core::rt::trace::trace(m, META_TACTIC_SAT.get(), || {
+                        of_str("SAT solver found a proof.")
+                    })?;
+                    let proof = to_reflection_proof(m.meta_m_mut(), cert, ctx, rr)?;
+                    let prove_false =
+                        lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::prove_false(
+                            m.inner_mut(),
+                            rr.sat_expr().clone(),
+                            proof,
+                        )?;
+                    slean_meta::imports::mvar_id_assign(m.meta_m_mut(), goal.clone(), prove_false)?;
+                    Ok(Except::ok(cert.clone().into_obj()))
+                }
+                ExceptView::Error { a0: assignment } => {
+                    slean_core::rt::trace::trace(m, META_TACTIC_SAT.get(), || {
+                        of_str("SAT solver found a counter example.")
+                    })?;
+                    let atoms =
+                        crate::bv_decide::reflect::basic::atoms_assignment_map(m.inner_mut());
+                    let equations = crate::bv_decide::counterexample::reconstruct_counter_example(
+                        entry.aig(),
+                        assignment,
+                        &atoms,
+                    );
+                    let equations: Vec<_> = equations
+                        .iter()
+                        .filter(|p| !p.snd().fst().get())
+                        .map(|p| lean_types::Prod::new(p.fst().clone(), p.snd().snd().clone()))
+                        .collect();
+                    Ok(Except::error(CounterExample::mk(
+                        goal.clone(),
+                        rr.unused_hypotheses().clone(),
+                        lean_obj::LArray::from_vec(equations),
+                        lean_obj::LArray::from_vec(Vec::new()),
+                    )))
+                }
+                ExceptView::_Phantom(..) => unreachable!(),
+            }
+        },
+        true,
+        "",
+    )
+}
+
+/// `MonadLift IO LemmaM`: an IO error becomes `Exception.error ref (toString e)`.
+fn lift_io_lemma<T>(
+    m: &mut LemmaM<'_>,
+    r: Result<T, lean_types::init::system::io_error::Error>,
+) -> Res<T> {
+    use slean_core::rt::core_m::CoreOps;
+    r.map_err(|e| {
+        let s = lean_calls::init::system::io_error::to_string(e);
+        Exception::error(m.meta_m_mut().inner_mut().ref_(), of_text(s.as_str()))
+    })
+}
+
+/// `lratBitblaster ctx goal reflectionResult`.
+pub fn entry_lrat_bitblaster(
+    m: &mut LemmaM<'_>,
+    ctx: TacticContext,
+    goal: lean_types::lean::expr::MVarId,
+    rr: ReflectionResult,
+) -> Res<
+    lean_types::init::prelude::Except<
+        lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample,
+        lean_obj::Obj,
+    >,
+> {
+    lrat_bitblaster(m, &ctx, &goal, &rr)
 }
