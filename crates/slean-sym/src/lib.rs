@@ -52,6 +52,7 @@ pub mod replace_s;
 pub mod selftest;
 pub mod simp;
 pub mod sym_m;
+pub mod sym_startup;
 pub mod synth_instance;
 pub mod util;
 

@@ -410,6 +410,21 @@ Lean.Meta.Sym.Arith.getKind = arith::norm::entry_get_kind (value-only)
 Lean.Meta.Sym.Arith.getArithType? = arith::norm::entry_get_arith_type_q
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isFieldKind = arith::norm::entry_is_field_kind (value-only)
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkSMulStep = arith::norm::entry_mk_smul_step (value-only)
+# Sym modules' startup code (kernel, for compiler-ir's startup work): initFns pending, their lambdas on
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2 = sym_startup::init_fn_arith_ext
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.initFn._@.Lean.Meta.Sym.Canon.1925315962._hygCtx._hyg.2 = sym_startup::init_fn_canon
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2 = sym_startup::init_fn_dsimp_variant_extension
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Simp.Attr.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Attr.3736676144._hygCtx._hyg.2 = sym_startup::init_fn_sym_simp_extension
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Main.2936340881._hygCtx._hyg.2 = sym_startup::init_fn_simp_main
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Theorems.3071968463._hygCtx._hyg.2 = sym_startup::init_fn_sym_simp_extension_map_ref
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2 = sym_startup::init_fn_simp_variant_extension
+_private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._lam_0._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2 = sym_startup::init_fn_arith_ext_lam_0
+_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_0._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2 = sym_startup::init_fn_dsimp_variant_extension_lam_0
+_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_1._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2 = sym_startup::init_fn_dsimp_variant_extension_lam_1
+_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_2._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2 = sym_startup::init_fn_dsimp_variant_extension_lam_2
+_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_0._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2 = sym_startup::init_fn_simp_variant_extension_lam_0
+_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_1._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2 = sym_startup::init_fn_simp_variant_extension_lam_1
+_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_2._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2 = sym_startup::init_fn_simp_variant_extension_lam_2
 # Norm's startup code (compiler-ir, for grind-elab): its option initFns
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.3918386688._hygCtx._hyg.4 = arith::norm_startup::init_fn_sym_arith_max_terms
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.1646479203._hygCtx._hyg.4 = arith::norm_startup::init_fn_sym_arith_max_degree
