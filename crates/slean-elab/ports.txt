@@ -121,6 +121,19 @@ Lean.Elab.Command.runLintersAsync = command_linters::entries::run_linters_async
 Lean.Elab.Command.runModuleLintersAsync = command_linters::entries::run_module_linters_async
 Lean.Elab.Command.runStatefulLintersAsync = command_linters::entries::run_stateful_linters_async
 Lean.Elab.Command.registerStatefulLinterImpl = command_linters::entries::register_stateful_linter_impl
+# Lean.Elab.Command's CoreM bridges (meta-match).
+_private.Lean.Elab.Command.0.Lean.Elab.Command.runCore = command_core::entries::run_core
+_private.Lean.Elab.Command.0.Lean.liftCommandElabMCore = command_core::entries::lift_command_elab_m_core
+Lean.liftCommandElabM = command_core::entries::lift_command_elab_m
+# Lean.Elab.Command's startup code (meta-match).
+_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.574477298._hygCtx._hyg.2 = command_startup::init_fn_linters_ref
+_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.2701237918._hygCtx._hyg.2 = command_startup::init_fn_module_linters_ref
+_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.2404603129._hygCtx._hyg.2 = command_startup::init_fn_stateful_linters_ref
+_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1365833295._hygCtx._hyg.2 = command_startup::init_fn_trace_elab_lint
+_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.3618451543._hygCtx._hyg.2 = command_startup::init_fn_command_elab_attribute
+_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.254742214._hygCtx._hyg.2 = command_startup::init_fn_trace_elab_command
+_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1249141586._hygCtx._hyg.2 = command_startup::init_fn_trace_elab_input
+_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1499345300._hygCtx._hyg.2 = command_startup::init_fn_trace_elab_info
 # Lean.Elab.Command's closed instances (meta-match).
 Lean.Elab.Command.LinterStateSpec = command_instances::linter_state_spec
 Lean.Elab.Command.instInhabitedLinterState = command_instances::inst_inhabited_linter_state

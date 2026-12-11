@@ -355,6 +355,9 @@ lean_obj::import! {
     /// `_private.Lean.Environment.0.Lean.readIRPartsOfMod`
     #[slot]
     pub fn read_ir_parts_of_mod(r_mod0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::LArray<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>>, lean_types::init::system::io_error::Error> = "l___private_Lean_Environment_0__Lean_readIRPartsOfMod";
+    /// `Lean.Kernel.resetDiag`
+    #[slot]
+    pub fn kernel_reset_diag(env0: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::environment::LeanEnvironment = "l_Lean_Kernel_resetDiag";
     /// `Lean.writeModule`
     #[slot]
     pub fn write_module(env0: lean_types::lean::environment::LeanEnvironment, fname1: lean_types::init::system::file_path::FilePath, write_ir2: bool) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_writeModule";
