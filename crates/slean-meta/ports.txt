@@ -1263,7 +1263,7 @@ Lean.Meta.DiscrTree.Trie.mapArraysM = generic::trie_map_arrays_m
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Core.numBinders
 
 # build track (session 4653518b): Lean.Meta.Transform, Hint, CollectMVars, Sorry and Structure (from elaborator core, Dec 10).
-# pending (batch off until the landing gate): Lean.Meta.collectMVars = collect_mvars::exports::collect_mvars
+Lean.Meta.collectMVars = collect_mvars::exports::collect_mvars
 Lean.Meta.Hint.mkSuggestionsMessage = hint::exports::mk_suggestions_message
 _private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitChars = hint::exports::split_chars
 _private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.maxDiff = hint::exports::max_diff
