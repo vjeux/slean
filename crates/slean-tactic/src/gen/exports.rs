@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2062c4664a0d9db2
+//! ports.txt fingerprint: 3eb28120779d0e79
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -5097,8 +5097,6 @@ lean_obj::export! {
         l_Lean_Meta_getFunIndInfoForInduct_x3f___redArg___boxed(O, O, O) -> O; // Lean.Meta.getFunIndInfoForInduct?._redArg (boxed)
         l_Lean_Meta_getFunInduct_x3f(u8, u8, O, O, O) -> O; // Lean.Meta.getFunInduct? def (UInt8, UInt8, TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_getFunInduct_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.getFunInduct? (boxed)
-        l_Lean_Meta_setFunIndInfo(O, O, O) -> O; // Lean.Meta.setFunIndInfo def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_setFunIndInfo___boxed(O, O, O, O) -> O; // Lean.Meta.setFunIndInfo (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_funIndInfoExt];
@@ -5136,6 +5134,10 @@ lean_obj::export! {
     port "Lean.Meta.getFunIndInfo?" = crate::meta::tactic::fun_ind_info::exports::get_fun_ind_info_q {
         fn l_Lean_Meta_getFunIndInfo_x3f(x0: bool, x1: bool, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getFunIndInfo_x3f___boxed;
+    }
+    port "Lean.Meta.setFunIndInfo" = crate::meta::tactic::fun_ind_info::exports::set_fun_ind_info {
+        fn l_Lean_Meta_setFunIndInfo(x0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_setFunIndInfo___boxed;
     }
     port "_private.Lean.Meta.Tactic.FunIndInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.FunIndInfo.2193198776._hygCtx._hyg.2" = crate::meta_startup::init_fn_fun_ind_info_ext {
         fn l___private_Lean_Meta_Tactic_FunIndInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_FunIndInfo_2193198776____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo>;

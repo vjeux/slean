@@ -5191,6 +5191,7 @@ lean::meta::tactic::f_var_subst::local_decl_apply_f_var_subst
 lean::meta::tactic::fun_ind_collect::INST_EMPTY_COLLECTION_SEEN_CALLS
 lean::meta::tactic::fun_ind_collect::push
 lean::meta::tactic::fun_ind_collect::uniques
+lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
 lean::meta::tactic::fun_ind_info::get_fun_cases_name
 lean::meta::tactic::fun_ind_info::get_fun_ind_info_for_induct_q
 lean::meta::tactic::fun_ind_info::get_fun_ind_info_q
