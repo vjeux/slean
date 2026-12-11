@@ -1,9 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/BVDecide.lean` (Copyright Amazon.com, Inc.
-//! or its affiliates, Apache 2.0): `bv_decide`, `bv_check`, `bv_normalize` and `bv_decide_push` in
-//! `sym =>` mode, and the configuration elaborator they share.
+//! or its affiliates, Apache 2.0): `bv_decide`, `bv_decide?`, `bv_check`, `bv_normalize` and
+//! `bv_decide_push` in `sym =>` mode, and the configuration elaborator they share.
 //!
-//! Stays Lean's for now: `bv_decide?` (its suggestions are `have` quotations whose hygiene info
-//! carries the module's open namespaces). `bv_check`'s `warn` action is the compiled lambda.
+//! The quotations whose hygiene info carries the module's open namespaces stay the compiled code:
+//! `bv_decide?`'s `have` steps and its `grindSeq` (`withHaves`), and `bv_check`'s `warn` action.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
@@ -385,5 +385,134 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         )
         .map(drop)
     })?;
+    replace_main_goal(t, List::nil())
+}
+
+slean_sym::name! {
+    K_BV_TRACE = "Lean.Parser.Tactic.Grind.bvTrace",
+    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
+    BV_DECIDE_TRACE = "bv_decide?",
+}
+
+lean_obj::import! {
+    /// `g.mvarId.withContext x` at `GrindTacticM`, as compiled `evalBvTrace` specializes it.
+    fn trace_with_context(m: &mut GrindTacticM<'_>, mvar_id: MVarId, x: Obj) -> Result<Obj, lean_types::lean::exception::Exception> =
+        "l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvTrace_spec__1___redArg"(mvar_id, x, m..8);
+    /// `trace.lemmas.mapM fun lemma => …`: each lemma's statement delaborated as a `have` (by its
+    /// `grind` proof when it has one), the compiled loop from index `i` of `lemmas` (of size `sz`).
+    pap fn trace_haves_pap(sz: Obj, i: Obj, lemmas: Obj) -> lean_obj::closure::Closure =
+        "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvTrace_spec__0___boxed" / 12;
+    /// `withHaves final`: the haves and `final` as the steps of a `grindSeq` quotation, the compiled
+    /// lambda (a `MetaM` action of `final`).
+    pap fn trace_with_haves_pap(haves: Obj, i: Obj, lean: Obj, parser: Obj, tactic: Obj, grind: Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvTrace___lam__0___boxed" / 12;
+}
+
+/// A boxed `USize`.
+fn boxed_usize(v: usize) -> Obj {
+    use lean_obj::ffi::IntoBoxed;
+    v.into_boxed()
+}
+
+/// `evalBvTrace`: `bv_decide? config types?`, the goal traced by `bv_decide` and the steps that
+/// close it (the lemmas it used as `have`s, then `bv_normalize`, `bv_check "file.lrat"` or
+/// `bv_decide`) suggested in its place.
+pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::init::prelude::SourceInfo;
+    use lean_types::lean::elab::tactic::bv_decide::{TraceActionView, TraceResultApi};
+    use lean_types::lean::meta::tactic::grind::types::GoalApi;
+    use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
+    let Some((cfg_stx, types_stx)) = (stx_is_of_kind(&stx, K_BV_TRACE.get()))
+        .then(|| cfg_and_types(&stx))
+        .flatten()
+    else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let tk = arg(&stx, 0);
+    lean_calls::lean::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
+    let g = get_main_goal(t)?;
+    let cfg = elab_bv_decide_config(
+        crate::runtime::term(t),
+        cfg_stx.clone(),
+        g.mvar_id().clone(),
+        BV_DECIDE_TRACE.get().clone(),
+    )?;
+    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
+        core(t),
+        opt_tsyntax(types_stx.clone()),
+        &cfg,
+    )?;
+    let ctx = lean_calls::lean::elab::tactic::bv_decide::bv_trace_mk_context(
+        crate::runtime::term(t),
+        cfg,
+        types,
+    )?;
+    let g2 = g.clone();
+    let trace = lift_grind_m(t, move |gm| {
+        lean_calls::lean::elab::tactic::bv_decide::eval_bv_trace(gm, Target::grind_target(g2), ctx)
+    })?;
+    let lemmas = trace.lemmas().clone();
+    let haves = trace_with_context(
+        t,
+        g.mvar_id().clone(),
+        trace_haves_pap(boxed_usize(lemmas.len()), boxed_usize(0), lemmas.into_obj()).into_obj(),
+    )?;
+    let with_haves = trace_with_haves_pap(
+        haves,
+        boxed_usize(0),
+        lean_obj::LString::new("Lean").into_obj(),
+        lean_obj::LString::new("Parser").into_obj(),
+        lean_obj::LString::new("Tactic").into_obj(),
+        lean_obj::LString::new("Grind").into_obj(),
+    );
+    // The quotation: `(grind| <atom> $cfgStx:optConfig $[$typesStx:bvTypes]? <path>?)`.
+    let r = crate::runtime::core_ctx(t).r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let types_node = Syntax::node(
+        info.clone(),
+        lean_calls::init::prelude::NULL_KIND.get().clone(),
+        LArray::from_vec(types_stx.into_iter().collect()),
+    );
+    let quote = |kind: &Name, atom: &str, path: Option<&lean_obj::LString>| {
+        let mut args = vec![
+            Syntax::atom(info.clone(), lean_obj::LString::new(atom)),
+            cfg_stx.clone(),
+            types_node.clone(),
+        ];
+        if let Some(p) = path {
+            let lit = lean_calls::init::meta::defs::mk_str_lit(p.clone(), SourceInfo::none());
+            args.push(Syntax::from_obj(lit.into_obj()));
+        }
+        Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
+    };
+    let step = match trace.action().view() {
+        TraceActionView::Normalize => quote(K_BV_NORMALIZE.get(), "bv_normalize", None),
+        TraceActionView::Check { path } => {
+            quote(K_BV_CHECK.get(), "bv_check", Some(path.to_string()))
+        }
+        TraceActionView::Decide => quote(K_BV_DECIDE.get(), "bv_decide", None),
+        TraceActionView::_Phantom(n, _) => match n {},
+    };
+    let seq = with_haves
+        .call(crate::runtime::meta(t), vec![step.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    let s = Suggestion::mk(
+        SuggestionText::tsyntax(K_GRIND_SEQ.get().clone(), TSyntax::from_obj(seq)),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+        core(t),
+        tk,
+        s,
+        lean_types::Option::some(r),
+        lean_obj::LString::new("Try this:"),
+        lean_types::Option::none(),
+        4,
+        lean_calls::lean::message::NIL.get().clone(),
+    )?;
     replace_main_goal(t, List::nil())
 }
