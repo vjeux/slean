@@ -106,13 +106,10 @@ fn log_unnecessary_simpa(
         )?;
         msg = m!(msg, hint);
     }
-    orig::log_lint_at_log_unnecessary_simpa(
-        t,
-        orig::UNNECESSARY_SIMPA.get().clone(),
-        r#ref.clone(),
-        msg,
-    )
-    .map(drop)
+    {
+        use lean_types::lean::data::options::OptionApi as _;
+        slean_tactic::log::log_lint(meta(t), orig::UNNECESSARY_SIMPA.get().name(), r#ref, msg)
+    }
 }
 
 /// The pieces of a `simpa` call (`simpa%tk ?%squeeze? !%unfold? cfg disch? only%only?
@@ -634,8 +631,7 @@ fn simpa_discharged(
         empty_stats(),
     )?;
     let Some((_, g)) = r else {
-        let lopts =
-            lean_calls::lean::elab::tactic::simpa::get_linter_options_at_eval_simpa_core(t)?;
+        let lopts = slean_tactic::log::get_linter_options(meta(t));
         if get_linter_unnecessary_simpa(&lopts) {
             let r#ref = meta(t).inner().ref_();
             let replacement = mk_simp_replacement(t, s, None)?;
@@ -670,7 +666,7 @@ fn simpa_discharged(
             }
             let mvar_counter_saved = slean_tactic::calls::mvar_counter(meta(t));
             let e = slean_tactic::elab::tactic::elab_term::elab_term(t, using_arg, None, true)?;
-            if !lean_calls::lean::elab::tactic::simpa::occurs_check_at_eval_simpa_core(t, &g, e.clone())? {
+            if !slean_meta::expr_def_eq::occurs_check(meta(t), &g, &e) {
                 let msg = m!(
                     "Occurs check failed: Expression",
                     slean_core::rt::message::indent_expr(&e),
@@ -752,7 +748,7 @@ fn simpa_discharged(
                     })?;
                 }
                 None => {
-                    let lopts = lean_calls::lean::elab::tactic::simpa::get_linter_options_at_eval_simpa_core(t)?;
+                    let lopts = slean_tactic::log::get_linter_options(meta(t));
                     if get_linter_unnecessary_simpa(&lopts) {
                         if let ExprView::Fvar { fvar_id } = e.view() {
                             let lctx = meta(t).lctx();

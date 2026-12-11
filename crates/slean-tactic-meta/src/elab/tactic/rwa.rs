@@ -83,7 +83,7 @@ fn log_unnecessary_rwa(
     r#ref: &Syntax,
     replacement: &TSyntax,
 ) -> TacticResult<()> {
-    let lopts = orig::get_linter_options_at_log_unnecessary_rwa(t)?;
+    let lopts = slean_tactic::log::get_linter_options(meta(t));
     if !slean_linter::entries::get_linter_value(orig::UNNECESSARY_RWA.get(), &lopts) {
         return Ok(());
     }
@@ -112,13 +112,10 @@ fn log_unnecessary_rwa(
         )?;
         msg = m!(msg, hint);
     }
-    orig::log_lint_at_log_unnecessary_rwa(
-        t,
-        orig::UNNECESSARY_RWA.get().clone().into_obj(),
-        r#ref.clone(),
-        msg,
-    )
-    .map(drop)
+    {
+        use lean_types::lean::data::options::OptionApi as _;
+        slean_tactic::log::log_lint(meta(t), orig::UNNECESSARY_RWA.get().name(), r#ref, msg)
+    }
 }
 
 /// `evalRwaCore ref rewrite replacement close`: `rewrite`, then the goal closed by
