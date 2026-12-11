@@ -716,7 +716,22 @@ impl TypeDb {
             .into_iter()
             .nth(tr.field_idx as usize)?;
         let p = self.inductive(&head?)?;
-        if !matches!(self.derive_shape(&p)?, Shape::Structure(_)) {
+        // The structure the chain of trivial wrappers ends at (`Grind.CutsatConfig` wraps
+        // `NoopConfig`, which wraps `Config`): its fields are the ones defaults override. A
+        // trivial parent must be a configuration type itself (its own `LeanConfig` descriptor).
+        let mut base = p.clone();
+        for _ in 0..8 {
+            let Some(btr) = self.trivial.get(&base.name) else {
+                break;
+            };
+            self.trivial_config_attrs(&base, "_")?;
+            let (_, bhead) = self
+                .ctor_field_heads(&base, &btr.ctor)
+                .into_iter()
+                .nth(btr.field_idx as usize)?;
+            base = self.inductive(&bhead?)?;
+        }
+        if !matches!(self.derive_shape(&base)?, Shape::Structure(_)) {
             return None;
         }
         let ppath = format!("crate::{}", self.view_path(&p.name)?);
@@ -726,12 +741,12 @@ impl TypeDb {
             ind.name, tr.ctor
         );
         // Its default: the field's, with the fields this structure overrides.
-        let pcv = self.ctor_view(&p, &p.ctors[0], &[]);
-        if self.config_default_items(&p, &pcv, 0).is_some() {
+        let pcv = self.ctor_view(&base, &base.ctors[0], &[]);
+        if self.config_default_items(&base, &pcv, 0).is_some() {
             s.push_str(&format!(
                 "#[lean(dflt_arg = <{ppath} as crate::derive_config::LeanDefault>::lean_default())]\n"
             ));
-            for f in self.flattened(&p, &pcv, &[], 0).unwrap_or_default() {
+            for f in self.flattened(&base, &pcv, &[], 0).unwrap_or_default() {
                 if let Some(v) = self.field_default(&ind.name, &f.name) {
                     s.push_str(&format!(
                         "#[lean(dflt_set = \"{}\", value = {v})]\n",
