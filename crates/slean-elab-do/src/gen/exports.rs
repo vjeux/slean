@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f8efc829e6438994
+//! ports.txt fingerprint: fb52bdcf126d98c8
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -578,8 +578,6 @@ lean_obj::export! {
         l_Lean_Elab_Do_mapTermElabM___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM (boxed)
         l_Lean_Elab_Do_mapTermElabM___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM._redArg def (Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Do_mapTermElabM___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM._redArg (boxed)
-        l_Lean_Elab_Do_warnIntrinsicExperimental(O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.warnIntrinsicExperimental def (Erased, Object, Object, TObject, Object, TObject, Object) : TObject
-        l_Lean_Elab_Do_warnIntrinsicExperimental___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Do.warnIntrinsicExperimental._redArg def (Object, Object, TObject, Object, TObject, Object) : TObject
     ];
     aliases [l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default, l_Lean_Elab_Do_instInhabitedMutVar, l_Lean_Elab_Do_instInhabitedMutVar_default];
     globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instToMessageDataMutVar];
@@ -960,6 +958,10 @@ lean_obj::export! {
     port "Lean.Elab.Do.mkDoElemElabAttributeUnsafe" = crate::do_::basic::mk_do_elem_elab_attribute_unsafe {
         fn l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
         boxed l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe___boxed;
+    }
+    port "Lean.Elab.Do.warnIntrinsicExperimental" = crate::do_::basic::warn_intrinsic_experimental {
+        fn l_Lean_Elab_Do_warnIntrinsicExperimental(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::Syntax, x6: lean_types::lean::message::MessageData) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Do_warnIntrinsicExperimental___redArg(x1, x2, x3, x4, x5, x6);
     }
 }
 
@@ -1804,9 +1806,15 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_elab_do_basic_pending;
-    port "Lean.Elab.Do.warnIntrinsicExperimental" = crate::do_::basic::warn_intrinsic_experimental {
-        fn l_Lean_Elab_Do_warnIntrinsicExperimental(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::Syntax, x6: lean_types::lean::message::MessageData) -> lean_obj::Obj;
-        red_arg l_Lean_Elab_Do_warnIntrinsicExperimental___redArg(x1, x2, x3, x4, x5, x6);
+    port "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.1863261354._hygCtx._hyg.4" = crate::options_startup::init_fn_experimental_intrinsic {
+        fn l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1863261354____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_do_switch_pending;
+    port "_private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.initFn._@.Lean.Elab.Do.Switch.1835640568._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_do_legacy {
+        fn l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Do_Switch_1835640568____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 
