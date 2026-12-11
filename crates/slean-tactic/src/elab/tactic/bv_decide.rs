@@ -462,6 +462,26 @@ pub mod exports {
         super::eval_bv_check(g, target, ctx, warn)
     }
 
+    pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
+        super::get_lrat_file_name(m)
+    }
+
+    pub fn bv_trace_mk_context(
+        m: &mut TermM<'_>,
+        cfg: BVDecideConfig,
+        types: lean_types::Option<LArray<Name>>,
+    ) -> TacticResult<TacticContext> {
+        super::bv_trace_mk_context(m, cfg, types)
+    }
+
+    pub fn eval_bv_trace(
+        g: &mut lean_types::monad::GrindM<'_>,
+        target: Target,
+        ctx: TacticContext,
+    ) -> TacticResult<lean_types::lean::elab::tactic::bv_decide::TraceResult> {
+        super::eval_bv_trace(g, target, ctx)
+    }
+
     pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_bv_decide(t, &stx)
@@ -690,4 +710,174 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
 pub fn entry_eval_bv_check_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     crate::init_ports();
     eval_bv_check_tactic(t, &stx)
+}
+
+lean_obj::import! {
+    /// `LRAT.trim proof` (Lean.Meta.Tactic.BVDecide.LRAT.Trim).
+    fn lrat_trim(
+        proof: LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<LArray<lean_obj::Int>, lean_obj::Nat>>,
+    ) -> lean_types::init::prelude::Except<
+        LString,
+        LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<LArray<lean_obj::Int>, lean_obj::Nat>>,
+    > = "l_Lean_Meta_Tactic_BVDecide_LRAT_trim"(proof);
+}
+
+/// `BVTrace.getLratFileName`: `<file>-<declaration>-<line>-<column>.lrat` for the current
+/// reference.
+pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use lean_types::lean::data::position::PositionApi;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let cold = m.inner().inner().ctx().to_cold().clone();
+    let Some(base) =
+        lean_calls::init::system::file_path::file_name(FilePath::mk(cold.file_name().clone()))
+            .get()
+            .cloned()
+    else {
+        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+            "could not find file name",
+        ));
+        return throw_error_term(m, msg).map(|_| unreachable!());
+    };
+    let Some(decl_name) = m.ctx().decl_name_q().get().cloned() else {
+        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+            "could not find declaration name",
+        ));
+        return throw_error_term(m, msg).map(|_| unreachable!());
+    };
+    // `getRefPos`: the reference's position, `0` without one.
+    let r = m.inner().inner().ctx().r#ref().clone();
+    let pos = lean_calls::init::prelude::syntax_get_pos_q(&r, false)
+        .get()
+        .cloned()
+        .unwrap_or_else(|| {
+            use lean_types::init::prelude::PosRawApi;
+            lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::small(0))
+        });
+    let p = lean_calls::lean::data::position::to_position(cold.file_map().clone(), &pos);
+    let s = format!(
+        "{}-{}-{}-{}.lrat",
+        base.as_str(),
+        lean_calls::init::data::to_string::name::to_string(decl_name, true).as_str(),
+        p.line(),
+        p.column()
+    );
+    Ok(FilePath::mk(LString::new(&s)))
+}
+
+/// `BVTrace.mkContext cfg types?`: the context whose LRAT file is named for the current
+/// declaration and position.
+pub fn bv_trace_mk_context(
+    m: &mut TermM<'_>,
+    cfg: BVDecideConfig,
+    types: lean_types::Option<LArray<Name>>,
+) -> TacticResult<TacticContext> {
+    let lrat_path = get_lrat_file_name(m)?;
+    bv_check_mk_context(m, lrat_path, cfg, types)
+}
+
+/// `g.withContext x` in `GrindM`.
+fn grind_with_mvar_context<R>(
+    g: &mut lean_types::monad::GrindM<'_>,
+    goal: &MVarId,
+    f: impl FnOnce(&mut lean_types::monad::GrindM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let meta = g.inner_mut().inner_mut().inner_mut();
+    let decl = slean_meta::imports::mvar_id_get_decl(meta, goal.clone())?;
+    let meta_ctx = slean_core::rt::core_m::copy_of(meta.ctx())
+        .with_lctx(decl.lctx().clone())
+        .with_local_instances(decl.local_instances().clone());
+    let mut g2 = g.map_inner(|gl| gl.map_inner(|s| s.map_inner(|meta| meta.rebind(&meta_ctx))));
+    f(&mut g2.reborrow())
+}
+
+/// An `IO` error lifted into `GrindM`: an error at the current reference with its text.
+fn lift_io_grind<T>(
+    g: &mut lean_types::monad::GrindM<'_>,
+    r: Result<T, lean_types::init::system::io_error::Error>,
+) -> TacticResult<T> {
+    use lean_types::lean::core_m::ContextApi;
+    r.map_err(|err| {
+        let rf = g.inner().inner().inner().inner().ctx().r#ref().clone();
+        let msg = slean_core::rt::message::of_text_string(
+            lean_calls::init::system::io_error::to_string(err),
+        );
+        lean_types::lean::exception::ExceptionApi::error(rf, msg)
+    })
+}
+
+/// `BVTrace.evalBvTrace target ctx`: `bvDecide` without trimming the proof, then what `bv_decide?`
+/// suggests: `bv_normalize` when preprocessing closed the goal, `bv_check` on the (trimmed) LRAT
+/// file, or `bv_decide` again when the CEGAR loop added lemmas.
+pub fn eval_bv_trace(
+    g: &mut lean_types::monad::GrindM<'_>,
+    target: Target,
+    ctx: TacticContext,
+) -> TacticResult<lean_types::lean::elab::tactic::bv_decide::TraceResult> {
+    use lean_types::lean::elab::tactic::bv_decide::{
+        TraceAction, TraceActionApi, TraceResult, TraceResultApi,
+    };
+    use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCertApi;
+    let cfg = ctx.config().clone();
+    let ctx2 = ctx.clone().with_config(cfg.clone().with_trim_proofs(false));
+    let goal = lean_calls::lean::meta::tactic::bv_decide::normalize::basic::mvar_id(&target);
+    let trace = grind_with_mvar_context(g, &goal, |g| {
+        lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(g, target, ctx2)
+    })?;
+    let trace = {
+        use lean_types::lean::meta::tactic::bv_decide::main::ResultApi;
+        trace.cegar_cert().clone()
+    };
+    if trace.lrat_cert().get().is_none() {
+        return Ok(TraceResult::mk(
+            trace.lemmas().clone(),
+            TraceAction::normalize(),
+        ));
+    }
+    if !trace.lemmas().is_empty() {
+        return Ok(TraceResult::mk(
+            trace.lemmas().clone(),
+            TraceAction::decide(),
+        ));
+    }
+    if cfg.trim_proofs() {
+        let proof =
+            lean_calls::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path());
+        let proof = lift_io_grind(g, proof)?;
+        let trimmed = match lrat_trim(proof).view() {
+            lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
+            lean_types::init::prelude::ExceptView::Error { a0 } => {
+                Err(lean_calls::init::system::io_error::user_error(a0.clone()))
+            }
+        };
+        let trimmed = lift_io_grind(g, trimmed)?;
+        let r = lean_calls::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof(
+            ctx.lrat_path(),
+            &trimmed,
+            cfg.binary_proofs(),
+        );
+        lift_io_grind(g, r)?;
+    }
+    let Some(lrat_file) = lean_calls::init::system::file_path::file_name(ctx.lrat_path().clone())
+        .get()
+        .cloned()
+    else {
+        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+            "could not find file name",
+        ));
+        return throw_error_meta_bv_trace(g.inner_mut().inner_mut().inner_mut(), msg)
+            .map(|_| unreachable!());
+    };
+    Ok(TraceResult::mk(
+        LArray::from_vec(Vec::new()),
+        TraceAction::check(FilePath::mk(lrat_file)),
+    ))
+}
+
+lean_obj::import! {
+    /// `throwError msg` at `MetaM`, as compiled `evalBvTrace` specializes it.
+    fn throw_error_meta_bv_trace(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_throwError___at___00Lean_Elab_Tactic_BVDecide_BVTrace_evalBvTrace_spec__0___redArg"(msg, m..4);
 }
