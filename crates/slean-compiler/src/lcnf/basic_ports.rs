@@ -1611,4 +1611,391 @@ pub mod entries {
     ) -> Code {
         InstLevels { params: ps, us }.code(&c)
     }
+
+    // Batch 6: Purity.ofNat, LetValue.isPersistent, attachCodeDecls.go, Alt.getParams,
+    // Cases.extractAlt!, Decl.isCasesOnParam?.go, markRecDecls' go/visit and Code's equality.
+
+    /// `Purity.ofNat n`: `pure` at 0, `impure` (the last constructor) for any other index.
+    pub fn purity_of_nat(n: &Nat) -> Purity {
+        if n.to_u64() == Some(0) {
+            Purity::Pure
+        } else {
+            Purity::Impure
+        }
+    }
+
+    /// `LetValue.isPersistent`: a nullary full application (every global constant is persistent).
+    pub fn let_value_is_persistent(v: &LetValue) -> bool {
+        matches!(v.view(), LetValueView::Fap { args, .. } if args.is_empty())
+    }
+
+    /// `attachCodeDecls.go i code`: the first `i` declarations around `code`, the `i`-th innermost
+    /// (callers pass `i ≤ decls.size`).
+    pub fn attach_code_decls_go(_pu: Purity, decls: &LArray<CodeDecl>, i: Nat, code: Code) -> Code {
+        let i = i
+            .to_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .unwrap_or(usize::MAX);
+        let ds: Vec<CodeDecl> = decls.iter().take(i).cloned().collect();
+        crate::lcnf::basic::attach(&ds, code)
+    }
+
+    /// `Alt.getParams`: a constructor alternative's parameters, none for the default. `Alt .pure`
+    /// has no `ctorAlt`; its case compiles to Lean's unreachable abort.
+    pub fn alt_get_params(alt: &Alt) -> LArray<Param> {
+        match alt.view() {
+            AltView::Alt { params, .. } => params.clone(),
+            AltView::Default { .. } => crate::closed!(LArray<Param>, LArray::new()),
+            AltView::CtorAlt { .. } => unreachable!("Alt.getParams: `Alt .pure` has no ctorAlt"),
+        }
+    }
+
+    /// `Cases.extractAlt! cases ctorName` (lines 814–821): the alternative for `ctorName`, else
+    /// the default one, with the cases without it; Lean's panic and the pair's default otherwise.
+    pub fn cases_extract_alt_x21(
+        pu: Purity,
+        cases: Cases,
+        ctor_name: Name,
+    ) -> lean_types::Prod<Alt, Cases> {
+        let alts = cases.alts().clone();
+        let found = |i: usize| {
+            let mut rest: Vec<Alt> = alts.iter().cloned().collect();
+            let alt = rest.remove(i);
+            lean_types::Prod::new(
+                alt,
+                cases_update_alts(pu, cases.clone(), LArray::from_vec(rest)),
+            )
+        };
+        if let Some(i) = alts.iter().position(
+            |a| matches!(a.view(), AltView::Alt { ctor_name: c, .. } if ctor_name.key_eq(c)),
+        ) {
+            return found(i);
+        }
+        if let Some(i) = alts
+            .iter()
+            .position(|a| matches!(a.view(), AltView::Default { .. }))
+        {
+            return found(i);
+        }
+        crate::panic_at(
+            lean_types::Prod::new(
+                lb::inst_inhabited_alt(pu as u8).default().clone(),
+                lb::inst_inhabited_cases(pu as u8).default().clone(),
+            ),
+            "Lean.Compiler.LCNF.Cases.extractAlt!",
+            MODULE,
+            821,
+            4,
+            "unreachable code has been reached",
+        )
+    }
+
+    /// `Decl.isCasesOnParam?.go code`: through lets and local functions to a `cases`, the index of
+    /// the declaration's parameter it inspects.
+    pub fn decl_is_cases_on_param_q_go(
+        _pu: Purity,
+        d: &Decl,
+        _pu2: Purity,
+        code: &Code,
+    ) -> lean_types::Option<Nat> {
+        let mut c = code;
+        loop {
+            match c.view() {
+                CodeView::Let { k, .. } | CodeView::Jp { k, .. } | CodeView::Fun { k, .. } => c = k,
+                CodeView::Cases { cases } => {
+                    return match d
+                        .to_signature()
+                        .params()
+                        .iter()
+                        .position(|p| p.fvar_id().key_eq(cases.discr()))
+                    {
+                        Some(i) => lean_types::Option::some(Nat::from_u64(i as u64)),
+                        None => lean_types::Option::none(),
+                    };
+                }
+                _ => return lean_types::Option::none(),
+            }
+        }
+    }
+
+    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
+
+    /// `markRecDecls.visit code`: each block declaration a `let` applies, by `NameSet.insert`.
+    fn mark_visit(decls: &LArray<Decl>, mut code: &Code, mut s: NameSet) -> NameSet {
+        use lean_calls::lean::data::name_map::basic::name_set_insert;
+        loop {
+            match code.view() {
+                CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
+                    s = mark_visit(decls, decl.value(), s);
+                    code = k;
+                }
+                CodeView::Cases { cases } => {
+                    for alt in cases.alts().iter() {
+                        s = mark_visit(decls, crate::lcnf::basic::alt_code(alt), s);
+                    }
+                    return s;
+                }
+                CodeView::Unreach { .. } | CodeView::Jmp { .. } | CodeView::Return { .. } => {
+                    return s;
+                }
+                CodeView::Let { decl, k } => {
+                    if let LetValueView::Const { decl_name, .. }
+                    | LetValueView::Fap {
+                        r#fn: decl_name, ..
+                    }
+                    | LetValueView::Pap {
+                        r#fn: decl_name, ..
+                    } = decl.value().view()
+                        && decls
+                            .iter()
+                            .any(|d| d.to_signature().name().key_eq(decl_name))
+                    {
+                        s = name_set_insert(s, decl_name.clone());
+                    }
+                    code = k;
+                }
+                CodeView::Oset { k, .. }
+                | CodeView::Uset { k, .. }
+                | CodeView::Sset { k, .. }
+                | CodeView::Inc { k, .. }
+                | CodeView::Dec { k, .. }
+                | CodeView::Del { k, .. }
+                | CodeView::SetTag { k, .. } => code = k,
+            }
+        }
+    }
+
+    /// `StateM`'s `((), s)`.
+    fn unit_state(s: NameSet) -> lean_obj::Obj {
+        lean_types::Prod::<lean_obj::Obj, NameSet>::new(lean_obj::Obj::boxed(0), s).into_obj()
+    }
+
+    /// `markRecDecls.visit code`.
+    pub fn mark_rec_decls_visit(
+        _pu: Purity,
+        decls: &LArray<Decl>,
+        _pu2: Purity,
+        code: Code,
+        s: NameSet,
+    ) -> lean_obj::Obj {
+        unit_state(mark_visit(decls, &code, s))
+    }
+
+    /// `markRecDecls.go`: `decls.forM (·.value.forCodeM visit)`.
+    pub fn mark_rec_decls_go(_pu: Purity, decls: LArray<Decl>, s: NameSet) -> lean_obj::Obj {
+        let mut s = s;
+        for d in decls.iter() {
+            if let DeclValueView::Code { code } = d.value().view() {
+                s = mark_visit(&decls, code, s);
+            }
+        }
+        unit_state(s)
+    }
+
+    /// `Array.isEqv` of `==` elements: same sizes and pairwise equal.
+    fn arrays_eq<T: lean_obj::Value>(
+        a: &LArray<T>,
+        b: &LArray<T>,
+        eq: impl Fn(&T, &T) -> bool,
+    ) -> bool {
+        a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| eq(x, y))
+    }
+
+    /// `eqImp c₁ c₂` (`Code.beq`): pointer equality first, then structurally, with Lean's `==` on
+    /// each field (`Expr.eqv` for expressions, the derived instances for declarations).
+    pub fn eq_imp(pu: Purity, c1: &Code, c2: &Code) -> bool {
+        use lean_calls::lean::expr::eqv;
+        if same(c1, c2) {
+            return true;
+        }
+        let p = pu as u8;
+        let args_eq = |a: &LArray<Arg>, b: &LArray<Arg>| {
+            arrays_eq(a, b, |x, y| lb::inst_b_eq_arg_beq(p, x, y))
+        };
+        match (c1.view(), c2.view()) {
+            (CodeView::Let { decl: d1, k: k1 }, CodeView::Let { decl: d2, k: k2 }) => {
+                lb::inst_b_eq_let_decl_beq(p, d1, d2) && eq_imp(pu, k1, k2)
+            }
+            (CodeView::Fun { decl: d1, k: k1 }, CodeView::Fun { decl: d2, k: k2 })
+            | (CodeView::Jp { decl: d1, k: k1 }, CodeView::Jp { decl: d2, k: k2 }) => {
+                eq_fun_decl(pu, d1, d2) && eq_imp(pu, k1, k2)
+            }
+            (CodeView::Cases { cases: a }, CodeView::Cases { cases: b }) => eq_cases(pu, a, b),
+            (
+                CodeView::Jmp {
+                    fvar_id: j1,
+                    args: as1,
+                },
+                CodeView::Jmp {
+                    fvar_id: j2,
+                    args: as2,
+                },
+            ) => j1.key_eq(j2) && args_eq(as1, as2),
+            (CodeView::Return { fvar_id: r1 }, CodeView::Return { fvar_id: r2 }) => r1.key_eq(r2),
+            (CodeView::Unreach { r#type: t1 }, CodeView::Unreach { r#type: t2 }) => eqv(t1, t2),
+            (
+                CodeView::Oset {
+                    fvar_id: v1,
+                    i: i1,
+                    y: y1,
+                    k: k1,
+                },
+                CodeView::Oset {
+                    fvar_id: v2,
+                    i: i2,
+                    y: y2,
+                    k: k2,
+                },
+            ) => {
+                v1.key_eq(v2) && i1 == i2 && lb::inst_b_eq_arg_beq(p, y1, y2) && eq_imp(pu, k1, k2)
+            }
+            (
+                CodeView::Uset {
+                    fvar_id: v1,
+                    i: i1,
+                    y: y1,
+                    k: k1,
+                },
+                CodeView::Uset {
+                    fvar_id: v2,
+                    i: i2,
+                    y: y2,
+                    k: k2,
+                },
+            ) => v1.key_eq(v2) && i1 == i2 && y1.key_eq(y2) && eq_imp(pu, k1, k2),
+            (
+                CodeView::Sset {
+                    fvar_id: v1,
+                    i: i1,
+                    offset: o1,
+                    y: y1,
+                    ty: t1,
+                    k: k1,
+                },
+                CodeView::Sset {
+                    fvar_id: v2,
+                    i: i2,
+                    offset: o2,
+                    y: y2,
+                    ty: t2,
+                    k: k2,
+                },
+            ) => {
+                v1.key_eq(v2)
+                    && i1 == i2
+                    && o1 == o2
+                    && y1.key_eq(y2)
+                    && eqv(t1, t2)
+                    && eq_imp(pu, k1, k2)
+            }
+            (
+                CodeView::SetTag {
+                    fvar_id: v1,
+                    cidx: c1,
+                    k: k1,
+                },
+                CodeView::SetTag {
+                    fvar_id: v2,
+                    cidx: c2,
+                    k: k2,
+                },
+            ) => v1.key_eq(v2) && c1 == c2 && eq_imp(pu, k1, k2),
+            (
+                CodeView::Inc {
+                    fvar_id: v1,
+                    n: n1,
+                    check: c1,
+                    persistent: q1,
+                    k: k1,
+                },
+                CodeView::Inc {
+                    fvar_id: v2,
+                    n: n2,
+                    check: c2,
+                    persistent: q2,
+                    k: k2,
+                },
+            ) => v1.key_eq(v2) && n1 == n2 && c1 == c2 && q1 == q2 && eq_imp(pu, k1, k2),
+            (
+                CodeView::Dec {
+                    fvar_id: v1,
+                    n: n1,
+                    check: c1,
+                    persistent: q1,
+                    objs_q: o1,
+                    k: k1,
+                },
+                CodeView::Dec {
+                    fvar_id: v2,
+                    n: n2,
+                    check: c2,
+                    persistent: q2,
+                    objs_q: o2,
+                    k: k2,
+                },
+            ) => {
+                v1.key_eq(v2)
+                    && n1 == n2
+                    && c1 == c2
+                    && q1 == q2
+                    && o1.get() == o2.get()
+                    && eq_imp(pu, k1, k2)
+            }
+            (CodeView::Del { fvar_id: v1, k: k1 }, CodeView::Del { fvar_id: v2, k: k2 }) => {
+                v1.key_eq(v2) && eq_imp(pu, k1, k2)
+            }
+            _ => false,
+        }
+    }
+
+    /// `eqFunDecl d₁ d₂`.
+    pub fn eq_fun_decl(pu: Purity, d1: &FunDecl, d2: &FunDecl) -> bool {
+        if same(d1, d2) {
+            return true;
+        }
+        let p = pu as u8;
+        d1.fvar_id().key_eq(d2.fvar_id())
+            && d1.binder_name().key_eq(d2.binder_name())
+            && arrays_eq(d1.params(), d2.params(), |x, y| {
+                lb::inst_b_eq_param_beq(p, x, y)
+            })
+            && lean_calls::lean::expr::eqv(d1.r#type(), d2.r#type())
+            && eq_imp(pu, d1.value(), d2.value())
+    }
+
+    /// `eqCases c₁ c₂`.
+    pub fn eq_cases(pu: Purity, c1: &Cases, c2: &Cases) -> bool {
+        lean_calls::lean::expr::eqv(c1.result_type(), c2.result_type())
+            && c1.discr().key_eq(c2.discr())
+            && c1.type_name().key_eq(c2.type_name())
+            && arrays_eq(c1.alts(), c2.alts(), |a, b| eq_alt(pu, a, b))
+    }
+
+    /// `eqAlt a₁ a₂`.
+    pub fn eq_alt(pu: Purity, a1: &Alt, a2: &Alt) -> bool {
+        let p = pu as u8;
+        match (a1.view(), a2.view()) {
+            (AltView::Default { code: k1 }, AltView::Default { code: k2 }) => eq_imp(pu, k1, k2),
+            (
+                AltView::Alt {
+                    ctor_name: c1,
+                    params: ps1,
+                    code: k1,
+                },
+                AltView::Alt {
+                    ctor_name: c2,
+                    params: ps2,
+                    code: k2,
+                },
+            ) => {
+                c1.key_eq(c2)
+                    && arrays_eq(ps1, ps2, |x, y| lb::inst_b_eq_param_beq(p, x, y))
+                    && eq_imp(pu, k1, k2)
+            }
+            (AltView::CtorAlt { info: i1, code: k1 }, AltView::CtorAlt { info: i2, code: k2 }) => {
+                lb::inst_b_eq_ctor_info_beq(i1, i2) && eq_imp(pu, k1, k2)
+            }
+            _ => false,
+        }
+    }
 }
