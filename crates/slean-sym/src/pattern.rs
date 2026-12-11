@@ -2206,3 +2206,53 @@ pub fn entry_mk_pattern_from_type(
         .map(|n| n.to_u64().map_or(usize::MAX, |v| v as usize));
     mk_pattern_from_type(m, &ps, &ty, num)
 }
+
+/// A compiled `selectKey : Expr → MetaM (Expr × α)`.
+fn compiled_select_key(
+    f: &lean_obj::closure::Closure,
+) -> impl FnOnce(&mut MetaM<'_>, &Expr) -> Res<(Expr, lean_obj::Obj)> + '_ {
+    move |m, e| {
+        use lean_obj::Value;
+        let r = f
+            .call(m, vec![e.clone().into_obj()])
+            .map_err(Exception::from_obj)?;
+        let r: lean_types::Prod<Expr, lean_obj::Obj> = Value::from_obj(r);
+        Ok((r.fst().clone(), r.snd().clone()))
+    }
+}
+
+/// `mkPatternFromDeclWithKey declName selectKey zetaReduceLHSOnly` for a compiled `selectKey`.
+pub fn entry_mk_pattern_from_decl_with_key(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    select_key: lean_obj::Obj,
+    zeta_reduce_lhs_only: bool,
+) -> Res<lean_types::Prod<Pattern, lean_obj::Obj>> {
+    let f: lean_obj::closure::Closure = lean_obj::Value::from_obj(select_key);
+    let (p, a) = mk_pattern_from_decl_with_key(
+        m,
+        &decl_name,
+        compiled_select_key(&f),
+        zeta_reduce_lhs_only,
+    )?;
+    Ok(lean_types::Prod::new(p, a))
+}
+
+/// `mkPatternFromExprWithKey e levelParams selectKey zetaReduceLHSOnly` for a compiled `selectKey`.
+pub fn entry_mk_pattern_from_expr_with_key(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    level_params: lean_types::List<Name>,
+    select_key: lean_obj::Obj,
+    zeta_reduce_lhs_only: bool,
+) -> Res<lean_types::Prod<Pattern, lean_obj::Obj>> {
+    let f: lean_obj::closure::Closure = lean_obj::Value::from_obj(select_key);
+    let (p, a) = mk_pattern_from_expr_with_key(
+        m,
+        &e,
+        &level_params,
+        compiled_select_key(&f),
+        zeta_reduce_lhs_only,
+    )?;
+    Ok(lean_types::Prod::new(p, a))
+}

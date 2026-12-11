@@ -1013,3 +1013,9 @@ Lean.Meta.Sym.withoutShareCommonChecks._redArg = sym_m::without_share_common_che
 Lean.Meta.Sym.withoutShareCommonChecks._redArg._lam_0 = sym_m::without_share_common_checks_lam_0
 Lean.Meta.Sym.withoutFoldProjsCheck = sym_m::without_fold_projs_check
 Lean.Meta.Sym.withoutShareCommonChecks = sym_m::without_share_common_checks
+# Batch V (kernel-perf): Simp.Have's toBetaApp (compiled Cbv calls it), SimpM's cache scopes, Pattern's *WithKey builders.
+Lean.Meta.Sym.Simp.toBetaApp = simp::have::entry_to_beta_app
+Lean.Meta.Sym.Simp.withoutModifyingCache = simp::simp_m::entry_without_modifying_cache
+Lean.Meta.Sym.Simp.withFreshTransientCache = simp::simp_m::entry_with_fresh_transient_cache
+Lean.Meta.Sym.mkPatternFromDeclWithKey = pattern::entry_mk_pattern_from_decl_with_key
+Lean.Meta.Sym.mkPatternFromExprWithKey = pattern::entry_mk_pattern_from_expr_with_key

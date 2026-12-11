@@ -769,3 +769,23 @@ pub fn entry_simp_let_prime(d: &mut SimpM<'_>, simp_body: lean_obj::Obj, e: Expr
         &e,
     )
 }
+
+/// `toBetaApp haveExpr` (compiled `Cbv` calls it).
+pub fn entry_to_beta_app(
+    s: &mut SymM<'_>,
+    have_expr: Expr,
+) -> Res<lean_types::lean::meta::sym::simp::have::ToBetaAppResult> {
+    use lean_types::lean::meta::sym::simp::have::ToBetaAppResultApi;
+    let r = to_beta_app(s, &have_expr)?;
+    let var_deps = lean_obj::LArray::from_vec(
+        r.var_deps
+            .into_iter()
+            .map(|d| lean_obj::LArray::from_vec(d.into_iter().map(lean_obj::Nat::small).collect()))
+            .collect(),
+    );
+    Ok(
+        lean_types::lean::meta::sym::simp::have::ToBetaAppResult::mk(
+            r.alpha, r.u, r.e, r.h, var_deps, r.f_type,
+        ),
+    )
+}

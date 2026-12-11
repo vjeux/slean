@@ -557,3 +557,15 @@ pub fn entry_simp_m_run_prime(
 pub fn entry_sym_simp(s: &mut SymM<'_>, e: Expr, methods: Methods, config: Config) -> Res<SResult> {
     sym_simp(s, e, &methods, config)
 }
+
+/// `withoutModifyingCache k` for a compiled `k`.
+pub fn entry_without_modifying_cache(d: &mut SimpM<'_>, k: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    let k: lean_obj::closure::Closure = lean_obj::Value::from_obj(k);
+    without_modifying_cache(d, |d| k.call(d, Vec::new()).map_err(Exception::from_obj))
+}
+
+/// `withFreshTransientCache k` for a compiled `k`.
+pub fn entry_with_fresh_transient_cache(d: &mut SimpM<'_>, k: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    let k: lean_obj::closure::Closure = lean_obj::Value::from_obj(k);
+    with_fresh_transient_cache(d, |d| k.call(d, Vec::new()).map_err(Exception::from_obj))
+}
