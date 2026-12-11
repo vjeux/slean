@@ -2013,6 +2013,7 @@ lean::doc_string::extension::snippet_add_part
 lean::doc_string::extension::snippet_terminal_nesting
 lean::doc_string::extension::verso_module_docs_terminal_nesting
 lean::doc_string::find_doc_string_q
+lean::doc_string::links::ERROR_EXPLANATION_MANUAL_DOMAIN
 lean::doc_string::links::MANUAL_DOMAINS
 lean::doc_string::links::MANUAL_ROOT
 lean::doc_string::links::manual_link

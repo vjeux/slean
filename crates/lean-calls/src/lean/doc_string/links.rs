@@ -25,4 +25,6 @@ lean_obj::global! {
     pub static MANUAL_ROOT: lean_obj::LString = "l_Lean_manualRoot";
     /// `Lean.manualDomains`
     pub static MANUAL_DOMAINS: lean_types::List<lean_obj::LString> = "l_Lean_manualDomains";
+    /// `Lean.errorExplanationManualDomain`
+    pub static ERROR_EXPLANATION_MANUAL_DOMAIN: lean_obj::LString = "l_Lean_errorExplanationManualDomain";
 }

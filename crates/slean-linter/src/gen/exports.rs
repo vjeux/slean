@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a5322d2163001449
+//! ports.txt fingerprint: 73d66f882d2087fc
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -595,8 +595,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Linter_Extra_UnreachableTactic_ignoreTacticKindsRef, l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter, l_Lean_Linter_Extra_linter_extra_unreachableTactic];
+    globals [l_Lean_Linter_Extra_UnreachableTactic_ignoreTacticKindsRef, l_Lean_Linter_Extra_linter_extra_unreachableTactic];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_3804698830____hygCtx___hyg_4_ -> l_Lean_Linter_Extra_linter_extra_unreachableTactic, init l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_UnreachableTactic_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_949854657____hygCtx___hyg_2_ -> l_Lean_Linter_Extra_UnreachableTactic_ignoreTacticKindsRef, constant l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter "Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter", init l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_UnreachableTactic_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_1366347041____hygCtx___hyg_2_] meta [];
     port "Lean.Linter.Extra.UnreachableTactic.isIgnoreTacticKind" = crate::unreachable_tactic::entries::is_ignore_tactic_kind {
         fn l_Lean_Linter_Extra_UnreachableTactic_isIgnoreTacticKind(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Linter_Extra_UnreachableTactic_isIgnoreTacticKind___boxed;
@@ -620,6 +621,15 @@ lean_obj::export! {
     port "Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter._lam_0" = crate::unreachable_tactic::entries::lam_0 {
         fn l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0___boxed;
+    }
+    global l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter = crate::constants::unreachable_tactic_linter;
+    port "_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.UnreachableTactic.initFn._@.Lean.Linter.Extra.UnreachableTactic.949854657._hygCtx._hyg.2" = crate::unreachable_tactic::init_fn_ignore_tactic_kinds_ref {
+        fn l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_UnreachableTactic_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_949854657____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_UnreachableTactic_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_949854657____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.UnreachableTactic.initFn._@.Lean.Linter.Extra.UnreachableTactic.1366347041._hygCtx._hyg.2" = crate::unreachable_tactic::init_fn_add_linter {
+        fn l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_UnreachableTactic_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_1366347041____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_UnreachableTactic_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_1366347041____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnreachableTactic.3804698830._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_extra_unreachable_tactic {
         fn l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_3804698830____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;

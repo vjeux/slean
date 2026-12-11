@@ -139,6 +139,8 @@ lean_obj::import! {
         "l_Lean_Linter_List_listVariablesLinter___lam__0___boxed" / 4;
     pap fn internal_module_linter_lam() -> lean_obj::closure::Closure =
         "l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed" / 4;
+    pap fn unreachable_tactic_lam(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0___boxed" / 5;
 }
 
 fn with_set_option_in(cmd: lean_obj::closure::Closure) -> lean_obj::closure::Closure {
@@ -252,5 +254,17 @@ pub fn omit() -> lean_types::lean::elab::command::Linter {
     linter(
         omit_run(lean_obj::Value::into_obj(omit_pred())),
         "Lean.Linter.omit",
+    )
+}
+
+/// `Extra.UnreachableTactic.unreachableTacticLinter`: `withSetOptionIn` over its `run`, which
+/// closes over the parser extension's `instInhabitedState.default` (for `getState`).
+pub fn unreachable_tactic_linter() -> lean_types::lean::elab::command::Linter {
+    let inst = lean_calls::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    linter(
+        with_set_option_in(unreachable_tactic_lam(lean_obj::Value::into_obj(inst))),
+        "Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter",
     )
 }

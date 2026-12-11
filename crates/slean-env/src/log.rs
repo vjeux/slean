@@ -352,3 +352,76 @@ pub fn log(
         )
     })
 }
+
+// `MessageData.appendDescriptionWidgetIfNamed` (src/Lean/Log.lean, private): `logAt`'s step that
+// gives a named error its error-description widget.
+
+lean_obj::import! {
+    pap fn description_widget_props(json: Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Log_0__Lean_MessageData_appendDescriptionWidgetIfNamed___lam__0" / 2;
+}
+
+/// `"find/?domain=" ++ errorExplanationManualDomain ++ "&name="` (the compiled closed terms).
+static FIND_PREFIX: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| {
+    let mut s = String::from("find/?domain=");
+    s.push_str(
+        lean_calls::lean::doc_string::links::ERROR_EXPLANATION_MANUAL_DOMAIN
+            .get()
+            .as_str(),
+    );
+    s.push_str("&name=");
+    LString::new(&s)
+});
+/// ``errorDescriptionWidget``.
+static WIDGET_ID: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| slean_core::rt::names::name(&["Lean", "errorDescriptionWidget"]));
+static CODE_KEY: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("code"));
+static URL_KEY: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("explanationUrl"));
+
+/// `msg.appendDescriptionWidgetIfNamed`: for a named error (`msg.stripNestedTags.errorName?`),
+/// `msg.composePreservingKind (.ofWidget inst .nil)`, `inst` the `errorDescriptionWidget` with
+/// the error's code and the manual's explanation URL as its props; other messages unchanged.
+pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    use lean_types::lean::widget::types::{
+        Module, ModuleApi as _, WidgetInstance, WidgetInstanceApi as _,
+    };
+    use slean_data::vocab::message as vm;
+    let Some(error_name) = vm::message_data_error_name_q(&vm::strip_nested_tags(msg.clone()))
+        .get()
+        .cloned()
+    else {
+        return msg;
+    };
+    let javascript_hash =
+        Module::cast_ref(&crate::gen_constants::c_l_lean_errordescriptionwidget())
+            .javascript_hash();
+    let code = lean_calls::init::data::to_string::name::to_string(error_name, true);
+    let mut url = String::from(
+        lean_calls::lean::doc_string::links::MANUAL_ROOT
+            .get()
+            .as_str(),
+    );
+    url.push_str(FIND_PREFIX.get().as_str());
+    url.push_str(code.as_str());
+    let props = slean_data::data::json::mk_obj(&lean_types::List::from_vec(vec![
+        lean_types::Prod::new(CODE_KEY.get().clone(), Json::str(code)),
+        lean_types::Prod::new(URL_KEY.get().clone(), Json::str(LString::new(&url))),
+    ]));
+    let inst = WidgetInstance::mk(
+        WIDGET_ID.get().clone(),
+        javascript_hash,
+        description_widget_props(props.into_obj()).into_obj(),
+    );
+    vm::compose_preserving_kind(
+        msg,
+        MessageData::of_widget(inst, slean_data::vocab::message_inline::insts::nil()),
+    )
+}
+
+/// `appendDescriptionWidgetIfNamed`'s props, `return json` in `StateM RpcObjectStore`:
+/// `fun s => (json, s)`.
+pub fn append_description_widget_if_named_lam_0(json: Obj, s: Obj) -> Obj {
+    lean_types::Prod::new(json, s).into_obj()
+}
