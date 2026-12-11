@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 507178728a232749
+//! ports.txt fingerprint: 32624bd2c260230e
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -2456,6 +2456,10 @@ lean_obj::export! {
     port "Lake.Module.importInfoFacetConfig._lam_0" = crate::build::consts::facet_lambdas::module_import_info_fetch_lam_0 {
         fn l_Lake_Module_importInfoFacetConfig___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
         boxed l_Lake_Module_importInfoFacetConfig___lam__0___boxed;
+    }
+    port "_private.Lake.Build.Module.0.Lake.ModulePreSetup.postponeCompile" = crate::build::module_imports::presetup_postpone_compile {
+        fn l___private_Lake_Build_Module_0__Lake_ModulePreSetup_postponeCompile(x0: lean_obj::Obj) -> bool;
+        boxed l___private_Lake_Build_Module_0__Lake_ModulePreSetup_postponeCompile___boxed;
     }
 }
 
@@ -14957,14 +14961,6 @@ lean_obj::export! {
     global l_Lake_versionStringCore = crate::version::version_string_core;
     global l_Lake_versionString = crate::version::version_string;
     global l_Lake_uiVersionString = crate::version::ui_version_string;
-}
-
-lean_obj::export! {
-    pending lake_build_module_pending;
-    port "_private.Lake.Build.Module.0.Lake.ModulePreSetup.postponeCompile" = crate::build::module_imports::presetup_postpone_compile {
-        fn l___private_Lake_Build_Module_0__Lake_ModulePreSetup_postponeCompile(x0: lean_obj::Obj) -> bool;
-        boxed l___private_Lake_Build_Module_0__Lake_ModulePreSetup_postponeCompile___boxed;
-    }
 }
 
 lean_obj::export! {

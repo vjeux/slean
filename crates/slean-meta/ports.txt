@@ -1393,5 +1393,5 @@ Lean.LocalDecl.collectFVars = collect_fvars::exports::local_decl_collect_fvars
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Meta.viewAux
 
 # build track (session 4653518b): Lean.Meta.Hint's widget modules (Dec 11).
-# pending (batch off until the landing gate): Lean.Meta.Hint.textInsertionWidget = hint_widgets::text_insertion_widget
-# pending (batch off until the landing gate): Lean.Meta.Hint.tryThisDiffWidget = hint_widgets::try_this_diff_widget
+Lean.Meta.Hint.textInsertionWidget = hint_widgets::text_insertion_widget
+Lean.Meta.Hint.tryThisDiffWidget = hint_widgets::try_this_diff_widget

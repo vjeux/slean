@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 87fb966fae69a299
+//! ports.txt fingerprint: 1ed393ef0e39a54f
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -3715,7 +3715,7 @@ lean_obj::export! {
         l_Lean_Meta_Hint_DiffGranularity_word_elim___redArg(O) -> O; // Lean.Meta.Hint.DiffGranularity.word.elim._redArg def (@& TObject) : TObject
         l_Lean_Meta_Hint_DiffGranularity_word_elim___redArg___boxed(O) -> O; // Lean.Meta.Hint.DiffGranularity.word.elim._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_Hint_textInsertionWidget, l_Lean_Meta_Hint_tryThisDiffWidget];
+    aliases [];
     globals [l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1, l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1, l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1];
     scalar_globals [];
     init_steps runtime [constant l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1" box u32 821, constant l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1" box u32 818, constant l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1" box u32 65] meta [];
@@ -3778,6 +3778,8 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitWordsAux(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: lean_obj::LArray<lean_obj::LString>, x4: lean_obj::LArray<lean_obj::LString>) -> lean_types::Prod<lean_obj::LArray<lean_obj::LString>, lean_obj::LArray<lean_obj::LString>>;
         boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitWordsAux___boxed;
     }
+    global l_Lean_Meta_Hint_textInsertionWidget = crate::hint_widgets::text_insertion_widget;
+    global l_Lean_Meta_Hint_tryThisDiffWidget = crate::hint_widgets::try_this_diff_widget;
 }
 
 lean_obj::export! {
@@ -6716,12 +6718,6 @@ lean_obj::export! {
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2987699203._hygCtx._hyg.2" = crate::startup_options::init_fn_expr_def_eq_trace_classes {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2987699203____hygCtx___hyg_2_(x0: void) -> eio ();
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_hint_pending;
-    global l_Lean_Meta_Hint_textInsertionWidget = crate::hint_widgets::text_insertion_widget;
-    global l_Lean_Meta_Hint_tryThisDiffWidget = crate::hint_widgets::try_this_diff_widget;
 }
 
 lean_obj::export! {
