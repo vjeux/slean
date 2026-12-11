@@ -800,7 +800,7 @@ pub fn elab_eval_core_unsafe(
         let run = run_term_elab_m_pap(lean_obj::Obj::boxed(0), lam_2).into_obj();
         let act = eval_lam_3_pap(run).into_obj();
         let isolate = cmd_bool_option(m, &["stderrAsMessages"], true)?;
-        let r = with_isolated_streams(m, act, isolate as u8)?;
+        let r = crate::isolated_streams::with_isolated_streams(m, act, isolate as u8)?;
         let c = r.ctor().expect("a pair");
         let (output, ex_or_res) = (c.field(0).clone(), c.field(1).clone());
         let output = LString::from_obj(output);
@@ -836,21 +836,12 @@ pub fn elab_eval_core_unsafe(
 
 // ----- `throwError`/`throwAbortTerm`/`addTrace` in Rust (no compiled specializations)
 
-/// The current reference (the core context's).
-fn core_ref(c: &lean_types::monad::CoreM<'_>) -> Syntax {
-    use lean_types::lean::core_m::ContextApi as _;
-    c.ctx().r#ref().clone()
-}
-
-/// `throwError msg` in MetaM: at the current reference, with the message's context.
+/// `throwError msg` in MetaM.
 fn meta_throw_error<T>(
     m: &mut lean_types::monad::MetaM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> R<T> {
-    use slean_core::rt::trace::TraceM;
-    let r = core_ref(m.inner());
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
+    crate::throw::throw_error(m, msg)
 }
 
 /// `throwError msg` in TermElabM.
@@ -858,10 +849,7 @@ fn term_throw_error<T>(
     m: &mut lean_types::monad::TermM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> R<T> {
-    use slean_core::rt::trace::TraceM;
-    let r = core_ref(m.inner().inner());
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
+    crate::throw::throw_error(m, msg)
 }
 
 /// `throwAbortTerm`.
@@ -876,68 +864,4 @@ fn term_add_trace(
     msg: lean_types::lean::message::MessageData,
 ) -> R<()> {
     slean_core::rt::trace::add_trace(m, &cls, msg)
-}
-
-/// `IO.FS.withIsolatedStreams act isolateStderr` in CommandElabM: `act` with stdin reading an
-/// empty buffer and stdout (and stderr when `isolateStderr`) writing another, the streams put
-/// back afterwards (`try … finally`); `(output, result)`, the output decoded as UTF-8 (a
-/// `String.fromUTF8!` panic and `""` when invalid).
-fn with_isolated_streams(
-    m: &mut CommandM<'_>,
-    act: lean_obj::Obj,
-    isolate_stderr: u8,
-) -> R<lean_obj::Obj> {
-    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdin, set_stdout};
-    use lean_obj::Value as _;
-    // `{ : Stream.Buffer }`: `⟨ByteArray.empty, 0⟩`.
-    let empty = || {
-        lean_obj::Obj::new_ctor(
-            0,
-            [
-                lean_calls::init::prelude::BYTE_ARRAY_EMPTY
-                    .get()
-                    .clone()
-                    .into_obj(),
-                lean_obj::Nat::from_u64(0).into_obj(),
-            ],
-            0,
-        )
-        .finish()
-    };
-    let b_in = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
-    let b_out = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
-    let s_in = of_buffer(b_in.into_obj());
-    let s_out = of_buffer(b_out.clone().into_obj());
-    let prev_in = set_stdin(s_in);
-    let prev_out = set_stdout(s_out.clone());
-    let prev_err = (isolate_stderr != 0).then(|| set_stderr(s_out));
-    let r = lean_obj::closure::Closure::cast_ref(&act)
-        .call(m, vec![])
-        .map_err(Exception::from_obj);
-    if let Some(p) = prev_err {
-        set_stderr(p);
-    }
-    set_stdout(prev_out);
-    set_stdin(prev_in);
-    let r = r?;
-    let buf = lean_calls::init::system::st::r_ref_get_(&b_out);
-    let data = <lean_types::ByteArray as lean_obj::Value>::from_obj(
-        buf.ctor().expect("a buffer").field(0).clone(),
-    );
-    let out = if lean_calls::init::data::string::basic::validate_utf8(&data) {
-        lean_calls::init::prelude::of_byte_array(data)
-    } else {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
-            &LString::new("Init.Data.String.Basic"),
-            &LString::new("String.fromUTF8!"),
-            lean_obj::Nat::from_u64(193),
-            lean_obj::Nat::from_u64(46),
-            &LString::new("invalid UTF-8 string"),
-        );
-        let inst = <lean_types::init::prelude::Inhabited<LString> as lean_obj::Value>::from_obj(
-            LString::new("").into_obj(),
-        );
-        lean_calls::init::prelude::panic_core(&inst, msg)
-    };
-    Ok(lean_obj::Obj::new_ctor(0, [out.into_obj(), r], 0).finish())
 }

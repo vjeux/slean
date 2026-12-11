@@ -1,0 +1,73 @@
+//! Port of Lean v4.36.0's `IO.FS.withIsolatedStreams` (`src/Init/System/IO.lean`, Copyright
+//! Microsoft Corporation, Apache 2.0), with `IO.withStdin`/`withStdout`/`withStderr`, at any
+//! monad handle: the one Rust implementation the ports call (`#eval`, Lake's `run_io`).
+
+#![forbid(unsafe_code)]
+
+use lean_obj::LString;
+use lean_obj::monad::MonadHandle;
+use lean_types::lean::exception::Exception;
+
+/// `IO.FS.withIsolatedStreams act isolateStderr`: the monadic action `act` with stdin reading an
+/// empty buffer and stdout (and stderr when `isolateStderr`) writing another, the streams put
+/// back afterwards (`try … finally`); `(output, result)`, the output decoded as UTF-8 (a
+/// `String.fromUTF8!` panic and `""` when invalid).
+pub fn with_isolated_streams<H: MonadHandle>(
+    m: &mut H,
+    act: lean_obj::Obj,
+    isolate_stderr: u8,
+) -> Result<lean_obj::Obj, Exception> {
+    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdin, set_stdout};
+    use lean_obj::Value as _;
+    // `{ : Stream.Buffer }`: `⟨ByteArray.empty, 0⟩`.
+    let empty = || {
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                lean_calls::init::prelude::BYTE_ARRAY_EMPTY
+                    .get()
+                    .clone()
+                    .into_obj(),
+                lean_obj::Nat::from_u64(0).into_obj(),
+            ],
+            0,
+        )
+        .finish()
+    };
+    let b_in = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
+    let b_out = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
+    let s_in = of_buffer(b_in.into_obj());
+    let s_out = of_buffer(b_out.clone().into_obj());
+    let prev_in = set_stdin(s_in);
+    let prev_out = set_stdout(s_out.clone());
+    let prev_err = (isolate_stderr != 0).then(|| set_stderr(s_out));
+    let r = lean_obj::closure::Closure::cast_ref(&act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj);
+    if let Some(p) = prev_err {
+        set_stderr(p);
+    }
+    set_stdout(prev_out);
+    set_stdin(prev_in);
+    let r = r?;
+    let buf = lean_calls::init::system::st::r_ref_get_(&b_out);
+    let data = <lean_types::ByteArray as lean_obj::Value>::from_obj(
+        buf.ctor().expect("a buffer").field(0).clone(),
+    );
+    let out = if lean_calls::init::data::string::basic::validate_utf8(&data) {
+        lean_calls::init::prelude::of_byte_array(data)
+    } else {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Init.Data.String.Basic"),
+            &LString::new("String.fromUTF8!"),
+            lean_obj::Nat::from_u64(193),
+            lean_obj::Nat::from_u64(46),
+            &LString::new("invalid UTF-8 string"),
+        );
+        let inst = <lean_types::init::prelude::Inhabited<LString> as lean_obj::Value>::from_obj(
+            LString::new("").into_obj(),
+        );
+        lean_calls::init::prelude::panic_core(&inst, msg)
+    };
+    Ok(lean_obj::Obj::new_ctor(0, [out.into_obj(), r], 0).finish())
+}

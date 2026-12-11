@@ -153,12 +153,12 @@ fn first_success<H: MonadHandle>(
 
 /// `throwError "All parallel tasks failed"`.
 fn all_failed<'a, H: TraceM<'a>, T>(m: &mut H) -> R<T> {
-    use lean_types::lean::core_m::ContextApi as _;
-    let r = m.trace_core().ctx().r#ref().clone();
-    let msg = m.add_message_context(lean_calls::lean::message::string_to_message_data(
-        lean_obj::LString::new("All parallel tasks failed"),
-    ))?;
-    Err(Exception::error(r, msg))
+    crate::throw::throw_error(
+        m,
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            "All parallel tasks failed",
+        )),
+    )
 }
 
 fn iter_of(p: Obj) -> Iter {

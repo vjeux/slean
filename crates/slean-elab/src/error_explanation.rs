@@ -442,17 +442,12 @@ pub fn elab_register_error_explanation_lam_1(
     lean_calls::lean::meta::eval::eval_expr::<lean_obj::Obj>(m.inner_mut(), ty, e, 1, b)
 }
 
-/// `throwError msg` at `TermElabM`: at the current reference, with the message's context.
+/// `throwError msg` at `TermElabM`.
 fn throw_error<T>(
     m: &mut lean_types::monad::TermM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> Result<T, lean_types::lean::exception::Exception> {
-    use lean_types::lean::core_m::ContextApi as _;
-    use lean_types::prelude::*;
-    use slean_core::rt::trace::TraceM;
-    let r = m.inner().inner().ctx().r#ref().clone();
-    let msg = m.add_message_context(msg)?;
-    Err(lean_types::lean::exception::Exception::error(r, msg))
+    crate::throw::throw_error(m, msg)
 }
 
 /// `recordExtraModUseFromDecl n isMeta` in CommandElabM (the generic action over its instances).

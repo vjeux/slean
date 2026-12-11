@@ -44,6 +44,7 @@ pub mod info_tree {
     pub mod types;
     pub mod util;
 }
+pub mod isolated_streams;
 pub mod let_rec;
 pub mod level;
 pub mod log_at;
@@ -56,6 +57,7 @@ pub(crate) mod options;
 pub mod options_startup;
 pub mod parallel;
 pub mod synthetic_m_vars;
+pub mod throw;
 pub mod language {
     pub mod basic;
     pub mod lean {
