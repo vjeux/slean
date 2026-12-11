@@ -18,6 +18,7 @@ rustc-hash = "2"
 slean-core = { path = "../slean-core" }
 # The typed register_builtin_option helper (the startup code of the options it registers).
 slean-data = { path = "../slean-data" }
+slean-meta = { path = "../slean-meta" }
 # Keyed recording for incremental reuse (PhaseExt's lookups and saves).
 slean-record = { path = "../slean-record", features = ["keyed"] }
 # The swap and check machinery the generated export! entries call.

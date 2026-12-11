@@ -397,6 +397,16 @@ fn run_prime(xs: &LArray<FVarId>) -> ToExprM {
     }
 }
 
+/// `ToExpr.run do withParams params do mkLambdaM params (← abstractM e)`: `e` abstracted over
+/// `params` under lambdas binding them (`Specialize.mkKey`'s key).
+pub fn lambda_over_params(params: &LArray<Param>, e: &Expr) -> Expr {
+    let mut s = run_prime(&LArray::new());
+    s.with_params(params, |s| {
+        let body = s.abstract_m(e);
+        s.mk_lambda_m(params, body)
+    })
+}
+
 /// `Code.toExpr code xs`.
 pub fn code_to_expr(code: &Code, xs: &LArray<FVarId>) -> Expr {
     run_prime(xs).code_to_expr_m(code)

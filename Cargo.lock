@@ -1003,6 +1003,7 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-leanobj",
+ "slean-meta",
  "slean-record",
  "slean-rt",
 ]
