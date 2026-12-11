@@ -430,6 +430,10 @@ Lean.manualLink = safe::links::entries::manual_link
 Lean.rewriteManualLinks = safe::links::entries::rewrite_manual_links
 _private.Lean.DocString.Links.0.Lean.rw = safe::links::entries::rw
 # pending (batch off until the landing gate): _private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar = safe::links::entries::url_char
+_private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar = safe::links::entries::url_char
+_private.Lean.DocString.Links.0.Lean.fallbackManualRoot = safe::links::entries::fallback_manual_root
+Lean.errorExplanationManualDomain = safe::links::entries::error_explanation_manual_domain
+Lean.validateBuiltinDocString = safe::links::entries::validate_builtin_doc_string
 # Lean.DocString.Markdown (string helpers):
 Lean.Doc.prefixLines = safe::markdown::entries::prefix_lines
 Lean.Doc.prefixListLines = safe::markdown::entries::prefix_list_lines
