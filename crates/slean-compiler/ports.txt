@@ -65,6 +65,7 @@ _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunImp = lcnf::basi
 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateReturnImp = lcnf::basic_ports::entries::update_return_imp
 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp = lcnf::basic_ports::entries::update_jmp_imp
 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUnreachImp = lcnf::basic_ports::entries::update_unreach_imp
+Lean.Compiler.LCNF.CtorInfo.checkValid = lcnf::basic_ports::entries::ctor_info_check_valid
 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSsetImp = lcnf::basic_ports::entries::update_sset_imp
 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateOsetImp = lcnf::basic_ports::entries::update_oset_imp
 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUsetImp = lcnf::basic_ports::entries::update_uset_imp

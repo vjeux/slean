@@ -1024,6 +1024,7 @@ lean::compiler::lcnf::basic::instantiate_params_level_params
 lean::compiler::lcnf::basic::instantiate_type_level_params
 lean::compiler::lcnf::basic::instantiate_value_level_params
 lean::compiler::lcnf::basic::is_cases_on_param_q
+lean::compiler::lcnf::basic::is_ref
 lean::compiler::lcnf::basic::is_scalar
 lean::compiler::lcnf::basic::is_template_like
 lean::compiler::lcnf::basic::let_value_to_expr
