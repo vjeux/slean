@@ -51,8 +51,13 @@ fn namespace(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
     lean_types::init::prelude::Preresolved::namespace(name(parts))
 }
 
+/// The namespaces open at this half's quotations (their `hygieneInfo` preresolved names):
+/// `Quotation.lean`'s, with the `open HeadCheck` and `open MatchResult` above them, innermost
+/// first.
 const OPEN: &[&[&str]] = &[
     &["Lean", "Elab", "Term", "Quotation"],
+    &["Lean", "Elab", "Term", "Quotation", "MatchResult"],
+    &["Lean", "Elab", "Term", "Quotation", "HeadCheck"],
     &["Lean", "TSyntax", "Compat"],
     &["Lean", "Meta"],
     &["Lean", "Syntax"],
