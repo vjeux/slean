@@ -68,7 +68,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 | FR19 | `review: builtin registrations are attributes on ported functions`; lean-obj `entries_are_found_by_module_declaration_and_kind`, lean-obj-macros `boxed_symbols_mangle_like_lean` and `doc_strings_join_the_doc_lines`, xtask `builtin_registrations_are_read_from_init_entry_names`; `oracle lean-tests`, also run with SLEAN_BUILTIN_CHECK=1 (each converted doc string and declaration range compared with what the original registered, the original run first) | review, unit, integration |
 | FR20 | `review: configuration elaborators call config_eval::engine, none hand-ported`; `oracle slean-tests` (tests/lean/elab/config_elab.lean: solve_by_elim, apply_rules, try?, simp, dsimp, simp_all and decide configurations against compiled Lean's: values observed through what the tactics then do, the key matcher's and evaluators' errors, omitted fields, explicit and wildcard handlers, the whole-structure config key); `oracle lean-tests` | review, integration |
 | FR21 | `port_switch_reads_exclusions` | unit |
-| FR22 | `lookup_agrees_with_dlsym`; `xtask startup` (the instructions of `lean` on an empty file) | unit |
+| FR22 | `lookup_agrees_with_dlsym`; `xtask startup` (the instructions of lean on an empty file) | unit |
 | FR24 | `xtask abi-gen --exports` (each ports.txt name resolves to a compiled initFn); `oracle lean-tests` | integration |
 | FR25 | tests/elab/9366.lean with -DElab.inServer=true ×150 and docparse/blocks_0009 ×100 alongside the full `oracle lean-tests`, 0 crashes | integration |
 | FR26 | `review: no environment-held callback is a Rust closure; each is a pap of an exported lambda entry`; `oracle lean-tests` (incremental snapshot tests) | review, integration |
