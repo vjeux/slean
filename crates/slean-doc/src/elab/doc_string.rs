@@ -4736,7 +4736,6 @@ pub(crate) fn get_declaration_range_q(
 /// compile, else the environment's `evalConst` (meta checked), its error thrown (`ofExcept`).
 fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
     use lean_types::init::prelude::ExceptView;
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::exception::ExceptionApi as _;
     let env = term_env(t);
     if lean_calls::lean::monad_env::has_compile_error(env.clone(), n.clone()) {
@@ -4748,7 +4747,8 @@ fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
             lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
         ));
     }
-    let opts = t.inner().inner().ctx().to_cold().options().clone();
+    // `getOptions` (CoreM's: checked inside a computation recording its dependencies).
+    let opts = lean_calls::lean::core_m::checked_options(t.inner().inner().ctx());
     match lean_calls::lean::environment::eval_const::<Obj>(&env, &opts, n, true).view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => crate::log::throw_error(
