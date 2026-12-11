@@ -926,6 +926,8 @@ const OWNERS: &[(&str, &str)] = &[
     // 00:00 (IR, the coordinator's rebalance): to lake-config.
     ("Lean.Compiler.LCNF.CompilerM", "lake-config"),
     ("Lean.Compiler.LCNF.BaseTypes", "lake-config"),
+    // 01:38 (frontend): to tactics.
+    ("Lean.Elab.DeprecatedSyntax", "tactics"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),
