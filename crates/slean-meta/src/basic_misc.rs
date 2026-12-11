@@ -799,6 +799,72 @@ pub fn map_forall_telescope_core(
 /// The compiled entries.
 pub mod exports {
 
+    /// `MetaM.toIO x ctxCore sCore ctx s`: `(x.run ctx s).toIO ctxCore sCore` (Lean.CoreM's
+    /// compiled `CoreM.toIO`), reshaped to the value, the Core state and the Meta state.
+    pub fn meta_m_to_io(
+        x: lean_obj::Obj,
+        ctx_core: lean_types::lean::core_m::Context,
+        s_core: lean_types::lean::core_m::State,
+        ctx: lean_types::lean::meta::basic::Context,
+        s: lean_types::lean::meta::basic::State,
+    ) -> Result<
+        lean_types::Prod<
+            lean_obj::Obj,
+            lean_types::Prod<lean_types::lean::core_m::State, lean_types::lean::meta::basic::State>,
+        >,
+        lean_types::init::system::io_error::Error,
+    > {
+        use lean_obj::Value as _;
+        let run = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+            vec![x, ctx.into_obj(), s.into_obj()],
+            0,
+            |core, caps, _| {
+                meta_m_run(
+                    core,
+                    caps[0].clone(),
+                    lean_types::lean::meta::basic::Context::cast_ref(&caps[1]).clone(),
+                    lean_types::lean::meta::basic::State::cast_ref(&caps[2]).clone(),
+                )
+                .map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj)
+            },
+        );
+        let out = super::core_m_to_io(run.into_obj(), ctx_core.into_obj(), s_core.into_obj())?;
+        let p = lean_types::Prod::<
+            lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::State>,
+            lean_types::lean::core_m::State,
+        >::from_obj(out);
+        Ok(lean_types::Prod::new(
+            p.fst().fst().clone(),
+            lean_types::Prod::new(p.snd().clone(), p.fst().snd().clone()),
+        ))
+    }
+    /// `withLocalDeclNoLocalInstanceUpdate name bi type x`: a fresh free variable declared in the
+    /// local context only (no local-instance check), `x` applied to it.
+    pub fn with_local_decl_no_local_instance_update(
+        m: &mut MetaM<'_>,
+        name: Name,
+        bi: lean_types::lean::expr::BinderInfo,
+        ty: Expr,
+        x: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        let fvar_id = m.mk_fresh_fvar_id();
+        let lctx = crate::imports::local_context_mk_local_decl(
+            m.lctx().clone(),
+            fvar_id.clone(),
+            name,
+            ty,
+            bi,
+            0,
+        );
+        let fvar = Expr::fvar(fvar_id);
+        m.with_lctx(lctx, |m| {
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
+                .call(m, vec![lean_obj::Value::into_obj(fvar)])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
     /// `MetaM.run x ctx s`: the Lean action run in `CoreM` with that context and state, its value
     /// and final state.
     pub fn meta_m_run(

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 28bc475d5b27aeb9
+//! ports.txt fingerprint: a4921f6584dbc7f6
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6542,6 +6542,16 @@ lean_obj::export! {
     port "Lean.MVarId.freshenLCtxUserNamesSinceIdx" = crate::generic::freshen_lctx_user_names_since_idx {
         fn l_Lean_MVarId_freshenLCtxUserNamesSinceIdx(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::MVarId, x5: lean_obj::Nat) -> lean_obj::Obj;
         red_arg l_Lean_MVarId_freshenLCtxUserNamesSinceIdx___redArg(x1, x2, x3, x4, x5);
+    }
+    port "Lean.Meta.MetaM.toIO" = crate::basic_misc::exports::meta_m_to_io {
+        fn l_Lean_Meta_MetaM_toIO(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: lean_types::lean::meta::basic::Context, x5: lean_types::lean::meta::basic::State, x6: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_types::lean::core_m::State, lean_types::lean::meta::basic::State>>;
+        boxed l_Lean_Meta_MetaM_toIO___boxed;
+        red_arg l_Lean_Meta_MetaM_toIO___redArg(x1, x2, x3, x4, x5, void) boxed l_Lean_Meta_MetaM_toIO___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalDeclNoLocalInstanceUpdate" = crate::basic_misc::exports::with_local_decl_no_local_instance_update {
+        fn l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate(x0: _ O, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::expr::BinderInfo, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___boxed;
+        red_arg l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___redArg___boxed;
     }
 }
 

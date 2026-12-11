@@ -1087,3 +1087,5 @@ Lean.Meta.whenUndefDo = expr_def_eq::exports::when_undef_do_e
 # pending (batch off until the landing gate): Lean.Meta.withLocalDeclsD = generic::with_local_decls_d
 # pending (batch off until the landing gate): Lean.Meta.withLocalDeclsDND = generic::with_local_decls_dnd
 # pending (batch off until the landing gate): Lean.MVarId.freshenLCtxUserNamesSinceIdx = generic::freshen_lctx_user_names_since_idx
+# pending (batch off until the landing gate): Lean.Meta.MetaM.toIO = basic_misc::exports::meta_m_to_io
+# pending (batch off until the landing gate): Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_decl_no_local_instance_update
