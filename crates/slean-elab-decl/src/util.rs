@@ -416,3 +416,23 @@ pub(crate) fn panic_meta_msg<T>(msg: LString) -> R<T> {
         slean_core::rt::message::of_format(lean_types::init::data::format::basic::Format::nil()),
     ))
 }
+
+/// `MetaM.run' x` from `CoreM`, on the Meta context and state `{}` (the derived `Inhabited`
+/// defaults, as slean-meta's ports run it).
+pub(crate) fn run_meta_default<T>(
+    core: &mut lean_types::monad::CoreM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
