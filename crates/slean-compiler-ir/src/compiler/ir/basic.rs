@@ -1029,3 +1029,60 @@ pub fn get_unbox_op_name(t: &IRType) -> LString {
 
 #[allow(dead_code)]
 fn _types(_: ExternAttrData, _: Name) {}
+
+// Own constants (spec 002 FR16): the instances this module writes by hand (its `deriving`
+// instances come from lean-derive) and `FnBody.nil`, built in Rust instead of copied from the
+// compiled original.
+
+/// `instance : ToString VarId := ⟨fun a => "x_" ++ toString a.idx⟩`: its function.
+pub fn inst_to_string_var_id_lam_0(idx: Obj) -> Obj {
+    LString::new(&format!("x_{}", Nat::from_obj(idx))).into_obj()
+}
+
+/// `instance : ToString JoinPointId := ⟨fun a => "block_" ++ toString a.idx⟩`: its function.
+pub fn inst_to_string_join_point_id_lam_0(idx: Obj) -> Obj {
+    LString::new(&format!("block_{}", Nat::from_obj(idx))).into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_string_var_id_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringVarId___lam__0" / 1;
+    pap fn inst_to_string_join_point_id_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringJoinPointId___lam__0" / 1;
+    pap fn inst_alpha_eqv_var_id_pap() -> lean_obj::closure::Closure = "l_Lean_IR_VarId_alphaEqv___boxed" / 3;
+    pap fn inst_alpha_eqv_arg_pap() -> lean_obj::closure::Closure = "l_Lean_IR_Arg_alphaEqv___boxed" / 3;
+    pap fn inst_alpha_eqv_array_arg_pap() -> lean_obj::closure::Closure = "l_Lean_IR_args_alphaEqv___boxed" / 3;
+    pap fn inst_alpha_eqv_expr_pap() -> lean_obj::closure::Closure = "l_Lean_IR_Expr_alphaEqv___boxed" / 3;
+    pap fn inst_beq_fn_body_pap() -> lean_obj::closure::Closure = "l_Lean_IR_FnBody_beq___boxed" / 2;
+}
+
+macro_rules! instance_globals {
+    ($($(#[$doc:meta])* $f:ident = $lazy:ident($pap:ident);)*) => {$(
+        static $lazy: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| $pap().into_obj());
+        $(#[$doc])*
+        pub fn $f() -> Obj {
+            $lazy.get().clone()
+        }
+    )*};
+}
+
+instance_globals! {
+    /// `instToStringVarId`: its function as a closure.
+    inst_to_string_var_id = INST_TO_STRING_VAR_ID(inst_to_string_var_id_pap);
+    /// `instToStringJoinPointId`: its function as a closure.
+    inst_to_string_join_point_id = INST_TO_STRING_JOIN_POINT_ID(inst_to_string_join_point_id_pap);
+    /// `instance : AlphaEqv VarId := ⟨VarId.alphaEqv⟩`.
+    inst_alpha_eqv_var_id = INST_ALPHA_EQV_VAR_ID(inst_alpha_eqv_var_id_pap);
+    /// `instance : AlphaEqv Arg := ⟨Arg.alphaEqv⟩`.
+    inst_alpha_eqv_arg = INST_ALPHA_EQV_ARG(inst_alpha_eqv_arg_pap);
+    /// `instance : AlphaEqv (Array Arg) := ⟨args.alphaEqv⟩`.
+    inst_alpha_eqv_array_arg = INST_ALPHA_EQV_ARRAY_ARG(inst_alpha_eqv_array_arg_pap);
+    /// `instance : AlphaEqv Expr := ⟨Expr.alphaEqv⟩`.
+    inst_alpha_eqv_expr = INST_ALPHA_EQV_EXPR(inst_alpha_eqv_expr_pap);
+    /// `instance : BEq FnBody := ⟨FnBody.beq⟩`.
+    inst_beq_fn_body = INST_BEQ_FN_BODY(inst_beq_fn_body_pap);
+}
+
+/// `abbrev FnBody.nil := FnBody.unreachable`.
+pub fn fn_body_nil() -> FnBody {
+    use lean_types::lean::compiler::ir::basic::FnBodyApi as _;
+    FnBody::unreachable()
+}

@@ -189,6 +189,16 @@ Lean.IR.addParamRename = compiler::ir::basic::add_param_rename_entry
 Lean.IR.addParamsRename = compiler::ir::basic::add_params_rename_entry
 Lean.IR.FnBody.alphaEqv = compiler::ir::basic::fn_body_alpha_eqv
 Lean.IR.FnBody.beq = compiler::ir::basic::fn_body_beq
+# pending (own constants, off until their landing gate): Lean.IR.instToStringVarId._lam_0 = compiler::ir::basic::inst_to_string_var_id_lam_0
+# pending (own constants, off until their landing gate): Lean.IR.instToStringJoinPointId._lam_0 = compiler::ir::basic::inst_to_string_join_point_id_lam_0
+# pending (own constants, off until their landing gate): Lean.IR.instToStringVarId = compiler::ir::basic::inst_to_string_var_id
+# pending (own constants, off until their landing gate): Lean.IR.instToStringJoinPointId = compiler::ir::basic::inst_to_string_join_point_id
+# pending (own constants, off until their landing gate): Lean.IR.instAlphaEqvVarId = compiler::ir::basic::inst_alpha_eqv_var_id
+# pending (own constants, off until their landing gate): Lean.IR.instAlphaEqvArg = compiler::ir::basic::inst_alpha_eqv_arg
+# pending (own constants, off until their landing gate): Lean.IR.instAlphaEqvArrayArg = compiler::ir::basic::inst_alpha_eqv_array_arg
+# pending (own constants, off until their landing gate): Lean.IR.instAlphaEqvExpr = compiler::ir::basic::inst_alpha_eqv_expr
+# pending (own constants, off until their landing gate): Lean.IR.instBEqFnBody = compiler::ir::basic::inst_beq_fn_body
+# pending (own constants, off until their landing gate): Lean.IR.FnBody.nil = compiler::ir::basic::fn_body_nil
 Lean.IR.mkIf = compiler::ir::basic::mk_if
 Lean.IR.getUnboxOpName = compiler::ir::basic::get_unbox_op_name
 # Lean.Compiler.IR.Format:
