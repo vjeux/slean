@@ -805,6 +805,14 @@ _private.Lean.Log.0.Lean.initFn._@.Lean.Log.3265821404._hygCtx._hyg.4 = log::ini
 Lean.instMonadLiftImportMAttrM._lam_0 = attributes::instance_lams::monad_lift_import_m_attr_m_lam_0 (via Lean.Core.CoreM)
 # pending (runtime, all-Rust batch 22): Lean.logAt = log::log_at
 # pending (runtime, all-Rust batch 22): Lean.log = log::log
+Lean.logAt = log::log_at
+Lean.log = log::log
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_lams::pp_expr_lam_0
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_1._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_lams::pp_const_name_lam_1
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_2._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_lams::pp_term_lam_2
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_3._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_lams::pp_level_lam_3
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_4._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_lams::pp_goal_lam_4
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2 = pp_ext_startup::init_lams::pp_ext_mk_initial_lam_0
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry
