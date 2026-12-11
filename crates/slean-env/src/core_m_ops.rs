@@ -1504,3 +1504,13 @@ pub fn core_try_catch_runtime_ex(m: &mut CoreM<'_>, x: Obj, h: Obj) -> CoreResul
         |m, ex| run_core_action(m, &h, vec![ex.into_obj()]),
     )
 }
+
+/// `Core.withOptionsUnrestricted f x` (Lean source: src/Lean/CoreM.lean).
+pub fn with_options_unrestricted(m: &mut CoreM<'_>, f: Obj, x: Obj) -> CoreResult<Obj> {
+    let st = m.state_ref().as_obj().clone();
+    let ctx = m.ctx().clone().into_obj();
+    lean_obj::closure::decode_est_out(crate::globals::with_options_unrestricted_raw(
+        &f, &x, &ctx, &st,
+    ))
+    .map_err(Exception::from_obj)
+}

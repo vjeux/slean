@@ -714,3 +714,57 @@ pub fn core_log_get_file_name_l(ctx: &Obj, _st: &Obj) -> Obj {
 pub fn core_except_throw_l(ex: Obj, _ctx: &Obj, _st: &Obj) -> Obj {
     lean_obj::closure::est_out(Err(ex))
 }
+
+lean_obj::import! {
+    pap fn report_violation_pap() -> Closure =
+        "l_Lean_Core_instMonadWithOptionsCoreM_reportViolation" / 1;
+}
+
+/// `withOptionsUnrestricted f x` (src/Lean/CoreM.lean) on `CoreM`'s context and state reference:
+/// `x` under the options `f` makes of the context's (their flags and `maxRecDepth` re-read), the
+/// kernel's diagnostics switched to match first (`modifyEnv`, which also clears the cache).
+pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::{Cache, CacheApi, ColdApi, ContextApi, StateApi};
+    let ctx = core_ctx(ctx);
+    let options = lean_types::lean::data::options::Options::from_obj(
+        Closure::cast_ref(f).apply1(ctx.to_cold().options().clone().into_obj()),
+    );
+    let flags = crate::core_m::option_flags_of_options(&options);
+    let diag = flags & 0x200 != 0;
+    let state = core_state(st);
+    if crate::environment::kernel_is_diagnostics_enabled(state.get().env()) != diag {
+        use lean_containers::PersistentHashMapExt;
+        state.modify(|s| {
+            let env = crate::environment::kernel_enable_diag(s.env().clone(), diag);
+            s.with_env(env).with_cache(Cache::mk(
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            ))
+        });
+    }
+    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let max_rec = slean_data::data::options::get_nat(
+        &options,
+        rec_decl.name(),
+        rec_decl.def_value().to_u64().unwrap_or(512),
+    );
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_options(options)
+        .with_max_rec_depth(max_rec);
+    let ctx = ctx.clone().with_to_cold(cold).with_option_flags(flags);
+    core_run_with(x, ctx.into_obj(), st)
+}
+
+/// `withOptions f x` (`_lam_0`): inside a computation recording its dependencies `f` is
+/// `reportViolation`; then `withOptionsUnrestricted f x`.
+pub fn core_with_options_l(f: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ContextApi;
+    let f = if core_ctx(ctx).is_recording_deps() {
+        report_violation_pap().into_obj()
+    } else {
+        f
+    };
+    with_options_unrestricted_raw(&f, &x, ctx, st)
+}
