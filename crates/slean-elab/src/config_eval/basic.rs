@@ -1121,9 +1121,11 @@ pub fn run_config_elab(
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
         let mut mm = m2.reborrow();
-        let inner = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        // `mx` is a Lean value: a capture of the closure (spec 003 FR13), not of the Rust fn.
+        let inner = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            vec![mx],
             0,
-            move |tm, _| with_save_info_context_at(tm, mx.clone()).map_err(|e| e.into_obj()),
+            |tm, caps, _| with_save_info_context_at(tm, caps[0].clone()).map_err(|e| e.into_obj()),
         );
         let tst = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
             .get()
