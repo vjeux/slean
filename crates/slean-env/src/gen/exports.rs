@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bb72cd06e76cac49
+//! ports.txt fingerprint: 2613649a0fbee66a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -578,10 +578,6 @@ lean_obj::export! {
         l_Lean_getRecordedOption___boxed(O, O, O, O, O, O) -> O; // Lean.getRecordedOption (boxed)
         l_Lean_getRecordedOption___redArg(O, O, O, O) -> O; // Lean.getRecordedOption._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_getRecordedOption___redArg___boxed(O, O, O, O, O) -> O; // Lean.getRecordedOption._redArg (boxed)
-        l_Lean_instBEqOptionFlags_beq(u16, u16) -> u8; // Lean.instBEqOptionFlags.beq def (UInt16, UInt16) : UInt8
-        l_Lean_instBEqOptionFlags_beq___boxed(O, O) -> O; // Lean.instBEqOptionFlags.beq (boxed)
-        l_Lean_instHashableOptionFlags_hash(u16) -> u64; // Lean.instHashableOptionFlags.hash def (UInt16) : UInt64
-        l_Lean_instHashableOptionFlags_hash___boxed(O) -> O; // Lean.instHashableOptionFlags.hash (boxed)
         l_Lean_instMonadDeclNameGeneratorOfMonadLift(O, O, O, O) -> O; // Lean.instMonadDeclNameGeneratorOfMonadLift def (Erased, Erased, TObject, Object) : Object
         l_Lean_instMonadDeclNameGeneratorOfMonadLift___redArg(O, O) -> O; // Lean.instMonadDeclNameGeneratorOfMonadLift._redArg def (TObject, Object) : Object
         l_Lean_instMonadRuntimeExceptionReaderT(O, O, O) -> O; // Lean.instMonadRuntimeExceptionReaderT def (Erased, Erased, TObject) : TObject
@@ -695,6 +691,14 @@ lean_obj::export! {
     port "Lean.Core.instMonadOptionsCoreM.checkedOptions" = crate::core_m_ops::checked_options {
         fn l_Lean_Core_instMonadOptionsCoreM_checkedOptions(x0: &lean_types::lean::core_m::Context) -> lean_types::lean::data::options::Options;
         boxed l_Lean_Core_instMonadOptionsCoreM_checkedOptions___boxed;
+    }
+    port "Lean.instHashableOptionFlags.hash" = crate::core_m_ops::inst_hashable_option_flags_hash {
+        fn l_Lean_instHashableOptionFlags_hash(x0: u16) -> u64;
+        boxed l_Lean_instHashableOptionFlags_hash___boxed;
+    }
+    port "Lean.instBEqOptionFlags.beq" = crate::core_m_ops::inst_beq_option_flags_beq {
+        fn l_Lean_instBEqOptionFlags_beq(x0: u16, x1: u16) -> bool;
+        boxed l_Lean_instBEqOptionFlags_beq___boxed;
     }
     port "Lean.Core.getAndEmptySnapshotTasks" = crate::core_m_ops::get_and_empty_snapshot_tasks {
         fn l_Lean_Core_getAndEmptySnapshotTasks(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>> via lean_types::monad::CoreM<'_>;
@@ -1225,8 +1229,6 @@ lean_obj::export! {
         l_Lean_instInhabitedOLeanEntries_default(O, O) -> O; // Lean.instInhabitedOLeanEntries.default def (Erased, TObject) : Object
         l_Lean_instInhabitedOLeanEntries_default___redArg(O) -> O; // Lean.instInhabitedOLeanEntries.default._redArg def (TObject) : Object
         l_Lean_instInhabitedPersistentEnvExtension(O, O, O, O) -> O; // Lean.instInhabitedPersistentEnvExtension def (Erased, Erased, Erased, @& TObject) : Object
-        l_Lean_instInhabitedPersistentEnvExtensionState(O, O, O) -> O; // Lean.instInhabitedPersistentEnvExtensionState def (Erased, Erased, TObject) : Object
-        l_Lean_instInhabitedPersistentEnvExtensionState___redArg(O) -> O; // Lean.instInhabitedPersistentEnvExtensionState._redArg def (TObject) : Object
         l_Lean_instInhabitedPersistentEnvExtension___boxed(O, O, O, O) -> O; // Lean.instInhabitedPersistentEnvExtension (boxed)
         l_Lean_instInhabitedPersistentEnvExtension___redArg() -> O; // Lean.instInhabitedPersistentEnvExtension._redArg def (Void) : Object
         l_Lean_instInhabitedPersistentEnvExtension___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentEnvExtension._redArg (boxed)
@@ -1750,6 +1752,10 @@ lean_obj::export! {
     }
     port "Lean.Environment.ofKernelEnv" = crate::environment::of_kernel_env {
         fn l_Lean_Environment_ofKernelEnv(x0: lean_types::lean::environment::KernelEnvironment) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.instInhabitedPersistentEnvExtensionState" = crate::environment::inst_inhabited_persistent_env_extension_state {
+        fn l_Lean_instInhabitedPersistentEnvExtensionState(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::PersistentEnvExtensionState<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedPersistentEnvExtensionState___redArg(x2);
     }
     port "Lean.mkEmptyEnvironment" = crate::environment::mk_empty_environment {
         fn l_Lean_mkEmptyEnvironment(x0: u32, x1: void) -> eio lean_types::lean::environment::LeanEnvironment;

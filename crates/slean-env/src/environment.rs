@@ -3250,3 +3250,20 @@ pub fn realize_const(
         Prod::new(Task::from_obj(ex.into_obj()), dyn_v),
     ))
 }
+
+/// `instInhabitedPersistentEnvExtensionState` (given the state's default): `{ importedEntries := #[],
+/// state := default }`.
+pub fn inst_inhabited_persistent_env_extension_state(
+    s: lean_types::init::prelude::Inhabited<Obj>,
+) -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::environment::PersistentEnvExtensionState<Obj, Obj>,
+> {
+    // `Inhabited α` is a structure of one field: the default itself
+    lean_types::init::prelude::Inhabited::from_obj(
+        lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::mk(
+            LArray::new(),
+            s.into_obj(),
+        )
+        .into_obj(),
+    )
+}
