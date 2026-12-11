@@ -2,7 +2,7 @@
 //! `ToString`, `Inhabited`, `Repr`, `Hashable` and `Coe` instances.
 
 use lean_obj::closure::Closure;
-use lean_obj::{LeanLazy, Obj, Value};
+use lean_obj::{Obj, Value};
 
 lean_obj::import! {
     /// `BuildKey.toString`.
@@ -45,19 +45,6 @@ pub fn partial_build_key_inst_to_string() -> Obj {
 /// `Lake.instHashableBuildKey`.
 pub fn inst_hashable_build_key() -> Obj {
     build_key_hash_pap().into_obj()
-}
-
-static BUILD_KEY_DEFAULT: LeanLazy<Obj> =
-    LeanLazy::new(|| Obj::new_ctor(0, [Obj::boxed(0)], 0).finish());
-
-/// `Lake.instInhabitedBuildKey.default` (derived): `.module .anonymous`.
-pub fn inst_inhabited_build_key_default() -> Obj {
-    BUILD_KEY_DEFAULT.get().clone()
-}
-
-/// `Lake.instInhabitedBuildKey`: `⟨default⟩`, the same key.
-pub fn inst_inhabited_build_key() -> Obj {
-    BUILD_KEY_DEFAULT.get().clone()
 }
 
 /// `Lake.instReprBuildKey`.

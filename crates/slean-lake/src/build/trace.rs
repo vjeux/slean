@@ -191,11 +191,6 @@ pub fn from_json_q(j: Json) -> Except<LString, Boxed<u64>> {
     }
 }
 
-/// `Lake.instDecidableEqHash`.
-pub fn dec_eq_hash(a: u64, b: u64) -> bool {
-    a == b
-}
-
 /// `Lake.computeBinFileHash`: `Hash.ofByteArray` of the file's bytes (`mix nil (hash bytes)`).
 pub fn compute_bin_file_hash(file: &FilePath) -> Result<u64, IoError> {
     let bytes = lean_calls::init::system::io::read_bin_file(file)?;

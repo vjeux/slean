@@ -4,7 +4,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 
-use crate::build::{job_basic, job_monad, trace};
+use crate::build::job_monad;
 
 lean_obj::import! {
     /// `JobAction`'s derived `Ord`.
@@ -56,27 +56,6 @@ pub fn job_inst_functor() -> Obj {
 /// `Lake.Job.instPure`: `⟨Job.pure⟩` (empty log, empty caption).
 pub fn job_inst_pure() -> Obj {
     pure_lam_0_pap().into_obj()
-}
-
-static JOB_STATE_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
-    job_basic::job_state(
-        LArray::<Obj>::new().into_obj(),
-        trace::build_trace_nil(LString::new("<nil>")),
-        Nat::from_u64(0).into_obj(),
-        0,
-        false,
-        false,
-    )
-});
-
-/// `Lake.instInhabitedJobState.default`: an empty log, the nil trace, no build time.
-pub fn inst_inhabited_job_state_default() -> Obj {
-    JOB_STATE_DEFAULT.get().clone()
-}
-
-/// `Lake.instInhabitedJobState`: `⟨default⟩`, the same state.
-pub fn inst_inhabited_job_state() -> Obj {
-    JOB_STATE_DEFAULT.get().clone()
 }
 
 // ----- The instances' lambdas, ported and exported (see `trace`'s note).
@@ -159,4 +138,10 @@ static JOB_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
 /// `Lake.instInhabitedJob`: `⟨{task := default, caption := default, kind := .anonymous}⟩`.
 pub fn inst_inhabited_job() -> Obj {
     JOB_DEFAULT.get().clone()
+}
+
+lean_obj::global! {
+    /// `Lake.instInhabitedJobState.default`: the derived `Inhabited` default (compiled; spec 002
+    /// FR17).
+    pub static JOB_STATE_DEFAULT: Obj = "l_Lake_instInhabitedJobState_default";
 }

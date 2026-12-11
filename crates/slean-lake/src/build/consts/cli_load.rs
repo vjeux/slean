@@ -54,16 +54,6 @@ pub fn inst_repr_cli_error() -> Obj {
     cli_error_repr().into_obj()
 }
 
-/// `Lake.instInhabitedCliError.default` (derived): the first constructor, which has no fields.
-pub fn inst_inhabited_cli_error_default() -> Obj {
-    Obj::boxed(0)
-}
-
-/// `Lake.instInhabitedCliError`: `⟨default⟩`.
-pub fn inst_inhabited_cli_error() -> Obj {
-    Obj::boxed(0)
-}
-
 /// `Lake.instReprInitTemplate` (derived).
 pub fn inst_repr_init_template() -> Obj {
     init_template_repr().into_obj()

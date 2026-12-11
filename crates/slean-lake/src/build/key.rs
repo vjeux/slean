@@ -95,23 +95,6 @@ pub fn quick_cmp_port(k: &Obj, k2: &Obj) -> LeanOrdering {
     }
 }
 
-/// The derived `Hashable`: `mixHash` of the constructor index and each field's hash, in order.
-fn hash(k: &Obj) -> u64 {
-    let mix = slean_rt::hash::hash;
-    let (t, a, b) = parts(k);
-    let h = u64::from(t);
-    match (t, b) {
-        (4, Some(f)) => mix(mix(h, hash(a)), name(f).hash()),
-        (_, Some(b)) => mix(mix(h, name(a).hash()), name(b).hash()),
-        (_, None) => mix(h, name(a).hash()),
-    }
-}
-
-/// `Lake.instHashableBuildKey.hash`.
-pub fn hash_port(k: &Obj) -> u64 {
-    hash(k)
-}
-
 /// `Lake.BuildKey.customTarget p t := .packageTarget p t`.
 pub fn custom_target(p: Name, t: Name) -> Obj {
     key(3, [p.into_obj(), t.into_obj()])

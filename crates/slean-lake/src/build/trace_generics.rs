@@ -42,11 +42,6 @@ pub fn inhabited_of_nil_trace<T: Value>(inst: &T) -> Obj {
     inst.as_obj().clone()
 }
 
-/// `Lake.instDecidableEqHash.decEq a b`.
-pub fn hash_dec_eq(a: u64, b: u64) -> bool {
-    a == b
-}
-
 /// `Lake.mixTraceList traces`: the traces mixed from the nil trace, left to right.
 pub fn mix_trace_list(mix_inst: impl Value, nil_inst: impl Value, traces: impl Value) -> Obj {
     let f = Closure::cast_ref(mix_inst.as_obj());

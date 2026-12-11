@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a48786dd4851bc94
+//! ports.txt fingerprint: ca249d1062cc3122
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -106,6 +106,8 @@ lean_obj::export! {
         l_Lake_SavedTrace_missing_elim___redArg(O, O) -> O; // Lake.SavedTrace.missing.elim._redArg def (TObject, TObject) : TObject
         l_Lake_SavedTrace_ok_elim(O, O, O, O) -> O; // Lake.SavedTrace.ok.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lake_SavedTrace_ok_elim___redArg(O, O) -> O; // Lake.SavedTrace.ok.elim._redArg def (TObject, TObject) : TObject
+        l_Lake_instDecidableEqOutputStatus(u8, u8) -> u8; // Lake.instDecidableEqOutputStatus def (UInt8, UInt8) : UInt8
+        l_Lake_instDecidableEqOutputStatus___boxed(O, O) -> O; // Lake.instDecidableEqOutputStatus (boxed)
     ];
     aliases [];
     globals [l_Lake_buildO___lam__2___boxed__const__1];
@@ -370,10 +372,6 @@ lean_obj::export! {
     port "Lake.OutputStatus.ofNat" = crate::build::enum_helpers::output_status_of_nat {
         fn l_Lake_OutputStatus_ofNat(x0: &lean_obj::Nat) -> u8;
         boxed l_Lake_OutputStatus_ofNat___boxed;
-    }
-    port "Lake.instDecidableEqOutputStatus" = crate::build::red_aliases::inst_decidable_eq_output_status_entry {
-        fn l_Lake_instDecidableEqOutputStatus(x0: u8, x1: u8) -> bool;
-        boxed l_Lake_instDecidableEqOutputStatus___boxed;
     }
     port "Lake.BuildMetadata.ofBuild" = crate::build::common::of_build {
         fn l_Lake_BuildMetadata_ofBuild(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -1342,11 +1340,15 @@ lean_obj::export! {
         l_Lake_JobAction_unpack_elim___boxed(O, O, O, O) -> O; // Lake.JobAction.unpack.elim (boxed)
         l_Lake_JobAction_unpack_elim___redArg(O) -> O; // Lake.JobAction.unpack.elim._redArg def (@& TObject) : TObject
         l_Lake_JobAction_unpack_elim___redArg___boxed(O) -> O; // Lake.JobAction.unpack.elim._redArg (boxed)
+        l_Lake_instDecidableEqJobAction(u8, u8) -> u8; // Lake.instDecidableEqJobAction def (UInt8, UInt8) : UInt8
+        l_Lake_instDecidableEqJobAction___boxed(O, O) -> O; // Lake.instDecidableEqJobAction (boxed)
+        l_Lake_instOrdJobAction_ord(u8, u8) -> u8; // Lake.instOrdJobAction.ord def (UInt8, UInt8) : UInt8
+        l_Lake_instOrdJobAction_ord___boxed(O, O) -> O; // Lake.instOrdJobAction.ord (boxed)
         l_Lake_instReprJobAction_repr(u8, O) -> O; // Lake.instReprJobAction.repr def (UInt8, @& TObject) : TObject
         l_Lake_instReprJobAction_repr___boxed(O, O) -> O; // Lake.instReprJobAction.repr (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l_Lake_instInhabitedJobState, l_Lake_instInhabitedJobState_default];
     scalar_globals [l_Lake_instInhabitedJobAction: u8, l_Lake_instInhabitedJobAction_default: u8];
     port "Lake.JobAction.merge" = crate::build::job_basic::job_action_merge {
         fn l_Lake_JobAction_merge(x0: u8, x1: u8) -> u8;
@@ -1410,14 +1412,6 @@ lean_obj::export! {
     port "Lake.JobAction.ofNat" = crate::build::enum_helpers::job_action_of_nat {
         fn l_Lake_JobAction_ofNat(x0: &lean_obj::Nat) -> u8;
         boxed l_Lake_JobAction_ofNat___boxed;
-    }
-    port "Lake.instDecidableEqJobAction" = crate::build::red_aliases::inst_decidable_eq_job_action_entry {
-        fn l_Lake_instDecidableEqJobAction(x0: u8, x1: u8) -> bool;
-        boxed l_Lake_instDecidableEqJobAction___boxed;
-    }
-    port "Lake.instOrdJobAction.ord" = crate::build::enum_helpers::job_action_ord {
-        fn l_Lake_instOrdJobAction_ord(x0: u8, x1: u8) -> u8 as lean_types::init::data::ord::basic::Ordering;
-        boxed l_Lake_instOrdJobAction_ord___boxed;
     }
     port "Lake.Job.mapResult" = crate::build::job_monad::job_map_result {
         fn l_Lake_Job_mapResult(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Nat, x6: bool) -> lean_obj::Obj;
@@ -1486,8 +1480,6 @@ lean_obj::export! {
     global l_Lake_instReprJobAction = crate::build::consts::job::inst_repr_job_action;
     global l_Lake_Job_instFunctor = crate::build::consts::job::job_inst_functor;
     global l_Lake_Job_instPure = crate::build::consts::job::job_inst_pure;
-    global l_Lake_instInhabitedJobState_default = crate::build::consts::job::inst_inhabited_job_state_default;
-    global l_Lake_instInhabitedJobState = crate::build::consts::job::inst_inhabited_job_state;
     port "Lake.JobAction.instMax._lam_0" = crate::build::consts::job::job_action_max_lam_0 {
         fn l_Lake_JobAction_instMax___lam__0(x0: u8, x1: u8) -> u8;
         boxed l_Lake_JobAction_instMax___lam__0___boxed;
@@ -1886,20 +1878,22 @@ lean_obj::export! {
         l_Lake_BuildKey_packageTarget_elim___redArg(O, O) -> O; // Lake.BuildKey.packageTarget.elim._redArg def (Object, TObject) : TObject
         l_Lake_BuildKey_package_elim(O, O, O, O) -> O; // Lake.BuildKey.package.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lake_BuildKey_package_elim___redArg(O, O) -> O; // Lake.BuildKey.package.elim._redArg def (Object, TObject) : TObject
+        l_Lake_instDecidableEqBuildKey(O, O) -> u8; // Lake.instDecidableEqBuildKey def (@& Object, @& Object) : UInt8
+        l_Lake_instDecidableEqBuildKey___boxed(O, O) -> O; // Lake.instDecidableEqBuildKey (boxed)
+        l_Lake_instDecidableEqBuildKey_decEq(O, O) -> u8; // Lake.instDecidableEqBuildKey.decEq def (@& Object, @& Object) : UInt8
+        l_Lake_instDecidableEqBuildKey_decEq___boxed(O, O) -> O; // Lake.instDecidableEqBuildKey.decEq (boxed)
+        l_Lake_instHashableBuildKey_hash(O) -> u64; // Lake.instHashableBuildKey.hash def (@& Object) : UInt64
+        l_Lake_instHashableBuildKey_hash___boxed(O) -> O; // Lake.instHashableBuildKey.hash (boxed)
         l_Lake_instReprBuildKey_repr(O, O) -> O; // Lake.instReprBuildKey.repr def (Object, @& TObject) : TObject
         l_Lake_instReprBuildKey_repr___boxed(O, O) -> O; // Lake.instReprBuildKey.repr (boxed)
     ];
-    aliases [];
+    aliases [l_Lake_instInhabitedBuildKey, l_Lake_instInhabitedBuildKey_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
     port "Lake.BuildKey.quickCmp" = crate::build::key::quick_cmp_port {
         fn l_Lake_BuildKey_quickCmp(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lake_BuildKey_quickCmp___boxed;
-    }
-    port "Lake.instHashableBuildKey.hash" = crate::build::key::hash_port {
-        fn l_Lake_instHashableBuildKey_hash(x0: &lean_obj::Obj) -> u64;
-        boxed l_Lake_instHashableBuildKey_hash___boxed;
     }
     port "Lake.BuildKey.customTarget" = crate::build::key::custom_target {
         fn l_Lake_BuildKey_customTarget(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
@@ -1943,22 +1937,12 @@ lean_obj::export! {
         fn l___private_Lake_Build_Key_0__Lake_PartialBuildKey_parse_parsePackageTarget(x0: lean_types::init::prelude::Name, x1: &lean_types::init::data::string::defs::Slice) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
         boxed l___private_Lake_Build_Key_0__Lake_PartialBuildKey_parse_parsePackageTarget___boxed;
     }
-    port "Lake.instDecidableEqBuildKey" = crate::build::red_aliases::inst_decidable_eq_build_key_entry {
-        fn l_Lake_instDecidableEqBuildKey(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
-        boxed l_Lake_instDecidableEqBuildKey___boxed;
-    }
-    port "Lake.instDecidableEqBuildKey.decEq" = crate::build::red_aliases::inst_decidable_eq_build_key_dec_eq_entry {
-        fn l_Lake_instDecidableEqBuildKey_decEq(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
-        boxed l_Lake_instDecidableEqBuildKey_decEq___boxed;
-    }
     global l_Lake_BuildKey_instToString = crate::build::consts::key::build_key_inst_to_string;
     global l_Lake_PartialBuildKey_instCoeBuildKey = crate::build::consts::key::partial_build_key_inst_coe_build_key;
     global l_Lake_PartialBuildKey_instInhabited = crate::build::consts::key::partial_build_key_inst_inhabited;
     global l_Lake_PartialBuildKey_instRepr = crate::build::consts::key::partial_build_key_inst_repr;
     global l_Lake_PartialBuildKey_instToString = crate::build::consts::key::partial_build_key_inst_to_string;
     global l_Lake_instHashableBuildKey = crate::build::consts::key::inst_hashable_build_key;
-    global l_Lake_instInhabitedBuildKey_default = crate::build::consts::key::inst_inhabited_build_key_default;
-    global l_Lake_instInhabitedBuildKey = crate::build::consts::key::inst_inhabited_build_key;
     global l_Lake_instReprBuildKey = crate::build::consts::key::inst_repr_build_key;
 }
 
@@ -2053,7 +2037,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lake_Config_FacetConfig, runtime_initialize_Lake_Build_Job_Monad, runtime_initialize_Lake_Build_Infos, runtime_initialize_Lean_Elab_ParseImportsFast, runtime_initialize_Lake_Util_Proc, runtime_initialize_Lake_Build_Job_Register, runtime_initialize_Lake_Build_Common, runtime_initialize_Lake_Build_Target, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
-    aliases [];
+    aliases [l_Lake_instInhabitedModuleDeps_default];
     globals [l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Module_0__Lake_Module_recParseImports_spec__1, l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Module_0__Lake_recComputeModuleLinkInfo_spec__11];
     scalar_globals [];
     port "Lake.Module.checkArtifactsExist" = crate::build::module_misc::check_artifacts_exist {
@@ -2279,7 +2263,6 @@ lean_obj::export! {
     }
     global l_Lake_instCheckExistsModule = crate::build::consts::misc::inst_check_exists_module;
     global l_Lake_instGetMTimeModule = crate::build::consts::misc::inst_get_mtime_module;
-    global l_Lake_instInhabitedModuleDeps_default = crate::build::consts::misc::inst_inhabited_module_deps_default;
     global l_Lake_Module_inputFacetConfig = crate::build::consts::facets_module::module_input_facet_config;
     global l_Lake_Module_leanFacetConfig = crate::build::consts::facets_module::module_lean_facet_config;
     global l_Lake_Module_headerFacetConfig = crate::build::consts::facets_module::module_header_facet_config;
@@ -3043,6 +3026,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Json, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Lake_Util_String, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_Option_Coe] meta [runtime_initialize_Init_Data_Nat_Fold];
     forward [
+        l_Lake_instDecidableEqHash(u64, u64) -> u8; // Lake.instDecidableEqHash def (UInt64, UInt64) : UInt8
+        l_Lake_instDecidableEqHash___boxed(O, O) -> O; // Lake.instDecidableEqHash (boxed)
+        l_Lake_instDecidableEqHash_decEq(u64, u64) -> u8; // Lake.instDecidableEqHash.decEq def (UInt64, UInt64) : UInt8
+        l_Lake_instDecidableEqHash_decEq___boxed(O, O) -> O; // Lake.instDecidableEqHash.decEq (boxed)
         l_Lake_instReprBuildTrace_repr(O, O) -> O; // Lake.instReprBuildTrace.repr def (Object, @& TObject) : TObject
         l_Lake_instReprBuildTrace_repr___boxed(O, O) -> O; // Lake.instReprBuildTrace.repr (boxed)
         l_Lake_instReprBuildTrace_repr___redArg(O) -> O; // Lake.instReprBuildTrace.repr._redArg def (Object) : TObject
@@ -3107,10 +3094,6 @@ lean_obj::export! {
     port "Lake.Hash.ofJsonNumber?" = crate::build::trace::of_json_number_q {
         fn l_Lake_Hash_ofJsonNumber_x3f(x0: &lean_types::lean::data::json::basic::JsonNumber) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<u64>>;
         boxed l_Lake_Hash_ofJsonNumber_x3f___boxed;
-    }
-    port "Lake.instDecidableEqHash" = crate::build::trace::dec_eq_hash {
-        fn l_Lake_instDecidableEqHash(x0: u64, x1: u64) -> bool;
-        boxed l_Lake_instDecidableEqHash___boxed;
     }
     port "Lake.computeBinFileHash" = crate::build::trace::compute_bin_file_hash {
         fn l_Lake_computeBinFileHash(x0: &lean_types::init::system::file_path::FilePath, x1: void) -> eio u64;
@@ -3194,10 +3177,6 @@ lean_obj::export! {
     port "Lake.BuildTrace.checkAgainstTime" = crate::build::trace_generics::check_against_time {
         fn l_Lake_BuildTrace_checkAgainstTime(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> bool;
         boxed l_Lake_BuildTrace_checkAgainstTime___boxed;
-    }
-    port "Lake.instDecidableEqHash.decEq" = crate::build::trace_generics::hash_dec_eq {
-        fn l_Lake_instDecidableEqHash_decEq(x0: u64, x1: u64) -> bool;
-        boxed l_Lake_instDecidableEqHash_decEq___boxed;
     }
     port "Lake.computeHash" = crate::build::trace_generics::compute_hash {
         fn l_Lake_computeHash(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
@@ -3876,16 +3855,13 @@ lean_obj::export! {
         l_Lake_instReprCliError_repr___boxed(O, O) -> O; // Lake.instReprCliError.repr (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l_Lake_instInhabitedCliError, l_Lake_instInhabitedCliError_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lake_instInhabitedCliError_default "Lake.instInhabitedCliError.default", constant l_Lake_instInhabitedCliError "Lake.instInhabitedCliError"] meta [];
     port "Lake.CliError.toString" = crate::cli::error::cli_error_to_string {
         fn l_Lake_CliError_toString(x0: lean_obj::Obj) -> lean_obj::LString;
     }
     global l_Lake_CliError_instToString = crate::build::consts::cli_load::cli_error_inst_to_string;
     global l_Lake_instReprCliError = crate::build::consts::cli_load::inst_repr_cli_error;
-    global l_Lake_instInhabitedCliError_default = crate::build::consts::cli_load::inst_inhabited_cli_error_default;
-    global l_Lake_instInhabitedCliError = crate::build::consts::cli_load::inst_inhabited_cli_error;
 }
 
 lean_obj::export! {

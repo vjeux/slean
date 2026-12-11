@@ -2,7 +2,7 @@
 //! (`ctorElim`, `<ctor>.elim`), `ofNat`, and the derived `DecidableEq` and `Ord` instances
 //! (`Lake/Build/Job/Basic.lean`, `Lake/Build/Common.lean`, `Lake/Build/Key.lean`).
 
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{Nat, Obj};
 use lean_types::init::prelude::Name;
 
 /// `ofNat n` of an enumeration of `count` constructors: `n` itself, the last for larger `n`.
@@ -19,39 +19,6 @@ pub fn job_action_of_nat(n: &Nat) -> u8 {
 /// `Lake.OutputStatus.ofNat n`.
 pub fn output_status_of_nat(n: &Nat) -> u8 {
     of_nat(n, 3)
-}
-
-/// A derived `DecidableEq` of an enumeration: equal constructor indices.
-pub fn enum_dec_eq(x: u8, y: u8) -> bool {
-    x == y
-}
-
-/// `Lake.instOrdJobAction.ord x y`: the constructor indices compared (`Ordering`: `lt` 0,
-/// `eq` 1, `gt` 2).
-pub fn job_action_ord(x: u8, y: u8) -> u8 {
-    match x.cmp(&y) {
-        std::cmp::Ordering::Less => 0,
-        std::cmp::Ordering::Equal => 1,
-        std::cmp::Ordering::Greater => 2,
-    }
-}
-
-fn name_eq(a: &Obj, b: &Obj) -> bool {
-    lean_calls::init::prelude::name_beq(Name::cast_ref(a), Name::cast_ref(b))
-}
-
-/// `Lake.instDecidableEqBuildKey.decEq x y`: the same constructor with equal fields (the facet
-/// key's target compared recursively).
-pub fn build_key_dec_eq(x: &Obj, y: &Obj) -> bool {
-    let (a, b) = (x.ctor().expect("a BuildKey"), y.ctor().expect("a BuildKey"));
-    if a.tag() != b.tag() {
-        return false;
-    }
-    match a.tag() {
-        0 | 1 => name_eq(a.field(0), b.field(0)),
-        2 | 3 => name_eq(a.field(0), b.field(0)) && name_eq(a.field(1), b.field(1)),
-        _ => build_key_dec_eq(a.field(0), b.field(0)) && name_eq(a.field(1), b.field(1)),
-    }
 }
 
 /// `Lake.Package.key self`: `BuildKey.package self.keyName`.

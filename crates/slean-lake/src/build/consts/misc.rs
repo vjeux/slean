@@ -3,7 +3,7 @@
 //! instances, `Module`'s `CheckExists` and `GetMTime`, and the default `ModuleDeps`.
 
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{Obj, Value};
 
 lean_obj::import! {
     /// `BuildMetadata.fromJson?`.
@@ -67,19 +67,6 @@ pub fn inst_check_exists_module() -> Obj {
 /// `Lake.instGetMTimeModule`: `⟨(·.getMTime)⟩` (`IO`).
 pub fn inst_get_mtime_module() -> Obj {
     get_mtime_module_lam_0_pap().into_obj()
-}
-
-/// `Lake.instInhabitedModuleDeps.default`: no dynlibs, no plugins.
-pub fn inst_inhabited_module_deps_default() -> Obj {
-    Obj::new_ctor(
-        0,
-        [
-            LArray::<Obj>::new().into_obj(),
-            LArray::<Obj>::new().into_obj(),
-        ],
-        0,
-    )
-    .finish()
 }
 
 // ----- The instances' lambdas, ported and exported (see `trace`'s note).

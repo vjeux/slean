@@ -104,10 +104,6 @@ pub use crate::build::trace_generics::inst_compute_trace_io as build_trace_inst_
 pub use crate::build::trace_generics::mix_trace_list as mix_trace_list_red;
 pub use crate::build::trace_generics::pure_hash as pure_hash_red;
 
-pub use crate::build::enum_helpers::build_key_dec_eq as inst_decidable_eq_build_key_entry;
-pub use crate::build::enum_helpers::build_key_dec_eq as inst_decidable_eq_build_key_dec_eq_entry;
-pub use crate::build::enum_helpers::enum_dec_eq as inst_decidable_eq_job_action_entry;
-pub use crate::build::enum_helpers::enum_dec_eq as inst_decidable_eq_output_status_entry;
 pub use crate::build::targets_fetch::decl_get as lean_lib_decl_get_entry;
 pub use crate::build::targets_fetch::decl_get as lean_exe_decl_get_entry;
 pub use crate::build::targets_fetch::decl_get as input_file_decl_get_entry;
