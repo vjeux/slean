@@ -251,10 +251,3 @@ lean_obj::import! {
     #[slot]
     pub fn eval_cases_next(m: &mut lean_types::monad::GrindTacticM<'_>, a0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Grind_BuiltinTactic_0__Lean_Elab_Tactic_Grind_evalCasesNext"(a0, m..8);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Elab.elabSetOption._at_._private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetOption.spec_0` (calls-aux.txt)
-    pub fn grind_elab_set_option(m: &mut lean_types::monad::GrindTacticM<'_>, id: lean_types::init::prelude::Syntax, val: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Prod<lean_types::lean::data::options::Options, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabSetOption___at___00__private_Lean_Elab_Tactic_Grind_BuiltinTactic_0__Lean_Elab_Tactic_Grind_elabSetOption_spec__0"(id, val, m..8);
-    /// `Lean.Elab.checkDeprecatedOption._at_._private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetOption.spec_1` (calls-aux.txt)
-    pub fn grind_check_deprecated_option(m: &mut lean_types::monad::GrindTacticM<'_>, option_name: lean_types::init::prelude::Name, decl: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkDeprecatedOption___at___00__private_Lean_Elab_Tactic_Grind_BuiltinTactic_0__Lean_Elab_Tactic_Grind_elabSetOption_spec__1"(option_name, decl, m..8);
-}

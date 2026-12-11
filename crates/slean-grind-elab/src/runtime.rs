@@ -156,6 +156,24 @@ impl InfoTreeM for InfoHandle<'_, '_> {
     }
 }
 
+/// `GrindTacticM`'s `MonadRef`, `MonadOptions`, `MonadError` and `MonadLog` (lifted from
+/// `TermElabM`) for `SetOption.lean`'s functions.
+impl slean_elab::set_option::SetOptionM for InfoHandle<'_, '_> {
+    fn get_ref(&mut self) -> Syntax {
+        core_ctx(self.0).r#ref().clone()
+    }
+    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        core_ctx(self.0).to_cold().options().clone()
+    }
+    fn throw_error<T>(&mut self, msg: lean_types::lean::message::MessageData) -> Res<T> {
+        throw_error(self.0, msg)
+    }
+    fn log_warning(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
+        crate::log::log_warning(self.0, msg)
+    }
+}
+
 /// `withInfoContext x mkInfo` at `GrindTacticM`: `x` run as a new child node with header
 /// `mkInfo`.
 pub fn with_info_context<R>(

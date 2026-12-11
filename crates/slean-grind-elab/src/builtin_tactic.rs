@@ -1635,17 +1635,18 @@ pub fn entry_eval_instantiate_elab_local_e_match_theorem(
 /// `elabSetOption`: `set_option opt val in tac`, `tac` run under the new options (the option's
 /// deprecation checked at its name).
 pub fn elab_set_option(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
-    let r = lean_calls::lean::elab::tactic::grind::builtin_tactic::grind_elab_set_option(
-        t,
-        arg(stx, 1),
-        arg(stx, 3),
+    let (options, decl) = slean_elab::set_option::elab_set_option(
+        &mut crate::runtime::InfoHandle(t),
+        &arg(stx, 1),
+        &arg(stx, 3),
     )?;
-    let (options, decl) = (r.fst().clone(), r.snd().clone());
     let id = arg(stx, 1);
     let name = lean_calls::init::prelude::erase_macro_scopes(&slean_tactic::syntax::get_id(&id));
     with_ref(t, &id, |t| {
-        lean_calls::lean::elab::tactic::grind::builtin_tactic::grind_check_deprecated_option(
-            t, name, decl,
+        slean_elab::set_option::check_deprecated_option(
+            &mut crate::runtime::InfoHandle(t),
+            &name,
+            &decl,
         )
     })?;
     let tac = arg(stx, 5);
