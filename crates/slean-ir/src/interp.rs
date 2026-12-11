@@ -16,8 +16,9 @@
 //! One `Interp` runs per thread at a time ([`with_interpreter`]); native code can re-enter it, so
 //! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
 
-use std::cell::{Cell, UnsafeCell};
+use std::cell::{Cell, RefCell, UnsafeCell};
 use std::ffi::c_void;
+use std::mem::ManuallyDrop;
 use std::sync::{Arc, OnceLock, RwLock};
 
 use crate::abi::{self, Obj};
@@ -289,6 +290,72 @@ mod jit_switch_tests {
     }
 }
 
+#[cfg(test)]
+mod reuse_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+
+    /// An environment without declarations, numbered `.0`, counting the interpreters created on
+    /// it in `.1`.
+    struct Numbered(usize, Arc<AtomicUsize>);
+
+    impl Env for Numbered {
+        fn code(&self, _: FnId) -> Option<Arc<Code>> {
+            None
+        }
+        fn symbol_stem(&self, _: &Name) -> String {
+            String::new()
+        }
+        fn export_name(&self, _: &Name) -> Option<String> {
+            None
+        }
+        fn has_init_attr(&self, _: &Name) -> bool {
+            false
+        }
+        fn regular_init_fn_name(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn sorry_dep(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn start_interpreter(&self) -> bool {
+            self.1.fetch_add(1, SeqCst);
+            true
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            (abi::lean_box(self.0) as usize, abi::lean_box(0) as usize)
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            let (a, b) = self.identity();
+            (a as Obj, b as Obj)
+        }
+    }
+
+    /// spec 015 FR9: top-level calls on one environment share one interpreter, a call on another
+    /// environment gets its own (and the first one's is gone), and a nested call on the active
+    /// environment uses the active interpreter.
+    #[test]
+    fn top_level_calls_on_one_environment_share_an_interpreter() {
+        let made = Arc::new(AtomicUsize::new(0));
+        let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
+        let a = with_interpreter(env(1), |i| i as *const Interp as usize);
+        let b = with_interpreter(env(1), |i| i as *const Interp as usize);
+        assert_eq!((a, made.load(SeqCst)), (b, 1));
+        with_interpreter(env(2), |_| ());
+        assert_eq!(made.load(SeqCst), 2);
+        with_interpreter(env(1), |_| ());
+        assert_eq!(made.load(SeqCst), 3);
+        with_interpreter(env(1), |outer| {
+            with_interpreter(env(1), |inner| assert!(std::ptr::eq(outer, inner)));
+            with_interpreter(env(2), |inner| assert!(!std::ptr::eq(outer, inner)));
+        });
+        assert_eq!(made.load(SeqCst), 4);
+    }
+}
+
 /// Interpreted calls of a function before it is compiled just in time (`SLEAN_JIT_THRESHOLD`,
 /// default 64).
 fn jit_threshold() -> u32 {
@@ -411,6 +478,41 @@ pub struct Interp {
 thread_local! {
     static CURRENT: Cell<*const Interp> = const { Cell::new(std::ptr::null()) };
     static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
+    /// This thread's last top-level interpreter (see [`with_interpreter`]). `ManuallyDrop`: no
+    /// thread-exit destructor, which could run after the Lean runtime finalized; a thread's
+    /// last one is left to the process.
+    static CACHED: RefCell<ManuallyDrop<Option<Box<Cached>>>> =
+        const { RefCell::new(ManuallyDrop::new(None)) };
+}
+
+/// A top-level interpreter kept for the next top-level call on the same environment, with new
+/// references to the two objects of its environment's identity ([`Env::closure_ctx`]): they keep
+/// the environment the interpreter reads alive and its identity unique while it waits.
+struct Cached {
+    interp: ManuallyDrop<Interp>,
+    held: (Obj, Obj),
+}
+
+impl Cached {
+    fn new(env: Arc<dyn Env>) -> Cached {
+        let held = env.closure_ctx();
+        Cached {
+            interp: ManuallyDrop::new(Interp::new(env)),
+            held,
+        }
+    }
+}
+
+impl Drop for Cached {
+    fn drop(&mut self) {
+        // SAFETY: dropped once, here, before the references that keep its environment alive;
+        // `held` are the two references `closure_ctx` returned for this cache.
+        unsafe {
+            ManuallyDrop::drop(&mut self.interp);
+            abi::lean_dec(self.held.0);
+            abi::lean_dec(self.held.1);
+        }
+    }
 }
 
 struct Restore(*const Interp);
@@ -422,16 +524,35 @@ impl Drop for Restore {
 }
 
 /// Runs `f` with this thread's interpreter for `env`, creating one if the active interpreter (if
-/// any) belongs to another environment (`interpreter::with_interpreter`).
+/// any) belongs to another environment (`interpreter::with_interpreter`). At top level (no
+/// active interpreter), the thread's last top-level interpreter is reused when it ran on the same
+/// environment, its decoded code and constant cache (`m_constant_cache`) included: importing runs
+/// each module's interpreted `[init]` declarations as separate top-level calls on one
+/// environment, and C++'s fresh interpreter per call decoded and evaluated them again each time.
 pub fn with_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R {
     let cur = CURRENT.with(|c| c.get());
-    // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
-    if !cur.is_null() && unsafe { (*cur).env.identity() } == env.identity() {
-        return f(unsafe { &*cur });
+    if !cur.is_null() {
+        // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
+        if unsafe { (*cur).env.identity() } == env.identity() {
+            return f(unsafe { &*cur });
+        }
+        let interp = Interp::new(env);
+        let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
+        return f(&interp);
     }
-    let interp = Interp::new(env);
-    let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
-    f(&interp)
+    let id = env.identity();
+    // Out of the cell while `f` runs; another environment's interpreter is dropped now.
+    let cached = CACHED
+        .with(|c| c.borrow_mut().take())
+        .filter(|k| k.interp.env.identity() == id)
+        .unwrap_or_else(|| Box::new(Cached::new(env)));
+    let r = {
+        let _restore = Restore(CURRENT.with(|c| c.replace(&*cached.interp)));
+        f(&cached.interp)
+    };
+    // Not kept when `f` unwinds: its frames may be half-popped.
+    CACHED.with(|c| **c.borrow_mut() = Some(cached));
+    r
 }
 
 fn approx_sp() -> usize {
