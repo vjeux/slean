@@ -2080,3 +2080,10 @@ _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignUnassigned
 # unreferenced (oracle refscan e90ffd83: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.ematchOnly.go
 # CommRing.DenoteExpr: Rust over traits for Rust callers (Internal); the module swaps whole (spec 016 FR31) so the all-Rust startup owns its initializer
 Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr = module
+# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.mkVarCore
+# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.mkSVarCore
+# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.collectMapVars
+# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instAndThenVarCollector
+# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instCoeFunVarRenameForallVar
+# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM
+# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM
