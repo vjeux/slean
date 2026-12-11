@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 04203179e9a42284
+//! ports.txt fingerprint: 9d9e129dee6abe73
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -8865,6 +8865,30 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lake_dsl_extensions = "Lake.DSL.Extensions";
+    initializers runtime_initialize_Lake_DSL_Extensions, meta_initialize_Lake_DSL_Extensions, initialize_Lake_DSL_Extensions;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lake_dirExt, l_Lake_nameExt, l_Lake_optsExt];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_855666303____hygCtx___hyg_2_ -> l_Lake_nameExt, init l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_4018895451____hygCtx___hyg_2_ -> l_Lake_dirExt, init l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2_ -> l_Lake_optsExt] meta [];
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2" = crate::dsl::extensions::name_ext_lam_0 {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Extensions_855666303____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+    }
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2" = crate::dsl::extensions::dir_ext_lam_0 {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Extensions_4018895451____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+    }
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2" = crate::dsl::extensions::opts_ext_lam_0 {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
     module lake_dsl_key = "Lake.DSL.Key";
     initializers runtime_initialize_Lake_DSL_Key, meta_initialize_Lake_DSL_Key, initialize_Lake_DSL_Key;
     imports [
@@ -15083,5 +15107,18 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_build_actions, lake_build_common, lake_build_context, lake_build_data, lake_build_executable, lake_build_externlib, lake_build_facets, lake_build_fetch, lake_build_index, lake_build_info, lake_build_infos, lake_build_initfacets, lake_build_inputfile, lake_build_job_basic, lake_build_job_monad, lake_build_job_register, lake_build_key, lake_build_library, lake_build_module, lake_build_moduleartifacts, lake_build_package, lake_build_run, lake_build_store, lake_build_target_basic, lake_build_target_fetch, lake_build_targets, lake_build_trace, lake_cli_actions, lake_cli_build, lake_cli_builtinlint, lake_cli_check, lake_cli_error, lake_cli_help, lake_cli_init, lake_cli_main, lake_cli_samply, lake_cli_serve, lake_cli_shake, lake_cli_translate, lake_cli_translate_lean, lake_cli_translate_toml, lake_check_axioms, lake_check_compare, lake_config_artifact, lake_config_cache, lake_config_configdecl, lake_config_configtarget, lake_config_context, lake_config_defaults, lake_config_dependency, lake_config_dynlib, lake_config_env, lake_config_externlib, lake_config_facetconfig, lake_config_glob, lake_config_inputfile, lake_config_installpath, lake_config_kinds, lake_config_lakeconfig, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_metaclasses, lake_config_module, lake_config_monad, lake_config_outformat, lake_config_package, lake_config_packageconfig, lake_config_pattern, lake_config_script, lake_config_targetconfig, lake_config_workspace, lake_dsl_config, lake_dsl_declutil, lake_dsl_key, lake_dsl_meta, lake_dsl_package, lake_dsl_require, lake_dsl_script, lake_dsl_syntax, lake_dsl_targets, lake_dsl_verlit, lake_load_config, lake_load_lean, lake_load_lean_elab, lake_load_lean_eval, lake_load_manifest, lake_load_materialize, lake_load_package, lake_load_resolve, lake_load_toml, lake_load_workspace, lake_reservoir, lake_toml_data_datetime, lake_toml_data_dict, lake_toml_data_value, lake_toml_decode, lake_toml_elab_expression, lake_toml_elab_value, lake_toml_encode, lake_toml_grammar, lake_toml_load, lake_toml_parserutil, lake_util_binder, lake_util_casing, lake_util_cli, lake_util_cycle, lake_util_date, lake_util_estatet, lake_util_equipt, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_jsonobject, lake_util_lift, lake_util_lock, lake_util_log, lake_util_mainm, lake_util_message, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_ordhashset, lake_util_orderedtagattribute, lake_util_proc, lake_util_rbarray, lake_util_reservoir, lake_util_store, lake_util_storeinsts, lake_util_string, lake_util_task, lake_util_url, lake_util_version, lake_version];
+    pending lake_dsl_extensions_pending;
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_name_ext {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_855666303____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_obj::Nat, lean_types::init::prelude::Name>>;
+    }
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_dir_ext {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_4018895451____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Option<lean_types::init::system::file_path::FilePath>>;
+    }
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_opts_ext {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Option<lean_obj::Obj>>;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lake_build_actions, lake_build_common, lake_build_context, lake_build_data, lake_build_executable, lake_build_externlib, lake_build_facets, lake_build_fetch, lake_build_index, lake_build_info, lake_build_infos, lake_build_initfacets, lake_build_inputfile, lake_build_job_basic, lake_build_job_monad, lake_build_job_register, lake_build_key, lake_build_library, lake_build_module, lake_build_moduleartifacts, lake_build_package, lake_build_run, lake_build_store, lake_build_target_basic, lake_build_target_fetch, lake_build_targets, lake_build_trace, lake_cli_actions, lake_cli_build, lake_cli_builtinlint, lake_cli_check, lake_cli_error, lake_cli_help, lake_cli_init, lake_cli_main, lake_cli_samply, lake_cli_serve, lake_cli_shake, lake_cli_translate, lake_cli_translate_lean, lake_cli_translate_toml, lake_check_axioms, lake_check_compare, lake_config_artifact, lake_config_cache, lake_config_configdecl, lake_config_configtarget, lake_config_context, lake_config_defaults, lake_config_dependency, lake_config_dynlib, lake_config_env, lake_config_externlib, lake_config_facetconfig, lake_config_glob, lake_config_inputfile, lake_config_installpath, lake_config_kinds, lake_config_lakeconfig, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_metaclasses, lake_config_module, lake_config_monad, lake_config_outformat, lake_config_package, lake_config_packageconfig, lake_config_pattern, lake_config_script, lake_config_targetconfig, lake_config_workspace, lake_dsl_config, lake_dsl_declutil, lake_dsl_extensions, lake_dsl_key, lake_dsl_meta, lake_dsl_package, lake_dsl_require, lake_dsl_script, lake_dsl_syntax, lake_dsl_targets, lake_dsl_verlit, lake_load_config, lake_load_lean, lake_load_lean_elab, lake_load_lean_eval, lake_load_manifest, lake_load_materialize, lake_load_package, lake_load_resolve, lake_load_toml, lake_load_workspace, lake_reservoir, lake_toml_data_datetime, lake_toml_data_dict, lake_toml_data_value, lake_toml_decode, lake_toml_elab_expression, lake_toml_elab_value, lake_toml_encode, lake_toml_grammar, lake_toml_load, lake_toml_parserutil, lake_util_binder, lake_util_casing, lake_util_cli, lake_util_cycle, lake_util_date, lake_util_estatet, lake_util_equipt, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_jsonobject, lake_util_lift, lake_util_lock, lake_util_log, lake_util_mainm, lake_util_message, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_ordhashset, lake_util_orderedtagattribute, lake_util_proc, lake_util_rbarray, lake_util_reservoir, lake_util_store, lake_util_storeinsts, lake_util_string, lake_util_task, lake_util_url, lake_util_version, lake_version];
 }

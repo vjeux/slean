@@ -1345,6 +1345,7 @@ lean::compiler::lcnf::to_lcnf::to_lcnf_type
 lean::compiler::lcnf::to_lcnf::to_lcnf_visit_lambda
 lean::compiler::lcnf::to_lcnf::visit
 lean::compiler::lcnf::to_lcnf::visit_alt
+lean::compiler::lcnf::to_lcnf::visit_alts
 lean::compiler::lcnf::to_lcnf::visit_and_iff_rec_core
 lean::compiler::lcnf::to_lcnf::visit_app
 lean::compiler::lcnf::to_lcnf::visit_app_arg
@@ -4420,6 +4421,8 @@ lean::meta::basic::forall_meta_bounded_telescope
 lean::meta::basic::forall_meta_telescope
 lean::meta::basic::forall_meta_telescope_reducing
 lean::meta::basic::forall_telescope_imp
+lean::meta::basic::forall_telescope_reducing_aux
+lean::meta::basic::forall_telescope_reducing_aux_aux
 lean::meta::basic::forall_telescope_reducing_imp
 lean::meta::basic::full_approx_def_eq_imp
 lean::meta::basic::get_binder_info
@@ -4489,6 +4492,7 @@ lean::meta::basic::record_synth_pending_failure
 lean::meta::basic::record_unfold
 lean::meta::basic::record_unfold_axiom
 lean::meta::basic::restore
+lean::meta::basic::run
 lean::meta::basic::run_meta_m
 lean::meta::basic::run_prime
 lean::meta::basic::save_state
