@@ -812,9 +812,6 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Exception", "olean/db"),
     ("Lean.Log", "olean/db"),
     ("Lean.Elab.Deriving", "tactics"),
-    ("Lean.Data", "runtime"),
-    ("Lean.Util", "runtime"),
-    ("Lean.PrettyPrinter", "runtime"),
     // The impure-phase backend passes are compiler-ir's (IR and compiler-ir, Dec 9).
     ("Lean.Compiler.LCNF.EmitC", "compiler-ir"),
     ("Lean.Compiler.LCNF.ExplicitRC", "kernel"),
@@ -859,6 +856,11 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Data.RBMap", "server"),
     ("Lean.Data.Iterators.Producers.PersistentHashMap", "server"),
     ("Lean.Util.ForEachExprWhere", "server"),
+    // The generic runtime rows after the specific moves above (first match wins: they shadowed
+    // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
+    ("Lean.Data", "runtime"),
+    ("Lean.Util", "runtime"),
+    ("Lean.PrettyPrinter", "runtime"),
     ("Lean.Compiler.LCNF.FixedParams", "tactic-do"),
     ("Lean.Compiler.LCNF.Visibility", "runtime"),
     ("Lean.Compiler.LCNF.SimpleGroundExpr", "compiler-ir"),
