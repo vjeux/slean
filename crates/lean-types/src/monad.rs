@@ -277,6 +277,15 @@ pub type RingM<'a> =
 /// Lean's cell instead of comparing it.
 pub type StructProjCasesM<'a> =
     StateLayer<'a, crate::lean::compiler::lcnf::struct_proj_cases::State, CompilerM<'a>>;
+/// `Simp.ConstantFold.FolderM := StateRefT (Array (CodeDecl .pure)) CompilerM`
+/// (`Lean/Compiler/LCNF/Simp/ConstantFold.lean`): the auxiliary declarations a constant folder adds.
+pub type LcnfFolderM<'a> =
+    StateLayer<'a, lean_obj::LArray<crate::lean::compiler::lcnf::basic::CodeDecl>, CompilerM<'a>>;
+/// [`LcnfFolderM`]'s family: a `Folder` is `Array Arg → FolderM (Option LetValue)`.
+pub struct LcnfFolderFamily;
+impl lean_obj::closure::MonadFamily for LcnfFolderFamily {
+    type Handle<'a> = LcnfFolderM<'a>;
+}
 /// `Cutsat.SearchM := ReaderT Search.Kind (StateRefT Search.State GoalM)`
 /// (`Lean/Meta/Tactic/Grind/Arith/Cutsat/SearchM.lean`); the kind is an enumeration compiled
 /// unboxed (`u8`).

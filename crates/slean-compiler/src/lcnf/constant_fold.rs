@@ -1787,3 +1787,1076 @@ pub fn apply_folders_entry(
         None => lean_types::Option::none(),
     })
 }
+
+// ---------------------------------------------------------------------------------------------
+// The module's definitions as entries, in `FolderM` (`StateRefT (Array (CodeDecl .pure))
+// CompilerM`, lean-types' `LcnfFolderM`) and `CompilerM`
+
+/// Runs `f` on the Rust `FolderM` over `fm`'s `CompilerM`, then appends the auxiliary
+/// declarations it made to `fm`'s state (also when `f` fails: Lean's `StateRefT` keeps them).
+fn with_folder<R>(
+    fm: &mut lean_types::monad::LcnfFolderM<'_>,
+    f: impl FnOnce(&mut FolderM<'_, '_>) -> Res<R>,
+) -> Res<R> {
+    let mut inner = FolderM {
+        m: fm.inner_mut(),
+        aux: Vec::new(),
+    };
+    let r = f(&mut inner);
+    let aux = std::mem::take(&mut inner.aux);
+    if !aux.is_empty() {
+        fm.state().update(|s| {
+            let mut v: Vec<CodeDecl> = s.iter().cloned().collect();
+            v.extend(aux);
+            LArray::from_vec(v)
+        });
+    }
+    r
+}
+
+/// `mkAuxLetDecl e prefixName`: the declaration recorded in the state, its variable returned.
+pub fn mk_aux_let_decl_entry(
+    fm: &mut lean_types::monad::LcnfFolderM<'_>,
+    e: LetValue,
+    prefix_name: Name,
+) -> Res<FVarId> {
+    let decl =
+        crate::lcnf::infer_type::mk_aux_let_decl(fm.inner_mut(), Purity::Pure, e, prefix_name)?;
+    let f = decl.fvar_id().clone();
+    fm.state().update(|s| {
+        let mut v: Vec<CodeDecl> = s.iter().cloned().collect();
+        v.push(CodeDecl::r#let(decl));
+        LArray::from_vec(v)
+    });
+    Ok(f)
+}
+
+/// `mkAuxLit x prefixName` (`[Literal α]`): `mkLit x` through the instance, then `mkAuxLetDecl`.
+pub fn mk_aux_lit_entry(
+    fm: &mut lean_types::monad::LcnfFolderM<'_>,
+    inst: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<Obj>,
+    x: Obj,
+    prefix_name: Name,
+) -> Res<FVarId> {
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::simp::constant_fold::LiteralApi as _;
+    let lit = Closure::cast_ref(inst.mk_lit())
+        .call(fm, vec![x])
+        .map_err(Exception::from_obj)?;
+    mk_aux_let_decl_entry(fm, LetValue::from_obj(lit), prefix_name)
+}
+
+/// `getNatLit fvarId`.
+pub fn get_nat_lit_entry(m: &mut CompilerM<'_>, fvar_id: &FVarId) -> Res<lean_types::Option<Nat>> {
+    Ok(lean_types::Option::from_option(get_nat_lit(m, fvar_id)?))
+}
+
+/// `mkNatLit n`.
+pub fn mk_nat_lit_entry(_fm: &mut lean_types::monad::LcnfFolderM<'_>, n: Nat) -> Res<LetValue> {
+    Ok(LetValue::lit(LitValue::nat(n)))
+}
+
+/// `getStringLit fvarId`.
+pub fn get_string_lit_entry(
+    m: &mut CompilerM<'_>,
+    fvar_id: &FVarId,
+) -> Res<lean_types::Option<LString>> {
+    Ok(lean_types::Option::from_option(
+        match get_lit(m, Ty::Str, fvar_id)? {
+            Some(Lit::Str(s)) => Some(LString::new(&s)),
+            _ => None,
+        },
+    ))
+}
+
+/// `mkStringLit s`.
+pub fn mk_string_lit_entry(
+    _fm: &mut lean_types::monad::LcnfFolderM<'_>,
+    s: LString,
+) -> Res<LetValue> {
+    Ok(LetValue::lit(LitValue::str(s)))
+}
+
+/// `getBoolLit fvarId`.
+pub fn get_bool_lit_entry(
+    m: &mut CompilerM<'_>,
+    fvar_id: &FVarId,
+) -> Res<lean_types::Option<lean_types::Boxed<bool>>> {
+    Ok(lean_types::Option::from_option(
+        match get_lit(m, Ty::Bool, fvar_id)? {
+            Some(Lit::Bool(b)) => Some(lean_types::Boxed::new(b)),
+            _ => None,
+        },
+    ))
+}
+
+/// `mkBoolLit b`.
+pub fn mk_bool_lit_entry(_fm: &mut lean_types::monad::LcnfFolderM<'_>, b: bool) -> Res<LetValue> {
+    Ok(LetValue::r#const(
+        name(&["Bool", if b { "true" } else { "false" }]),
+        lean_types::List::nil(),
+        LArray::new(),
+    ))
+}
+
+/// `getCharLit fvarId`.
+pub fn get_char_lit_entry(
+    m: &mut CompilerM<'_>,
+    fvar_id: &FVarId,
+) -> Res<lean_types::Option<lean_types::Boxed<u32>>> {
+    Ok(lean_types::Option::from_option(
+        match get_lit(m, Ty::Char, fvar_id)? {
+            Some(Lit::Char(c)) => Some(lean_types::Boxed::new(c)),
+            _ => None,
+        },
+    ))
+}
+
+/// `mkCharLit c`: `Char.ofNat` of a natural literal before the mono phase, else the `UInt32`.
+pub fn mk_char_lit_entry(fm: &mut lean_types::monad::LcnfFolderM<'_>, c: char) -> Res<LetValue> {
+    with_folder(fm, |f| f.mk_lit(Lit::Char(c as u32)))
+}
+
+/// `getUSizeLit fvarId`.
+pub fn get_usize_lit_entry(
+    m: &mut CompilerM<'_>,
+    fvar_id: &FVarId,
+) -> Res<lean_types::Option<lean_types::Boxed<u64>>> {
+    Ok(lean_types::Option::from_option(
+        get_usize_lit(m, fvar_id)?.map(lean_types::Boxed::new),
+    ))
+}
+
+/// `mkUSizeLit x`.
+pub fn mk_usize_lit_entry(_m: &mut CompilerM<'_>, x: u64) -> Res<LetValue> {
+    Ok(mk_usize_lit(x))
+}
+
+/// `getPseudoListLiteral fvarId`.
+pub fn get_pseudo_list_literal_entry(
+    m: &mut CompilerM<'_>,
+    fvar_id: FVarId,
+) -> Res<
+    lean_types::Option<lean_types::Prod<lean_types::List<FVarId>, lean_types::Prod<Expr, Level>>>,
+> {
+    Ok(lean_types::Option::from_option(
+        get_pseudo_list_literal(m, fvar_id)?.map(|(ids, typ, lvl)| {
+            lean_types::Prod::new(
+                lean_types::List::from_vec(ids),
+                lean_types::Prod::new(typ, lvl),
+            )
+        }),
+    ))
+}
+
+/// `getPseudoListLiteral.go fvarId fvarIds`: the chain from `fvarId`, after the elements
+/// `fvarIds` (in reverse) already read.
+pub fn get_pseudo_list_literal_go_entry(
+    m: &mut CompilerM<'_>,
+    fvar_id: FVarId,
+    fvar_ids: lean_types::List<FVarId>,
+) -> Res<
+    lean_types::Option<lean_types::Prod<lean_types::List<FVarId>, lean_types::Prod<Expr, Level>>>,
+> {
+    let mut prefix: Vec<FVarId> = fvar_ids.iter().cloned().collect();
+    prefix.reverse();
+    Ok(lean_types::Option::from_option(
+        get_pseudo_list_literal(m, fvar_id)?.map(|(ids, typ, lvl)| {
+            prefix.extend(ids);
+            lean_types::Prod::new(
+                lean_types::List::from_vec(prefix),
+                lean_types::Prod::new(typ, lvl),
+            )
+        }),
+    ))
+}
+
+/// `mkPseudoArrayLiteral elements typ typLevel`.
+pub fn mk_pseudo_array_literal_entry(
+    fm: &mut lean_types::monad::LcnfFolderM<'_>,
+    elements: &LArray<FVarId>,
+    typ: Expr,
+    typ_level: Level,
+) -> Res<LetValue> {
+    let els: Vec<FVarId> = elements.iter().cloned().collect();
+    with_folder(fm, |f| mk_pseudo_array_literal(f, &els, typ, typ_level))
+}
+
+/// `foldArrayLiteral args`: `List.toArray` of a list literal as `Array.push`es.
+pub fn fold_array_literal_entry(
+    fm: &mut lean_types::monad::LcnfFolderM<'_>,
+    args: &LArray<Arg>,
+) -> Res<lean_types::Option<LetValue>> {
+    let args: Vec<Arg> = args.iter().cloned().collect();
+    let [_, a] = args.as_slice() else {
+        return Ok(lean_types::Option::none());
+    };
+    let Some(f) = fvar_arg(a) else {
+        return Ok(lean_types::Option::none());
+    };
+    let Some((list, typ, level)) = get_pseudo_list_literal(fm.inner_mut(), f)? else {
+        return Ok(lean_types::Option::none());
+    };
+    let lit = with_folder(fm, |fl| mk_pseudo_array_literal(fl, &list, typ, level))?;
+    Ok(lean_types::Option::some(lit))
+}
+
+/// `Folder.first folders args`: the first folder's result that is not `none`, the state restored
+/// after each that is.
+pub fn folder_first_entry(
+    fm: &mut lean_types::monad::LcnfFolderM<'_>,
+    folders: &LArray<Obj>,
+    args: LArray<Arg>,
+) -> Res<lean_types::Option<LetValue>> {
+    use lean_obj::Value as _;
+    let backup = fm.get_state();
+    for folder in folders.iter() {
+        let r = Closure::cast_ref(folder)
+            .call(fm, vec![args.clone().into_obj()])
+            .map_err(Exception::from_obj)?;
+        let r = lean_types::Option::<LetValue>::from_obj(r);
+        if r.get().is_some() {
+            return Ok(r);
+        }
+        let b = backup.clone();
+        fm.state().update(|_| b);
+    }
+    Ok(lean_types::Option::none())
+}
+
+// ----- the `Folder` combinators, generic over their `Literal` and `BEq` dictionaries
+
+use lean_obj::Value as _;
+
+type FolderH<'a> = lean_types::monad::LcnfFolderM<'a>;
+type LiteralD = lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<Obj>;
+type FOpt = Res<lean_types::Option<LetValue>>;
+
+fn fnone() -> FOpt {
+    Ok(lean_types::Option::none())
+}
+
+fn fsome(v: LetValue) -> FOpt {
+    Ok(lean_types::Option::some(v))
+}
+
+/// `getLit fvarId` through a `Literal` dictionary (a `CompilerM` action).
+fn get_lit_d(fm: &mut FolderH<'_>, inst: &LiteralD, f: &FVarId) -> Res<Option<Obj>> {
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::simp::constant_fold::LiteralApi as _;
+    let r = Closure::cast_ref(inst.get_lit())
+        .call(fm.inner_mut(), vec![f.clone().into_obj()])
+        .map_err(Exception::from_obj)?;
+    Ok(lean_types::Option::<Obj>::from_obj(r).get().cloned())
+}
+
+/// `mkLit x` through a `Literal` dictionary (a `FolderM` action).
+fn mk_lit_d(fm: &mut FolderH<'_>, inst: &LiteralD, x: Obj) -> Res<LetValue> {
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::simp::constant_fold::LiteralApi as _;
+    let r = Closure::cast_ref(inst.mk_lit())
+        .call(fm, vec![x])
+        .map_err(Exception::from_obj)?;
+    Ok(LetValue::from_obj(r))
+}
+
+/// `a == b` through a `BEq` dictionary.
+fn beq_d(inst: &lean_types::init::prelude::BEq<Obj>, a: &Obj, b: &Obj) -> bool {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::BEqApi as _;
+    Closure::cast_ref(inst.beq())
+        .apply2(a.clone(), b.clone())
+        .unbox()
+        == Some(1)
+}
+
+fn arg_list(args: &LArray<Arg>) -> Vec<Arg> {
+    args.iter().cloned().collect()
+}
+
+/// `#[.fvar a, .fvar b]`.
+fn two_fvars(args: &LArray<Arg>) -> Option<(FVarId, FVarId)> {
+    match arg_list(args).as_slice() {
+        [a, b] => Some((fvar_arg(a)?, fvar_arg(b)?)),
+        _ => None,
+    }
+}
+
+/// `#[.fvar a]`.
+fn one_fvar(args: &LArray<Arg>) -> Option<FVarId> {
+    match arg_list(args).as_slice() {
+        [a] => fvar_arg(a),
+        _ => None,
+    }
+}
+
+/// `assert! c` (the module's `panic!` message), then on.
+fn folder_assert(c: bool, what: &str) {
+    if !c {
+        let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
+        let _ = lean_calls::init::prelude::panic::<Obj>(
+            &none,
+            LString::new(&format!("assertion violation: {what}\n  ")),
+        );
+    }
+}
+
+fn boxed_u64(x: u64) -> Obj {
+    lean_obj::Value::into_obj(lean_types::Boxed::new(x))
+}
+
+fn boxed_u32(x: u32) -> Obj {
+    lean_obj::Value::into_obj(lean_types::Boxed::new(x))
+}
+
+fn unbox_u64(o: Obj) -> u64 {
+    lean_types::Boxed::<u64>::from_obj(o).get()
+}
+
+fn unbox_u32(o: Obj) -> u32 {
+    lean_types::Boxed::<u32>::from_obj(o).get()
+}
+
+/// A `Decidable` result's `decide`.
+fn decide(o: Obj) -> bool {
+    o.unbox() == Some(1)
+}
+
+/// `.const (Decidable.isTrue | Decidable.isFalse) [] #[.erased, .erased]` before the mono phase,
+/// else the `Bool` literal.
+fn decision_value(fm: &mut FolderH<'_>, b: bool) -> FOpt {
+    if phase_lt_mono(fm.inner_mut())? {
+        let c = if b { "isTrue" } else { "isFalse" };
+        return fsome(LetValue::r#const(
+            name(&["Decidable", c]),
+            lean_types::List::nil(),
+            LArray::from_vec(vec![Arg::erased(), Arg::erased()]),
+        ));
+    }
+    fsome(mk_bool_lit_entry(fm, b)?)
+}
+
+/// `Folder.mkUnary folder args`.
+pub fn folder_mk_unary(
+    fm: &mut FolderH<'_>,
+    inst_a: LiteralD,
+    inst_b: LiteralD,
+    folder: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some(f) = one_fvar(args) else {
+        return fnone();
+    };
+    let Some(a) = get_lit_d(fm, &inst_a, &f)? else {
+        return fnone();
+    };
+    let res = Closure::from_obj(folder).apply1(a);
+    fsome(mk_lit_d(fm, &inst_b, res)?)
+}
+
+/// `Folder.mkBinary folder args`.
+pub fn folder_mk_binary(
+    fm: &mut FolderH<'_>,
+    inst_a: LiteralD,
+    inst_b: LiteralD,
+    inst_c: LiteralD,
+    folder: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    let Some(a1) = get_lit_d(fm, &inst_a, &f1)? else {
+        return fnone();
+    };
+    let Some(a2) = get_lit_d(fm, &inst_b, &f2)? else {
+        return fnone();
+    };
+    let res = Closure::from_obj(folder).apply2(a1, a2);
+    fsome(mk_lit_d(fm, &inst_c, res)?)
+}
+
+/// `Folder.mkBinaryDecisionProcedure folder args`.
+pub fn folder_mk_binary_decision_procedure(
+    fm: &mut FolderH<'_>,
+    inst_a: LiteralD,
+    inst_b: LiteralD,
+    folder: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    let Some(a1) = get_lit_d(fm, &inst_a, &f1)? else {
+        return fnone();
+    };
+    let Some(a2) = get_lit_d(fm, &inst_b, &f2)? else {
+        return fnone();
+    };
+    let result = decide(Closure::from_obj(folder).apply2(a1, a2));
+    decision_value(fm, result)
+}
+
+/// `Folder.mkBinaryUSizeDecisionProcedure f64 f32 args`: both interpretations must agree.
+pub fn folder_mk_binary_usize_decision_procedure(
+    fm: &mut FolderH<'_>,
+    f64: Obj,
+    f32: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((v1, v2)) = two_fvars(args) else {
+        return fnone();
+    };
+    let Some(a1) = get_usize_lit(fm.inner_mut(), &v1)? else {
+        return fnone();
+    };
+    let Some(a2) = get_usize_lit(fm.inner_mut(), &v2)? else {
+        return fnone();
+    };
+    let r64 = decide(Closure::from_obj(f64).apply2(boxed_u64(a1), boxed_u64(a2)));
+    let r32 = decide(Closure::from_obj(f32).apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
+    if r64 != r32 {
+        return fnone();
+    }
+    decision_value(fm, r64)
+}
+
+/// `Folder.mkBinaryUSize f64 f32 args`.
+pub fn folder_mk_binary_usize(
+    fm: &mut FolderH<'_>,
+    f64: Obj,
+    f32: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((v1, v2)) = two_fvars(args) else {
+        return fnone();
+    };
+    let Some(a1) = get_usize_lit(fm.inner_mut(), &v1)? else {
+        return fnone();
+    };
+    let Some(a2) = get_usize_lit(fm.inner_mut(), &v2)? else {
+        return fnone();
+    };
+    let r64 = unbox_u64(Closure::from_obj(f64).apply2(boxed_u64(a1), boxed_u64(a2)));
+    let r32 = unbox_u32(Closure::from_obj(f32).apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
+    if r64 as u32 != r32 {
+        return fnone();
+    }
+    fsome(mk_usize_lit(r64))
+}
+
+/// `Folder.mkUnaryUSize f64 f32 args`.
+pub fn folder_mk_unary_usize(fm: &mut FolderH<'_>, f64: Obj, f32: Obj, args: &LArray<Arg>) -> FOpt {
+    let Some(v) = one_fvar(args) else {
+        return fnone();
+    };
+    let Some(a) = get_usize_lit(fm.inner_mut(), &v)? else {
+        return fnone();
+    };
+    let r64 = unbox_u64(Closure::from_obj(f64).apply1(boxed_u64(a)));
+    let r32 = unbox_u32(Closure::from_obj(f32).apply1(boxed_u32(a as u32)));
+    if r64 as u32 != r32 {
+        return fnone();
+    }
+    fsome(mk_usize_lit(r64))
+}
+
+/// `Folder.mkUnaryToUSize f64 f32 args`.
+pub fn folder_mk_unary_to_usize(
+    fm: &mut FolderH<'_>,
+    inst_a: LiteralD,
+    f64: Obj,
+    f32: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some(v) = one_fvar(args) else {
+        return fnone();
+    };
+    let Some(a) = get_lit_d(fm, &inst_a, &v)? else {
+        return fnone();
+    };
+    let r64 = unbox_u64(Closure::from_obj(f64).apply1(a.clone()));
+    let r32 = unbox_u32(Closure::from_obj(f32).apply1(a));
+    if r64 as u32 != r32 {
+        return fnone();
+    }
+    fsome(mk_usize_lit(r64))
+}
+
+/// `Folder.mkUnaryOfUSize f64 f32 args`.
+pub fn folder_mk_unary_of_usize(
+    fm: &mut FolderH<'_>,
+    inst_b: LiteralD,
+    beq_b: lean_types::init::prelude::BEq<Obj>,
+    f64: Obj,
+    f32: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some(v) = one_fvar(args) else {
+        return fnone();
+    };
+    let Some(a) = get_usize_lit(fm.inner_mut(), &v)? else {
+        return fnone();
+    };
+    let r64 = Closure::from_obj(f64).apply1(boxed_u64(a));
+    let r32 = Closure::from_obj(f32).apply1(boxed_u32(a as u32));
+    if !beq_d(&beq_b, &r64, &r32) {
+        return fnone();
+    }
+    fsome(mk_lit_d(fm, &inst_b, r64)?)
+}
+
+/// `Folder.leftNeutralUSize n64 n32 args`.
+pub fn folder_left_neutral_usize(
+    fm: &mut FolderH<'_>,
+    n64: u64,
+    n32: u32,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    let Some(a) = get_usize_lit(fm.inner_mut(), &f1)? else {
+        return fnone();
+    };
+    if !(a == n64 && a as u32 == n32) {
+        return fnone();
+    }
+    fsome(LetValue::fvar(f2, LArray::new()))
+}
+
+/// `Folder.rightNeutralUSize n64 n32 args`.
+pub fn folder_right_neutral_usize(
+    fm: &mut FolderH<'_>,
+    n64: u64,
+    n32: u32,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    let Some(a) = get_usize_lit(fm.inner_mut(), &f2)? else {
+        return fnone();
+    };
+    if !(a == n64 && a as u32 == n32) {
+        return fnone();
+    }
+    fsome(LetValue::fvar(f1, LArray::new()))
+}
+
+/// `Folder.leftAnnihilatorUSize a64 a32 zero64 zero32 args`.
+pub fn folder_left_annihilator_usize(
+    fm: &mut FolderH<'_>,
+    a64: u64,
+    a32: u32,
+    zero64: u64,
+    zero32: u32,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let v = match arg_list(args).as_slice() {
+        [a, _] => fvar_arg(a),
+        _ => None,
+    };
+    let Some(v) = v else { return fnone() };
+    let Some(a) = get_usize_lit(fm.inner_mut(), &v)? else {
+        return fnone();
+    };
+    if !(a == a64 && a as u32 == a32) {
+        return fnone();
+    }
+    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
+    fsome(mk_usize_lit(zero64))
+}
+
+/// `Folder.rightAnnihilatorUSize a64 a32 zero64 zero32 args`.
+pub fn folder_right_annihilator_usize(
+    fm: &mut FolderH<'_>,
+    a64: u64,
+    a32: u32,
+    zero64: u64,
+    zero32: u32,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let v = match arg_list(args).as_slice() {
+        [_, a] => fvar_arg(a),
+        _ => None,
+    };
+    let Some(v) = v else { return fnone() };
+    let Some(a) = get_usize_lit(fm.inner_mut(), &v)? else {
+        return fnone();
+    };
+    if !(a == a64 && a as u32 == a32) {
+        return fnone();
+    }
+    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
+    fsome(mk_usize_lit(zero64))
+}
+
+/// `Folder.leftNeutral neutral op args`.
+pub fn folder_left_neutral(
+    fm: &mut FolderH<'_>,
+    inst: LiteralD,
+    beq: lean_types::init::prelude::BEq<Obj>,
+    neutral: Obj,
+    _op: &Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    let Some(a) = get_lit_d(fm, &inst, &f1)? else {
+        return fnone();
+    };
+    if !beq_d(&beq, &a, &neutral) {
+        return fnone();
+    }
+    fsome(LetValue::fvar(f2, LArray::new()))
+}
+
+/// `Folder.rightNeutral neutral op args`.
+pub fn folder_right_neutral(
+    fm: &mut FolderH<'_>,
+    inst: LiteralD,
+    beq: lean_types::init::prelude::BEq<Obj>,
+    neutral: Obj,
+    _op: &Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    let Some(a) = get_lit_d(fm, &inst, &f2)? else {
+        return fnone();
+    };
+    if !beq_d(&beq, &a, &neutral) {
+        return fnone();
+    }
+    fsome(LetValue::fvar(f1, LArray::new()))
+}
+
+/// `Folder.leftAnnihilator annihilator zero op args`.
+#[allow(clippy::too_many_arguments)]
+pub fn folder_left_annihilator(
+    fm: &mut FolderH<'_>,
+    inst_a: LiteralD,
+    beq_a: lean_types::init::prelude::BEq<Obj>,
+    inst_c: LiteralD,
+    annihilator: Obj,
+    zero: Obj,
+    _op: &Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let v = match arg_list(args).as_slice() {
+        [a, _] => fvar_arg(a),
+        _ => None,
+    };
+    let Some(v) = v else { return fnone() };
+    let Some(a) = get_lit_d(fm, &inst_a, &v)? else {
+        return fnone();
+    };
+    if !beq_d(&beq_a, &a, &annihilator) {
+        return fnone();
+    }
+    fsome(mk_lit_d(fm, &inst_c, zero)?)
+}
+
+/// `Folder.rightAnnihilator annihilator zero op args`.
+#[allow(clippy::too_many_arguments)]
+pub fn folder_right_annihilator(
+    fm: &mut FolderH<'_>,
+    inst_b: LiteralD,
+    beq_b: lean_types::init::prelude::BEq<Obj>,
+    inst_c: LiteralD,
+    annihilator: Obj,
+    zero: Obj,
+    _op: &Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let v = match arg_list(args).as_slice() {
+        [_, a] => fvar_arg(a),
+        _ => None,
+    };
+    let Some(v) = v else { return fnone() };
+    let Some(a) = get_lit_d(fm, &inst_b, &v)? else {
+        return fnone();
+    };
+    if !beq_d(&beq_b, &a, &annihilator) {
+        return fnone();
+    }
+    fsome(mk_lit_d(fm, &inst_c, zero)?)
+}
+
+/// `Folder.sameArg zero op args`.
+pub fn folder_same_arg(
+    fm: &mut FolderH<'_>,
+    inst_c: LiteralD,
+    zero: Obj,
+    _op: &Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    if f1 != f2 {
+        return fnone();
+    }
+    fsome(mk_lit_d(fm, &inst_c, zero)?)
+}
+
+/// `Folder.sameArgUSize zero64 zero32 args`.
+pub fn folder_same_arg_usize(
+    _fm: &mut FolderH<'_>,
+    zero64: u64,
+    zero32: u32,
+    args: &LArray<Arg>,
+) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    if f1 != f2 {
+        return fnone();
+    }
+    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
+    fsome(mk_usize_lit(zero64))
+}
+
+/// `Folder.idempotent op args`.
+pub fn folder_idempotent(_fm: &mut FolderH<'_>, _op: &Obj, args: &LArray<Arg>) -> FOpt {
+    let Some((f1, f2)) = two_fvars(args) else {
+        return fnone();
+    };
+    if f1 != f2 {
+        return fnone();
+    }
+    fsome(LetValue::fvar(f1, LArray::new()))
+}
+
+/// `Folder.divShift` / `mulRhsShift` / `mulLhsShift`: `lit` (at `lit_left`'s side) a power of two,
+/// the other argument shifted by its exponent.
+#[allow(clippy::too_many_arguments)]
+fn folder_shift(
+    fm: &mut FolderH<'_>,
+    inst: &LiteralD,
+    beq: &lean_types::init::prelude::BEq<Obj>,
+    shift: Name,
+    pow2: Obj,
+    log2: Obj,
+    args: &LArray<Arg>,
+    lit_left: bool,
+) -> FOpt {
+    if lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(fm.inner_mut(), shift.clone())?
+        .get()
+        .is_none()
+    {
+        return fnone();
+    }
+    let (other, v) = match arg_list(args).as_slice() {
+        [a, b] if lit_left => (b.clone(), fvar_arg(a)),
+        [a, b] => (a.clone(), fvar_arg(b)),
+        _ => return fnone(),
+    };
+    let Some(v) = v else { return fnone() };
+    let Some(lit) = get_lit_d(fm, inst, &v)? else {
+        return fnone();
+    };
+    let exponent = Closure::from_obj(log2).apply1(lit.clone());
+    let p = Closure::from_obj(pow2).apply1(exponent.clone());
+    if !beq_d(beq, &p, &lit) {
+        return fnone();
+    }
+    let lit_value = mk_lit_d(fm, inst, exponent)?;
+    let shift_lit = mk_aux_let_decl_entry(fm, lit_value, name(&["_x"]))?;
+    fsome(LetValue::r#const(
+        shift,
+        lean_types::List::nil(),
+        LArray::from_vec(vec![other, Arg::fvar(shift_lit)]),
+    ))
+}
+
+/// `Folder.divShift shiftRight pow2 log2 args`.
+pub fn folder_div_shift(
+    fm: &mut FolderH<'_>,
+    inst: LiteralD,
+    beq: lean_types::init::prelude::BEq<Obj>,
+    shift_right: Name,
+    pow2: Obj,
+    log2: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    folder_shift(fm, &inst, &beq, shift_right, pow2, log2, args, false)
+}
+
+/// `Folder.mulRhsShift shiftLeft pow2 log2 args`.
+pub fn folder_mul_rhs_shift(
+    fm: &mut FolderH<'_>,
+    inst: LiteralD,
+    beq: lean_types::init::prelude::BEq<Obj>,
+    shift_left: Name,
+    pow2: Obj,
+    log2: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    folder_shift(fm, &inst, &beq, shift_left, pow2, log2, args, false)
+}
+
+/// `Folder.mulLhsShift shiftLeft pow2 log2 args`.
+pub fn folder_mul_lhs_shift(
+    fm: &mut FolderH<'_>,
+    inst: LiteralD,
+    beq: lean_types::init::prelude::BEq<Obj>,
+    shift_left: Name,
+    pow2: Obj,
+    log2: Obj,
+    args: &LArray<Arg>,
+) -> FOpt {
+    folder_shift(fm, &inst, &beq, shift_left, pow2, log2, args, true)
+}
+
+/// `getUSizePow2Exponent? x`.
+pub fn get_usize_pow2_exponent_q_entry(x: u64) -> lean_types::Option<lean_types::Boxed<u64>> {
+    lean_types::Option::from_option(usize_pow2_exponent(x).map(lean_types::Boxed::new))
+}
+
+/// `Folder.divShiftUSize` / `mulRhsShiftUSize` / `mulLhsShiftUSize`.
+fn folder_shift_usize(
+    fm: &mut FolderH<'_>,
+    shift: &[&str],
+    args: &LArray<Arg>,
+    lit_left: bool,
+) -> FOpt {
+    let shift = name(shift);
+    if lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(fm.inner_mut(), shift.clone())?
+        .get()
+        .is_none()
+    {
+        return fnone();
+    }
+    let (other, v) = match arg_list(args).as_slice() {
+        [a, b] if lit_left => (b.clone(), fvar_arg(a)),
+        [a, b] => (a.clone(), fvar_arg(b)),
+        _ => return fnone(),
+    };
+    let Some(v) = v else { return fnone() };
+    let Some(lit) = get_usize_lit(fm.inner_mut(), &v)? else {
+        return fnone();
+    };
+    let Some(exponent) = usize_pow2_exponent(lit) else {
+        return fnone();
+    };
+    let shift_lit = mk_aux_let_decl_entry(fm, mk_usize_lit(exponent), name(&["_x"]))?;
+    fsome(LetValue::r#const(
+        shift,
+        lean_types::List::nil(),
+        LArray::from_vec(vec![other, Arg::fvar(shift_lit)]),
+    ))
+}
+
+/// `Folder.divShiftUSize args`.
+pub fn folder_div_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    folder_shift_usize(fm, &["USize", "shiftRight"], args, false)
+}
+
+/// `Folder.mulRhsShiftUSize args`.
+pub fn folder_mul_rhs_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    folder_shift_usize(fm, &["USize", "shiftLeft"], args, false)
+}
+
+/// `Folder.mulLhsShiftUSize args`.
+pub fn folder_mul_lhs_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    folder_shift_usize(fm, &["USize", "shiftLeft"], args, true)
+}
+
+/// `Folder.first` over two Rust folders: the state restored after a `none`.
+fn first2(
+    fm: &mut FolderH<'_>,
+    a: impl FnOnce(&mut FolderH<'_>) -> FOpt,
+    b: impl FnOnce(&mut FolderH<'_>) -> FOpt,
+) -> FOpt {
+    let backup = fm.get_state();
+    let r = a(fm)?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    let b1 = backup.clone();
+    fm.state().update(|_| b1);
+    let r = b(fm)?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    fm.state().update(|_| backup);
+    fnone()
+}
+
+/// `Folder.leftRightNeutral neutral op args`.
+pub fn folder_left_right_neutral(
+    fm: &mut FolderH<'_>,
+    inst: LiteralD,
+    beq: lean_types::init::prelude::BEq<Obj>,
+    neutral: Obj,
+    op: Obj,
+    args: LArray<Arg>,
+) -> FOpt {
+    let (i2, b2, n2, o2) = (inst.clone(), beq.clone(), neutral.clone(), op.clone());
+    first2(
+        fm,
+        |fm| folder_left_neutral(fm, inst, beq, neutral, &op, &args),
+        |fm| folder_right_neutral(fm, i2, b2, n2, &o2, &args),
+    )
+}
+
+/// `Folder.leftRightNeutralUSize n64 n32 args`.
+pub fn folder_left_right_neutral_usize(
+    fm: &mut FolderH<'_>,
+    n64: u64,
+    n32: u32,
+    args: LArray<Arg>,
+) -> FOpt {
+    first2(
+        fm,
+        |fm| folder_left_neutral_usize(fm, n64, n32, &args),
+        |fm| folder_right_neutral_usize(fm, n64, n32, &args),
+    )
+}
+
+/// `Folder.leftRightAnnihilator annihilator zero op args`.
+#[allow(clippy::too_many_arguments)]
+pub fn folder_left_right_annihilator(
+    fm: &mut FolderH<'_>,
+    inst: LiteralD,
+    beq: lean_types::init::prelude::BEq<Obj>,
+    annihilator: Obj,
+    zero: Obj,
+    op: Obj,
+    args: LArray<Arg>,
+) -> FOpt {
+    let (i2, b2, a2, z2, o2) = (
+        inst.clone(),
+        beq.clone(),
+        annihilator.clone(),
+        zero.clone(),
+        op.clone(),
+    );
+    let i3 = inst.clone();
+    let i4 = inst.clone();
+    first2(
+        fm,
+        |fm| folder_left_annihilator(fm, inst, beq, i3, annihilator, zero, &op, &args),
+        |fm| folder_right_annihilator(fm, i2, b2, i4, a2, z2, &o2, &args),
+    )
+}
+
+/// `Folder.leftRightAnnihilatorUSize a64 a32 zero64 zero32 args`.
+pub fn folder_left_right_annihilator_usize(
+    fm: &mut FolderH<'_>,
+    a64: u64,
+    a32: u32,
+    zero64: u64,
+    zero32: u32,
+    args: LArray<Arg>,
+) -> FOpt {
+    first2(
+        fm,
+        |fm| folder_left_annihilator_usize(fm, a64, a32, zero64, zero32, &args),
+        |fm| folder_right_annihilator_usize(fm, a64, a32, zero64, zero32, &args),
+    )
+}
+
+/// `Folder.mulShift shiftLeft pow2 log2 args`.
+pub fn folder_mul_shift(
+    fm: &mut FolderH<'_>,
+    inst: LiteralD,
+    beq: lean_types::init::prelude::BEq<Obj>,
+    shift_left: Name,
+    pow2: Obj,
+    log2: Obj,
+    args: LArray<Arg>,
+) -> FOpt {
+    let (i2, b2, s2, p2, l2) = (
+        inst.clone(),
+        beq.clone(),
+        shift_left.clone(),
+        pow2.clone(),
+        log2.clone(),
+    );
+    first2(
+        fm,
+        |fm| folder_mul_lhs_shift(fm, inst, beq, shift_left, pow2, log2, &args),
+        |fm| folder_mul_rhs_shift(fm, i2, b2, s2, p2, l2, &args),
+    )
+}
+
+/// `Folder.mulShiftUSize args`.
+pub fn folder_mul_shift_usize(fm: &mut FolderH<'_>, args: LArray<Arg>) -> FOpt {
+    first2(
+        fm,
+        |fm| folder_mul_lhs_shift_usize(fm, &args),
+        |fm| folder_mul_rhs_shift_usize(fm, &args),
+    )
+}
+
+// ----- the specific folders
+
+/// A builtin folder of the Rust interpreter above, run on `fm` (its auxiliary declarations into the
+/// state).
+fn run_builtin(fm: &mut FolderH<'_>, f: &F, args: &LArray<Arg>) -> FOpt {
+    let args = arg_list(args);
+    Ok(lean_types::Option::from_option(with_folder(fm, |fl| {
+        run(fl, f, &args)
+    })?))
+}
+
+/// `foldNatPow args`: `a ^ b` for literals with `b < natPowThreshold`.
+pub fn fold_nat_pow_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    run_builtin(fm, &F::NatPow, args)
+}
+
+/// `Folder.ofNat f args`.
+pub fn folder_of_nat(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
+    let Some(v) = one_fvar(args) else {
+        return fnone();
+    };
+    let Some(n) = get_nat_lit(fm.inner_mut(), &v)? else {
+        return fnone();
+    };
+    let lit = LitValue::from_obj(Closure::from_obj(f).apply1(n.into_obj()));
+    fsome(LetValue::lit(lit))
+}
+
+/// `Folder.ofNatLT f args` (the bound's proof carries nothing).
+pub fn folder_of_nat_lt(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
+    let v = match arg_list(args).as_slice() {
+        [a, _] => fvar_arg(a),
+        _ => None,
+    };
+    let Some(v) = v else { return fnone() };
+    let Some(n) = get_nat_lit(fm.inner_mut(), &v)? else {
+        return fnone();
+    };
+    let lit = LitValue::from_obj(Closure::from_obj(f).apply1(n.into_obj()));
+    fsome(LetValue::lit(lit))
+}
+
+/// `Folder.charOfNat args` (from the mono phase on).
+pub fn folder_char_of_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    run_builtin(fm, &F::CharOfNat, args)
+}
+
+/// `Folder.toNat args`.
+pub fn folder_to_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    run_builtin(fm, &F::ToNat, args)
+}
+
+/// `Folder.getObjTagNat args`.
+pub fn folder_get_obj_tag_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    run_builtin(fm, &F::GetObjTagNat, args)
+}
+
+/// `Folder.natCtorIdx args`.
+pub fn folder_nat_ctor_idx(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    run_builtin(fm, &F::NatCtorIdx, args)
+}
+
+/// `foldTaskGet args`: `Task.get (Task.pure v)` is `v`.
+pub fn fold_task_get_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    run_builtin(fm, &F::TaskGet, args)
+}

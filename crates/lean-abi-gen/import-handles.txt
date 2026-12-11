@@ -87,6 +87,9 @@ Lean.Meta.Grind.Arith.Cutsat.SearchM	SearchM	12	scr--r-r-c-c
 # `StateRefT State CompilerM`: a pass-internal state the Rust port keeps itself (spec 019
 # FR3), restored rather than compared.
 Lean.Compiler.LCNF.StructProjCases.M	StructProjCasesM	5	r-c-c
+# `StateRefT (Array (CodeDecl .pure)) CompilerM` (elab-decl: Lean/Compiler/LCNF/Simp/ConstantFold.lean):
+# the auxiliary declarations a folder adds, compared.
+Lean.Compiler.LCNF.Simp.ConstantFold.FolderM	LcnfFolderM	5	c-c-c
 # Cutsat's private `ReaderT ProofM.Context (StateRefT ProofM.State GoalM)`: the state's cache
 # is keyed by pointer, so it is restored rather than compared (spec 025 FR4).
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ProofM	CutsatProofM	12	-rr--r-r-c-c
