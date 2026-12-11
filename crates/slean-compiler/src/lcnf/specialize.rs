@@ -490,10 +490,7 @@ impl Spec {
         args_new.extend(args.iter().skip(infos.len()).cloned());
         let args_new = LArray::from_vec(args_new);
         let c_step = cls(&["Compiler", "specialize", "step"]);
-        if let Some(cached) = lspec::find_spec_cache_q(m.inner_mut(), &key)?
-            .get()
-            .cloned()
-        {
+        if let Some(cached) = find_spec_cache_q(m.inner(), &key) {
             if tracing(m, &c_step) {
                 let msg = slean_core::m!("cached: ", cached.clone());
                 add_trace(m, &c_step, msg)?;
@@ -517,7 +514,7 @@ impl Spec {
                 },
             });
         }
-        lspec::cache_spec(m.inner_mut(), key, spec_decl.to_signature().name().clone())?;
+        cache_spec(m.inner_mut(), key, spec_decl.to_signature().name().clone());
         phase_ext::save_base(m.inner_mut(), spec_decl.clone())?;
         let spec_decl = lean_calls::lean::compiler::lcnf::bind::decl_eta_expand(m, spec_decl)?;
         phase_ext::save_base(m.inner_mut(), spec_decl.clone())?;
@@ -904,6 +901,27 @@ pub mod cache_entries {
     use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
     use lean_types::lean::data::s_map::SMap;
 
+    /// `cacheSpec key declName`.
+    pub fn cache_spec(
+        c: &mut lean_types::monad::CoreM<'_>,
+        key: lean_types::lean::expr::Expr,
+        decl_name: Name,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        super::cache_spec(c, key, decl_name);
+        Ok(())
+    }
+
+    /// `findSpecCache? key`.
+    pub fn find_spec_cache_q(
+        c: &mut lean_types::monad::CoreM<'_>,
+        key: &lean_types::lean::expr::Expr,
+    ) -> Result<lean_types::Option<Name>, lean_types::lean::exception::Exception> {
+        Ok(match super::find_spec_cache_q(c, key) {
+            Some(n) => lean_types::Option::some(n),
+            None => lean_types::Option::none(),
+        })
+    }
+
     /// `addEntry cache e`: `cache.insert e.key e.declName` (the extension's `addEntryFn`).
     pub fn add_entry(
         cache: SMap<lean_types::lean::expr::Expr, Name>,
@@ -915,4 +933,62 @@ pub mod cache_entries {
             e.decl_name().clone(),
         ))
     }
+}
+
+/// `cacheSpec key declName`: `modifyEnv fun env => specCacheExt.addEntry env { key, declName }`.
+pub fn cache_spec(
+    c: &mut lean_types::monad::CoreM<'_>,
+    key: lean_types::lean::expr::Expr,
+    decl_name: Name,
+) {
+    use lean_types::lean::compiler::lcnf::specialize::{CacheEntry, CacheEntryApi as _};
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+    };
+    use slean_core::rt::core_m::CoreOps as _;
+    let ext = PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(
+        lean_calls::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get(),
+    )
+    .clone();
+    let mode = ext.to_env_extension().async_mode().clone();
+    let entry = CacheEntry::mk(key, decl_name).into_obj();
+    c.modify_env(|env| {
+        lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            entry,
+            &mode,
+            Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        )
+    });
+}
+
+/// `findSpecCache? key`: `specCacheExt.getState (← getEnv) |>.find? key`.
+pub fn find_spec_cache_q(
+    c: &lean_types::monad::CoreM<'_>,
+    key: &lean_types::lean::expr::Expr,
+) -> Option<Name> {
+    use lean_containers::smap::SMapExt as _;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+    };
+    use slean_core::rt::core_m::CoreOps as _;
+    type Cache = lean_types::lean::data::s_map::SMap<lean_types::lean::expr::Expr, Name>;
+    let ext_obj = lean_calls::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get();
+    let mode =
+        PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext_obj)
+            .to_env_extension()
+            .async_mode()
+            .clone();
+    // `Inhabited Cache` (an empty `SMap`), only for an environment without the extension.
+    let inh = lean_types::init::prelude::Inhabited::from_obj(Cache::empty().into_obj());
+    let st: Cache = lean_calls::lean::env_extension::get_state(
+        inh,
+        ext_obj,
+        c.env().clone(),
+        &mode,
+        Name::anonymous(),
+    );
+    st.find(key).cloned()
 }

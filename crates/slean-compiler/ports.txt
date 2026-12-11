@@ -1084,10 +1084,8 @@ _private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDe
 _private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goCases = lcnf::float_let_in::decision_entries::go_cases_entry
 # Lean.Compiler.LCNF.Specialize (tactic-meta, handed over by kernel Dec 10):
 Lean.Compiler.LCNF.Specialize.addEntry = lcnf::specialize::cache_entries::add_entry
-# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.cacheSpec
-# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.cacheSpec._redArg
-# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.findSpecCache?
-# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.findSpecCache?._redArg
+# pending (batch off until the landing gate): Lean.Compiler.LCNF.Specialize.cacheSpec = lcnf::specialize::cache_entries::cache_spec
+# pending (batch off until the landing gate): Lean.Compiler.LCNF.Specialize.findSpecCache? = lcnf::specialize::cache_entries::find_spec_cache_q
 # Lean.Compiler.LCNF.ToMono (tactic-meta, handed over by kernel Dec 10; the Rust pass is lcnf::to_mono):
 # unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.Code.toMono
 # unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.FunDecl.toMono
