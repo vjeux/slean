@@ -33,3 +33,38 @@ pub fn init_fn_trace_classes() -> Result<lean_obj::Obj, lean_types::init::system
     }
     Ok(lean_obj::Obj::boxed(0))
 }
+
+/// `private builtin_initialize matcherExt : EnvExtension (PHashMap MatcherKey Name) ←
+/// registerEnvExtension (pure {}) (asyncMode := .local)` (`name := decl_name%`): its `initFn`.
+pub fn init_fn_matcher_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let empty =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Name>::empty();
+    let n = slean_core::rt::names::name(&["_private", "Lean", "Meta", "Match", "Match"]);
+    let n = Name::num(n, lean_obj::Nat::from_u64(0));
+    let n = Name::str(n, lean_obj::LString::new("Lean"));
+    let n = Name::str(n, lean_obj::LString::new("Meta"));
+    let n = Name::str(n, lean_obj::LString::new("Match"));
+    let n = Name::str(n, lean_obj::LString::new("matcherExt"));
+    lean_calls::lean::environment::register_env_extension::<lean_obj::Obj>(
+        lean_obj::Shared::new(matcher_ext_mk_initial(empty.into_obj()).into_obj()).into_inner(),
+        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
+        AsyncMode::local(),
+        lean_obj::Shared::new(n).into_inner(),
+        false,
+        false,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `matcherExt`'s `pure {}`, the empty map passed in (an `IO` action's result).
+pub fn init_fn_matcher_ext_lam_0(initial: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::est_out(Ok(initial))
+}
+
+lean_obj::import! {
+    pap fn matcher_ext_mk_initial(initial: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_Match_1983382909____hygCtx___hyg_2____boxed" / 2;
+}

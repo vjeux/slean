@@ -352,6 +352,7 @@ _private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check = wit
 _private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check.checkInductive = with_ptr_eq::exports::check_inductive
 _private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check.throwStuck = with_ptr_eq::exports::throw_stuck
 _private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.throwUnsupported = with_ptr_eq::exports::throw_unsupported
+# pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.1983382909._hygCtx._hyg.2 = match_startup::init_fn_matcher_ext
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.Meta.Constructions.CtorIdx.0.Lean.initFn._@.Lean.Meta.Constructions.CtorIdx.2118508740._hygCtx._hyg.4 = options_startup::init_fn_gen_ctor_idx
