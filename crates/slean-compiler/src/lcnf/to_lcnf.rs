@@ -408,6 +408,108 @@ pub fn apply_to_any_entry(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<Expr> {
     Ok(apply_to_any(m, ty.clone()))
 }
 
+lean_obj::import! {
+    /// `Lean.Compiler.isUnsafeRecName?` (Lean/Compiler/Old.lean).
+    fn is_unsafe_rec_name_q(n: &Name) -> lean_types::Option<Name> = "l_Lean_Compiler_isUnsafeRecName_x3f";
+}
+
+/// `constantReplacer.replaceUnsafeRecName fn args`: an `_unsafe_rec` constant applied, with the
+/// safe constant in its place.
+pub fn constant_replacer_replace_unsafe_rec_name(
+    _m: &mut ToLcnfM<'_>,
+    f: Expr,
+    args: &LArray<Expr>,
+) -> Res<lean_types::Option<Expr>> {
+    let ExprView::Const { decl_name, us } = f.view() else {
+        return Ok(lean_types::Option::none());
+    };
+    let safe = is_unsafe_rec_name_q(decl_name);
+    let Some(safe) = safe.get() else {
+        return Ok(lean_types::Option::none());
+    };
+    Ok(lean_types::Option::some(lean_calls::lean::expr::mk_app_n(
+        Expr::r#const(safe.clone(), us.clone()),
+        args,
+    )))
+}
+
+/// `constantReplacer.macroInline fn args`: a `@[macro_inline]` constant's value, its level
+/// parameters instantiated, beta-reduced with the arguments.
+pub fn constant_replacer_macro_inline(
+    m: &mut ToLcnfM<'_>,
+    f: Expr,
+    args: LArray<Expr>,
+) -> Res<lean_types::Option<Expr>> {
+    let ExprView::Const { decl_name, us } = f.view() else {
+        return Ok(lean_types::Option::none());
+    };
+    let env = m.inner().inner().env().clone();
+    if !lean_calls::lean::compiler::inline_attrs::has_macro_inline_attribute(
+        env.clone(),
+        decl_name.clone(),
+    ) {
+        return Ok(lean_types::Option::none());
+    }
+    let info = lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false);
+    let Some(info) = info.get() else {
+        // `getConstInfo`'s unknown-constant error, from the original.
+        return orig::constant_replacer_macro_inline(m, f.clone(), args);
+    };
+    let us = us.clone();
+    // `allowOpaque := false`, the default Lean's call takes.
+    let val = lean_calls::lean::core_m::instantiate_value_level_params(
+        m.inner_mut().inner_mut(),
+        info,
+        us,
+        false,
+    )?;
+    Ok(lean_types::Option::some(lean_calls::lean::expr::beta(
+        val, args,
+    )))
+}
+
+/// `constantReplacer.csimp fn args`: the `@[csimp]` replacement of `fn`, applied.
+pub fn constant_replacer_csimp(
+    m: &mut ToLcnfM<'_>,
+    f: &Expr,
+    args: &LArray<Expr>,
+) -> Res<lean_types::Option<Expr>> {
+    let env = m.inner().inner().env().clone();
+    let r = lean_calls::lean::compiler::c_simp_attr::replace_constant_q(
+        m.inner_mut().inner_mut(),
+        env,
+        f,
+    )?;
+    Ok(match r.get() {
+        Some(f2) => lean_types::Option::some(lean_calls::lean::expr::mk_app_n(f2.clone(), args)),
+        None => lean_types::Option::none(),
+    })
+}
+
+/// `constantReplacer e`: the first of `replaceUnsafeRecName`, `inlineMatcher` (compiled), `csimp`
+/// and `macroInline` that applies to `e`'s head and arguments.
+pub fn constant_replacer(m: &mut ToLcnfM<'_>, e: Expr) -> Res<lean_types::Option<Expr>> {
+    let f = e.get_app_fn().clone();
+    let args = LArray::from_vec(e.get_app_args());
+    let r = constant_replacer_replace_unsafe_rec_name(m, f.clone(), &args)?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    let r = lt::inline_matcher(m, e.clone(), f.clone(), args.clone())?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    let r = constant_replacer_csimp(m, &f, &args)?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    let r = constant_replacer_macro_inline(m, f, args)?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    Ok(lean_types::Option::none())
+}
+
 /// `toLCNFType type`: the state's `typeCache` entry, else LCNF.toLCNFType through `liftMetaM` and
 /// `applyToAny`, cached.
 pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
@@ -483,7 +585,7 @@ pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
 
 /// `toLCNF.visitApp`: a replaced constant is visited again, the rest by `visitAppCore`.
 pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
-    match lt::constant_replacer(m, e.clone())?.get() {
+    match constant_replacer(m, e.clone())?.get() {
         Some(e) => lt::visit_core(m, e.clone()),
         None => lt::visit_app_core(m, e),
     }

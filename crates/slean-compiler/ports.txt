@@ -264,6 +264,10 @@ _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mustEtaExpand = l
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.isTypeFormerType = lcnf::to_lcnf::is_type_former_type
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.applyToAny = lcnf::to_lcnf::apply_to_any_entry
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNFType = lcnf::to_lcnf::to_lcnf_type
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer = lcnf::to_lcnf::constant_replacer
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer.replaceUnsafeRecName = lcnf::to_lcnf::constant_replacer_replace_unsafe_rec_name
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer.macroInline = lcnf::to_lcnf::constant_replacer_macro_inline
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer.csimp = lcnf::to_lcnf::constant_replacer_csimp
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppDefaultConst = lcnf::to_lcnf::visit_app_default_const
 Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default
 # Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
