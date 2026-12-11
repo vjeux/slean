@@ -24,21 +24,35 @@ lean_obj::export! {
     hook fn slean_meta_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: lean_types::List<lean_types::init::prelude::Name>, us: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::level_params::instantiate original slean_meta_lean_instantiate_level_params owned module "Lean.Util.InstantiateLevelParams";
 }
 
-/// The substitution `ps ↦ us` and the cache of shared nodes.
+/// The substitution: `getParamSubst ps us`, or a Lean `Name → Option Level`.
+enum Subst<'a> {
+    Lists(&'a List<Name>, &'a List<Level>),
+    Lean(&'a lean_obj::closure::Closure),
+}
+
+/// The substitution and the cache of shared nodes.
 struct Ilp<'a> {
-    ps: &'a List<Name>,
-    us: &'a List<Level>,
+    subst: Subst<'a>,
     cache: PtrMap<Expr, Expr>,
 }
 
 impl Ilp<'_> {
-    /// `getParamSubst ps us n`: the level of the first parameter named `n`.
+    /// The level substituted for the parameter `n`: with lists, `getParamSubst ps us n` (the
+    /// level of the first parameter named `n`); otherwise the Lean function's answer.
     fn param_subst(&self, n: &Name) -> Option<Level> {
-        self.ps
-            .iter()
-            .zip(self.us.iter())
-            .find(|(p, _)| *p == n)
-            .map(|(_, u)| u.clone())
+        match &self.subst {
+            Subst::Lists(ps, us) => ps
+                .iter()
+                .zip(us.iter())
+                .find(|(p, _)| *p == n)
+                .map(|(_, u)| u.clone()),
+            Subst::Lean(s) => {
+                let r = s.apply1(lean_obj::Value::into_obj(n.clone()));
+                <lean_types::Option<Level> as lean_obj::Value>::from_obj(r)
+                    .get()
+                    .cloned()
+            }
+        }
     }
 
     /// `Level.substParams.go u`.
@@ -139,8 +153,7 @@ pub fn instantiate(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
             const { std::cell::Cell::new(None) };
     }
     let mut st = Ilp {
-        ps: &ps,
-        us: &us,
+        subst: Subst::Lists(&ps, &us),
         cache: CACHE.take().unwrap_or_default(),
     };
     let r = st.visit(e);
@@ -149,9 +162,23 @@ pub fn instantiate(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
     r
 }
 
+/// `instantiateLevelParamsCore s e`: `e.replace replaceFn` with the Lean substitution `s`.
+pub fn instantiate_core(s: &lean_obj::closure::Closure, e: &Expr) -> Expr {
+    let mut st = Ilp {
+        subst: Subst::Lean(s),
+        cache: PtrMap::default(),
+    };
+    st.visit(e)
+}
+
 /// The other entries of `src/Lean/Util/InstantiateLevelParams.lean`: the substitution is the same
 /// (the first parameter of that name, while both lists last), so each runs [`instantiate`].
 pub mod exports {
+
+    /// `instantiateLevelParamsCore s e` (`s` a Lean `Name → Option Level`).
+    pub fn instantiate_level_params_core(s: lean_obj::Obj, e: &Expr) -> Expr {
+        super::instantiate_core(&lean_obj::closure::Closure::from_obj(s), e)
+    }
     use super::*;
     use lean_obj::LArray;
 

@@ -1092,3 +1092,4 @@ Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_d
 # pending (batch off until the landing gate): Lean.Meta.AbstractMVars.abstractExprMVars = abstract_mvars::exports::abstract_expr_mvars_e
 # pending (batch off until the landing gate): Lean.Meta.AbstractMVars.mkFreshId = abstract_mvars::exports::mk_fresh_id_e
 # pending (batch off until the landing gate): Lean.Meta.AbstractMVars.mkFreshFVarId = abstract_mvars::exports::mk_fresh_fvar_id_e
+# pending (batch off until the landing gate): Lean.Expr.instantiateLevelParamsCore = level_params::exports::instantiate_level_params_core

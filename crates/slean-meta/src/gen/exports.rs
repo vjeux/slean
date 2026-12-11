@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 61eb73f15689577c
+//! ports.txt fingerprint: 9513ca6eb79b3206
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6399,6 +6399,14 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_unificationhint_pending;
     global l___private_Lean_Meta_UnificationHint_0__Lean_Meta_config = crate::closed_terms::unification_hint_config;
+}
+
+lean_obj::export! {
+    pending lean_util_instantiatelevelparams_pending;
+    port "Lean.Expr.instantiateLevelParamsCore" = crate::level_params::exports::instantiate_level_params_core {
+        fn l_Lean_Expr_instantiateLevelParamsCore(x0: lean_obj::Obj, x1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Expr_instantiateLevelParamsCore___boxed;
+    }
 }
 
 lean_obj::export! {
