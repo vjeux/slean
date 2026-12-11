@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8a9cca8a2182355b
+//! ports.txt fingerprint: 05bfbb28bdb08d25
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6423,6 +6423,34 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_instances_pending;
+    port "Lean.Meta.getDefaultInstancesPriorities" = crate::generic::get_default_instances_priorities {
+        fn l_Lean_Meta_getDefaultInstancesPriorities(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_getDefaultInstancesPriorities___redArg(x1, x2);
+    }
+    port "Lean.Meta.getDefaultInstances" = crate::generic::get_default_instances {
+        fn l_Lean_Meta_getDefaultInstances(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_getDefaultInstances___redArg(x1, x2, x3);
+    }
+    port "Lean.Meta.Instances.erase" = crate::generic::instances_erase {
+        fn l_Lean_Meta_Instances_erase(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::meta::instances::Instances, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Instances_erase___redArg(x1, x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sorry_pending;
+    port "Lean.Meta.forEachSorryM" = crate::generic::for_each_sorry_m {
+        fn l_Lean_Meta_forEachSorryM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_forEachSorryM___redArg(x1, x2, x3, x4, x5);
+    }
+    port "Lean.Declaration.forEachSorryM" = crate::generic::declaration_for_each_sorry_m {
+        fn l_Lean_Declaration_forEachSorryM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::declaration::Declaration, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Declaration_forEachSorryM___redArg(x1, x2, x3, x4, x5);
+    }
 }
 
 lean_obj::export! {

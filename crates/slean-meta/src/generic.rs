@@ -2073,3 +2073,169 @@ pub fn with_instances_type_check_note(
     });
     map_error(ctl, monad, x, f.into_obj())
 }
+
+/// `defaultInstanceExtension.getState env` (its own async mode, no async declaration).
+fn default_instances_state(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> lean_types::lean::meta::instances::DefaultInstances {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let ext_obj = lean_calls::lean::meta::instances::DEFAULT_INSTANCE_EXTENSION.get();
+    let ext =
+        lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext_obj);
+    let am = ext.to_env_extension().async_mode().clone();
+    lean_calls::lean::env_extension::get_state(
+        lean_calls::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
+            .get()
+            .clone(),
+        ext_obj,
+        env.clone(),
+        &am,
+        Name::anonymous(),
+    )
+}
+
+/// `getDefaultInstancesPriorities`: `return (defaultInstanceExtension.getState (← getEnv))
+/// .priorities` through the `Monad` and `MonadEnv` dictionaries.
+pub fn get_default_instances_priorities(
+    monad: Monad<Obj>,
+    env_inst: lean_types::lean::environment::MonadEnv<Obj>,
+) -> Obj {
+    let get_env = dict_field(env_inst.obj(), 0);
+    let cont = Closure::from_fn_with(vec![monad.clone().into_obj()], 1, |caps, args| {
+        use lean_types::lean::meta::instances::DefaultInstancesApi as _;
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            args.into_iter().next().expect("the environment"),
+        );
+        let p = default_instances_state(&env).priorities().clone();
+        monad_pure(Monad::cast_ref(&caps[0]), p.into_obj())
+    });
+    monad_bind(&monad, get_env, cont)
+}
+
+/// `getDefaultInstances className`: the class's default instances (none when absent); while
+/// exporting, only those whose instance is in the environment.
+pub fn get_default_instances(
+    monad: Monad<Obj>,
+    env_inst: lean_types::lean::environment::MonadEnv<Obj>,
+    class_name: Name,
+) -> Obj {
+    let get_env = dict_field(env_inst.obj(), 0);
+    let cont = Closure::from_fn_with(
+        vec![monad.clone().into_obj(), class_name.into_obj()],
+        1,
+        |caps, args| {
+            use lean_containers::TreeMapExt as _;
+            use lean_types::lean::environment::LeanEnvironmentApi as _;
+            use lean_types::lean::meta::instances::DefaultInstancesApi as _;
+            type Insts = lean_types::List<lean_types::Prod<Name, Nat>>;
+            let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+                args.into_iter().next().expect("the environment"),
+            );
+            let map: lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Insts> =
+                Value::from_obj(default_instances_state(&env).default_instances().clone());
+            let insts = map
+                .get(lean_containers::name::quick_cmp, Name::cast_ref(&caps[1]))
+                .cloned()
+                .unwrap_or_else(lean_types::List::nil);
+            let insts = if env.is_exporting() {
+                let kept: Vec<_> = insts
+                    .iter()
+                    .filter(|p| {
+                        lean_calls::lean::environment::contains(env.clone(), p.fst().clone(), true)
+                    })
+                    .cloned()
+                    .collect();
+                lean_types::List::from_vec(kept)
+            } else {
+                insts
+            };
+            monad_pure(Monad::cast_ref(&caps[0]), insts.into_obj())
+        },
+    );
+    monad_bind(&monad, get_env, cont)
+}
+
+/// `Instances.erase d declName`: Lean's error unless `declName` is an instance, then
+/// `d.eraseCore declName`.
+pub fn instances_erase(
+    monad: Monad<Obj>,
+    err: lean_types::lean::exception::MonadError<Obj>,
+    d: lean_types::lean::meta::instances::Instances,
+    decl_name: Name,
+) -> Obj {
+    use lean_containers::PersistentHashMapExt as _;
+    let erased = crate::instances::instances_erase_core(d.clone(), decl_name.clone());
+    let check = if crate::instances::instance_names(&d).contains(&decl_name) {
+        monad_pure(&monad, Obj::boxed(0))
+    } else {
+        let msg = slean_core::m!(
+            "`",
+            lean_calls::lean::message::of_const_name(decl_name, false),
+            "` does not have [instance] attribute"
+        );
+        lean_calls::lean::exception::throw_error::<Obj>(monad.clone(), err, msg)
+    };
+    let cont = Closure::from_fn_with(
+        vec![monad.clone().into_obj(), erased.into_obj()],
+        1,
+        |caps, _| monad_pure(Monad::cast_ref(&caps[0]), caps[1].clone()),
+    );
+    monad_bind(&monad, check, cont)
+}
+
+/// `Meta.forEachSorryM e fn`: Lean's `forEachExpr'` (ForEachExpr is not swapped) visiting `e`,
+/// with `fn` on each sorry (`getSorry?`) and no descent below it.
+pub fn for_each_sorry_m(
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    ctl: MonadControlT<Obj, Obj>,
+    e: Expr,
+    f: Obj,
+) -> Obj {
+    let visit = Closure::from_fn_with(vec![monad.clone().into_obj(), f], 1, |caps, args| {
+        let e = Expr::from_obj(args.into_iter().next().expect("the subterm"));
+        let monad = Monad::cast_ref(&caps[0]);
+        match crate::sorry::get_sorry_q(&e) {
+            Some(s) => {
+                let fs = Closure::cast_ref(&caps[1]).apply1(s.into_obj());
+                let cont = Closure::from_fn_with(vec![caps[0].clone()], 1, |caps, _| {
+                    monad_pure(Monad::cast_ref(&caps[0]), Obj::boxed(0))
+                });
+                monad_bind(monad, fs, cont)
+            }
+            None => monad_pure(monad, Obj::boxed(1)),
+        }
+    });
+    lean_calls::lean::meta::for_each_expr::for_each_expr_prime(
+        monad,
+        lift,
+        ctl,
+        e,
+        visit.into_obj(),
+    )
+}
+
+/// `decl.forEachSorryM fn`: `decl.forExprM (Meta.forEachSorryM · fn)`.
+pub fn declaration_for_each_sorry_m(
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    ctl: MonadControlT<Obj, Obj>,
+    decl: lean_types::lean::declaration::Declaration,
+    f: Obj,
+) -> Obj {
+    let g = Closure::from_fn_with(
+        vec![monad.clone().into_obj(), lift.into_obj(), ctl.into_obj(), f],
+        1,
+        |caps, args| {
+            let e = Expr::from_obj(args.into_iter().next().expect("the expression"));
+            for_each_sorry_m(
+                Monad::cast_ref(&caps[0]).clone(),
+                lean_types::init::prelude::MonadLiftT::cast_ref(&caps[1]).clone(),
+                MonadControlT::cast_ref(&caps[2]).clone(),
+                e,
+                caps[3].clone(),
+            )
+        },
+    );
+    lean_calls::lean::declaration::for_expr_m(monad, decl, g.into_obj())
+}

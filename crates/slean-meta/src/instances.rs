@@ -462,7 +462,7 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::meta::instances::{InstanceEntry as Entry, Instances};
 
-fn instance_names(d: &Instances) -> PersistentHashMap<Name, Entry> {
+pub(crate) fn instance_names(d: &Instances) -> PersistentHashMap<Name, Entry> {
     lean_obj::Value::from_obj(d.instance_names().clone())
 }
 
