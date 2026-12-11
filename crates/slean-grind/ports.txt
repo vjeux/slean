@@ -2023,3 +2023,4 @@ Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map
 # pending: Lean.Meta.Grind.SolverExtension.setMethods = types_solvers::solver_extension_set_methods
 # pending: Lean.Grind.CommRing.Expr.denoteAsRingExpr = arith::comm_ring::semiring_m::expr_denote_as_ring_expr
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM.0.Lean.Grind.CommRing.Expr.denoteAsRingExpr.go = arith::comm_ring::semiring_m::entry_denote_as_ring_expr_go
+# pending: _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.collectConstsWithLevelMVars = e_match_inst::collect_consts_with_level_mvars

@@ -851,3 +851,63 @@ pub fn entry_collect_guards(
 
 #[allow(dead_code)]
 fn _unused(_: Context, _: EMatchTheoremConstraint) {}
+
+/// `collectConstsWithLevelMVars e` (private): the constants of `e` with universe metavariables,
+/// as `Expr.forEach` meets them (pre-order, function before argument, binder type before body)
+/// collected in a `Std.HashSet`, then its array. Subterms met again are skipped (Lean's cache is
+/// structural; skipping by address only revisits subterms whose constants are already in).
+pub fn collect_consts_with_level_mvars(
+    _m: &mut lean_types::monad::CoreM<'_>,
+    e: Expr,
+) -> Res<LArray<Expr>> {
+    use lean_containers::hash_set::HashSetExt;
+    use lean_types::lean::expr::ExprView;
+    let mut set =
+        <lean_types::lean_std::data::hash_set::basic::HashSet<Expr> as HashSetExt<Expr>>::empty();
+    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    let mut stack: Vec<Expr> = vec![e];
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e.obj().addr()) {
+            continue;
+        }
+        let is_const = matches!(e.view(), ExprView::Const { .. });
+        if is_const && e.has_level_mvar() {
+            set = set.insert(e.clone());
+        }
+        // Children pushed in reverse so they pop in Lean's order.
+        match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                stack.push(body.clone());
+                stack.push(binder_type.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                stack.push(body.clone());
+                stack.push(value.clone());
+                stack.push(r#type.clone());
+            }
+            ExprView::App { r#fn, arg } => {
+                stack.push(arg.clone());
+                stack.push(r#fn.clone());
+            }
+            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+                stack.push(expr.clone());
+            }
+            _ => {}
+        }
+    }
+    let out: Vec<Expr> = set.fold(Vec::new(), |mut v, k| {
+        v.push(k.clone());
+        v
+    });
+    Ok(LArray::from_vec(out))
+}
