@@ -1643,7 +1643,7 @@ pub fn workspace_config_mk_decl_fields(
     let acc = rt::add_decl_field_d(
         acc,
         "packagesDir",
-        rt::field(&cfg, 0),
+        cfg.clone(),
         rt::mk_default(&G_64.get().clone(), &cfg),
         &G_33.get().clone(),
         &G_34.get().clone(),
@@ -2248,7 +2248,7 @@ pub fn package_config_mk_decl_fields(
     let acc = rt::add_decl_field_d(
         acc,
         "packagesDir",
-        rt::field(&(rt::field(&cfg, 0)), 0),
+        (rt::field(&cfg, 0)).clone(),
         rt::mk_default(
             &f_49(
                 lean_obj::Obj::boxed(0),
@@ -3877,7 +3877,7 @@ pub fn workspace_config_to_toml(cfg: Obj, acc: Obj) -> Obj {
     let acc = rt::insert_d(
         acc,
         "packagesDir",
-        rt::field(&cfg, 0),
+        cfg.clone(),
         rt::mk_default(&G_64.get().clone(), &cfg),
         f_98(
             lean_obj::Obj::boxed(0),
@@ -4309,7 +4309,7 @@ pub fn package_config_to_toml(
     let acc = rt::insert_d(
         acc,
         "packagesDir",
-        rt::field(&(rt::field(&cfg, 0)), 0),
+        (rt::field(&cfg, 0)).clone(),
         rt::mk_default(
             &f_49(
                 lean_obj::Obj::boxed(0),
