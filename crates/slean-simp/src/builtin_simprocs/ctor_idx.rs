@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/CtorIdx.lean`: `reduceCtorIdx`.
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/CtorIdx.lean` (Copyright Lean FRO, LLC,
+//! Apache 2.0): `reduceCtorIdx`.
 
 use super::*;
 use lean_types::lean::declaration::{ConstructorValApi as _, InductiveValApi as _};

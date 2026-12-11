@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/BitVec.lean`: folding of `BitVec n` literals. The operations
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0): folding of `BitVec n` literals. The operations
 //! themselves are Init's compiled `BitVec` functions, so their semantics are exactly Lean's.
 
 use super::util::eval_prop_step;

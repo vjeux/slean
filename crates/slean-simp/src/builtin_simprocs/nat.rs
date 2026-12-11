@@ -1,7 +1,8 @@
-//! Port of the literal folding part of `BuiltinSimprocs/Nat.lean`: the `Nat` simprocs that fold
-//! arithmetic, comparisons and `==`/`!=` on numerals (`Nat.reduceAdd`, `Nat.reduceLT`, …). The
-//! bitwise, shift, `log2` and offset (`reduceEqDiff`, `reduceLeDiff`, `reduceSubDiff`) simprocs stay
-//! compiled.
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean` (Copyright Amazon.com,
+//! Inc. or its affiliates, Apache 2.0): the `Nat` simprocs that fold arithmetic, bitwise
+//! operations, shifts, `log2`, comparisons and `==`/`!=` on numerals (`Nat.reduceAdd`,
+//! `Nat.reduceLT`, …), the offset simprocs (`reduceEqDiff`, `reduceLeDiff`, `reduceSubDiff`, …) and
+//! their helpers.
 
 use super::util::eval_prop_step;
 use super::*;

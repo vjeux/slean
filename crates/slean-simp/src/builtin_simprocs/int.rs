@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/Int.lean`'s literal folding: the `Int` simprocs.
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Int.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0): the `Int` simprocs (literal folding).
 use super::util::eval_prop_step;
 use super::*;
 use lean_obj::Int;

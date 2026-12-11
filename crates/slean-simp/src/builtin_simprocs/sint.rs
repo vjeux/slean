@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/SInt.lean`: what `declare_sint_simprocs` generates for `Int8`,
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0): what `declare_sint_simprocs` generates for `Int8`,
 //! `Int16`, `Int32` and `Int64` (literal folding with two's-complement wrapping), and
 //! `ISize.reduceToNatClampNeg`. Values are kept sign-extended in an `i64`. `reduceNeg`, `reduceEq`,
 //! `reduceNe`, `reduceBEq`, `reduceBNe` and `isValue` stay compiled: the macro declares them with

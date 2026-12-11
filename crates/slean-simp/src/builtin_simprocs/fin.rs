@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/Fin.lean`: folding of `Fin n` literals (arithmetic modulo `n`, bitwise
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0): folding of `Fin n` literals (arithmetic modulo `n`, bitwise
 //! operations, `npow`, comparisons, the casts and `Fin.mk`/`Fin.ofNat`/`Fin.pred`).
 
 use super::nat::{nat_land, nat_lor, nat_shift_left, nat_shift_right, nat_xor};

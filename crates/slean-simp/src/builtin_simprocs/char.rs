@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/Char.lean`: folding of `Char` literals (case conversion, classification,
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0): folding of `Char` literals (case conversion, classification,
 //! `toNat`, `toString`, `val`, comparisons), `Char.ofNatAux`, `default`, and the `Nat.digitChar`
 //! disequalities.
 

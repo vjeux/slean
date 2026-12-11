@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/Util.lean`: `evalPropStep`.
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Util.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0): `evalPropStep`.
 
 use super::*;
 

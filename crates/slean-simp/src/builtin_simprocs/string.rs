@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/String.lean`: folding of `String` literals (`++`, `ofList`, `toList`,
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/String.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0): folding of `String` literals (`++`, `ofList`, `toList`,
 //! `push`, `singleton`, comparisons, `==`/`!=`) and `reduceToSingleton`.
 
 use super::char::{string_to_expr, to_expr as char_to_expr};

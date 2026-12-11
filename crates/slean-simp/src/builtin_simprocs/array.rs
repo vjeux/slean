@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/Array.lean`: `Array.reduceGetElem`, `Array.reduceGetElem?` and
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Array.lean` (Copyright Lean FRO,
+//! Apache 2.0): `Array.reduceGetElem`, `Array.reduceGetElem?` and
 //! `Array.reduceGetElem!`.
 
 use super::*;

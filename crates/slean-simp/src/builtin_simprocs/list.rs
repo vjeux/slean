@@ -1,4 +1,5 @@
-//! Port of `BuiltinSimprocs/List.lean`: `List.reduceReplicate`.
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/List.lean` (Copyright Lean FRO,
+//! Apache 2.0): `List.reduceReplicate`.
 
 use super::*;
 
