@@ -628,10 +628,10 @@ Lean.PrettyPrinter.Delaborator.SubExpr.getPos = delab_consts::sub_expr_get_pos
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.SourceInfo.getExprPos?
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM
 # PrettyPrinter.Basic, Formatter and Parenthesizer leftovers (elab-decl; batch switched on after its landing gate):
-# pending (batch off until the landing gate): Lean.PrettyPrinter.FormatterM.orElse = formatter::entries_or_else::formatter_m_or_else
-# pending (batch off until the landing gate): Lean.PrettyPrinter.instOrElseFormatterM = formatter::entries_or_else::inst_or_else_formatter_m
-# pending (batch off until the landing gate): Lean.PrettyPrinter.OneLine.continuation = formatter::entries_or_else::one_line_continuation
-# pending (batch off until the landing gate): Lean.PrettyPrinter.ParenthesizerM.orElse = parenthesizer::entries_or_else::parenthesizer_m_or_else
-# pending (batch off until the landing gate): Lean.PrettyPrinter.instOrElseParenthesizerM = parenthesizer::entries_or_else::inst_or_else_parenthesizer_m
-# pending (batch off until the landing gate): Lean.PrettyPrinter.Parenthesizer.liftCoreM = parenthesizer::entries_or_else::lift_core_m
-# pending (batch off until the landing gate): Lean.PrettyPrinter.runForNodeKind = pretty_printer::entries_basic::run_for_node_kind
+Lean.PrettyPrinter.FormatterM.orElse = formatter::entries_or_else::formatter_m_or_else
+Lean.PrettyPrinter.instOrElseFormatterM = formatter::entries_or_else::inst_or_else_formatter_m
+Lean.PrettyPrinter.OneLine.continuation = formatter::entries_or_else::one_line_continuation
+Lean.PrettyPrinter.ParenthesizerM.orElse = parenthesizer::entries_or_else::parenthesizer_m_or_else
+Lean.PrettyPrinter.instOrElseParenthesizerM = parenthesizer::entries_or_else::inst_or_else_parenthesizer_m
+Lean.PrettyPrinter.Parenthesizer.liftCoreM = parenthesizer::entries_or_else::lift_core_m
+Lean.PrettyPrinter.runForNodeKind = pretty_printer::entries_basic::run_for_node_kind

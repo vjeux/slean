@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ff230bbcb88c2122
+//! ports.txt fingerprint: 002f70423b7bdd1b
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -227,6 +227,26 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.registerParserCompilers" = crate::parser_compiler::register_parser_compilers {
         fn l_Lean_PrettyPrinter_registerParserCompilers(x0: void) -> eio ();
         boxed l_Lean_PrettyPrinter_registerParserCompilers___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_prettyprinter_basic = "Lean.PrettyPrinter.Basic";
+    initializers runtime_initialize_Lean_PrettyPrinter_Basic, meta_initialize_Lean_PrettyPrinter_Basic, initialize_Lean_PrettyPrinter_Basic;
+    imports [
+        Lean_KeyedDeclsAttribute: runtime_initialize_Lean_KeyedDeclsAttribute, initialize_Lean_KeyedDeclsAttribute;
+    ];
+    phases runtime [runtime_initialize_Lean_KeyedDeclsAttribute] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_PrettyPrinter_backtrackExceptionId];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_PrettyPrinter_Basic_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Basic_613194564____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_backtrackExceptionId] meta [];
+    port "Lean.PrettyPrinter.runForNodeKind" = crate::pretty_printer::entries_basic::run_for_node_kind {
+        fn l_Lean_PrettyPrinter_runForNodeKind(x0: _ O, x1: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PrettyPrinter_runForNodeKind___boxed;
+        red_arg l_Lean_PrettyPrinter_runForNodeKind___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_PrettyPrinter_runForNodeKind___redArg___boxed;
     }
 }
 
@@ -1500,20 +1520,13 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_PrettyPrinter_FormatterM_orElse(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.FormatterM.orElse def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_FormatterM_orElse___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.FormatterM.orElse (boxed)
-        l_Lean_PrettyPrinter_FormatterM_orElse___redArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.FormatterM.orElse._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_FormatterM_orElse___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.FormatterM.orElse._redArg (boxed)
-        l_Lean_PrettyPrinter_instOrElseFormatterM(O) -> O; // Lean.PrettyPrinter.instOrElseFormatterM def (Erased) : Object
-        l_Lean_PrettyPrinter_instOrElseFormatterM___redArg() -> O; // Lean.PrettyPrinter.instOrElseFormatterM._redArg def (Void) : Object
-        l_Lean_PrettyPrinter_instOrElseFormatterM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.instOrElseFormatterM._redArg (boxed)
         l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___boxed(O, O, O, O, O) -> O; // Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3 (boxed)
     ];
     extern_boxed [
         l_Lean_PrettyPrinter_Formatter_interpretParserDescr_x27___boxed = lean_pretty_printer_formatter_interpret_parser_descr(O, O, O, void) -> O; // Lean.PrettyPrinter.Formatter.interpretParserDescr' (boxed, over its extern symbol)
         l_Lean_PrettyPrinter_Formatter_mkAntiquot_formatter_x27___boxed = lean_mk_antiquot_formatter(O, O, u8, u8, O, O, O, O, void) -> O; // Lean.PrettyPrinter.Formatter.mkAntiquot.formatter' (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_PrettyPrinter_OneLine_continuation, l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM];
+    aliases [l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM];
     globals [l_Lean_PrettyPrinter_Formatter_formatterAliasesRef, l_Lean_PrettyPrinter_combinatorFormatterAttribute, l_Lean_PrettyPrinter_formatterAttribute, l_Lean_PrettyPrinter_pp_oneline];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_2023902769____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_formatterAttribute, init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_formatterAttribute___regBuiltin_Lean_PrettyPrinter_formatterAttribute_docString__1, init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_formatterAttribute___regBuiltin_Lean_PrettyPrinter_formatterAttribute_declRange__3, init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4150507199____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_combinatorFormatterAttribute, init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_combinatorFormatterAttribute___regBuiltin_Lean_PrettyPrinter_combinatorFormatterAttribute_docString__1, init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_combinatorFormatterAttribute___regBuiltin_Lean_PrettyPrinter_combinatorFormatterAttribute_declRange__3, init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_Formatter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4236035296____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Formatter_formatterAliasesRef, init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_3543717407____hygCtx___hyg_4_ -> l_Lean_PrettyPrinter_pp_oneline, init l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_1511140997____hygCtx___hyg_2_] meta [];
@@ -1928,6 +1941,16 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_OneLine_pretty(x0: lean_types::init::data::format::basic::Format, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_PrettyPrinter_OneLine_pretty___boxed;
     }
+    port "Lean.PrettyPrinter.FormatterM.orElse" = crate::formatter::entries_or_else::formatter_m_or_else {
+        fn l_Lean_PrettyPrinter_FormatterM_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_PrettyPrinter_FormatterM_orElse___boxed;
+        red_arg l_Lean_PrettyPrinter_FormatterM_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_PrettyPrinter_FormatterM_orElse___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.instOrElseFormatterM" = crate::formatter::entries_or_else::inst_or_else_formatter_m {
+        fn l_Lean_PrettyPrinter_instOrElseFormatterM(x0: _ O) -> lean_types::init::prelude::OrElse<lean_obj::Obj>;
+        red_arg l_Lean_PrettyPrinter_instOrElseFormatterM___redArg(void) boxed l_Lean_PrettyPrinter_instOrElseFormatterM___redArg___boxed;
+    }
+    global l_Lean_PrettyPrinter_OneLine_continuation = crate::formatter::entries_or_else::one_line_continuation;
 }
 
 lean_obj::export! {
@@ -1943,17 +1966,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_PrettyPrinter_ParenthesizerM_orElse(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ParenthesizerM.orElse def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_ParenthesizerM_orElse___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ParenthesizerM.orElse (boxed)
-        l_Lean_PrettyPrinter_ParenthesizerM_orElse___redArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ParenthesizerM.orElse._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_ParenthesizerM_orElse___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ParenthesizerM.orElse._redArg (boxed)
-        l_Lean_PrettyPrinter_Parenthesizer_liftCoreM(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.liftCoreM def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.liftCoreM (boxed)
-        l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___redArg(O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.liftCoreM._redArg def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___redArg___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.liftCoreM._redArg (boxed)
-        l_Lean_PrettyPrinter_instOrElseParenthesizerM(O) -> O; // Lean.PrettyPrinter.instOrElseParenthesizerM def (Erased) : Object
-        l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg() -> O; // Lean.PrettyPrinter.instOrElseParenthesizerM._redArg def (Void) : Object
-        l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.instOrElseParenthesizerM._redArg (boxed)
         l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___boxed(O, O, O, O, O) -> O; // Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1 (boxed)
     ];
     extern_boxed [
@@ -2334,14 +2346,19 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_basic_pending;
-    port "Lean.PrettyPrinter.runForNodeKind" = crate::pretty_printer::entries_basic::run_for_node_kind {
-        fn l_Lean_PrettyPrinter_runForNodeKind(x0: _ O, x1: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_PrettyPrinter_runForNodeKind___boxed;
-        red_arg l_Lean_PrettyPrinter_runForNodeKind___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_PrettyPrinter_runForNodeKind___redArg___boxed;
+    port "Lean.PrettyPrinter.ParenthesizerM.orElse" = crate::parenthesizer::entries_or_else::parenthesizer_m_or_else {
+        fn l_Lean_PrettyPrinter_ParenthesizerM_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_ParenthesizerM_orElse___boxed;
+        red_arg l_Lean_PrettyPrinter_ParenthesizerM_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_PrettyPrinter_ParenthesizerM_orElse___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.instOrElseParenthesizerM" = crate::parenthesizer::entries_or_else::inst_or_else_parenthesizer_m {
+        fn l_Lean_PrettyPrinter_instOrElseParenthesizerM(x0: _ O) -> lean_types::init::prelude::OrElse<lean_obj::Obj>;
+        red_arg l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg(void) boxed l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.liftCoreM" = crate::parenthesizer::entries_or_else::lift_core_m {
+        fn l_Lean_PrettyPrinter_Parenthesizer_liftCoreM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___boxed;
+        red_arg l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___redArg(x1, x4 borrowed, x5 borrowed, void) boxed l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___redArg___boxed;
     }
 }
 
@@ -2540,37 +2557,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_prettyprinter_formatter_pending;
-    port "Lean.PrettyPrinter.FormatterM.orElse" = crate::formatter::entries_or_else::formatter_m_or_else {
-        fn l_Lean_PrettyPrinter_FormatterM_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::FormatterM<'_>;
-        boxed l_Lean_PrettyPrinter_FormatterM_orElse___boxed;
-        red_arg l_Lean_PrettyPrinter_FormatterM_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_PrettyPrinter_FormatterM_orElse___redArg___boxed;
-    }
-    port "Lean.PrettyPrinter.instOrElseFormatterM" = crate::formatter::entries_or_else::inst_or_else_formatter_m {
-        fn l_Lean_PrettyPrinter_instOrElseFormatterM(x0: _ O) -> lean_types::init::prelude::OrElse<lean_obj::Obj>;
-        red_arg l_Lean_PrettyPrinter_instOrElseFormatterM___redArg(void) boxed l_Lean_PrettyPrinter_instOrElseFormatterM___redArg___boxed;
-    }
-    global l_Lean_PrettyPrinter_OneLine_continuation = crate::formatter::entries_or_else::one_line_continuation;
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_parenthesizer_pending;
-    port "Lean.PrettyPrinter.ParenthesizerM.orElse" = crate::parenthesizer::entries_or_else::parenthesizer_m_or_else {
-        fn l_Lean_PrettyPrinter_ParenthesizerM_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
-        boxed l_Lean_PrettyPrinter_ParenthesizerM_orElse___boxed;
-        red_arg l_Lean_PrettyPrinter_ParenthesizerM_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_PrettyPrinter_ParenthesizerM_orElse___redArg___boxed;
-    }
-    port "Lean.PrettyPrinter.instOrElseParenthesizerM" = crate::parenthesizer::entries_or_else::inst_or_else_parenthesizer_m {
-        fn l_Lean_PrettyPrinter_instOrElseParenthesizerM(x0: _ O) -> lean_types::init::prelude::OrElse<lean_obj::Obj>;
-        red_arg l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg(void) boxed l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg___boxed;
-    }
-    port "Lean.PrettyPrinter.Parenthesizer.liftCoreM" = crate::parenthesizer::entries_or_else::lift_core_m {
-        fn l_Lean_PrettyPrinter_Parenthesizer_liftCoreM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
-        boxed l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___boxed;
-        red_arg l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___redArg(x1, x4 borrowed, x5 borrowed, void) boxed l_Lean_PrettyPrinter_Parenthesizer_liftCoreM___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    entry_points [lean_parser, lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
+    entry_points [lean_parser, lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_basic, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
 }
