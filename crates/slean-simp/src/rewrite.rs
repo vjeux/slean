@@ -1621,6 +1621,15 @@ pub fn mk_seval_context(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `withPreservedCache x`.
+    pub fn with_preserved_cache_e(m: &mut SimpM<'_>, x: Obj) -> R<Obj> {
+        super::with_preserved_cache(m, |m| {
+            lean_obj::closure::Closure::cast_ref(&x)
+                .call(m, Vec::new())
+                .map_err(Exception::from_obj)
+        })
+    }
+
     /// `andThen f g e` with `f`, `g` Lean simprocs.
     pub fn and_then_e(m: &mut SimpM<'_>, f: Obj, g: Obj, e: Expr) -> R<Step> {
         let call = |m: &mut SimpM<'_>, p: &Obj, e: &Expr| -> R<Step> {

@@ -2245,6 +2245,68 @@ pub fn dsimp_goal(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// Runs the Lean action `x : SimpM α`.
+    fn run_simp_action(m: &mut SimpM<'_>, x: &lean_obj::Obj) -> R<lean_obj::Obj> {
+        lean_obj::closure::Closure::cast_ref(x)
+            .call(m, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+    /// `withSimpIndexConfig x`.
+    pub fn with_simp_index_config_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+        super::with_simp_index_config(m, |m| run_simp_action(m, &x))
+    }
+    /// `withSimpMetaConfig x`.
+    pub fn with_simp_meta_config_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+        super::with_simp_meta_config(m, |m| run_simp_action(m, &x))
+    }
+    /// `withFreshCache x`.
+    pub fn with_fresh_cache_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+        super::with_fresh_cache(m, |m| run_simp_action(m, &x))
+    }
+    /// `withParent parent f`.
+    pub fn with_parent_e(m: &mut SimpM<'_>, parent: Expr, f: lean_obj::Obj) -> R<lean_obj::Obj> {
+        super::with_parent(m, &parent, |m| run_simp_action(m, &f))
+    }
+    /// `withIncDischargeDepth x`: `dischargeDepth + 1` (UInt32, wrapping).
+    pub fn with_inc_discharge_depth_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+        let ctx = slean_core::rt::core_m::copy_of(m.simp_ctx());
+        let d = ctx.discharge_depth().wrapping_add(1);
+        let ctx = ctx.with_discharge_depth(d);
+        m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
+    }
+    /// `withSimpTheorems s x`.
+    pub fn with_simp_theorems_e(
+        m: &mut SimpM<'_>,
+        s: lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>,
+        x: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        let ctx = slean_core::rt::core_m::copy_of(m.simp_ctx()).with_simp_theorems(s);
+        m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
+    }
+    /// `withInDSimp x`.
+    pub fn with_in_dsimp_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+        let ctx = slean_core::rt::core_m::copy_of(m.simp_ctx()).with_in_d_simp(true);
+        m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
+    }
+    /// `withUserConfig f x`: the context's user options mapped by the Lean function `f`.
+    pub fn with_user_config_e(
+        m: &mut SimpM<'_>,
+        f: lean_obj::Obj,
+        x: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        let ctx = slean_core::rt::core_m::copy_of(m.simp_ctx());
+        let opts = lean_obj::closure::Closure::from_obj(f)
+            .apply1(lean_obj::Value::into_obj(ctx.user_config().clone()));
+        let ctx = ctx.with_user_config(
+            <lean_types::lean::data::options::Options as lean_obj::Value>::from_obj(opts),
+        );
+        m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
+    }
+    /// `getUserConfig`: the context's user options.
+    pub fn get_user_config_e(m: &mut SimpM<'_>) -> R<lean_types::lean::data::options::Options> {
+        Ok(m.simp_ctx().user_config().clone())
+    }
+
     pub fn meta_simp_core(
         m: &mut MetaM<'_>,
         e: Expr,

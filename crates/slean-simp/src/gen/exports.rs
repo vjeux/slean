@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 33d1e79721f9e3dd
+//! ports.txt fingerprint: a7da410a51050110
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3755,6 +3755,56 @@ lean_obj::export! {
     port "Lean.Meta.Simp.dandThen" = crate::rewrite::exports::dand_then_e {
         fn l_Lean_Meta_Simp_dandThen(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_dandThen___boxed;
+    }
+    port "Lean.Meta.Simp.withSimpIndexConfig" = crate::main::exports::with_simp_index_config_e {
+        fn l_Lean_Meta_Simp_withSimpIndexConfig(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withSimpIndexConfig___boxed;
+        red_arg l_Lean_Meta_Simp_withSimpIndexConfig___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_withSimpIndexConfig___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withSimpMetaConfig" = crate::main::exports::with_simp_meta_config_e {
+        fn l_Lean_Meta_Simp_withSimpMetaConfig(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withSimpMetaConfig___boxed;
+        red_arg l_Lean_Meta_Simp_withSimpMetaConfig___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_withSimpMetaConfig___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withFreshCache" = crate::main::exports::with_fresh_cache_e {
+        fn l_Lean_Meta_Simp_withFreshCache(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withFreshCache___boxed;
+        red_arg l_Lean_Meta_Simp_withFreshCache___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_withFreshCache___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withParent" = crate::main::exports::with_parent_e {
+        fn l_Lean_Meta_Simp_withParent(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withParent___boxed;
+        red_arg l_Lean_Meta_Simp_withParent___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_Simp_withParent___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withIncDischargeDepth" = crate::main::exports::with_inc_discharge_depth_e {
+        fn l_Lean_Meta_Simp_withIncDischargeDepth(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withIncDischargeDepth___boxed;
+        red_arg l_Lean_Meta_Simp_withIncDischargeDepth___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_withIncDischargeDepth___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withSimpTheorems" = crate::main::exports::with_simp_theorems_e {
+        fn l_Lean_Meta_Simp_withSimpTheorems(x0: _ O, x1: lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withSimpTheorems___boxed;
+        red_arg l_Lean_Meta_Simp_withSimpTheorems___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_Simp_withSimpTheorems___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withInDSimp" = crate::main::exports::with_in_dsimp_e {
+        fn l_Lean_Meta_Simp_withInDSimp(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withInDSimp___boxed;
+        red_arg l_Lean_Meta_Simp_withInDSimp___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_withInDSimp___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withUserConfig" = crate::main::exports::with_user_config_e {
+        fn l_Lean_Meta_Simp_withUserConfig(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withUserConfig___boxed;
+        red_arg l_Lean_Meta_Simp_withUserConfig___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_Simp_withUserConfig___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.getUserConfig" = crate::main::exports::get_user_config_e {
+        fn l_Lean_Meta_Simp_getUserConfig(x0: slot, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::data::options::Options via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_getUserConfig___boxed;
+        red_arg l_Lean_Meta_Simp_getUserConfig___redArg(x1 borrowed, void) boxed l_Lean_Meta_Simp_getUserConfig___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withPreservedCache" = crate::rewrite::exports::with_preserved_cache_e {
+        fn l_Lean_Meta_Simp_withPreservedCache(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withPreservedCache___boxed;
+        red_arg l_Lean_Meta_Simp_withPreservedCache___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_withPreservedCache___redArg___boxed;
     }
 }
 
