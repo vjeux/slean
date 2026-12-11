@@ -516,13 +516,12 @@ pub mod exports {
 // coordinator 16:46).
 
 lean_obj::import! {
-    pap fn id_pap(alpha: Obj) -> Closure = "l_id___boxed" / 2;
     pap fn string_to_message_data_pap() -> Closure = "l_Lean_stringToMessageData" / 1;
 }
 
 /// `instToModuleModule`: `⟨id⟩`.
 pub fn inst_to_module_module() -> Obj {
-    id_pap(Obj::boxed(0)).into_obj()
+    Closure::from_fn_with(vec![], 1, |_, mut a| a.remove(0)).into_obj()
 }
 
 /// `instToModuleUserWidgetDefinition`: `toModule uwd := { uwd with }`, the module of its
@@ -568,6 +567,24 @@ fn add_panel_widget(
         entry.into_obj(),
         kind,
     )
+}
+
+/// `panelWidgetsExt.add (h, n) kind` on an environment (`ScopedEnvExtension.add`'s three cases;
+/// a scoped entry under `ns`, the current namespace).
+pub(crate) fn add_panel_widget_env(
+    env: lean_types::lean::environment::LeanEnvironment,
+    h: u64,
+    n: Name,
+    kind: u8,
+    ns: Name,
+) -> lean_types::lean::environment::LeanEnvironment {
+    use lean_calls::lean::scoped_env_extension as sext;
+    let entry: Prod<Hash, Name> = Prod::new(Boxed::new(h), n);
+    match kind {
+        0 => sext::add_entry(panel_widgets_ext(), env, entry.into_obj()),
+        1 => sext::add_local_entry(panel_widgets_ext(), env, entry.into_obj()),
+        _ => sext::add_scoped_entry(panel_widgets_ext(), env, ns, entry.into_obj()),
+    }
 }
 
 /// `Lean.Widget.addPanelWidgetGlobal h n`: `panelWidgetsExt.add (h, n)`.

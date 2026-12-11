@@ -2324,8 +2324,30 @@ lean_obj::import! {
     pub fn channel_new_<T0: lean_obj::Value>(capacity1: lean_types::Option<lean_obj::Nat>) -> lean_types::lean_std::sync::channel::Channel<T0> = "l_Std_Channel_new"(_, capacity1);
     /// `Std.Channel.forAsync`
     pub fn channel_for_async<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, f2: lean_obj::Obj, ch3: lean_types::lean_std::sync::channel::Channel<T0>, prio4: lean_obj::Nat) -> lean_types::Task<lean_obj::Obj> = "l_Std_Channel_forAsync"(_, inst1, f2, ch3, prio4);
-    pap fn setup_imports_pap(doc: lean_types::lean::server::utils::DocumentMeta, opts: lean_types::lean::data::options::Options, chan_out: lean_types::lean_std::sync::channel::Channel<lean_types::lean::server::file_worker::OutputMessage>) -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_setupImports___boxed" / 6;
-    pap fn lean_process_pap(setup_imports: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_Lean_process___boxed" / 4;
+    fn setup_imports_c(doc: Obj, opts: Obj, chan_out: Obj, stx: Obj, ctx: &Obj) -> Obj = "l_Lean_Server_FileWorker_setupImports";
+    fn lean_process_c(setup_imports: Obj, old_q: Obj, ctx: &Obj) -> Obj = "l_Lean_Language_Lean_process";
+}
+
+/// `setupImports doc opts chanOut`, the header processing `Lean.process` takes: a function of the
+/// header syntax, the processing context and the world.
+fn setup_imports_closure(doc: Obj, opts: Obj, chan_out: Obj) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn_with(vec![doc, opts, chan_out], 3, |c, a| {
+        setup_imports_c(
+            c[0].clone(),
+            c[1].clone(),
+            c[2].clone(),
+            a[0].clone(),
+            &a[1],
+        )
+    })
+}
+
+/// `Lean.process setupImports`: the processing function of a document (its previous snapshot,
+/// the processing context and the world).
+fn lean_process_closure(setup_imports: Obj) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn_with(vec![setup_imports], 3, |c, a| {
+        lean_process_c(c[0].clone(), a[0].clone(), &a[1])
+    })
 }
 
 /// The document version a notification is for, if it tells one.
@@ -2488,8 +2510,14 @@ pub fn initialize_worker(
         handlers = handlers.insert(cmp_str, method.clone(), info);
     }
     let partial_handlers_ref = LeanRef::alloc(handlers);
-    let processor =
-        lean_process_pap(setup_imports_pap(doc.clone(), opts.clone(), chan_out.clone()).into_obj());
+    let processor = lean_process_closure(
+        setup_imports_closure(
+            doc.clone().into_obj(),
+            opts.clone().into_obj(),
+            chan_out.clone().into_obj(),
+        )
+        .into_obj(),
+    );
     let processor =
         lean_calls::lean::language::basic::mk_incremental_processor(processor.into_obj());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(

@@ -60,16 +60,17 @@ pub fn add_builtin_code_action_provider(decl: Name, provider: Obj) -> Result<Obj
 // The module's constants and instances, built here (spec 002 FR16).
 
 lean_obj::import! {
-    pap fn inst_coe_code_action_lazy_code_action_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Server_instCoeCodeActionLazyCodeAction___lam__0" / 1;
     pap fn code_action_get_file_source_bang_pap() -> lean_obj::closure::Closure = "l_Lean_Server_CodeAction_getFileSource_x21" / 1;
 }
 
 /// `Lean.Server.instCoeCodeActionLazyCodeAction`: `⟨fun c => { eager := c }⟩`.
 pub fn inst_coe_code_action_lazy_code_action()
 -> lean_types::init::coe::Coe<lean_types::lean::server::code_actions::basic::LazyCodeAction> {
-    lean_types::init::coe::Coe::from_obj(
-        inst_coe_code_action_lazy_code_action_lam_0_pap().into_obj(),
-    )
+    let f = lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, mut a| {
+        // `{ eager := c }`: `lazy?` none.
+        Obj::new_ctor(0, [a.remove(0), Obj::boxed(0)], 0).finish()
+    });
+    lean_types::init::coe::Coe::from_obj(f.into_obj())
 }
 
 /// `Lean.Server.instFileSourceCodeAction`: `CodeAction.getFileSource!`.

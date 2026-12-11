@@ -408,13 +408,34 @@ pub fn import_all_unknown_identifiers_code_action(
 // ---------------------------------------------------------------------------------------------
 // The unknown identifier ranges (`BaseIO`: values returned directly)
 
-lean_obj::import! {
-    /// `toSnapshotTree parsedSnap.elabSnap` (`waitUnknownIdentifierRanges`' specialization).
-    fn to_snapshot_tree_elab(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree = "l_Lean_Language_toSnapshotTree___at___00Lean_Server_FileWorker_waitUnknownIdentifierRanges_spec__0";
-    /// `SnapshotTree.foldInfosInRange tree requestedRange init f`.
-    fn fold_infos_in_range(tree: lean_types::lean::language::basic::SnapshotTree, requested_range: Range, init: lean_obj::Obj, f: lean_obj::Obj) -> lean_types::Task<lean_obj::Obj> = "l_Lean_Language_SnapshotTree_foldInfosInRange___redArg";
-    /// `toSnapshotTree doc.initSnap` (`waitAllUnknownIdentifierMessageRanges`' specialization).
-    fn to_snapshot_tree_header(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree = "l_Lean_Language_toSnapshotTree___at___00Lean_Server_FileWorker_waitAllUnknownIdentifierMessageRanges_spec__2";
+/// `toSnapshotTree parsedSnap.elabSnap` (a `CommandElaboratingSnapshot`).
+fn to_snapshot_tree_elab(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree {
+    lean_calls::lean::language::basic::to_snapshot_tree(
+        lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_COMMAND_ELABORATING_SNAPSHOT
+            .get()
+            .clone(),
+        lean_obj::Value::from_obj(s),
+    )
+}
+
+/// `SnapshotTree.foldInfosInRange tree requestedRange init f`.
+fn fold_infos_in_range(
+    tree: lean_types::lean::language::basic::SnapshotTree,
+    requested_range: Range,
+    init: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> lean_types::Task<lean_obj::Obj> {
+    lean_calls::lean::language::lean::util::fold_infos_in_range(tree, requested_range, init, f)
+}
+
+/// `toSnapshotTree doc.initSnap` (a `HeaderParsedSnapshot`).
+fn to_snapshot_tree_header(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree {
+    lean_calls::lean::language::basic::to_snapshot_tree(
+        lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
+            .get()
+            .clone(),
+        lean_obj::Value::from_obj(s),
+    )
 }
 
 type RangeSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Range>;

@@ -472,21 +472,36 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
 
 // The module's constants and instances, built here (spec 002 FR16).
 
-lean_obj::import! {
-    pap fn inst_to_string_rpc_ref_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringRpcRef___lam__0___boxed" / 1;
-}
-
-/// `Lean.Lsp.instToStringRpcRef`: `toString r.p`.
+/// `Lean.Lsp.instToStringRpcRef`: `toString r.p` (the `USize` in decimal).
 pub fn inst_to_string_rpc_ref()
 -> lean_types::init::data::to_string::basic::ToString<lean_types::Boxed<usize>> {
-    lean_types::init::data::to_string::basic::ToString::from_obj(
-        inst_to_string_rpc_ref_lam_0_pap().into_obj(),
-    )
+    let f = lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, a| {
+        let p = Boxed::<usize>::from_obj(a[0].clone()).get();
+        LString::new(&p.to_string()).into_obj()
+    });
+    lean_types::init::data::to_string::basic::ToString::from_obj(f.into_obj())
 }
 
-lean_obj::import! {
-    pap fn with_rpc_ref_rpc_encode_pap(ty: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcEncode___boxed" / 4;
-    pap fn with_rpc_ref_rpc_decode_pap(ty: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___boxed" / 4;
+/// `rpcEncode` of `WithRpcRef` under the type's name, a function of the reference and the store.
+fn with_rpc_ref_rpc_encode_closure(inst: Obj) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn_with(vec![inst], 2, |c, a| {
+        inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_encode(
+            TypeName::from_obj(c[0].clone()),
+            WithRpcRef::cast_ref(&a[0]),
+            RpcObjectStore::from_obj(a[1].clone()),
+        )
+    })
+}
+
+/// `rpcDecode` of `WithRpcRef` under the type's name, a function of the JSON and the store.
+fn with_rpc_ref_rpc_decode_closure(inst: Obj) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn_with(vec![inst], 2, |c, a| {
+        inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
+            TypeName::from_obj(c[0].clone()),
+            Json::from_obj(a[0].clone()),
+            RpcObjectStore::cast_ref(&a[1]),
+        )
+    })
 }
 
 /// `Lean.Server.instRpcEncodableWithRpcRefOfTypeName`: `rpcEncode`/`rpcDecode` through the
@@ -498,7 +513,7 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name(
 > {
     let inst = lean_obj::Value::into_obj(inst);
     crate::support::rpc_encodable(
-        with_rpc_ref_rpc_encode_pap(lean_obj::Obj::boxed(0), inst.clone()),
-        with_rpc_ref_rpc_decode_pap(lean_obj::Obj::boxed(0), inst),
+        with_rpc_ref_rpc_encode_closure(inst.clone()),
+        with_rpc_ref_rpc_decode_closure(inst),
     )
 }

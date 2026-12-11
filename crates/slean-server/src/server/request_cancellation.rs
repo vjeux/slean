@@ -133,9 +133,13 @@ pub fn cancellable_m_run_red_arg(tk: Obj, x: Obj) -> Obj {
 
 // The monad-generic definitions (PORTING.md: plain Rust over the caller's `Monad` dictionary).
 
-lean_obj::import! {
-    pap fn was_cancelled_by_cancel_request_pap(tk: Obj) -> Closure = "l_Lean_Server_RequestCancellationToken_wasCancelledByCancelRequest___boxed" / 2;
-    pap fn cancellable_t_check_cancelled_pap(ty: Obj, inst_monad: Obj, inst_lift: Obj) -> Closure = "l_Lean_Server_CancellableT_checkCancelled___boxed" / 4;
+/// `tk.wasCancelledByCancelRequest`, a `BaseIO Bool` action (a closure of the world).
+fn was_cancelled_by_cancel_request_action(tk: RequestCancellationToken) -> Closure {
+    Closure::from_fn_with(vec![tk.into_obj()], 1, |c, _| {
+        let tk = RequestCancellationToken::cast_ref(&c[0]);
+        let b = request_cancellation_token_was_cancelled_by_cancel_request(tk);
+        lean_obj::closure::est_out(Ok(Obj::boxed(b as usize)))
+    })
 }
 
 /// `Lean.Server.CancellableT.run tk x`: `x tk`.
@@ -159,7 +163,7 @@ pub fn cancellable_t_check_cancelled(
     let d = slean_data::monad::Dict::new(&inst_monad);
     let lifted = Closure::from_obj(inst_lift.into_obj()).apply2(
         Obj::boxed(0),
-        was_cancelled_by_cancel_request_pap(tk.clone().into_obj()).into_obj(),
+        was_cancelled_by_cancel_request_action(tk.clone()).into_obj(),
     );
     // The instance is the continuation's capture (spec 003 FR13).
     d.bind_with(lifted, vec![d.inst()], |c, cancelled| {
@@ -180,10 +184,16 @@ pub fn inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io(
     inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
 ) -> lean_types::lean::server::request_cancellation::MonadCancellable<Obj> {
     Value::from_obj(
-        cancellable_t_check_cancelled_pap(
-            Obj::boxed(0),
-            inst_monad.into_obj(),
-            inst_lift.into_obj(),
+        Closure::from_fn_with(
+            vec![inst_monad.into_obj(), inst_lift.into_obj()],
+            1,
+            |c, a| {
+                cancellable_t_check_cancelled(
+                    Value::from_obj(c[0].clone()),
+                    Value::from_obj(c[1].clone()),
+                    RequestCancellationToken::cast_ref(&a[0]),
+                )
+            },
         )
         .into_obj(),
     )

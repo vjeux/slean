@@ -862,9 +862,12 @@ fn for_eligible_decls_with_cancellation(
     Ok(Except::ok(unit()))
 }
 
-lean_obj::import! {
-    /// `Trie.findPrefix t pre` (`Lean.Data.Trie.findPrefix`, the type argument dropped).
-    fn trie_find_prefix(t: &lean_types::lean::data::trie::Trie<LString>, pre: &LString) -> LArray<LString> = "l_Lean_Data_Trie_findPrefix___redArg";
+/// `Trie.findPrefix t pre` (`Lean.Data.Trie.findPrefix`).
+fn trie_find_prefix(
+    t: &lean_types::lean::data::trie::Trie<LString>,
+    pre: &LString,
+) -> LArray<LString> {
+    lean_calls::lean::data::trie::find_prefix(t, pre)
 }
 
 /// `idCompletionCore ctx stx id hoverInfo danglingDot`.

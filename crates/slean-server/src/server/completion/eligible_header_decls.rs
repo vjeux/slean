@@ -189,10 +189,34 @@ pub fn allow_completion(
             && completion_name_calls::allow_completion(env, decl_name))
 }
 
-lean_obj::import! {
-    pap fn get_eligible_header_decls_pap(env: Obj) -> Closure = "l_Lean_Server_Completion_getEligibleHeaderDecls___boxed" / 6;
-    pap fn get_completion_kind_for_decl_pap(c: Obj) -> Closure = "l_Lean_Server_Completion_getCompletionKindForDecl___boxed" / 6;
-    pap fn get_completion_tags_for_decl_pap(n: Obj) -> Closure = "l_Lean_Server_Completion_getCompletionTagsForDecl___boxed" / 6;
+/// `getEligibleHeaderDecls env`, a `MetaM` action.
+fn get_eligible_header_decls_action(env: Obj) -> Closure {
+    let env = lean_obj::Shared::new(env);
+    crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+        get_eligible_header_decls(m, LeanEnvironment::from_obj(env.get().clone()))
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    })
+}
+
+/// `getCompletionKindForDecl c`, a `MetaM` action.
+fn get_completion_kind_for_decl_action(c: Obj) -> Closure {
+    let c = lean_obj::Shared::new(c);
+    crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+        get_completion_kind_for_decl(m, ConstantInfo::cast_ref(c.get()))
+            .map(|k| Obj::boxed(k as u8 as usize))
+            .map_err(Value::into_obj)
+    })
+}
+
+/// `getCompletionTagsForDecl n`, a `MetaM` action.
+fn get_completion_tags_for_decl_action(n: Obj) -> Closure {
+    let n = lean_obj::Shared::new(n);
+    crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+        get_completion_tags_for_decl(m, Name::from_obj(n.get().clone()))
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    })
 }
 
 /// `Lean.Server.Completion.forEligibleDeclsM f` (monad-generic, over the caller's dictionaries):
@@ -214,7 +238,7 @@ pub fn for_eligible_decls_m(
         let d = slean_data::monad::Dict::of(&c[0]);
         let lifted = Closure::cast_ref(&c[1]).apply2(
             Obj::boxed(0),
-            get_eligible_header_decls_pap(env.clone()).into_obj(),
+            get_eligible_header_decls_action(env.clone()).into_obj(),
         );
         d.bind_with(lifted, vec![c[0].clone(), c[2].clone(), env], |c, decls| {
             let d = slean_data::monad::Dict::of(&c[0]);
@@ -240,8 +264,8 @@ pub fn for_eligible_decls_m(
                     ) {
                         let decl = EligibleDecl::mk(
                             ConstantInfo::from_obj(c.clone()),
-                            get_completion_kind_for_decl_pap(c).into_obj(),
-                            get_completion_tags_for_decl_pap(name.clone().into_obj()).into_obj(),
+                            get_completion_kind_for_decl_action(c).into_obj(),
+                            get_completion_tags_for_decl_action(name.clone().into_obj()).into_obj(),
                         );
                         Closure::from_obj(kaps[0].clone()).apply2(name.into_obj(), decl.into_obj())
                     } else {

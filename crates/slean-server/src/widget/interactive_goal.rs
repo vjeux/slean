@@ -147,16 +147,29 @@ pub fn interactive_goals_append(l: InteractiveGoals, r: &InteractiveGoals) -> In
     InteractiveGoals::mk(LArray::from_vec(goals))
 }
 
-/// `PrettyPrinter.Delaborator.omission reason` as a `Delab` closure.
-fn omission_delab(reason: OmissionReason) -> Obj {
-    omission_pap(reason.into_obj()).into_obj()
+lean_obj::import! {
+    /// `Lean.PrettyPrinter.Delaborator.omission reason` in `DelabM` (its six context arguments).
+    fn omission_c(reason: &Obj, a1: &Obj, a2: &Obj, a3: &Obj, a4: &Obj, a5: &Obj, a6: &Obj) -> Obj =
+        "l_Lean_PrettyPrinter_Delaborator_omission";
+    /// `Lean.PrettyPrinter.Delaborator.delab` in `DelabM`.
+    fn delab_c(a1: &Obj, a2: &Obj, a3: &Obj, a4: &Obj, a5: &Obj, a6: &Obj) -> Obj =
+        "l_Lean_PrettyPrinter_Delaborator_delab";
 }
 
-lean_obj::import! {
-    /// `Lean.PrettyPrinter.Delaborator.omission reason`, partially applied: a `Delab`.
-    pap fn omission_pap(reason: Obj) -> Closure = "l_Lean_PrettyPrinter_Delaborator_omission___boxed" / 8;
-    /// `Lean.PrettyPrinter.Delaborator.delab` as a `Delab` closure.
-    pap fn delab_pap() -> Closure = "l_Lean_PrettyPrinter_Delaborator_delab___boxed" / 7;
+/// `PrettyPrinter.Delaborator.omission reason` as a `Delab` closure (of `DelabM`'s six context
+/// arguments and the world).
+fn omission_delab(reason: OmissionReason) -> Obj {
+    Closure::from_fn_with(vec![reason.into_obj()], 7, |c, a| {
+        omission_c(&c[0], &a[0], &a[1], &a[2], &a[3], &a[4], &a[5])
+    })
+    .into_obj()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.delab` as a `Delab` closure.
+fn delab_closure() -> Closure {
+    Closure::from_fn_with(vec![], 7, |_, a| {
+        delab_c(&a[0], &a[1], &a[2], &a[3], &a[4], &a[5])
+    })
 }
 
 /// `Lean.Widget.addInteractiveHypothesisBundle hyps ids type value? tactic` (MetaM): `hyps` with
@@ -210,7 +223,7 @@ pub fn add_interactive_hypothesis_bundle(
 
 /// `Delaborator.delab`, the default delaborator of `ppExprTagged`.
 pub(crate) fn default_delab() -> Obj {
-    static D: LeanLazy<Obj> = LeanLazy::new(|| delab_pap().into_obj());
+    static D: LeanLazy<Obj> = LeanLazy::new(|| delab_closure().into_obj());
     D.get().clone()
 }
 
@@ -404,14 +417,17 @@ pub fn goal_to_interactive(
 
 // The module's constants and instances, built here (spec 002 FR16).
 
-lean_obj::import! {
-    pap fn interactive_goals_append_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_InteractiveGoals_append___boxed" / 2;
-}
-
 /// `Lean.Widget.instAppendInteractiveGoals`: `InteractiveGoals.append`.
 pub fn inst_append_interactive_goals()
 -> lean_types::init::prelude::Append<lean_types::lean::widget::interactive_goal::InteractiveGoals> {
-    lean_types::init::prelude::Append::from_obj(interactive_goals_append_pap().into_obj())
+    let f = lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, a| {
+        interactive_goals_append(
+            InteractiveGoals::from_obj(a[0].clone()),
+            InteractiveGoals::cast_ref(&a[1]),
+        )
+        .into_obj()
+    });
+    lean_types::init::prelude::Append::from_obj(f.into_obj())
 }
 
 /// `Lean.Widget.instEmptyCollectionInteractiveGoals`: `⟨#[]⟩`.

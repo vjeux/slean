@@ -1015,9 +1015,23 @@ fn float_to_string(x: f64) -> String {
 
 // ## The `set_library_suggestions` command
 
-lean_obj::import! {
-    fn log_warning_cmd(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logWarning___at___00Lean_LibrarySuggestions_elabSetLibrarySuggestions_spec__3"(msg, m..2);
+/// `logWarning msg` in `CommandElabM` (over its `Monad`, `MonadLog`, `AddMessageContext` and
+/// `MonadOptions` instances).
+fn log_warning_cmd(
+    m: &mut lean_types::monad::CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, Exception> {
+    use lean_calls::lean::elab::command as cmd;
+    let action = lean_calls::lean::log::log_warning::<Obj>(
+        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        msg,
+    );
+    lean_obj::closure::Closure::from_obj(action)
+        .call(m, vec![])
+        .map_err(Exception::from_obj)
 }
 
 /// `Lean.LibrarySuggestions.elabSetLibrarySuggestions`: `set_library_suggestions selector` elaborates

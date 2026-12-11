@@ -5,7 +5,6 @@
 
 use crate::widget::user_widget as uw;
 use lean_calls::lean::widget::user_widget as uw_calls;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
@@ -20,16 +19,36 @@ use slean_meta::basic::MetaOps as _;
 
 type R<T> = Result<T, Exception>;
 
-lean_obj::import! {
-    fn lift_macro_m(m: &mut TermM<'_>, x: Obj) -> Result<Obj, Exception> =
-        "l_Lean_Elab_liftMacroM___at___00Lean_Widget_elabShowPanelWidgetsCmd_spec__1___redArg"(x, m..6);
-    fn add_panel_widget_global_term(m: &mut TermM<'_>, h: u64, n: Name) -> Result<Obj, Exception> =
-        "l_Lean_Widget_addPanelWidgetGlobal___at___00Lean_Widget_elabShowPanelWidgetsCmd_spec__4"(h, n, m..6);
-    fn add_panel_widget_scoped_term(m: &mut TermM<'_>, h: u64, n: Name) -> Result<Obj, Exception> =
-        "l_Lean_Widget_addPanelWidgetScoped___at___00Lean_Widget_elabShowPanelWidgetsCmd_spec__5"(h, n, m..6);
-    fn throw_error_term(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00Lean_Widget_elabShowPanelWidgetsCmd_spec__6___redArg"(msg, m..6);
-    pap fn to_attribute_kind_pap(stx: Syntax) -> Closure = "l_Lean_Elab_toAttributeKind___boxed" / 3;
+/// `throwError msg` in `TermElabM` (`Exception.error` at the current reference, the message in
+/// its full context).
+fn throw_error_term<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
+    slean_meta::synth_instance::throw_error(m.inner_mut(), msg)
+}
+
+/// `liftMacroM (toAttributeKind attr)` in `TermElabM`: `global` (0) without a kind, `scoped` (2;
+/// in the root namespace the macro's error, thrown at its reference) or `local` (1).
+fn attribute_kind_term(m: &mut TermM<'_>, attr: &Syntax) -> R<u8> {
+    let k0 = slean_elab::quot::arg(attr, 0);
+    if slean_elab::quot::is_none(&k0) {
+        return Ok(0);
+    }
+    if !kind_is(&slean_elab::quot::arg(&k0, 0), &term("scoped")) {
+        return Ok(1);
+    }
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_core::rt::trace::TraceM as _;
+    let ctx = m.inner().inner().ctx();
+    if ctx.to_cold().curr_namespace() == &Name::anonymous() {
+        // `throwErrorAt ref msg` with the macro's `ref`, the current one (so `withRef` keeps it).
+        let r = ctx.r#ref().clone();
+        let mm = m.inner_mut();
+        let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            "Scoped attributes must be used inside namespaces",
+        ));
+        let msg = mm.add_message_context(msg)?;
+        return Err(Exception::error(r, msg));
+    }
+    Ok(2)
 }
 
 fn term(k: &str) -> Name {
@@ -200,9 +219,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
     if !kind_is(&spec, &widget("widgetInstanceSpec")) {
         return Err(unsupported());
     }
-    let kind =
-        lean_types::Boxed::<u8>::from_obj(lift_macro_m(m, to_attribute_kind_pap(attr).into_obj())?)
-            .get();
+    let kind = attribute_kind_term(m, &attr)?;
     let wi_expr = elab_widget_instance_spec(m, TSyntax::from_obj(spec.into_obj()))?;
     let wi = uw_calls::eval_widget_instance_unsafe(m.inner_mut(), wi_expr.clone())?;
     use lean_types::lean::widget::types::WidgetInstanceApi as _;
@@ -224,7 +241,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
             )),
             lean_calls::lean::message::indent_expr(wi_expr.clone()),
         );
-        throw_error_term(m, msg)?;
+        return throw_error_term(m, msg);
     }
     {
         use lean_types::lean::declaration::{
@@ -250,11 +267,14 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
             false,
         )?;
     }
-    if kind == 0 {
-        add_panel_widget_global_term(m, h, name)?;
-    } else {
-        add_panel_widget_scoped_term(m, h, name)?;
-    }
+    // `addPanelWidgetGlobal`/`addPanelWidgetScoped h name`: `panelWidgetsExt.add (h, name) kind`.
+    let ns = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        m.inner().inner().ctx().to_cold().curr_namespace().clone()
+    };
+    m.inner_mut()
+        .inner_mut()
+        .modify_env(|env| uw::add_panel_widget_env(env, h, name, kind, ns));
     Ok(())
 }
 
