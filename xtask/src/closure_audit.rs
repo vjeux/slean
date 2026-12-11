@@ -50,17 +50,20 @@ pub fn bound_constructors(src: &str) -> Result<String, String> {
     }
 
 ";
+    // The original monadic constructor is renamed first: the bounded block inserted at `from_fn`
+    // (above it) has a `from_monadic_fn` of its own, which a later first-match rename would hit
+    // instead (Dec 11: every from_monadic_fn site went unaudited that way).
     let out = src
+        .replacen(
+            monadic,
+            "    pub fn from_monadic_fn_unaudited<M: MonadFamily>(",
+            1,
+        )
         .replacen(
             from_fn,
             &format!(
                 "{bounded}    pub fn from_fn_unaudited(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + 'static) -> Closure {{"
             ),
-            1,
-        )
-        .replacen(
-            monadic,
-            "    pub fn from_monadic_fn_unaudited<M: MonadFamily>(",
             1,
         );
     Ok(out)
@@ -285,6 +288,13 @@ mod tests {
         ));
         assert!(out.contains("pub fn from_monadic_fn_unaudited<M: MonadFamily>("));
         assert!(out.contains("Result<Obj, Obj> + Send + Sync + 'static,"));
+        // The bounded constructor keeps the name call sites use; the original is the unbounded twin.
+        assert!(out.contains(
+            "pub fn from_monadic_fn<M: MonadFamily>(\n        arity: usize,\n        f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,"
+        ));
+        assert!(out.contains(
+            "pub fn from_monadic_fn_unaudited<M: MonadFamily>(\n        arity: usize,\n        f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + 'static,"
+        ));
         assert!(bound_constructors("fn other() {}").is_err());
 
         let dir =
