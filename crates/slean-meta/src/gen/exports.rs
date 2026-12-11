@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 284a220c4e5e37bd
+//! ports.txt fingerprint: 110fe221ecb2f7e4
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6257,6 +6257,57 @@ lean_obj::export! {
         fn l_Lean_Meta_MetaM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::basic::Context, x3: lean_types::lean::meta::basic::State, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_MetaM_run_x27___boxed;
         red_arg l_Lean_Meta_MetaM_run_x27___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_run_x27___redArg___boxed;
+    }
+    port "Lean.Meta.withLCtx" = crate::generic::with_lctx {
+        fn l_Lean_Meta_withLCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::local_context::LocalContext, x5: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withLCtx___redArg(x1, x2, x4, x5, x6);
+    }
+    port "Lean.Meta.withLCtx'" = crate::generic::with_lctx_prime {
+        fn l_Lean_Meta_withLCtx_x27(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::local_context::LocalContext, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withLCtx_x27___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withMCtx" = crate::generic::with_mctx {
+        fn l_Lean_Meta_withMCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::metavar_context::MetavarContext, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withMCtx___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withNewMCtxDepth" = crate::generic::with_new_mctx_depth {
+        fn l_Lean_Meta_withNewMCtxDepth(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withNewMCtxDepth___boxed;
+        red_arg l_Lean_Meta_withNewMCtxDepth___redArg(x1, x2, x4, x5) boxed l_Lean_Meta_withNewMCtxDepth___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalInstances" = crate::generic::with_local_instances {
+        fn l_Lean_Meta_withLocalInstances(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::List<lean_types::lean::local_context::LocalDecl>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withLocalInstances___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withIncRecDepth" = crate::generic::with_inc_rec_depth {
+        fn l_Lean_Meta_withIncRecDepth(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withIncRecDepth___redArg(x1, x2, x4);
+    }
+    port "Lean.MVarId.withContext" = crate::generic::mvar_id_with_context {
+        fn l_Lean_MVarId_withContext(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::MVarId, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MVarId_withContext___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withLocalDecl" = crate::generic::with_local_decl {
+        fn l_Lean_Meta_withLocalDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: u8 as lean_types::lean::expr::BinderInfo, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withLocalDecl___boxed;
+        red_arg l_Lean_Meta_withLocalDecl___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_withLocalDecl___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalDeclD" = crate::generic::with_local_decl_d {
+        fn l_Lean_Meta_withLocalDeclD(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withLocalDeclD___redArg(x1, x2, x4, x5, x6);
+    }
+    port "Lean.Meta.withLetDecl" = crate::generic::with_let_decl {
+        fn l_Lean_Meta_withLetDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withLetDecl___boxed;
+        red_arg l_Lean_Meta_withLetDecl___redArg(x1, x2, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_withLetDecl___redArg___boxed;
+    }
+    port "Lean.Meta.withNewLocalInstance" = crate::generic::with_new_local_instance {
+        fn l_Lean_Meta_withNewLocalInstance(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withNewLocalInstance___redArg(x1, x2, x4, x5, x6);
+    }
+    port "Lean.Meta.withNewLocalInstances" = crate::generic::with_new_local_instances {
+        fn l_Lean_Meta_withNewLocalInstances(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::Nat, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withNewLocalInstances___redArg(x1, x2, x4, x5, x6);
     }
 }
 

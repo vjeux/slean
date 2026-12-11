@@ -52,6 +52,7 @@ pub mod for_each_expr;
 pub mod fun_info;
 pub mod generalize_telescope;
 pub mod generalize_vars;
+pub mod generic;
 pub mod get_unfoldable_const;
 pub mod has_assignable_mvar;
 pub mod have_telescope;
