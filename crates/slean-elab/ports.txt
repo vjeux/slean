@@ -1624,3 +1624,4 @@ Lean.Elab.mkElabAttribute = util::mk_elab_attribute
 # pending (batch off until the landing gate): Lean.Elab.Term.TermElabM.parIterGreedyWithCancel = parallel::term_par_iter_greedy_with_cancel
 # pending (batch off until the landing gate): Lean.Elab.Tactic.TacticM.parIterWithCancel = parallel::tactic_par_iter_with_cancel
 # pending (batch off until the landing gate): Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel = parallel::tactic_par_iter_greedy_with_cancel
+# pending (batch off until the landing gate): Lean.Elab.Term.StructInst.mkMissingFieldsHint = struct_inst_hint::mk_missing_fields_hint

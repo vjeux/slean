@@ -161,3 +161,213 @@ pub mod style_entries {
         super::is_single_line_style(m, stx, view)
     }
 }
+
+// ----- `mkMissingFieldsHint`
+
+lean_obj::import! {
+    /// `newFields`: each `fieldName := value` (the value delaborated, or `_`) (this module's
+    /// specialization of `Array.mapM`).
+    fn map_fields(m: &mut lean_types::monad::MetaM<'_>, size: usize, i: usize, fields: lean_obj::Obj) -> Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> =
+        "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__2"(size, i, fields, m..4);
+    /// `(n).fold (init := p) fun _ _ p => p.next s`.
+    fn next_n(s: &lean_obj::LString, n: lean_obj::Nat, p: PosRaw) -> PosRaw =
+        "l___private_Init_Data_Nat_Fold_0__Nat_foldTR_loop___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__3___redArg";
+    /// The first non-whitespace position of a slice.
+    fn skip_whitespace(slice: &lean_obj::Obj, p: lean_obj::Nat) -> lean_obj::Nat =
+        "l_String_Slice_Pos_skipWhile___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__4";
+    /// `Format.line.joinSep fields`.
+    fn join_sep(fields: lean_types::List<lean_obj::LString>, sep: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format =
+        "l_Std_Format_joinSep___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__6";
+    /// `fields.foldl (fun acc s => acc ++ "," ++ .line ++ format s) .nil`.
+    fn fold_single_line(fields: &lean_obj::LArray<lean_obj::LString>, start: usize, stop: usize, init: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format =
+        "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__7";
+    /// `panic msg` (a default `String.Slice`).
+    fn panic_slice(msg: lean_obj::LString) -> lean_obj::Obj = "l_panic___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__5";
+    pap fn code_action_title_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_StructInst_mkMissingFieldsHint___lam__0___boxed" / 1;
+}
+
+/// `String.Pos.Raw.next s p`: past the character at `p` (one byte past the end).
+fn raw_next(s: &str, p: &PosRaw) -> PosRaw {
+    let i = byte_idx(p).unwrap_or(usize::MAX);
+    let n = s
+        .get(i..)
+        .and_then(|t| t.chars().next())
+        .map_or(1, char::len_utf8);
+    pos_raw(i.saturating_add(n))
+}
+
+/// `String.Pos.Raw.isValid s p`: `p` is a character boundary of `s` (its end included).
+fn raw_is_valid(s: &str, p: &PosRaw) -> bool {
+    byte_idx(p).is_some_and(|i| i <= s.len() && s.is_char_boundary(i))
+}
+
+/// The column of `p` (`(fileMap.utf8PosToLspPos p).character`).
+fn col(fm: &lean_types::lean::data::position::FileMap, p: &PosRaw) -> usize {
+    use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
+    let lsp = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(fm.clone(), p);
+    lsp.character().to_u64().map_or(usize::MAX, |n| n as usize)
+}
+
+/// The line of `p`.
+fn line_of(fm: &lean_types::lean::data::position::FileMap, p: &PosRaw) -> usize {
+    use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
+    let lsp = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(fm.clone(), p);
+    lsp.line().to_u64().map_or(usize::MAX, |n| n as usize)
+}
+
+/// `Lean.Elab.Term.StructInst.mkMissingFieldsHint fields stx`: a "Add missing fields:" hint
+/// whose suggestion inserts `f := v` for each missing field, laid out in the instance's style
+/// (single line, or one per line at the fields' indentation).
+pub fn mk_missing_fields_hint(
+    m: &mut lean_types::monad::MetaM<'_>,
+    fields: lean_obj::LArray<
+        lean_types::Prod<
+            lean_types::init::prelude::Name,
+            lean_types::Option<lean_types::lean::expr::Expr>,
+        >,
+    >,
+    stx: Syntax,
+) -> Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> {
+    let fields = fields.into_obj();
+    use lean_types::init::data::format::basic::Format;
+    use lean_types::lean::elab::struct_inst_hint::FieldsHintViewApi as _;
+    let Some(view) = mk_fields_hint_view_q(&stx) else {
+        return Ok(lean_calls::lean::message::NIL.get().clone());
+    };
+    let size = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&fields).len();
+    let new_fields = map_fields(m, size, 0, fields)?;
+    let single = is_single_line_style(m, &stx, &view)?;
+    let text = if single {
+        let acc = fold_single_line(&new_fields, 0, new_fields.len(), Format::nil());
+        // `.group (behavior := .fill)`.
+        Format::group(
+            acc,
+            lean_types::init::data::format::basic::FlattenBehavior::Fill,
+        )
+    } else {
+        let list = lean_types::List::from_vec(new_fields.iter().cloned().collect());
+        join_sep(list, Format::line())
+    };
+    let fm = m.inner().ctx().to_cold().file_map().clone();
+    let indent = match view.init_field_pos_q().get() {
+        Some(p) => col(&fm, p),
+        None => col(&fm, view.opening_pos()).min(col(&fm, view.closing_pos())) + 2,
+    };
+    let leader_line = line_of(&fm, view.leader_pos());
+    let closing_line = line_of(&fm, view.closing_pos());
+    let separated = leader_line < closing_line;
+    let intervening: Option<PosRaw> = if closing_line <= leader_line + 1 {
+        None
+    } else {
+        let src = lean_types::lean::data::position::FileMapApi::source(&fm).clone();
+        let leader_line_end = find_line_end(src.clone(), view.leader_tail_pos());
+        let indent_pos = next_n(
+            &src,
+            lean_obj::Nat::from_u64(indent as u64 + 1),
+            leader_line_end.clone(),
+        );
+        let after = raw_next(src.as_str(), &leader_line_end);
+        let intervening_end = find_line_end(src.clone(), &after);
+        // `Substring.Raw.mk src leaderTailPos interveningEnd`, as a slice (`get!`).
+        let (start, stop) = (view.leader_tail_pos().clone(), intervening_end.clone());
+        let valid = raw_is_valid(src.as_str(), &start)
+            && raw_is_valid(src.as_str(), &stop)
+            && byte_idx(&start) <= byte_idx(&stop);
+        let slice = if valid {
+            lean_obj::Obj::new_ctor(
+                0,
+                [src.clone().into_obj(), start.into_obj(), stop.into_obj()],
+                0,
+            )
+            .finish()
+        } else {
+            panic_slice(lean_calls::init::util::mk_panic_message_with_decl(
+                &lean_obj::LString::new("Init.Data.Option.BasicAux"),
+                &lean_obj::LString::new("Option.get!"),
+                lean_obj::Nat::from_u64(22),
+                lean_obj::Nat::from_u64(14),
+                &lean_obj::LString::new("value is none"),
+            ))
+        };
+        let c = slice.ctor().expect("a slice").clone();
+        let len = lean_obj::Nat::cast_ref(c.field(2))
+            .to_u64()
+            .unwrap_or(0)
+            .saturating_sub(lean_obj::Nat::cast_ref(c.field(1)).to_u64().unwrap_or(0));
+        let skipped = skip_whitespace(&slice, lean_obj::Nat::from_u64(0));
+        if skipped.to_u64() == Some(len) {
+            Some(if byte_idx(&indent_pos) <= byte_idx(&intervening_end) {
+                indent_pos
+            } else {
+                intervening_end
+            })
+        } else {
+            None
+        }
+    };
+    let (pre, post) = if single {
+        (Format::nil(), Format::nil())
+    } else if view.num_fields().to_u64() != Some(0) || (view.has_with() && !separated) {
+        (Format::line(), Format::nil())
+    } else if !separated {
+        (
+            Format::text(lean_obj::LString::new(" ")),
+            Format::text(lean_obj::LString::new(" ")),
+        )
+    } else {
+        match &intervening {
+            None => (Format::line(), Format::nil()),
+            Some(p) => {
+                let n = indent.saturating_sub(col(&fm, p));
+                (
+                    Format::text(lean_obj::LString::new(&" ".repeat(n))),
+                    Format::nil(),
+                )
+            }
+        }
+    };
+    let text = Format::append(Format::append(pre, text), post);
+    let ins = match view.last_field_tail_pos_q().get() {
+        Some(p) => p.clone(),
+        None => intervening.unwrap_or_else(|| view.leader_tail_pos().clone()),
+    };
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let width = lean_calls::lean::meta::try_this::get_input_width(&opts);
+    let s = lean_calls::init::data::format::basic::pretty(
+        text,
+        &width,
+        lean_obj::Nat::from_u64(indent as u64),
+        lean_obj::Nat::from_u64(col(&fm, &ins) as u64),
+    );
+    let sugg = lean_types::lean::meta::try_this::Suggestion::mk(
+        lean_types::lean::meta::try_this::SuggestionText::string(s),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::some(code_action_title_pap().into_obj()),
+    );
+    let range = lean_types::lean::syntax::Range::mk(ins.clone(), ins);
+    let span = lean_calls::lean::syntax::of_range(range, true);
+    let hint = lean_types::lean::meta::hint::Suggestion::mk(
+        sugg,
+        lean_types::Option::some(span),
+        lean_types::Option::none(),
+        lean_types::lean::meta::hint::DiffGranularity::Auto,
+    );
+    lean_calls::lean::meta::hint::hint(
+        m.inner_mut(),
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            "Add missing fields:",
+        )),
+        &lean_obj::LArray::from_vec(vec![hint]),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        false,
+    )
+}
+
+/// `mkMissingFieldsHint._lam_0`: the code action's title.
+pub fn code_action_title(_s: &lean_obj::Obj) -> lean_obj::LString {
+    lean_obj::LString::new("Add missing fields")
+}
