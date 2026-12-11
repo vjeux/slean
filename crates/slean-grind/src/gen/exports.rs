@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8002a268e8f20bad
+//! ports.txt fingerprint: b32e24cdfec26064
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10159,6 +10159,14 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_normSym(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::GrindM<'_>;
         boxed l_Lean_Meta_Grind_normSym___boxed;
         red_arg l_Lean_Meta_Grind_normSym___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_Grind_normSym___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.NormSym.0.Lean.Meta.Grind.addNormSymTheorem" = crate::norm_sym::entry_add_norm_sym_theorem {
+        fn l___private_Lean_Meta_Tactic_Grind_NormSym_0__Lean_Meta_Grind_addNormSymTheorem(x0: lean_types::lean::meta::sym::simp::theorems::Theorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::sym::simp::theorems::Theorems via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_NormSym_0__Lean_Meta_Grind_addNormSymTheorem___boxed;
+    }
+    port "Lean.Meta.Grind.mkNormSymTheorems" = crate::norm_sym::mk_norm_sym_theorems {
+        fn l_Lean_Meta_Grind_mkNormSymTheorems(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_mkNormSymTheorems___boxed;
     }
 }
 
