@@ -2098,6 +2098,10 @@ _private.Lean.Expr.0.Lean.intEqPred = vocab::expr_consts::int_eq_pred
 # pending (runtime, reached batch 13): Lean.LocalContext.foldrM = vocab::local_context::lctx_foldr_m
 # pending (runtime, reached batch 13): Lean.LocalContext.foldr = vocab::local_context::lctx_foldr
 # pending (runtime, reached batch 13): Lean.Expr.numApps = util::num_objs::num_apps
+# pending (runtime, reached batch 13): Lean.KVMap.get? = data::kv_map::kv_get_q
+# pending (runtime, reached batch 13): Lean.KVMap.get = data::kv_map::kv_get
+# pending (runtime, reached batch 13): Lean.KVMap.set = data::kv_map::kv_set
+# pending (runtime, reached batch 13): Lean.KVMap.update = data::kv_map::kv_update
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format

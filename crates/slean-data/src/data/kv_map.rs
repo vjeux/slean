@@ -272,3 +272,60 @@ pub fn data_value_str(v: DataValue) -> LString {
         }
     }
 }
+
+/// A `KVMap.Value α` instance's `(toDataValue, ofDataValue?)` (a two-field structure).
+fn value_methods(inst: &Obj) -> (Closure, Closure) {
+    let c = inst.ctor().expect("a KVMap.Value instance");
+    (
+        Closure::cast_ref(c.field(0)).clone(),
+        Closure::cast_ref(c.field(1)).clone(),
+    )
+}
+
+/// `KVMap.get? m k` (src/Lean/Data/KVMap.lean): `m.find k |>.bind Value.ofDataValue?`.
+pub fn kv_get_q(inst: lean_types::lean::data::kv_map::Value<Obj>, m: &KVMap, k: &Name) -> Obj {
+    match find(m, k).get() {
+        None => lean_types::Option::<Obj>::none().into_obj(),
+        Some(v) => value_methods(inst.as_obj()).1.apply1(v.clone().into_obj()),
+    }
+}
+
+/// `KVMap.get m k defVal`: `m.get? k |>.getD defVal`.
+pub fn kv_get(
+    inst: lean_types::lean::data::kv_map::Value<Obj>,
+    m: &KVMap,
+    k: &Name,
+    def_val: &Obj,
+) -> Obj {
+    let r = kv_get_q(inst, m, k);
+    match lean_types::Option::<Obj>::cast_ref(&r).get() {
+        Some(a) => a.clone(),
+        None => def_val.clone(),
+    }
+}
+
+/// `KVMap.set m k v`: `m.insert k (Value.toDataValue v)`.
+pub fn kv_set(
+    inst: lean_types::lean::data::kv_map::Value<Obj>,
+    m: KVMap,
+    k: Name,
+    v: Obj,
+) -> KVMap {
+    let dv = DataValue::from_obj(value_methods(inst.as_obj()).0.apply1(v));
+    insert(m, k, dv)
+}
+
+/// `KVMap.update m k f`: `m.set k a` when `f (m.get? k)` is `some a`, `m.erase k` otherwise.
+pub fn kv_update(
+    inst: lean_types::lean::data::kv_map::Value<Obj>,
+    m: KVMap,
+    k: Name,
+    f: Obj,
+) -> KVMap {
+    let cur = kv_get_q(inst.clone(), &m, &k);
+    let r = Closure::from_obj(f).apply1(cur);
+    match lean_types::Option::<Obj>::cast_ref(&r).get() {
+        Some(a) => kv_set(inst, m, k, a.clone()),
+        None => erase(m, &k),
+    }
+}
