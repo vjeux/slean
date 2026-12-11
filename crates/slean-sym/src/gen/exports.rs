@@ -5010,6 +5010,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat" = crate::bv_decide::main::entry_bv_unsat {
         fn l___private_Lean_Meta_Tactic_BVDecide_Main_0__Lean_Meta_Tactic_BVDecide_bvUnsat(x0: lean_types::lean::expr::MVarId, x1: lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>, x2: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCert> via lean_types::monad::GrindM<'_>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_Main_0__Lean_Meta_Tactic_BVDecide_bvUnsat___boxed;
@@ -5053,6 +5054,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.passPipeline" = crate::bv_decide::normalize::entry_pass_pipeline {
         fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_passPipeline(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass> via lean_types::monad::PreProcessM<'_>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_passPipeline___boxed;
@@ -5704,6 +5706,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass"] meta [];
     port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_5" = crate::bv_decide::normalize::rewrite::entry_rewrite_rules_run {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__5(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__5___boxed;
@@ -6200,6 +6203,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.Tactic.BVDecide.cegarBlaster" = crate::bv_decide::prover::cegar::entry_cegar_blaster {
         fn l_Lean_Meta_Tactic_BVDecide_cegarBlaster(x0: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCert> via lean_types::monad::LemmaM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_cegarBlaster___boxed;
@@ -6485,6 +6489,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps" = crate::bv_decide::prover::cegar::lemmas::entry_process_new_hyps {
         fn l_Lean_Meta_Tactic_BVDecide_Cegar_processNewHyps(x0: slot, x1: slot restored, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio u8 as lean_types::lean::meta::tactic::bv_decide::prover::cegar::lemmas::ProcessHypResult via lean_types::monad::CegarM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Cegar_processNewHyps___boxed;
@@ -6920,6 +6925,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.Tactic.BVDecide.TacticContext.new" = crate::bv_decide::tactic_context::entry_tactic_context_new {
         fn l_Lean_Meta_Tactic_BVDecide_TacticContext_new(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x2: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext via lean_types::monad::TermM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_TacticContext_new___boxed;

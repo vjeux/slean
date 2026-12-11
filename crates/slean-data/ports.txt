@@ -2598,10 +2598,3 @@ Lean.instBEqTraceResult.beq = derived::lean_inst_beq_trace_result_beq
 Lean.instReprTraceResult.repr = derived::lean_inst_repr_trace_result_repr
 Lean.Util.ParamMinimizer.instReprStatus.repr = derived::lean_util_param_minimizer_inst_repr_status_repr
 # ---- end of derived instances ----
-# tactic-do: Lean.Util.ReplaceLevel (runtime handoff Dec 10): ReplaceLevelImpl's cache at Lean's ABI
-Lean.Expr.ReplaceLevelImpl.cacheSize = util::replace_level::impl_entries::cache_size
-Lean.Expr.ReplaceLevelImpl.cache = util::replace_level::impl_entries::cache
-Lean.Expr.ReplaceLevelImpl.replaceUnsafeM = util::replace_level::impl_entries::replace_unsafe_m
-_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.replaceUnsafeM.visit = util::replace_level::impl_entries::visit
-_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.notAnExpr = util::replace_level::impl_entries::not_an_expr
-Lean.Expr.ReplaceLevelImpl.initCache = util::replace_level::impl_entries::init_cache
