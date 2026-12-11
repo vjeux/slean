@@ -102,6 +102,18 @@ pub fn merge(path: &str, base: &str, ours: &str, theirs: &str) -> (String, usize
             Some(bv)
         } else if bv == ov {
             Some(av)
+        } else if let (None, Some(a), Some(b)) = (ov, av, bv)
+            && entry_of(a) == entry_of(b)
+            && a.trim_start().starts_with('#') != b.trim_start().starts_with('#')
+        {
+            // The same entry added on by one side and pending by the other (both added it; a change
+            // of an existing entry on both sides stays a conflict): on wins, the state one side landed through its gate (Dec 10: runtime
+            // switched ConstantFold's entries on while elab-decl, its new owner, added them pending).
+            Some(if a.trim_start().starts_with('#') {
+                bv
+            } else {
+                av
+            })
         } else {
             None
         };
@@ -366,6 +378,27 @@ mod tests {
 
     /// spec 004 FR13: a deletion and an edit on one side survive a merge with additions on the
     /// other (with `merge=union` the deleted line came back and both versions of the edited line
+    /// spec 004 FR13: the same entry added on by one side and pending by the other merges to on
+    /// (positive control: two different paths still conflict).
+    #[test]
+    fn on_wins_over_the_same_entry_pending() {
+        let p = "crates/x/ports.txt";
+        let (m, c) = merge(
+            p,
+            "# a\n",
+            "# a\nLean.A.f = a::f\n",
+            "# a\n# pending (batch off until the landing gate): Lean.A.f = a::f\n",
+        );
+        assert_eq!((m.as_str(), c), ("# a\nLean.A.f = a::f\n", 0));
+        let (_, c) = merge(
+            p,
+            "# a\n",
+            "# a\nLean.A.f = a::f\n",
+            "# a\n# pending: Lean.A.f = b::f\n",
+        );
+        assert_eq!(c, 1);
+    }
+
     /// stayed); both sides changing one key conflict.
     #[test]
     fn deletions_and_edits_survive_the_merge() {
