@@ -790,6 +790,12 @@ pub fn entry_cancel_rec(inst: Obj, t: Obj) -> Obj {
     Obj::boxed(0)
 }
 
+/// `SnapshotTask.cancelRec` (`α` erased; the `_redArg` with the instance and task typed).
+pub fn entry_cancel_rec_full(inst: ToSnapshotTree<Obj>, t: SnapshotTask<Obj>) -> Obj {
+    cancel_rec(inst.into_obj(), t);
+    Obj::boxed(0)
+}
+
 /// `DynamicSnapshot.toTyped?` (`α` erased).
 pub fn entry_to_typed_q(
     inst: &lean_types::init::dynamic::TypeName<Obj>,
