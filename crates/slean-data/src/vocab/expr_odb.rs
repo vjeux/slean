@@ -423,3 +423,67 @@ pub fn mk_fresh_fvar_id(
         crate::monad::Dict::of(&c[0]).pure(n)
     })
 }
+
+/// Port entries of Lean.Expr's hand-written instances and set constants (src/Lean/Expr.lean):
+/// each closure is a pap of an exported function (spec 002 FR16).
+pub mod inst_entries {
+    use super::*;
+    use lean_obj::closure::Closure;
+
+    lean_obj::import! {
+        pap fn expr_struct_eq_beq_pap() -> Closure = "l_Lean_ExprStructEq_beq___boxed" / 2;
+        pap fn expr_struct_eq_hash_pap() -> Closure = "l_Lean_ExprStructEq_hash___boxed" / 1;
+        pap fn expr_dbg_to_string_pap() -> Closure = "l_Lean_Expr_dbgToString___boxed" / 1;
+        pap fn expr_eqv_pap() -> Closure = "l_Lean_Expr_eqv___boxed" / 2;
+        pap fn expr_hash_pap() -> Closure = "l_Lean_Expr_hash___boxed" / 1;
+        pap fn singleton_fvar_id_set_lam_0_pap() -> Closure = "l_Lean_instSingletonFVarIdFVarIdSet___lam__0" / 1;
+    }
+
+    /// `instance : BEq ExprStructEq := ⟨ExprStructEq.beq⟩`.
+    pub fn expr_struct_eq_inst_beq() -> lean_obj::Obj {
+        expr_struct_eq_beq_pap().into_obj()
+    }
+    /// `instance : Hashable ExprStructEq := ⟨ExprStructEq.hash⟩`.
+    pub fn expr_struct_eq_inst_hashable() -> lean_obj::Obj {
+        expr_struct_eq_hash_pap().into_obj()
+    }
+    /// `instance : ToString ExprStructEq := ⟨fun e => toString e.val⟩` (`Expr.dbgToString`).
+    pub fn expr_struct_eq_inst_to_string() -> lean_obj::Obj {
+        expr_dbg_to_string_pap().into_obj()
+    }
+    /// `instance : BEq Expr where beq := Expr.eqv`.
+    pub fn expr_inst_beq() -> lean_obj::Obj {
+        expr_eqv_pap().into_obj()
+    }
+    /// `instance : Hashable Expr := ⟨Expr.hash⟩`.
+    pub fn expr_inst_hashable() -> lean_obj::Obj {
+        expr_hash_pap().into_obj()
+    }
+    /// `instance : ToString Expr := ⟨Expr.dbgToString⟩`.
+    pub fn expr_inst_to_string() -> lean_obj::Obj {
+        expr_dbg_to_string_pap().into_obj()
+    }
+
+    /// `instance : Singleton FVarId FVarIdSet`: its function's closure (the `_lam_0` vocab::expr ports).
+    pub fn inst_singleton_fvar_id_set() -> lean_obj::Obj {
+        singleton_fvar_id_set_lam_0_pap().into_obj()
+    }
+
+    /// The empty `FVarIdSet`/`MVarIdSet` (`Std.TreeSet`'s `.leaf`, constructor 1), the value of
+    /// their `EmptyCollection` and `Inhabited` instances and those instances' `_aux_1`.
+    pub fn empty_id_set() -> lean_obj::Obj {
+        lean_obj::Obj::boxed(1)
+    }
+    /// The empty `FVarIdHashSet` (`Std.HashSet.empty`: size 0, 16 empty buckets), the value of
+    /// its `EmptyCollection` and `Inhabited` instances and their `_aux_1`.
+    pub fn empty_fvar_id_hash_set() -> lean_obj::Obj {
+        let buckets: lean_obj::LArray<lean_obj::Obj> =
+            lean_obj::LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
+        lean_obj::Obj::new_ctor(
+            0,
+            [lean_obj::Nat::small(0).into_obj(), buckets.into_obj()],
+            0,
+        )
+        .finish()
+    }
+}
