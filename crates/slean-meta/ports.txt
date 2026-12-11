@@ -1536,3 +1536,11 @@ _private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._@.Lean.Meta.CoeAttr.477343235._hy
 _private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2 = meta_startup::coe_attr_add (via Lean.Core.CoreM)
 _private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2 = meta_startup::coe_attr_erase (via Lean.Core.CoreM)
 _private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2 = meta_startup::init_fn_coe_attr
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.583220288._hygCtx._hyg.2 = meta_startup::init_fn_instance_extension
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2 = meta_startup::instance_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2 = meta_startup::instance_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2 = meta_startup::init_fn_instance_attr
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.1412103510._hygCtx._hyg.2 = meta_startup::init_fn_default_instance_extension
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2 = meta_startup::default_instance_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2 = meta_startup::default_instance_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2 = meta_startup::init_fn_default_instance_attr
