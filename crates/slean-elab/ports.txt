@@ -1519,3 +1519,4 @@ Lean.Elab.Command.liftTermElabM._redArg._lam_0 = command::lift_term_elab_m_body 
 Lean.Elab.Command.liftTermElabM._redArg._lam_1 = command::lift_term_elab_m_run (via Lean.Core.CoreM)
 Lean.Elab.Command.liftTermElabM._redArg = command::lift_term_elab_m_red_arg (via Lean.Elab.Command.CommandElabM)
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.addAndCompileExprForEval = builtin_eval_command::add_and_compile_expr_for_eval
+Lean.Elab.Command.elabEvalCoreUnsafe = builtin_eval_command::elab_eval_core_unsafe
