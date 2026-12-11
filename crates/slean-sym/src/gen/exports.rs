@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4ba31e1ccbb2ee52
+//! ports.txt fingerprint: c1c1fbcc39c7565b
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -7245,12 +7245,54 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_predefinition_wf_basic_pending;
+    port "_private.Lean.Elab.PreDefinition.WF.Basic.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Basic.753368024._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_raw_decreasing_by_goal {
+        fn l___private_Lean_Elab_PreDefinition_WF_Basic_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Basic_753368024____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_wf_fix_pending;
+    port "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Fix.34085118._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_definition_wf_replace_rec_apps {
+        fn l___private_Lean_Elab_PreDefinition_WF_Fix_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Fix_34085118____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_wf_guesslex_pending;
+    port "_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.initFn._@.Lean.Elab.PreDefinition.WF.GuessLex.3783957888._hygCtx._hyg.4" = crate::options_startup::init_fn_show_inferred_termination_by {
+        fn l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_initFn_00___x40_Lean_Elab_PreDefinition_WF_GuessLex_3783957888____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_wf_preprocess_pending;
+    port "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.initFn._@.Lean.Elab.PreDefinition.WF.Preprocess.4121217895._hygCtx._hyg.4" = crate::options_startup::init_fn_wf_preprocess {
+        fn l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_initFn_00___x40_Lean_Elab_PreDefinition_WF_Preprocess_4121217895____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_sym_arith_norm_pending;
     port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.3918386688._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_terms {
         fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_3918386688____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
     port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.1646479203._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_degree {
         fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_1646479203____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_symm_pending;
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4" = crate::options_startup::init_fn_sym_debug {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_3481378630____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_attr_pending;
+    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1794396972._hygCtx._hyg.4" = crate::options_startup::init_fn_sat_solver {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
     }
 }
 

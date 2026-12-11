@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a28820772e608741
+//! ports.txt fingerprint: e7793a8d5a4d4d27
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1877,6 +1877,13 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.938150806._hygCtx._hyg.2" = crate::auto_try_startup::init_fn_auto_try_trace_class {
         fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_938150806____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_try_pending;
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Try.1610017672._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_tactic_try_only_user_suggestions {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Try_1610017672____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 

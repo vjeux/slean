@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7077f49f1cc4580f
+//! ports.txt fingerprint: 5eeb0168303c818d
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -373,6 +373,10 @@ lean_obj::export! {
     port "Lean.Doc.registerDocMVar" = crate::elab::doc_string::register_doc_m_var {
         fn l_Lean_Doc_registerDocMVar(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::message::MessageData, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_Doc_registerDocMVar___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.nameOrBuiltinName" = crate::elab::doc_string::name_or_builtin_name_generic {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_nameOrBuiltinName(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_DocString_0__Lean_Doc_nameOrBuiltinName___redArg(x1, x2, x3);
     }
     port "_private.Lean.Elab.DocString.0.Lean.Doc.mkArg" = crate::elab::doc_string::mk_arg {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_mkArg(x0: lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DocM<'_>;
@@ -1170,8 +1174,6 @@ lean_obj::export! {
         l_Lean_Doc_parseContent___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseContent._redArg def (Object, TObject, Object, Object, Object, Object, Object, TObject, Object) : TObject
         l_Lean_Doc_parseContent_x27(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseContent' def (Erased, Object, TObject, Object, TObject, Object, Object, Object, TObject, Object) : TObject
         l_Lean_Doc_parseContent_x27___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseContent'._redArg def (Object, TObject, Object, TObject, Object, Object, Object, TObject, Object) : TObject
-        l_Lean_Doc_parseQuotedStrLit(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseQuotedStrLit def (Erased, Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
-        l_Lean_Doc_parseQuotedStrLit___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseQuotedStrLit._redArg def (Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
         l_Lean_Doc_parseStrLit(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseStrLit def (Erased, Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
         l_Lean_Doc_parseStrLit___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseStrLit._redArg def (Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
         l_Lean_Doc_parseStrLit_x27(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseStrLit' def (Erased, Object, TObject, Object, TObject, Object, Object, Object, TObject) : TObject
@@ -1210,6 +1212,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange.isBlank" = crate::elab::doc_string::builtin::parsing::argument_range_is_blank {
         fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_argumentRange_isBlank(x0: lean_types::init::prelude::TSyntax) -> bool;
         boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_argumentRange_isBlank___boxed;
+    }
+    port "Lean.Doc.parseQuotedStrLit" = crate::elab::doc_string::builtin::parsing::parse_quoted_str_lit_generic {
+        fn l_Lean_Doc_parseQuotedStrLit(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::data::position::MonadFileMap<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::lean::log::MonadLog<lean_obj::Obj>, x6: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x7: lean_obj::Obj, x8: lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_parseQuotedStrLit___redArg(x1, x2, x3, x4, x5, x6, x7, x8);
     }
 }
 

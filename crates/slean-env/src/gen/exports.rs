@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6f88fbfd9e55b999
+//! ports.txt fingerprint: 0084d32d14d5a394
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3499,6 +3499,13 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_adddecl_pending;
+    port "_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4" = crate::options_startup::init_fn_warn_sorry {
+        fn l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_1069955831____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
     pending lean_corem_pending;
     port "Lean.Core.setMessageLog" = crate::core_m_ops::set_message_log {
         fn l_Lean_Core_setMessageLog(x0: lean_types::lean::message::MessageLog, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
@@ -3547,6 +3554,13 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_deprecatedmodule_pending;
+    port "_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.2653774227._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_deprecated_module {
+        fn l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_2653774227____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
     pending lean_environment_pending;
     port "Lean.Environment.find?" = crate::environment::find_q {
         fn l_Lean_Environment_find_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantInfo>;
@@ -3563,6 +3577,20 @@ lean_obj::export! {
     port "Lean.Environment.contains" = crate::environment::contains {
         fn l_Lean_Environment_contains(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
         boxed l_Lean_Environment_contains___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_hygiene_pending;
+    port "_private.Lean.Hygiene.0.Lean.initFn._@.Lean.Hygiene.3990390237._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_sanitize_names {
+        fn l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_reducibilityattrs_pending;
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3530019704._hygCtx._hyg.4" = crate::options_startup::init_fn_allow_unsafe_reducibility {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3530019704____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 

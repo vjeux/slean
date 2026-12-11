@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 068828cee3d71a81
+//! ports.txt fingerprint: 46c2d713ba3d5105
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -5176,10 +5176,23 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_codeactions_unknownidentifier_pending;
+    global l_Lean_Server_FileWorker_importAllUnknownIdentifiersProvider = crate::server::code_actions::unknown_identifier_startup::import_all_unknown_identifiers_provider;
+    global l_Lean_Server_FileWorker_importUnknownIdentifiersProvider = crate::server::code_actions::unknown_identifier_startup::import_unknown_identifiers_provider;
+}
+
+lean_obj::export! {
     pending lean_server_fileworker_semantichighlighting_pending;
     global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
     global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
     global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
+}
+
+lean_obj::export! {
+    pending lean_widget_diff_pending;
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.initFn._@.Lean.Widget.Diff.2925400476._hygCtx._hyg.4" = crate::options_startup::init_fn_show_tactic_diff {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_initFn_00___x40_Lean_Widget_Diff_2925400476____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
 }
 
 lean_obj::export! {

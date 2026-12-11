@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 706c00b5a9d93102
+//! ports.txt fingerprint: 726b0b4b0edf0019
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -46,8 +46,6 @@ lean_obj::export! {
         l_Lean_addDocStringCore_x27___redArg(O, O, O, O, O) -> O; // Lean.addDocStringCore'._redArg def (Object, Object, Object, TObject, TObject) : TObject
         l_Lean_addInheritedDocString(O, O, O, O, O, O, O) -> O; // Lean.addInheritedDocString def (Erased, Object, Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_addInheritedDocString___redArg(O, O, O, O, O, O) -> O; // Lean.addInheritedDocString._redArg def (Object, Object, Object, TObject, TObject, TObject) : TObject
-        l_Lean_getDocStringText(O, O, O, O) -> O; // Lean.getDocStringText def (Erased, Object, Object, TObject) : TObject
-        l_Lean_getDocStringText___redArg(O, O, O) -> O; // Lean.getDocStringText._redArg def (Object, Object, TObject) : TObject
         l_Lean_removeDocStringCore(O, O, O, O, O, O) -> O; // Lean.removeDocStringCore def (Erased, Object, Object, Object, @& TObject, TObject) : TObject
         l_Lean_removeDocStringCore___boxed(O, O, O, O, O, O) -> O; // Lean.removeDocStringCore (boxed)
         l_Lean_removeDocStringCore___redArg(O, O, O, O) -> O; // Lean.removeDocStringCore._redArg def (Object, Object, Object, TObject) : TObject
@@ -68,6 +66,10 @@ lean_obj::export! {
     port "Lean.VersoModuleDocs.Snippet.terminalNesting" = crate::safe::doc_extension::entries::snippet_terminal_nesting {
         fn l_Lean_VersoModuleDocs_Snippet_terminalNesting(x0: &lean_types::lean::doc_string::extension::Snippet) -> lean_types::Option<lean_obj::Nat>;
         boxed l_Lean_VersoModuleDocs_Snippet_terminalNesting___boxed;
+    }
+    port "Lean.getDocStringText" = crate::safe::doc_extension::get_doc_string_text {
+        fn l_Lean_getDocStringText(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::TSyntax) -> lean_obj::Obj;
+        red_arg l_Lean_getDocStringText___redArg(x1, x2, x3);
     }
     port "Lean.VersoModuleDocs.terminalNesting" = crate::safe::doc_extension::entries::terminal_nesting {
         fn l_Lean_VersoModuleDocs_terminalNesting(x0: &lean_types::lean::doc_string::extension::VersoModuleDocs) -> lean_types::Option<lean_obj::Nat>;

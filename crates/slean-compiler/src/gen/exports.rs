@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 494ae75055a9ee34
+//! ports.txt fingerprint: 0647f3a924a5477d
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -2645,8 +2645,6 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_Internalize_internalizeParam___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeParam (boxed)
         l_Lean_Compiler_LCNF_cleanup(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.cleanup def (UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_cleanup___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.cleanup (boxed)
-        l_Lean_Compiler_LCNF_normalizeFVarIds(u8, O, O, O) -> O; // Lean.Compiler.LCNF.normalizeFVarIds def (UInt8, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_normalizeFVarIds___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.normalizeFVarIds (boxed)
     ];
     aliases [];
     globals [];
@@ -2659,6 +2657,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.Decl.internalize" = crate::lcnf::internalize::decl_internalize {
         fn l_Lean_Compiler_LCNF_Decl_internalize(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Decl, x2: lean_obj::Obj, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_internalize___boxed;
+    }
+    port "Lean.Compiler.LCNF.normalizeFVarIds" = crate::lcnf::internalize::normalize_fvar_ids {
+        fn l_Lean_Compiler_LCNF_normalizeFVarIds(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Decl, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_normalizeFVarIds___boxed;
     }
 }
 
