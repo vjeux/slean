@@ -1337,31 +1337,16 @@ pub fn add_eta_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
         m.inner_mut().inner_mut().inner_mut(),
         arg_name.clone(),
     )?;
-    let k = Closure::from_monadic_fn_local::<lean_types::monad::ElabAppArgsFamily>(
-        1,
-        move |m, args| {
-            let x = Expr::cast_ref(&args[0]).clone();
-            let arg_name = arg_name.clone();
-            (|| -> Result<Obj> {
-                use lean_types::ProdApi;
-                let (n, x2) = (arg_name.clone(), x.clone());
-                modify(m, move |s| {
-                    let a = s.eta_args().clone().push(lean_types::Prod::new(n, x2));
-                    s.with_eta_args(a)
-                });
-                add_new_arg(m, arg_name, x)?;
-                Ok(elab_app_args_main(m)?.into_obj())
-            })()
-            .map_err(|e| e.into_obj())
-        },
-    );
-    let r = lean_calls::lean::elab::app::with_local_decl_d_at_add_eta_arg(
-        m,
-        user_name,
-        r#type,
-        k.into_obj(),
-    )?;
-    Ok(Expr::from_obj(r))
+    with_local_decl_d_app_args(m, user_name, r#type, move |m, x| {
+        use lean_types::ProdApi;
+        let (n, x2) = (arg_name.clone(), x.clone());
+        modify(m, move |s| {
+            let a = s.eta_args().clone().push(lean_types::Prod::new(n, x2));
+            s.with_eta_args(a)
+        });
+        add_new_arg(m, arg_name, x)?;
+        elab_app_args_main(m)
+    })
 }
 
 /// `processExplicitArg argName`: `(x : A) → B x`: the next positional argument, or (when there is
@@ -1462,11 +1447,7 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
             let info = lean_calls::lean::syntax::non_canonical_synthetic(
                 lean_calls::init::prelude::get_head_info(&r#ref),
             );
-            let tactic_block =
-                lean_calls::lean::elab::app::rewrite_bottom_up_set_info_at_process_explicit_arg(
-                    info,
-                    tactic_block,
-                );
+            let tactic_block = rewrite_bottom_up_set_info(&info, &tactic_block);
             let arg_expected_type = get_arg_expected_type(m)?;
             let mvar = crate::term::term_elab_m::mk_tactic_mvar(
                 m.inner_mut(),
@@ -3800,7 +3781,23 @@ pub fn find_method_q(
         return Ok(LOption::some(r));
     }
     let order = if lean_calls::lean::structure::is_structure(env, struct_name.clone()) {
-        lean_calls::lean::elab::app::get_structure_resolution_order_at_find_method(m, struct_name)?
+        {
+            // getStructureResolutionOrder at MetaM: the generic declaration (slean-env's port) over
+            // MetaM's Monad and MonadEnv, its action run here.
+            let act = lean_calls::lean::structure::get_structure_resolution_order::<Obj>(
+                lean_calls::lean::meta::basic::INST_MONAD_META_M
+                    .get()
+                    .clone(),
+                lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+                    .get()
+                    .clone(),
+                struct_name,
+            );
+            let r = Closure::cast_ref(&act)
+                .call(m, Vec::new())
+                .map_err(Exception::from_obj)?;
+            LArray::<Name>::from_obj(r)
+        }
     } else {
         LArray::from_vec(vec![struct_name])
     };
@@ -3999,7 +3996,7 @@ pub fn resolve_lval_aux(
     };
     let invalid_field = || name_of(&["lean", "invalidField"]);
     let throw_named = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
-        ca::throw_named_error_at_resolve_lval_aux(m, invalid_field(), msg)?;
+        crate::term::term_elab_m::throw_named_error::<Obj>(m, invalid_field(), msg)?;
         unreachable!("throwNamedError returns no value")
     };
     let throw_invalid_field_at = |m: &mut TermM<'_>,
@@ -4614,18 +4611,23 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
         MessageData::compose(text("motive: "), of_expr(motive.clone()))
     })?;
     let f_type0 = est(m, |s| s.f_type().clone());
-    let k = Closure::from_monadic_fn_local::<lean_types::monad::ElabElimFamily>(2, move |m, a| {
-        let xs = LArray::<Expr>::from_obj(a[0].clone());
-        let f_type = Expr::from_obj(a[1].clone());
+    forall_telescope_elab_elim(m, f_type0, false, move |m, xs, f_type| {
+        let xs = LArray::<Expr>::from_vec(xs.to_vec());
         (|| -> Result<Expr> {
             let xs_v: Vec<Expr> = xs.iter().cloned().collect();
-            trace(m, &cls, &|| MessageData::compose(text("xs: "), of_list(&xs_v)))?;
+            trace(m, &cls, &|| {
+                MessageData::compose(text("xs: "), of_list(&xs_v))
+            })?;
             let mut expected_type = m.ctx().expected_type().clone();
             let et0 = expected_type.clone();
-            trace(m, &cls, &|| MessageData::compose(text("expectedType:"), indent_d(of_expr(et0.clone()))))?;
+            trace(m, &cls, &|| {
+                MessageData::compose(text("expectedType:"), indent_d(of_expr(et0.clone())))
+            })?;
             let throw_insufficient = |m: &mut ElabElimM<'_>, et: &Expr| -> Result<Expr> {
                 let msg = MessageData::compose(
-                    text("failed to elaborate eliminator, insufficient number of arguments, expected type:"),
+                    text(
+                        "failed to elaborate eliminator, insufficient number of arguments, expected type:",
+                    ),
                     indent_expr(et.clone()),
                 );
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
@@ -4635,86 +4637,156 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             if !xs_v.is_empty() {
                 // Under-application: specialize the expected type with `xs` (`args` is empty here).
                 for x in &xs_v {
-                    let et = lean_calls::lean::meta::basic::whnf(m.inner_mut().inner_mut(), expected_type.clone())?;
-                    let lean_types::lean::expr::ExprView::ForallE { binder_type: t, body: b, .. } = et.view() else {
+                    let et = lean_calls::lean::meta::basic::whnf(
+                        m.inner_mut().inner_mut(),
+                        expected_type.clone(),
+                    )?;
+                    let lean_types::lean::expr::ExprView::ForallE {
+                        binder_type: t,
+                        body: b,
+                        ..
+                    } = et.view()
+                    else {
                         return throw_insufficient(m, &et0);
                     };
                     let (t, b) = (t.clone(), b.clone());
-                    let x_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), x.clone())?;
+                    let x_ty = lean_calls::lean::meta::basic::infer_type(
+                        m.inner_mut().inner_mut(),
+                        x.clone(),
+                    )?;
                     // `fullApproxDefEq`
-                    let def_eq = Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(0, move |mm, _| {
-                        lean_calls::lean::meta::basic::is_expr_def_eq(mm, t.clone(), x_ty.clone())
+                    let def_eq = Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(
+                        0,
+                        move |mm, _| {
+                            lean_calls::lean::meta::basic::is_expr_def_eq(
+                                mm,
+                                t.clone(),
+                                x_ty.clone(),
+                            )
                             .map(|b| Obj::boxed(b as usize))
                             .map_err(|e| e.into_obj())
-                    });
-                    let ok = lean_calls::lean::meta::basic::full_approx_def_eq_imp::<lean_types::Boxed<bool>>(m.inner_mut().inner_mut(), def_eq.into_obj())?;
-                    let ok = { use lean_types::BoxedApi as _; ok.get() };
+                        },
+                    );
+                    let ok = lean_calls::lean::meta::basic::full_approx_def_eq_imp::<
+                        lean_types::Boxed<bool>,
+                    >(m.inner_mut().inner_mut(), def_eq.into_obj())?;
+                    let ok = {
+                        use lean_types::BoxedApi as _;
+                        ok.get()
+                    };
                     if !ok {
                         return throw_insufficient(m, &et0);
                     }
                     expected_type = lean_calls::lean::expr::instantiate1(&b, x);
                 }
-                trace(m, &cls, &|| MessageData::compose(text("xs after specialization of expected type: "), of_list(&xs_v)))?;
+                trace(m, &cls, &|| {
+                    MessageData::compose(
+                        text("xs after specialization of expected type: "),
+                        of_list(&xs_v),
+                    )
+                })?;
             } else {
                 // Over-application: generalize the expected type over the remaining arguments.
                 use lean_types::ProdApi as _;
                 let args = est(m, |s| s.args().clone());
-                let r = elab_elim_revert_args(m.inner_mut(), args, f.clone(), expected_type.clone())?;
+                let r =
+                    elab_elim_revert_args(m.inner_mut(), args, f.clone(), expected_type.clone())?;
                 f = r.fst().clone();
                 expected_type = r.snd().clone();
-                if !lean_calls::lean::meta::check::is_type_correct(m.inner_mut().inner_mut(), expected_type.clone())? {
+                if !lean_calls::lean::meta::check::is_type_correct(
+                    m.inner_mut().inner_mut(),
+                    expected_type.clone(),
+                )? {
                     let msg = MessageData::compose(
-                        text("failed to elaborate eliminator, after generalizing over-applied arguments, expected type is type incorrect:"),
+                        text(
+                            "failed to elaborate eliminator, after generalizing over-applied arguments, expected type is type incorrect:",
+                        ),
                         indent_expr(expected_type.clone()),
                     );
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                        m.inner_mut(),
+                        msg,
+                    )?;
                     unreachable!("throwError returns no value")
                 }
             }
             let et1 = expected_type.clone();
-            trace(m, &cls, &|| MessageData::compose(text("expectedType after processing:"), indent_d(of_expr(et1.clone()))))?;
+            trace(m, &cls, &|| {
+                MessageData::compose(
+                    text("expectedType after processing:"),
+                    indent_d(of_expr(et1.clone())),
+                )
+            })?;
             let result = lean_calls::lean::expr::mk_app_n(f, &xs);
             let r1 = result.clone();
-            trace(m, &cls, &|| MessageData::compose(text("result:"), indent_d(of_expr(r1.clone()))))?;
+            trace(m, &cls, &|| {
+                MessageData::compose(text("result:"), indent_d(of_expr(r1.clone())))
+            })?;
             let head = lean_calls::lean::expr::get_app_fn(&f_type);
             let motive_q = est(m, |s| s.motive_q().get().cloned());
-            if !motive_q.as_ref().is_some_and(|mv| lean_calls::lean::expr::eqv(&head, mv)) {
+            if !motive_q
+                .as_ref()
+                .is_some_and(|mv| lean_calls::lean::expr::eqv(&head, mv))
+            {
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(
                     m.inner_mut(),
-                    text("Internal error, eliminator target type isn't an application of the motive"),
+                    text(
+                        "Internal error, eliminator target type isn't an application of the motive",
+                    ),
                 )?;
                 unreachable!("throwError returns no value")
             }
             let discrs = lean_calls::lean::expr::get_app_args(f_type);
             let dv: Vec<Expr> = discrs.iter().cloned().collect();
-            trace(m, &cls, &|| MessageData::compose(text("discrs: "), of_list(&dv)))?;
-            let motive_val = elab_elim_mk_motive(m.inner_mut().inner_mut(), &discrs, expected_type.clone())?;
-            if !lean_calls::lean::meta::check::is_type_correct(m.inner_mut().inner_mut(), motive_val.clone())? {
-                let msg = MessageData::compose(text("failed to elaborate eliminator, motive is not type correct:"), indent_d(of_expr(motive_val.clone())));
+            trace(m, &cls, &|| {
+                MessageData::compose(text("discrs: "), of_list(&dv))
+            })?;
+            let motive_val =
+                elab_elim_mk_motive(m.inner_mut().inner_mut(), &discrs, expected_type.clone())?;
+            if !lean_calls::lean::meta::check::is_type_correct(
+                m.inner_mut().inner_mut(),
+                motive_val.clone(),
+            )? {
+                let msg = MessageData::compose(
+                    text("failed to elaborate eliminator, motive is not type correct:"),
+                    indent_d(of_expr(motive_val.clone())),
+                );
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
             }
-            if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut().inner_mut(), motive.clone(), motive_val.clone())? {
-                let msg = MessageData::compose(text("failed to elaborate eliminator, invalid motive"), indent_expr(motive_val));
+            if !lean_calls::lean::meta::basic::is_expr_def_eq(
+                m.inner_mut().inner_mut(),
+                motive.clone(),
+                motive_val.clone(),
+            )? {
+                let msg = MessageData::compose(
+                    text("failed to elaborate eliminator, invalid motive"),
+                    indent_expr(motive_val),
+                );
                 lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
             }
             let inst_mvars = est(m, |s| s.inst_m_vars().clone());
             synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, result.clone())?;
-            trace(m, &cls, &|| MessageData::compose(text("completed motive:"), indent_d(of_expr(motive.clone()))))?;
-            let result = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(m.inner_mut().inner_mut(), result)?;
-            lean_calls::lean::meta::basic::mk_lambda_f_vars(m.inner_mut().inner_mut(), &xs, result, false, true, false, true, 1)
+            trace(m, &cls, &|| {
+                MessageData::compose(text("completed motive:"), indent_d(of_expr(motive.clone())))
+            })?;
+            let result = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(
+                m.inner_mut().inner_mut(),
+                result,
+            )?;
+            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                m.inner_mut().inner_mut(),
+                &xs,
+                result,
+                false,
+                true,
+                false,
+                true,
+                1,
+            )
         })()
-        .map(Value::into_obj)
-        .map_err(|e| e.into_obj())
-    });
-    let r = lean_calls::lean::elab::app::forall_telescope_at_elab_elim_finalize(
-        m,
-        f_type0,
-        k.into_obj(),
-        false,
-    )?;
-    Ok(Expr::from_obj(r))
+    })
 }
 
 /// `resolveDottedIdentFn.withForallBody type k` (private in Lean): `k` applied to the body of
@@ -4871,7 +4943,7 @@ pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Nam
     .into_iter()
     .reduce(MessageData::compose)
     .expect("nonempty");
-    lean_calls::lean::elab::app::throw_named_error_at_resolve_lval_aux(
+    crate::term::term_elab_m::throw_named_error::<Obj>(
         m,
         name_of(&["lean", "invalidDottedIdent"]),
         msg,
@@ -5271,8 +5343,7 @@ pub fn resolve_dotted_ident_fn(
 }
 
 /// `mergeFailures failures` (private in Lean): every failed overload's info tree (in its saved
-/// context) under one choice node, then the "overloaded" error with each failure nested (the loop
-/// that restores each failure's state stays compiled).
+/// context) under one choice node, then the "overloaded" error with each failure nested.
 pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::lean::core_m::ContextApi as _;
@@ -5287,16 +5358,11 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
         )
         .into_obj(),
     ));
-    let n = failures.len();
+    // withInfoTreeContext (its specialization in mergeFailures) over the loop
     let fs = failures.clone();
-    let x = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-        lean_calls::lean::elab::app::merge_failures_loop(m, &fs, n, 0, Obj::boxed(0))
-            .map_err(|e| e.into_obj())
-    });
-    // withInfoTreeContext (its specialization in mergeFailures)
     crate::info_tree::main::with_info_tree_context_with(
         m,
-        |m| crate::term::term_elab_m::run_action(m, &x.into_obj()),
+        |m| merge_failures_push_trees(m, &fs).map(|()| Obj::boxed(0)),
         |_, children| Ok(InfoTree::node(info, children)),
     )?;
     // `failures.map fun | .error ex _ => ex | _ => unreachable!`
@@ -5549,12 +5615,16 @@ pub fn resolve_dotted_ident_fn_go(
                     .collect();
                 let r#ref = core_ctx.r#ref().clone();
                 if !candidates.is_empty() {
-                    return ca::dotted_ident_consts_at_resolve_dotted_ident_fn_go(
-                        m,
-                        explicit_univs.clone(),
-                        List::from_vec(candidates),
-                        List::<Obj>::nil().into_obj(),
-                    );
+                    // candidates.mapM (mkConst · explicitUnivs)
+                    let mut consts = Vec::with_capacity(candidates.len());
+                    for c in candidates {
+                        consts.push(crate::term::term_elab_m::mk_const(
+                            m,
+                            c,
+                            explicit_univs.clone(),
+                        )?);
+                    }
+                    return Ok(List::from_vec(consts).into_obj());
                 }
                 if let Some(local) =
                     ca::resolve_local_name_at_resolve_dotted_ident_fn_go(m, full_name.clone())?
@@ -5605,7 +5675,7 @@ pub fn resolve_dotted_ident_fn_go(
                     text("Invalid dotted identifier notation: Not supported on type universe"),
                     indent_expr(result_type_fn.clone()),
                 );
-                ca::throw_named_error_at_resolve_lval_aux(m, invalid_dotted_ident(), msg)
+                crate::term::term_elab_m::throw_named_error(m, invalid_dotted_ident(), msg)
             }
             _ => {
                 if lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn(
@@ -5623,7 +5693,7 @@ pub fn resolve_dotted_ident_fn_go(
                 .into_iter()
                 .reduce(MessageData::compose)
                 .expect("nonempty");
-                ca::throw_named_error_at_resolve_lval_aux(m, invalid_dotted_ident(), msg)
+                crate::term::term_elab_m::throw_named_error(m, invalid_dotted_ident(), msg)
             }
         }
     };
@@ -5763,4 +5833,178 @@ pub fn mk_fresh_binder_name_core_spec(
     m.state().update(|s| s.with_next_macro_scope(next));
     let ctx = m.ctx().to_cold().quot_context().clone();
     Ok(lean_calls::init::prelude::lean_add_macro_scope(ctx, name_of(&["x"]), fresh).into_obj())
+}
+
+/// `withLocalDeclD n type k` in `ElabAppArgs.M` (`map1MetaM` over `withLocalDeclImp` through the
+/// app-arguments and term layers): `k` gets the new free variable and runs under both layers,
+/// rebuilt over their contexts and states inside the `MetaM` scope; the states it leaves are
+/// kept, also on error.
+fn with_local_decl_d_app_args<R>(
+    m: &mut ElabAppArgsM<'_>,
+    n: Name,
+    ty: Expr,
+    k: impl FnOnce(&mut ElabAppArgsM<'_>, Expr) -> Result<R>,
+) -> Result<R> {
+    use lean_obj::monad::MonadHandle as _;
+    let actx = m.ctx().clone();
+    let ast0 = m.with_state(|s| s.clone());
+    let tctx = m.inner().ctx().clone();
+    let tst0 = m.inner().with_state(|s| s.clone());
+    let (mut aout, mut tout) = (None, None);
+    let r = slean_meta::scoped::with_local_decl_imp(
+        m.inner_mut().inner_mut(),
+        n,
+        lean_types::lean::expr::BinderInfo::Default,
+        ty,
+        lean_types::lean::local_context::LocalDeclKind::Default as u8,
+        |meta, fvar| {
+            let (r, ts) = lean_obj::monad::Layer::run(&tctx, tst0, meta.reborrow(), |term| {
+                let c = term.ctx();
+                let mut term = term.rebind(c);
+                let (r, s) = lean_obj::monad::Layer::run(&actx, ast0, term.reborrow(), |am| {
+                    let c = am.ctx();
+                    k(&mut am.rebind(c), fvar)
+                });
+                aout = Some(s);
+                r
+            });
+            tout = Some(ts);
+            r
+        },
+    );
+    if let Some(s) = tout {
+        m.inner_mut().state().set(s);
+    }
+    if let Some(s) = aout {
+        m.state().set(s);
+    }
+    r
+}
+
+/// `forallTelescope type k cleanupAnnotations` in `ElabElim.M` (`map2MetaM` through the
+/// eliminator and term layers): `k` gets the telescope's free variables and body and runs under
+/// both layers, rebuilt over their contexts and states inside the `MetaM` scope; the states it
+/// leaves are kept, also on error.
+fn forall_telescope_elab_elim<R>(
+    m: &mut ElabElimM<'_>,
+    ty: Expr,
+    cleanup: bool,
+    k: impl FnOnce(&mut ElabElimM<'_>, &[Expr], Expr) -> Result<R>,
+) -> Result<R> {
+    use lean_obj::monad::MonadHandle as _;
+    use slean_meta::basic::MetaOps as _;
+    let ectx = m.ctx().clone();
+    let est0 = m.with_state(|s| s.clone());
+    let tctx = m.inner().ctx().clone();
+    let tst0 = m.inner().with_state(|s| s.clone());
+    let (mut eout, mut tout) = (None, None);
+    let r = m
+        .inner_mut()
+        .inner_mut()
+        .forall_telescope(ty, cleanup, |meta, xs, body| {
+            let (r, ts) = lean_obj::monad::Layer::run(&tctx, tst0, meta.reborrow(), |term| {
+                let c = term.ctx();
+                let mut term = term.rebind(c);
+                let (r, s) = lean_obj::monad::Layer::run(&ectx, est0, term.reborrow(), |em| {
+                    let c = em.ctx();
+                    k(&mut em.rebind(c), xs, body)
+                });
+                eout = Some(s);
+                r
+            });
+            tout = Some(ts);
+            r
+        });
+    if let Some(s) = tout {
+        m.inner_mut().state().set(s);
+    }
+    if let Some(s) = eout {
+        m.state().set(s);
+    }
+    r
+}
+
+/// `stx.rewriteBottomUp (·.setInfo info)` (Lean/Syntax.lean): every node, atom and identifier of
+/// `stx` rebuilt with `info`, children first.
+pub(crate) fn rewrite_bottom_up_set_info(
+    info: &lean_types::init::prelude::SourceInfo,
+    stx: &lean_types::init::prelude::Syntax,
+) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{Syntax, SyntaxApi as _, SyntaxView};
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } => {
+            let args: Vec<Syntax> = args
+                .iter()
+                .map(|a| rewrite_bottom_up_set_info(info, a))
+                .collect();
+            Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
+        }
+        SyntaxView::Atom { val, .. } => Syntax::atom(info.clone(), val.clone()),
+        SyntaxView::Ident {
+            raw_val,
+            val,
+            preresolved,
+            ..
+        } => Syntax::ident(
+            info.clone(),
+            raw_val.clone(),
+            val.clone(),
+            preresolved.clone(),
+        ),
+        _ => Syntax::missing(),
+    }
+}
+
+/// `mergeFailures`' loop: for each failure (an `.error _ s`), its first info tree, if any, in the
+/// command context saved after restoring `s` (`withoutModifyingState`), pushed on the info trees.
+fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Result<()> {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        InfoStateApi as _, InfoTree, InfoTreeApi as _, PartialContextInfo,
+        PartialContextInfoApi as _,
+    };
+    use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi as _};
+    use lean_types::lean::meta::basic::SavedStateApi as _;
+    for f in failures.iter() {
+        // `let .error _ s := failure | unreachable!`
+        let Some(s) = f
+            .ctor()
+            .filter(|c| c.tag() == 1)
+            .map(|c| c.field(1).clone())
+        else {
+            crate::term::term_elab_m::term_panic::<()>(
+                lean_calls::init::util::mk_panic_message_with_decl(
+                    &LString::new("Lean.Elab.App"),
+                    &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
+                    Nat::from_u64(2223),
+                    Nat::from_u64(34),
+                    &LString::new("unreachable code has been reached"),
+                ),
+            )?;
+            continue;
+        };
+        let s = TermSavedState::from_obj(s);
+        let tree = s
+            .meta()
+            .core()
+            .to_state()
+            .info_state()
+            .trees()
+            .get(0)
+            .cloned();
+        if let Some(tree) = tree {
+            // withoutModifyingState do s.restore; CommandContextInfo.save
+            let saved = crate::term::term_elab_m::save_state(m)?;
+            let r = crate::term::term_elab_m::saved_state_restore(m, s.clone(), false)
+                .map(|()| crate::info_tree::main::command_context_info_save_meta(m.inner()));
+            crate::term::term_elab_m::saved_state_restore(m, saved, false)?;
+            let ctx = r?;
+            crate::info_tree::main::push_info_tree(
+                m,
+                InfoTree::context(PartialContextInfo::command_ctx(ctx), tree),
+            );
+        }
+    }
+    Ok(())
 }

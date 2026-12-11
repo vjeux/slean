@@ -2493,10 +2493,7 @@ pub fn process_no_field(
             let info = lean_calls::lean::syntax::non_canonical_synthetic(
                 lean_calls::init::prelude::get_head_info(&r#ref),
             );
-            let stx =
-                lean_calls::lean::elab::app::rewrite_bottom_up_set_info_at_process_explicit_arg(
-                    info, stx,
-                );
+            let stx = crate::app::rewrite_bottom_up_set_info(&info, &stx);
             let field_type = normalize_expr(m, field_type, true)?;
             let struct_name = m.ctx().struct_name().clone();
             let mvar = crate::term::term_elab_m::mk_tactic_mvar(
