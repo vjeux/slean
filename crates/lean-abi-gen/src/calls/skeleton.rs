@@ -414,7 +414,20 @@ pub fn module_imports(
     decls: &[Decl],
     inline: &rustc_hash::FxHashSet<String>,
 ) -> Skeleton {
-    let mut sk = module_render(tdb, env, st, decls, Render::Import(inline));
+    module_imports_kept(tdb, env, st, decls, inline, &|_| true)
+}
+
+/// [`module_imports`] restricted to the items whose Rust names `keep` accepts (spec 016 FR47:
+/// the ones the workspace reaches); the others are left out without a `skipped` entry.
+pub fn module_imports_kept(
+    tdb: &TypeDb,
+    env: &FileEnv,
+    st: &mut Local,
+    decls: &[Decl],
+    inline: &rustc_hash::FxHashSet<String>,
+    keep: &dyn Fn(&str) -> bool,
+) -> Skeleton {
+    let mut sk = module_render(tdb, env, st, decls, Render::Import(inline, keep));
     if sk.functions > 0 {
         sk.code = format!("lean_obj::import! {{\n{}}}\n", sk.code);
     }
@@ -445,7 +458,8 @@ pub fn lean_h_inline_functions(lean_h: &str) -> rustc_hash::FxHashSet<String> {
 #[derive(Clone, Copy)]
 enum Render<'a> {
     Skeleton,
-    Import(&'a rustc_hash::FxHashSet<String>),
+    /// lean.h's inline functions, and which item names to generate (spec 016 FR47).
+    Import(&'a rustc_hash::FxHashSet<String>, &'a dyn Fn(&str) -> bool),
 }
 
 fn module_render(
@@ -494,6 +508,19 @@ fn module_render(
         while !used.insert(name.clone()) {
             name = format!("{}_", name);
         }
+        // spec 016 FR47: an item the workspace does not reach is left out (after naming, so the
+        // names of the others do not depend on which are kept). A constant is a `global!` item,
+        // its name upper-cased.
+        if let Render::Import(_, keep) = render {
+            let item = if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
+                name.trim_start_matches("r#").to_uppercase()
+            } else {
+                name.clone()
+            };
+            if !keep(&item) {
+                continue;
+            }
+        }
         let ty = slean_term::ExprId(tdb.db.consts()[rec as usize].ty);
         let arity = d.params().len();
         let Some(sig) = signature(tdb, st, ty, arity) else {
@@ -505,7 +532,7 @@ fn module_render(
         };
         let rendered = match render {
             Render::Skeleton => function(tdb, env, st, d, &sig, &name),
-            Render::Import(_) if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) => {
+            Render::Import(_, _) if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) => {
                 match global_item(tdb, env, st, d, &sig, &name) {
                     Ok(item) => {
                         sk.globals.push_str(&item);
@@ -514,7 +541,7 @@ fn module_render(
                     Err(why) => Err(why),
                 }
             }
-            Render::Import(inline) => import_item(tdb, env, st, d, &sig, &name, inline),
+            Render::Import(inline, _) => import_item(tdb, env, st, d, &sig, &name, inline),
         };
         match rendered {
             Ok(code) => {
