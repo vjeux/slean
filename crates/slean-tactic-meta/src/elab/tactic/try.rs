@@ -3742,6 +3742,30 @@ pub mod exports {
         LArray::from_vec(super::get_suggestions(&tac))
     }
 
+    /// `toSuggestion t` (private).
+    pub fn to_suggestion(t: TSyntax) -> Suggestion {
+        crate::init_ports();
+        super::to_suggestion(&t)
+    }
+
+    /// `mergeSimp? tac1 tac2` (private).
+    pub fn merge_simp_q(tac1: TSyntax, tac2: TSyntax) -> lean_types::Option<TSyntax> {
+        crate::init_ports();
+        match super::merge_simp_q(&tac1, &tac2) {
+            Some(t) => lean_types::Option::some(t),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `mergeGrind? tac1 tac2` (private).
+    pub fn merge_grind_q(tac1: TSyntax, tac2: TSyntax) -> lean_types::Option<TSyntax> {
+        crate::init_ports();
+        match super::merge_grind_q(&tac1, &tac2) {
+            Some(t) => lean_types::Option::some(t),
+            None => lean_types::Option::none(),
+        }
+    }
+
     pub fn throw_eval_and_suggest_failed(
         t: &mut TacticM<'_>,
         config: &Config,
