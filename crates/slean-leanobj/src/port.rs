@@ -248,7 +248,7 @@ unsafe extern "C" {
 /// With `SLEAN_LOG_ORIGINALS=<file>`, appends each symbol looked up at run time (a compiled
 /// original, `slean_lean_<symbol>`) to the file, one per line: the originals a run reaches, for
 /// `cargo xtask link-check --discover` (spec 040 FR27). Each lookup site resolves once.
-fn log_original(name: &CString) {
+fn log_original(name: &[u8]) {
     static LOG: OnceLock<Option<std::sync::Mutex<std::fs::File>>> = OnceLock::new();
     let log = LOG.get_or_init(|| {
         let path = std::env::var_os("SLEAN_LOG_ORIGINALS")?;
@@ -262,10 +262,30 @@ fn log_original(name: &CString) {
     if let Some(f) = log
         && let Ok(mut f) = f.lock()
     {
-        let mut line = name.as_bytes().to_vec();
+        let mut line = name.to_vec();
         line.push(b'\n');
         let _ = f.write_all(&line);
     }
+}
+
+/// `slean_lean_<symbol>`, the name of a compiled original.
+fn original_name(symbol: &str) -> Vec<u8> {
+    let mut name = Vec::with_capacity(11 + symbol.len());
+    name.extend_from_slice(b"slean_lean_");
+    name.extend_from_slice(symbol.as_bytes());
+    name
+}
+
+/// The address of the executable's symbol `name` (spec 002 FR22): its GNU hash table's, else
+/// `dlsym`'s; null when neither has it. The lookup is logged for `SLEAN_LOG_ORIGINALS`.
+fn find_symbol(name: &[u8]) -> *mut c_void {
+    log_original(name);
+    if let Some(a) = crate::dynsym::lookup(name) {
+        return a as *mut c_void;
+    }
+    let c = CString::new(name).unwrap();
+    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
+    unsafe { dlsym(std::ptr::null_mut(), c.as_ptr()) }
 }
 
 /// The compiled Lean original of a ported entry point (`slean_lean_<symbol>`). Aborts when the
@@ -274,8 +294,14 @@ fn log_original(name: &CString) {
 /// # Safety
 /// `F` must be the `extern "C"` function pointer type of the symbol.
 pub unsafe fn original<F: Copy>(symbol: &str) -> F {
-    // SAFETY: the caller's contract.
-    unsafe { resolve(&format!("slean_lean_{symbol}")) }
+    assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
+    let p = find_symbol(&original_name(symbol));
+    if p.is_null() {
+        eprintln!("slean: slean_lean_{symbol} is not linked");
+        std::process::abort();
+    }
+    // SAFETY: a found symbol is a function of type `F` (the caller's contract).
+    unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
 }
 
 /// The function `name` of the running executable, by its exact symbol. Aborts when the binary
@@ -285,18 +311,13 @@ pub unsafe fn original<F: Copy>(symbol: &str) -> F {
 /// `F` must be the `extern "C"` function pointer type of the symbol.
 pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
-    let c = CString::new(name).unwrap();
-    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; a found
-    // symbol is a function of type `F` (the caller's contract).
-    unsafe {
-        log_original(&c);
-        let p = dlsym(std::ptr::null_mut(), c.as_ptr());
-        if p.is_null() {
-            eprintln!("slean: {name} is not linked");
-            std::process::abort();
-        }
-        std::mem::transmute_copy::<*mut c_void, F>(&p)
+    let p = find_symbol(name.as_bytes());
+    if p.is_null() {
+        eprintln!("slean: {name} is not linked");
+        std::process::abort();
     }
+    // SAFETY: a found symbol is a function of type `F` (the caller's contract).
+    unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
 }
 
 /// The address of the compiled Lean original `slean_lean_<symbol>` (a function or a global).
@@ -814,18 +835,13 @@ fn release_refs(owned: &[*mut lean_object]) {
 /// a `lean_object*` variable), for a disabled port, whose original initializer sets the
 /// original's globals rather than the port's. Aborts when the binary lacks it.
 pub fn original_global(symbol: &str) -> *mut lean_object {
-    let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
-    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; the symbol,
-    // once found, is a `lean_object*` variable.
-    unsafe {
-        log_original(&name);
-        let p = dlsym(std::ptr::null_mut(), name.as_ptr());
-        if p.is_null() {
-            eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
-            std::process::abort();
-        }
-        *(p as *const *mut lean_object)
+    let p = find_symbol(&original_name(symbol));
+    if p.is_null() {
+        eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
+        std::process::abort();
     }
+    // SAFETY: the symbol is a `lean_object*` variable of the executable.
+    unsafe { *(p as *const *mut lean_object) }
 }
 
 /// The three initializers of a ported module, as Lean's compiler emits them:
@@ -1144,15 +1160,10 @@ pub fn set_original_global(symbol: &str, value: *mut lean_object) {
 }
 
 /// The address of the compiled original's global `slean_lean_<symbol>`, or `None` when the
-/// binary lacks it (the all-Rust binary, spec 040 FR36).
+/// binary lacks it (the all-Rust binary, spec 040 FR36): the executable's GNU hash table, else
+/// `dlsym` (spec 002 FR22).
 pub fn original_addr_if_linked(symbol: &str) -> Option<usize> {
-    let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
-    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; resolving
-    // only.
-    let p = unsafe {
-        log_original(&name);
-        dlsym(std::ptr::null_mut(), name.as_ptr())
-    };
+    let p = find_symbol(&original_name(symbol));
     (!p.is_null()).then_some(p as usize)
 }
 

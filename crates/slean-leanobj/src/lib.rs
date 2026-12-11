@@ -23,6 +23,7 @@ pub mod compiled;
 pub mod containers;
 pub mod crosscheck;
 pub mod crosscheck_m;
+pub mod dynsym;
 pub mod expr;
 pub mod expr_eq;
 pub mod expr_lt;
