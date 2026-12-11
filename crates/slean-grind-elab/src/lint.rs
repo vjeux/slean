@@ -167,6 +167,11 @@ fn env_of(m: &mut TermM<'_>) -> LeanEnvironment {
 }
 
 /// `elabGrindLintSkip`: `#grind_lint skip (suffix)? ids*`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Grind.grindLintSkip",
+    decl = "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintSkip",
+    lean_src = "Lean/Elab/Tactic/Grind/Lint.lean:38"
+)]
 pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     if !crate::runtime::stx_is_of_kind(&stx, K_LINT_SKIP.get()) {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
@@ -225,6 +230,11 @@ pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `elabGrindLintMute`: `#grind_lint mute ids*`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Grind.grindLintMute",
+    decl = "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintMute",
+    lean_src = "Lean/Elab/Tactic/Grind/Lint.lean:58"
+)]
 pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     if !crate::runtime::stx_is_of_kind(&stx, K_LINT_MUTE.get()) {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
@@ -485,6 +495,11 @@ fn without_heartbeats<R>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Re
 }
 
 /// `elabGrindLintInspect`: `#grind_lint inspect items* ids*`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Grind.grindLintInspect",
+    decl = "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintInspect",
+    lean_src = "Lean/Elab/Tactic/Grind/Lint.lean:136"
+)]
 pub fn elab_grind_lint_inspect(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
@@ -664,6 +679,11 @@ pub fn get_theorems(
 
 /// `elabGrindLintCheck`: `#grind_lint check items* (in module? ids*)?`, every E-matching theorem
 /// in scope analyzed, with an `inspect` suggestion for the problematic ones.
+#[lean_obj::builtin_command_elab(
+    "Lean.Grind.grindLintCheck",
+    decl = "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintCheck",
+    lean_src = "Lean/Elab/Tactic/Grind/Lint.lean:186"
+)]
 pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,

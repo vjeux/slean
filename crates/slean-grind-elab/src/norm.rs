@@ -166,6 +166,11 @@ fn norm(
 }
 
 /// `evalGrindNorm`: `grind_norm config (sym | check)?`, the goal's target normalized.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.grindNorm",
+    decl = "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.evalGrindNorm",
+    lean_src = "Lean/Elab/Tactic/Grind/Norm.lean:28"
+)]
 pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     let stx = stx.clone();
