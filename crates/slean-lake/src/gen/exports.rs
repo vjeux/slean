@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 192ca64d076d5fc4
+//! ports.txt fingerprint: 1173c1ee67d0cc87
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14693,6 +14693,22 @@ lean_obj::export! {
     port "Lake.loadLakeConfig" = crate::load::toml::load_lake_config {
         fn l_Lake_loadLakeConfig(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_loadLakeConfig___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_toml_data_value_pending;
+    port "Lake.Toml.instBEqValue.beq" = crate::toml::value::value_beq {
+        fn l_Lake_Toml_instBEqValue_beq(x0: lean_obj::Obj, x1: lean_obj::Obj) -> bool;
+        boxed l_Lake_Toml_instBEqValue_beq___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_toml_grammar_pending;
+    port "Lake.Toml.numeralOfKind._lam_0" = crate::toml::grammar::numeral_of_kind_lam_0 {
+        fn l_Lake_Toml_numeralOfKind___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l_Lake_Toml_numeralOfKind___lam__0___boxed;
     }
 }
 

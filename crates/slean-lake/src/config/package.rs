@@ -434,8 +434,9 @@ pub fn package_inst_query_text() -> Obj {
 }
 
 lean_obj::import! {
-    /// `Lake.instInhabitedPackageConfig.default` (`Lake.Config.PackageConfig`, derived)
-    fn package_config_default(erased: Obj) -> Obj = "l_Lake_instInhabitedPackageConfig_default___redArg___boxed";
+    /// `Lake.instInhabitedPackageConfig.default` (`Lake.Config.PackageConfig`, derived; its two
+    /// arguments are erased types).
+    fn package_config_default(a: &Obj, b: &Obj) -> Obj = "l_Lake_instInhabitedPackageConfig_default";
 }
 
 /// `Lake.instInhabitedPackage.default` and `Lake.instInhabitedPackage`: the derived default,
@@ -444,7 +445,7 @@ lean_obj::import! {
 /// empty collections, `buildArchive`, `testDriver` and `lintDriver` from the configuration).
 pub fn inst_inhabited_package() -> Obj {
     use lean_types::init::prelude::NameApi;
-    let config = package_config_default(Obj::boxed(0));
+    let config = package_config_default(&Obj::boxed(0), &Obj::boxed(0));
     let c = config.ctor().expect("a PackageConfig");
     // `config.buildArchive`, else `defaultBuildArchive baseName` (`baseName.toString false`)
     let build_archive = match c.field(11).ctor() {
