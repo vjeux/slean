@@ -3,19 +3,24 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
-#[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+#[allow(unused_imports)]
+use slean_data::derive_rt::{Rt, except};
 /// `Lean.instInhabitedAuxParentProjectionInfo.default`.
-pub fn lean_inst_inhabited_aux_parent_projection_info_default() -> lean_types::lean::proj_fns::AuxParentProjectionInfo {
+pub fn lean_inst_inhabited_aux_parent_projection_info_default()
+-> lean_types::lean::proj_fns::AuxParentProjectionInfo {
     <lean_types::lean::proj_fns::AuxParentProjectionInfo as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedAuxParentProjectionInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_aux_parent_projection_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::proj_fns::AuxParentProjectionInfo> {
+pub fn lean_inst_inhabited_aux_parent_projection_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::proj_fns::AuxParentProjectionInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::proj_fns::AuxParentProjectionInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::proj_fns::AuxParentProjectionInfo>>::mk(<lean_types::lean::proj_fns::AuxParentProjectionInfo as Inhabited>::default_value())
 }
 /// `Lean.instReprAuxParentProjectionInfo.repr`.
-pub fn lean_inst_repr_aux_parent_projection_info_repr(x: lean_types::lean::proj_fns::AuxParentProjectionInfo, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+pub fn lean_inst_repr_aux_parent_projection_info_repr(
+    x: lean_types::lean::proj_fns::AuxParentProjectionInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -23,11 +28,15 @@ lean_obj::import! {
     pap fn lean_inst_repr_aux_parent_projection_info_closure() -> lean_obj::closure::Closure = "l_Lean_instReprAuxParentProjectionInfo_repr___boxed" / 2;
 }
 /// `Lean.instReprAuxParentProjectionInfo`: the closure over its one method.
-pub fn lean_inst_repr_aux_parent_projection_info() -> lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::AuxParentProjectionInfo> {
+pub fn lean_inst_repr_aux_parent_projection_info()
+-> lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::AuxParentProjectionInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::AuxParentProjectionInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::proj_fns::AuxParentProjectionInfo>>::mk(lean_obj::Value::into_obj(lean_inst_repr_aux_parent_projection_info_closure()))
 }
 /// `Lean.instBEqHeadIndex.beq`.
-pub fn lean_inst_beq_head_index_beq(a: &lean_types::lean::head_index::HeadIndex, b: &lean_types::lean::head_index::HeadIndex) -> bool {
+pub fn lean_inst_beq_head_index_beq(
+    a: &lean_types::lean::head_index::HeadIndex,
+    b: &lean_types::lean::head_index::HeadIndex,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -35,7 +44,8 @@ lean_obj::import! {
     pap fn lean_inst_beq_head_index_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqHeadIndex_beq___boxed" / 2;
 }
 /// `Lean.instBEqHeadIndex`: the closure over its one method.
-pub fn lean_inst_beq_head_index() -> lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> {
+pub fn lean_inst_beq_head_index()
+-> lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> {
     <lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> as lean_types::init::prelude::BEqApi<lean_types::lean::head_index::HeadIndex>>::mk(lean_obj::Value::into_obj(lean_inst_beq_head_index_closure()))
 }
 /// `Lean.instInhabitedHeadIndex.default`.
@@ -43,27 +53,35 @@ pub fn lean_inst_inhabited_head_index_default() -> lean_types::lean::head_index:
     <lean_types::lean::head_index::HeadIndex as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedHeadIndex`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_head_index() -> lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> {
+pub fn lean_inst_inhabited_head_index()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> as lean_types::init::prelude::InhabitedApi<lean_types::lean::head_index::HeadIndex>>::mk(<lean_types::lean::head_index::HeadIndex as Inhabited>::default_value())
 }
 /// `Lean.instInhabitedNoConfusionInfo.default`.
-pub fn lean_inst_inhabited_no_confusion_info_default() -> lean_types::lean::aux_recursor::NoConfusionInfo {
+pub fn lean_inst_inhabited_no_confusion_info_default()
+-> lean_types::lean::aux_recursor::NoConfusionInfo {
     <lean_types::lean::aux_recursor::NoConfusionInfo as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedNoConfusionInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_no_confusion_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::aux_recursor::NoConfusionInfo> {
+pub fn lean_inst_inhabited_no_confusion_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::aux_recursor::NoConfusionInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::aux_recursor::NoConfusionInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::aux_recursor::NoConfusionInfo>>::mk(<lean_types::lean::aux_recursor::NoConfusionInfo as Inhabited>::default_value())
 }
 /// `Lean.instInhabitedProjectionFunctionInfo.default`.
-pub fn lean_inst_inhabited_projection_function_info_default() -> lean_types::lean::proj_fns::ProjectionFunctionInfo {
+pub fn lean_inst_inhabited_projection_function_info_default()
+-> lean_types::lean::proj_fns::ProjectionFunctionInfo {
     <lean_types::lean::proj_fns::ProjectionFunctionInfo as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedProjectionFunctionInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_projection_function_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::proj_fns::ProjectionFunctionInfo> {
+pub fn lean_inst_inhabited_projection_function_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::proj_fns::ProjectionFunctionInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::proj_fns::ProjectionFunctionInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::proj_fns::ProjectionFunctionInfo>>::mk(<lean_types::lean::proj_fns::ProjectionFunctionInfo as Inhabited>::default_value())
 }
 /// `Lean.instReprProjectionFunctionInfo.repr`.
-pub fn lean_inst_repr_projection_function_info_repr(x: lean_types::lean::proj_fns::ProjectionFunctionInfo, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+pub fn lean_inst_repr_projection_function_info_repr(
+    x: lean_types::lean::proj_fns::ProjectionFunctionInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -71,6 +89,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_projection_function_info_closure() -> lean_obj::closure::Closure = "l_Lean_instReprProjectionFunctionInfo_repr___boxed" / 2;
 }
 /// `Lean.instReprProjectionFunctionInfo`: the closure over its one method.
-pub fn lean_inst_repr_projection_function_info() -> lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::ProjectionFunctionInfo> {
+pub fn lean_inst_repr_projection_function_info()
+-> lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::ProjectionFunctionInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::ProjectionFunctionInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::proj_fns::ProjectionFunctionInfo>>::mk(lean_obj::Value::into_obj(lean_inst_repr_projection_function_info_closure()))
 }

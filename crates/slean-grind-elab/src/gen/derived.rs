@@ -3,11 +3,14 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
-#[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+#[allow(unused_imports)]
+use slean_data::derive_rt::{Rt, except};
 /// `Lean.Elab.Tactic.Grind.instBEqDSimpArgs.beq`.
-pub fn lean_elab_tactic_grind_inst_beq_dsimp_args_beq(a: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs, b: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs) -> bool {
+pub fn lean_elab_tactic_grind_inst_beq_dsimp_args_beq(
+    a: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs,
+    b: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -15,11 +18,14 @@ lean_obj::import! {
     pap fn lean_elab_tactic_grind_inst_beq_dsimp_args_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.Grind.instBEqDSimpArgs`: the closure over its one method.
-pub fn lean_elab_tactic_grind_inst_beq_dsimp_args() -> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::DSimpArgs> {
+pub fn lean_elab_tactic_grind_inst_beq_dsimp_args()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::DSimpArgs> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::DSimpArgs> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::tactic::grind::basic::DSimpArgs>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_beq_dsimp_args_closure()))
 }
 /// `Lean.Elab.Tactic.Grind.instHashableDSimpArgs.hash`.
-pub fn lean_elab_tactic_grind_inst_hashable_dsimp_args_hash(x: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs) -> u64 {
+pub fn lean_elab_tactic_grind_inst_hashable_dsimp_args_hash(
+    x: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs,
+) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -27,11 +33,15 @@ lean_obj::import! {
     pap fn lean_elab_tactic_grind_inst_hashable_dsimp_args_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs_hash___boxed" / 1;
 }
 /// `Lean.Elab.Tactic.Grind.instHashableDSimpArgs`: the closure over its one method.
-pub fn lean_elab_tactic_grind_inst_hashable_dsimp_args() -> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::DSimpArgs> {
+pub fn lean_elab_tactic_grind_inst_hashable_dsimp_args()
+-> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::DSimpArgs> {
     <lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::DSimpArgs> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::tactic::grind::basic::DSimpArgs>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_hashable_dsimp_args_closure()))
 }
 /// `Lean.Elab.Tactic.Grind.instBEqDSimpCacheKey.beq`.
-pub fn lean_elab_tactic_grind_inst_beq_dsimp_cache_key_beq(a: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey, b: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey) -> bool {
+pub fn lean_elab_tactic_grind_inst_beq_dsimp_cache_key_beq(
+    a: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey,
+    b: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -39,11 +49,14 @@ lean_obj::import! {
     pap fn lean_elab_tactic_grind_inst_beq_dsimp_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.Grind.instBEqDSimpCacheKey`: the closure over its one method.
-pub fn lean_elab_tactic_grind_inst_beq_dsimp_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey> {
+pub fn lean_elab_tactic_grind_inst_beq_dsimp_cache_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_beq_dsimp_cache_key_closure()))
 }
 /// `Lean.Elab.Tactic.Grind.instHashableDSimpCacheKey.hash`.
-pub fn lean_elab_tactic_grind_inst_hashable_dsimp_cache_key_hash(x: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey) -> u64 {
+pub fn lean_elab_tactic_grind_inst_hashable_dsimp_cache_key_hash(
+    x: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey,
+) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -51,11 +64,16 @@ lean_obj::import! {
     pap fn lean_elab_tactic_grind_inst_hashable_dsimp_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey_hash___boxed" / 1;
 }
 /// `Lean.Elab.Tactic.Grind.instHashableDSimpCacheKey`: the closure over its one method.
-pub fn lean_elab_tactic_grind_inst_hashable_dsimp_cache_key() -> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey> {
+pub fn lean_elab_tactic_grind_inst_hashable_dsimp_cache_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey>
+{
     <lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_hashable_dsimp_cache_key_closure()))
 }
 /// `Lean.Elab.Tactic.Grind.instBEqExtraTheorem.beq`.
-pub fn lean_elab_tactic_grind_inst_beq_extra_theorem_beq(a: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem, b: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem) -> bool {
+pub fn lean_elab_tactic_grind_inst_beq_extra_theorem_beq(
+    a: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem,
+    b: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -63,11 +81,14 @@ lean_obj::import! {
     pap fn lean_elab_tactic_grind_inst_beq_extra_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Grind_instBEqExtraTheorem_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.Grind.instBEqExtraTheorem`: the closure over its one method.
-pub fn lean_elab_tactic_grind_inst_beq_extra_theorem() -> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem> {
+pub fn lean_elab_tactic_grind_inst_beq_extra_theorem()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_beq_extra_theorem_closure()))
 }
 /// `Lean.Elab.Tactic.Grind.instHashableExtraTheorem.hash`.
-pub fn lean_elab_tactic_grind_inst_hashable_extra_theorem_hash(x: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem) -> u64 {
+pub fn lean_elab_tactic_grind_inst_hashable_extra_theorem_hash(
+    x: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem,
+) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -75,11 +96,15 @@ lean_obj::import! {
     pap fn lean_elab_tactic_grind_inst_hashable_extra_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem_hash___boxed" / 1;
 }
 /// `Lean.Elab.Tactic.Grind.instHashableExtraTheorem`: the closure over its one method.
-pub fn lean_elab_tactic_grind_inst_hashable_extra_theorem() -> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem> {
+pub fn lean_elab_tactic_grind_inst_hashable_extra_theorem()
+-> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem> {
     <lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_hashable_extra_theorem_closure()))
 }
 /// `Lean.Elab.Tactic.Grind.instBEqSimpCacheKey.beq`.
-pub fn lean_elab_tactic_grind_inst_beq_simp_cache_key_beq(a: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey, b: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey) -> bool {
+pub fn lean_elab_tactic_grind_inst_beq_simp_cache_key_beq(
+    a: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey,
+    b: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -87,11 +112,14 @@ lean_obj::import! {
     pap fn lean_elab_tactic_grind_inst_beq_simp_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.Grind.instBEqSimpCacheKey`: the closure over its one method.
-pub fn lean_elab_tactic_grind_inst_beq_simp_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey> {
+pub fn lean_elab_tactic_grind_inst_beq_simp_cache_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_beq_simp_cache_key_closure()))
 }
 /// `Lean.Elab.Tactic.Grind.instHashableSimpCacheKey.hash`.
-pub fn lean_elab_tactic_grind_inst_hashable_simp_cache_key_hash(x: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey) -> u64 {
+pub fn lean_elab_tactic_grind_inst_hashable_simp_cache_key_hash(
+    x: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey,
+) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -99,6 +127,7 @@ lean_obj::import! {
     pap fn lean_elab_tactic_grind_inst_hashable_simp_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey_hash___boxed" / 1;
 }
 /// `Lean.Elab.Tactic.Grind.instHashableSimpCacheKey`: the closure over its one method.
-pub fn lean_elab_tactic_grind_inst_hashable_simp_cache_key() -> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey> {
+pub fn lean_elab_tactic_grind_inst_hashable_simp_cache_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_hashable_simp_cache_key_closure()))
 }
