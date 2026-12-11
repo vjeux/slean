@@ -761,7 +761,13 @@ pub mod int {
 
     /// `Int.Internal.Linear.Poly.toExpr p`.
     pub fn poly_to_expr(p: &IPoly) -> IExpr {
-        fn go(e: Option<IExpr>, p: &IPoly) -> IExpr {
+        poly_to_expr_go(None, p)
+    }
+
+    /// `Int.Internal.Linear.Poly.toExpr.go e? p`.
+    pub fn poly_to_expr_go(e: Option<IExpr>, p: &IPoly) -> IExpr {
+        let go = poly_to_expr_go;
+        {
             match (e, p.view()) {
                 (None, IPolyView::Num { k }) => IExpr::num(k.clone()),
                 (Some(e), IPolyView::Num { k }) if *k == int(0) => e,
@@ -785,7 +791,6 @@ pub mod int {
                 _ => unreachable!("Int.Internal.Linear.Poly has two constructors"),
             }
         }
-        go(None, p)
     }
 
     /// `Int.Internal.Linear.Expr.applyPerm perm e`.
@@ -869,25 +874,29 @@ pub mod int {
 
     /// `Int.Internal.Linear.Poly.denoteExpr (atoms[·]!) p`.
     pub fn poly_denote_expr(ctx: Ctx<'_>, p: &IPoly) -> Expr {
-        fn go(ctx: Ctx<'_>, r: Expr, p: &IPoly) -> Expr {
-            match p.view() {
-                IPolyView::Num { k } if *k == int(0) => r,
-                IPolyView::Num { k } => lc::expr::mk_int_add(r, int_to_expr(k)),
-                IPolyView::Add { k, v, p } if *k == int(1) => {
-                    go(ctx, lc::expr::mk_int_add(r, ctx(v)), p)
-                }
-                IPolyView::Add { k, v, p } => go(
-                    ctx,
-                    lc::expr::mk_int_add(r, lc::expr::mk_int_mul(int_to_expr(k), ctx(v))),
-                    p,
-                ),
-                _ => unreachable!("Int.Internal.Linear.Poly has two constructors"),
-            }
-        }
+        let go = poly_denote_expr_go;
         match p.view() {
             IPolyView::Num { k } => int_to_expr(k),
             IPolyView::Add { k, v, p } if *k == int(1) => go(ctx, ctx(v), p),
             IPolyView::Add { k, v, p } => go(ctx, lc::expr::mk_int_mul(int_to_expr(k), ctx(v)), p),
+            _ => unreachable!("Int.Internal.Linear.Poly has two constructors"),
+        }
+    }
+
+    /// `Int.Internal.Linear.Poly.denoteExpr.go ctx r p`.
+    pub fn poly_denote_expr_go(ctx: Ctx<'_>, r: Expr, p: &IPoly) -> Expr {
+        let go = poly_denote_expr_go;
+        match p.view() {
+            IPolyView::Num { k } if *k == int(0) => r,
+            IPolyView::Num { k } => lc::expr::mk_int_add(r, int_to_expr(k)),
+            IPolyView::Add { k, v, p } if *k == int(1) => {
+                go(ctx, lc::expr::mk_int_add(r, ctx(v)), p)
+            }
+            IPolyView::Add { k, v, p } => go(
+                ctx,
+                lc::expr::mk_int_add(r, lc::expr::mk_int_mul(int_to_expr(k), ctx(v))),
+                p,
+            ),
             _ => unreachable!("Int.Internal.Linear.Poly has two constructors"),
         }
     }
@@ -1795,6 +1804,20 @@ pub mod exports {
         let _ = m;
         Ok(int::poly_denote_expr(&ctx_fn(ctx), &p))
     }
+    /// `Int.Internal.Linear.Poly.toExpr.go e? p` (private; a lean-calls slot).
+    pub fn int_poly_to_expr_go(e: lean_types::Option<IExpr>, p: IPoly) -> IExpr {
+        int::poly_to_expr_go(e.get().cloned(), &p)
+    }
+    /// `Int.Internal.Linear.Poly.denoteExpr.go ctx r p` (private; a lean-calls slot).
+    pub fn int_poly_denote_expr_go(
+        m: &mut MetaM<'_>,
+        ctx: lean_obj::Obj,
+        r: Expr,
+        p: IPoly,
+    ) -> R<Expr> {
+        let _ = m;
+        Ok(int::poly_denote_expr_go(&ctx_fn(ctx), r, &p))
+    }
     pub fn int_poly_gcd_coeffs_prime(p: &IPoly) -> Nat {
         int::gcd_coeffs_prime(p)
     }
@@ -1825,6 +1848,15 @@ pub fn int_expr_apply_perm(
 
 /// The export of `Int.Internal.Linear.Expr.applyPerm`.
 pub fn entry_int_expr_apply_perm(
+    perm: &lean_types::lean_std::data::hash_map::basic::HashMap<Nat, Nat>,
+    e: lean_types::init::data::int::linear::Expr,
+) -> lean_types::init::data::int::linear::Expr {
+    int_expr_apply_perm(perm, &e)
+}
+
+/// The export of `Int.Internal.Linear.Expr.applyPerm.go` (private; a lean-calls slot): `go e`
+/// over `applyPerm`'s permutation.
+pub fn entry_int_expr_apply_perm_go(
     perm: &lean_types::lean_std::data::hash_map::basic::HashMap<Nat, Nat>,
     e: lean_types::init::data::int::linear::Expr,
 ) -> lean_types::init::data::int::linear::Expr {
