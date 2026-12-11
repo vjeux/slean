@@ -326,14 +326,16 @@ pub fn set_imported_entries(
     for (mod_idx, m) in mods.iter().enumerate() {
         for e in m.entries().iter() {
             if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
-                // `{ s with importedEntries := s.importedEntries.set! modIdx entries }`
+                // `{ s with importedEntries := s.importedEntries.set! modIdx entries }`, in place
+                // (spec 016 FR49): a clone of the field made every `set!` copy the module-sized
+                // array, once per module and extension with entries
                 let d = ext_descr_bang(&ext_descrs, entry_idx);
                 let entries = e.snd().clone();
                 states =
                     crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
-                        let s = pees(s);
-                        let ie = array_set_bang(s.imported_entries().clone(), mod_idx, entries);
-                        s.with_imported_entries(ie).into_obj()
+                        pees(s)
+                            .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
+                            .into_obj()
                     });
             }
         }
@@ -358,14 +360,16 @@ pub fn set_imported_ir_entries(
                 let n = mods.len();
                 states =
                     crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
-                        let s = pees(s);
-                        let ie = if s.imported_entries().is_empty() {
-                            LArray::replicate(n, LArray::new())
-                        } else {
-                            s.imported_entries().clone()
-                        };
-                        let ie = array_set_bang(ie, mod_idx, entries);
-                        s.with_imported_entries(ie).into_obj()
+                        pees(s)
+                            .update_imported_entries(|ie| {
+                                let ie = if ie.is_empty() {
+                                    LArray::replicate(n, LArray::new())
+                                } else {
+                                    ie
+                                };
+                                array_set_bang(ie, mod_idx, entries)
+                            })
+                            .into_obj()
                     });
             }
         }

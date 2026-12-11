@@ -12,4 +12,5 @@ Lean.Environment.base
 Lean.Kernel.Environment.extensions
 Lean.MessageLog.reported
 Lean.MessageLog.unreported
+Lean.PersistentEnvExtensionState.importedEntries
 _private.Lean.Environment.0.Lean.VisibilityMap.private

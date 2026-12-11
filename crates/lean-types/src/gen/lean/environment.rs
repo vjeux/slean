@@ -4910,6 +4910,12 @@ pub trait PersistentEnvExtensionStateApi<T0, T1>: Sized {
     fn imported_entries(&self) -> &lean_obj::LArray<lean_obj::LArray<T0>>;
     /// `{ self with importedEntries := v }`
     fn with_imported_entries(self, v: lean_obj::LArray<lean_obj::LArray<T0>>) -> Self;
+    /// `{ self with importedEntries := f self.importedEntries }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_imported_entries(
+        self,
+        f: impl FnOnce(lean_obj::LArray<lean_obj::LArray<T0>>) -> lean_obj::LArray<lean_obj::LArray<T0>>,
+    ) -> Self;
     /// `state`
     fn state(&self) -> &T1;
     /// `{ self with state := v }`
@@ -4951,6 +4957,16 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> PersistentEnvExtensionStateApi<T0
             let mut m = o.make_mut().expect("a constructor");
             m.set(0, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_imported_entries(
+        self,
+        f: impl FnOnce(lean_obj::LArray<lean_obj::LArray<T0>>) -> lean_obj::LArray<lean_obj::LArray<T0>>,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(0);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(0, v);
         lean_obj::Lean::from_obj(o)
     }
     fn state(&self) -> &T1 {
