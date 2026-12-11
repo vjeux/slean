@@ -1638,18 +1638,13 @@ pub fn with_to_clear(
     let _ = decls;
     let to_clear_rev: Vec<_> = to_clear.iter().cloned().collect();
     for fvar_id in to_clear_rev.iter().rev() {
-        if !compiled::expr_depends_on_at_with_to_clear(m, ty.clone(), fvar_id.clone())? {
+        if !expr_depends_on_t(m, ty.clone(), fvar_id.clone())? {
             // `lctx.anyM fun localDecl => pure (localDecl.fvarId != fvarId) <&&> localDeclDependsOn ..`
             let mut any = false;
             for decl in lctx_decls(&lctx) {
                 let id = lean_calls::lean::local_context::fvar_id(&decl);
                 if !fvar_id_eq(&id, fvar_id)
-                    && compiled::local_decl_depends_on_at_with_to_clear(
-                        m,
-                        decl.clone(),
-                        fvar_id.clone(),
-                        true,
-                    )?
+                    && local_decl_depends_on_t(m, decl.clone(), fvar_id.clone(), true)?
                 {
                     any = true;
                     break;
@@ -2018,12 +2013,7 @@ pub fn collect_deps(
             let local_decl =
                 lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), fvar_id.clone())?;
             for index_fvar_id in indices_fvar.iter() {
-                if compiled::local_decl_depends_on_at_with_to_clear(
-                    m,
-                    local_decl.clone(),
-                    index_fvar_id.clone(),
-                    true,
-                )? {
+                if local_decl_depends_on_t(m, local_decl.clone(), index_fvar_id.clone(), true)? {
                     to_add.push(fvar_id.clone());
                 }
             }
@@ -2153,11 +2143,7 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
                         }
                         Ok(Obj::boxed(0))
                     });
-                    compiled::with_existing_local_decls_at_report_matcher_result_errors(
-                        m,
-                        a2.fvar_decls().clone(),
-                        k.into_obj(),
-                    )?;
+                    with_existing_local_decls_t(m, a2.fvar_decls().clone(), k.into_obj())?;
                 }
             }
             for p in a2.patterns().iter() {
@@ -2183,11 +2169,7 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
                         );
                         tem::throw_mvar_error(m, msg).map_err(|e| e.into_obj())
                     });
-                    compiled::with_existing_local_decls_at_report_matcher_result_errors(
-                        m,
-                        a2.fvar_decls().clone(),
-                        k.into_obj(),
-                    )?;
+                    with_existing_local_decls_t(m, a2.fvar_decls().clone(), k.into_obj())?;
                 }
             }
             Ok(())
@@ -3239,18 +3221,20 @@ pub fn report_matcher_result_errors(
                                 LList::from_vec(pats),
                                 mtext(", "),
                             );
-                            compiled::log_named_error_at_report_matcher_result_errors(
+                            crate::log_at::log_error(
                                 m,
-                                LEAN_REDUNDANT_MATCH_ALT.get().clone(),
-                                mk_redundant_alternative_msg(LOption::none(), LOption::some(pats)),
+                                lean_calls::lean::message::tag_with_error_name(
+                                    mk_redundant_alternative_msg(
+                                        LOption::none(),
+                                        LOption::some(pats),
+                                    ),
+                                    LEAN_REDUNDANT_MATCH_ALT.get().clone(),
+                                ),
                             )
+                            .map(|()| Obj::boxed(0))
                             .map_err(|e| e.into_obj())
                         });
-                        compiled::with_existing_local_decls_at_report_matcher_result_errors(
-                            m,
-                            alt.fvar_decls().clone(),
-                            k.into_obj(),
-                        )
+                        with_existing_local_decls_t(m, alt.fvar_decls().clone(), k.into_obj())
                     })
                 })?;
             }
@@ -3271,14 +3255,14 @@ pub fn is_match_unit_q(
     use lean_types::lean::meta::r#match::basic::PatternView;
     let alts: Vec<AltLHS> = alt_lhss.iter().cloned().collect();
     if alts.len() != rhss.len() {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
-            &LString::new("Lean.Elab.Match"),
-            &LString::new("_private.Lean.Elab.Match.0.Lean.Elab.Term.isMatchUnit?"),
-            Nat::from_u64(1071),
-            Nat::from_u64(2),
-            &LString::new("assertion violation: altLHSS.length == rhss.size\n  "),
+        return slean_meta::imports::panic_meta(
+            m,
+            "_private.Lean.Elab.Match.0.Lean.Elab.Term.isMatchUnit?",
+            "Lean.Elab.Match",
+            1071,
+            2,
+            "assertion violation: altLHSS.length == rhss.size\n  ",
         );
-        return compiled::panic_at_is_match_unit_q(m, msg);
     }
     let [alt] = alts.as_slice() else {
         return Ok(LOption::none());
@@ -3511,14 +3495,9 @@ pub fn check_num_patterns(
     let size = pattern_stxs.len();
     if size < n {
         let r = m.inner().inner().ref_();
-        compiled::log_incorrect_number_of_patterns_at_check_num_patterns(
-            m.inner_mut(),
-            &r,
-            LString::new("Not enough"),
-            num_discrs.clone(),
-            Nat::from_u64(size as u64),
-            LList::from_vec(pattern_stxs.iter().cloned().collect()),
-        )?;
+        let pats: Vec<Syntax> = pattern_stxs.iter().cloned().collect();
+        let msg = incorrect_number_of_patterns_msg("Not enough", &num_discrs, size, &pats);
+        crate::log_at::log_error_at(m.inner_mut(), &r, msg)?;
         let mut out: Vec<Syntax> = pattern_stxs.iter().cloned().collect();
         for _ in 0..(n - size) {
             out.push(quote_hole(m));
@@ -3526,14 +3505,9 @@ pub fn check_num_patterns(
         return Ok(LArray::from_vec(out));
     } else if size > n {
         let r = m.inner().inner().ref_();
-        compiled::throw_incorrect_number_of_patterns_at_check_num_patterns(
-            m.inner_mut(),
-            &r,
-            LString::new("Too many"),
-            num_discrs,
-            Nat::from_u64(size as u64),
-            LList::from_vec(pattern_stxs.iter().cloned().collect()),
-        )?;
+        let pats: Vec<Syntax> = pattern_stxs.iter().cloned().collect();
+        let msg = incorrect_number_of_patterns_msg("Too many", &num_discrs, size, &pats);
+        return crate::port_util::throw_error_at(m.inner_mut(), &r, msg);
     }
     Ok(pattern_stxs)
 }
@@ -4377,5 +4351,83 @@ pub fn with_dep_elim_patterns_red_arg(
         LArray::from_obj(ps),
         Expr::from_obj(match_type),
         k,
+    )
+}
+
+/// `exprDependsOn e fvarId` at the `MetaM` under `TermElabM` (slean-meta's).
+fn expr_depends_on_t(
+    m: &mut TermM<'_>,
+    e: Expr,
+    fvar_id: lean_types::lean::expr::FVarId,
+) -> Result<bool> {
+    slean_meta::expr_def_eq::expr_depends_on(m.inner_mut(), &e, &fvar_id)
+}
+
+/// `localDeclDependsOn localDecl fvarId generalizeNondepLet` (the generic declaration on `MetaM`'s
+/// `Monad` and `MonadMCtx`, which slean-data ports).
+fn local_decl_depends_on_t(
+    m: &mut TermM<'_>,
+    decl: lean_types::lean::local_context::LocalDecl,
+    fvar_id: lean_types::lean::expr::FVarId,
+    generalize_nondep_let: bool,
+) -> Result<bool> {
+    let action = lean_calls::lean::metavar_context::local_decl_depends_on::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        lean_calls::lean::meta::basic::INST_MONAD_M_CTX_META_M
+            .get()
+            .clone(),
+        decl,
+        fvar_id,
+        generalize_nondep_let,
+    );
+    Ok(slean_meta::dicts::run_meta(m.inner_mut(), action)?.unbox() == Some(1))
+}
+
+/// `withExistingLocalDecls decls k` at `TermElabM`: `k` in the local context extended by `decls`
+/// and their local instances (MetaM's withExistingLocalDecls, whose context `k` runs under).
+fn with_existing_local_decls_t(
+    m: &mut TermM<'_>,
+    decls: LList<lean_types::lean::local_context::LocalDecl>,
+    k: Obj,
+) -> Result<Obj> {
+    use slean_meta::basic::MetaOps;
+    let ds: Vec<lean_types::lean::local_context::LocalDecl> = decls.iter().cloned().collect();
+    let ctx = m
+        .inner_mut()
+        .with_existing_local_decls(&ds, |mm| Ok(mm.ctx().clone()))?;
+    tem::with_meta_ctx(m, &ctx, |m| {
+        lean_obj::closure::Closure::from_obj(k)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `mkIncorrectNumberOfPatternsMsg discrepancyKind expected actual pats` on pattern syntax
+/// (Lean source: src/Lean/Meta/Match/Match.lean): "<kind> patterns in match alternative:
+/// Expected <expected>, but found <actual>:" and the patterns, comma-separated and indented.
+fn incorrect_number_of_patterns_msg(
+    kind: &str,
+    expected: &Nat,
+    actual: usize,
+    pats: &[Syntax],
+) -> MessageData {
+    let pats_msg = lean_calls::lean::message::join_sep(
+        LList::from_vec(
+            pats.iter()
+                .map(|p| lean_calls::lean::message::of_syntax(p.clone()))
+                .collect(),
+        ),
+        lean_calls::lean::message::string_to_message_data(LString::new(", ")),
+    );
+    slean_core::m!(
+        kind,
+        " patterns in match alternative: Expected ",
+        expected.to_string(),
+        ", but found ",
+        actual.to_string(),
+        ":",
+        lean_calls::lean::message::indent_d(pats_msg)
     )
 }
