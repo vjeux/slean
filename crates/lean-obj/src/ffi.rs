@@ -348,7 +348,10 @@ mod forcer_tests {
         let slot: &'static *mut lean_object = Box::leak(Box::new(std::ptr::null_mut()));
         register_global_forcer(slot, first);
         register_global_forcer(slot, second);
-        assert_eq!(forcer_of(slot).map(|f| f as usize), Some(first as usize));
+        assert_eq!(
+            forcer_of(slot).map(|f| f as usize),
+            Some(first as *const () as usize)
+        );
         let slots: Vec<&'static *mut lean_object> = (0..20_000)
             .map(|_| &*Box::leak(Box::new(std::ptr::null_mut())))
             .collect();
@@ -358,7 +361,7 @@ mod forcer_tests {
         assert!(
             slots
                 .iter()
-                .all(|s| forcer_of(s).map(|f| f as usize) == Some(second as usize))
+                .all(|s| forcer_of(s).map(|f| f as usize) == Some(second as *const () as usize))
         );
     }
 }
