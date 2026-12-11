@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 57ab60dedc99e464
+//! ports.txt fingerprint: 9b037d2b2a028ed5
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -952,6 +952,30 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_linter_deprecated_pending;
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate" = crate::deprecated::hint_entries::current_date {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_currentDate(x0: void) -> eio lean_types::lean_std::time::date::plain_date::PlainDate;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_currentDate___boxed;
+    }
+    port "Lean.Linter.mkSinceHint" = crate::deprecated::hint_entries::mk_since_hint {
+        fn l_Lean_Linter_mkSinceHint(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Linter_mkSinceHint___boxed;
+    }
+    port "Lean.Linter.mkSinceHint._lam_0" = crate::deprecated::hint_entries::mk_since_hint_lam_0 {
+        fn l_Lean_Linter_mkSinceHint___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Linter_mkSinceHint___lam__0___boxed;
+    }
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq" = crate::deprecated::hint_entries::are_types_reducibly_def_eq {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_areTypesReduciblyDefEq(x0: &lean_types::lean::declaration::ConstantInfo, x1: &lean_types::lean::declaration::ConstantInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_areTypesReduciblyDefEq___boxed;
+    }
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint?" = crate::deprecated::hint_entries::mk_deprecation_hint_q {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_mkDeprecationHint_x3f(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::message::MessageData> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_mkDeprecationHint_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_linter_envlinter_basic_pending;
     port "Lean.Linter.EnvLinter.getEnvLinter" = crate::env_linter_frontend::entries::get_env_linter {
         fn l_Lean_Linter_EnvLinter_getEnvLinter(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::linter::env_linter::basic::NamedEnvLinter via lean_types::monad::CoreM<'_>;
@@ -993,10 +1017,31 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_linter_list_pending;
+    port "Lean.Linter.List.numericalIndices" = crate::list::entries::numerical_indices {
+        fn l_Lean_Linter_List_numericalIndices(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::init::prelude::Name>>;
+    }
+    port "Lean.Linter.List.numericalWidths" = crate::list::entries::numerical_widths {
+        fn l_Lean_Linter_List_numericalWidths(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::init::prelude::Name>>;
+    }
+    port "Lean.Linter.List.bitVecWidths" = crate::list::entries::bit_vec_widths {
+        fn l_Lean_Linter_List_bitVecWidths(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::init::prelude::Name>>;
+    }
+}
+
+lean_obj::export! {
     pending lean_linter_persistentlintlog_pending;
     port "Lean.Linter.recordLints" = crate::persistent_lint_log::entries::record_lints {
         fn l_Lean_Linter_recordLints(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_obj::LArray<lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::message::MessageLog>>, x3: void) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_Linter_recordLints___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_linter_unusedvariables_pending;
+    port "Lean.Linter.mkIgnoreFnImpl" = crate::unused_variables::entry_mk_ignore_fn_impl {
+        fn l_Lean_Linter_mkIgnoreFnImpl(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Linter_mkIgnoreFnImpl___boxed;
     }
 }
 

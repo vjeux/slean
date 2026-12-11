@@ -2,7 +2,7 @@
 //! Inc. or its affiliates, Apache 2.0): adding declarations to a `Sym.simp` theorem set, and
 //! reading the default set.
 //!
-//! The attribute's construction (its `AttrM` lambdas) is compiled. Safe code over
+//! Safe code over
 //! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
@@ -97,6 +97,103 @@ pub fn entry_add_sym_simp_decl(
     add_sym_simp_decl(m, &ext, &decl_name, attr_kind as u8, &validate)
 }
 
+// ----- `mkSymSimpAttr`: the attribute of a theorem set (its implementation built from closures
+// of exported functions).
+
+lean_obj::import! {
+    /// `mkSymSimpAttr._lam_0`: the attribute's `erase`.
+    pap fn erase_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__0___boxed" / 4;
+    /// `mkSymSimpAttr._lam_1`: `addSymSimpDecl`'s default `validate` (`fun _ => pure ()`).
+    pap fn validate_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__1___boxed" / 6;
+    /// `mkSymSimpAttr._lam_2`: the attribute's `add`.
+    pap fn add_pap(x: Obj, ext: Obj, validate: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed" / 9;
+}
+
+/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
+fn run_meta<T>(
+    core: &mut slean_core::rt::core_m::CoreM<'_>,
+    f: impl FnOnce(&mut MetaM<'_>) -> Res<T>,
+) -> Res<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| f(&mut m2.reborrow()));
+    r
+}
+
+/// `mkSymSimpAttr._lam_0 declName`: erasing is not supported.
+pub fn entry_mk_sym_simp_attr_lam_0(
+    core: &mut slean_core::rt::core_m::CoreM<'_>,
+    _decl_name: &Obj,
+) -> Res<Obj> {
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::trace::TraceM;
+    let r = core.ref_();
+    let msg = core.add_message_context(slean_core::m!(
+        "Erasing `Sym.simp` attributes is not supported yet."
+    ))?;
+    Err(Exception::error(r, msg))
+}
+
+/// `mkSymSimpAttr._lam_1 _`: `pure ()`.
+pub fn entry_mk_sym_simp_attr_lam_1(_m: &mut MetaM<'_>, _decl_name: &Obj) -> Res<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// `mkSymSimpAttr._lam_2 declName _ attrKind`: `discard <| (addSymSimpDecl ext declName attrKind).run {} {}`.
+pub fn entry_mk_sym_simp_attr_lam_2(
+    core: &mut slean_core::rt::core_m::CoreM<'_>,
+    _x: Obj,
+    ext: Obj,
+    validate: Obj,
+    decl_name: Obj,
+    _stx: &Obj,
+    attr_kind: u8,
+) -> Res<Obj> {
+    let validate = lean_obj::closure::Closure::from_obj(validate);
+    let decl_name: Name = Value::from_obj(decl_name);
+    run_meta(core, |m| {
+        add_sym_simp_decl(m, &ext, &decl_name, attr_kind, &validate)
+    })?;
+    Ok(Obj::boxed(0))
+}
+
+/// `mkSymSimpAttr attrName attrDescr ext ref`: the builtin attribute `attrName` adding the
+/// declarations it tags to `ext` after compilation; erasing is an error.
+pub fn mk_sym_simp_attr(
+    attr_name: Name,
+    attr_descr: lean_obj::LString,
+    ext: Obj,
+    r: Name,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    // `AttributeImplCore`: `applicationTime := .afterCompilation`.
+    let core = Obj::new_ctor(
+        0,
+        [r.into_obj(), attr_name.into_obj(), attr_descr.into_obj()],
+        1,
+    )
+    .u8(0, 1)
+    .finish();
+    let add = add_pap(Obj::boxed(1), ext, validate_pap().into_obj());
+    let attr = Obj::new_ctor(0, [core, add.into_obj(), erase_pap().into_obj()], 0).finish();
+    lean_calls::lean::attributes::register_builtin_attribute(Value::from_obj(attr))
+}
+
+/// `mkSymSimpAttr attrName attrDescr ext ref`.
+pub fn entry_mk_sym_simp_attr(
+    attr_name: Name,
+    attr_descr: lean_obj::LString,
+    ext: Obj,
+    r: Name,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_sym_simp_attr(attr_name, attr_descr, ext, r)
+}
+
 // ----- `registerSymSimpAttr`: a theorem set's extension and attribute.
 
 /// `registerSymSimpAttr attrName attrDescr ref`: the set's extension (`mkSymSimpExt`), its
@@ -108,12 +205,7 @@ pub fn register_sym_simp_attr(
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::HashMapExt as _;
     let ext = crate::simp::theorems::mk_sym_simp_ext(r.clone())?;
-    lean_calls::lean::meta::sym::simp::attr::mk_sym_simp_attr(
-        attr_name.clone(),
-        attr_descr,
-        ext.clone(),
-        r,
-    )?;
+    mk_sym_simp_attr(attr_name.clone(), attr_descr, ext.clone(), r)?;
     let cell = lean_types::init::system::st::Ref::<
         Obj,
         lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>,
