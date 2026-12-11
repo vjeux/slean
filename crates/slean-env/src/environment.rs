@@ -3267,3 +3267,29 @@ pub fn inst_inhabited_persistent_env_extension_state(
         .into_obj(),
     )
 }
+
+lean_obj::import! {
+    pap fn iee_lam_0_pap() -> Closure =
+        "l_Lean_instInhabitedEnvExtension_default___redArg___lam__0___boxed" / 1;
+}
+/// `instInhabitedEnvExtension`'s `mkInitial` (`_lam_0`, an `IO` action): `throw default` (an
+/// `IO.Error`).
+pub fn iee_lam_0() -> Obj {
+    lean_obj::closure::est_out(Err(ext_io_user_error(
+        "(`Inhabited.default` for `IO.Error`)",
+    )
+    .into_obj()))
+}
+/// `instInhabitedEnvExtension.default`: index 0, an initial state that throws, `sync`, no replay,
+/// no name, no generation.
+pub fn inst_inhabited_env_extension_default() -> EnvExtension<Obj> {
+    EnvExtension::<Obj>::mk(
+        Nat::small(0),
+        iee_lam_0_pap().into_obj(),
+        lean_types::lean::environment::AsyncMode::sync(),
+        LOption::none(),
+        Name::anonymous(),
+        LOption::none(),
+        false,
+    )
+}

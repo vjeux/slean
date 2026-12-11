@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2613649a0fbee66a
+//! ports.txt fingerprint: a12b4b795a9c69ba
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1221,9 +1221,6 @@ lean_obj::export! {
         l_Lean_instInhabitedEnvExtension(O) -> O; // Lean.instInhabitedEnvExtension def (Erased) : Object
         l_Lean_instInhabitedEnvExtension___redArg() -> O; // Lean.instInhabitedEnvExtension._redArg def (Void) : Object
         l_Lean_instInhabitedEnvExtension___redArg___boxed(O) -> O; // Lean.instInhabitedEnvExtension._redArg (boxed)
-        l_Lean_instInhabitedEnvExtension_default(O) -> O; // Lean.instInhabitedEnvExtension.default def (Erased) : Object
-        l_Lean_instInhabitedEnvExtension_default___redArg() -> O; // Lean.instInhabitedEnvExtension.default._redArg def (Void) : Object
-        l_Lean_instInhabitedEnvExtension_default___redArg___boxed(O) -> O; // Lean.instInhabitedEnvExtension.default._redArg (boxed)
         l_Lean_instInhabitedOLeanEntries(O, O) -> O; // Lean.instInhabitedOLeanEntries def (Erased, TObject) : Object
         l_Lean_instInhabitedOLeanEntries___redArg(O) -> O; // Lean.instInhabitedOLeanEntries._redArg def (TObject) : Object
         l_Lean_instInhabitedOLeanEntries_default(O, O) -> O; // Lean.instInhabitedOLeanEntries.default def (Erased, TObject) : Object
@@ -1756,6 +1753,14 @@ lean_obj::export! {
     port "Lean.instInhabitedPersistentEnvExtensionState" = crate::environment::inst_inhabited_persistent_env_extension_state {
         fn l_Lean_instInhabitedPersistentEnvExtensionState(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::PersistentEnvExtensionState<lean_obj::Obj, lean_obj::Obj>>;
         red_arg l_Lean_instInhabitedPersistentEnvExtensionState___redArg(x2);
+    }
+    port "Lean.instInhabitedEnvExtension.default._redArg._lam_0" = crate::environment::iee_lam_0 {
+        fn l_Lean_instInhabitedEnvExtension_default___redArg___lam__0(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedEnvExtension_default___redArg___lam__0___boxed;
+    }
+    port "Lean.instInhabitedEnvExtension.default" = crate::environment::inst_inhabited_env_extension_default {
+        fn l_Lean_instInhabitedEnvExtension_default(x0: _ O) -> lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedEnvExtension_default___redArg(void) boxed l_Lean_instInhabitedEnvExtension_default___redArg___boxed;
     }
     port "Lean.mkEmptyEnvironment" = crate::environment::mk_empty_environment {
         fn l_Lean_mkEmptyEnvironment(x0: u32, x1: void) -> eio lean_types::lean::environment::LeanEnvironment;
