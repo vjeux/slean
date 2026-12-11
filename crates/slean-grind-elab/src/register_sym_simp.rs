@@ -61,6 +61,11 @@ pub fn validate_option_discharger_syntax(c: &mut CommandM<'_>, d: Option<Syntax>
 }
 
 /// `elabRegisterSymSimp`: `register_sym_simp name where fields*`, a `Sym.simp` variant.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.registerSymSimp",
+    decl = "_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.elabRegisterSymSimp",
+    lean_src = "Lean/Elab/Tactic/Grind/RegisterSymSimp.lean:23"
+)]
 pub fn elab_register_sym_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
     use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi};
     use lean_types::lean::meta::sym::simp::variant::{

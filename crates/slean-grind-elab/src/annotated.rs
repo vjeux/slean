@@ -36,6 +36,11 @@ slean_sym::name! {
 
 /// `elabGrindAnnotated`: `grind_annotated "YYYY-MM-DD"`, the current module marked as annotated
 /// (the date validated as a plain date).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.grindAnnotated",
+    decl = "_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.elabGrindAnnotated",
+    lean_src = "Lean/Elab/Tactic/Grind/Annotated.lean:33"
+)]
 pub fn elab_grind_annotated(
     c: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,

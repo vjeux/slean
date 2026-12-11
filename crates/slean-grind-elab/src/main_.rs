@@ -596,6 +596,11 @@ fn elab_grind_config_prime(
 }
 
 /// `evalGrind`: `grind config only? [params,*]? (=> seq)?`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.grind",
+    decl = "Lean.Elab.Tactic.evalGrind",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:352"
+)]
 pub fn eval_grind(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     lean_calls::lean::elab::tactic::grind::main::tactic_record_extra_mod_use(
         t,
@@ -627,6 +632,11 @@ pub fn eval_grind(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalLia`: `lia config [params,*]?`, `grind` with the `lia` configuration and lemma set.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.lia",
+    decl = "Lean.Elab.Tactic.evalLia",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:444"
+)]
 pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     if &kind(&stx) != K_LIA.get()
         || !crate::runtime::stx_is_of_kind(&arg(&stx, 1), K_OPT_CONFIG.get())
@@ -666,6 +676,11 @@ fn default_cutsat_config() -> lean_types::init::grind::config::Config {
 }
 
 /// `evalOrder`: `grind_order config`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.grind_order",
+    decl = "Lean.Elab.Tactic.evalOrder",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:462"
+)]
 pub fn eval_order(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::init::grind::config::ConfigApi;
     if &kind(&stx) != K_GRIND_ORDER.get()
@@ -695,6 +710,11 @@ pub fn eval_order(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalLinarith`: `grind_linarith config`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.grind_linarith",
+    decl = "Lean.Elab.Tactic.evalLinarith",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:467"
+)]
 pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::init::grind::config::ConfigApi;
     if &kind(&stx) != K_GRIND_LINARITH.get()
@@ -724,6 +744,11 @@ pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalGrobner`: `grobner config [params,*]?`; with parameters, E-matching runs on them alone.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.grobner",
+    decl = "Lean.Elab.Tactic.evalGrobner",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:472"
+)]
 pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::init::grind::config::ConfigApi;
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi;
@@ -784,6 +809,11 @@ slean_sym::name! {
 }
 
 /// `evalCutsat`: the deprecated `cutsat config`, which warns, suggests `lia config` and runs it.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.cutsat",
+    decl = "Lean.Elab.Tactic.evalCutsat",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:450"
+)]
 pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
@@ -846,6 +876,11 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 
 /// `evalSym`: `sym config only? [params,*]? => seq`, the `grind` script in `sym` mode on a
 /// goal the protected metavariable context restores when it fails.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.sym",
+    decl = "Lean.Elab.Tactic.evalSym",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:361"
+)]
 pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_obj::Value;
     use slean_tactic::runtime::TacticOps;
@@ -1268,6 +1303,11 @@ fn grind_trace_script(
 }
 
 /// `evalGrindTrace`: `grind?`, with its suggestions.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.grindTrace",
+    decl = "Lean.Elab.Tactic.evalGrindTrace",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:437"
+)]
 pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
@@ -1319,6 +1359,11 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 
 /// `elabResetGrindAttrs`: `reset_grind_attrs%`, grind's `cases` types, injectivity and
 /// E-matching theorems emptied (symbol priorities and homomorphisms kept).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.resetGrindAttrs",
+    decl = "Lean.Elab.Tactic.elabResetGrindAttrs",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:141"
+)]
 pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Syntax) -> Res<()> {
     use lean_obj::Value;
     use lean_types::lean::meta::tactic::grind::extension::{ExtensionState, ExtensionStateApi};
@@ -1715,6 +1760,11 @@ fn elab_grind_pattern_go_term(
 }
 
 /// `elabGrindPattern`: `(scoped|local)? grind_pattern [attr]? thm => terms,* (where cnstrs)?`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.grindPattern",
+    decl = "Lean.Elab.Tactic.elabGrindPattern",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:23"
+)]
 pub fn elab_grind_pattern(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::attributes::AttributeKind;
     if &kind(&stx) != K_GRIND_PATTERN.get() {
@@ -1878,6 +1928,11 @@ slean_sym::name! {
 
 /// `elabInitGrindNorm`: `init_grind_norm pre* | post*`, grind's normalization theorems
 /// registered (exporting, aux declarations named under `Lean.Grind`).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.initGrindNorm",
+    decl = "Lean.Elab.Tactic.elabInitGrindNorm",
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:153"
+)]
 pub fn elab_init_grind_norm(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> Res<()> {
     crate::runtime::command_with_exporting(c, true, |c| elab_init_grind_norm_body(c, &stx))
 }

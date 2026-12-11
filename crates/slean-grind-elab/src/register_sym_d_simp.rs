@@ -34,6 +34,11 @@ pub fn validate_option_d_simproc_syntax(c: &mut CommandM<'_>, proc: Option<Synta
 }
 
 /// `elabRegisterSymDSimp`: `register_sym_dsimp name where fields*`, a `Sym.dsimp` variant.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.registerSymDSimp",
+    decl = "_private.Lean.Elab.Tactic.Grind.RegisterSymDSimp.0.Lean.Elab.Command.elabRegisterSymDSimp",
+    lean_src = "Lean/Elab/Tactic/Grind/RegisterSymDSimp.lean:19"
+)]
 pub fn elab_register_sym_d_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{Config, ConfigApi};
     use lean_types::lean::meta::sym::d_simp::variant::{
