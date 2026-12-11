@@ -2073,3 +2073,5 @@ Lean.Meta.Grind.GrindM.run._redArg._lam_1 = main_run::default_dsimproc_lam (via 
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchQLiaAssignment = arith::cutsat::search::search_q_lia_assignment
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchLiaAssignment = arith::cutsat::search::search_lia_assignment
 # pending: _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Extension.addGrindEqAttr = e_match_theorem::add_grind_eq_attr
+# pending: _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.applyHomo? = homomorphism::apply_homo_q
+# pending: _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkRewriter._redArg._lam_0 = homomorphism::mk_rewriter_lam_0 (via Lean.Meta.Sym.Simp.SimpM)

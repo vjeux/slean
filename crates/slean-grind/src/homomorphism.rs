@@ -453,7 +453,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
     });
     mark_source_term(g, &e)?;
     let generation = crate::goal_types::get_generation(g, &e)?;
-    let r = lh::apply_homo_q(g, e.clone())?;
+    let r = apply_homo_q(g, e.clone())?;
     if let Some(p) = r.get() {
         use lean_types::lean::meta::tactic::simp::types::ResultApi;
         let (e1, h1) = (p.fst().clone(), p.snd().clone());
@@ -496,7 +496,7 @@ fn rewrite_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Option<(Expr, Expr, 
     let eq =
         lean_calls::lean::meta::app_builder::mk_eq(crate::handles::meta(g), a.clone(), b.clone())?;
     let eq = slean_sym::sym_m::share_common(crate::handles::sym(g), eq)?;
-    let r = lh::apply_homo_q(g, eq.clone())?;
+    let r = apply_homo_q(g, eq.clone())?;
     Ok(r.get().map(|p| (eq, p.fst().clone(), p.snd().clone())))
 }
 
@@ -1038,4 +1038,108 @@ pub fn entry_get_thms(
     g: &mut GoalM<'_>,
 ) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
     get_thms(g)
+}
+
+lean_obj::import! {
+    /// `mkRewriter`'s rewriter closure (`_lam_0`) over the goal, a hoisted `false`, the
+    /// `evalGround` configuration and the theorems.
+    pap fn mk_rewriter_lam_0_pap(goal: Obj, b: Obj, config: Obj, thms: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mkRewriter___redArg___lam__0___boxed" / 15;
+    pap fn simproc_or_else(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Simproc_orElse___boxed" / 13;
+    pap fn sym_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 12;
+    pap fn sym_theorems_rewrite(thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
+    pap fn sym_discharge_none() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
+    pap fn and_mask_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_andMaskSimproc___boxed" / 11;
+    pap fn mul_large_coeff_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mulLargeCoeffSimproc___boxed" / 11;
+}
+
+/// `mkRewriter`'s `_lam_0`: `evalGround { bitVecOfNat := false } <|> thms.rewrite <|>
+/// andMaskSimproc <|> mulLargeCoeffSimproc` (`<|>` right-associative); an `rfl` result becomes
+/// `.rfl` marked done when `e` is already in the E-graph.
+pub fn mk_rewriter_lam_0(
+    d: &mut SimpM<'_>,
+    goal: &Obj,
+    _b: u8,
+    config: &Obj,
+    thms: &Obj,
+    e: Obj,
+) -> Res<Obj> {
+    let e = Expr::from_obj(e);
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi as _, GoalStateApi as _};
+    let rest = simproc_or_else(
+        sym_theorems_rewrite(thms.clone(), sym_discharge_none().into_obj()).into_obj(),
+        simproc_or_else(
+            and_mask_simproc_pap().into_obj(),
+            mul_large_coeff_simproc_pap().into_obj(),
+        )
+        .into_obj(),
+    );
+    let r = slean_sym::simp::simproc::or_else(
+        d,
+        &sym_eval_ground(config.clone()).into_obj(),
+        &rest.into_obj(),
+        e.clone(),
+    )?;
+    if !slean_sym::simp::result::result_is_rfl(&r) {
+        return Ok(r.into_obj());
+    }
+    let goal = lean_types::lean::meta::tactic::grind::types::Goal::cast_ref(goal);
+    let contains =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<ExprPtr, Obj>::cast_ref(
+            goal.to_goal_state().enode_map(),
+        )
+        .contains(&ExprPtr::mk(e));
+    Ok(SResult::rfl(contains, false).into_obj())
+}
+
+/// `mkRewriter` (private): the rewriter over the current goal and the homomorphism theorems.
+fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
+    use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi as _};
+    let goal = crate::handles::get_goal(g);
+    let thms = get_thms(g)?;
+    let config = EvalStepConfig::mk(Nat::from_u64(255), false);
+    Ok(mk_rewriter_lam_0_pap(
+        goal.into_obj(),
+        Obj::boxed(0),
+        config.into_obj(),
+        thms.into_obj(),
+    )
+    .into_obj())
+}
+
+/// `applyHomo? e` (private): the `[grind hom]` rules applied to `e` to a fixpoint with
+/// `Sym.simp` over the rewriter (the extension's persistent cache carried across runs);
+/// `(e', h)` when a rule applied.
+pub fn apply_homo_q(g: &mut GoalM<'_>, e: Expr) -> Res<lean_types::Option<Prod<Expr, Expr>>> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::meta::sym::simp::simp_m::{
+        Config, ConfigApi as _, Methods, MethodsApi as _, ResultView, State as SState,
+        StateApi as _,
+    };
+    let rw = mk_rewriter(g)?;
+    let methods = Methods::mk(rw.clone(), rw);
+    let persistent_cache = get_state(g)?.cache().clone();
+    let empty = || {
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<ExprPtr, Obj>::empty()
+            .into_obj()
+    };
+    modify_with(g, |s| s.with_cache(empty()));
+    let st0 = SState::mk(Nat::from_u64(0), persistent_cache, empty(), empty());
+    let config = Config::mk(Nat::from_u64(100000), Nat::from_u64(2));
+    let (r, st) =
+        slean_sym::simp::simp_m::simp_m_run(crate::handles::sym(g), &methods, config, st0, |d| {
+            slean_sym::simp::simp_m::simp(d, e)
+        })?;
+    let cache = st.persistent_cache().clone();
+    modify_with(g, |s| s.with_cache(cache));
+    match r.view() {
+        ResultView::Step {
+            e_prime: e2, proof, ..
+        } => Ok(lean_types::Option::some(Prod::new(
+            e2.clone(),
+            proof.clone(),
+        ))),
+        _ => Ok(lean_types::Option::none()),
+    }
 }
