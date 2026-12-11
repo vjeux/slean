@@ -1020,7 +1020,7 @@ fn elab_simp_arg(
             },
             |t, ex| {
                 if t.recover() {
-                    orig::log_exception_at_elab_simp_arg(t, ex)?;
+                    crate::log::log_exception(meta(t), ex)?;
                     Ok(ElabSimpArgResult::none())
                 } else {
                     Err(ex)
@@ -1610,7 +1610,7 @@ pub fn trace_simp_call(
 ) -> MetaResult<()> {
     let s = mk_simp_only(m, stx, used_simps)?;
     let msg = slean_core::m!("Try this: ", slean_core::rt::message::of_syntax(&s), "");
-    orig::log_info_at_at_trace_simp_call(m, &syntax::arg(stx, 0), msg).map(drop)
+    crate::log::log_info_at(m, &syntax::arg(stx, 0), msg)
 }
 
 /// `warnUnusedSimpArgs simpArgs usedSimps`: the mask of the arguments the call used, as info for
