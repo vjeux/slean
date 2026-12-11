@@ -272,11 +272,17 @@ mod tests {
         use std::collections::HashSet;
         let c = "LEAN_EXPORT lean_object* l_M_entry(lean_object* x_1) {\nx_2 = l_M_a(x_1);\n}\nLEAN_EXPORT lean_object* l_M_a(lean_object* x_1) {\nx_2 = l_M_b(x_1);\n}\nLEAN_EXPORT lean_object* l_M_b(lean_object* x_1) {\nreturn x_1;\n}\n";
         let on: HashSet<String> = ["l_M_entry".to_string()].into();
-        let none: HashSet<String> = HashSet::new();
+        let none: std::collections::HashMap<String, String> = std::collections::HashMap::new();
         assert!(super::module_live(c, &none, &on).is_empty());
-        let out: HashSet<String> = ["l_M_a".to_string()].into();
+        let out: std::collections::HashMap<String, String> =
+            [("l_M_a".to_string(), "x.c (l_N_f)".to_string())].into();
         let live = super::module_live(c, &out, &on);
-        assert!(live.contains("l_M_a") && live.contains("l_M_b") && !live.contains("l_M_entry"));
+        assert!(
+            live.contains_key("l_M_a")
+                && live.contains_key("l_M_b")
+                && !live.contains_key("l_M_entry")
+        );
+        assert_eq!(live["l_M_b"], "called by l_M_a");
     }
 
     /// spec 040 FR33: a declaration's own parts and declarations are no references; a call from
@@ -424,6 +430,17 @@ fn l_tokens(text: &str) -> impl Iterator<Item = &str> {
 /// The declaration a compiled function's code belongs to: for a specialization
 /// `l_A___at___00B_spec__N`, B (the code is B's); otherwise its symbol before a part suffix.
 fn code_owner(func: &str) -> String {
+    // A closed term (`l_X___closed__N`, its `_value` and its `_init_` function) is data with its
+    // own node: using X's constant (a trace class name, a literal) is not a call of X (elaborator
+    // core, Dec 10: SynthInstance's trace-class initFn made generate and resume look live).
+    let f = func.trim_start_matches("_init_");
+    if let Some(p) = f.find("___closed__") {
+        let digits = f[p + "___closed__".len()..]
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .count();
+        return f[..p + "___closed__".len() + digits].to_string();
+    }
     let o = owner_symbols(func);
     o.last().cloned().unwrap_or_default()
 }
@@ -434,9 +451,9 @@ fn code_owner(func: &str) -> String {
 /// declaration, whose compiled body slean replaces.
 pub fn module_live(
     text: &str,
-    outside: &std::collections::HashSet<String>,
+    outside: &std::collections::HashMap<String, String>,
     on: &std::collections::HashSet<String>,
-) -> std::collections::HashSet<String> {
+) -> std::collections::HashMap<String, String> {
     use std::collections::{HashMap, HashSet};
     // Functions: name and the l_ symbols its body names.
     let mut funcs: Vec<(String, Vec<String>)> = vec![];
@@ -472,21 +489,33 @@ pub fn module_live(
     for (i, (f, _)) in funcs.iter().enumerate() {
         by_owner.entry(code_owner(f)).or_default().push(i);
     }
-    let mut live: HashSet<String> = HashSet::new();
-    let mut stack: Vec<String> = decls
+    // Each live declaration with why: the outside reference or initializer that roots it, or the
+    // live declaration whose code calls it. A call to a specialization `A___at___B_spec_N` is
+    // B's own code (code_owner), not a use of A.
+    let mut live: HashMap<String, String> = HashMap::new();
+    let mut stack: Vec<(String, String)> = decls
         .iter()
-        .filter(|d| !on.contains(*d) && (outside.contains(*d) || d.contains("_initFn")))
-        .cloned()
+        .filter(|d| !on.contains(*d))
+        .filter_map(|d| {
+            if let Some(r) = outside.get(d) {
+                Some((d.clone(), format!("referenced outside the module by {r}")))
+            } else if d.contains("_initFn") {
+                Some((d.clone(), "a startup initializer".to_string()))
+            } else {
+                None
+            }
+        })
         .collect();
-    while let Some(d) = stack.pop() {
-        if !live.insert(d.clone()) {
+    while let Some((d, why)) = stack.pop() {
+        if live.contains_key(&d) {
             continue;
         }
+        live.insert(d.clone(), why);
         for &i in by_owner.get(&d).map(Vec::as_slice).unwrap_or(&[]) {
             for t in &funcs[i].1 {
-                let o = owner_symbols(t)[0].clone();
-                if decls.contains(&o) && !on.contains(&o) && !live.contains(&o) {
-                    stack.push(o);
+                let o = code_owner(t);
+                if decls.contains(&o) && !on.contains(&o) && !live.contains_key(&o) {
+                    stack.push((o, format!("called by {d}")));
                 }
             }
         }
@@ -516,7 +545,12 @@ fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Resul
             c_files(&e.path().join(".lake/build/ir"), &mut files);
         }
     }
-    let mut outside: HashSet<String> = HashSet::new();
+    let on = on_symbols(root);
+    // Outside references, with the referencing function, from code that is not itself dead: a
+    // function whose code belongs to an On declaration (its specializations included) is replaced
+    // by Rust, so what it calls is not referenced through it (elaborator core, Dec 10:
+    // simpHaveTelescope's only outside caller is the On Simp.simpHaveTelescope's specialization).
+    let mut outside: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for f in &files {
         if *f == file {
             continue;
@@ -524,10 +558,23 @@ fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Resul
         let Ok(t) = std::fs::read_to_string(f) else {
             continue;
         };
-        for tok in l_tokens(&t) {
-            let o = &owner_symbols(tok)[0];
-            if decls.contains(o) {
-                outside.insert(o.clone());
+        let mut current = String::from("<top level>");
+        for l in t.lines() {
+            if !l.starts_with(' ')
+                && !l.starts_with('\t')
+                && l.trim_end().ends_with('{')
+                && let Some(i) = l.find("l_")
+            {
+                let rest = &l[i..];
+                current = rest[..rest.find('(').unwrap_or(rest.len())].to_string();
+            }
+            for tok in l_tokens(l) {
+                let o = code_owner(tok);
+                if decls.contains(&o) && !on.contains(&code_owner(&current)) && current != tok {
+                    outside
+                        .entry(o)
+                        .or_insert_with(|| format!("{} ({current})", f.display()));
+                }
             }
         }
     }
@@ -540,9 +587,11 @@ fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Resul
             continue;
         };
         for tok in l_tokens(&t) {
-            let o = &owner_symbols(tok)[0];
-            if decls.contains(o) {
-                outside.insert(o.clone());
+            let o = code_owner(tok);
+            if decls.contains(&o) {
+                outside
+                    .entry(o)
+                    .or_insert_with(|| format!("{}", f.display()));
             }
         }
         for n in &names {
@@ -551,7 +600,6 @@ fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Resul
             }
         }
     }
-    let on = on_symbols(root);
     let live = module_live(&text, &outside, &on);
     let head = std::process::Command::new("git")
         .args(["rev-parse", "--short=8", "HEAD"])
@@ -569,16 +617,22 @@ fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Resul
     let mut unreferenced = 0;
     for n in &names {
         let sym = c_symbol(n);
-        let o = owner_symbols(&sym)[0].clone();
-        if live.contains(&o) || rust_named.contains(n) {
-            println!(
-                "{n} ({sym}): live{}",
-                if outside.contains(&o) {
-                    " (referenced outside the module)"
-                } else {
-                    ""
+        let o = code_owner(&sym);
+        if rust_named.contains(n) {
+            println!("{n} ({sym}): live (named by hand-written Rust)");
+        } else if live.contains_key(&o) {
+            // The chain back to its root (at most 12 steps).
+            let mut chain = vec![];
+            let mut cur = o.clone();
+            for _ in 0..12 {
+                let Some(why) = live.get(&cur) else { break };
+                chain.push(why.clone());
+                match why.strip_prefix("called by ") {
+                    Some(p) => cur = p.to_string(),
+                    None => break,
                 }
-            );
+            }
+            println!("{n} ({sym}): live: {}", chain.join(" <- "));
         } else {
             unreferenced += 1;
             println!("{n} ({sym}): unreferenced");
