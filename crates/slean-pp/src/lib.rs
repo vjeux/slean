@@ -10,6 +10,7 @@ pub mod delab_consts;
 pub mod delab_field_notation;
 pub mod delab_mvar;
 pub mod delab_options;
+pub mod delab_options_startup;
 pub mod entries;
 #[path = "gen/exports.rs"]
 pub mod exports;
