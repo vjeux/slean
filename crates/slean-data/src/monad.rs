@@ -88,33 +88,6 @@ impl Dict {
         })
     }
 
-    /// `x >>= f` over a Rust continuation that may hold Lean values of its own: kept for the
-    /// other tracks' callers until they move to [`Dict::bind_with`] (spec 003 FR13's coming
-    /// `Send + Sync` bound retires it).
-    pub fn bind(&self, x: Obj, f: impl Fn(Obj) -> Obj + 'static) -> Obj {
-        let k = Closure::from_fn(1, move |mut args| f(args.remove(0)));
-        self.bind
-            .apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
-    }
-
-    /// `items.foldlM step init` over Rust items and step, as [`Dict::bind`]: kept for the other
-    /// tracks' callers until they move to [`Dict::fold_with`].
-    pub fn fold<T: 'static>(
-        self: &std::rc::Rc<Self>,
-        items: std::rc::Rc<Vec<T>>,
-        i: usize,
-        acc: Obj,
-        step: std::rc::Rc<dyn Fn(&std::rc::Rc<Dict>, Obj, &T) -> Obj>,
-    ) -> Obj {
-        if i >= items.len() {
-            return self.pure(acc);
-        }
-        let x = step(self, acc, &items[i]);
-        let d = self.clone();
-        self.bind(x, move |acc| {
-            d.fold(items.clone(), i + 1, acc, step.clone())
-        })
-    }
 }
 
 /// Key-value pairs as the items of a [`Dict::fold_with`] (each a `Prod`).
