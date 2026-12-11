@@ -184,6 +184,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let closure_rs = tree.join("crates/lean-obj/src/closure.rs");
     let src = std::fs::read_to_string(&closure_rs).map_err(|e| e.to_string())?;
+    // Once the bound is on both constructors (spec 003 FR13, Dec 11 at a count of 0), rustc checks
+    // every call site itself.
+    if bound_in_place(&src) {
+        println!(
+            "closure-audit at {}: 0 call site(s) capture a non-Send value (the Send + Sync bound is on both constructors: rustc checks every site)",
+            &rev[..12.min(rev.len())]
+        );
+        return Ok(());
+    }
     std::fs::write(&closure_rs, bound_constructors(&src)?).map_err(|e| e.to_string())?;
     let target = std::env::temp_dir().join("slean-closure-audit-target");
     let mut sites: BTreeSet<(String, usize)> = BTreeSet::new();
@@ -326,5 +335,28 @@ mod tests {
         let text = std::fs::read_to_string(dir.join("crates/x/src/lib.rs")).unwrap();
         assert!(text.contains("Closure::from_fn_unaudited(1, move |a| {"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Whether lean-obj's `from_fn` and `from_monadic_fn` already carry the `Send + Sync` bound.
+pub fn bound_in_place(src: &str) -> bool {
+    src.contains(
+        "    pub fn from_fn(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + Send + Sync + 'static) -> Closure {",
+    ) && src.contains("-> Result<Obj, Obj> + Send + Sync + 'static,\n    ) -> Closure {")
+}
+
+#[cfg(test)]
+mod bound_tests {
+    /// spec 003 FR13: the audit recognizes the landed bound (positive control: the unbounded
+    /// constructors are not recognized).
+    #[test]
+    fn the_landed_bound_is_recognized() {
+        let src = std::fs::read_to_string(
+            crate::util::repo_root().join("crates/lean-obj/src/closure.rs"),
+        )
+        .unwrap();
+        assert!(super::bound_in_place(&src));
+        let unbounded = src.replace(" + Send + Sync + 'static", " + 'static");
+        assert!(!super::bound_in_place(&unbounded));
     }
 }

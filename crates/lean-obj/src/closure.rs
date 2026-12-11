@@ -314,7 +314,19 @@ impl Closure {
     ///     })
     /// }
     /// ```
-    pub fn from_fn(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + 'static) -> Closure {
+    ///
+    /// spec 003 FR13: nor a plain Lean value: `f` is `Send + Sync`, since the closure may run or
+    /// drop on another thread, where a captured `Obj`'s non-atomic count would corrupt memory
+    /// (capture through [`Closure::from_fn_with`], or use [`Closure::from_fn_local`]):
+    ///
+    /// ```compile_fail
+    /// use lean_obj::Obj;
+    /// use lean_obj::closure::Closure;
+    /// fn f(o: Obj) -> Closure {
+    ///     Closure::from_fn(1, move |_| o.clone())
+    /// }
+    /// ```
+    pub fn from_fn(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + Send + Sync + 'static) -> Closure {
         Closure::from_boxed(arity, Box::new(f))
     }
 
@@ -361,7 +373,7 @@ impl Closure {
     /// arguments; its result becomes the action's (`Err` is the monad's exception).
     pub fn from_monadic_fn<M: MonadFamily>(
         arity: usize,
-        f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + 'static,
+        f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
     ) -> Closure {
         Closure::monadic_with::<M>(class(), Vec::new(), arity, move |m, _, args| f(m, args))
     }
