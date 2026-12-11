@@ -1255,3 +1255,230 @@ pub fn inst_monad_macro_adapter_lift_entry(
         inst_adapter.into_obj(),
     ))
 }
+
+/// What `liftMacroM` reads and does in its monad (Lean's instances of `MonadMacroAdapter`,
+/// `MonadEnv`, `MonadRecDepth`, `MonadError`, `MonadResolveName`, `MonadTrace`, `MonadOptions`,
+/// `AddMessageContext` and `MonadLiftT IO` there). [`lift_macro_m`] runs a `MacroM` action with
+/// them.
+pub trait MacroLiftM {
+    /// `getEnv`.
+    fn macro_env(&mut self) -> lean_types::lean::environment::LeanEnvironment;
+    /// `getOptions`.
+    fn macro_options(&mut self) -> lean_types::lean::data::options::Options;
+    /// `getCurrNamespace`.
+    fn macro_curr_namespace(&mut self) -> Name;
+    /// `getOpenDecls`.
+    fn macro_open_decls(&mut self) -> List<lean_types::lean::data::open_decl::OpenDecl>;
+    /// `getRef`.
+    fn macro_ref(&mut self) -> Syntax;
+    /// `MonadQuotation.getCurrMacroScope`.
+    fn macro_curr_macro_scope(&mut self) -> lean_obj::Nat;
+    /// `MonadQuotation.getContext`.
+    fn macro_quot_context(&mut self) -> Name;
+    /// `MonadRecDepth.getRecDepth`.
+    fn macro_rec_depth(&mut self) -> lean_obj::Nat;
+    /// `MonadRecDepth.getMaxRecDepth`.
+    fn macro_max_rec_depth(&mut self) -> lean_obj::Nat;
+    /// `MonadMacroAdapter.getNextMacroScope`.
+    fn next_macro_scope(&mut self) -> lean_obj::Nat;
+    /// `MonadMacroAdapter.setNextMacroScope s`.
+    fn set_next_macro_scope(&mut self, s: lean_obj::Nat);
+    /// The exception `throwErrorAt ref msg` throws.
+    fn macro_error_at(
+        &mut self,
+        r: Syntax,
+        msg: lean_types::lean::message::MessageData,
+    ) -> lean_types::lean::exception::Exception;
+    /// `recordExtraModUseFromDecl (isMeta := true) declName`.
+    fn macro_record_extra_mod_use(
+        &mut self,
+        decl_name: Name,
+    ) -> Result<(), lean_types::lean::exception::Exception>;
+    /// `trace cls fun _ => msg`.
+    fn macro_trace(
+        &mut self,
+        cls: Name,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<(), lean_types::lean::exception::Exception>;
+}
+
+/// An `EStateM.Result` of `MacroM`: `ok a s`.
+fn macro_ok(a: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::init::prelude::ResultApi as _;
+    MacroResult::<lean_obj::Obj>::ok(a, lean_types::init::prelude::State::from_obj(s)).into_obj()
+}
+
+/// The `Macro.Methods` of `liftMacroM` (its `_lam_4` to `_lam_7` and `getCurrNamespace`), over the
+/// environment, options, namespace and open declarations it read.
+fn macro_methods(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: lean_types::lean::data::options::Options,
+    ns: Name,
+    open_decls: List<lean_types::lean::data::open_decl::OpenDecl>,
+) -> lean_types::init::prelude::Methods {
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{ExceptView, MethodsApi as _, ResultApi as _, ResultView};
+    use lean_types::{OptionApi as _, ProdApi as _};
+    // expandMacro? := fun stx => do match (← expandMacroImpl? env stx) with
+    //   | some (_, stx?) => liftExcept stx? | none => return none
+    let expand = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |c, args| {
+        let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone();
+        let ctx = lean_types::init::prelude::Context::cast_ref(&args[1]);
+        let st = lean_types::init::prelude::State::from_obj(args[2].clone());
+        let r = expand_macro_impl_q(env, Syntax::from_obj(args[0].clone()), ctx, st);
+        let out = match r.view() {
+            ResultView::Ok { a0, a1 } => match a0.get() {
+                None => macro_ok(
+                    lean_types::Option::<Syntax>::none().into_obj(),
+                    a1.clone().into_obj(),
+                ),
+                Some(p) => match p.snd().view() {
+                    ExceptView::Ok { a0: stx } => macro_ok(
+                        lean_types::Option::some(stx.clone()).into_obj(),
+                        a1.clone().into_obj(),
+                    ),
+                    ExceptView::Error { a0: ex } => {
+                        MacroResult::<lean_obj::Obj>::error(ex.clone(), a1.clone()).into_obj()
+                    }
+                    #[allow(unreachable_patterns)]
+                    _ => unreachable!("Except has two constructors"),
+                },
+            },
+            _ => return r.into_obj(),
+        };
+        out
+    });
+    // getCurrNamespace := return currNamespace
+    let get_ns = Closure::from_fn_with(vec![ns.clone().into_obj()], 2, |c, args| {
+        macro_ok(c[0].clone(), args[1].clone())
+    });
+    // hasDecl := fun declName => do let env := env.setExporting false
+    //   return env.contains (mkPrivateName env declName) || env.contains (privateToUserName declName)
+    let has_decl = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |c, args| {
+        let env = lean_calls::lean::environment::set_exporting(
+            lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
+            false,
+        );
+        let decl = Name::from_obj(args[0].clone());
+        let r = lean_calls::lean::environment::contains(
+            env.clone(),
+            lean_calls::lean::modifiers::mk_private_name(&env, decl.clone()),
+            true,
+        ) || lean_calls::lean::environment::contains(
+            env,
+            lean_calls::lean::private_name::private_to_user_name(decl),
+            true,
+        );
+        macro_ok(lean_obj::Obj::boxed(r as usize), args[2].clone())
+    });
+    // resolveNamespace := fun n => return ResolveName.resolveNamespace env currNamespace openDecls n
+    let caps = vec![
+        env.clone().into_obj(),
+        ns.clone().into_obj(),
+        open_decls.clone().into_obj(),
+    ];
+    let resolve_ns = Closure::from_fn_with(caps, 3, |c, args| {
+        let r = lean_calls::lean::resolve_name::resolve_name_resolve_namespace(
+            lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
+            Name::cast_ref(&c[1]).clone(),
+            List::<lean_types::lean::data::open_decl::OpenDecl>::cast_ref(&c[2]).clone(),
+            Name::from_obj(args[0].clone()),
+        );
+        macro_ok(r.into_obj(), args[2].clone())
+    });
+    // resolveGlobalName := fun n => return ResolveName.resolveGlobalName env opts currNamespace openDecls n
+    let caps = vec![
+        env.into_obj(),
+        opts.into_obj(),
+        ns.into_obj(),
+        open_decls.into_obj(),
+    ];
+    let resolve_global = Closure::from_fn_with(caps, 3, |c, args| {
+        let r = lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+            lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
+            lean_types::lean::data::options::Options::cast_ref(&c[1]),
+            Name::cast_ref(&c[2]).clone(),
+            List::<lean_types::lean::data::open_decl::OpenDecl>::cast_ref(&c[3]).clone(),
+            Name::from_obj(args[0].clone()),
+        );
+        macro_ok(r.into_obj(), args[2].clone())
+    });
+    lean_types::init::prelude::Methods::mk(
+        expand.into_obj(),
+        get_ns.into_obj(),
+        has_decl.into_obj(),
+        resolve_ns.into_obj(),
+        resolve_global.into_obj(),
+    )
+}
+
+/// `liftMacroM x` (Lean.Elab.Util) in a monad with [`MacroLiftM`]: `x` run with the macro methods
+/// over the monad's environment and names, its reference, macro scopes and recursion depth; an
+/// `unsupportedSyntax` exception becomes `throwUnsupportedSyntax`, a macro error at the maximum
+/// recursion depth `throwMaxRecDepthAt`, any other `throwErrorAt`; on success the expanded macros'
+/// modules are recorded, the next macro scope is stored and the macro's traces added, oldest
+/// first.
+pub fn lift_macro_m<H: MacroLiftM>(
+    h: &mut H,
+    x: &lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_types::ProdApi as _;
+    use lean_types::init::prelude::{ContextApi as _, ExceptionView, ResultView, StateApi as _};
+    use lean_types::lean::exception::ExceptionApi as _;
+    let env = h.macro_env();
+    let opts = h.macro_options();
+    let ns = h.macro_curr_namespace();
+    let open_decls = h.macro_open_decls();
+    let methods = macro_methods(env, opts, ns, open_decls);
+    let ctx = lean_types::init::prelude::Context::mk(
+        methods.into_obj(),
+        h.macro_quot_context(),
+        h.macro_curr_macro_scope(),
+        h.macro_rec_depth(),
+        h.macro_max_rec_depth(),
+        h.macro_ref(),
+    );
+    let st = lean_types::init::prelude::State::mk(h.next_macro_scope(), List::nil(), List::nil());
+    let r = lean_obj::closure::Closure::cast_ref(x).apply(vec![ctx.into_obj(), st.into_obj()]);
+    let r = lean_types::init::prelude::Result::<
+        lean_types::init::prelude::Exception,
+        lean_types::init::prelude::State,
+        lean_obj::Obj,
+    >::from_obj(r);
+    let text = |s: &lean_obj::LString| {
+        use lean_types::init::data::format::basic::FormatApi as _;
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            s.clone(),
+        ))
+    };
+    match r.view() {
+        ResultView::Error { a0: ex, .. } => Err(match ex.view() {
+            ExceptionView::Error { a0: r#ref, a1: msg } => {
+                if msg.as_str() == lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().as_str() {
+                    // throwMaxRecDepthAt ref
+                    lean_types::lean::exception::Exception::error(r#ref.clone(), text(lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get()))
+                } else {
+                    h.macro_error_at(r#ref.clone(), text(msg))
+                }
+            }
+            // throwUnsupportedSyntax
+            _ => lean_types::lean::exception::Exception::internal(
+                lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get().clone(),
+                <lean_types::lean::data::kv_map::KVMap as lean_types::lean::data::kv_map::KVMapApi>::mk(List::nil()),
+            ),
+        }),
+        ResultView::Ok { a0: a, a1: s } => {
+            for n in s.expanded_macro_decls().iter() {
+                h.macro_record_extra_mod_use(n.clone())?;
+            }
+            h.set_next_macro_scope(s.macro_scope().clone());
+            let msgs: Vec<_> = s.trace_msgs().iter().cloned().collect();
+            for m in msgs.into_iter().rev() {
+                h.macro_trace(m.fst().clone(), text(m.snd()))?;
+            }
+            Ok(a.clone())
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("EStateM.Result has two constructors"),
+    }
+}

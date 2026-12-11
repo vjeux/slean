@@ -1993,3 +1993,4 @@ Lean.instantiateMVars._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMV
 Lean.throwError._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName.spec_0._redArg = app::throw_error_meta_spec (via Lean.Meta.MetaM)
 Lean.withoutExporting._at_.Lean.Elab.Term.elabDoubleQuotedName.spec_1._redArg = app::without_exporting_term_spec (via Lean.Elab.Term.TermElabM)
 panic._at_.Lean.Elab.Term.elabValueOf.spec_1 = builtin_term::panic_spec (via Lean.Elab.Term.TermElabM)
+Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0._redArg = term::term_elab_m::lift_macro_m_spec (via Lean.Elab.Term.TermElabM)

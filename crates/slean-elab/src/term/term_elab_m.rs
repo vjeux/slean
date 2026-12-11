@@ -4679,11 +4679,7 @@ pub fn elab_term_aux(
                         .into_obj()
                     },
                 );
-                let expanded =
-                    lean_calls::lean::elab::term::term_elab_m::lift_macro_m_at_elab_term_aux(
-                        m,
-                        act.into_obj(),
-                    )?;
+                let expanded = crate::util::lift_macro_m(m, &act.into_obj())?;
                 type Expansion = lean_types::Prod<
                     Name,
                     lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>,
@@ -4726,7 +4722,8 @@ pub fn elab_term_aux(
                                     _ => unreachable!("Except has two constructors"),
                                 }
                             });
-                        let stx_new = Syntax::from_obj(lean_calls::lean::elab::term::term_elab_m::lift_macro_m_at_elab_term_aux(m, act.into_obj())?);
+                        let stx_new =
+                            Syntax::from_obj(crate::util::lift_macro_m(m, &act.into_obj())?);
                         let caps = vec![
                             stx.clone().into_obj(),
                             stx_new.into_obj(),
@@ -5550,4 +5547,126 @@ pub fn throw_named_error<T>(m: &mut TermM<'_>, name: Name, msg: MessageData) -> 
 /// Runs the `TermElabM` action `x` (an object).
 pub(crate) fn run_action(m: &mut TermM<'_>, x: &Obj) -> TermResult<Obj> {
     run(m, x)
+}
+
+/// `liftMacroM`'s instances at `TermElabM`: Core's environment, options, names, reference,
+/// macro scopes and recursion depth (lifted through `MetaM`), `TermElabM`'s `throwErrorAt` (its
+/// macro stack) and traces with the full message context.
+impl crate::util::MacroLiftM for TermM<'_> {
+    fn macro_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        self.inner().inner().with_state(|s| s.env().clone())
+    }
+    fn macro_options(&mut self) -> lean_types::lean::data::options::Options {
+        lean_calls::lean::core_m::checked_options(self.inner().inner().ctx())
+    }
+    fn macro_curr_namespace(&mut self) -> Name {
+        self.inner()
+            .inner()
+            .ctx()
+            .to_cold()
+            .curr_namespace()
+            .clone()
+    }
+    fn macro_open_decls(&mut self) -> List<lean_types::lean::data::open_decl::OpenDecl> {
+        self.inner().inner().ctx().to_cold().open_decls().clone()
+    }
+    fn macro_ref(&mut self) -> Syntax {
+        self.inner().inner().ctx().r#ref().clone()
+    }
+    fn macro_curr_macro_scope(&mut self) -> lean_obj::Nat {
+        self.inner()
+            .inner()
+            .ctx()
+            .to_cold()
+            .curr_macro_scope()
+            .clone()
+    }
+    fn macro_quot_context(&mut self) -> Name {
+        let env = self.macro_env();
+        lean_calls::lean::environment::main_module(&env)
+    }
+    fn macro_rec_depth(&mut self) -> lean_obj::Nat {
+        self.inner().inner().ctx().curr_rec_depth().clone()
+    }
+    fn macro_max_rec_depth(&mut self) -> lean_obj::Nat {
+        self.inner().inner().ctx().to_cold().max_rec_depth().clone()
+    }
+    fn next_macro_scope(&mut self) -> lean_obj::Nat {
+        use lean_types::lean::core_m::StateApi as _;
+        self.inner()
+            .inner()
+            .with_state(|s| s.next_macro_scope().clone())
+    }
+    fn set_next_macro_scope(&mut self, n: lean_obj::Nat) {
+        use lean_types::lean::core_m::StateApi as _;
+        self.inner_mut()
+            .inner_mut()
+            .state()
+            .update(|s| s.with_next_macro_scope(n));
+    }
+    fn macro_error_at(&mut self, r: Syntax, msg: MessageData) -> Exception {
+        match with_ref(self, &r, |m| throw_error::<()>(m, msg)) {
+            Err(e) => e,
+            Ok(()) => unreachable!("throwError returns no value"),
+        }
+    }
+    fn macro_record_extra_mod_use(&mut self, decl_name: Name) -> TermResult<()> {
+        lean_calls::lean::elab::builtin_term::record_extra_mod_use_from_decl_at_elab_double_quoted_name(self, decl_name, true)
+            .map(|_| ())
+    }
+    fn macro_trace(&mut self, cls: Name, msg: MessageData) -> TermResult<()> {
+        slean_core::rt::trace::trace(self, &cls, || msg)
+    }
+}
+
+/// `liftMacroM`'s instances at `TacticM`: `TermElabM`'s, lifted.
+impl crate::util::MacroLiftM for lean_types::monad::TacticM<'_> {
+    fn macro_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        self.inner_mut().macro_env()
+    }
+    fn macro_options(&mut self) -> lean_types::lean::data::options::Options {
+        self.inner_mut().macro_options()
+    }
+    fn macro_curr_namespace(&mut self) -> Name {
+        self.inner_mut().macro_curr_namespace()
+    }
+    fn macro_open_decls(&mut self) -> List<lean_types::lean::data::open_decl::OpenDecl> {
+        self.inner_mut().macro_open_decls()
+    }
+    fn macro_ref(&mut self) -> Syntax {
+        self.inner_mut().macro_ref()
+    }
+    fn macro_curr_macro_scope(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_curr_macro_scope()
+    }
+    fn macro_quot_context(&mut self) -> Name {
+        self.inner_mut().macro_quot_context()
+    }
+    fn macro_rec_depth(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_rec_depth()
+    }
+    fn macro_max_rec_depth(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_max_rec_depth()
+    }
+    fn next_macro_scope(&mut self) -> lean_obj::Nat {
+        self.inner_mut().next_macro_scope()
+    }
+    fn set_next_macro_scope(&mut self, n: lean_obj::Nat) {
+        self.inner_mut().set_next_macro_scope(n)
+    }
+    fn macro_error_at(&mut self, r: Syntax, msg: MessageData) -> Exception {
+        self.inner_mut().macro_error_at(r, msg)
+    }
+    fn macro_record_extra_mod_use(&mut self, decl_name: Name) -> TermResult<()> {
+        self.inner_mut().macro_record_extra_mod_use(decl_name)
+    }
+    fn macro_trace(&mut self, cls: Name, msg: MessageData) -> TermResult<()> {
+        self.inner_mut().macro_trace(cls, msg)
+    }
+}
+
+/// `liftMacroM x` specialized in `elabTermAux` (`TermElabM`; the symbol hand-written Rust calls
+/// through lean-calls): [`crate::util::lift_macro_m`].
+pub fn lift_macro_m_spec(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    crate::util::lift_macro_m(m, &x)
 }
