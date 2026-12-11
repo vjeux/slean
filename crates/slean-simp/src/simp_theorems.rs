@@ -1208,14 +1208,16 @@ fn insert_key_value(
     keys: &LArray<Key>,
     v: SimpTheorem,
 ) -> DiscrTree<SimpTheorem> {
-    lc::meta::discr_tree::basic::insert_key_value(
-        lc::meta::tactic::simp::simp_theorems::INST_B_EQ_SIMP_THEOREM
-            .get()
-            .clone(),
-        t,
-        keys.clone(),
-        v,
-    )
+    // `BEq SimpTheorem` is `e₁.proof == e₂.proof` (Expr.eqv), compiled callers' specialization.
+    let eq =
+        |a: &Obj, b: &Obj| SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof();
+    let t = slean_meta::discr_tree::basic::insert_key_value_with(
+        &eq,
+        lean_obj::Value::from_obj(t.into_obj()),
+        keys,
+        v.into_obj(),
+    );
+    lean_obj::Value::from_obj(t.into_obj())
 }
 
 /// `SimpTheorems.addSimpTheorem d e`.

@@ -97,13 +97,15 @@ fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
     t
 }
 
-/// `insertVal vs v`: `v` replaces the first element `v == vs[i]` (the instance `beq` is the
-/// closure `BEq.beq`, a trivial structure), or is pushed.
-fn insert_val(beq: &lean_obj::closure::Closure, vs: LArray<Obj>, v: Obj) -> LArray<Obj> {
+/// The values' `BEq`: Lean's instance (the closure `BEq.beq`, a trivial structure) or a Rust
+/// equality with the same meaning.
+type Beq<'a> = &'a dyn Fn(&Obj, &Obj) -> bool;
+
+/// `insertVal vs v`: `v` replaces the first element `v == vs[i]`, or is pushed.
+fn insert_val(beq: Beq<'_>, vs: LArray<Obj>, v: Obj) -> LArray<Obj> {
     for i in 0..vs.len() {
-        let e = vs.get(i).cloned().unwrap_or_else(|| unreachable!());
-        let eq = beq.apply(vec![v.clone(), e]);
-        if eq.unbox() == Some(1) {
+        let e = vs.get(i).unwrap_or_else(|| unreachable!());
+        if beq(&v, e) {
             return vs.set(i, v);
         }
     }
@@ -194,13 +196,7 @@ fn take2(o: Obj) -> (Obj, Obj) {
 }
 
 /// `insertAux keys v i t`.
-fn insert_aux(
-    beq: &lean_obj::closure::Closure,
-    keys: &LArray<Key>,
-    v: &Obj,
-    i: usize,
-    t: Trie<Obj>,
-) -> Trie<Obj> {
+fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>) -> Trie<Obj> {
     use lean_types::lean::meta::discr_tree::types::TrieView;
     let is_chain = matches!(t.view(), TrieView::Chain { .. });
     if is_chain {
@@ -254,6 +250,19 @@ pub fn empty() -> DiscrTree<Obj> {
 /// created, or the rest of the keys inserted below it. An empty key sequence panics with Lean's
 /// message and gives the empty tree (`default`).
 pub fn insert_key_value(beq: Obj, d: DiscrTree<Obj>, keys: &LArray<Key>, v: Obj) -> DiscrTree<Obj> {
+    let beq = lean_obj::closure::Closure::from_obj(beq);
+    let eq = |a: &Obj, b: &Obj| beq.apply(vec![a.clone(), b.clone()]).unbox() == Some(1);
+    insert_key_value_with(&eq, d, keys, v)
+}
+
+/// `d.insertKeyValue keys v` with a Rust equality for the values (`BEq.beq` of the caller's
+/// instance, which compiled callers specialize).
+pub fn insert_key_value_with(
+    beq: Beq<'_>,
+    d: DiscrTree<Obj>,
+    keys: &LArray<Key>,
+    v: Obj,
+) -> DiscrTree<Obj> {
     use lean_containers::PersistentHashMapExt as _;
     if keys.is_empty() {
         let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
@@ -264,7 +273,6 @@ pub fn insert_key_value(beq: Obj, d: DiscrTree<Obj>, keys: &LArray<Key>, v: Obj)
         );
         return empty();
     }
-    let beq = lean_obj::closure::Closure::from_obj(beq);
     let k = keys.get(0).cloned().unwrap_or_else(|| unreachable!());
     let root =
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Key, Trie<Obj>>::from_obj(
@@ -272,7 +280,7 @@ pub fn insert_key_value(beq: Obj, d: DiscrTree<Obj>, keys: &LArray<Key>, v: Obj)
         );
     let root = root.alter(k, |o| match o {
         None => Some(create_nodes(keys, &v, 1)),
-        Some(c) => Some(insert_aux(&beq, keys, &v, 1, c)),
+        Some(c) => Some(insert_aux(beq, keys, &v, 1, c)),
     });
     DiscrTree::mk(root)
 }
@@ -547,8 +555,9 @@ pub mod exports {
         t: Trie<Obj>,
     ) -> Trie<Obj> {
         let beq = lean_obj::closure::Closure::from_obj(beq.into_obj());
+        let eq = |a: &Obj, b: &Obj| beq.apply(vec![a.clone(), b.clone()]).unbox() == Some(1);
         super::insert_aux(
-            &beq,
+            &eq,
             &keys,
             &v,
             i.to_u64().map_or(usize::MAX, |n| n as usize),
@@ -562,7 +571,8 @@ pub mod exports {
         v: Obj,
     ) -> LArray<Obj> {
         let beq = lean_obj::closure::Closure::from_obj(beq.into_obj());
-        super::insert_val(&beq, vs, v)
+        let eq = |a: &Obj, b: &Obj| beq.apply(vec![a.clone(), b.clone()]).unbox() == Some(1);
+        super::insert_val(&eq, vs, v)
     }
     use super::*;
 
