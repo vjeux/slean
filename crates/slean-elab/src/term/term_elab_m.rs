@@ -859,8 +859,7 @@ pub(crate) fn with_inc_rec_depth<T>(
     let curr = core.curr_rec_depth().clone();
     if &curr == core.to_cold().max_rec_depth() {
         let r = core.r#ref().clone();
-        return lean_calls::lean::elab::synthetic_m_vars::term_throw_max_rec_depth_at(m, r)
-            .map(|_| unreachable!("throwMaxRecDepthAt returns no value"));
+        return Err(slean_core::rt::core_m::max_rec_depth_error(r));
     }
     let next = curr.add(&lean_obj::Nat::from_u64(1));
     let core = CoreContextApi::with_curr_rec_depth(core, next);
