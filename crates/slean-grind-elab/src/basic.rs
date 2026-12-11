@@ -1477,3 +1477,110 @@ pub fn mk_initial_tactic_info(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj>
     )
     .into_obj())
 }
+
+// -------------------------------------------------------------------------------------------------
+// Basic.lean's derived `BEq` and `Hashable` instances of the cache keys (`ExtraTheorem`,
+// `SimpCacheKey`, `DSimpArgs`, `DSimpCacheKey`): a structure's hash mixes its constructor index
+// with its fields' hashes in order, an array's hash folds `mixHash` from 7, `Bool`'s hash is 11
+// for `true` and 13 for `false`.
+
+mod derived {
+    use lean_obj::{HashEq, LArray, Value};
+    use lean_types::hash_eq::mix_hash;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::elab::tactic::grind::basic::{
+        DSimpArgs, DSimpArgsApi, DSimpCacheKey, DSimpCacheKeyApi, ExtraTheorem, ExtraTheoremView,
+        SimpCacheKey, SimpCacheKeyApi,
+    };
+    use lean_types::lean::expr::{FVarId, FVarIdApi};
+
+    fn name_hash(n: &Name) -> u64 {
+        <lean_types::init::prelude::kinds::Name as HashEq>::lean_hash(n.obj())
+    }
+
+    fn name_beq(a: &Name, b: &Name) -> bool {
+        <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.obj(), b.obj())
+    }
+
+    /// `instHashableFVarId.hash` (derived): `mixHash 0 (hash name)`.
+    fn fvar_id_hash(f: &FVarId) -> u64 {
+        mix_hash(0, name_hash(f.name()))
+    }
+
+    fn fvar_id_beq(a: &FVarId, b: &FVarId) -> bool {
+        name_beq(a.name(), b.name())
+    }
+
+    fn array_hash<T: Value>(a: &LArray<T>, h: impl Fn(&T) -> u64) -> u64 {
+        a.iter().fold(7, |acc, x| mix_hash(acc, h(x)))
+    }
+
+    fn array_beq<T: Value>(a: &LArray<T>, b: &LArray<T>, eq: impl Fn(&T, &T) -> bool) -> bool {
+        a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| eq(x, y))
+    }
+
+    fn bool_hash(b: bool) -> u64 {
+        if b { 11 } else { 13 }
+    }
+
+    /// `instBEqExtraTheorem.beq`.
+    pub fn inst_b_eq_extra_theorem_beq(a: &ExtraTheorem, b: &ExtraTheorem) -> bool {
+        match (a.view(), b.view()) {
+            (
+                ExtraTheoremView::Const { decl_name: x },
+                ExtraTheoremView::Const { decl_name: y },
+            ) => name_beq(x, y),
+            (ExtraTheoremView::Fvar { fvar_id: x }, ExtraTheoremView::Fvar { fvar_id: y }) => {
+                fvar_id_beq(x, y)
+            }
+            _ => false,
+        }
+    }
+
+    /// `instHashableExtraTheorem.hash`.
+    pub fn inst_hashable_extra_theorem_hash(x: &ExtraTheorem) -> u64 {
+        match x.view() {
+            ExtraTheoremView::Const { decl_name } => mix_hash(0, name_hash(decl_name)),
+            ExtraTheoremView::Fvar { fvar_id } => mix_hash(1, fvar_id_hash(fvar_id)),
+            ExtraTheoremView::_Phantom(n, _) => match n {},
+        }
+    }
+
+    /// `instBEqSimpCacheKey.beq`.
+    pub fn inst_b_eq_simp_cache_key_beq(a: &SimpCacheKey, b: &SimpCacheKey) -> bool {
+        name_beq(a.variant(), b.variant())
+            && array_beq(a.extras(), b.extras(), inst_b_eq_extra_theorem_beq)
+    }
+
+    /// `instHashableSimpCacheKey.hash`.
+    pub fn inst_hashable_simp_cache_key_hash(x: &SimpCacheKey) -> u64 {
+        let h = mix_hash(0, name_hash(x.variant()));
+        mix_hash(h, array_hash(x.extras(), inst_hashable_extra_theorem_hash))
+    }
+
+    /// `instBEqDSimpArgs.beq`.
+    pub fn inst_b_eq_d_simp_args_beq(a: &DSimpArgs, b: &DSimpArgs) -> bool {
+        array_beq(a.fvar_ids(), b.fvar_ids(), fvar_id_beq)
+            && a.zeta_delta_all() == b.zeta_delta_all()
+            && array_beq(a.decl_names(), b.decl_names(), name_beq)
+    }
+
+    /// `instHashableDSimpArgs.hash`.
+    pub fn inst_hashable_d_simp_args_hash(x: &DSimpArgs) -> u64 {
+        let h = mix_hash(0, array_hash(x.fvar_ids(), fvar_id_hash));
+        let h = mix_hash(h, bool_hash(x.zeta_delta_all()));
+        mix_hash(h, array_hash(x.decl_names(), name_hash))
+    }
+
+    /// `instBEqDSimpCacheKey.beq`.
+    pub fn inst_b_eq_d_simp_cache_key_beq(a: &DSimpCacheKey, b: &DSimpCacheKey) -> bool {
+        name_beq(a.variant(), b.variant()) && inst_b_eq_d_simp_args_beq(a.args(), b.args())
+    }
+
+    /// `instHashableDSimpCacheKey.hash`.
+    pub fn inst_hashable_d_simp_cache_key_hash(x: &DSimpCacheKey) -> u64 {
+        let h = mix_hash(0, name_hash(x.variant()));
+        mix_hash(h, inst_hashable_d_simp_args_hash(x.args()))
+    }
+}
+pub use derived::*;

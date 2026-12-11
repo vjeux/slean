@@ -440,7 +440,7 @@ lean_obj::import! {
 /// `trivialSimproc`: `fun _ => return .rfl`.
 pub fn trivial_simproc(
     _d: &mut lean_types::monad::SimpM<'_>,
-    _e: lean_types::lean::expr::Expr,
+    _e: &lean_types::lean::expr::Expr,
 ) -> Res<lean_types::lean::meta::sym::simp::simp_m::Result> {
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi};
     Ok(SResult::rfl(false, false))

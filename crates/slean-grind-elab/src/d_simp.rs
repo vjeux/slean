@@ -121,7 +121,7 @@ pub fn mk_d_simp_default_methods(t: &mut GrindTacticM<'_>, args: &DSimpArgs) -> 
 /// `trivialDSimproc`: `fun _ => return .rfl`.
 pub fn trivial_d_simproc(
     _d: &mut lean_types::monad::DSimpM<'_>,
-    _e: lean_types::lean::expr::Expr,
+    _e: &lean_types::lean::expr::Expr,
 ) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultApi};
     Ok(DResult::rfl(false))
