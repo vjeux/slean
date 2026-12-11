@@ -857,9 +857,6 @@ pub mod expr_entries {
 lean_obj::import! {
     pap fn eval_option_expr_pap(alpha: Obj, eval_expr: Obj) -> lean_obj::closure::Closure =
         "l_Lean_Elab_ConfigEval_EvalExpr_evalOptionExpr___boxed" / 8;
-    /// `fun e => evalListExpr evalExpr e` (`didWHNF := false`), `instList`'s lambda.
-    pap fn inst_list_lam(eval_expr: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Elab_ConfigEval_EvalExpr_instList___redArg___lam__0___boxed" / 7;
 }
 
 /// `f <$> inst.expectedType?` for `f := Expr.app (Expr.const c [0])`.
@@ -897,7 +894,18 @@ pub fn inst_list(
     inst: lean_types::lean::elab::config_eval::types::EvalExpr<Obj>,
 ) -> lean_types::lean::elab::config_eval::types::EvalExpr<Obj> {
     use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalExprApi as _};
-    let eval = inst_list_lam(inst.eval_expr().clone());
+    // `fun e => evalListExpr evalExpr e` (`didWHNF := false`), `instList`'s lambda.
+    let caps = vec![inst.eval_expr().clone()];
+    let eval = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
+        1,
+        |m, caps, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            eval_list_expr(m, &caps[0], &e, false)
+                .map(|v| List::from_vec(v).into_obj())
+                .map_err(Exception::into_obj)
+        },
+    );
     EvalExpr::<Obj>::mk(eval.into_obj(), container_expected_type(&inst, "List"))
 }
 
