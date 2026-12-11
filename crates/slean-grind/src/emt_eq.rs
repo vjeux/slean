@@ -559,11 +559,6 @@ pub fn entry_preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<
     preprocess_match_congr_eq_type(m, ty)
 }
 
-lean_obj::import! {
-    /// `recordExtraModUseFromDecl declName isMeta` at `MetaM` (the module's specialization).
-    fn record_extra_mod_use_from_decl(m: &mut MetaM<'_>, decl_name: Name, is_meta: u8) -> Res<lean_obj::Obj> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_detectGeneralizedPatterns_x3f_spec__2"(decl_name, is_meta, m..4);
-}
-
 slean_sym::name! {
     GEN_PATTERN = "Lean.Grind.genPattern",
 }
@@ -574,7 +569,7 @@ slean_sym::name! {
 pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
     use lean_calls::lean::meta::tactic::f_var_subst as fvs;
     use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
-    record_extra_mod_use_from_decl(m, GEN_PATTERN.get().clone(), 0)?;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, GEN_PATTERN.get(), false)?;
     let ty0 = ty.clone();
     m.forall_telescope_reducing(ty, false, false, |m, hs, result_type| {
         // `isTarget? lhs rhs s`.
