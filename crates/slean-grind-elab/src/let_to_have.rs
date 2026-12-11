@@ -16,6 +16,11 @@ use slean_meta::basic::MetaOps;
 
 /// `evalSymLetToHave`: the main goal's target with its `let`s turned into `have`s, which must
 /// change it.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symLetToHave",
+    decl = "_private.Lean.Elab.Tactic.Grind.LetToHave.0.Lean.Elab.Tactic.Grind.evalSymLetToHave",
+    lean_src = "Lean/Elab/Tactic/Grind/LetToHave.lean:14"
+)]
 pub fn eval_sym_let_to_have(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     with_main_context(t, |t| {
         ensure_sym(t)?;

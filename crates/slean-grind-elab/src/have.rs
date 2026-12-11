@@ -90,6 +90,11 @@ fn intros0() -> Closure {
 }
 
 /// `evalHaveSilent`: `have h : p` proved by `grind` on a new goal, then asserted and introduced.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.haveSilent",
+    decl = "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.evalHaveSilent",
+    lean_src = "Lean/Elab/Tactic/Grind/Have.lean:45"
+)]
 pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
@@ -188,6 +193,11 @@ name! {
 
 /// `evalHave`: `have decl` elaborated as the term `have decl; False`, its declaration asserted
 /// into the main goal and introduced.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.have",
+    decl = "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.evalHave",
+    lean_src = "Lean/Elab/Tactic/Grind/Have.lean:31"
+)]
 pub fn eval_have(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     with_main_context(t, move |t| {
         // `(grind| have $decl:letDecl)`

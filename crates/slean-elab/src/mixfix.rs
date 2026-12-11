@@ -207,6 +207,13 @@ fn expand(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
 
 /// `expandMixfix stx`: the `notation` command a mixfix declaration stands for, its `attrKind`
 /// (`local`/`scoped`) carried over (`withAttrKindGlobal`).
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Command.mixfix",
+    decl = "Lean.Elab.Command.expandMixfix",
+    lean_src = "Lean/Elab/Mixfix.lean:16",
+    range = "16:0-39:36",
+    selection = "16:48-16:60"
+)]
 pub fn expand_mixfix(m: &mut MacroM, stx: Syntax) -> MResult<Syntax> {
     let attr_kind = arg(&stx, 2);
     let stx = set_arg(stx, 2, MK_ATTR_KIND_GLOBAL.get().clone());

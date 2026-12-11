@@ -180,6 +180,11 @@ slean_sym::name! {
 
 /// `evalSymDSimp`: `dsimp variant? [args,*]?` in `sym =>` mode, the main goal's target replaced
 /// by its definitional simplification (its dsimp state cached per variant and arguments).
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symDSimp",
+    decl = "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.evalSymDSimp",
+    lean_src = "Lean/Elab/Tactic/Grind/DSimp.lean:72"
+)]
 pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_obj::Value;
     use lean_types::lean::elab::tactic::grind::basic::{

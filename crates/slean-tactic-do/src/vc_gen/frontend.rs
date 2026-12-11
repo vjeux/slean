@@ -1287,6 +1287,11 @@ pub fn parse_args(
 }
 
 /// `evalSymVCGen`: the `vcgen` step inside `sym => …` blocks.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.vcgen",
+    decl = "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",
+    lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:426"
+)]
 pub fn eval_sym_vcgen(
     t: &mut lean_types::monad::GrindTacticM<'_>,
     stx: &lean_types::init::prelude::Syntax,

@@ -141,6 +141,11 @@ fn suggestion(
 /// `evalFinishTrace`: `finish? items* only? [params,*]?`, `finish` that suggests the tactic
 /// script it found (the step sequence and/or a `finish only [...]` call), each checked to replay
 /// at the original goal.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.finishTrace",
+    decl = "_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.evalFinishTrace",
+    lean_src = "Lean/Elab/Tactic/Grind/Trace.lean:48"
+)]
 pub fn eval_finish_trace(
     t: &mut GrindTacticM<'_>,
     stx: lean_types::init::prelude::Syntax,

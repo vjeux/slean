@@ -108,6 +108,11 @@ pub fn pp_asserted_q(
 }
 
 /// `evalShowAsserted`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.showAsserted",
+    decl = "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowAsserted",
+    lean_src = "Lean/Elab/Tactic/Grind/ShowState.lean:22"
+)]
 pub fn eval_show_asserted(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
@@ -185,6 +190,11 @@ pub fn show_props(
 }
 
 /// `evalShowTrue`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.showTrue",
+    decl = "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowTrue",
+    lean_src = "Lean/Elab/Tactic/Grind/ShowState.lean:42"
+)]
 pub fn eval_show_true(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     let filter = filter_arg(stx)?;
@@ -192,6 +202,11 @@ pub fn eval_show_true(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalShowFalse`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.showFalse",
+    decl = "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowFalse",
+    lean_src = "Lean/Elab/Tactic/Grind/ShowState.lean:46"
+)]
 pub fn eval_show_false(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     let filter = filter_arg(stx)?;
@@ -290,6 +305,11 @@ pub fn pp_eqcs_q(
 }
 
 /// `evalShowEqcs`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.showEqcs",
+    decl = "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowEqcs",
+    lean_src = "Lean/Elab/Tactic/Grind/ShowState.lean:85"
+)]
 pub fn eval_show_eqcs(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
@@ -333,6 +353,11 @@ pub fn show_state(t: &mut GrindTacticM<'_>, filter: Filter, is_silent: bool) -> 
 }
 
 /// `evalShowState`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.showState",
+    decl = "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowState",
+    lean_src = "Lean/Elab/Tactic/Grind/ShowState.lean:102"
+)]
 pub fn eval_show_state(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
@@ -343,6 +368,11 @@ pub fn eval_show_state(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalShowTerm`: the tactic run, then the main goal's term so far.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.showTerm",
+    decl = "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowTerm",
+    lean_src = "Lean/Elab/Tactic/Grind/ShowState.lean:127"
+)]
 pub fn eval_show_term(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     if num_args(stx) != 2 {
@@ -381,6 +411,11 @@ fn anchor_entry(cls: &Name, num_digits: &lean_obj::Nat, anchor: u64, e: Expr) ->
 
 /// `evalShowCases`: `show_cases filter?`, the case-split candidates (with their anchors) the
 /// filter keeps.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.showCases",
+    decl = "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowCases",
+    lean_src = "Lean/Elab/Tactic/Grind/ShowState.lean:107"
+)]
 pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::split::{
         SplitCandidateAnchorsApi, SplitCandidateWithAnchorApi,
@@ -430,6 +465,11 @@ pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalShowLocalThms`: the goal's local theorems with their anchors.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.showLocalThms",
+    decl = "_private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowLocalThms",
+    lean_src = "Lean/Elab/Tactic/Grind/ShowState.lean:118"
+)]
 pub fn eval_show_local_thms(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchorApi;
     with_main_context(t, |t| {

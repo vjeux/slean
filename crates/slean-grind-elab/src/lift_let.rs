@@ -15,6 +15,11 @@ use slean_core::m;
 use slean_meta::basic::MetaOps;
 
 /// `evalSymLiftLets`: the main goal's target with its `let`s lifted, which must change it.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symLiftLets",
+    decl = "_private.Lean.Elab.Tactic.Grind.LiftLet.0.Lean.Elab.Tactic.Grind.evalSymLiftLets",
+    lean_src = "Lean/Elab/Tactic/Grind/LiftLet.lean:14"
+)]
 pub fn eval_sym_lift_lets(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     with_main_context(t, |t| {
         ensure_sym(t)?;

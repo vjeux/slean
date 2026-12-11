@@ -263,6 +263,11 @@ const METAVAR_KIND_SYNTHETIC_OPAQUE: u8 = 2;
 
 /// `evalSymRw`: `rw [rules]` in `sym =>` mode, each rule a `rwTarget` (as its own info node, at
 /// its own position), then `tryTrivialClose`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symRw",
+    decl = "_private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.evalSymRw",
+    lean_src = "Lean/Elab/Tactic/Grind/Rewrite.lean:88"
+)]
 pub fn eval_sym_rw(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     crate::basic::ensure_sym(t)?;
     let s = slean_tactic::syntax::arg(&stx, 1);

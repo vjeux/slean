@@ -143,6 +143,11 @@ pub fn get_or_create_backward_rule(t: &mut GrindTacticM<'_>, decl_name: Name) ->
 }
 
 /// `evalSymInternalize`: the next `num` hypotheses (1 by default) internalized.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symInternalize",
+    decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymInternalize",
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:110"
+)]
 pub fn eval_sym_internalize(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
@@ -159,6 +164,11 @@ pub fn eval_sym_internalize(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
 }
 
 /// `evalSymInternalizeAll`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symInternalizeAll",
+    decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymInternalizeAll",
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:117"
+)]
 pub fn eval_sym_internalize_all(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
@@ -170,6 +180,11 @@ pub fn eval_sym_internalize_all(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<
 
 /// `evalSymByContra`: `¬target` introduced (after `exfalso` when the target is not a
 /// proposition) and internalized, the goal becoming `False`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symByContra",
+    decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymByContra",
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:123"
+)]
 pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
@@ -247,6 +262,11 @@ name! {
 }
 
 /// `evalSymIntro`: `intro ((internalize := b))? ids*`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symIntro",
+    decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymIntro",
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:43"
+)]
 pub fn eval_sym_intro(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     if crate::runtime::stx_is_of_kind(stx, K_SYM_INTRO.get()) {
@@ -262,6 +282,11 @@ pub fn eval_sym_intro(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalSymIntros`: `intros ((internalize := b))?`.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symIntros",
+    decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymIntros",
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:61"
+)]
 pub fn eval_sym_intros(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     if crate::runtime::stx_is_of_kind(stx, K_SYM_INTROS.get()) {
@@ -338,6 +363,11 @@ pub fn get_or_create_backward_rule_from_term(
 }
 
 /// `evalSymApply`: `apply term`, a declaration's rule cached by name, any other term's by range.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symApply",
+    decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymApply",
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:91"
+)]
 pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     use lean_types::lean::meta::sym::grind::ApplyResultView;
@@ -642,6 +672,11 @@ fn grind_with_mvar_context<R>(
 
 /// `evalSymSimp`: `simp variant? [extras,*]?` in `sym =>` mode, the main goal simplified by the
 /// variant (its simp state cached per variant and extra theorems).
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symSimp",
+    decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymSimp",
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:214"
+)]
 pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::elab::tactic::grind::basic::{
         CacheApi, SimpCacheKey, SimpCacheKeyApi, StateApi,

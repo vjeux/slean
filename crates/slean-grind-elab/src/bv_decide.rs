@@ -109,6 +109,11 @@ fn opt_tsyntax(s: Option<Syntax>) -> lean_types::Option<TSyntax> {
 
 /// `evalBvDecide`: `bv_decide config types?`, the main goal closed by bit-blasting (the LRAT proof
 /// in a temporary file).
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.bvDecide",
+    decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvDecide",
+    lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:29"
+)]
 pub fn eval_bv_decide(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
     let Some((cfg, types)) = (stx_is_of_kind(&stx, K_BV_DECIDE.get()))
@@ -206,6 +211,11 @@ fn initial_state(target: Target) -> PreProcessState {
 }
 
 /// `evalBVNormalize`: `bv_normalize config types?`, the main goal closed by the normalizer alone.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.bvNormalize",
+    decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVNormalize",
+    lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:88"
+)]
 pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_obj::monad::Layer;
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
@@ -253,6 +263,11 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `evalBVPush`: `bv_decide_push config`, the normalizer's push mode on the main goal.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.bvDecidePush",
+    decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush",
+    lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:103"
+)]
 pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_obj::monad::Layer;
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::TargetView;
@@ -424,6 +439,11 @@ slean_sym::name! {
 /// `evalBvCheck`: `bv_check config types? "file.lrat"`, the main goal closed by checking the LRAT
 /// proof in the given file (relative to the source's directory), or by the normalizer alone with a
 /// warning and a `bv_normalize` suggestion.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.bvCheck",
+    decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvCheck",
+    lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:74"
+)]
 pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
     let Some((cfg_stx, types_stx)) = (stx_is_of_kind(&stx, K_BV_CHECK.get()))
@@ -646,6 +666,11 @@ fn bv_trace_with_haves(
 /// `evalBvTrace`: `bv_decide? config types?`, the goal traced by `bv_decide` and the steps that
 /// close it (the lemmas it used as `have`s, then `bv_normalize`, `bv_check "file.lrat"` or
 /// `bv_decide`) suggested in its place.
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.bvTrace",
+    decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvTrace",
+    lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:41"
+)]
 pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::elab::tactic::bv_decide::{TraceActionView, TraceResultApi};
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
