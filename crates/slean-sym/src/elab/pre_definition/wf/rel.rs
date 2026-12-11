@@ -161,3 +161,135 @@ pub fn entry_check_codomains(
     let tms: Vec<TerminationMeasure> = term_measures.iter().cloned().collect();
     check_codomains(m.inner_mut(), &names, fpp, &fixed_args, &arities, &tms)
 }
+
+crate::name! {
+    WELL_FOUNDED_RELATION = "WellFoundedRelation",
+    INV_IMAGE = "invImage",
+}
+
+/// `elabWFRel declNames unaryPreDefName fixedParamPerms fixedArgs argsPacker argType termMeasures k`:
+/// the well-founded relation `invImage (packed measures) (WellFoundedRelation β)` for the
+/// measures' common codomain `β`, given to `k`, under `withDeclName unaryPreDefName`.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_wf_rel(
+    m: &mut TermM<'_>,
+    decl_names: LArray<Name>,
+    unary_pre_def_name: Name,
+    fixed_param_perms: FixedParamPerms,
+    fixed_args: LArray<Expr>,
+    args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker,
+    arg_type: Expr,
+    term_measures: LArray<TerminationMeasure>,
+    k: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    // run by `withDeclName`: its Lean values are the closure's captures (spec 003 FR13)
+    let caps = vec![
+        decl_names.into_obj(),
+        fixed_param_perms.into_obj(),
+        fixed_args.into_obj(),
+        args_packer.into_obj(),
+        arg_type.into_obj(),
+        term_measures.into_obj(),
+        k,
+    ];
+    let body = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        caps,
+        0,
+        |m, caps, _| {
+            elab_wf_rel_body(
+                m,
+                LArray::<Name>::cast_ref(&caps[0]),
+                FixedParamPerms::cast_ref(&caps[1]),
+                LArray::<Expr>::cast_ref(&caps[2]),
+                lean_types::lean::meta::args_packer::basic::ArgsPacker::cast_ref(&caps[3]),
+                Expr::cast_ref(&caps[4]),
+                LArray::<TerminationMeasure>::cast_ref(&caps[5]),
+                &caps[6],
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::term::term_elab_m::with_decl_name::<lean_obj::Obj>(
+        m,
+        unary_pre_def_name,
+        body.into_obj(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn elab_wf_rel_body(
+    m: &mut TermM<'_>,
+    decl_names: &LArray<Name>,
+    fixed_param_perms: &FixedParamPerms,
+    fixed_args: &LArray<Expr>,
+    args_packer: &lean_types::lean::meta::args_packer::basic::ArgsPacker,
+    arg_type: &Expr,
+    term_measures: &LArray<TerminationMeasure>,
+    k: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasureApi;
+    use lean_types::lean::expr::ExprApi;
+    use lean_types::lean::meta::args_packer::basic::ArgsPackerApi;
+    let alpha = arg_type.clone();
+    let u = lean_calls::lean::meta::infer_type::get_level(m.inner_mut(), alpha.clone())?;
+    let names: Vec<Name> = decl_names.iter().cloned().collect();
+    let var_namess: Vec<Vec<Name>> = args_packer
+        .var_namess()
+        .iter()
+        .map(|ns| ns.iter().cloned().collect())
+        .collect();
+    let arities: Vec<Nat> = var_namess
+        .iter()
+        .map(|ns| Nat::from_u64(ns.len() as u64))
+        .collect();
+    let tms: Vec<TerminationMeasure> = term_measures.iter().cloned().collect();
+    let beta = check_codomains(
+        m.inner_mut(),
+        &names,
+        fixed_param_perms,
+        fixed_args,
+        &arities,
+        &tms,
+    )?;
+    let v = lean_calls::lean::meta::infer_type::get_level(m.inner_mut(), beta.clone())?;
+    let perms: Vec<LArray<lean_types::Option<Nat>>> =
+        fixed_param_perms.perms().iter().cloned().collect();
+    let mut fns = Vec::with_capacity(tms.len());
+    for (i, measure) in tms.iter().enumerate() {
+        let perm = match perms.get(i) {
+            Some(p) => p.clone(),
+            None => {
+                crate::sym_m::lean_panic("Error: index out of bounds");
+                LArray::new()
+            }
+        };
+        fns.push(
+            lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
+                m.inner_mut(),
+                perm,
+                measure.r#fn().clone(),
+                fixed_args.clone(),
+            )?,
+        );
+    }
+    let packed_f = slean_meta::args_packer::uncurry_nd(m.inner_mut(), &var_namess, &fns)?;
+    let wf_ty = Expr::app(
+        Expr::r#const(
+            WELL_FOUNDED_RELATION.get().clone(),
+            lean_types::List::from_vec(vec![v.clone()]),
+        ),
+        beta.clone(),
+    );
+    let inst = slean_meta::synth_instance::synth_instance(m.inner_mut(), wf_ty, None)?;
+    let rel = lean_calls::lean::expr::mk_app_n(
+        Expr::r#const(
+            INV_IMAGE.get().clone(),
+            lean_types::List::from_vec(vec![u, v]),
+        ),
+        &LArray::from_vec(vec![alpha, beta, packed_f, inst]),
+    );
+    let rel = m.inner_mut().instantiate_mvars(rel);
+    lean_obj::closure::Closure::from_obj(k.clone())
+        .call(m, vec![rel.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}

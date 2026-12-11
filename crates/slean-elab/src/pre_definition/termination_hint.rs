@@ -1,6 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/TerminationHint.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): termination hint queries, `ensureNone`, and the
-//! `[Monad m]`-generic `elabTerminationHints` as plain Rust in its callers' `TermElabM`. `checkVars` stays compiled.
+//! `[Monad m]`-generic `elabTerminationHints` as plain Rust in its callers' `TermElabM`, and
+//! `TerminationBy.checkVars`.
 
 use lean_calls::lean::expr::get_num_head_lambdas;
 use lean_obj::Nat;
@@ -353,4 +354,70 @@ pub fn termination_hints_none() -> TerminationHints {
         Nat::from_u64(0),
         true,
     )
+}
+
+/// `TerminationBy.checkVars funName extraParams tb`: unless synthetic, `termination_by` binds at
+/// most `extraParams` variables (with a hint when the first one names the function, as before
+/// Lean v4.6.0).
+pub fn termination_by_check_vars(
+    m: &mut lean_types::monad::MetaM<'_>,
+    fun_name: lean_types::init::prelude::Name,
+    extra_params: Nat,
+    tb: &lean_types::lean::elab::pre_definition::termination_hint::TerminationBy,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::elab::pre_definition::termination_hint::TerminationByApi;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    if tb.synthetic() {
+        return Ok(());
+    }
+    let vars = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(tb.vars());
+    let n = vars.len();
+    if Nat::from_u64(n as u64) <= extra_params {
+        return Ok(());
+    }
+    let s = |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+    let fmt =
+        |t: &str| lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(t)));
+    // `parameters n`
+    let parameters = |n: &Nat| {
+        if *n == Nat::from_u64(1) {
+            fmt("one parameter")
+        } else {
+            MessageData::compose(fmt(&n.to_string()), s(" parameters"))
+        }
+    };
+    let head = MessageData::compose(
+        parameters(&Nat::from_u64(n as u64)),
+        s(" bound in `termination_by`, but the body of "),
+    );
+    let tail = MessageData::compose(
+        MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::of_name(fun_name.clone()),
+                s(" only binds "),
+            ),
+            parameters(&extra_params),
+        ),
+        s("."),
+    );
+    let mut msg = MessageData::compose(head, tail);
+    if let Some(v0) = vars.get(0) {
+        let v0 = lean_types::init::prelude::Syntax::from_obj(lean_obj::Value::into_obj(v0.clone()));
+        if lean_calls::init::prelude::is_of_kind(v0.clone(), &crate::options::name_of(&["ident"]))
+            && lean_calls::lean::data::name::is_suffix_of(
+                &lean_calls::init::prelude::get_id(&v0),
+                &fun_name,
+            )
+        {
+            msg = MessageData::compose(
+                MessageData::compose(
+                    msg,
+                    s(" (Since Lean v4.6.0, the `termination_by` clause no longer "),
+                ),
+                fmt("expects the function name here.)"),
+            );
+        }
+    }
+    crate::port_util::throw_error_at(m, tb.r#ref(), msg)
 }
