@@ -3778,8 +3778,8 @@ Lake.InputFile.defaultFacet = build::facet_names::input_file_default_facet
 Lake.InputDir.defaultFacet = build::facet_names::input_dir_default_facet
 
 # build track (session 4653518b): Lake.CLI.Build's private resolvers (Dec 11).
-# pending (batch off until the landing gate): _private.Lake.CLI.Build.0.Lake.resolveModuleTarget = cli::build::resolve_module_target_port
-# pending (batch off until the landing gate): _private.Lake.CLI.Build.0.Lake.resolveConfigDeclTarget = cli::build::resolve_config_decl_target_port
-# pending (batch off until the landing gate): _private.Lake.CLI.Build.0.Lake.resolveTargetInPackage = cli::build::resolve_target_in_package_port
-# pending (batch off until the landing gate): _private.Lake.CLI.Build.0.Lake.resolveDefaultPackageTarget = cli::build::resolve_default_package_target_port
-# pending (batch off until the landing gate): _private.Lake.CLI.Build.0.Lake.resolvePackageTarget = cli::build::resolve_package_target_port
+_private.Lake.CLI.Build.0.Lake.resolveModuleTarget = cli::build::resolve_module_target_port
+_private.Lake.CLI.Build.0.Lake.resolveConfigDeclTarget = cli::build::resolve_config_decl_target_port
+_private.Lake.CLI.Build.0.Lake.resolveTargetInPackage = cli::build::resolve_target_in_package_port
+_private.Lake.CLI.Build.0.Lake.resolveDefaultPackageTarget = cli::build::resolve_default_package_target_port
+_private.Lake.CLI.Build.0.Lake.resolvePackageTarget = cli::build::resolve_package_target_port
