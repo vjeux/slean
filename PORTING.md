@@ -19,6 +19,7 @@ slean ports Lean's whole implementation to Rust, module by module and faithfully
 - **Quotation-built code** is ported like any other code, now: build the `Syntax` the quotation denotes (its node kinds and atoms as in the source; `SourceInfo.fromRef` of the current ref; hygiene through `MonadQuotation`, i.e. `addMacroScope` with the current macro scope and main module). When a kind is unclear, check the compiled closed constants; slean/runtime.md in the Space notes has the recipe. Monad-generic helpers are not exempt and nothing stays compiled for them: each is written as plain Rust in the caller's monad once its callers are Rust, and the all-Rust finish line needs every one still reached (`cargo xtask remaining --by-kind` counts them; `link-check --run-tests` names the ones hit).
 - **Eliminators and builtin registrations are not hand-ported** (vjeux's decision, Dec 10). The compiler-generated eliminators (`casesOn`-style `ctorElim`, `.elim` and their `_redArg` forms) come from `#[derive(LeanInductive)]` on the Rust type (runtime implements it in lean-derive). Builtin registrations (builtin attributes, doc strings, declaration ranges) are attribute macros on the ported function, such as `#[builtin_term_elab(kind, lean_src = "file:line")]` with the doc string taken from its `///` comment; compiler-ir builds the macros and their registry and publishes the recipe, and owners then add the attribute to their ported builtins.
 - **Derived instances.** Instances that `deriving` generates (`ToJson`/`FromJson`, `BEq`, `Hashable`, `Ord`, `Repr`, `Inhabited`, `DecidableEq` and the like, such as `Lean.Lsp.instToJsonLocation.toJson`) come from Rust derive macros (crate lean-derive) that follow Lean's deriving rules, attached to the generated types (spec 002 FR17, vjeux Dec 9). Never port them by hand.
+- **Allocation idioms** (coordinator, Dec 11; slean freed about twice the reference's objects: on lean4's tests/elab/parsePrelude.lean `lean_dec_ref_cold` + `lean_del_core_other` retired 550M instructions against the reference's 208M for its dec_ref/del/free). Write ports the way Lean's compiler compiles the source: (1) hoist closed terms (names, strings, empty containers, constant paps and closures) into `closed!`/`lean_obj::LeanLazy` statics, which are persistent and never reference-counted; never build them per call (meta2: `LString::new` 1.35% and `Name.str`/`appendCore` 1.8% of instructions; 80 files define a per-call `name(&[...])` helper). (2) No per-call placeholders: a take-out update (`x.with_f(placeholder)` while the field is changed) swaps in a persistent empty value or uses the field in place, never `LArray::new()`/a fresh empty structure each time (the syntax stack's placeholders cost parsePrelude 8.7%: 2.499 G to 2.282 G instructions). (3) Drop extra references before a functional update, so `with_*` and array updates mutate in place instead of copying (`Obj::copy_ctor` 1.7–2.3%, `lean_copy_expand_array` 1%). (4) No `Vec` ↔ `LArray` round trips: build the Lean array directly (`push`, `make_mut`) instead of collecting a `Vec` and converting it (`finish_grow`/`realloc`/`from_iter` about 2% on meta2).
 - **Ports that cost instructions.** When batch-check or `cargo xtask perf --rust-bisect` shows a port costing more than 2% on a lean-bench program, its owner switches its entries to `# pending` (off) at once, keeping the code, with a comment giving the cost, and adds a perf/OPPORTUNITIES.md row; no fix is attempted then (vjeux, Dec 9: "Please focus the throughput"). It comes back on in its subsystem's optimization pass, or once its callers are Rust if the cost is calls from compiled code.
 - **Function hooks.** Inside a large module not yet ported, a hot function can be replaced alone through a lean-patches/ patch that makes its body call an `@[extern]` hook whose C default calls the Lean original; the hook honors its module's switch and goes away when the whole module is ported.
 - **Testing a port.** Callers often inline or specialize a module's functions, so most real calls never reach its entry points: reach one through a compiled Lean function that calls it without specializing it, and write a differential test only where Lean's tests don't reach the code. Deliberately broken ports (positive controls) are for new kinds of checks or harnesses, not for each port (spec 004 DEC-3).
@@ -89,25 +90,25 @@ Who ports what ([PLAN.md](PLAN.md), "The Rust port"), by module prefix (`OWNERS`
 
 | Owner | Modules | Code |
 |---|--:|--:|
-| frontend | 133 | 23139 |
-| olean/db | 167 | 21508 |
-| tactics | 163 | 20093 |
-| elaborator core | 120 | 19975 |
-| kernel | 153 | 19688 |
-| runtime | 73 | 13557 |
-| build | 79 | 12036 |
-| IR | 79 | 11655 |
-| kernel perf | 100 | 11586 |
-| server | 55 | 10942 |
-| lake-config | 87 | 7787 |
-| compiler-ir | 42 | 7043 |
-| tactic-do | 48 | 5405 |
-| meta-match | 31 | 4688 |
-| docstring | 12 | 4532 |
-| grind-elab | 38 | 4254 |
-| elab-decl | 6 | 3789 |
-| elab-do | 20 | 3544 |
-| tactic-meta | 18 | 3532 |
+| elaborator core | 142 | 23507 |
+| kernel | 150 | 20267 |
+| server | 90 | 19452 |
+| elab-decl | 67 | 14926 |
+| runtime | 105 | 14841 |
+| build | 84 | 13380 |
+| tactics | 126 | 13350 |
+| grind-elab | 89 | 12437 |
+| tactic-do | 79 | 10384 |
+| meta-match | 56 | 9833 |
+| kernel perf | 86 | 9187 |
+| lake-config | 95 | 9084 |
+| tactic-meta | 52 | 7669 |
+| docstring | 41 | 7293 |
+| frontend | 40 | 7026 |
+| compiler-ir | 42 | 5681 |
+| elab-do | 24 | 4306 |
+| IR | 23 | 3478 |
+| olean/db | 33 | 2652 |
 | stays Lean | 1167 | 280660 |
 
 ## Areas, in import order
@@ -120,63 +121,63 @@ Areas are directories, split while larger than 12000 code lines (`dir/*.lean`: t
 | `lake/Lake/Util` | 35 | 4286 | 2722 | 75 | 1–120 | lake-config |
 | `Lean/Cadical` | 3 | 463 | 281 | 77 | 74–78 | kernel perf |
 | `Std` | 499 | 198225 | 139751 | 77 | 6–120 | stays Lean |
-| `Lean/Data` | 67 | 13160 | 7388 | 80 | 19–136 | olean/db |
-| `Lean/Util` | 45 | 4094 | 2622 | 81 | 10–140 | olean/db 2588, elaborator core 34 |
-| `Lean/*.lean` | 51 | 19669 | 11216 | 87 | 1–179 | olean/db |
+| `Lean/Data` | 67 | 13160 | 7388 | 80 | 19–136 | server 3446, elaborator core 1130, elab-decl 983, runtime 925, meta-match 904 |
+| `Lean/Util` | 45 | 4094 | 2622 | 81 | 10–140 | runtime 1205, server 728, elaborator core 534, meta-match 92, tactic-do 63 |
+| `Lean/*.lean` | 51 | 19669 | 11216 | 87 | 1–179 | runtime 3152, elab-do 2861, meta-match 2816, olean/db 1591, elaborator core 796 |
 | `lake/Lake/Check` | 3 | 235 | 165 | 93 | 83–93 | build |
 | `Lean/Compiler/*.lean` | 20 | 1971 | 1207 | 98 | 73–129 | compiler-ir |
 | `Lean/Meta/DiscrTree` | 5 | 1121 | 682 | 98 | 81–106 | elaborator core |
-| `Lean/Elab/InfoTree` | 6 | 1603 | 1010 | 103 | 85–125 | frontend |
-| `Lean/Meta/*.lean` | 79 | 23356 | 14289 | 103 | 43–176 | elaborator core 13488, meta-match 801 |
-| `Lean/Compiler/IR` | 14 | 4104 | 3057 | 109 | 74–115 | compiler-ir |
+| `Lean/Elab/InfoTree` | 6 | 1603 | 1010 | 103 | 85–125 | frontend 511, tactics 347, runtime 152 |
+| `Lean/Meta/*.lean` | 79 | 23356 | 14289 | 103 | 43–176 | elaborator core 12018, meta-match 801, olean/db 745, build 725 |
+| `Lean/Compiler/IR` | 14 | 4104 | 3057 | 109 | 74–115 | compiler-ir 1408, server 1374, kernel 275 |
 | `Lean/Meta/ArgsPacker` | 2 | 658 | 351 | 109 | 22–109 | elaborator core |
 | `Lean/Elab/Tactic/Omega` | 5 | 1901 | 1158 | 110 | 43–148 | tactics |
 | `Lean/ParserCompiler` | 2 | 225 | 166 | 110 | 105–110 | runtime |
-| `Lean/PrettyPrinter` | 14 | 5273 | 3548 | 111 | 77–124 | runtime |
-| `Lean/Compiler/LCNF/*.lean` | 71 | 18440 | 12579 | 112 | 77–127 | IR 9800, compiler-ir 2779 |
+| `Lean/PrettyPrinter` | 14 | 5273 | 3548 | 111 | 77–124 | elab-decl 2099, runtime 961, tactic-meta 488 |
+| `Lean/Compiler/LCNF/*.lean` | 71 | 18440 | 12579 | 112 | 77–127 | IR 3111, compiler-ir 3066, tactic-do 2372, runtime 1068, kernel 761, tactic-meta 710, meta-match 448, lake-config 397, build 345, elab-decl 301 |
 | `Lean/Meta/Match` | 19 | 3789 | 2586 | 114 | 82–135 | meta-match |
-| `Lean/Meta/Tactic/*.lean` | 47 | 9701 | 6079 | 114 | 82–175 | tactics 4866, tactic-meta 1213 |
-| `Lean/Parser` | 18 | 8125 | 4505 | 114 | 94–123 | runtime |
-| `Lean/DocString` | 11 | 7239 | 4059 | 115 | 64–131 | runtime 2894, docstring 1165 |
-| `Lean/Meta/Sym` | 81 | 14752 | 9199 | 119 | 53–169 | kernel perf |
-| `Lean/Compiler/LCNF/Simp` | 14 | 2636 | 1685 | 120 | 6–123 | IR |
-| `Lean/Meta/Tactic/Simp` | 35 | 7518 | 5420 | 120 | 101–131 | elaborator core |
+| `Lean/Meta/Tactic/*.lean` | 47 | 9701 | 6079 | 114 | 82–175 | tactics 3752, tactic-meta 2167, tactic-do 160 |
+| `Lean/Parser` | 18 | 8125 | 4505 | 114 | 94–123 | runtime 2417, elaborator core 1833, tactic-meta 255 |
+| `Lean/DocString` | 11 | 7239 | 4059 | 115 | 64–131 | runtime 1938, server 1067, docstring 550, grind-elab 397, tactic-meta 107 |
+| `Lean/Meta/Sym` | 81 | 14752 | 9199 | 119 | 53–169 | kernel perf 5405, grind-elab 3794 |
+| `Lean/Compiler/LCNF/Simp` | 14 | 2636 | 1685 | 120 | 6–123 | elab-decl 599, tactic-do 506, IR 327, build 253 |
+| `Lean/Meta/Tactic/Simp` | 35 | 7518 | 5420 | 120 | 101–131 | elaborator core 3265, grind-elab 2155 |
 | `lake/Lake/Config` | 39 | 6534 | 3420 | 122 | 1–135 | lake-config |
 | `Lean/Meta/Tactic/Cbv` | 11 | 1815 | 1287 | 124 | 100–171 | tactic-meta |
 | `lake/Lake/Toml` | 13 | 2266 | 1645 | 124 | 75–130 | lake-config |
 | `Lean/Widget` | 10 | 1517 | 962 | 129 | 81–147 | server |
-| `Lean/Elab/DocString` | 6 | 4538 | 3367 | 131 | 117–140 | docstring |
+| `Lean/Elab/DocString` | 6 | 4538 | 3367 | 131 | 117–140 | server 3227, docstring 140 |
 | `Lean/Meta/Constructions` | 10 | 1814 | 1301 | 131 | 104–141 | meta-match |
 | `lake/Lake/Build` | 31 | 7729 | 4850 | 132 | 76–139 | build |
 | `Lean/Elab/Term` | 2 | 2366 | 1386 | 133 | 129–133 | frontend |
-| `Lean/Elab/Quotation` | 3 | 943 | 686 | 135 | 134–140 | frontend |
+| `Lean/Elab/Quotation` | 3 | 943 | 686 | 135 | 134–140 | kernel perf |
 | `Lean/Elab/Tactic/Do` | 31 | 4886 | 3392 | 137 | 102–150 | tactic-do |
 | `Lean/Elab/Command` | 3 | 1321 | 850 | 138 | 119–139 | frontend |
-| `lake/Lake/CLI` | 15 | 6524 | 4172 | 138 | 75–182 | build |
-| `Lean/Elab/*.lean` | 71 | 24357 | 16089 | 139 | 81–178 | frontend 12300, elab-decl 3789 |
-| `Lean/Language` | 5 | 1773 | 933 | 139 | 95–141 | frontend |
-| `Lean/Linter` | 34 | 4030 | 2444 | 139 | 84–148 | runtime |
+| `lake/Lake/CLI` | 15 | 6524 | 4172 | 138 | 75–182 | build 4101, server 71 |
+| `Lean/Elab/*.lean` | 71 | 24357 | 16089 | 139 | 81–178 | elab-decl 6228, frontend 4258, docstring 1969, grind-elab 1171, tactic-do 1032, lake-config 900, kernel perf 268, server 165, tactics 80, elab-do 18 |
+| `Lean/Language` | 5 | 1773 | 933 | 139 | 95–141 | grind-elab 666, docstring 246, frontend 21 |
+| `Lean/Linter` | 34 | 4030 | 2444 | 139 | 84–148 | kernel perf 769, runtime 740, tactic-meta 480, elaborator core 455 |
 | `Lean/PostprocessTraces` | 5 | 704 | 316 | 140 | 139–141 | olean/db |
-| `Lean/Elab/ConfigEval` | 12 | 2082 | 1258 | 141 | 3–143 | frontend |
-| `Lean/Elab/Deriving` | 16 | 2477 | 1913 | 141 | 140–142 | tactics |
-| `Lean/Server` | 45 | 13258 | 9980 | 141 | 1–151 | server |
+| `Lean/Elab/ConfigEval` | 12 | 2082 | 1258 | 141 | 3–143 | tactic-meta 674, docstring 383, elaborator core 201 |
+| `Lean/Elab/Deriving` | 16 | 2477 | 1913 | 141 | 140–142 | tactics 1630, tactic-meta 283 |
+| `Lean/Server` | 45 | 13258 | 9980 | 141 | 1–151 | server 6853, elaborator core 2242, meta-match 885 |
 | `lake/Lake/DSL` | 14 | 1469 | 835 | 141 | 84–142 | build |
-| `Lean/LibrarySuggestions` | 6 | 1001 | 560 | 142 | 140–144 | tactics |
-| `Lean/Elab/Do` | 8 | 3733 | 2438 | 143 | 130–145 | elab-do |
-| `Lean/Elab/PreDefinition` | 37 | 6983 | 4716 | 143 | 102–152 | frontend |
-| `lake/Lake/*.lean` | 4 | 265 | 183 | 143 | 75–183 | build |
-| `lake/Lake/Load` | 11 | 2673 | 1824 | 143 | 91–148 | build |
-| `(drivers)` | 4 | 425 | 291 | 144 | 74–182 | IR 170, kernel 114, build 7 |
+| `Lean/LibrarySuggestions` | 6 | 1001 | 560 | 142 | 140–144 | server |
+| `Lean/Elab/Do` | 8 | 3733 | 2438 | 143 | 130–145 | runtime 2117, elab-do 321 |
+| `Lean/Elab/PreDefinition` | 37 | 6983 | 4716 | 143 | 102–152 | elab-decl |
+| `lake/Lake/*.lean` | 4 | 265 | 183 | 143 | 75–183 | server 162, build 21 |
+| `lake/Lake/Load` | 11 | 2673 | 1824 | 143 | 91–148 | build 994, server 830 |
+| `(drivers)` | 4 | 425 | 291 | 144 | 74–182 | build 130, kernel 114, IR 40, server 7 |
 | `Lean/Elab/BuiltinDo` | 12 | 1501 | 1106 | 145 | 144–147 | elab-do |
-| `Lean/Elab/Tactic/*.lean` | 54 | 10433 | 7040 | 146 | 120–177 | tactics 6155, tactic-meta 885 |
+| `Lean/Elab/Tactic/*.lean` | 54 | 10433 | 7040 | 146 | 120–177 | tactics 4963, tactic-meta 1071, tactic-do 846, docstring 160 |
 | `Lean/Elab/Tactic/Conv` | 11 | 1009 | 760 | 148 | 147–173 | tactics |
 | `Lean/Meta/Tactic/AC` | 2 | 254 | 203 | 148 | 147–148 | tactics |
-| `Lean/Meta/Tactic/Grind/*.lean` | 68 | 15842 | 10301 | 153 | 18–168 | kernel |
-| `Lean/Meta/Tactic/Grind/BVDecide` | 2 | 51 | 21 | 154 | 153–154 | kernel |
+| `Lean/Meta/Tactic/Grind/*.lean` | 68 | 15842 | 10301 | 153 | 18–168 | kernel 10200, tactics 101 |
+| `Lean/Meta/Tactic/Grind/BVDecide` | 2 | 51 | 21 | 154 | 153–154 | tactics 18, kernel 3 |
 | `Lean/Meta/Tactic/Grind/Order` | 8 | 1416 | 969 | 155 | 153–159 | kernel |
-| `Lean/Meta/Tactic/BVDecide` | 40 | 8106 | 5749 | 157 | 92–174 | tactics 4478, kernel perf 1271 |
-| `Lean/Meta/Tactic/Grind/AC` | 14 | 1795 | 1383 | 157 | 64–160 | kernel |
-| `Lean/Meta/Tactic/Grind/Arith` | 69 | 11434 | 8212 | 157 | 6–166 | kernel 6900, grind-elab 1312 |
+| `Lean/Meta/Tactic/BVDecide` | 40 | 8106 | 5749 | 157 | 92–174 | docstring 3845, build 961, kernel perf 943 |
+| `Lean/Meta/Tactic/Grind/AC` | 14 | 1795 | 1383 | 157 | 64–160 | kernel 1361, tactics 22 |
+| `Lean/Meta/Tactic/Grind/Arith` | 69 | 11434 | 8212 | 157 | 6–166 | kernel 6584, grind-elab 1312, tactics 316 |
 | `Lean/Elab/Tactic/VCGen` | 17 | 3566 | 2013 | 168 | 109–175 | tactic-do |
 | `Lean/Elab/Tactic/Grind` | 29 | 3840 | 2942 | 170 | 139–176 | grind-elab |
 | `Lean/Meta/Tactic/Try` | 2 | 198 | 147 | 170 | 169–170 | tactic-meta |
@@ -208,22 +209,25 @@ From [`porting/downstream-api.json`](porting/downstream-api.json) (`cargo xtask 
 
 | Owner | Declarations used | Value refs | IR refs |
 |---|--:|--:|--:|
-| olean/db | 2096 | 92294 | 56809 |
-| elaborator core | 703 | 25332 | 9718 |
-| frontend | 565 | 11284 | 6649 |
-| tactics | 339 | 3409 | 1809 |
-| runtime | 338 | 5525 | 4232 |
-| server | 126 | 1052 | 334 |
-| docstring | 69 | 189 | 105 |
-| lake-config | 42 | 139 | 17 |
-| meta-match | 30 | 35 | 42 |
+| elaborator core | 1065 | 40574 | 17187 |
+| runtime | 999 | 45853 | 19409 |
+| meta-match | 493 | 13981 | 16718 |
+| frontend | 322 | 8763 | 5584 |
+| tactics | 317 | 3357 | 1789 |
+| elab-do | 309 | 19118 | 10628 |
+| server | 282 | 2956 | 4167 |
+| olean/db | 173 | 1115 | 1027 |
+| elab-decl | 131 | 2380 | 2328 |
+| tactic-meta | 72 | 446 | 297 |
+| lake-config | 45 | 142 | 19 |
+| build | 37 | 185 | 337 |
+| tactic-do | 31 | 149 | 133 |
 | compiler-ir | 25 | 47 | 65 |
-| IR | 16 | 16 | 12 |
-| build | 6 | 7 | 2 |
+| docstring | 20 | 117 | 35 |
+| grind-elab | 18 | 149 | 74 |
+| kernel perf | 17 | 43 | 27 |
+| IR | 9 | 9 | 5 |
 | kernel | 5 | 18 | 3 |
-| tactic-meta | 5 | 43 | 35 |
-| elab-do | 4 | 11 | 0 |
-| elab-decl | 1 | 1 | 0 |
 
 By area (`cargo xtask downstream-summary`; areas by defining module; data = inductive types, constructors, recursors and structure projections, from the toolchain's .olean files; *value refs only* = mentioned in downstream types and values but never called from downstream compiled code):
 
