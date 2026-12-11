@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5a71e7a89a37922a
+//! ports.txt fingerprint: 1afe109504f5b0d4
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -3129,10 +3129,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Init_Data_Fin_Lemmas, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Compiler_LCNF_instDecidableLePhase(u8, u8) -> u8; // Lean.Compiler.LCNF.instDecidableLePhase def (UInt8, UInt8) : UInt8
-        l_Lean_Compiler_LCNF_instDecidableLePhase___boxed(O, O) -> O; // Lean.Compiler.LCNF.instDecidableLePhase (boxed)
-        l_Lean_Compiler_LCNF_instDecidableLtPhase(u8, u8) -> u8; // Lean.Compiler.LCNF.instDecidableLtPhase def (UInt8, UInt8) : UInt8
-        l_Lean_Compiler_LCNF_instDecidableLtPhase___boxed(O, O) -> O; // Lean.Compiler.LCNF.instDecidableLtPhase (boxed)
     ];
     aliases [l_Lean_Compiler_LCNF_instInhabitedPass, l_Lean_Compiler_LCNF_instInhabitedPassInstaller, l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default, l_Lean_Compiler_LCNF_instInhabitedPassManager, l_Lean_Compiler_LCNF_instInhabitedPassManager_default, l_Lean_Compiler_LCNF_instToStringPhase];
     globals [l_Lean_Compiler_LCNF_instLEPhase, l_Lean_Compiler_LCNF_instLTPhase, l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam];
@@ -3201,6 +3197,14 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Phase_withPurityCheck(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x3: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_Phase_withPurityCheck___boxed;
         red_arg l_Lean_Compiler_LCNF_Phase_withPurityCheck___redArg(x1 borrowed, x2, x3, x4) boxed l_Lean_Compiler_LCNF_Phase_withPurityCheck___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.instDecidableLtPhase" = crate::lcnf::pass_manager::phase_order_entries::inst_decidable_lt_phase {
+        fn l_Lean_Compiler_LCNF_instDecidableLtPhase(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x1: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> bool;
+        boxed l_Lean_Compiler_LCNF_instDecidableLtPhase___boxed;
+    }
+    port "Lean.Compiler.LCNF.instDecidableLePhase" = crate::lcnf::pass_manager::phase_order_entries::inst_decidable_le_phase {
+        fn l_Lean_Compiler_LCNF_instDecidableLePhase(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x1: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> bool;
+        boxed l_Lean_Compiler_LCNF_instDecidableLePhase___boxed;
     }
 }
 

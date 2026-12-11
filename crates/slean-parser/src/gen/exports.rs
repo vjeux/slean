@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0096ebc4e5cd1955
+//! ports.txt fingerprint: 48824d8a1b737a99
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3297,7 +3297,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Extension] meta [];
     forward [
-        l_Lean_Parser_Term_Doc_addRecommendedSpelling(O, O, O) -> O; // Lean.Parser.Term.Doc.addRecommendedSpelling def (Object, Object, Object) : Object
     ];
     aliases [];
     globals [l_Lean_Parser_Term_Doc_recommendedSpellingByNameExt, l_Lean_Parser_Term_Doc_recommendedSpellingExt];
@@ -3314,6 +3313,9 @@ lean_obj::export! {
     }
     port "Lean.Parser.Term.Doc.getRecommendedSpellingsForName" = crate::safe::term_doc::get_recommended_spellings_for_name {
         fn l_Lean_Parser_Term_Doc_getRecommendedSpellingsForName(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::parser::term::doc::RecommendedSpelling>;
+    }
+    port "Lean.Parser.Term.Doc.addRecommendedSpelling" = crate::safe::term_doc::add_recommended_spelling {
+        fn l_Lean_Parser_Term_Doc_addRecommendedSpelling(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::parser::term::doc::RecommendedSpelling, x2: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean::environment::LeanEnvironment;
     }
 }
 
