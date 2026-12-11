@@ -117,11 +117,10 @@ pub fn macro_decl_map() -> lean_obj::Obj {
 // ----- `elabCheckedNamedError` (the named-error macros' term elaborator)
 
 lean_obj::import! {
-    /// `liftMacroM x` at `TermElabM`, as compiled `toParserDescr.process` specializes it.
-    fn lift_macro_m(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Syntax_0__Lean_Elab_Term_toParserDescr_process_spec__0___redArg"(x, m..6);
-    /// `expandNamedErrorMacro stx` (this module's port), as a MacroM closure.
-    pap fn expand_named_error_macro_pap(stx: Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_ErrorExplanation_expandNamedErrorMacro___boxed" / 3;
+    /// `recordExtraModUseFromDecl n isMeta` (generic: `[Monad m] [MonadEnv m] [MonadTrace m]
+    /// [MonadOptions m] [MonadRef m] [AddMessageContext m]`): the action.
+    fn record_extra_mod_use_generic(i_monad: lean_obj::Obj, i_env: lean_obj::Obj, i_trace: lean_obj::Obj, i_opts: lean_obj::Obj, i_ref: lean_obj::Obj, i_amc: lean_obj::Obj, n: Name, is_meta: u8) -> lean_obj::Obj =
+        "l_Lean_recordExtraModUseFromDecl"(_, i_monad, i_env, i_trace, i_opts, i_ref, i_amc, n, is_meta);
 }
 
 fn md(
@@ -155,7 +154,6 @@ pub fn elab_checked_named_error(
     stx: &Syntax,
     exp_type: lean_types::Option<lean_types::lean::expr::Expr>,
 ) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
-    use lean_obj::Value;
     use lean_types::lean::elab::info_tree::types::{
         CompletionInfo, CompletionInfoApi as _, ErrorNameInfo, ErrorNameInfoApi as _, Info,
         InfoApi as _,
@@ -233,10 +231,7 @@ pub fn elab_checked_named_error(
             crate::log_at::log_error_at(m, &id, mm)?;
         }
     }
-    let stx2 = Syntax::from_obj(lift_macro_m(
-        m,
-        expand_named_error_macro_pap(stx.clone()).into_obj(),
-    )?);
+    let stx2 = lift_expand_named_error_macro(m, stx)?;
     crate::term::term_elab_m::elab_term(m, stx2, exp_type, true, true)
 }
 
@@ -263,9 +258,6 @@ pub mod term_entries {
 // ----- `elabRegisterErrorExplanation`
 
 lean_obj::import! {
-    /// `recordExtraModUseFromDecl n isMeta` (this module's specialization).
-    fn cmd_record_extra_mod_use(m: &mut lean_types::monad::CommandM<'_>, n: Name, is_meta: u8) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation_spec__1"(n, is_meta, m..2);
     /// `runTermElabM k`.
     fn cmd_run_term_elab_m(m: &mut lean_types::monad::CommandM<'_>, k: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
         "l_Lean_Elab_Command_runTermElabM___redArg"(k, m..2);
@@ -461,4 +453,164 @@ fn throw_error<T>(
     let r = m.inner().inner().ctx().r#ref().clone();
     let msg = m.add_message_context(msg)?;
     Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+/// `recordExtraModUseFromDecl n isMeta` in CommandElabM (the generic action over its instances).
+fn cmd_record_extra_mod_use(
+    m: &mut lean_types::monad::CommandM<'_>,
+    n: Name,
+    is_meta: u8,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_calls::lean::elab::command as c;
+    use lean_obj::Value as _;
+    let act = record_extra_mod_use_generic(
+        c::INST_MONAD_COMMAND_ELAB_M.get().clone().into_obj(),
+        c::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone().into_obj(),
+        c::INST_MONAD_TRACE_COMMAND_ELAB_M.get().clone().into_obj(),
+        c::INST_MONAD_OPTIONS_COMMAND_ELAB_M
+            .get()
+            .clone()
+            .into_obj(),
+        c::INST_MONAD_REF_COMMAND_ELAB_M.get().clone().into_obj(),
+        c::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M
+            .get()
+            .clone()
+            .into_obj(),
+        n,
+        is_meta,
+    );
+    lean_obj::closure::Closure::cast_ref(&act)
+        .call(m, vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// `recordExtraModUseFromDecl n isMeta` at `CoreM`.
+fn core_record_extra_mod_use(
+    m: &mut lean_types::monad::CoreM<'_>,
+    n: Name,
+    is_meta: u8,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_calls::lean::core_m as c;
+    use lean_obj::Value as _;
+    let act = record_extra_mod_use_generic(
+        c::INST_MONAD_CORE_M.get().clone().into_obj(),
+        c::INST_MONAD_ENV_CORE_M.get().clone().into_obj(),
+        c::INST_MONAD_TRACE_CORE_M.get().clone().into_obj(),
+        c::INST_MONAD_OPTIONS_CORE_M.get().clone().into_obj(),
+        c::INST_MONAD_REF_CORE_M.get().clone().into_obj(),
+        c::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone().into_obj(),
+        n,
+        is_meta,
+    );
+    lean_obj::closure::Closure::cast_ref(&act)
+        .call(m, vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// `liftMacroM (expandNamedErrorMacro stx)` at `TermElabM` (`src/Lean/Elab/Util.lean`): the
+/// macro run on a `Macro.Context` from the core context (reference, macro scope, quotation
+/// context, recursion depths) and a `Macro.State` from the next macro scope; an unsupported
+/// syntax or error exception rethrown as `liftMacroM` does; on success the expanded macro
+/// declarations recorded, the next macro scope stored back and the macro's trace messages
+/// logged. The context's methods are `Macro.Methods`' default: this macro calls none of them.
+fn lift_expand_named_error_macro(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
+) -> Result<Syntax, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{ResultView, StateApi as _};
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::exception::Exception;
+    use lean_types::prelude::*;
+    let cctx = m.inner().inner().ctx().clone();
+    let cold = cctx.to_cold().clone();
+    let next = m
+        .inner()
+        .inner()
+        .with_state(|st| st.next_macro_scope().clone());
+    let methods = lean_calls::init::prelude::INST_INHABITED_METHODS_DEFAULT
+        .get()
+        .clone()
+        .into_obj();
+    let ctx = <lean_types::init::prelude::Context as lean_obj::Value>::from_obj(
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                methods,
+                cold.quot_context().clone().into_obj(),
+                cold.curr_macro_scope().clone().into_obj(),
+                cctx.curr_rec_depth().clone().into_obj(),
+                cold.max_rec_depth().clone().into_obj(),
+                cctx.r#ref().clone().into_obj(),
+            ],
+            0,
+        )
+        .finish(),
+    );
+    let st = <lean_types::init::prelude::State as lean_obj::Value>::from_obj(
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                next.into_obj(),
+                lean_obj::Obj::boxed(0),
+                lean_obj::Obj::boxed(0),
+            ],
+            0,
+        )
+        .finish(),
+    );
+    let mut mm = crate::macro_m::MacroM::new(&ctx, st);
+    let r = expand_named_error_macro(&mut mm, stx);
+    let res = mm.finish(r);
+    match res.view() {
+        ResultView::Ok { a0, a1 } => {
+            let (a, s) = (a0.clone(), a1.clone());
+            for n in s.expanded_macro_decls().iter() {
+                core_record_extra_mod_use(m.inner_mut().inner_mut(), n.clone(), 1)?;
+            }
+            let scope = s.macro_scope().clone();
+            m.inner_mut()
+                .inner_mut()
+                .state()
+                .update(|st| st.with_next_macro_scope(scope));
+            let msgs: Vec<_> = s.trace_msgs().iter().cloned().collect();
+            for p in msgs.into_iter().rev() {
+                let (cls, msg) = (p.fst().clone(), p.snd().clone());
+                if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
+                    let msg = lean_calls::lean::message::string_to_message_data(msg);
+                    slean_core::rt::trace::add_trace(m, &cls, msg)?;
+                }
+            }
+            Ok(a)
+        }
+        ResultView::Error { a0, .. } => match a0.view() {
+            lean_types::init::prelude::ExceptionView::UnsupportedSyntax => {
+                Err(crate::exception::unsupported_syntax_exception())
+            }
+            lean_types::init::prelude::ExceptionView::Error { a0: r, a1: msg } => {
+                if msg.as_str()
+                    == lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+                        .get()
+                        .as_str()
+                {
+                    // `throwMaxRecDepthAt ref`: at `ref` itself, tagged `runtime.maxRecDepth`.
+                    let f = lean_types::init::data::format::basic::Format::text(msg.clone());
+                    let md = lean_types::lean::message::MessageData::tagged(
+                        name(&["runtime", "maxRecDepth"]),
+                        lean_calls::lean::message::of_format(f),
+                    );
+                    return Err(Exception::error(r.clone(), md));
+                }
+                let current = cctx.r#ref().clone();
+                let r = lean_calls::init::prelude::replace_ref(r, &current);
+                use slean_core::rt::trace::TraceM;
+                let md = m.add_message_context(
+                    lean_calls::lean::message::string_to_message_data(msg.clone()),
+                )?;
+                Err(Exception::error(r, md))
+            }
+            _ => unreachable!("a Macro.Exception"),
+        },
+        _ => unreachable!("an EStateM.Result"),
+    }
 }
