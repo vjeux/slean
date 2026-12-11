@@ -174,3 +174,31 @@ pub fn fold_impl(
     let acc = v.visit(&e, acc);
     Prod::new(acc, State::mk(v.visited, v.consts))
 }
+
+/// `ConstantInfo.getUsedConstantsAsSet c` (src/Lean/Util/FoldConsts.lean): the constants of the
+/// type, appended with those of the value (opaque values too), else an inductive's constructors,
+/// a constructor's own name or a recursor's `all`.
+pub fn constant_info_get_used_constants_as_set(
+    c: lean_types::lean::declaration::ConstantInfo,
+) -> TreeSet<Name> {
+    use crate::data::name_map::basic::{name_set_append, name_set_insert, name_set_of_list};
+    use lean_types::lean::declaration::ConstantInfoView;
+    use lean_types::prelude::*;
+    let ty = get_used_constants_as_set(
+        crate::vocab::declaration::to_constant_val(&c)
+            .r#type()
+            .clone(),
+    );
+    let rest = match crate::vocab::declaration::value_q(c.clone(), true).get() {
+        Some(v) => get_used_constants_as_set(v.clone()),
+        None => match c.view() {
+            ConstantInfoView::InductInfo { val } => name_set_of_list(val.ctors()),
+            ConstantInfoView::CtorInfo { val } => {
+                name_set_insert(TreeSet::empty(), val.to_constant_val().name().clone())
+            }
+            ConstantInfoView::RecInfo { val } => name_set_of_list(val.all()),
+            _ => TreeSet::empty(),
+        },
+    };
+    name_set_append(ty, rest)
+}

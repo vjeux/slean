@@ -940,3 +940,33 @@ pub fn mk_handler_unsafe(
         )))),
     }
 }
+
+/// `addHandler env declName key h` (src/Lean/Linter/MissingDocs.lean): `missingDocsExt.addEntry
+/// env (declName, key, h)` (the `addEntry` defaults: the extension's own `asyncMode`, no
+/// `asyncDecl`, no write log).
+pub fn add_handler(
+    env: lean_types::lean::environment::LeanEnvironment,
+    decl_name: lean_types::init::prelude::Name,
+    key: lean_types::init::prelude::Name,
+    h: Obj,
+) -> lean_types::lean::environment::LeanEnvironment {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+    };
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(MISSING_DOCS_EXT.get().clone());
+    let mode = ext.to_env_extension().async_mode().clone();
+    let entry = lean_types::Prod::<lean_types::init::prelude::Name, Obj>::new(
+        decl_name,
+        lean_obj::Value::into_obj(
+            lean_types::Prod::<lean_types::init::prelude::Name, Obj>::new(key, h),
+        ),
+    );
+    lean_calls::lean::environment::add_entry(
+        ext,
+        env,
+        lean_obj::Value::into_obj(entry),
+        &mode,
+        lean_types::init::prelude::Name::anonymous(),
+        WriteLog::missing(),
+    )
+}

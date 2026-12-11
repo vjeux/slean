@@ -140,3 +140,29 @@ pub mod entries {
         Ok(Obj::boxed(0))
     }
 }
+
+/// `shouldWarnOnDeprecatedCoercions : m Bool` (src/Lean/Linter/Coe.lean): `return (←
+/// getOptions).get linter.deprecatedCoercions.name true` (`MonadOptions m`'s instance is its
+/// `getOptions` action).
+pub fn should_warn_on_deprecated_coercions(
+    inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    get_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    let d = slean_data::monad::Dict::new(&inst);
+    d.bind_with(
+        lean_obj::Value::into_obj(get_options),
+        vec![d.inst()],
+        |c, opts| {
+            let name = ["linter", "deprecatedCoercions"].iter().fold(
+                lean_types::init::prelude::Name::anonymous(),
+                |p, s| {
+                    use lean_types::init::prelude::NameApi as _;
+                    lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+                },
+            );
+            let opts = lean_types::lean::data::options::Options::from_obj(opts);
+            let b = slean_data::data::options::get_bool(&opts, &name, true);
+            slean_data::monad::Dict::of(&c[0]).pure(lean_obj::Obj::boxed(b as usize))
+        },
+    )
+}
