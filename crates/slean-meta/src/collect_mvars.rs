@@ -205,6 +205,23 @@ pub mod exports {
     pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: Expr) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::get_mvars_no_delayed(m, &e)?))
     }
+    /// `collectMVars e` in `StateRefT CollectMVars.State MetaM`: the state taken out of its cell (an
+    /// empty one left meanwhile) so the collection updates it in place, then put back.
+    pub fn collect_mvars(m: &mut lean_types::monad::CollectMVarsM<'_>, e: Expr) -> R<()> {
+        use lean_containers::HashSetExt as _;
+        let mut taken = None;
+        m.state().update(|s| {
+            taken = Some(s);
+            State::mk(
+                lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
+                LArray::from_vec(Vec::new()),
+            )
+        });
+        let s = taken.expect("the state cell holds the state");
+        let s = super::collect_mvars(m.inner_mut(), e, s);
+        m.state().set(s);
+        Ok(())
+    }
     pub fn get_mvars_at_decl(
         m: &mut MetaM<'_>,
         d: lean_types::lean::declaration::Declaration,
