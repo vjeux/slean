@@ -1411,3 +1411,39 @@ pub mod exports {
         })
     }
 }
+
+/// Startup code of `Lean.Meta.Tactic.Split`.
+pub mod startup {
+    /// `builtin_initialize discrGenExId : InternalExceptionId ← registerInternalExceptionId
+    /// `discrGeneralizationFailure`: its `initFn`.
+    pub fn init_fn_discr_gen_ex_id() -> Result<
+        lean_types::lean::internal_exception_id::InternalExceptionId,
+        lean_types::init::system::io_error::Error,
+    > {
+        lean_calls::lean::internal_exception_id::register_internal_exception_id(
+            lean_obj::Shared::new(slean_core::rt::names::name(&["discrGeneralizationFailure"]))
+                .into_inner(),
+        )
+    }
+
+    /// `builtin_initialize registerTraceClass `split.debug; registerTraceClass `split.failure`:
+    /// its `initFn` (each class's reference the initializer itself).
+    pub fn init_fn_trace_classes() -> Result<(), lean_types::init::system::io_error::Error> {
+        let r = || {
+            slean_core::rt::names::hygienic_private_name(
+                &["Lean", "Meta", "Tactic", "Split"],
+                &["Lean", "Meta", "initFn"],
+                3995480609,
+                2,
+            )
+        };
+        for c in [["split", "debug"], ["split", "failure"]] {
+            lean_calls::lean::util::trace::register_trace_class(
+                lean_obj::Shared::new(slean_core::rt::names::name(&c)).into_inner(),
+                false,
+                r(),
+            )?;
+        }
+        Ok(())
+    }
+}
