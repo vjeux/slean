@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 72405e61266278a9
+//! ports.txt fingerprint: 2ff784d98e5a5bf1
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -905,6 +905,44 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_cbv = "Lean.Meta.Tactic.Cbv";
+    initializers runtime_initialize_Lean_Meta_Tactic_Cbv, meta_initialize_Lean_Meta_Tactic_Cbv, initialize_Lean_Meta_Tactic_Cbv;
+    imports [
+        Lean_Meta_Tactic_Cbv_Main: runtime_initialize_Lean_Meta_Tactic_Cbv_Main, initialize_Lean_Meta_Tactic_Cbv_Main;
+        Lean_Meta_Tactic_Cbv_Util: runtime_initialize_Lean_Meta_Tactic_Cbv_Util, initialize_Lean_Meta_Tactic_Cbv_Util;
+        Lean_Meta_Tactic_Cbv_CbvEvalExt: runtime_initialize_Lean_Meta_Tactic_Cbv_CbvEvalExt, initialize_Lean_Meta_Tactic_Cbv_CbvEvalExt;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Cbv_Main, runtime_initialize_Lean_Meta_Tactic_Cbv_Util, runtime_initialize_Lean_Meta_Tactic_Cbv_CbvEvalExt] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_4268171306____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_1674345266____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_1090948466____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_1675791195____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_3053287543____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_2526460641____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_4273416105____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1090948466._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_meta_tactic_cbv_unfold {
+        fn l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_1090948466____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1674345266._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_meta_tactic_cbv_rewrite {
+        fn l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_1674345266____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1675791195._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_meta_tactic_cbv_control_flow {
+        fn l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_1675791195____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.2526460641._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_debug_meta_tactic_cbv {
+        fn l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_2526460641____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.3053287543._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_meta_tactic_cbv_simprocs {
+        fn l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_3053287543____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.4268171306._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_meta_tactic_cbv {
+        fn l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_4268171306____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.4273416105._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_debug_meta_tactic_cbv_reduce {
+        fn l___private_Lean_Meta_Tactic_Cbv_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Cbv_4273416105____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_cbv_builtincbvsimprocs_array = "Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array";
     initializers runtime_initialize_Lean_Meta_Tactic_Cbv_BuiltinCbvSimprocs_Array, meta_initialize_Lean_Meta_Tactic_Cbv_BuiltinCbvSimprocs_Array, initialize_Lean_Meta_Tactic_Cbv_BuiltinCbvSimprocs_Array;
     imports [
@@ -1708,6 +1746,39 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_try = "Lean.Meta.Tactic.Try";
+    initializers runtime_initialize_Lean_Meta_Tactic_Try, meta_initialize_Lean_Meta_Tactic_Try, initialize_Lean_Meta_Tactic_Try;
+    imports [
+        Lean_Meta_Tactic_Try_Collect: runtime_initialize_Lean_Meta_Tactic_Try_Collect, initialize_Lean_Meta_Tactic_Try_Collect;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Try_Collect] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_2909380237____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_381124472____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_3813147919____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_103928808____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_2260799134____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_2306426978____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.103928808._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_try_debug {
+        fn l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_103928808____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.2260799134._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_try_debug_fun_ind {
+        fn l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_2260799134____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.2306426978._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_try_debug_chain {
+        fn l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_2306426978____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.2909380237._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_try {
+        fn l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_2909380237____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.381124472._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_try_collect {
+        fn l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_381124472____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.3813147919._hygCtx._hyg.2" = crate::cbv_try_startup::init_fn_try_collect_fun_ind {
+        fn l___private_Lean_Meta_Tactic_Try_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Try_3813147919____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_try_collect = "Lean.Meta.Tactic.Try.Collect";
     initializers runtime_initialize_Lean_Meta_Tactic_Try_Collect, meta_initialize_Lean_Meta_Tactic_Try_Collect, initialize_Lean_Meta_Tactic_Try_Collect;
     imports [
@@ -1921,5 +1992,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_deriving_typename, lean_elab_tactic_autotry, lean_elab_tactic_calc, lean_elab_tactic_cbvsimproc, lean_elab_tactic_classical, lean_elab_tactic_config, lean_elab_tactic_conv_cbv, lean_elab_tactic_impossible, lean_elab_tactic_meta, lean_elab_tactic_rewrites, lean_elab_tactic_rwa, lean_elab_tactic_simparith, lean_elab_tactic_simptrace, lean_elab_tactic_simpa, lean_elab_tactic_simproc, lean_elab_tactic_try, lean_meta_tactic_auxlemma, lean_meta_tactic_cbv_builtincbvsimprocs_array, lean_meta_tactic_cbv_builtincbvsimprocs_core, lean_meta_tactic_cbv_builtincbvsimprocs_string, lean_meta_tactic_cbv_cbvevalext, lean_meta_tactic_cbv_cbvsimproc, lean_meta_tactic_cbv_controlflow, lean_meta_tactic_cbv_main, lean_meta_tactic_cbv_opaque, lean_meta_tactic_cbv_theoremslookup, lean_meta_tactic_cbv_util, lean_meta_tactic_ext, lean_meta_tactic_funind, lean_meta_tactic_independentof, lean_meta_tactic_try_collect, lean_meta_tactic_trythis];
+    entry_points [lean_elab_deriving_typename, lean_elab_tactic_autotry, lean_elab_tactic_calc, lean_elab_tactic_cbvsimproc, lean_elab_tactic_classical, lean_elab_tactic_config, lean_elab_tactic_conv_cbv, lean_elab_tactic_impossible, lean_elab_tactic_meta, lean_elab_tactic_rewrites, lean_elab_tactic_rwa, lean_elab_tactic_simparith, lean_elab_tactic_simptrace, lean_elab_tactic_simpa, lean_elab_tactic_simproc, lean_elab_tactic_try, lean_meta_tactic_auxlemma, lean_meta_tactic_cbv, lean_meta_tactic_cbv_builtincbvsimprocs_array, lean_meta_tactic_cbv_builtincbvsimprocs_core, lean_meta_tactic_cbv_builtincbvsimprocs_string, lean_meta_tactic_cbv_cbvevalext, lean_meta_tactic_cbv_cbvsimproc, lean_meta_tactic_cbv_controlflow, lean_meta_tactic_cbv_main, lean_meta_tactic_cbv_opaque, lean_meta_tactic_cbv_theoremslookup, lean_meta_tactic_cbv_util, lean_meta_tactic_ext, lean_meta_tactic_funind, lean_meta_tactic_independentof, lean_meta_tactic_try, lean_meta_tactic_try_collect, lean_meta_tactic_trythis];
 }
