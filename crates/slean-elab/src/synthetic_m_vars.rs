@@ -152,13 +152,247 @@ pub fn get_some_synthetic_mvars_ref(m: &mut TermM<'_>) -> TermResult<Syntax> {
     Ok(lean_types::init::prelude::Syntax::missing())
 }
 
+/// The generic helpers `SyntheticMVars.lean` calls, in `TermElabM` (their compiled call-site
+/// specializations are gone in the all-Rust binary; spec 040 FR33's refscan).
+mod typed {
+    use super::*;
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use slean_meta::basic::MetaOps as _;
+
+    fn mcmp(a: &MVarId, b: &MVarId) -> std::cmp::Ordering {
+        use lean_types::lean::expr::MVarIdApi as _;
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    /// `(·.erase mvarId)` on an `MVarIdMap`.
+    pub(super) fn mvar_id_map_erase(k: &MVarId, t: Obj) -> Obj {
+        use lean_containers::tree_map::TreeMapExt as _;
+        let t = lean_types::lean_std::data::tree_map::basic::TreeMap::<MVarId, Obj>::from_obj(t);
+        t.erase(mcmp, k).into_obj()
+    }
+
+    /// `occursCheck mvarId e`.
+    pub(super) fn occurs_check(m: &mut TermM<'_>, id: &MVarId, e: &Expr) -> bool {
+        slean_meta::expr_def_eq::occurs_check(m.inner(), id, e)
+    }
+
+    /// `getDelayedMVarRoot mvarId`: through the delayed assignments' pending metavariables.
+    pub(super) fn get_delayed_mvar_root(m: &mut TermM<'_>, mvar_id: MVarId) -> MVarId {
+        use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;
+        let mut id = mvar_id;
+        loop {
+            let d = m.inner().with_mctx_ref(|mctx| {
+                lean_calls::lean::metavar_context::get_delayed_m_var_assignment_core_q(mctx, &id)
+                    .get()
+                    .cloned()
+            });
+            match d {
+                Some(d) => id = d.mvar_id_pending().clone(),
+                None => return id,
+            }
+        }
+    }
+
+    /// `defaultInstanceExtension.getState env`.
+    fn default_instances_state(
+        env: &lean_types::lean::environment::LeanEnvironment,
+    ) -> lean_types::lean::meta::instances::DefaultInstances {
+        use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+        let ext_obj = lean_calls::lean::meta::instances::DEFAULT_INSTANCE_EXTENSION.get();
+        let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+            ext_obj,
+        );
+        let am = ext.to_env_extension().async_mode().clone();
+        lean_calls::lean::env_extension::get_state(
+            lean_calls::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
+                .get()
+                .clone(),
+            ext_obj,
+            env.clone(),
+            &am,
+            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
+        )
+    }
+
+    fn lean_env(m: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+        use slean_core::rt::core_m::CoreOps as _;
+        lean_types::lean::environment::LeanEnvironment::from_obj(m.inner().inner().env().into_obj())
+    }
+
+    /// `getDefaultInstancesPriorities`.
+    pub(super) fn get_default_instances_priorities(m: &mut TermM<'_>) -> Obj {
+        use lean_types::lean::meta::instances::DefaultInstancesApi as _;
+        default_instances_state(&lean_env(m))
+            .priorities()
+            .clone()
+            .into_obj()
+    }
+
+    /// `getDefaultInstances className`: none when absent; while exporting, only the instances in
+    /// the environment.
+    pub(super) fn get_default_instances(
+        m: &mut TermM<'_>,
+        class_name: &lean_types::init::prelude::Name,
+    ) -> List<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Nat>> {
+        use lean_containers::tree_map::TreeMapExt as _;
+        use lean_types::ProdApi as _;
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        use lean_types::lean::meta::instances::DefaultInstancesApi as _;
+        type Insts = List<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Nat>>;
+        let env = lean_env(m);
+        let map: lean_types::lean_std::data::tree_map::basic::TreeMap<
+            lean_types::init::prelude::Name,
+            Insts,
+        > = lean_obj::Value::from_obj(default_instances_state(&env).default_instances().clone());
+        let insts = map
+            .get(lean_containers::name::quick_cmp, class_name)
+            .cloned()
+            .unwrap_or_else(List::nil);
+        if env.is_exporting() {
+            let kept: Vec<_> = insts
+                .iter()
+                .filter(|p| {
+                    lean_calls::lean::environment::contains(env.clone(), p.fst().clone(), true)
+                })
+                .cloned()
+                .collect();
+            List::from_vec(kept)
+        } else {
+            insts
+        }
+    }
+
+    /// `instantiateExprMVars e`: `instantiateExprMVarsImp (← getMCtx) e`, then `setMCtx`.
+    pub(super) fn instantiate_expr_mvars(m: &mut TermM<'_>, e: Expr) -> Expr {
+        use lean_types::ProdApi as _;
+        let mut out = None;
+        m.inner_mut().modify_mctx(|mctx| {
+            let r = lean_calls::lean::metavar_context::instantiate_expr_m_vars_imp(mctx, e);
+            out = Some(r.snd().clone());
+            r.fst().clone()
+        });
+        out.expect("set by the update")
+    }
+
+    /// `instantiateMVarDeclMVars mvarId`: slean-data's port, run in `MetaM` (TermElabM's
+    /// `MonadMCtx` is MetaM's).
+    pub(super) fn instantiate_mvar_decl_mvars(
+        m: &mut TermM<'_>,
+        mvar_id: MVarId,
+    ) -> TermResult<()> {
+        let x = slean_data::vocab::metavar_context::decl_inst::instantiate_mvar_decl_mvars(
+            lean_calls::lean::meta::basic::INST_MONAD_META_M
+                .get()
+                .clone(),
+            lean_calls::lean::meta::basic::INST_MONAD_M_CTX_META_M
+                .get()
+                .clone(),
+            mvar_id,
+        );
+        Closure::cast_ref(&x)
+            .call(m.inner_mut(), vec![])
+            .map(|_| ())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+
+    /// `(·.insert mvarId tree)` on the info state's `PersistentHashMap MVarId InfoTree`.
+    pub(super) fn assignment_insert(
+        map: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+            MVarId,
+            lean_types::lean::elab::info_tree::types::InfoTree,
+        >,
+        k: MVarId,
+        v: lean_types::lean::elab::info_tree::types::InfoTree,
+    ) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+        MVarId,
+        lean_types::lean::elab::info_tree::types::InfoTree,
+    > {
+        use lean_containers::PersistentHashMapExt as _;
+        map.insert(k, v)
+    }
+
+    /// `Term.withoutTacticIncrementality cond act` in `TacticM`: `tacSnap?` dropped when `cond`
+    /// (with Lean's `dbg_trace` under `trace.Elab.reuse` when there was an old snapshot).
+    pub(super) fn without_tactic_incrementality(
+        t: &mut lean_types::monad::TacticM<'_>,
+        cond: bool,
+        act: Obj,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+        use lean_types::lean::language::basic::{SnapshotBundleApi as _, SyntaxGuardedApi as _};
+        let run = |t: &mut lean_types::monad::TacticM<'_>| {
+            Closure::cast_ref(&act)
+                .call(t, vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        };
+        let ctx = t.inner().ctx().clone();
+        let Some(snap) = ctx.tac_snap_q().get().cloned() else {
+            return run(t);
+        };
+        if !cond {
+            return run(t);
+        }
+        if let Some(old) = snap.old_q().get() {
+            let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
+            let reuse = crate::quot::name(&["trace", "Elab", "reuse"]);
+            if lean_calls::lean::data::options::options_get_bool(&opts, &reuse, false) {
+                let f = lean_calls::init::data::format::syntax::format_stx(
+                    old.stx().clone(),
+                    lean_types::Option::none(),
+                    false,
+                );
+                let s = lean_calls::init::data::format::basic::pretty(
+                    f,
+                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                    lean_obj::Nat::from_u64(0),
+                    lean_obj::Nat::from_u64(0),
+                );
+                let msg = lean_obj::LString::new(&format!(
+                    "reuse stopped: guard failed at {}",
+                    s.as_str()
+                ));
+                let k = Closure::from_fn_local(1, |_| Obj::boxed(0));
+                let _: Obj = lean_calls::init::util::dbg_trace(msg, k.into_obj());
+            }
+        }
+        let ctx = ctx.with_tac_snap_q(lean_types::Option::none());
+        t.with_inner(|term| term.rebind(&ctx), run)
+    }
+
+    /// `withExporting (isExporting := e) x`: outside a module, or with the flag already `e`, `x`
+    /// alone; otherwise the flag set for `x` and restored after it, error or not.
+    pub(super) fn with_exporting(m: &mut TermM<'_>, x: Obj, is_exporting: bool) -> TermResult<Obj> {
+        use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+        let run = |m: &mut TermM<'_>| {
+            Closure::cast_ref(&x)
+                .call(m, vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        };
+        let env = lean_env(m);
+        let (is_module, old) = (
+            lean_calls::lean::environment::header(&env).is_module(),
+            env.is_exporting(),
+        );
+        if !is_module || old == is_exporting {
+            return run(m);
+        }
+        slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+            lean_calls::lean::environment::set_exporting(env, is_exporting)
+        });
+        let r = run(m);
+        slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+            lean_calls::lean::environment::set_exporting(env, old)
+        });
+        r
+    }
+}
+
 /// `markAsResolved mvarId`: `mvarId` removed from the synthetic metavariables.
 pub fn mark_as_resolved(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<()> {
     m.state().update(|s| {
-        let map = lean_calls::lean::elab::synthetic_m_vars::mvar_id_map_erase(
-            mvar_id,
-            s.synthetic_m_vars().clone(),
-        );
+        let map = typed::mvar_id_map_erase(mvar_id, s.synthetic_m_vars().clone());
         s.with_synthetic_m_vars(map)
     });
     Ok(())
@@ -168,7 +402,7 @@ pub fn mark_as_resolved(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<()> {
 pub fn run_pending_tactics_at(m: &mut TermM<'_>, e: Expr) -> TermResult<()> {
     let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(m.inner_mut(), e)?;
     for mvar_id in mvars.iter() {
-        let mvar_id = lean_calls::lean::elab::synthetic_m_vars::get_delayed_mvar_root_at_run_pending_tactics_at(m, mvar_id.clone())?;
+        let mvar_id = typed::get_delayed_mvar_root(m, mvar_id.clone());
         let decl = crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, &mvar_id)?;
         let Some(d) = decl.get().cloned() else {
             continue;
@@ -201,7 +435,7 @@ fn tree_keys(t: &Obj, out: &mut Vec<Obj>) {
 
 /// `getDefaultInstancesPriorities`, highest first.
 fn default_instances_priorities(m: &mut TermM<'_>) -> TermResult<Vec<lean_obj::Nat>> {
-    let set = lean_calls::lean::elab::synthetic_m_vars::get_default_instances_priorities_at_synthesize_using_default(m)?;
+    let set = typed::get_default_instances_priorities(m);
     let mut keys = Vec::new();
     tree_keys(&set, &mut keys);
     Ok(keys.into_iter().map(lean_obj::Nat::from_obj).collect())
@@ -391,7 +625,7 @@ pub fn synthesize_using_default_prio(
         let Some(class_name) = class.get().cloned() else {
             return Ok(false);
         };
-        let instances = lean_calls::lean::elab::synthetic_m_vars::get_default_instances_at_synthesize_using_default_prio(m, &class_name)?;
+        let instances = typed::get_default_instances(m, &class_name);
         for p in instances.iter() {
             if p.snd() == &prio
                 && lean_calls::lean::elab::synthetic_m_vars::synthesize_using_default_instance(
@@ -544,7 +778,7 @@ pub fn explain_stuck_typeclass_problem(
         if !(lean_calls::lean::expr::is_out_param(&arg_type)
             || lean_calls::lean::expr::is_semi_out_param(&arg_type))
         {
-            let arg = lean_calls::lean::elab::synthetic_m_vars::instantiate_expr_mvars_at_explain_stuck_typeclass_problem(m, arg.clone())?;
+            let arg = typed::instantiate_expr_mvars(m, arg.clone());
             if matches!(arg.view(), ExprView::Mvar { .. }) {
                 stuck.push(ord as u64);
             } else if arg.has_expr_mvar() {
@@ -936,13 +1170,7 @@ pub fn synthesize_synthetic_mvar(
                         lean_calls::lean::meta::basic::is_expr_def_eq(m, ty, et2)
                     },
                 )?;
-                if defeq
-                    && lean_calls::lean::elab::synthetic_m_vars::occurs_check_at_resume_postponed(
-                        m,
-                        &mvar_id,
-                        e.clone(),
-                    )?
-                {
+                if defeq && typed::occurs_check(m, &mvar_id, &e) {
                     lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
                         m,
                         mvar_id.clone(),
@@ -970,12 +1198,8 @@ pub fn synthesize_synthetic_mvar(
                         List<lean_types::init::prelude::Name>,
                     >::new(COE_EXPANSION_TRACE.get().clone(), names);
                     let info = Info::of_custom_info(CustomInfo::mk(stx.clone(), value.into_obj()));
-                    lean_calls::lean::elab::synthetic_m_vars::push_info_leaf_at_synthesize_synthetic_mvar(m, info)?;
-                    if lean_calls::lean::elab::synthetic_m_vars::occurs_check_at_resume_postponed(
-                        m,
-                        &mvar_id,
-                        coerced.clone(),
-                    )? {
+                    crate::info_tree::main::push_info_leaf(m, info);
+                    if typed::occurs_check(m, &mvar_id, &coerced) {
                         lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
                             m,
                             mvar_id.clone(),
@@ -1224,11 +1448,7 @@ fn with_info_hole_term<A>(
         // The trees `x` pushed (usually one or two).
         let trees = lean_calls::lean::data::persistent_array::to_array(s.trees());
         if let Some(last) = trees.iter().last().cloned() {
-            let assignment = lean_calls::lean::elab::synthetic_m_vars::persistent_hash_map_insert_at_resume_postponed(
-                s.assignment().clone(),
-                mvar_id,
-                last,
-            );
+            let assignment = typed::assignment_insert(s.assignment().clone(), mvar_id, last);
             s.with_trees(saved).with_assignment(assignment)
         } else {
             s.with_trees(saved)
@@ -1287,7 +1507,7 @@ pub fn resume_postponed(
                             false,
                             false,
                         )?;
-                        if lean_calls::lean::elab::synthetic_m_vars::occurs_check_at_resume_postponed(m, &mv2, result.clone())? {
+                        if typed::occurs_check(m, &mv2, &result) {
                             lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, mv2.clone(), result)?;
                             Ok(true)
                         } else {
@@ -1591,10 +1811,7 @@ fn run_tactic_core(
                 lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), ty)
             })?
         };
-    lean_calls::lean::elab::synthetic_m_vars::instantiate_mvar_decl_mvars_at_run_tactic(
-        m,
-        mvar_id.clone(),
-    )?;
+    typed::instantiate_mvar_decl_mvars(m, mvar_id.clone())?;
     // Leaving the exporting context, the tactics run on a fresh metavariable that is abstracted
     // into an auxiliary theorem at the end, so that no reference to a private declaration leaks
     // into the exporting context.
@@ -1626,11 +1843,7 @@ fn run_tactic_core(
         )
         .map(|()| Obj::boxed(0))
     });
-    lean_calls::lean::elab::synthetic_m_vars::with_exporting_at_run_tactic(
-        m,
-        body,
-        was_exporting && !is_no_longer_exporting,
-    )?;
+    typed::with_exporting(m, body, was_exporting && !is_no_longer_exporting)?;
     Ok(())
 }
 
@@ -1696,7 +1909,7 @@ fn run_tactic_exporting(
                             synthesize_synthetic_mvars(t.inner_mut(), PostponeBehavior::No, false)?;
                             Ok(Obj::boxed(0))
                         });
-                        lean_calls::lean::elab::synthetic_m_vars::without_tactic_incrementality_at_run_tactic(t, true, synth)?;
+                        typed::without_tactic_incrementality(t, true, synth)?;
                         Ok(Obj::boxed(0))
                     })
                 });
@@ -1723,10 +1936,10 @@ fn run_tactic_exporting(
                 }
             }
             if is_no_longer_exporting {
-                let mut e = lean_calls::lean::elab::synthetic_m_vars::instantiate_expr_mvars_at_explain_stuck_typeclass_problem(
+                let mut e = typed::instantiate_expr_mvars(
                     m,
                     lean_calls::lean::expr::mk_m_var(mvar_id2.clone()),
-                )?;
+                );
                 if !lean_calls::lean::expr::is_f_var(&e) {
                     let (mv, e2) = (mvar_id.clone(), e.clone());
                     e = crate::term::term_elab_m::with_mvar_context(m, mvar_id2, move |m| {
@@ -1749,12 +1962,7 @@ fn run_tactic_exporting(
                             )
                             .map(Value::into_obj)
                         });
-                        lean_calls::lean::elab::synthetic_m_vars::with_exporting_at_run_tactic(
-                            m,
-                            abs,
-                            was_exporting,
-                        )
-                        .map(Expr::from_obj)
+                        typed::with_exporting(m, abs, was_exporting).map(Expr::from_obj)
                     })?;
                 }
                 lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(

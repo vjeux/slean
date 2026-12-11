@@ -57,31 +57,22 @@ fn calc_relation(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 pub fn get_rel_univ(m: &mut MetaM<'_>, r: Expr) -> Result<lean_types::lean::level::Level> {
     let r_type = lean_calls::lean::meta::basic::infer_type(m, r)?;
     let r_type2 = r_type.clone();
-    let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
-        let sort = Expr::from_obj(args[1].clone());
-        (|| -> Result<Obj> {
-            let s = lean_calls::lean::meta::basic::whnf(m, sort)?;
-            match s.view() {
-                ExprView::Sort { u } => Ok(u.clone().into_obj()),
-                _ => {
-                    let msg = MessageData::compose(
-                        text("unexpected relation type"),
-                        lean_calls::lean::message::indent_expr(r_type2.clone()),
-                    );
-                    lean_calls::lean::elab::calc::throw_error_at_get_rel_univ(m, msg)
-                }
+    // `forallTelescopeReducing rType fun _ sort => …` (MetaM's telescope).
+    use slean_meta::basic::MetaOps as _;
+    m.forall_telescope_reducing(r_type, false, false, move |m, _, sort| {
+        let s = lean_calls::lean::meta::basic::whnf(m, sort)?;
+        match s.view() {
+            ExprView::Sort { u } => Ok(u.clone()),
+            _ => {
+                let msg = MessageData::compose(
+                    text("unexpected relation type"),
+                    lean_calls::lean::message::indent_expr(r_type2.clone()),
+                );
+                lean_calls::lean::elab::calc::throw_error_at_get_rel_univ(m, msg)
+                    .map(lean_types::lean::level::Level::from_obj)
             }
-        })()
-        .map_err(|e| e.into_obj())
-    });
-    let u = lean_calls::lean::elab::calc::forall_telescope_reducing_at_get_rel_univ(
-        m,
-        r_type,
-        k.into_obj(),
-        false,
-        false,
-    )?;
-    Ok(lean_types::lean::level::Level::from_obj(u))
+        }
+    })
 }
 
 /// `mkPanicMessageWithDecl "Lean.Elab.Calc" decl line col "unreachable code has been reached"`.

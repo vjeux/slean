@@ -1152,11 +1152,7 @@ fn elab_frame_db_body(
             idx.clone(),
             false,
         ));
-        tree = lean_calls::lean::elab::tactic::vc_gen::frontend::insert_pattern_nat(
-            tree,
-            pat.clone(),
-            idx,
-        );
+        tree = insert_pattern_nat(tree, pat.clone(), idx);
         trace(m, TRACE_VCGEN.get(), || {
             m!("`frames` pattern elaborated to ", pat.pattern().clone())
         })?;
@@ -1241,7 +1237,7 @@ pub fn parse_args(
                     m!("vcgen: could not determine the program type of the goal"),
                 );
             };
-            let frame_procs = lean_calls::lean::elab::tactic::vc_gen::frontend::get_frame_procs_term(m)?;
+            let frame_procs = get_frame_procs(m);
             let a3 = crate::util::arg(stx, 3);
             let until_pat_q = if lean_calls::init::meta::defs::is_none(&a3) {
                 None
@@ -1884,4 +1880,50 @@ pub mod exports {
             m, &goal_type,
         )?))
     }
+}
+
+/// `Sym.insertPattern d p idx` at `DiscrTree Nat` (slean-sym's port; Nat's `BEq` is its
+/// decidable equality, the instance `elabFrameDB`'s compiled call uses).
+fn insert_pattern_nat(
+    d: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Nat>,
+    p: lean_types::lean::meta::sym::pattern::Pattern,
+    v: lean_obj::Nat,
+) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Nat> {
+    use lean_obj::Value as _;
+    let beq = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
+        let (a, b) = (
+            lean_obj::Nat::cast_ref(&args[0]),
+            lean_obj::Nat::cast_ref(&args[1]),
+        );
+        lean_obj::Obj::boxed(usize::from(
+            lean_calls::init::prelude::inst_decidable_eq_nat(a, b),
+        ))
+    });
+    let beq = lean_types::init::prelude::BEq::<lean_obj::Obj>::from_obj(beq.into_obj());
+    let d = lean_types::lean::meta::discr_tree::types::DiscrTree::<lean_obj::Obj>::from_obj(
+        d.into_obj(),
+    );
+    let r = slean_sym::simp::discr_tree::insert_pattern(beq, d, p, v.into_obj());
+    lean_types::lean::meta::discr_tree::types::DiscrTree::<lean_obj::Nat>::from_obj(r.into_obj())
+}
+
+/// `getFrameProcs`: `frameProcExt.getState (← getEnv)`.
+fn get_frame_procs(
+    m: &mut lean_types::monad::TermM<'_>,
+) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let ext = lean_calls::lean::elab::tactic::vc_gen::frame_proc_attr::FRAME_PROC_EXT
+        .get()
+        .clone();
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    let env = m.inner().inner().env();
+    lean_calls::lean::scoped_env_extension::get_state(
+        lean_calls::lean::elab::tactic::vc_gen::frame_proc::INST_INHABITED_FRAME_PROCS.get(),
+        &ext,
+        env,
+        &async_mode,
+        false,
+    )
 }

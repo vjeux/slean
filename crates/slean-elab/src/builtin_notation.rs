@@ -269,6 +269,77 @@ pub fn elab_type_ascription(
     }
 }
 
+/// `withLocalDeclD n type k` in `TermElabM`: MetaM's `withLocalDecl` steps (a fresh free
+/// variable in the local context, a local instance when `type` is a class) over the term handle.
+fn with_local_decl_d_term(
+    m: &mut TermM<'_>,
+    n: Name,
+    ty: Expr,
+    k: lean_obj::Obj,
+) -> TermResult<lean_obj::Obj> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
+    let fvar_id = m.inner_mut().mk_fresh_fvar_id();
+    let lctx = slean_meta::imports::local_context_mk_local_decl(
+        m.inner().lctx().clone(),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        lean_types::lean::expr::BinderInfo::Default,
+        0,
+    );
+    let fvar = Expr::fvar(fvar_id);
+    let ctx = slean_core::rt::core_m::copy_of(m.inner().ctx()).with_lctx(lctx);
+    let run = |m: &mut TermM<'_>, fvar: &Expr| {
+        lean_obj::closure::Closure::cast_ref(&k)
+            .call(m, vec![fvar.clone().into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    };
+    crate::term::term_elab_m::with_meta_ctx(m, &ctx, |m| match m.inner_mut().is_class(ty)? {
+        Some(c) => {
+            let decl = m.inner_mut().get_fvar_local_decl(&fvar)?;
+            if decl.is_implementation_detail() {
+                return run(m, &fvar);
+            }
+            let insts = m.inner().local_instances().clone().push(
+                lean_types::lean::metavar_context::LocalInstance::mk(c, fvar.clone()),
+            );
+            let ctx2 = slean_core::rt::core_m::copy_of(m.inner().ctx()).with_local_instances(insts);
+            crate::term::term_elab_m::with_meta_ctx(m, &ctx2, |m| run(m, &fvar))
+        }
+        None => run(m, &fvar),
+    })
+}
+
+/// `Term.withMacroExpansion before after x`: `withMacroExpansionInfo` around `x` with the
+/// expansion on the macro stack.
+fn with_macro_expansion_term(
+    m: &mut TermM<'_>,
+    before: Syntax,
+    after: Syntax,
+    x: lean_obj::Obj,
+) -> TermResult<lean_obj::Obj> {
+    use lean_types::lean::elab::info_tree::types::{InfoApi as _, MacroExpansionInfoApi as _};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let (b, a) = (before.clone(), after.clone());
+    crate::info_tree::main::with_info_context(
+        m,
+        move |m| crate::term::term_elab_m::with_push_macro_expansion_stack(m, b, a, x),
+        move |m| {
+            Ok(
+                lean_types::lean::elab::info_tree::types::Info::of_macro_expansion_info(
+                    lean_types::lean::elab::info_tree::types::MacroExpansionInfo::mk(
+                        m.inner().ctx().lctx().clone(),
+                        before,
+                        after,
+                    ),
+                ),
+            )
+        },
+    )
+}
+
 /// `isSubstCandidate lhs rhs`: `lhs` is a free variable `rhs` does not depend on.
 pub fn is_subst_candidate(
     m: &mut lean_types::monad::MetaM<'_>,
@@ -279,13 +350,8 @@ pub fn is_subst_candidate(
     let ExprView::Fvar { fvar_id } = lhs.view() else {
         return Ok(false);
     };
-    Ok(
-        !lean_calls::lean::elab::builtin_notation::expr_depends_on_at_is_subst_candidate(
-            m,
-            rhs,
-            fvar_id.clone(),
-        )?,
-    )
+    // `exprDependsOn rhs fvarId`.
+    Ok(!slean_meta::expr_def_eq::expr_depends_on(m, &rhs, fvar_id)?)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -402,15 +468,18 @@ pub fn elab_anonymous_ctor(
             ctor.clone(),
         )?;
     let num_params = cinfo.num_params().to_u64().unwrap_or(u64::MAX) as usize;
-    let count = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-        2,
-        move |m, args| {
-            (|| -> TermResult<Nat> {
-                let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
+    // `forallTelescopeReducing cinfo.type fun xs _ => …`: the explicit binders after the
+    // parameters (the continuation only reads local declarations: MetaM's telescope).
+    let num_explicit = {
+        use slean_meta::basic::MetaOps as _;
+        m.inner_mut().forall_telescope_reducing(
+            cinfo.to_constant_val().r#type().clone(),
+            false,
+            false,
+            |m, xs, _| {
                 let mut n: u64 = 0;
                 for x in xs.iter().skip(num_params) {
-                    let decl =
-                        lean_calls::lean::meta::basic::get_f_var_local_decl(m.inner_mut(), x)?;
+                    let decl = lean_calls::lean::meta::basic::get_f_var_local_decl(m, x)?;
                     if lean_calls::lean::local_context::binder_info(&decl)
                         == lean_types::lean::expr::BinderInfo::Default as u8
                     {
@@ -418,20 +487,9 @@ pub fn elab_anonymous_ctor(
                     }
                 }
                 Ok(Nat::from_u64(n))
-            })()
-            .map(Value::into_obj)
-            .map_err(|e| e.into_obj())
-        },
-    );
-    let num_explicit = Nat::from_obj(
-        lean_calls::lean::elab::builtin_notation::forall_telescope_reducing_at_elab_anonymous_ctor(
-            m,
-            cinfo.to_constant_val().r#type().clone(),
-            count.into_obj(),
-            false,
-            false,
-        )?,
-    );
+            },
+        )?
+    };
     let num_explicit_fields = num_explicit.to_u64().unwrap_or(u64::MAX) as usize;
     let mut args = elems;
     if args.len() < num_explicit_fields {
@@ -526,12 +584,7 @@ pub fn elab_anonymous_ctor(
                 .map_err(|e| e.into_obj())
         },
     );
-    let r = lean_calls::lean::elab::builtin_notation::with_macro_expansion_at_elab_anonymous_ctor(
-        m,
-        stx.clone(),
-        new_stx,
-        k.into_obj(),
-    )?;
+    let r = with_macro_expansion_term(m, stx.clone(), new_stx, k.into_obj())?;
     Ok(Expr::from_obj(r))
 }
 
@@ -578,12 +631,7 @@ pub fn with_local_ident_for(
         },
     );
     let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
-    let aux = lean_calls::lean::elab::builtin_notation::with_local_decl_d_at_with_local_ident_for(
-        m,
-        id,
-        ty,
-        body.into_obj(),
-    )?;
+    let aux = with_local_decl_d_term(m, id, ty, body.into_obj())?;
     Ok(Expr::app(Expr::from_obj(aux), e))
 }
 
@@ -602,7 +650,17 @@ pub fn elab_panic(
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let arg = get_arg(&stx, &Nat::from_u64(1));
-    let pos = lean_calls::lean::elab::builtin_notation::get_ref_position_at_elab_panic(m)?;
+    // `getRefPosition`: the file map's position of the reference's start (0 without one).
+    let pos = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let ctx = m.inner().inner().ctx();
+        let r#ref = ctx.r#ref().clone();
+        let p = lean_calls::init::prelude::syntax_get_pos_q(&r#ref, false)
+            .get()
+            .cloned()
+            .unwrap_or_else(|| lean_types::init::prelude::PosRaw::mk(Nat::from_u64(0)));
+        lean_calls::lean::data::position::to_position(ctx.to_cold().file_map().clone(), &p)
+    };
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let decl_name = crate::term::term_elab_m::get_decl_name_q(m)?;
     let r#ref = m.inner().inner().ctx().r#ref().clone();
@@ -665,12 +723,7 @@ pub fn elab_panic(
                 .map_err(|e| e.into_obj())
         },
     );
-    let r = lean_calls::lean::elab::builtin_notation::with_macro_expansion_at_elab_anonymous_ctor(
-        m,
-        stx,
-        new_stx,
-        k.into_obj(),
-    )?;
+    let r = with_macro_expansion_term(m, stx, new_stx, k.into_obj())?;
     Ok(Expr::from_obj(r))
 }
 
@@ -927,19 +980,14 @@ fn elab_subst_mk_motive(
                     .map(Value::into_obj)
                     .map_err(|e| e.into_obj())
             });
-            let r = lean_calls::lean::elab::builtin_notation::with_local_decl_d_at_with_local_ident_for(m, h_name, eq, k2.into_obj())?;
+            let r = with_local_decl_d_term(m, h_name, eq, k2.into_obj())?;
             Ok(Expr::from_obj(r))
         })()
         .map(Value::into_obj)
         .map_err(|e| e.into_obj())
         },
     );
-    let r = lean_calls::lean::elab::builtin_notation::with_local_decl_d_at_with_local_ident_for(
-        m,
-        x_name,
-        alpha.clone(),
-        k.into_obj(),
-    )?;
+    let r = with_local_decl_d_term(m, x_name, alpha.clone(), k.into_obj())?;
     Ok(Expr::from_obj(r))
 }
 
@@ -1178,39 +1226,58 @@ pub fn elab_subst(
         move |m, args| {
             let heq_stx_new = Syntax::from_obj(args[0].clone());
             (|| -> TermResult<Expr> {
-            let h = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, h.clone())?;
-            let elab_new = |m: &mut TermM<'_>, h_stx: Syntax| -> TermResult<Expr> {
-                let stx_new = elab_subst_by_subst(m, heq_stx_new.clone(), h_stx);
-                let (s2, e2) = (stx_new.clone(), et2.clone());
-                let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
-                    elab_term(m, s2.clone(), LOption::some(e2.clone()), true, true).map(Value::into_obj).map_err(|e| e.into_obj())
-                });
-                let r = lean_calls::lean::elab::builtin_notation::with_macro_expansion_at_elab_anonymous_ctor(m, stx2.clone(), stx_new, k.into_obj())?;
-                Ok(Expr::from_obj(r))
-            };
-            if lean_calls::lean::expr::has_m_var(&h) {
-                elab_new(m, hs3.clone())
-            } else {
-                let (heq_new, s3, e3) = (heq_stx_new.clone(), stx2.clone(), et2.clone());
-                let k2 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
-                    let h_stx_new = Syntax::from_obj(args[0].clone());
-                    (|| -> TermResult<Expr> {
-                        let stx_new = elab_subst_by_subst(m, heq_new.clone(), h_stx_new);
-                        let (s4, e4) = (stx_new.clone(), e3.clone());
-                        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
-                            elab_term(m, s4.clone(), LOption::some(e4.clone()), true, true).map(Value::into_obj).map_err(|e| e.into_obj())
-                        });
-                        let r = lean_calls::lean::elab::builtin_notation::with_macro_expansion_at_elab_anonymous_ctor(m, s3.clone(), stx_new, k.into_obj())?;
-                        Ok(Expr::from_obj(r))
-                    })()
-                    .map(Value::into_obj)
-                    .map_err(|e| e.into_obj())
-                });
-                with_local_ident_for(m, lean_types::init::prelude::TSyntax::from_obj(hs3.clone().into_obj()), h, k2.into_obj())
-            }
-        })()
-        .map(Value::into_obj)
-        .map_err(|e| e.into_obj())
+                let h = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
+                    m,
+                    h.clone(),
+                )?;
+                let elab_new = |m: &mut TermM<'_>, h_stx: Syntax| -> TermResult<Expr> {
+                    let stx_new = elab_subst_by_subst(m, heq_stx_new.clone(), h_stx);
+                    let (s2, e2) = (stx_new.clone(), et2.clone());
+                    let k = lean_obj::closure::Closure::from_monadic_fn::<
+                        lean_types::monad::TermFamily,
+                    >(0, move |m, _args| {
+                        elab_term(m, s2.clone(), LOption::some(e2.clone()), true, true)
+                            .map(Value::into_obj)
+                            .map_err(|e| e.into_obj())
+                    });
+                    let r = with_macro_expansion_term(m, stx2.clone(), stx_new, k.into_obj())?;
+                    Ok(Expr::from_obj(r))
+                };
+                if lean_calls::lean::expr::has_m_var(&h) {
+                    elab_new(m, hs3.clone())
+                } else {
+                    let (heq_new, s3, e3) = (heq_stx_new.clone(), stx2.clone(), et2.clone());
+                    let k2 = lean_obj::closure::Closure::from_monadic_fn::<
+                        lean_types::monad::TermFamily,
+                    >(1, move |m, args| {
+                        let h_stx_new = Syntax::from_obj(args[0].clone());
+                        (|| -> TermResult<Expr> {
+                            let stx_new = elab_subst_by_subst(m, heq_new.clone(), h_stx_new);
+                            let (s4, e4) = (stx_new.clone(), e3.clone());
+                            let k = lean_obj::closure::Closure::from_monadic_fn::<
+                                lean_types::monad::TermFamily,
+                            >(0, move |m, _args| {
+                                elab_term(m, s4.clone(), LOption::some(e4.clone()), true, true)
+                                    .map(Value::into_obj)
+                                    .map_err(|e| e.into_obj())
+                            });
+                            let r =
+                                with_macro_expansion_term(m, s3.clone(), stx_new, k.into_obj())?;
+                            Ok(Expr::from_obj(r))
+                        })()
+                        .map(Value::into_obj)
+                        .map_err(|e| e.into_obj())
+                    });
+                    with_local_ident_for(
+                        m,
+                        lean_types::init::prelude::TSyntax::from_obj(hs3.clone().into_obj()),
+                        h,
+                        k2.into_obj(),
+                    )
+                }
+            })()
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
         },
     );
     with_local_ident_for(
