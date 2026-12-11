@@ -27,6 +27,7 @@ Twenty agents push to one branch. These gates keep `main` building and compatibl
 - **FR15 — One crate per swapped module.** `cargo xtask pre-push` MUST refuse a tree where two crates' generated exports swap the same Lean module (an `export!` block for it in both), naming the module and the crates: both would define its exports, so any binary holding both fails to link. The check runs in every pre-push, in-lock retries included.
 - **FR16 — Batches land through the lander.** *(review)* An agent MUST NOT push to main itself: it pushes its gated batch to its own branch (`land/<holder>`) and keeps working. One lander (`cargo xtask lander`, a single process on one machine, always running main's own xtask) MUST take every ready branch every few minutes, rebase them onto main in turn, regenerate once, build the union, run the integration checks (the full workspace build of every target, the all-Rust and normal slean links, the startup check, FR15, spec-check, and a smoke subset of Lean's tests of at most a few minutes), and land the union in one push. A branch whose addition breaks the union MUST be sent back to its owner with the failing output while the rest land. Lean's full test suite stays the agent's gate (FR2) before it submits. While the lander is being built, FR13's push lands batches.
 - **FR17 — Progress rows per agent.** *(review)* Each agent MUST record its batches in its own file, `porting/batches/<holder>.tsv`, never in a file other agents edit, so progress records never conflict.
+- **FR18 — The toolchain build is incremental.** `cargo xtask slean` MUST key each C object by its content (compiler, flags, every header'''s content, the C file'''s content) in one object cache per machine shared by every worktree (`~/.cache/slean/obj`), and MUST build `slean`, `lake` and `leanexport` in one cargo invocation (their features unified, every link-argument variable set at once), so a gate after a normal batch recompiles only what changed (the coordinator, Dec 10: by mtime a rebase touching a header recompiled all ~2,600 C files, and the three cargo invocations rebuilt the crates they share each time). It uses sccache when installed.
 
 ## Verification plan
 
@@ -49,6 +50,7 @@ Twenty agents push to one branch. These gates keep `main` building and compatibl
 | FR15 | `a_module_swapped_by_two_crates_is_refused` | unit |
 | FR16 | `review: no agent pushes to main; the lander lands every batch and bounces only the branch that breaks the union`; the lander's own tests (a union of ready branches lands; a breaking branch is bounced, the others land) once it exists | review, integration |
 | FR17 | `review: batch rows live in porting/batches/<holder>.tsv, one file per agent` | review |
+| FR18 | `content_keys_follow_every_input`; `xtask slean` (run twice: the second compiles no C file and no crate) | unit, manual |
 
 ## Decision log
 

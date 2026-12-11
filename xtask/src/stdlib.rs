@@ -135,13 +135,6 @@ fn resolve_cc_in(name: &str, path: Option<&std::ffi::OsStr>) -> String {
         .unwrap_or_else(|| name.to_string())
 }
 
-/// Newest modification time of the files in `dir` (headers).
-fn newest(dir: &Path) -> Option<SystemTime> {
-    let mut files = Vec::new();
-    util::walk(dir, &mut files);
-    files.iter().filter_map(|f| mtime(f)).max()
-}
-
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let flags = [
         "lean-build",
@@ -260,50 +253,60 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         target.join("release")
     };
+    // One cargo invocation for `slean`, `lake` and `leanexport`: the three packages' features
+    // unify and every link-argument variable is set at once, so the crates they share build once
+    // and stay fresh. Three invocations each rebuilt them: slean-frontend's build script sets
+    // `cfg(slean_linked)` only when SLEAN_LINK_ARGS is set, so the variable's toggling between
+    // the builds re-ran it and recompiled everything above it, every time (the coordinator,
+    // Dec 10: a gate's toolchain build took ~25 min of a ~32-min cycle).
+    const PACKAGES: [&str; 3] = ["slean-cli", "slean-lake", "slean-leanexport"];
+    let mut cargo_args: Vec<String> = vec!["build".into(), "--release".into()];
+    for p in PACKAGES {
+        cargo_args.push("-p".into());
+        cargo_args.push(p.into());
+    }
+    let mut i = 0;
+    while i < features.len() {
+        if features[i] == "--features" && i + 1 < features.len() {
+            let qualified: Vec<String> = features[i + 1]
+                .split(',')
+                .filter(|f| !f.is_empty())
+                .flat_map(|f| PACKAGES.iter().map(move |p| format!("{p}/{f}")))
+                .collect();
+            cargo_args.push("--features".into());
+            cargo_args.push(qualified.join(","));
+            i += 2;
+        } else {
+            cargo_args.push(features[i].to_string());
+            i += 1;
+        }
+    }
+    let lake_link = link_file.with_file_name("lake-link-args.txt");
+    let leanexport_link = link_file.with_file_name("leanexport-link-args.txt");
+    // sccache, when installed, shares compiled crates by content (third-party crates across
+    // worktrees; workspace crates within one): the coordinator, Dec 10.
+    let wrapper: Vec<(&str, String)> = match (std::env::var_os("RUSTC_WRAPPER"), sccache()) {
+        (None, Some(s)) => vec![("RUSTC_WRAPPER", s)],
+        _ => vec![],
+    };
     let status = Command::new(&cargo)
         .current_dir(&root)
-        .args(["build", "--release", "-p", "slean-cli"])
-        .args(&features)
+        .args(&cargo_args)
+        .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
         .env("CARGO_TARGET_DIR", &target)
         .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
         .env("SLEAN_LINK_ARGS", &link_file)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !status.success() {
-        return Err("cargo build -p slean-cli failed".into());
-    }
-    let slean = bin_dir.join("slean");
-    eprintln!("slean: {}", slean.display());
-    // slean's `lake`: Lake's code linked like `slean`'s (crates/slean-lake).
-    let lake_link = link_file.with_file_name("lake-link-args.txt");
-    let status = Command::new(&cargo)
-        .current_dir(&root)
-        .args(["build", "--release", "-p", "slean-lake"])
-        .args(&features)
-        .env("CARGO_TARGET_DIR", &target)
-        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
         .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !status.success() {
-        return Err("cargo build -p slean-lake failed".into());
-    }
-    let lake = bin_dir.join("lake");
-    eprintln!("lake: {}", lake.display());
-    // slean's `leanexport`: LeanExport's driver linked like `lake` (crates/slean-leanexport).
-    let leanexport_link = link_file.with_file_name("leanexport-link-args.txt");
-    let status = Command::new(&cargo)
-        .current_dir(&root)
-        .args(["build", "--release", "-p", "slean-leanexport"])
-        .args(&features)
-        .env("CARGO_TARGET_DIR", &target)
-        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
         .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link)
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
-        return Err("cargo build -p slean-leanexport failed".into());
+        return Err("cargo build -p slean-cli -p slean-lake -p slean-leanexport failed".into());
     }
+    let slean = bin_dir.join("slean");
+    eprintln!("slean: {}", slean.display());
+    let lake = bin_dir.join("lake");
+    eprintln!("lake: {}", lake.display());
     let leanexport = bin_dir.join("leanexport");
     eprintln!("leanexport: {}", leanexport.display());
     // slean's `leanir`: LeanIR's `main` in Rust, linked like `slean` (crates/slean-leanir).
@@ -625,20 +628,62 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
     let stamp_path = out.join("obj/flags.txt");
     let stamp = format!("{cc}\n{}\n", flags.join("\n"));
-    let force = std::fs::read_to_string(&stamp_path).ok().as_deref() != Some(stamp.as_str());
-    let headers = newest(&include);
-    let todo: Vec<&Unit> = units
-        .iter()
-        .filter(|u| {
-            force
-                || match (mtime(&u.o), mtime(&u.c)) {
-                    (Some(o), Some(c)) => o < c || headers.is_some_and(|h| o < h),
-                    _ => true,
-                }
-        })
-        .collect();
+    // Objects are keyed by content (the coordinator, Dec 10: by mtime, a checkout or rebase that
+    // touched a header recompiled all ~2,600 C files in most gates): hash(compiler, flags, every
+    // header's content, the C file's content), with one object cache per machine shared by all
+    // worktrees (~/.cache/slean/obj/<key>.o); an object whose `.key` sidecar matches is fresh.
+    let header_hash = {
+        let mut hs = Vec::new();
+        util::walk(&include, &mut hs);
+        hs.sort();
+        let mut text = Vec::new();
+        for h in &hs {
+            text.extend_from_slice(
+                h.strip_prefix(&include)
+                    .unwrap_or(h)
+                    .to_string_lossy()
+                    .as_bytes(),
+            );
+            text.extend_from_slice(&std::fs::read(h).unwrap_or_default());
+        }
+        content_key(&[stamp.as_bytes(), &text])
+    };
+    let cache =
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache/slean/obj");
+    let _ = std::fs::create_dir_all(&cache);
+    let keys: Vec<String> = util::par_map(&units.iter().collect::<Vec<_>>(), jobs, |u| {
+        let c = std::fs::read(&u.c).unwrap_or_default();
+        Ok::<String, String>(content_key(&[header_hash.as_bytes(), &c]))
+    })
+    .into_iter()
+    .map(|k| k.unwrap_or_default())
+    .collect();
+    let key_of = |u: &Unit| -> &str {
+        let i = units.iter().position(|v| std::ptr::eq(v, u)).unwrap_or(0);
+        &keys[i]
+    };
+    let side = |o: &Path| o.with_extension("o.key");
+    let mut from_cache = 0usize;
+    let mut todo: Vec<&Unit> = vec![];
+    for u in &units {
+        let k = key_of(u);
+        if u.o.exists() && std::fs::read_to_string(side(&u.o)).ok().as_deref() == Some(k) {
+            continue;
+        }
+        let cached = cache.join(format!("{k}.o"));
+        if cached.exists() {
+            if let Some(dir) = u.o.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            if std::fs::copy(&cached, &u.o).is_ok() && std::fs::write(side(&u.o), k).is_ok() {
+                from_cache += 1;
+                continue;
+            }
+        }
+        todo.push(u);
+    }
     eprintln!(
-        "stdlib: {} C files, {} to compile, {jobs} jobs",
+        "stdlib: {} C files, {} to compile ({from_cache} from the object cache), {jobs} jobs",
         units.len(),
         todo.len()
     );
@@ -655,7 +700,15 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             .arg(&u.o)
             .output();
         match output {
-            Ok(o) if o.status.success() => Ok(()),
+            Ok(o) if o.status.success() => {
+                let k = key_of(u);
+                let _ = std::fs::write(side(&u.o), k);
+                let tmp = cache.join(format!("{k}.o.{}", std::process::id()));
+                if std::fs::copy(&u.o, &tmp).is_ok() {
+                    let _ = std::fs::rename(&tmp, cache.join(format!("{k}.o")));
+                }
+                Ok(())
+            }
             Ok(o) => {
                 let _ = std::fs::remove_file(&u.o);
                 Err(format!(
@@ -691,12 +744,13 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     if !lake_main_c.exists() {
         return Err(format!("{}: missing", lake_main_c.display()));
     }
-    if force
-        || match (mtime(&lake_main_o), mtime(&lake_main_c)) {
-            (Some(o), Some(c)) => o < c || headers.is_some_and(|h| o < h),
-            _ => true,
-        }
-    {
+    let lake_key = content_key(&[
+        header_hash.as_bytes(),
+        b"-Dmain=slean_lake_main",
+        &std::fs::read(&lake_main_c).unwrap_or_default(),
+    ]);
+    if std::fs::read_to_string(side(&lake_main_o)).ok().as_deref() != Some(lake_key.as_str()) {
+        let _ = std::fs::remove_file(side(&lake_main_o));
         let o = Command::new(&cc)
             .args(&flags)
             .arg("-Dmain=slean_lake_main")
@@ -713,6 +767,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 String::from_utf8_lossy(&o.stderr)
             ));
         }
+        let _ = std::fs::write(side(&lake_main_o), &lake_key);
     }
 
     // `LeanExport`, the `leanexport` driver, for slean's `leanexport`: its C `main` becomes
@@ -722,12 +777,17 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     if !leanexport_main_c.exists() {
         return Err(format!("{}: missing", leanexport_main_c.display()));
     }
-    if force
-        || match (mtime(&leanexport_main_o), mtime(&leanexport_main_c)) {
-            (Some(o), Some(c)) => o < c || headers.is_some_and(|h| o < h),
-            _ => true,
-        }
+    let leanexport_key = content_key(&[
+        header_hash.as_bytes(),
+        b"-Dmain=slean_leanexport_main",
+        &std::fs::read(&leanexport_main_c).unwrap_or_default(),
+    ]);
+    if std::fs::read_to_string(side(&leanexport_main_o))
+        .ok()
+        .as_deref()
+        != Some(leanexport_key.as_str())
     {
+        let _ = std::fs::remove_file(side(&leanexport_main_o));
         let o = Command::new(&cc)
             .args(&flags)
             .arg("-Dmain=slean_leanexport_main")
@@ -744,6 +804,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 String::from_utf8_lossy(&o.stderr)
             ));
         }
+        let _ = std::fs::write(side(&leanexport_main_o), &leanexport_key);
     }
 
     // Modules ported to Rust. A module's required symbols are those other code references (the
@@ -1453,6 +1514,29 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR18: an object's cache key follows every input (compiler and flags, headers,
+    /// the C file) and nothing else (positive control: changing one changes the key).
+    #[test]
+    fn content_keys_follow_every_input() {
+        let k = super::content_key(&[b"clang -O3", b"lean.h v1", b"int f(void);"]);
+        assert_eq!(
+            k,
+            super::content_key(&[b"clang -O3", b"lean.h v1", b"int f(void);"])
+        );
+        assert_eq!(k.len(), 32);
+        assert_ne!(
+            k,
+            super::content_key(&[b"clang -O2", b"lean.h v1", b"int f(void);"])
+        );
+        assert_ne!(
+            k,
+            super::content_key(&[b"clang -O3", b"lean.h v2", b"int f(void);"])
+        );
+        assert_ne!(
+            k,
+            super::content_key(&[b"clang -O3", b"lean.h v1", b"int g(void);"])
+        );
+    }
     use super::resolve_cc_in;
 
     /// spec 002 FR15: an `--asan` weak compile leaves the replaced zero-initialized globals out of
@@ -1504,4 +1588,32 @@ mod tests {
         assert_eq!(resolve_cc_in("clang", Some(&path)), lean_clang);
         let _ = std::fs::remove_dir_all(&tmp);
     }
+}
+
+/// A content key (128 bits, hex) of byte strings, for the object cache.
+fn content_key(parts: &[&[u8]]) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut a = std::collections::hash_map::DefaultHasher::new();
+    let mut b = std::collections::hash_map::DefaultHasher::new();
+    0xa5u8.hash(&mut b);
+    for p in parts {
+        p.hash(&mut a);
+        p.hash(&mut b);
+    }
+    format!("{:016x}{:016x}", a.finish(), b.finish())
+}
+
+/// The sccache binary, when installed (`~/.cargo/bin/sccache` or on PATH).
+fn sccache() -> Option<String> {
+    let home =
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/sccache");
+    if home.exists() {
+        return Some(home.to_string_lossy().to_string());
+    }
+    Command::new("sccache")
+        .arg("--version")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|_| "sccache".to_string())
 }
