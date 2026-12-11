@@ -383,6 +383,9 @@ Lean.Meta.Sym.Arith.getKind = arith::norm::entry_get_kind (value-only)
 Lean.Meta.Sym.Arith.getArithType? = arith::norm::entry_get_arith_type_q
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isFieldKind = arith::norm::entry_is_field_kind (value-only)
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkSMulStep = arith::norm::entry_mk_smul_step (value-only)
+# Norm's startup code (compiler-ir, for grind-elab): its option initFns
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.3918386688._hygCtx._hyg.4 = arith::norm_startup::init_fn_sym_arith_max_terms
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.1646479203._hygCtx._hyg.4 = arith::norm_startup::init_fn_sym_arith_max_degree
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkCastLitStep? = arith::norm::entry_mk_cast_lit_step_q (value-only)
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkFieldStep = arith::norm::entry_mk_field_step (value-only)
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkDivStep = arith::norm::entry_mk_div_step (value-only)
