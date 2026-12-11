@@ -2102,6 +2102,7 @@ _private.Lean.Expr.0.Lean.intEqPred = vocab::expr_consts::int_eq_pred
 # pending (runtime, reached batch 13): Lean.KVMap.get = data::kv_map::kv_get
 # pending (runtime, reached batch 13): Lean.KVMap.set = data::kv_map::kv_set
 # pending (runtime, reached batch 13): Lean.KVMap.update = data::kv_map::kv_update
+# pending (runtime, reached batch 13): Lean.Expr.setOption = data::kv_map::expr_set_option
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format

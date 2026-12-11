@@ -329,3 +329,14 @@ pub fn kv_update(
         None => erase(m, &k),
     }
 }
+
+/// `Expr.setOption e optionName val` (src/Lean/Expr.lean): `mkMData (MData.empty.set optionName
+/// val) e`.
+pub fn expr_set_option(
+    e: lean_types::lean::expr::Expr,
+    option_name: Name,
+    inst: lean_types::lean::data::kv_map::Value<Obj>,
+    val: Obj,
+) -> lean_types::lean::expr::Expr {
+    crate::vocab::expr::mk_mdata(kv_set(inst, empty(), option_name, val), e)
+}
