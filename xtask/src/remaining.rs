@@ -44,6 +44,14 @@ pub fn port_entries(root: &Path) -> (BTreeSet<String>, BTreeSet<String>) {
             continue;
         };
         for l in text.lines().map(str::trim) {
+            // spec 040 FR33: a private declaration the Rust engine replaced, with refscan's
+            // evidence that nothing references it, is done (the coordinator, Dec 10).
+            if let Some(rest) = l.strip_prefix("# unreferenced (")
+                && let Some((_, name)) = rest.split_once("): ")
+            {
+                on.insert(display_name(name.trim()).to_string());
+                continue;
+            }
             let (set, l) = match l.split_once("# pending (batch off until the landing gate): ") {
                 Some((_, l)) => (&mut pending, l),
                 None if l.is_empty() || l.starts_with('#') => continue,
@@ -1018,6 +1026,24 @@ pub fn wip_lines(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR33: a `# unreferenced (…): name` line (a private declaration the Rust engine
+    /// replaced, with refscan's evidence) counts as done; a plain comment does not.
+    #[test]
+    fn unreferenced_entries_count_as_done() {
+        let root = std::env::temp_dir().join(format!("slean-unref-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("crates/x")).unwrap();
+        std::fs::write(
+            root.join("crates/x/ports.txt"),
+            "# unreferenced (oracle refscan 0123abcd: no reference in slean or Mathlib's compiled code): _private.Lean.M.0.Lean.f\n# a comment: _private.Lean.M.0.Lean.g\n",
+        )
+        .unwrap();
+        let (on, _) = port_entries(&root);
+        assert!(on.contains(display_name("_private.Lean.M.0.Lean.f")));
+        assert!(!on.contains(display_name("_private.Lean.M.0.Lean.g")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// spec 040 FR26: an anonymous instance (port-context's `<ns>.<instance at line N>`) counts
     /// spec 040 FR26: an `@[implemented_by f]` declaration takes f's status (it has no compiled

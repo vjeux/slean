@@ -44,6 +44,7 @@ mod push;
 mod push_stats;
 mod ra;
 mod record_added;
+mod refscan;
 mod remaining;
 mod rt;
 mod rust_bisect;
@@ -165,6 +166,7 @@ fn main() {
         Some("push-stats") => push_stats::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("push-reserve") => push::reserve_cmd(args),
+        Some("refscan") => refscan::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
         Some("perf-ports") => perf_ports::run(args),
