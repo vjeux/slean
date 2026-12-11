@@ -47,3 +47,95 @@ pub fn init_fn_get_unfold_eqn_fns_ref() -> Result<Obj, IoError> {
         .as_obj()
         .clone())
 }
+
+/// `mkMapDeclarationExtension`'s default `exportEntriesFn`, as `eqnOptionsExt`'s `initFn`
+/// inlines it (its `_lam_0`): the entries of declarations the environment has (`skipRealize :=
+/// false`), the exported level only those it has when exporting.
+pub fn init_fn_eqn_options_ext_lam_0(env: Obj, s: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{LeanEnvironment, OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::{Prod, ProdApi as _};
+    let env = LeanEnvironment::from_obj(env);
+    let exporting = lean_calls::lean::environment::set_exporting(env.clone(), true);
+    let pairs: Vec<(Obj, Obj)> =
+        lean_containers::tree_map::raw::foldl(s, Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        });
+    let all: Vec<Obj> = pairs
+        .into_iter()
+        .filter(|(n, _)| {
+            lean_calls::lean::environment::contains(
+                env.clone(),
+                lean_types::init::prelude::Name::cast_ref(n).clone(),
+                false,
+            )
+        })
+        .map(|(n, v)| Prod::<Obj, Obj>::new(n, v).into_obj())
+        .collect();
+    let exported: Vec<Obj> = all
+        .iter()
+        .filter(|p| {
+            let n = Prod::<Obj, Obj>::cast_ref(p).fst().clone();
+            lean_calls::lean::environment::contains(
+                exporting.clone(),
+                lean_types::init::prelude::Name::from_obj(n),
+                false,
+            )
+        })
+        .cloned()
+        .collect();
+    let exported = lean_obj::LArray::from_iter(exported);
+    let all = lean_obj::LArray::from_iter(all);
+    OLeanEntries::<lean_obj::LArray<Obj>>::mk(exported.clone(), exported, all).into_obj()
+}
+
+/// `builtin_initialize eqnOptionsExt : MapDeclarationExtension (Array (Name × DataValue)) ←
+/// mkMapDeclarationExtension (asyncMode := .local)` (`name := decl_name%`): its `initFn`.
+pub fn init_fn_eqn_options_ext() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+        lean_obj::Shared::new(slean_data::data::options::name("Lean.Meta.eqnOptionsExt"))
+            .into_inner(),
+        AsyncMode::local(),
+        false,
+        lean_obj::Shared::new(eqn_options_ext_export().into_obj()).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `eqnsExt`'s `pure {}`, the default state passed in (an `IO` action's result).
+pub fn init_fn_eqns_ext_lam_0(initial: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(initial))
+}
+
+/// `builtin_initialize eqnsExt : EnvExtension EqnsExtState ← registerEnvExtension (pure {})
+/// (asyncMode := .local) (logWrites := true)` (`name := decl_name%`): its `initFn`.
+pub fn init_fn_eqns_ext() -> Result<Obj, IoError> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    use lean_types::lean::meta::eqns::{EqnsExtState, EqnsExtStateApi as _};
+    let empty = EqnsExtState::mk(
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            lean_types::init::prelude::Name,
+            lean_types::init::prelude::Name,
+        >::empty()
+        .into_obj(),
+    );
+    lean_calls::lean::environment::register_env_extension::<Obj>(
+        lean_obj::Shared::new(eqns_ext_mk_initial(empty.into_obj()).into_obj()).into_inner(),
+        <lean_types::Option<Obj> as lean_types::OptionApi<Obj>>::none(),
+        AsyncMode::local(),
+        lean_obj::Shared::new(slean_data::data::options::name("Lean.Meta.eqnsExt")).into_inner(),
+        false,
+        true,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+lean_obj::import! {
+    pap fn eqn_options_ext_export() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2____boxed" / 2;
+    pap fn eqns_ext_mk_initial(initial: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2____boxed" / 2;
+}
