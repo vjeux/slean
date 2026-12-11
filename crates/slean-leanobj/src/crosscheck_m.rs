@@ -125,13 +125,7 @@ macro_rules! digest_diff_path {
                         })
                     };
                     match (0..n).find(|&i| dv(lean_ctor_get(a, i)) != dv(lean_ctor_get(b, i))) {
-                        Some(i) => {
-                            path.push(format!("{i} (a task's value; opaque digests equal)"));
-                            // Where the values differ inside: tasks by their values, closures
-                            // by function, arity and fixed arguments.
-                            let (fa, fb) = (lean_ctor_get(a, i), lean_ctor_get(b, i));
-                            path.extend(crate::crosscheck_m::value_diff_path(fa, fb, 256));
-                        }
+                        Some(i) => path.push(format!("{i} (a task's value; opaque digests equal)")),
                         None => path.push("a task's value (opaque digests equal)".to_string()),
                     }
                 }
@@ -877,9 +871,8 @@ mod tests {
             };
             let (c, d) = (with_task(1), with_task(2));
             let q = digest_diff_path!(c, d, 8);
-            // ... and located inside the task's value.
             assert!(
-                q.starts_with("0 (a task's value; opaque digests equal).task.(box(1) vs box(2))"),
+                q.starts_with("0 (a task's value; opaque digests equal) "),
                 "{q}"
             );
             for o in [a, b, c, d] {
@@ -1012,143 +1005,4 @@ fn size(words: usize) -> String {
     } else {
         format!("{words} words")
     }
-}
-
-/// Where `a` and `b` (live objects) first differ by their value digests (finished tasks by their
-/// values), as path steps: at each pair of objects of one kind, the first child whose digest
-/// differs (constructor fields, array elements, a finished task's value, a closure's fixed
-/// arguments, a ref's or forced thunk's value), ending at the first pair with no differing child:
-/// for closures the steps name both functions (addresses), arities and fixed counts.
-///
-/// # Safety
-/// `a` and `b` are valid Lean objects or boxed scalars.
-pub unsafe fn value_diff_path(
-    a: *mut lean_object,
-    b: *mut lean_object,
-    depth: usize,
-) -> Vec<String> {
-    let dv = |o: *mut lean_object| {
-        crate::crosscheck::with_value_tasks(|| {
-            // SAFETY: `o` is a child of a live object.
-            unsafe {
-                crate::crosscheck::structural(o, std::ptr::null_mut(), &mut FxHashMap::default())
-            }
-        })
-    };
-    let (mut a, mut b) = (a, b);
-    let mut path = Vec::new();
-    // SAFETY: `a` and `b` are live objects; children are read within their counts.
-    unsafe {
-        for _ in 0..depth {
-            if a == b {
-                path.push("(same object)".to_string());
-                break;
-            }
-            if lean_is_scalar(a) || lean_is_scalar(b) || lean_ptr_tag(a) != lean_ptr_tag(b) {
-                let kind = |o: *mut lean_object| {
-                    if lean_is_scalar(o) {
-                        format!("box({})", lean_unbox(o))
-                    } else {
-                        format!("kind {}", lean_ptr_tag(o))
-                    }
-                };
-                path.push(format!("({} vs {})", kind(a), kind(b)));
-                break;
-            }
-            let tag = lean_ptr_tag(a);
-            let mut children: Vec<(String, *mut lean_object, *mut lean_object)> = Vec::new();
-            if tag as u32 <= LeanMaxCtorTag as u32 {
-                let (na, nb) = (lean_ctor_num_objs(a), lean_ctor_num_objs(b));
-                if na != nb {
-                    path.push(format!("(fields {na} vs {nb})"));
-                    break;
-                }
-                for i in 0..na {
-                    children.push((i.to_string(), lean_ctor_get(a, i), lean_ctor_get(b, i)));
-                }
-            } else if tag == LeanArray as u8 {
-                let (na, nb) = (lean_array_size(a), lean_array_size(b));
-                if na != nb {
-                    path.push(format!("(size {na} vs {nb})"));
-                    break;
-                }
-                for i in 0..na {
-                    children.push((
-                        format!("[{i}]"),
-                        lean_array_get_core(a, i),
-                        lean_array_get_core(b, i),
-                    ));
-                }
-            } else if tag == LeanTask as u8 {
-                match (
-                    crate::crosscheck::finished_task_value(a),
-                    crate::crosscheck::finished_task_value(b),
-                ) {
-                    (Some(va), Some(vb)) => children.push(("task".to_string(), va, vb)),
-                    (va, vb) => {
-                        path.push(format!(
-                            "(task finished {} vs {})",
-                            va.is_some(),
-                            vb.is_some()
-                        ));
-                        break;
-                    }
-                }
-            } else if tag == LeanClosure as u8 {
-                let (ca, cb) = (a as *mut lean_closure_object, b as *mut lean_closure_object);
-                let (fa, fb) = ((*ca).m_num_fixed as usize, (*cb).m_num_fixed as usize);
-                path.push(format!(
-                    "closure(fun {:x} vs {:x}, arity {} vs {}, fixed {fa} vs {fb})",
-                    (*ca).m_fun as usize,
-                    (*cb).m_fun as usize,
-                    (*ca).m_arity,
-                    (*cb).m_arity,
-                ));
-                if fa != fb {
-                    break;
-                }
-                for i in 0..fa {
-                    children.push((
-                        format!("fixed {i}"),
-                        *(*ca).m_objs.as_ptr().add(i),
-                        *(*cb).m_objs.as_ptr().add(i),
-                    ));
-                }
-            } else if tag == LeanRef as u8 {
-                let (ra, rb) = (a as *mut lean_ref_object, b as *mut lean_ref_object);
-                children.push(("ref".to_string(), (*ra).m_value, (*rb).m_value));
-            } else if tag == LeanThunk as u8 {
-                let v = |o: *mut lean_object| {
-                    (*(o as *mut lean_thunk_object))
-                        .m_value
-                        .load(Ordering::Acquire)
-                };
-                let (va, vb) = (v(a), v(b));
-                if va.is_null() || vb.is_null() {
-                    path.push(format!(
-                        "(thunk forced {} vs {})",
-                        !va.is_null(),
-                        !vb.is_null()
-                    ));
-                    break;
-                }
-                children.push(("thunk".to_string(), va, vb));
-            } else {
-                path.push(format!("(kind {tag}, by address)"));
-                break;
-            }
-            match children.into_iter().find(|(_, x, y)| dv(*x) != dv(*y)) {
-                Some((step, x, y)) => {
-                    path.push(step);
-                    a = x;
-                    b = y;
-                }
-                None => {
-                    path.push("(no child differs: scalars)".to_string());
-                    break;
-                }
-            }
-        }
-    }
-    path
 }

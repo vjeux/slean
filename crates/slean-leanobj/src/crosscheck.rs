@@ -709,7 +709,27 @@ unsafe fn contents_digest(
     }
     let allowed = CONTENTS_BUDGET.min(*budget);
     let mut b = allowed;
-    match unsafe { digest(v, std::ptr::null_mut(), memo, &mut b) } {
+    // SAFETY: `v` is a live object (a closure's fixed argument, a ref's or forced thunk's value).
+    // `large` is computed only when the bounded digest ran out at the full budget: a large value
+    // by address only when it is persistent (imported data both runs share); otherwise by value,
+    // unbounded: each run can build its own (the environment after the call's declaration,
+    // captured by an attribute's closure), and the persistent parts inside are digested once per
+    // process (spec 002 FR14).
+    let (small, large) = unsafe {
+        let small = digest(v, std::ptr::null_mut(), memo, &mut b);
+        let large = if small.is_none() && allowed >= CONTENTS_BUDGET {
+            if lean_is_persistent(v) {
+                Some(v as u64)
+            } else {
+                let mut unbounded = usize::MAX;
+                Some(digest(v, std::ptr::null_mut(), memo, &mut unbounded).unwrap_or(v as u64))
+            }
+        } else {
+            None
+        };
+        (small, large)
+    };
+    match small {
         Some(h) => {
             *budget -= allowed - b;
             Some(mix(SMALL_CONTENTS, h))
@@ -717,19 +737,7 @@ unsafe fn contents_digest(
         None if allowed < CONTENTS_BUDGET => None,
         None => {
             *budget -= allowed.min(*budget);
-            // A large value by address only when it is persistent (imported data both runs share);
-            // otherwise by value, unbounded: each run can build its own (the environment after the
-            // call's declaration, captured by an attribute's closure), and the persistent parts
-            // inside are digested once per process (spec 002 FR14).
-            if unsafe { lean_is_persistent(v) } {
-                Some(mix(LARGE_CONTENTS, v as u64))
-            } else {
-                let mut unbounded = usize::MAX;
-                match unsafe { digest(v, std::ptr::null_mut(), memo, &mut unbounded) } {
-                    Some(h) => Some(mix(LARGE_CONTENTS, h)),
-                    None => Some(mix(LARGE_CONTENTS, v as u64)),
-                }
-            }
+            large.map(|h| mix(LARGE_CONTENTS, h))
         }
     }
 }
@@ -916,7 +924,7 @@ const PENDING_TASK: u64 = 0x7a5c_0000_0000_0001;
 const CLOSURE_BY_ARITY: u64 = 0x7a5c_0000_0000_0004;
 
 /// The value of a finished task.
-pub(crate) unsafe fn finished_task_value(t: *mut lean_object) -> Option<*mut lean_object> {
+unsafe fn finished_task_value(t: *mut lean_object) -> Option<*mut lean_object> {
     let v = unsafe {
         (*lean_to_task(t))
             .m_value
