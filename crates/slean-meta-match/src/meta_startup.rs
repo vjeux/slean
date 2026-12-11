@@ -268,3 +268,183 @@ pub fn init_fn_matcher_like_ext() -> Result<lean_obj::Obj, lean_types::init::sys
         AsyncMode::sync(),
     )
 }
+
+// ---- Reserved-name predicates: the environment's extension state holds them, so each is an
+// exported function (its `initFn` lambda's entry, or a declaration's) and the registration a pap
+// of its symbol, never a Rust closure (an external object would keep the heap image from saving).
+
+/// `registerReservedNamePredicate p` for a predicate closure over an exported entry.
+fn register_reserved_name_predicate(
+    p: lean_obj::closure::Closure,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    lean_calls::lean::resolve_name::register_reserved_name_predicate(
+        lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
+    )
+}
+
+/// MatchEqs' first predicate (`_lam_0`): `(isMatchEqName? · · |>.isSome)`.
+pub fn match_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
+    use lean_types::OptionApi as _;
+    crate::match_::match_eqs::private_entries::is_match_eq_name_q(
+        lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        lean_types::init::prelude::Name::from_obj(n),
+    )
+    .get()
+    .is_some() as u8
+}
+
+/// MatchEqs' second predicate (`_lam_0`): `(isMatchCongrEqName? · · |>.isSome)`.
+pub fn match_congr_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
+    use lean_types::OptionApi as _;
+    crate::match_::match_eqs::private_entries::is_match_congr_eq_name_q(
+        lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        lean_types::init::prelude::Name::from_obj(n),
+    )
+    .get()
+    .is_some() as u8
+}
+
+/// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchEqName? · · |>.isSome)`:
+/// its `initFn`.
+pub fn init_fn_match_eqs_reserved_name_predicate()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_predicate(match_eqs_predicate_pap())
+}
+
+/// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchCongrEqName? · ·
+/// |>.isSome)`: its `initFn`.
+pub fn init_fn_match_congr_eqs_reserved_name_predicate()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_predicate(match_congr_eqs_predicate_pap())
+}
+
+/// SparseCasesOnEq's `builtin_initialize registerReservedNamePredicate isName` (its private
+/// `isName`, an entry): its `initFn`.
+pub fn init_fn_sparse_cases_on_eq_reserved_name_predicate()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_predicate(sparse_cases_on_eq_is_name_pap())
+}
+
+lean_obj::import! {
+    pap fn match_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_1597551399____hygCtx___hyg_2____boxed" / 2;
+    pap fn match_congr_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_136844199____hygCtx___hyg_2____boxed" / 2;
+    pap fn sparse_cases_on_eq_is_name_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_isName___boxed" / 2;
+}
+
+// ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
+// Rust closures, built `Shared`.
+
+type CoreR<T> = Result<T, lean_types::lean::exception::Exception>;
+
+/// `registerReservedNameAction act` (`act : Name → CoreM Bool`).
+#[allow(dead_code)]
+fn register_reserved_name_action(
+    act: impl Fn(&mut lean_types::monad::CoreM<'_>, lean_types::init::prelude::Name) -> CoreR<bool>
+    + Send
+    + Sync
+    + 'static,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    let c = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+        vec![],
+        1,
+        move |c, _, mut args| {
+            let n = lean_types::init::prelude::Name::from_obj(args.pop().expect("the name"));
+            act(c, n)
+                .map(|b| lean_obj::Obj::boxed(b as usize))
+                .map_err(lean_obj::Value::into_obj)
+        },
+    );
+    lean_calls::lean::reserved_name_action::register_reserved_name_action(
+        lean_obj::Shared::new(c.into_obj()).into_inner(),
+    )
+}
+
+/// `MetaM.run' x` (the default context and state).
+#[allow(dead_code)]
+fn run_meta<T>(
+    c: &mut lean_types::monad::CoreM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> CoreR<T>,
+) -> CoreR<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+/// MatchEqs' first action: a match equation name's equations generated
+/// (`getEquationsForImpl`).
+pub fn init_fn_match_eqs_reserved_name_action()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_action(|c, name| {
+        use lean_types::OptionApi as _;
+        let env = slean_core::rt::core_m::CoreOps::env(c);
+        let Some(p) = crate::match_::match_eqs::private_entries::is_match_eq_name_q(env, name)
+            .get()
+            .cloned()
+        else {
+            return Ok(false);
+        };
+        run_meta(c, |m| {
+            crate::match_::match_eqs::get_equations_for_impl(m, &p)
+        })?;
+        Ok(true)
+    })
+}
+
+/// MatchEqs' second action: a match congruence equation name's equations generated
+/// (`genMatchCongrEqnsImpl`).
+pub fn init_fn_match_congr_eqs_reserved_name_action()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_action(|c, name| {
+        use lean_types::OptionApi as _;
+        let env = slean_core::rt::core_m::CoreOps::env(c);
+        let Some(p) =
+            crate::match_::match_eqs::private_entries::is_match_congr_eq_name_q(env, name)
+                .get()
+                .cloned()
+        else {
+            return Ok(false);
+        };
+        run_meta(c, |m| {
+            crate::match_::match_eqs::gen_match_congr_eqns_impl(m, &p)
+        })?;
+        Ok(true)
+    })
+}
+
+/// SparseCasesOnEq's action: its equation realized for the sparse `casesOn` the name extends
+/// (`assert! name = name'`).
+pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_action(|c, name| {
+        let env = slean_core::rt::core_m::CoreOps::env(c);
+        if !crate::constructions::sparse_cases_on_eq::exports::is_name(env, name.clone()) {
+            return Ok(false);
+        }
+        let prefix = lean_calls::lean::data::name::get_prefix(&name);
+        let name2 = run_meta(c, |m| {
+            crate::constructions::sparse_cases_on_eq::get_sparse_cases_on_eq(m, &prefix)
+        })?;
+        if !lean_calls::init::prelude::name_beq(&name, &name2) {
+            let inst = lean_types::init::prelude::Inhabited::<lean_obj::Obj>::from_obj(
+                lean_obj::Obj::boxed(0),
+            );
+            let _: lean_obj::Obj = lean_calls::init::prelude::panic_core(
+                &inst,
+                lean_obj::LString::new(
+                    "PANIC at Lean.Meta.initFn Lean.Meta.Constructions.SparseCasesOnEq:97:4: assertion violation: name = name'\n    ",
+                ),
+            );
+        }
+        Ok(true)
+    })
+}
