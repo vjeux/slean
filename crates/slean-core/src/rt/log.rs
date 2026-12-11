@@ -89,6 +89,8 @@ pub trait LogM<'a> {
     fn log_add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData>;
     /// `logMessage msg`.
     fn log_message(&mut self, msg: BaseMessage<MessageData>);
+    /// `getEnv`.
+    fn log_env(&self) -> lean_types::lean::environment::LeanEnvironment;
 }
 
 impl<'a, T: TraceM<'a>> LogM<'a> for T {
@@ -110,6 +112,9 @@ impl<'a, T: TraceM<'a>> LogM<'a> for T {
     fn log_message(&mut self, msg: BaseMessage<MessageData>) {
         core_log_message(self.trace_core_mut(), msg)
     }
+    fn log_env(&self) -> lean_types::lean::environment::LeanEnvironment {
+        self.trace_core().with_state(|s| s.env().clone())
+    }
 }
 
 /// `CommandElabM`'s instances (src/Lean/Elab/Command.lean): the options of the innermost scope,
@@ -117,6 +122,10 @@ impl<'a, T: TraceM<'a>> LogM<'a> for T {
 /// that keeps only `trace`-tagged messages while elaboration errors are suppressed and adds the
 /// rest to the command state's log under the scope's naming context.
 impl<'a> LogM<'a> for lean_types::monad::CommandM<'a> {
+    fn log_env(&self) -> lean_types::lean::environment::LeanEnvironment {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.with_state(|s| s.env().clone())
+    }
     fn log_options(&self) -> lean_types::lean::data::options::Options {
         use lean_types::lean::elab::command::StateApi as _;
         use lean_types::lean::elab::command::scope::ScopeApi as _;
@@ -323,5 +332,85 @@ pub fn log_exception<'a, H: LogM<'a>>(
             log_error(h, msg)
         }
         _ => unreachable!("an Exception"),
+    }
+}
+
+crate::static_name! {
+    LINTER_MESSAGE_TAG = "Lean.Linter._linter";
+}
+
+/// `logLint linterOption stx msg` (src/Lean/Linter/Init.lean): a warning at `stx`, from that
+/// syntax, tagged with the option's name and `linterMessageTag`, with the note on disabling it.
+pub fn log_lint<'a, H: LogM<'a>>(
+    h: &mut H,
+    opt_name: &Name,
+    stx: &Syntax,
+    msg: MessageData,
+) -> CoreResult<()> {
+    use lean_calls::lean::message::{note, of_name, string_to_message_data};
+    let s = |t: &str| string_to_message_data(LString::new(t));
+    // `.note m!"This linter can be disabled with `set_option {linterOption.name} false`"`
+    let disable = note(MessageData::compose(
+        MessageData::compose(
+            s("This linter can be disabled with `set_option "),
+            of_name(opt_name.clone()),
+        ),
+        s(" false`"),
+    ));
+    let m = MessageData::of_originating_syntax(
+        stx.clone(),
+        MessageData::tagged(
+            opt_name.clone(),
+            MessageData::tagged(
+                LINTER_MESSAGE_TAG.get().clone(),
+                MessageData::compose(msg, disable),
+            ),
+        ),
+    );
+    log_warning_at(h, stx, m)
+}
+
+/// `getLinterOptions`: the options with `linterSetsExt`'s merged linter sets
+/// (`Options.toLinterOptions`).
+pub fn get_linter_options<'a, H: LogM<'a>>(h: &H) -> lean_types::lean::linter::init::LinterOptions {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::linter::init::LinterOptionsApi as _;
+    let ext = lean_calls::lean::linter::init::LINTER_SETS_EXT.get();
+    let state = lean_calls::lean::environment::get_state(
+        lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
+            .get()
+            .clone(),
+        ext,
+        h.log_env(),
+        ext.to_env_extension().async_mode(),
+        Name::anonymous(),
+        false,
+    );
+    // `.merged`, the state's first field
+    let merged = state
+        .as_obj()
+        .ctor()
+        .expect("a LinterSetsState")
+        .field(0)
+        .clone();
+    lean_types::lean::linter::init::LinterOptions::mk(h.log_options(), merged)
+}
+
+/// `logLintIf linterOption stx msg`: `logLint` when the option is enabled
+/// (`getLinterValue`: set, else `linter.all`, else enabled by a set it belongs to, else its
+/// default).
+pub fn log_lint_if<'a, H: LogM<'a>>(
+    h: &mut H,
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    stx: &Syntax,
+    msg: MessageData,
+) -> CoreResult<()> {
+    use lean_types::lean::data::options::OptionApi as _;
+    let lo = get_linter_options(h);
+    if lean_calls::lean::linter::init::get_linter_value(opt, &lo) {
+        log_lint(h, opt.name(), stx, msg)
+    } else {
+        Ok(())
     }
 }
