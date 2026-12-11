@@ -151,3 +151,4 @@ Lean.Linter.getEnvLinterSnapshotEntry? = init::get_env_linter_snapshot_entry_q
 # pending (batch off until the landing gate): Lean.Linter.recordLints = persistent_lint_log::entries::record_lints
 # pending (batch off until the landing gate): Lean.Linter.registerSet = sets::entries::register_set
 # pending (batch off until the landing gate): Lean.Linter.insertLinterSet = sets::entries::insert_linter_set
+# pending (batch off until the landing gate): Lean.Linter.logCodeQualityEntry = persistent_lint_log::entries::log_code_quality_entry

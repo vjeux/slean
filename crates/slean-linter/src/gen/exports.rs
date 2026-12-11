@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b8b631b3110db561
+//! ports.txt fingerprint: f6563b4144f8341e
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -997,6 +997,11 @@ lean_obj::export! {
     port "Lean.Linter.recordLints" = crate::persistent_lint_log::entries::record_lints {
         fn l_Lean_Linter_recordLints(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_obj::LArray<lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::message::MessageLog>>, x3: void) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_Linter_recordLints___boxed;
+    }
+    port "Lean.Linter.logCodeQualityEntry" = crate::persistent_lint_log::entries::log_code_quality_entry {
+        fn l_Lean_Linter_logCodeQualityEntry(x0: _ O, x1: &lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::linter::code_quality::basic::Entry) -> lean_obj::Obj;
+        boxed l_Lean_Linter_logCodeQualityEntry___boxed;
+        red_arg l_Lean_Linter_logCodeQualityEntry___redArg(x2, x3);
     }
 }
 

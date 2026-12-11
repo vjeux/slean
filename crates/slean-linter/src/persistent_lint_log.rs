@@ -119,8 +119,47 @@ pub fn record_lints(
 }
 
 /// Port entries of `Lean.Linter.PersistentLintLog`.
+/// `logCodeQualityEntry e` at a monad with `MonadEnv`: its `modifyEnv` applied to
+/// `codeQualityLogExt.addEntry · { linter? := none, entry := e }` (the returned value is that action).
+pub fn log_code_quality_entry(
+    inst: lean_types::lean::environment::MonadEnv<Obj>,
+    e: lean_types::lean::linter::code_quality::basic::Entry,
+) -> Obj {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, MonadEnvApi as _, PersistentEnvExtension,
+        PersistentEnvExtensionApi as _, WriteLog, WriteLogApi as _,
+    };
+    use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntryApi as _;
+    let entry = CodeQualityLogEntry::mk(lean_types::Option::none(), e);
+    let f = lean_obj::closure::Closure::from_fn_with(vec![entry.into_obj()], 1, |caps, args| {
+        let env = LeanEnvironment::from_obj(args[0].clone());
+        let ext =
+            PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(CODE_QUALITY_LOG_EXT.get()).clone();
+        let mode = ext.to_env_extension().async_mode().clone();
+        slean_env::environment::add_entry(
+            ext,
+            env,
+            caps[0].clone(),
+            &mode,
+            Name::anonymous(),
+            WriteLog::missing(),
+        )
+        .into_obj()
+    });
+    lean_obj::closure::Closure::cast_ref(inst.modify_env()).apply1(f.into_obj())
+}
+
 pub mod entries {
     use super::*;
+
+    /// `logCodeQualityEntry e` (its monad argument erased, `Monad` unused).
+    pub fn log_code_quality_entry(
+        _monad: &lean_types::init::prelude::Monad<Obj>,
+        inst: lean_types::lean::environment::MonadEnv<Obj>,
+        e: lean_types::lean::linter::code_quality::basic::Entry,
+    ) -> Obj {
+        super::log_code_quality_entry(inst, e)
+    }
 
     /// `recordLints fileMap env commandLints` (`BaseIO`).
     pub fn record_lints(
