@@ -257,6 +257,9 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
     let e = |s: String| (usize::MAX, s);
     let _ = git(dir, &["rebase", "--abort"]);
     git(dir, &["checkout", "-q", "-f", "--detach", "origin/main"]).map_err(e)?;
+    // Untracked leftovers of an interrupted attempt (a regeneration killed midway) go too, so the
+    // union starts from main exactly (Dec 11: a dirty tree failed every later push's rebase).
+    let _ = git(dir, &["clean", "-fdq", "--", "crates", "xtask", "specs"]);
     for (i, b) in set.iter().enumerate() {
         let head = git(dir, &["rev-parse", "HEAD"])
             .map_err(e)?
@@ -395,12 +398,28 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         let _ = git(dir, &["checkout", "--", "."]);
         pre_fail = Some(msg);
     }
+    if pre_fail.is_none() && !gen_ok && !drift {
+        // The regeneration itself failed: its output is the union's failure (never a dirty tree
+        // handed to the push, whose rebase would then fail for every branch: Dec 11, IR).
+        let tail: Vec<&str> = gen_out.lines().rev().take(40).collect();
+        let tail: Vec<&str> = tail.into_iter().rev().collect();
+        let msg = format!(
+            "pre-push failed: the lander's regeneration (gen-check) failed:\n{}",
+            tail.join("\n")
+        );
+        println!("lander: the regeneration failed");
+        let _ = git(dir, &["checkout", "-q", "-f", "--", "."]);
+        let _ = git(dir, &["clean", "-fdq", "--", "crates"]);
+        pre_fail = Some(msg);
+    }
     if pre_fail.is_none() && (gen_ok || drift) {
-        let changed = git(dir, &["status", "--porcelain", "--untracked-files=no"])
+        let changed = git(dir, &["status", "--porcelain", "--", "crates"])
             .map(|r| r.1)
             .unwrap_or_default();
         if !changed.trim().is_empty() {
+            // New generated files (a crate's first constants.rs) as well as changed ones.
             let _ = git(dir, &["add", "-u"]);
+            let _ = git(dir, &["add", "-A", "--", "crates"]);
             let _ = git(
                 dir,
                 &[
