@@ -37,3 +37,15 @@ register_option my.simp.opt : Bool := { defValue := false, descr := "test" }
       IO.println s!"meta transparency: {repr (← getTransparency)}"
     Simp.withSimpIndexConfig do
       IO.println s!"index transparency: {repr (← getTransparency)}"
+
+/-! getUserConfigOption: the user config's value first, the options' value (or the default)
+otherwise. -/
+#eval show MetaM Unit from do
+  let ctx ← Simp.mkContext
+  let ((), _) ← SimpM.run ctx {} (Simp.mkDefaultMethodsCore #[]) do
+    IO.println s!"default: {← getUserConfigOption maxRecDepth}"
+    Simp.withUserConfig (fun o => maxRecDepth.set o 100) do
+      IO.println s!"user config: {← getUserConfigOption maxRecDepth}"
+  withOptions (fun o => maxRecDepth.set o 200) do
+    let ((), _) ← SimpM.run ctx {} (Simp.mkDefaultMethodsCore #[]) do
+      IO.println s!"options: {← getUserConfigOption maxRecDepth}"

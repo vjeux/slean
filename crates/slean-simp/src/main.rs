@@ -2340,6 +2340,28 @@ pub mod exports {
         }
         Ok(())
     }
+    /// `getUserConfigOption opt` (with its `KVMap.Value` instance): the option's value in the
+    /// context's user options, else in the options (`getOptions`, checked: it panics inside a
+    /// computation recording its dependencies) with its default.
+    pub fn get_user_config_option_e(
+        m: &mut SimpM<'_>,
+        inst: lean_types::lean::data::kv_map::Value<lean_obj::Obj>,
+        opt: &lean_types::lean::data::options::Option<lean_obj::Obj>,
+    ) -> R<lean_obj::Obj> {
+        use lean_types::lean::data::options::OptionApi as _;
+        let uc = m.simp_ctx().user_config().clone();
+        if let Some(v) =
+            lean_calls::lean::data::options::options_get_q(inst.clone(), &uc, opt.name())
+                .get()
+                .cloned()
+        {
+            return Ok(v);
+        }
+        let opts = lean_calls::lean::core_m::checked_options(m.meta_m().inner().ctx());
+        Ok(lean_calls::lean::data::options::option_get(
+            inst, &opts, &opt,
+        ))
+    }
     /// `getUserConfig`: the context's user options.
     pub fn get_user_config_e(m: &mut SimpM<'_>) -> R<lean_types::lean::data::options::Options> {
         Ok(m.simp_ctx().user_config().clone())
