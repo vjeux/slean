@@ -438,6 +438,24 @@ pub fn dsimp_impl(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
 pub mod exports {
     use super::*;
 
+    /// `withInDSimpWithCache k`: the state's dsimp cache taken out (left empty), `k` (a Lean
+    /// function of it) run in `inDSimp`, its returned cache put back.
+    pub fn with_in_dsimp_with_cache(m: &mut SimpM<'_>, k: Obj) -> R<Obj> {
+        let cache = m.with_simp_state(|s| s.dsimp_cache().clone());
+        m.modify_simp_state(|s| s.with_dsimp_cache(lean_containers::hash_map::raw::empty(8)));
+        let ctx = m.simp_ctx().clone().with_in_d_simp(true);
+        let r = m.with_simp_ctx(&ctx, |m| {
+            lean_obj::closure::Closure::from_obj(k)
+                .call(m, vec![cache.into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })?;
+        let r: lean_types::Prod<Obj, Obj> = lean_obj::Value::from_obj(r);
+        let x = r.fst().clone();
+        let cache = lean_obj::Value::from_obj(r.snd().clone());
+        m.modify_simp_state(|s| s.with_dsimp_cache(cache));
+        Ok(x)
+    }
+
     /// `dsimpImpl e` (`@[export lean_dsimp]`).
     pub fn dsimp_impl(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         super::dsimp_impl(m, e)

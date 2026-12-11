@@ -693,3 +693,4 @@ Lean.Meta.withSimpGlobalConfig = simp_theorems::exports::with_simp_global_config
 # pending (batch off until the landing gate): Lean.Meta.Simp.withDischarger = main::exports::with_discharger_e
 # pending (batch off until the landing gate): Lean.Meta.Simp.getMethods = main::exports::get_methods_e
 # pending (batch off until the landing gate): Lean.Meta.Simp.modifyDiag = main::exports::modify_diag_e
+# pending (batch off until the landing gate): Lean.Meta.Simp.withInDSimpWithCache = dsimp::exports::with_in_dsimp_with_cache
