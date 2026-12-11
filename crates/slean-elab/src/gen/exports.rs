@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f26b6ae77e288da7
+//! ports.txt fingerprint: 093b68181bbc52a1
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -944,8 +944,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_MutualDef, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Elab_ErrorUtils] meta [];
     forward [
-        l_Lean_Elab_Command_elabEvalCoreUnsafe(u8, O, O, O, O, O) -> O; // Lean.Elab.Command.elabEvalCoreUnsafe def (UInt8, @& TObject, TObject, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabEvalCoreUnsafe___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.elabEvalCoreUnsafe (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Command_eval_derive_repr, l_Lean_Elab_Command_eval_pp, l_Lean_Elab_Command_eval_type];
@@ -1002,6 +1000,14 @@ lean_obj::export! {
     port "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval" = crate::builtin_eval_command::elab_term_for_eval {
         fn l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.addAndCompileExprForEval" = crate::builtin_eval_command::add_and_compile_expr_for_eval {
+        fn l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_addAndCompileExprForEval(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Name via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_addAndCompileExprForEval___boxed;
+    }
+    port "Lean.Elab.Command.elabEvalCoreUnsafe" = crate::builtin_eval_command::elab_eval_core_unsafe {
+        fn l_Lean_Elab_Command_elabEvalCoreUnsafe(x0: bool, x1: &lean_types::init::prelude::Syntax, x2: lean_types::init::prelude::Syntax, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabEvalCoreUnsafe___boxed;
     }
 }
 
@@ -4882,6 +4888,157 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_parallel = "Lean.Elab.Parallel";
+    initializers runtime_initialize_Lean_Elab_Parallel, meta_initialize_Lean_Elab_Parallel, initialize_Lean_Elab_Parallel;
+    imports [
+        Lean_Elab_Task: runtime_initialize_Lean_Elab_Task, initialize_Lean_Elab_Task;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Task] meta [];
+    forward [
+        l_Lean_Core_CoreM_parIterGreedyWithCancel(O, O, O, O) -> O; // Lean.Core.CoreM.parIterGreedyWithCancel def (Erased, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_CoreM_parIterGreedyWithCancel___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.parIterGreedyWithCancel (boxed)
+        l_Lean_Core_CoreM_parIterGreedyWithCancel___redArg(O, O, O) -> O; // Lean.Core.CoreM.parIterGreedyWithCancel._redArg def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_CoreM_parIterGreedyWithCancel___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.parIterGreedyWithCancel._redArg (boxed)
+        l_Lean_Core_CoreM_parIterWithCancel(O, O, O, O) -> O; // Lean.Core.CoreM.parIterWithCancel def (Erased, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_CoreM_parIterWithCancel___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.parIterWithCancel (boxed)
+        l_Lean_Core_CoreM_parIterWithCancel___redArg(O, O, O) -> O; // Lean.Core.CoreM.parIterWithCancel._redArg def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_CoreM_parIterWithCancel___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.parIterWithCancel._redArg (boxed)
+        l_Lean_Elab_Tactic_TacticM_parIterGreedyWithCancel(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel def (Erased, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_TacticM_parIterGreedyWithCancel___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel (boxed)
+        l_Lean_Elab_Tactic_TacticM_parIterGreedyWithCancel___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_TacticM_parIterGreedyWithCancel___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel._redArg (boxed)
+        l_Lean_Elab_Tactic_TacticM_parIterWithCancel(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.TacticM.parIterWithCancel def (Erased, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_TacticM_parIterWithCancel___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.TacticM.parIterWithCancel (boxed)
+        l_Lean_Elab_Tactic_TacticM_parIterWithCancel___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.TacticM.parIterWithCancel._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_TacticM_parIterWithCancel___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.TacticM.parIterWithCancel._redArg (boxed)
+        l_Lean_Elab_Term_TermElabM_parIterGreedyWithCancel(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.parIterGreedyWithCancel def (Erased, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Term_TermElabM_parIterGreedyWithCancel___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.parIterGreedyWithCancel (boxed)
+        l_Lean_Elab_Term_TermElabM_parIterGreedyWithCancel___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.parIterGreedyWithCancel._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Term_TermElabM_parIterGreedyWithCancel___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.parIterGreedyWithCancel._redArg (boxed)
+        l_Lean_Elab_Term_TermElabM_parIterWithCancel(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.parIterWithCancel def (Erased, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Term_TermElabM_parIterWithCancel___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.parIterWithCancel (boxed)
+        l_Lean_Elab_Term_TermElabM_parIterWithCancel___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.parIterWithCancel._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Term_TermElabM_parIterWithCancel___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.parIterWithCancel._redArg (boxed)
+        l_Lean_Meta_MetaM_parIterGreedyWithCancel(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.parIterGreedyWithCancel def (Erased, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_MetaM_parIterGreedyWithCancel___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.parIterGreedyWithCancel (boxed)
+        l_Lean_Meta_MetaM_parIterGreedyWithCancel___redArg(O, O, O, O, O) -> O; // Lean.Meta.MetaM.parIterGreedyWithCancel._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_MetaM_parIterGreedyWithCancel___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.parIterGreedyWithCancel._redArg (boxed)
+        l_Lean_Meta_MetaM_parIterWithCancel(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.parIterWithCancel def (Erased, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_MetaM_parIterWithCancel___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.parIterWithCancel (boxed)
+        l_Lean_Meta_MetaM_parIterWithCancel___redArg(O, O, O, O, O) -> O; // Lean.Meta.MetaM.parIterWithCancel._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_MetaM_parIterWithCancel___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.parIterWithCancel._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Core.CoreM.parIter" = crate::parallel::core_par_iter {
+        fn l_Lean_Core_CoreM_parIter(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::init::data::iterators::basic::IterM<lean_obj::Obj, lean_obj::Obj, lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_CoreM_parIter___boxed;
+        red_arg l_Lean_Core_CoreM_parIter___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_CoreM_parIter___redArg___boxed;
+    }
+    port "Lean.Core.CoreM.parIterGreedy" = crate::parallel::core_par_iter_greedy {
+        fn l_Lean_Core_CoreM_parIterGreedy(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::init::data::iterators::basic::IterM<lean_obj::Obj, lean_obj::Obj, lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_CoreM_parIterGreedy___boxed;
+        red_arg l_Lean_Core_CoreM_parIterGreedy___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_CoreM_parIterGreedy___redArg___boxed;
+    }
+    port "Lean.Meta.MetaM.parIter" = crate::parallel::meta_par_iter {
+        fn l_Lean_Meta_MetaM_parIter(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::data::iterators::basic::IterM<lean_obj::Obj, lean_obj::Obj, lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_MetaM_parIter___boxed;
+        red_arg l_Lean_Meta_MetaM_parIter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_parIter___redArg___boxed;
+    }
+    port "Lean.Meta.MetaM.parIterGreedy" = crate::parallel::meta_par_iter_greedy {
+        fn l_Lean_Meta_MetaM_parIterGreedy(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::data::iterators::basic::IterM<lean_obj::Obj, lean_obj::Obj, lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_MetaM_parIterGreedy___boxed;
+        red_arg l_Lean_Meta_MetaM_parIterGreedy___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_parIterGreedy___redArg___boxed;
+    }
+    port "Lean.Elab.Term.TermElabM.parIter" = crate::parallel::term_par_iter {
+        fn l_Lean_Elab_Term_TermElabM_parIter(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::data::iterators::basic::IterM<lean_obj::Obj, lean_obj::Obj, lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_TermElabM_parIter___boxed;
+        red_arg l_Lean_Elab_Term_TermElabM_parIter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Term_TermElabM_parIter___redArg___boxed;
+    }
+    port "Lean.Elab.Term.TermElabM.parIterGreedy" = crate::parallel::term_par_iter_greedy {
+        fn l_Lean_Elab_Term_TermElabM_parIterGreedy(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::data::iterators::basic::IterM<lean_obj::Obj, lean_obj::Obj, lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_TermElabM_parIterGreedy___boxed;
+        red_arg l_Lean_Elab_Term_TermElabM_parIterGreedy___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Term_TermElabM_parIterGreedy___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.TacticM.parIter" = crate::parallel::tactic_par_iter {
+        fn l_Lean_Elab_Tactic_TacticM_parIter(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::data::iterators::basic::IterM<lean_obj::Obj, lean_obj::Obj, lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_TacticM_parIter___boxed;
+        red_arg l_Lean_Elab_Tactic_TacticM_parIter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_TacticM_parIter___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.TacticM.parIterGreedy" = crate::parallel::tactic_par_iter_greedy {
+        fn l_Lean_Elab_Tactic_TacticM_parIterGreedy(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::data::iterators::basic::IterM<lean_obj::Obj, lean_obj::Obj, lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_TacticM_parIterGreedy___boxed;
+        red_arg l_Lean_Elab_Tactic_TacticM_parIterGreedy___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_TacticM_parIterGreedy___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Parallel.0.IO.iterTasks" = crate::parallel::iter_tasks {
+        fn l___private_Lean_Elab_Parallel_0__IO_iterTasks(x0: _ O, x1: &lean_types::List<lean_types::Task<lean_obj::Obj>>) -> lean_types::init::data::iterators::basic::IterM<lean_types::lean::elab::parallel::TaskIterator<lean_obj::Obj>, lean_obj::Obj, lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Parallel_0__IO_iterTasks___boxed;
+        red_arg l___private_Lean_Elab_Parallel_0__IO_iterTasks___redArg(x1 borrowed) boxed l___private_Lean_Elab_Parallel_0__IO_iterTasks___redArg___boxed;
+    }
+    port "Lean.Core.CoreM.par" = crate::parallel::core_par {
+        fn l_Lean_Core_CoreM_par(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_types::Prod<lean_obj::Obj, lean_types::lean::core_m::SavedState>>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_CoreM_par___boxed;
+        red_arg l_Lean_Core_CoreM_par___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_CoreM_par___redArg___boxed;
+    }
+    port "Lean.Meta.MetaM.par" = crate::parallel::meta_par {
+        fn l_Lean_Meta_MetaM_par(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::SavedState>>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_MetaM_par___boxed;
+        red_arg l_Lean_Meta_MetaM_par___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_par___redArg___boxed;
+    }
+    port "Lean.Elab.Term.TermElabM.par" = crate::parallel::term_par {
+        fn l_Lean_Elab_Term_TermElabM_par(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermSavedState>>> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_TermElabM_par___boxed;
+        red_arg l_Lean_Elab_Term_TermElabM_par___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Term_TermElabM_par___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.TacticM.par" = crate::parallel::tactic_par {
+        fn l_Lean_Elab_Tactic_TacticM_par(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TacticSavedState>>> via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_TacticM_par___boxed;
+        red_arg l_Lean_Elab_Tactic_TacticM_par___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_TacticM_par___redArg___boxed;
+    }
+    port "Lean.Core.CoreM.par'" = crate::parallel::core_par_prime {
+        fn l_Lean_Core_CoreM_par_x27(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_CoreM_par_x27___boxed;
+        red_arg l_Lean_Core_CoreM_par_x27___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_CoreM_par_x27___redArg___boxed;
+    }
+    port "Lean.Meta.MetaM.par'" = crate::parallel::meta_par_prime {
+        fn l_Lean_Meta_MetaM_par_x27(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_MetaM_par_x27___boxed;
+        red_arg l_Lean_Meta_MetaM_par_x27___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_par_x27___redArg___boxed;
+    }
+    port "Lean.Elab.Term.TermElabM.par'" = crate::parallel::term_par_prime {
+        fn l_Lean_Elab_Term_TermElabM_par_x27(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_TermElabM_par_x27___boxed;
+        red_arg l_Lean_Elab_Term_TermElabM_par_x27___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Term_TermElabM_par_x27___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.TacticM.par'" = crate::parallel::tactic_par_prime {
+        fn l_Lean_Elab_Tactic_TacticM_par_x27(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_obj::Obj>> via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_TacticM_par_x27___boxed;
+        red_arg l_Lean_Elab_Tactic_TacticM_par_x27___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_TacticM_par_x27___redArg___boxed;
+    }
+    port "Lean.Core.CoreM.parFirst" = crate::parallel::core_par_first {
+        fn l_Lean_Core_CoreM_parFirst(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_CoreM_parFirst___boxed;
+        red_arg l_Lean_Core_CoreM_parFirst___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_Core_CoreM_parFirst___redArg___boxed;
+    }
+    port "Lean.Meta.MetaM.parFirst" = crate::parallel::meta_par_first {
+        fn l_Lean_Meta_MetaM_parFirst(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_MetaM_parFirst___boxed;
+        red_arg l_Lean_Meta_MetaM_parFirst___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_MetaM_parFirst___redArg___boxed;
+    }
+    port "Lean.Elab.Term.TermElabM.parFirst" = crate::parallel::term_par_first {
+        fn l_Lean_Elab_Term_TermElabM_parFirst(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_TermElabM_parFirst___boxed;
+        red_arg l_Lean_Elab_Term_TermElabM_parFirst___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Elab_Term_TermElabM_parFirst___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.TacticM.parFirst" = crate::parallel::tactic_par_first {
+        fn l_Lean_Elab_Tactic_TacticM_parFirst(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_TacticM_parFirst___boxed;
+        red_arg l_Lean_Elab_Tactic_TacticM_parFirst___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_TacticM_parFirst___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_parseimportsfast = "Lean.Elab.ParseImportsFast";
     initializers runtime_initialize_Lean_Elab_ParseImportsFast, meta_initialize_Lean_Elab_ParseImportsFast, initialize_Lean_Elab_ParseImportsFast;
     imports [
@@ -7904,5 +8061,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_autobound, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinevalcommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_elabrules, lean_elab_errorexplanation, lean_elab_errorutils, lean_elab_exception, lean_elab_extra, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_matchexpr, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_structinst, lean_elab_structinsthint, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
+    entry_points [lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_autobound, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinevalcommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_elabrules, lean_elab_errorexplanation, lean_elab_errorutils, lean_elab_exception, lean_elab_extra, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_matchexpr, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_parallel, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_structinst, lean_elab_structinsthint, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
 }
