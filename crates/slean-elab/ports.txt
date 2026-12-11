@@ -91,6 +91,20 @@ Lean.Language.SnapshotTask.get = language::basic::get
 Lean.Language.SnapshotTask.get? = language::basic::get_q
 Lean.Language.SnapshotTreeTransform.isIdentity = language::basic::is_identity
 Lean.Language.SnapshotTreeTransform.transformSyntax = language::basic::transform_syntax
+# Lean.Language.Util (meta-match, handed over by frontend Dec 11).
+Lean.Language.SnapshotTree.trace = language::util::entries::trace
+_private.Lean.Language.Util.0.Lean.Language.SnapshotTree.trace.go = language::util::entries::trace_go
+# Lean.Elab.Task (meta-match, handed over by frontend Dec 11).
+Lean.Core.CoreM.asTask = task::entries::core_as_task
+Lean.Core.CoreM.asTask' = task::entries::core_as_task_prime
+Lean.Meta.MetaM.asTask = task::entries::meta_as_task
+Lean.Meta.MetaM.asTask' = task::entries::meta_as_task_prime
+Lean.Elab.Term.TermElabM.asTask = task::entries::term_as_task
+Lean.Elab.Term.TermElabM.asTask' = task::entries::term_as_task_prime
+Lean.Elab.Tactic.TacticM.asTask = task::entries::tactic_as_task
+Lean.Elab.Tactic.TacticM.asTask' = task::entries::tactic_as_task_prime
+# Lean.Elab.AuxDef (meta-match, handed over by frontend Dec 11).
+Lean.Elab.Command.elabAuxDef = aux_def::entries::elab_aux_def
 Lean.Language.SnapshotTreeTransform.transformInfoTree = language::basic::transform_info_tree
 Lean.Language.SnapshotTreeTransform.transformInfoTree? = language::basic::transform_info_tree_q
 Lean.Language.SnapshotTreeTransform.compose = language::basic::compose

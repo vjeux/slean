@@ -11,6 +11,7 @@ pub mod app;
 pub mod arg;
 pub mod assert_exists;
 pub mod auto_bound;
+pub mod aux_def;
 pub mod binders;
 pub mod binders_util;
 pub mod builtin_command;
@@ -57,9 +58,11 @@ pub(crate) mod options;
 pub mod options_startup;
 pub mod parallel;
 pub mod synthetic_m_vars;
+pub mod task;
 pub mod throw;
 pub mod language {
     pub mod basic;
+    pub mod util;
     pub mod lean {
         pub mod main;
         pub mod types;
