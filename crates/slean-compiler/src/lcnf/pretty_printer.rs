@@ -909,3 +909,21 @@ pub fn pp_prefix_join_entry(
 pub fn format_ctor_info_entry(info: CtorInfo) -> Format {
     ctor_info(&info)
 }
+
+/// `instToFormatCtorInfo._private_1 info` (`formatCtorInfo` as the instance's function).
+pub fn inst_to_format_ctor_info_private_1(info: CtorInfo) -> Format {
+    ctor_info(&info)
+}
+
+lean_obj::import! {
+    pap fn inst_to_format_ctor_info_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_PP_instToFormatCtorInfo___private__1" / 1;
+}
+
+static INST_TO_FORMAT_CTOR_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_to_format_ctor_info_pap()));
+
+/// `instToFormatCtorInfo`: its function as a closure.
+pub fn inst_to_format_ctor_info() -> lean_obj::Obj {
+    INST_TO_FORMAT_CTOR_INFO.get().clone()
+}

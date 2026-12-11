@@ -92,6 +92,9 @@ Lean.Compiler.LCNF.StructProjCases.M	StructProjCasesM	5	r-c-c
 Lean.Compiler.LCNF.Simp.ConstantFold.FolderM	LcnfFolderM	5	c-c-c
 # `ReaderT LocalContext CompilerM` (elab-decl: Lean/Compiler/LCNF/PrettyPrinter.lean).
 Lean.Compiler.LCNF.PP.M	LcnfPPM	5	--c-c
+# `StateRefT MkNameState MetaM` (elab-decl: Lean/Elab/DeclNameGen.lean): the expressions seen and
+# the constants named, compared.
+_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.MkNameM	DeclMkNameM	5	c-c-c
 # Cutsat's private `ReaderT ProofM.Context (StateRefT ProofM.State GoalM)`: the state's cache
 # is keyed by pointer, so it is restored rather than compared (spec 025 FR4).
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ProofM	CutsatProofM	12	-rr--r-r-c-c

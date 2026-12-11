@@ -293,6 +293,8 @@ pub struct LcnfPPFamily;
 impl lean_obj::closure::MonadFamily for LcnfPPFamily {
     type Handle<'a> = LcnfPPM<'a>;
 }
+/// `NameGen.MkNameM := StateRefT MkNameState MetaM` (`Lean/Elab/DeclNameGen.lean`).
+pub type DeclMkNameM<'a> = StateLayer<'a, crate::lean::elab::decl_name_gen::MkNameState, MetaM<'a>>;
 /// `Cutsat.SearchM := ReaderT Search.Kind (StateRefT Search.State GoalM)`
 /// (`Lean/Meta/Tactic/Grind/Arith/Cutsat/SearchM.lean`); the kind is an enumeration compiled
 /// unboxed (`u8`).

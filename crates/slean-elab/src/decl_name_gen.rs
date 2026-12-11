@@ -544,3 +544,92 @@ pub fn mk_instance_name(
     m.state().set(saved);
     r
 }
+
+// ----- `mkBaseNameCore` over `MkNameM` (`StateRefT MkNameState MetaM`, lean-types'
+// `DeclMkNameM`): the state's `seen` (`ExprSet`) and `consts` (`NameSet`, ordered by
+// `Name.quickCmp`) updated as Lean updates them
+
+type MkNameH<'a> = lean_types::monad::DeclMkNameM<'a>;
+
+/// `mkBaseNameCore.visit e omitTopForall`: `""` for an expression already seen, else its name,
+/// the expression then seen.
+fn lean_core_visit(h: &mut MkNameH<'_>, e: &Expr, omit_top_forall: bool) -> String {
+    use lean_containers::HashSetExt;
+    use lean_types::lean::elab::decl_name_gen::MkNameStateApi as _;
+    if h.get_state().seen().contains(e) {
+        return String::new();
+    }
+    let s = lean_core_visit_prime(h, e, omit_top_forall);
+    let e = e.clone();
+    h.state().update(|st| {
+        let seen = st.seen().clone().insert(e);
+        st.with_seen(seen)
+    });
+    s
+}
+
+/// `mkBaseNameCore.visit' e omitTopForall`.
+fn lean_core_visit_prime(h: &mut MkNameH<'_>, e: &Expr, omit_top_forall: bool) -> String {
+    use lean_containers::TreeSetExt;
+    use lean_types::lean::elab::decl_name_gen::MkNameStateApi as _;
+    match e.view() {
+        ExprView::Const { decl_name, .. } => {
+            let n = decl_name.clone();
+            h.state().update(|st| {
+                let consts = st.consts().clone().insert(
+                    |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
+                    n,
+                );
+                st.with_consts(consts)
+            });
+            match lean_calls::init::prelude::erase_macro_scopes(decl_name).view() {
+                NameView::Str { str, .. } => capitalize(str.as_str()),
+                _ => String::new(),
+            }
+        }
+        ExprView::App { r#fn, arg } => {
+            let (f, x) = (r#fn.clone(), arg.clone());
+            let a = lean_core_visit(h, &f, false);
+            a + &lean_core_visit(h, &x, false)
+        }
+        ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            let (ty, body) = (binder_type.clone(), body.clone());
+            let sty = lean_core_visit(h, &ty, false);
+            if omit_top_forall && sty.is_empty() {
+                lean_core_visit(h, &body, true)
+            } else {
+                "Forall".to_string() + &sty + &lean_core_visit(h, &body, false)
+            }
+        }
+        ExprView::Sort { u } => match u.view() {
+            LevelView::Zero => "Prop".to_string(),
+            LevelView::Succ { .. } => "Type".to_string(),
+            _ => "Sort".to_string(),
+        },
+        _ => String::new(),
+    }
+}
+
+/// Port entries of `mkBaseNameCore` and its `visit`/`visit'`.
+pub mod mk_base_name_core_entries {
+    use super::*;
+
+    /// `mkBaseNameCore e omitTopForall`.
+    pub fn mk_base_name_core(
+        h: &mut MkNameH<'_>,
+        e: Expr,
+        omit_top_forall: bool,
+    ) -> Result<LString> {
+        Ok(LString::new(&lean_core_visit(h, &e, omit_top_forall)))
+    }
+    /// `mkBaseNameCore.visit e omitTopForall`.
+    pub fn visit(h: &mut MkNameH<'_>, e: Expr, omit_top_forall: bool) -> Result<LString> {
+        Ok(LString::new(&lean_core_visit(h, &e, omit_top_forall)))
+    }
+    /// `mkBaseNameCore.visit' e omitTopForall`.
+    pub fn visit_prime(h: &mut MkNameH<'_>, e: Expr, omit_top_forall: bool) -> Result<LString> {
+        Ok(LString::new(&lean_core_visit_prime(h, &e, omit_top_forall)))
+    }
+}
