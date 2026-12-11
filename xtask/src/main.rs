@@ -36,6 +36,7 @@ mod originals;
 mod perf;
 mod perf_bisect;
 mod perf_ports;
+mod perf_tests;
 mod port_context;
 mod port_reach;
 mod port_skeleton;
@@ -96,6 +97,7 @@ fn usage() -> String {
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
+        perf_tests::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
         grammar_gen::USAGE,
@@ -174,6 +176,7 @@ fn main() {
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
         Some("perf-ports") => perf_ports::run(args),
+        Some("perf-tests") => perf_tests::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("gen-check") => gen_check::run(args),
