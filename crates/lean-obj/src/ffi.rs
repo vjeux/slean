@@ -286,23 +286,24 @@ impl<T: Value> Global<T> {
     }
 }
 
-/// The forcers of the globals defined in Rust, by their slot's address (spec 016 FR22).
-static FORCERS: std::sync::Mutex<Vec<(usize, fn())>> = std::sync::Mutex::new(Vec::new());
+/// The forcers of the globals defined in Rust, by their slot's address (spec 016 FR22): a map, as
+/// every `global` port registers one at start-up (thousands since lean-derive's instance objects:
+/// a list scanned on each registration made start-up quadratic, 26 M instructions).
+static FORCERS: std::sync::Mutex<std::collections::BTreeMap<usize, fn()>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// Registers `force`, which computes and stores the Rust-defined global at `slot`, for a
 /// [`Global::get`] that finds the slot still null: `export!` registers each `global` port's
 /// before its module's initializer runs (spec 016 FR22).
 pub fn register_global_forcer(slot: *const *mut lean_object, force: fn()) {
     let mut f = FORCERS.lock().unwrap_or_else(|e| e.into_inner());
-    if !f.iter().any(|(s, _)| *s == slot as usize) {
-        f.push((slot as usize, force));
-    }
+    f.entry(slot as usize).or_insert(force);
 }
 
 fn forcer_of(slot: &'static *mut lean_object) -> Option<fn()> {
     let addr = slot as *const *mut lean_object as usize;
     let f = FORCERS.lock().unwrap_or_else(|e| e.into_inner());
-    f.iter().find(|(s, _)| *s == addr).map(|(_, force)| *force)
+    f.get(&addr).copied()
 }
 
 /// Globals that compiled Lean's initializers set (tier-2 glue; syntax by IR): each item is a
@@ -326,4 +327,38 @@ macro_rules! global {
             unsafe { &*core::ptr::addr_of!(VAR) }
         });
     )*};
+}
+
+#[cfg(test)]
+mod forcer_tests {
+    use super::{forcer_of, lean_object, register_global_forcer};
+
+    fn first() {
+        std::hint::black_box(1);
+    }
+    fn second() {
+        std::hint::black_box(2);
+    }
+
+    /// spec 016 FR22: a Rust-defined global's forcer is the first one registered for its slot, and
+    /// each of many slots finds its own (registration is keyed by the slot: start-up stays linear
+    /// in the number of `global` ports).
+    #[test]
+    fn the_first_forcer_registered_for_a_slot_wins() {
+        let slot: &'static *mut lean_object = Box::leak(Box::new(std::ptr::null_mut()));
+        register_global_forcer(slot, first);
+        register_global_forcer(slot, second);
+        assert_eq!(forcer_of(slot).map(|f| f as usize), Some(first as usize));
+        let slots: Vec<&'static *mut lean_object> = (0..20_000)
+            .map(|_| &*Box::leak(Box::new(std::ptr::null_mut())))
+            .collect();
+        for s in &slots {
+            register_global_forcer(*s, second);
+        }
+        assert!(
+            slots
+                .iter()
+                .all(|s| forcer_of(s).map(|f| f as usize) == Some(second as usize))
+        );
+    }
 }
