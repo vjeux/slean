@@ -133,17 +133,57 @@ fn add_into(r: &mut [u64], x: &[u64], shift: usize) {
     }
 }
 
-/// Divides by a single nonzero limb; returns (quotient, remainder).
+/// Divides by a single nonzero limb; returns (quotient, remainder). The divisor is normalized so
+/// each step is a [`div_2by1`] by its reciprocal.
 fn divrem_limb(a: &[u64], d: u64) -> (Vec<u64>, u64) {
-    let mut q = vec![0u64; a.len()];
-    let mut r = 0u128;
-    for i in (0..a.len()).rev() {
-        let cur = (r << 64) | a[i] as u128;
-        q[i] = (cur / d as u128) as u64;
-        r = cur % d as u128;
+    let s = d.leading_zeros();
+    let dn = d << s;
+    let v = reciprocal(dn);
+    let n = a.len();
+    let mut q = vec![0u64; n];
+    // the limbs of `a << s`, top one first (it is below `dn`, so its quotient limb is zero)
+    let mut r = if s == 0 || n == 0 {
+        0
+    } else {
+        a[n - 1] >> (64 - s)
+    };
+    for i in (0..n).rev() {
+        let limb = if s == 0 {
+            a[i]
+        } else {
+            (a[i] << s) | if i > 0 { a[i - 1] >> (64 - s) } else { 0 }
+        };
+        let (qi, ri) = div_2by1(r, limb, dn, v);
+        q[i] = qi;
+        r = ri;
     }
     trim(&mut q);
-    (q, r as u64)
+    (q, r >> s)
+}
+
+/// `⌊(β² − 1) / d⌋ − β` for a normalized `d` (top bit set): the reciprocal [`div_2by1`] uses.
+fn reciprocal(d: u64) -> u64 {
+    // the quotient lies in [β, 2β): its low limb is the quotient minus β
+    (u128::MAX / d as u128) as u64
+}
+
+/// `(⌊(u1·β + u0) / d⌋, (u1·β + u0) mod d)` for a normalized `d` and `u1 < d`, by the
+/// precomputed reciprocal `v` (Möller and Granlund, "Improved division by invariant integers",
+/// Algorithm 4): two multiplications instead of a 128-bit division.
+fn div_2by1(u1: u64, u0: u64, d: u64, v: u64) -> (u64, u64) {
+    let q = (v as u128 * u1 as u128).wrapping_add(((u1 as u128) << 64) | u0 as u128);
+    let mut q1 = ((q >> 64) as u64).wrapping_add(1);
+    let q0 = q as u64;
+    let mut r = u0.wrapping_sub(q1.wrapping_mul(d));
+    if r > q0 {
+        q1 = q1.wrapping_sub(1);
+        r = r.wrapping_add(d);
+    }
+    if r >= d {
+        q1 += 1;
+        r -= d;
+    }
+    (q1, r)
 }
 
 /// Knuth's algorithm D; `b` nonzero. Returns (quotient, remainder).
@@ -164,43 +204,49 @@ pub fn divrem_mag(a: &[u64], b: &[u64]) -> (Vec<u64>, Vec<u64>) {
     let n = b.len();
     let m = u.len() - n;
     let mut q = vec![0u64; m];
-    let btop = b[n - 1] as u128;
-    let bnext = b[n - 2] as u128;
+    let btop = b[n - 1];
+    let bnext = b[n - 2];
+    let v = reciprocal(btop);
     for j in (0..m).rev() {
-        let num = ((u[j + n] as u128) << 64) | u[j + n - 1] as u128;
-        let mut qhat = num / btop;
-        let mut rhat = num % btop;
-        while qhat >= 1u128 << 64 || qhat * bnext > ((rhat << 64) | u[j + n - 2] as u128) {
+        let (u2, u1, u0) = (u[j + n], u[j + n - 1], u[j + n - 2]);
+        // D3: q̂ from the top two limbs (`u2 <= btop`), corrected by the next divisor limb
+        let (mut qhat, mut rhat) = if u2 >= btop {
+            (u64::MAX, u1 as u128 + btop as u128)
+        } else {
+            let (q, r) = div_2by1(u2, u1, btop, v);
+            (q, r as u128)
+        };
+        while rhat < 1u128 << 64 && qhat as u128 * bnext as u128 > ((rhat << 64) | u0 as u128) {
             qhat -= 1;
-            rhat += btop;
-            if rhat >= 1u128 << 64 {
-                break;
-            }
+            rhat += btop as u128;
         }
-        // u[j..j+n+1] -= qhat * b
-        let mut borrow = 0i128;
-        let mut carry = 0u128;
+        // D4: u[j..=j+n] -= q̂ · b
+        let mut carry = 0u64;
+        let mut borrow = false;
         for i in 0..n {
-            let p = qhat * b[i] as u128 + carry;
-            carry = p >> 64;
-            let t = u[i + j] as i128 - (p as u64) as i128 + borrow;
-            u[i + j] = t as u64;
-            borrow = t >> 64;
+            let p = qhat as u128 * b[i] as u128 + carry as u128;
+            carry = (p >> 64) as u64;
+            let (t, o1) = u[i + j].overflowing_sub(p as u64);
+            let (t, o2) = t.overflowing_sub(borrow as u64);
+            u[i + j] = t;
+            borrow = o1 | o2;
         }
-        let t = u[j + n] as i128 - carry as i128 + borrow;
-        u[j + n] = t as u64;
-        if t < 0 {
-            // add back
+        let (t, o1) = u[j + n].overflowing_sub(carry);
+        let (t, o2) = t.overflowing_sub(borrow as u64);
+        u[j + n] = t;
+        if o1 | o2 {
+            // D6: add back
             qhat -= 1;
-            let mut c = 0u128;
+            let mut c = false;
             for i in 0..n {
-                let s = u[i + j] as u128 + b[i] as u128 + c;
-                u[i + j] = s as u64;
-                c = s >> 64;
+                let (s1, c1) = u[i + j].overflowing_add(b[i]);
+                let (s2, c2) = s1.overflowing_add(c as u64);
+                u[i + j] = s2;
+                c = c1 | c2;
             }
             u[j + n] = u[j + n].wrapping_add(c as u64);
         }
-        q[j] = qhat as u64;
+        q[j] = qhat;
     }
     trim(&mut q);
     u.truncate(n);
@@ -553,14 +599,91 @@ pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
     result
 }
 
+/// `gcd a b` of magnitudes: Lehmer's algorithm (Knuth, TAOCP vol. 2, 4.5.2, Algorithm L; HAC
+/// 14.57). The top 64 bits of `x` and the same bits of `y` run single-precision Euclid while
+/// its quotient is certain; the steps then apply to the full numbers as one linear combination.
+/// When no quotient is certain, a full division step. Single-limb Euclid finishes.
 pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
-    let (mut a, mut b) = (a.to_vec(), b.to_vec());
-    while !b.is_empty() {
-        let r = divrem_mag(&a, &b).1;
-        a = b;
-        b = r;
+    let (mut x, mut y) = if cmp_mag(a, b) == Ord::Less {
+        (b.to_vec(), a.to_vec())
+    } else {
+        (a.to_vec(), b.to_vec())
+    };
+    // invariant: x >= y
+    while y.len() > 1 {
+        let n = x.len();
+        let s = x[n - 1].leading_zeros();
+        let limb = |v: &[u64], i: usize| if i < v.len() { v[i] } else { 0 };
+        let top = |v: &[u64]| -> u64 {
+            if s == 0 {
+                limb(v, n - 1)
+            } else {
+                (limb(v, n - 1) << s) | (limb(v, n - 2) >> (64 - s))
+            }
+        };
+        // Knuth's bounds keep `x̂ + A`, `ŷ + C`, `x̂ + B` and `ŷ + D` in `[0, 2^64]`
+        let (mut xh, mut yh) = (top(&x) as i128, top(&y) as i128);
+        let (mut ca, mut cb, mut cc, mut cd) = (1i128, 0i128, 0i128, 1i128);
+        while yh + cc != 0 && yh + cd != 0 {
+            let q = (xh + ca) / (yh + cc);
+            if q != (xh + cb) / (yh + cd) {
+                break;
+            }
+            (ca, cc) = (cc, ca - q * cc);
+            (cb, cd) = (cd, cb - q * cd);
+            (xh, yh) = (yh, xh - q * yh);
+        }
+        let fits = |c: i128| c.unsigned_abs() <= u64::MAX as u128;
+        if cb == 0 || !(fits(ca) && fits(cb) && fits(cc) && fits(cd)) {
+            let r = divrem_mag(&x, &y).1;
+            x = core::mem::replace(&mut y, r);
+        } else {
+            let nx = lin_comb(&x, &y, ca, cb);
+            let ny = lin_comb(&x, &y, cc, cd);
+            x = nx;
+            y = ny;
+        }
     }
-    a
+    let Some(&y0) = y.first() else {
+        return x;
+    };
+    // `gcd x y0 = gcd y0 (x % y0)`, then single-limb Euclid
+    let mut r = 0u128;
+    for i in (0..x.len()).rev() {
+        r = ((r << 64) | x[i] as u128) % y0 as u128;
+    }
+    let (mut u, mut v) = (y0, r as u64);
+    while v != 0 {
+        (u, v) = (v, u % v);
+    }
+    vec![u]
+}
+
+/// `p * x + q * y` for cofactors of opposite signs (or one zero) whose combination is
+/// nonnegative, as Lehmer's steps produce.
+fn lin_comb(x: &[u64], y: &[u64], p: i128, q: i128) -> Vec<u64> {
+    let ((pv, pm), (nv, nm)) = if q <= 0 {
+        ((x, p as u64), (y, q.unsigned_abs() as u64))
+    } else {
+        ((y, q as u64), (x, p.unsigned_abs() as u64))
+    };
+    let n = pv.len().max(nv.len());
+    let limb = |v: &[u64], i: usize| if i < v.len() { v[i] } else { 0 };
+    let mut r = Vec::with_capacity(n + 1);
+    let (mut c1, mut c2, mut borrow) = (0u64, 0u64, false);
+    for i in 0..n {
+        let a = pm as u128 * limb(pv, i) as u128 + c1 as u128;
+        let b = nm as u128 * limb(nv, i) as u128 + c2 as u128;
+        c1 = (a >> 64) as u64;
+        c2 = (b >> 64) as u64;
+        let (d, o1) = (a as u64).overflowing_sub(b as u64);
+        let (d, o2) = d.overflowing_sub(borrow as u64);
+        borrow = o1 | o2;
+        r.push(d);
+    }
+    r.push(c1.wrapping_sub(c2).wrapping_sub(borrow as u64));
+    trim(&mut r);
+    r
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -633,6 +756,117 @@ mod tests {
         let (q, rem) = divrem_mag(&r, &b);
         assert_eq!(q, a);
         assert!(rem.is_empty());
+    }
+
+    /// A xorshift generator for the randomized checks below.
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        /// A magnitude of up to `max` limbs, with runs of all-ones and zero limbs mixed in.
+        fn mag(&mut self, max: usize) -> Vec<u64> {
+            let n = 1 + (self.next() as usize) % max;
+            let mut v: Vec<u64> = (0..n)
+                .map(|_| match self.next() % 8 {
+                    0 => 0,
+                    1 => u64::MAX,
+                    2 => 1u64 << (self.next() % 64),
+                    _ => self.next(),
+                })
+                .collect();
+            trim(&mut v);
+            v
+        }
+    }
+
+    /// Binary gcd (Stein), independent of division: the reference for `gcd_mag`.
+    fn gcd_binary(a: &[u64], b: &[u64]) -> Vec<u64> {
+        let tz = |v: &[u64]| -> usize {
+            let i = v.iter().position(|&l| l != 0).unwrap();
+            i * 64 + v[i].trailing_zeros() as usize
+        };
+        if a.is_empty() {
+            return b.to_vec();
+        }
+        if b.is_empty() {
+            return a.to_vec();
+        }
+        let k = tz(a).min(tz(b));
+        let mut x = shr_mag(a, tz(a));
+        let mut y = shr_mag(b, tz(b));
+        loop {
+            if cmp_mag(&x, &y) == Ord::Less {
+                core::mem::swap(&mut x, &mut y);
+            }
+            x = sub_mag(&x, &y);
+            if x.is_empty() {
+                return shl_mag(&y, k);
+            }
+            x = shr_mag(&x, tz(&x));
+        }
+    }
+
+    /// spec 010 FR2: the Algorithm D refinements (reciprocal 2-by-1 division, limb borrow chains) and the
+    /// single-limb path keep `a = q·b + r` with `r < b`.
+    #[test]
+    fn divrem_identity() {
+        let mut rng = Rng(0x9e3779b97f4a7c15);
+        for _ in 0..4000 {
+            let a = rng.mag(24);
+            let b = rng.mag(12);
+            if b.is_empty() {
+                continue;
+            }
+            let (q, r) = divrem_mag(&a, &b);
+            assert_eq!(cmp_mag(&r, &b), Ord::Less, "remainder below divisor");
+            assert_eq!(add_mag(&mul_mag(&q, &b), &r), a, "a = q·b + r");
+        }
+    }
+
+    /// spec 010 FR2: Lehmer's gcd agrees with binary gcd, on random inputs and on inputs with a large common
+    /// factor (the Lehmer steps' linear combinations included).
+    #[test]
+    fn gcd_matches_binary_gcd() {
+        let mut rng = Rng(0x2545f4914f6cdd1d);
+        for i in 0..1500 {
+            let mut a = rng.mag(20);
+            let mut b = rng.mag(20);
+            if i % 2 == 0 {
+                let c = rng.mag(8);
+                a = mul_mag(&a, &c);
+                b = mul_mag(&b, &c);
+            }
+            assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
+            assert_eq!(gcd_mag(&b, &a), gcd_binary(&a, &b));
+        }
+    }
+
+    /// Timing of the Mersenne-product gcd of lean4's tests/elab/lean_nat_gcd.lean, against the
+    /// Euclid loop it replaced (`cargo test -p slean-rt-core --release --lib -- --ignored
+    /// --nocapture mersenne`).
+    #[test]
+    #[ignore]
+    fn mersenne_gcd_timing() {
+        let m = |p: usize| sub_mag(&shl_mag(&[1], p), &[1]);
+        let a = mul_mag(&m(216091), &m(859433));
+        let b = mul_mag(&m(756839), &m(859433));
+        let t = std::time::Instant::now();
+        let g = gcd_mag(&a, &b);
+        let lehmer = t.elapsed();
+        assert_eq!(g, m(859433));
+        let t = std::time::Instant::now();
+        let (mut x, mut y) = (b.clone(), a.clone());
+        while !y.is_empty() {
+            let r = divrem_mag(&x, &y).1;
+            x = core::mem::replace(&mut y, r);
+        }
+        let euclid = t.elapsed();
+        assert_eq!(x, m(859433));
+        eprintln!("lehmer {lehmer:?}, euclid {euclid:?}");
     }
 
     /// Heap bignums report Lean's heap `mpz_object` size, so `lean_sharecommon_eq` unifies two
