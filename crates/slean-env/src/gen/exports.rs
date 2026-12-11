@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b9f387278cf81064
+//! ports.txt fingerprint: 338e6c89d4955d06
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -499,10 +499,6 @@ lean_obj::export! {
         l_Lean_Core_instantiateTypeLevelParams___redArg___boxed(O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams._redArg (boxed)
         l_Lean_Core_instantiateValueLevelParams(O, O, u8, O, O) -> O; // Lean.Core.instantiateValueLevelParams def (@& Object, TObject, UInt8, @& Object, @& TObject, Void) : Object
         l_Lean_Core_instantiateValueLevelParams___boxed(O, O, O, O, O, O) -> O; // Lean.Core.instantiateValueLevelParams (boxed)
-        l_Lean_Core_liftIOCore(O, O, O, O) -> O; // Lean.Core.liftIOCore def (Erased, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_liftIOCore___boxed(O, O, O, O, O) -> O; // Lean.Core.liftIOCore (boxed)
-        l_Lean_Core_liftIOCore___redArg(O, O) -> O; // Lean.Core.liftIOCore._redArg def (Object, @& Object, Void) : Object
-        l_Lean_Core_liftIOCore___redArg___boxed(O, O, O) -> O; // Lean.Core.liftIOCore._redArg (boxed)
         l_Lean_Core_mapError(O, O, O, O, O, O) -> O; // Lean.Core.mapError def (Erased, Erased, Object, Object, TObject, Object) : TObject
         l_Lean_Core_mapError___redArg(O, O, O, O) -> O; // Lean.Core.mapError._redArg def (Object, Object, TObject, Object) : TObject
         l_Lean_Core_modifyCache(O, O, O) -> O; // Lean.Core.modifyCache def (Object, @& Object, @& TObject, Void) : Object
@@ -535,14 +531,6 @@ lean_obj::export! {
         l_Lean_Core_setMessageLog___boxed(O, O, O, O) -> O; // Lean.Core.setMessageLog (boxed)
         l_Lean_Core_setMessageLog___redArg(O, O) -> O; // Lean.Core.setMessageLog._redArg def (Object, @& TObject, Void) : Object
         l_Lean_Core_setMessageLog___redArg___boxed(O, O, O) -> O; // Lean.Core.setMessageLog._redArg (boxed)
-        l_Lean_Core_tryCatch(O, O, O, O, O) -> O; // Lean.Core.tryCatch def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_tryCatchRuntimeEx(O, O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_tryCatchRuntimeEx___boxed(O, O, O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx (boxed)
-        l_Lean_Core_tryCatchRuntimeEx___redArg(O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_tryCatchRuntimeEx___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx._redArg (boxed)
-        l_Lean_Core_tryCatch___boxed(O, O, O, O, O, O) -> O; // Lean.Core.tryCatch (boxed)
-        l_Lean_Core_tryCatch___redArg(O, O, O, O) -> O; // Lean.Core.tryCatch._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_tryCatch___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.tryCatch._redArg (boxed)
         l_Lean_Core_withCurrHeartbeats(O, O, O, O, O) -> O; // Lean.Core.withCurrHeartbeats def (Erased, Erased, Object, Object, TObject) : TObject
         l_Lean_Core_withCurrHeartbeats___redArg(O, O, O) -> O; // Lean.Core.withCurrHeartbeats._redArg def (Object, Object, TObject) : TObject
         l_Lean_Core_withIncRecDepth(O, O, O, O, O) -> O; // Lean.Core.withIncRecDepth def (Erased, Erased, Object, Object, TObject) : TObject
@@ -696,6 +684,21 @@ lean_obj::export! {
         fn l_Lean_Core_withFreshMacroScope(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Core_withFreshMacroScope___boxed;
         red_arg l_Lean_Core_withFreshMacroScope___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_withFreshMacroScope___redArg___boxed;
+    }
+    port "Lean.Core.liftIOCore" = crate::core_m_ops::lift_io_core {
+        fn l_Lean_Core_liftIOCore(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_liftIOCore___boxed;
+        red_arg l_Lean_Core_liftIOCore___redArg(x1, x2 borrowed, void) boxed l_Lean_Core_liftIOCore___redArg___boxed;
+    }
+    port "Lean.Core.tryCatch" = crate::core_m_ops::core_try_catch {
+        fn l_Lean_Core_tryCatch(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_tryCatch___boxed;
+        red_arg l_Lean_Core_tryCatch___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_Core_tryCatch___redArg___boxed;
+    }
+    port "Lean.Core.tryCatchRuntimeEx" = crate::core_m_ops::core_try_catch_runtime_ex {
+        fn l_Lean_Core_tryCatchRuntimeEx(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_tryCatchRuntimeEx___boxed;
+        red_arg l_Lean_Core_tryCatchRuntimeEx___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_Core_tryCatchRuntimeEx___redArg___boxed;
     }
     port "Lean.Core.instMonadOptionsCoreM.checkedOptions" = crate::core_m_ops::checked_options {
         fn l_Lean_Core_instMonadOptionsCoreM_checkedOptions(x0: &lean_types::lean::core_m::Context) -> lean_types::lean::data::options::Options;
