@@ -363,15 +363,32 @@ Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState.default = derived::lean
 # ---- end of derived instances ----
 
 # Lean.Parser.Tactic.Doc's attributes and parser attribute hook (tactic-meta)
-# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::attr_erase (via Lean.Core.CoreM)
-# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_3._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::tactic_alt_attr_add (via Lean.Core.CoreM)
-# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_1._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2 = tactic_doc_attrs::tactic_tag_attr_add (via Lean.Core.CoreM)
-# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2 = tactic_doc_attrs::tactic_name_attr_add (via Lean.Core.CoreM)
-# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_alt_attr
-# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_tag_attr
-# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_name_attr
-# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2735967850._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_docs_on_tactics
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::attr_erase (via Lean.Core.CoreM)
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_3._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::tactic_alt_attr_add (via Lean.Core.CoreM)
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_1._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2 = tactic_doc_attrs::tactic_tag_attr_add (via Lean.Core.CoreM)
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2 = tactic_doc_attrs::tactic_name_attr_add (via Lean.Core.CoreM)
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_alt_attr
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_tag_attr
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_name_attr
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2735967850._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_docs_on_tactics
 
+# Lean.Parser.Tactic.Doc's entries, here with its attributes so the module has one crate (one export block): the functions stay in slean-parser's safe::tactic_doc (re-exported as parser_tactic_doc)
+Lean.Parser.Tactic.Doc.isTactic = parser_tactic_doc::entries::is_tactic
+Lean.Parser.Tactic.Doc.getTacticExtensionString = parser_tactic_doc::entries::get_tactic_extension_string
+Lean.Parser.Tactic.Doc.alternativeOfTactic = parser_tactic_doc::alternative_of_tactic
+Lean.Parser.Tactic.Doc.getTacticExtensions = parser_tactic_doc::get_tactic_extensions_rs
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.bullet = parser_tactic_doc::entries::bullet
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.indentLine = parser_tactic_doc::entries::indent_line
+Lean.Parser.Tactic.Doc.tagInfo = parser_tactic_doc::lookup_entries::tag_info
+Lean.Parser.Tactic.Doc.customTacticName = parser_tactic_doc::lookup_entries::custom_tactic_name
+Lean.Parser.Tactic.Doc.aliases = parser_tactic_doc::enumerate_entries::aliases
+Lean.Parser.Tactic.Doc.allTags = parser_tactic_doc::enumerate_entries::all_tags
+Lean.Parser.Tactic.Doc.allTagsWithInfo = parser_tactic_doc::enumerate_entries::all_tags_with_info
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.44007290._hygCtx._hyg.2 = parser_tactic_doc::startup::init_fn_tactic_alternative_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3047250029._hygCtx._hyg.2 = parser_tactic_doc::startup::init_fn_known_tactic_tag_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2845012366._hygCtx._hyg.2 = parser_tactic_doc::startup::init_fn_tactic_tag_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.291731992._hygCtx._hyg.2 = parser_tactic_doc::startup::init_fn_tactic_doc_ext_ext
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.754966946._hygCtx._hyg.2 = parser_tactic_doc::startup::init_fn_tactic_name_ext
 # tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Try.elabRegisterTryTactic
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Try.withUnlimitedHeartbeats
