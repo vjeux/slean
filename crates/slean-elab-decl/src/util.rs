@@ -436,3 +436,30 @@ pub(crate) fn run_meta_default<T>(
     });
     r
 }
+
+/// `logLintIf linterOption stx msg` at `MetaM` (the generic declaration on `MetaM`'s dictionaries;
+/// Lean source: src/Lean/Linter/Init.lean).
+pub(crate) fn log_lint_if(
+    m: &mut lean_types::monad::MetaM<'_>,
+    linter_option: lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    stx: Syntax,
+    msg: MessageData,
+) -> R<()> {
+    let action = lean_calls::lean::linter::init::log_lint_if::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        slean_meta::dicts::meta_monad_log(),
+        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
+            .get()
+            .clone(),
+        slean_meta::dicts::meta_monad_options(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        linter_option,
+        stx,
+        msg,
+    );
+    slean_meta::dicts::run_meta(m, action).map(|_| ())
+}

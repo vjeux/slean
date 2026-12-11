@@ -560,8 +560,8 @@ pub fn inductive_syntax_to_view(
         if is_token(&arg(&arg(&decl, 3), 0), ":=") {
             let tk = arg(&decl, 3);
             term::with_ref(m, &arg(&decl, 0), move |m| {
-                lean_calls::lean::elab::structure::log_lint_if_at_expand_fields(
-                    m,
+                log_lint_if(
+                    m.inner_mut(),
                     lean_calls::lean::linter::deprecated::DEPRECATED
                         .get()
                         .clone(),

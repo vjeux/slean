@@ -2769,8 +2769,8 @@ pub fn expand_fields(
         ))));
         let tk = arg(&arg(&struct_stx, 4), 0);
         term::with_ref(m, &arg(&struct_stx, 0), move |m| {
-            lean_calls::lean::elab::structure::log_lint_if_at_expand_fields(
-                m,
+            log_lint_if(
+                m.inner_mut(),
                 lean_calls::lean::linter::deprecated::DEPRECATED
                     .get()
                     .clone(),
@@ -4752,8 +4752,17 @@ pub fn resolve_field_defaults(
                     n2,
                     "' are ",
                     lean_calls::lean::message::of_format(
-                        lean_calls::lean::elab::structure::array_repr_at_resolve_field_defaults(
-                            inh2
+                        // `repr inheritedDefaults` (`Array.repr` on the pairs' `Repr`)
+                        lean_calls::init::data::array::basic::repr(
+                            lean_calls::init::data::repr::inst_repr_prod_of_repr_tuple(
+                                lean_calls::init::meta::defs::NAME_INST_REPR.get().clone(),
+                                lean_calls::init::data::repr::inst_repr_tuple_of_repr(
+                                    lean_calls::lean::elab::structure::INST_REPR_STRUCT_FIELD_DEFAULT
+                                        .get()
+                                        .clone(),
+                                ),
+                            ),
+                            inh2,
                         )
                     )
                 )
