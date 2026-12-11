@@ -1331,3 +1331,94 @@ pub fn returns_pi(m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
         |_, _, b| Ok(matches!(b.view(), ExprView::ForallE { .. })),
     )
 }
+
+/// Entries of the rest of TopDownAnalyze.lean's MetaM helpers (tactic-meta track, module handed
+/// over by runtime on Dec 10).
+pub mod entries3 {
+    use super::*;
+
+    /// `isSimpleHOFun motive`: `!(← returnsPi motive) && !(← isNonConstFun motive)`.
+    pub fn is_simple_ho_fun(m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
+        let returns_pi = super::returns_pi(m, motive.clone())?;
+        let non_const = super::is_non_const_fun(&motive);
+        Ok(!returns_pi && !non_const)
+    }
+    /// `valUnknown e`.
+    pub fn val_unknown(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
+        super::val_unknown(m, &e)
+    }
+    /// `typeUnknown e`.
+    pub fn type_unknown(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
+        super::type_unknown(m, &e)
+    }
+    /// `nameNotRoundtrippable.containsNum n`.
+    pub fn contains_num(n: &Name) -> bool {
+        super::contains_num(n)
+    }
+}
+
+/// Global ports of TopDownAnalyze.lean's `register_builtin_option` values (`Lean.Option Bool`
+/// structures; the options' registration stays the compiled initializer's).
+pub mod option_globals {
+    use lean_obj::LString;
+    use lean_types::Boxed;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+    use lean_types::prelude::*;
+
+    fn opt(parts: &[&str], def: bool) -> LeanOption<Boxed<bool>> {
+        let n = parts
+            .iter()
+            .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
+        LeanOption::mk(n, Boxed::new(def))
+    }
+
+    /// `pp.analyze` (`false`).
+    pub fn analyze() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze"], false)
+    }
+    /// `pp.analyze.checkInstances` (`false`).
+    pub fn check_instances() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "checkInstances"], false)
+    }
+    /// `pp.analyze.typeAscriptions` (`true`).
+    pub fn type_ascriptions() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "typeAscriptions"], true)
+    }
+    /// `pp.analyze.trustSubst` (`false`).
+    pub fn trust_subst() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "trustSubst"], false)
+    }
+    /// `pp.analyze.trustOfNat` (`true`).
+    pub fn trust_of_nat() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "trustOfNat"], true)
+    }
+    /// `pp.analyze.trustOfScientific` (`true`).
+    pub fn trust_of_scientific() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "trustOfScientific"], true)
+    }
+    /// `pp.analyze.trustSubtypeMk` (`true`).
+    pub fn trust_subtype_mk() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "trustSubtypeMk"], true)
+    }
+    /// `pp.analyze.trustId` (`true`).
+    pub fn trust_id() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "trustId"], true)
+    }
+    /// `pp.analyze.trustKnownFOType2TypeHOFuns` (`true`).
+    pub fn trust_known_fo_type2_type_ho_funs() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "trustKnownFOType2TypeHOFuns"], true)
+    }
+    /// `pp.analyze.omitMax` (`true`).
+    pub fn omit_max() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "omitMax"], true)
+    }
+    /// `pp.analyze.knowsType` (`true`).
+    pub fn knows_type() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "knowsType"], true)
+    }
+    /// `pp.analyze.explicitHoles` (`false`).
+    pub fn explicit_holes() -> LeanOption<Boxed<bool>> {
+        opt(&["pp", "analyze", "explicitHoles"], false)
+    }
+}
