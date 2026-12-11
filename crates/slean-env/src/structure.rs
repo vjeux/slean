@@ -737,3 +737,167 @@ pub mod generic {
         }
     }
 }
+
+/// `setStructureParents structName parentInfo` (Lean/Structure.lean, over the caller's
+/// dictionaries), as the compiled code builds it: the structure's entry, re-added to
+/// `structureExt` with the new parents (the declaration change logged when the extension logs
+/// writes), or "cannot set structure parents" when the structure is not in the current module.
+pub mod set_parents {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{BindApi, Monad, MonadApi};
+    use lean_types::lean::environment::{AsyncMode, EnvExtension, MonadEnv, MonadEnvApi};
+    use lean_types::lean::exception::MonadError;
+    use lean_types::lean::message::MessageData;
+
+    lean_obj::import! {
+        pap fn lam_0_pap(inh: Obj, beq: Obj, hash: Obj, n: Obj, parents: Obj, modify: Obj, inst_monad: Obj, inst_error: Obj) -> Closure = "l_Lean_setStructureParents___redArg___lam__0" / 9;
+        pap fn lam_1_pap(info: Obj, parents: Obj, add_entry: Obj, log: Obj, env_ext: Obj, mode: Obj, decl: Obj, n: Obj) -> Closure = "l_Lean_setStructureParents___redArg___lam__1___boxed" / 9;
+        pap fn register_lam_0_pap(add_entry: Obj, info: Obj) -> Closure = "l_Lean_registerStructure___lam__0" / 3;
+        pap fn name_beq_pap() -> Closure = "l_Lean_Name_beq___boxed" / 2;
+        pap fn name_hash_pap() -> Closure = "l_Lean_Name_hash___override___boxed" / 1;
+    }
+
+    /// `registerStructure._closed_0`: `structureExt`'s `Inhabited (Unit × StructureState)`.
+    static INH_STATE: LeanLazy<Obj> = LeanLazy::new(|| {
+        Prod::<Obj, Obj>::new(
+            Obj::boxed(0),
+            lean_calls::lean::structure::INST_INHABITED_STRUCTURE_STATE_DEFAULT
+                .get()
+                .clone()
+                .into_obj(),
+        )
+        .into_obj()
+    });
+    static MSG_PRE: LeanLazy<MessageData> = LeanLazy::new(|| {
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "cannot set structure parents for `",
+        ))
+    });
+    static MSG_POST: LeanLazy<MessageData> = LeanLazy::new(|| {
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "`, structure not defined in current module",
+        ))
+    });
+
+    /// `setStructureParents structName parentInfo`.
+    pub fn set_structure_parents(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_error: MonadError<Obj>,
+        n: Name,
+        parents: LArray<StructureParentInfo>,
+    ) -> Obj {
+        let b = inst_monad.to_bind().bind().clone();
+        let k = lam_0_pap(
+            INH_STATE.get().clone(),
+            name_beq_pap().into_obj(),
+            name_hash_pap().into_obj(),
+            n.into_obj(),
+            parents.into_obj(),
+            inst_env.modify_env().clone(),
+            inst_monad.into_obj(),
+            inst_error.into_obj(),
+        );
+        Closure::cast_ref(&b).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_env.get_env().clone(),
+            k.into_obj(),
+        )
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// The structure's entry looked up; `modifyEnv` with the update, or the error.
+        #[allow(clippy::too_many_arguments)]
+        pub fn sp_lam_0(
+            inh: Obj,
+            _beq: Obj,
+            _hash: Obj,
+            n: Obj,
+            parents: Obj,
+            modify: Obj,
+            inst_monad: Obj,
+            inst_error: Obj,
+            env: Obj,
+        ) -> Obj {
+            let ext = STRUCTURE_EXT.get();
+            let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj());
+            let env_ext = pext.to_env_extension().clone();
+            let add_entry = pext.add_entry_fn().clone();
+            let mode = env_ext.async_mode().clone();
+            let log = env_ext.log_writes();
+            let st = crate::environment::persistent_get_state(
+                Inhabited::<Obj>::from_obj(inh),
+                pext,
+                LeanEnvironment::from_obj(env),
+                &mode,
+                Name::anonymous(),
+                false,
+            );
+            let st = Prod::<Obj, Obj>::from_obj(st);
+            let map = PersistentHashMap::<Name, StructureInfo>::cast_ref(st.snd());
+            let n = Name::from_obj(n);
+            match map.find(&n) {
+                Some(info) => {
+                    let k = lam_1_pap(
+                        info.clone().into_obj(),
+                        parents,
+                        add_entry,
+                        Obj::boxed(log as usize),
+                        env_ext.into_obj(),
+                        mode.into_obj(),
+                        Name::anonymous().into_obj(),
+                        n.into_obj(),
+                    );
+                    Closure::cast_ref(&modify).apply1(k.into_obj())
+                }
+                None => {
+                    let m = MessageData::compose(
+                        MSG_PRE.get().clone(),
+                        slean_data::vocab::message::message_of_name(n),
+                    );
+                    let m = MessageData::compose(m, MSG_POST.get().clone());
+                    lean_calls::lean::exception::throw_error::<Obj>(
+                        Value::from_obj(inst_monad),
+                        MonadError::from_obj(inst_error),
+                        m,
+                    )
+                }
+            }
+        }
+        /// The environment update: `structureExt.modifyState` with the new parents (the change
+        /// logged first when the extension logs writes).
+        #[allow(clippy::too_many_arguments)]
+        pub fn sp_lam_1(
+            info: Obj,
+            parents: Obj,
+            add_entry: Obj,
+            log: u8,
+            env_ext: Obj,
+            mode: &Obj,
+            decl: Obj,
+            n: Obj,
+            env: Obj,
+        ) -> Obj {
+            let info = StructureInfo::from_obj(info).with_parent_info(LArray::from_obj(parents));
+            let f = register_lam_0_pap(add_entry, info.into_obj());
+            let mut env = LeanEnvironment::from_obj(env);
+            if log != 0 {
+                env = crate::environment::log_decl_change(env, Name::from_obj(n));
+            }
+            crate::environment::modify_state_core(
+                EnvExtension::from_obj(env_ext),
+                env,
+                f.into_obj(),
+                AsyncMode::cast_ref(mode),
+                Name::from_obj(decl),
+                true,
+            )
+            .into_obj()
+        }
+    }
+}

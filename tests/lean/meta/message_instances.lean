@@ -52,3 +52,9 @@ lambdas. These messages print slean's rendering, compared with Lean's.
   IO.println (← m.toJson).compress
   let m2 : Message := { fileName := "g.lean", pos := ⟨5, 0⟩, data := "plain" }
   IO.println (← m2.toJson).compress
+
+-- closed terms: `MessageLog.empty`, `instTypeNameMessageData`, `instToStringMessageSeverity`
+#eval show IO Unit from do
+  IO.println (MessageLog.empty.toList.length, MessageLog.empty.hasErrors, MessageLog.empty.hasUnreported)
+  IO.println (TypeName.typeName MessageData)
+  IO.println (toString MessageSeverity.warning ++ " " ++ toString MessageSeverity.error ++ " " ++ toString MessageSeverity.information)

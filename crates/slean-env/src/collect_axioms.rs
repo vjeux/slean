@@ -261,3 +261,8 @@ pub mod generic {
         Closure::cast_ref(&pure).apply2(Obj::boxed(0), r)
     }
 }
+
+/// `CollectAxioms.insertArray s axs` (private): the compiled entry.
+pub fn insert_array_e(s: NameSet, axs: &LArray<Name>) -> NameSet {
+    insert_array(s, axs)
+}

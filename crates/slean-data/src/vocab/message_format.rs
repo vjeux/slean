@@ -549,7 +549,7 @@ pub mod lazy_lambdas {
                 let ctx = if full_names != 0 {
                     let opts = crate::data::options::set_bool(
                         ctx.opts().clone(),
-                        crate::data::options::name("pp.fullNames"),
+                        PP_FULL_NAMES.get().clone(),
                         true,
                     );
                     PPContext::mk(
@@ -741,4 +741,24 @@ pub fn kernel_exception_mk_ctx(
     msg: MessageData,
 ) -> MessageData {
     mk_ctx(&env, lctx, &opts, msg)
+}
+
+/// `pp.fullNames`, built once.
+static PP_FULL_NAMES: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::data::options::name("pp.fullNames"));
+
+/// `MessageData.formatExpensively ctx msg` (private, Lean/Message.lean): the message formatted
+/// under the context's naming context and message context, at the default width.
+pub fn format_expensively(ctx: &PPContext, msg: MessageData) -> LString {
+    use lean_types::lean::message::{MessageDataApi, MessageDataContextApi, NamingContextApi};
+    let n_ctx = NamingContext::mk(ctx.curr_namespace().clone(), ctx.open_decls().clone());
+    let msg = MessageData::with_naming_context(n_ctx, msg);
+    let m_ctx = MessageDataContext::mk(
+        ctx.env().clone(),
+        ctx.mctx().clone(),
+        ctx.lctx().clone(),
+        ctx.opts().clone(),
+    );
+    let f = message_format(msg, LOption::some(m_ctx));
+    lean_calls::init::data::format::basic::pretty(f, &Nat::small(120), Nat::small(0), Nat::small(0))
 }

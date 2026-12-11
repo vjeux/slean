@@ -22,6 +22,20 @@ fn map(o: &Options) -> &Map {
     Map::cast_ref(o.map())
 }
 
+/// The option names these entries test, built once (spec 002 FR16: the compiled code's closed
+/// terms), not on every call.
+static N_TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("trace"));
+static N_IN_PATTERN: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("_inPattern"));
+static N_BACKWARD: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("backward"));
+static N_FORMAT_WIDTH: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("format.width"));
+static N_FORMAT_INDENT: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name("format.indent"));
+static N_FORMAT_UNICODE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name("format.unicode"));
+/// `_inPattern`.
+pub fn in_pattern_name() -> &'static Name {
+    N_IN_PATTERN.get()
+}
 pub fn name(s: &str) -> Name {
     s.split('.')
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
@@ -48,7 +62,7 @@ pub fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
 }
 /// `Options.insert o k v`: `hasTrace` once a `trace` option is set.
 pub fn insert(o: Options, k: Name, v: DataValue) -> Options {
-    let has_trace = o.has_trace() || is_prefix_of(&name("trace"), &k);
+    let has_trace = o.has_trace() || is_prefix_of(N_TRACE.get(), &k);
     let mut obj = o.into_obj();
     let m = {
         let mut c = obj.make_mut().expect("Options");
@@ -71,15 +85,15 @@ pub fn erase(o: Options, k: &Name) -> Options {
         Map::from_obj(c.take(0))
     };
     let m = m.erase(quick_cmp, k);
-    let trace = name("trace");
-    let has_trace = m.foldl(false, |acc, key, _| acc || is_prefix_of(&trace, key));
+    let trace = N_TRACE.get();
+    let has_trace = m.foldl(false, |acc, key, _| acc || is_prefix_of(trace, key));
     Options::from_obj(obj)
         .with_map(m.into_obj())
         .with_has_trace(has_trace)
 }
 /// `Options.getInPattern o`: the `_inPattern` option, `false` by default.
 pub fn get_in_pattern(o: &Options) -> bool {
-    get_bool(o, &name("_inPattern"), false)
+    get_bool(o, N_IN_PATTERN.get(), false)
 }
 /// `Options.get? o k`, through the `KVMap.Value` instance's `ofDataValue?`.
 pub fn options_get_q(inst: Value_, o: &Options, k: &Name) -> LOption<Obj> {
@@ -131,7 +145,7 @@ pub fn option_set_if_not_set(
 /// `backward.*` options.
 pub fn full_descr(d: OptionDecl) -> LString {
     let mut descr = d.descr().as_str().to_string();
-    if is_prefix_of(&name("backward"), d.name()) {
+    if is_prefix_of(N_BACKWARD.get(), d.name()) {
         if !descr.is_empty() {
             descr.push_str("\n\n");
         }
@@ -151,15 +165,15 @@ pub fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
 }
 /// `Std.Format.getWidth o` (Lean/Data/Format.lean): `format.width`, `defWidth` (120) by default.
 pub fn format_get_width(o: &Options) -> lean_obj::Nat {
-    get_nat(o, &name("format.width"), 120)
+    get_nat(o, N_FORMAT_WIDTH.get(), 120)
 }
 /// `Std.Format.getIndent o`: `format.indent`, `defIndent` (2) by default.
 pub fn format_get_indent(o: &Options) -> lean_obj::Nat {
-    get_nat(o, &name("format.indent"), 2)
+    get_nat(o, N_FORMAT_INDENT.get(), 2)
 }
 /// `Std.Format.getUnicode o`: `format.unicode`, `defUnicode` (`true`) by default.
 pub fn format_get_unicode(o: &Options) -> bool {
-    get_bool(o, &name("format.unicode"), true)
+    get_bool(o, N_FORMAT_UNICODE.get(), true)
 }
 
 // ----- The option declarations (`optionDeclsRef`) -----
@@ -335,6 +349,129 @@ pub mod consts {
     }
 }
 
+/// `Options.instForInProdNameDataValueOfMonad` (Lean/Data/Options.lean): `forIn` over the
+/// options' tree, as the compiled code builds it.
+pub mod for_in {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::data::options::OptionsApi;
+
+    lean_obj::import! {
+        pap fn lam_2_pap(inst: Obj) -> Closure = "l_Lean_Options_instForInProdNameDataValueOfMonad___redArg___lam__2" / 5;
+        pap fn lam_0_pap(f: Obj) -> Closure = "l_Lean_Options_instForInProdNameDataValueOfMonad___private__1___redArg___lam__0" / 4;
+        pap fn lam_1_pap(pure: Obj) -> Closure = "l_Lean_Options_instForInProdNameDataValueOfMonad___private__1___redArg___lam__1" / 2;
+        fn for_in_step(inst: Obj, f: Obj, init: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_forInStep___redArg";
+    }
+
+    fn for_in(inst_monad: Monad<Obj>, opts: &Options, init: Obj, f: Obj) -> Obj {
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let b = inst_monad.to_bind().bind().clone();
+        let r = for_in_step(
+            inst_monad.into_obj(),
+            lam_0_pap(f).into_obj(),
+            init,
+            opts.map().clone(),
+        );
+        Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), r, lam_1_pap(p).into_obj())
+    }
+
+    /// `Options.instForInProdNameDataValueOfMonad`.
+    pub fn inst_for_in(inst_monad: Monad<Obj>) -> lean_types::init::core::ForIn<Obj, Options> {
+        Value::from_obj(lam_2_pap(inst_monad.into_obj()).into_obj())
+    }
+    /// The instance's `forIn` (the private `_private_1`).
+    pub fn for_in_private_1(inst_monad: Monad<Obj>, opts: Options, init: Obj, f: Obj) -> Obj {
+        for_in(inst_monad, &opts, init, f)
+    }
+    /// The lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// The instance's `forIn`.
+        pub fn opts_for_in_lam_2(inst: Obj, opts: Obj, init: Obj, f: Obj) -> Obj {
+            for_in(Value::from_obj(inst), Options::cast_ref(&opts), init, f)
+        }
+        /// `fun k v b => f (k, v) b`.
+        pub fn opts_for_in_lam_0(f: Obj, k: Obj, v: Obj, b: Obj) -> Obj {
+            use lean_types::ProdApi;
+            let p = lean_types::Prod::<Obj, Obj>::new(k, v);
+            Closure::cast_ref(&f).apply2(p.into_obj(), b)
+        }
+        /// `fun s => pure s.value`.
+        pub fn opts_for_in_lam_1(p: Obj, step: Obj) -> Obj {
+            let v = step.ctor().expect("ForInStep").field(0).clone();
+            Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
+        }
+    }
+}
+
+/// `Options.instToString` (Lean/Data/Options.lean): `toString` of the options as a list of
+/// `(name, value)` pairs, as the compiled code builds it (spec 002 FR16).
+pub mod to_string_inst {
+    use super::*;
+    use lean_containers::TreeMapExt;
+    use lean_obj::LeanLazy;
+    use lean_types::{List, ListApi};
+
+    lean_obj::import! {
+        pap fn lam_1_pap(f: Obj) -> Closure = "l_Lean_Options_instToString___lam__1" / 2;
+        pap fn private_lam_0_pap() -> Closure = "l_Lean_Options_instToString___private__1___lam__0" / 3;
+        pap fn data_value_str_pap() -> Closure = "l_Lean_DataValue_str" / 1;
+        pap fn name_to_string_pap() -> Closure = "l_Lean_Name_instToString___lam__0" / 1;
+        pap fn to_string_prod_pap(a: Obj, b: Obj) -> Closure = "l_instToStringProd___redArg___lam__0" / 3;
+        fn list_to_string(inst: Obj, xs: Obj) -> Obj = "l_List_toString___redArg";
+    }
+
+    static INST: LeanLazy<Obj> =
+        LeanLazy::new(|| lam_1_pap(private_lam_0_pap().into_obj()).into_obj());
+    /// `_private_1._closed_3`: `ToString (Name × DataValue)`.
+    static PAIR_TO_STRING: LeanLazy<Obj> = LeanLazy::new(|| {
+        to_string_prod_pap(
+            name_to_string_pap().into_obj(),
+            data_value_str_pap().into_obj(),
+        )
+        .into_obj()
+    });
+
+    fn to_string(opts: &Options) -> Obj {
+        let pairs = map(opts).foldl(Vec::new(), |mut acc, k, v| {
+            acc.push(
+                lean_types::Prod::<Obj, Obj>::new(k.clone().into_obj(), v.clone().into_obj())
+                    .into_obj(),
+            );
+            acc
+        });
+        list_to_string(
+            PAIR_TO_STRING.get().clone(),
+            List::from_vec(pairs).into_obj(),
+        )
+    }
+
+    /// `Options.instToString`.
+    pub fn inst_to_string() -> Obj {
+        INST.get().clone()
+    }
+    /// `Options.instToString._private_1 opts`.
+    pub fn private_1(opts: Options) -> LString {
+        LString::from_obj(to_string(&opts))
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun opts => toString (opts.foldr (fun k v acc => (k, v) :: acc) [])`.
+        pub fn opts_to_string_lam_1(_f: Obj, opts: Obj) -> Obj {
+            to_string(Options::cast_ref(&opts))
+        }
+        /// `fun k v acc => (k, v) :: acc`.
+        pub fn opts_to_string_private_lam_0(k: Obj, v: Obj, acc: Obj) -> Obj {
+            let p = lean_types::Prod::<Obj, Obj>::new(k, v).into_obj();
+            List::<Obj>::cons(p, List::from_obj(acc)).into_obj()
+        }
+    }
+}
+
 /// The monad-generic definitions of Lean/Data/Options.lean, as the compiled code builds them:
 /// their continuations closures of their own lambdas (exported from here) over the arguments.
 pub mod generic {
@@ -487,7 +624,7 @@ pub mod generic {
             options_set(
                 Value_::from_obj(inst),
                 Options::from_obj(o),
-                name("_inPattern"),
+                N_IN_PATTERN.get().clone(),
                 Obj::boxed(1),
             )
             .into_obj()

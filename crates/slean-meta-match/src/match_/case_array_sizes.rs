@@ -249,3 +249,34 @@ pub mod exports {
         Ok(LArray::from_vec(r))
     }
 }
+
+/// The private helpers' compiled entries (Lean/Meta/Match/CaseArraySizes.lean).
+pub mod private_entries {
+    use super::*;
+
+    fn usize_of(n: &lean_obj::Nat) -> usize {
+        n.to_u64().map_or(usize::MAX, |n| n as usize)
+    }
+
+    /// `mkArrayGetLit a i n h`.
+    pub fn mk_array_get_lit(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        i: lean_obj::Nat,
+        n: lean_obj::Nat,
+        h: Expr,
+    ) -> R<Expr> {
+        super::mk_array_get_lit(m, &a, usize_of(&i), usize_of(&n), &h)
+    }
+    /// `introArrayLit mvarId a n xNamePrefix aSizeEqN`.
+    pub fn intro_array_lit(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        a: Expr,
+        n: lean_obj::Nat,
+        x_name_prefix: Name,
+        a_size_eq_n: Expr,
+    ) -> R<MVarId> {
+        super::intro_array_lit(m, &mvar_id, &a, usize_of(&n), &x_name_prefix, &a_size_eq_n)
+    }
+}

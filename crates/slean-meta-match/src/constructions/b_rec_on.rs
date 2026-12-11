@@ -584,3 +584,63 @@ pub mod exports {
         super::mk_b_rec_on(m, &ind_name)
     }
 }
+
+/// The private helpers' compiled entries (Lean/Meta/Constructions/BRecOn.lean).
+pub mod private_entries {
+    use super::*;
+
+    fn usize_of(n: &lean_obj::Nat) -> usize {
+        n.to_u64().map_or(usize::MAX, |n| n as usize)
+    }
+    fn vec_of(xs: &LArray<Expr>) -> Vec<Expr> {
+        xs.iter().cloned().collect()
+    }
+
+    /// `buildBelowMinorPremise rlvl motives minorType`.
+    pub fn build_below_minor_premise(
+        m: &mut MetaM<'_>,
+        rlvl: Level,
+        motives: LArray<Expr>,
+        minor_type: Expr,
+    ) -> R<Expr> {
+        super::build_below_minor_premise(m, &rlvl, &vec_of(&motives), &minor_type)
+    }
+    /// `mkBelowFromRec recName nParams belowName`.
+    pub fn mk_below_from_rec(
+        m: &mut MetaM<'_>,
+        rec_name: Name,
+        n_params: lean_obj::Nat,
+        below_name: Name,
+    ) -> R<()> {
+        super::mk_below_from_rec(m, &rec_name, usize_of(&n_params), &below_name)
+    }
+    /// `buildBRecOnMinorPremise rlvl motives belows fs minorType`.
+    pub fn build_b_rec_on_minor_premise(
+        m: &mut MetaM<'_>,
+        rlvl: Level,
+        motives: LArray<Expr>,
+        belows: LArray<Expr>,
+        fs: LArray<Expr>,
+        minor_type: Expr,
+    ) -> R<Expr> {
+        super::build_b_rec_on_minor_premise(
+            m,
+            &rlvl,
+            &vec_of(&motives),
+            &vec_of(&belows),
+            &vec_of(&fs),
+            &minor_type,
+        )
+    }
+    /// `mkBRecOnFromRec recName nParams all brecOnName`.
+    pub fn mk_b_rec_on_from_rec(
+        m: &mut MetaM<'_>,
+        rec_name: Name,
+        n_params: lean_obj::Nat,
+        all: LArray<Name>,
+        brec_on_name: Name,
+    ) -> R<()> {
+        let all: Vec<Name> = all.iter().cloned().collect();
+        super::mk_b_rec_on_from_rec(m, &rec_name, usize_of(&n_params), &all, &brec_on_name)
+    }
+}

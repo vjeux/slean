@@ -506,3 +506,53 @@ pub fn message_log_append(l1: MessageLog, l2: MessageLog) -> MessageLog {
     );
     MessageLog::mk(typed(reported), typed(unreported), kinds)
 }
+
+/// `MessageData.hasSyntheticSorry.visit mctx? msg` (private): the compiled entry.
+pub fn has_synthetic_sorry_visit(
+    mctx: lean_types::Option<lean_types::lean::metavar_context::MetavarContext>,
+    m: MessageData,
+) -> bool {
+    has_synthetic_sorry_u(mctx.get(), &m)
+}
+
+/// Lean/Message.lean's closed terms reached at initialization (spec 002 FR16): built once.
+pub mod closed_terms {
+    use super::*;
+    use lean_containers::PersistentArrayExt;
+    use lean_obj::LeanLazy;
+    use lean_types::lean::data::persistent_array::PersistentArray;
+
+    lean_obj::import! {
+        pap fn severity_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_MessageSeverity_toString___boxed" / 1;
+    }
+
+    /// `MessageLog.empty` (`instInhabitedMessageLog.default`'s `_closed_2`): both message arrays
+    /// one shared empty `PersistentArray`, no logged kinds.
+    static MESSAGE_LOG_EMPTY: LeanLazy<MessageLog> = LeanLazy::new(|| {
+        let pa = PersistentArray::<Message>::empty();
+        MessageLog::mk(
+            pa.clone(),
+            pa,
+            crate::data::name_map::basic::name_set_empty(),
+        )
+    });
+    /// `MessageLog.empty`.
+    pub fn message_log_empty() -> MessageLog {
+        MESSAGE_LOG_EMPTY.get().clone()
+    }
+    /// `instTypeNameMessageData`: the type's name, `Lean.MessageData` (a `TypeName` is its name).
+    static TYPE_NAME_MESSAGE_DATA: LeanLazy<Name> = LeanLazy::new(|| {
+        lean_calls::init::prelude::mk_str2(LString::new("Lean"), LString::new("MessageData"))
+    });
+    /// `instTypeNameMessageData`.
+    pub fn inst_type_name_message_data() -> Name {
+        TYPE_NAME_MESSAGE_DATA.get().clone()
+    }
+    /// `instToStringMessageSeverity`: `⟨MessageSeverity.toString⟩`.
+    static TO_STRING_SEVERITY: LeanLazy<Obj> =
+        LeanLazy::new(|| severity_to_string_pap().into_obj());
+    /// `instToStringMessageSeverity`.
+    pub fn inst_to_string_message_severity() -> Obj {
+        TO_STRING_SEVERITY.get().clone()
+    }
+}

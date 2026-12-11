@@ -52,8 +52,12 @@ pub fn to_expr(
     use lean_types::ListApi;
     let u = lean_calls::lean::meta::dec_level::get_dec_level(m, ty.clone())?;
     let us = || lean_types::List::from_vec(vec![u.clone()]);
-    let leaf = mk_const(rarray_name("Lean.RArray.leaf"), us());
-    let branch = mk_const(rarray_name("Lean.RArray.branch"), us());
+    static N_LEAF: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+        lean_obj::LeanLazy::new(|| rarray_name("Lean.RArray.leaf"));
+    static N_BRANCH: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+        lean_obj::LeanLazy::new(|| rarray_name("Lean.RArray.branch"));
+    let leaf = mk_const(N_LEAF.get().clone(), us());
+    let branch = mk_const(N_BRANCH.get().clone(), us());
     let f = lean_obj::closure::Closure::cast_ref(&f);
     Ok(to_expr_go_core(&a, &ty, f, &leaf, &branch))
 }

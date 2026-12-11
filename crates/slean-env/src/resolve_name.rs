@@ -1701,3 +1701,182 @@ pub mod const_stx {
         }
     }
 }
+
+/// `isInaccessiblePrivateName n` (over the caller's dictionaries) and
+/// `instMonadResolveNameOfMonadLift`, as the compiled code builds them.
+pub mod inaccessible {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, MonadLift, PureApi};
+    use lean_types::lean::data::options::MonadOptions;
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::log::MonadLog;
+    use lean_types::lean::message::AddMessageContext;
+    use lean_types::lean::resolve_name::MonadResolveName;
+
+    lean_obj::import! {
+        pap fn lam_0_pap(env: Obj, n: Obj, pure: Obj, f: Obj, t: Obj) -> Closure = "l_Lean_isInaccessiblePrivateName___redArg___lam__0___boxed" / 6;
+        pap fn lam_1_pap(env: Obj, n: Obj, pure: Obj, t: Obj, monad: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, bind: Obj, f: Obj) -> Closure = "l_Lean_isInaccessiblePrivateName___redArg___lam__1___boxed" / 12;
+        pap fn lam_2_pap(n: Obj, pure: Obj, t: Obj, monad: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, bind: Obj, f: Obj, inst_bool: Obj) -> Closure = "l_Lean_isInaccessiblePrivateName___redArg___lam__2___boxed" / 12;
+    }
+
+    fn pure_bool(pure: &Obj, b: bool) -> Obj {
+        Closure::cast_ref(pure).apply2(Obj::boxed(0), Obj::boxed(b as usize))
+    }
+
+    /// `isInaccessiblePrivateName n`: `false` for a public name; else, under the environment,
+    /// `ResolveName.backward.privateInPublic` and `checkPrivateInPublic`.
+    pub fn is_inaccessible_private_name(
+        inst_log: MonadLog<Obj>,
+        inst_amc: AddMessageContext<Obj>,
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        n: Name,
+    ) -> Obj {
+        let pure = inst_monad.to_applicative().to_pure().pure().clone();
+        if !lean_calls::lean::private_name::is_private_name(&n) {
+            return pure_bool(&pure, false);
+        }
+        let bind = inst_monad.to_bind().bind().clone();
+        let get_env = inst_env.get_env().clone();
+        let k = lam_2_pap(
+            n.into_obj(),
+            pure,
+            Obj::boxed(1),
+            inst_monad.into_obj(),
+            inst_env.into_obj(),
+            inst_opts.into_obj(),
+            inst_log.into_obj(),
+            inst_amc.into_obj(),
+            bind.clone(),
+            Obj::boxed(0),
+            global::INST_VALUE_BOOL.get().clone(),
+        );
+        Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), get_env, k.into_obj())
+    }
+
+    /// `instMonadResolveNameOfMonadLift`: both fields lifted (the instance object updated in
+    /// place when unshared).
+    pub fn inst_monad_resolve_name_of_monad_lift(
+        lift: MonadLift<Obj>,
+        inst: MonadResolveName<Obj>,
+    ) -> MonadResolveName<Obj> {
+        let lift = lift.into_obj();
+        let mut o = inst.into_obj();
+        {
+            let mut c = o.make_mut().expect("MonadResolveName");
+            let ns = c.take(0);
+            let ds = c.take(1);
+            let l = Closure::cast_ref(&lift);
+            c.set(0, l.apply2(Obj::boxed(0), ns));
+            c.set(1, l.apply2(Obj::boxed(0), ds));
+        }
+        MonadResolveName::from_obj(o)
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// The module check: `!isModule || !modules[modIdx]?.any (·.importAll)`, or `false` for a
+        /// declaration of this module.
+        pub fn iipn_lam_0(env: &Obj, n: &Obj, pure: Obj, f: u8, t: u8, _u: Obj) -> Obj {
+            let env = LeanEnvironment::cast_ref(env);
+            match crate::environment::get_module_idx_for_q(env, Name::cast_ref(n)).get() {
+                None => pure_bool(&pure, f != 0),
+                Some(idx) => {
+                    let header = crate::environment::header(env);
+                    let is_module = header.is_module();
+                    if !is_module {
+                        return pure_bool(&pure, t != 0);
+                    }
+                    let mods = header.modules();
+                    let i = idx.to_u64().map_or(usize::MAX, |i| i as usize);
+                    match mods.get(i) {
+                        Some(m) if m.to_import().import_all() => pure_bool(&pure, f != 0),
+                        _ => pure_bool(&pure, is_module),
+                    }
+                }
+            }
+        }
+        /// After `privateInPublic.getM`: `true` when exporting without it, else
+        /// `checkPrivateInPublic n` then the module check.
+        #[allow(clippy::too_many_arguments)]
+        pub fn iipn_lam_1(
+            env: Obj,
+            n: Obj,
+            pure: Obj,
+            t: u8,
+            monad: Obj,
+            menv: Obj,
+            mopts: Obj,
+            mlog: Obj,
+            amc: Obj,
+            bind: Obj,
+            f: u8,
+            private_in_public: u8,
+        ) -> Obj {
+            if LeanEnvironment::cast_ref(&env).is_exporting() && private_in_public == 0 {
+                return pure_bool(&pure, t != 0);
+            }
+            let k = lam_0_pap(
+                env,
+                n.clone(),
+                pure,
+                Obj::boxed(f as usize),
+                Obj::boxed(t as usize),
+            );
+            let x = global::check_private_in_public(
+                Monad::from_obj(monad),
+                MonadEnv::from_obj(menv),
+                MonadOptions::from_obj(mopts),
+                MonadLog::from_obj(mlog),
+                AddMessageContext::from_obj(amc),
+                Name::from_obj(n),
+            );
+            Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+        }
+        /// After `getEnv`: `ResolveName.backward.privateInPublic.getM`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn iipn_lam_2(
+            n: Obj,
+            pure: Obj,
+            t: u8,
+            monad: Obj,
+            menv: Obj,
+            mopts: Obj,
+            mlog: Obj,
+            amc: Obj,
+            bind: Obj,
+            f: u8,
+            inst_bool: Obj,
+            env: Obj,
+        ) -> Obj {
+            let k = lam_1_pap(
+                env,
+                n,
+                pure,
+                Obj::boxed(t as usize),
+                monad.clone(),
+                menv,
+                mopts.clone(),
+                mlog,
+                amc,
+                bind.clone(),
+                Obj::boxed(f as usize),
+            );
+            let x = slean_data::data::options::generic::option_get_m(
+                Monad::from_obj(monad),
+                MonadOptions::from_obj(mopts),
+                Value::from_obj(inst_bool),
+                Value::from_obj(
+                    lean_calls::lean::resolve_name::PRIVATE_IN_PUBLIC
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+            );
+            Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+        }
+    }
+}

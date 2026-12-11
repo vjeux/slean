@@ -1218,3 +1218,142 @@ pub mod spec_nested_entries {
         super::throw_unexpected(m.inner_mut(), &cx, msg)
     }
 }
+
+/// The private helpers' compiled entries (Lean/Meta/SizeOf.lean).
+pub mod private_entries {
+    use super::*;
+    use lean_obj::{LArray, Nat, Obj, Value};
+    use lean_types::monad::SizeOfSpecNestedM;
+
+    type LOption<T> = lean_types::Option<T>;
+
+    fn pairs_of(rec_map: &Obj) -> Vec<(Name, Name)> {
+        use lean_containers::TreeMapExt;
+        let mp =
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(rec_map);
+        mp.foldl(Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        })
+    }
+
+    /// `isInductiveHypothesis? motiveFVars fvar`.
+    pub fn is_inductive_hypothesis_q(
+        m: &mut MetaM<'_>,
+        motive_fvars: LArray<Expr>,
+        fvar: Expr,
+    ) -> R<LOption<Expr>> {
+        let v: Vec<Expr> = motive_fvars.iter().cloned().collect();
+        Ok(LOption::from_option(super::is_inductive_hypothesis_q(
+            m, &v, &fvar,
+        )?))
+    }
+    /// `isInductiveHypothesis motiveFVars fvar`.
+    pub fn is_inductive_hypothesis(
+        m: &mut MetaM<'_>,
+        motive_fvars: LArray<Expr>,
+        fvar: Expr,
+    ) -> R<bool> {
+        let v: Vec<Expr> = motive_fvars.iter().cloned().collect();
+        super::is_inductive_hypothesis(m, &v, &fvar)
+    }
+    /// `isRecField? motiveFVars minorFVars fvar`.
+    pub fn is_rec_field_q(
+        m: &mut MetaM<'_>,
+        motive_fvars: LArray<Expr>,
+        minor_fvars: &LArray<Expr>,
+        fvar: &Expr,
+    ) -> R<LOption<Nat>> {
+        let a: Vec<Expr> = motive_fvars.iter().cloned().collect();
+        let b: Vec<Expr> = minor_fvars.iter().cloned().collect();
+        Ok(LOption::from_option(
+            super::is_rec_field_q(m, &a, &b, fvar)?.map(Nat::small),
+        ))
+    }
+    /// `ignoreFieldType type`.
+    pub fn ignore_field_type(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
+        super::ignore_field_type(m, &ty)
+    }
+    /// `ignoreField x`.
+    pub fn ignore_field(m: &mut MetaM<'_>, x: Expr) -> R<bool> {
+        super::ignore_field(m, &x)
+    }
+    /// `mkSizeOfRecFieldFormIH ih`.
+    pub fn mk_size_of_rec_field_form_ih(m: &mut MetaM<'_>, ih: Expr) -> R<Expr> {
+        super::mk_size_of_rec_field_form_ih(m, ih)
+    }
+    /// `mkSizeOfSpecTheorem indInfo sizeOfFns recMap ctorName`.
+    pub fn mk_size_of_spec_theorem(
+        m: &mut MetaM<'_>,
+        ind_info: lean_types::lean::declaration::InductiveVal,
+        size_of_fns: LArray<Name>,
+        rec_map: Obj,
+        ctor_name: Name,
+    ) -> R<()> {
+        let fns: Vec<Name> = size_of_fns.iter().cloned().collect();
+        super::mk_size_of_spec_theorem(m, &ind_info, &fns, &pairs_of(&rec_map), &ctor_name)
+    }
+    /// `mkSizeOfSpecTheorems indTypeNames sizeOfFns recMap`.
+    pub fn mk_size_of_spec_theorems(
+        m: &mut MetaM<'_>,
+        ind_type_names: &LArray<Name>,
+        size_of_fns: LArray<Name>,
+        rec_map: Obj,
+    ) -> R<()> {
+        let names: Vec<Name> = ind_type_names.iter().cloned().collect();
+        let fns: Vec<Name> = size_of_fns.iter().cloned().collect();
+        super::mk_size_of_spec_theorems(m, &names, &fns, &pairs_of(&rec_map))
+    }
+
+    /// `SizeOfSpecNested.recToSizeOf e`.
+    pub fn rec_to_size_of(m: &mut SizeOfSpecNestedM<'_>, e: Expr) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        super::rec_to_size_of(m.inner_mut(), &cx, &e)
+    }
+    /// `SizeOfSpecNested.main.loop lhs rhs`.
+    pub fn main_loop(m: &mut SizeOfSpecNestedM<'_>, lhs: Expr, rhs: Expr) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        super::spec_nested_loop(m.inner_mut(), &cx, &lhs, &rhs)
+    }
+    /// `SizeOfSpecNested.main.step lhs rhs`.
+    pub fn main_step(m: &mut SizeOfSpecNestedM<'_>, lhs: Expr, rhs: Expr) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        super::spec_nested_step(m.inner_mut(), &cx, &lhs, &rhs)
+    }
+    /// `SizeOfSpecNested.mkMinorProof ys lhs rhs`.
+    pub fn mk_minor_proof(
+        m: &mut SizeOfSpecNestedM<'_>,
+        ys: &LArray<Expr>,
+        lhs: Expr,
+        rhs: Expr,
+    ) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        let ys: Vec<Expr> = ys.iter().cloned().collect();
+        super::mk_minor_proof(m.inner_mut(), &cx, &ys, &lhs, &rhs)
+    }
+    /// `SizeOfSpecNested.mkMinorProofStep ys lhs rhs`.
+    pub fn mk_minor_proof_step(
+        m: &mut SizeOfSpecNestedM<'_>,
+        ys: &LArray<Expr>,
+        lhs: Expr,
+        rhs: Expr,
+    ) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        let ys: Vec<Expr> = ys.iter().cloned().collect();
+        super::mk_minor_proof_step(m.inner_mut(), &cx, &ys, &lhs, &rhs)
+    }
+    /// `SizeOfSpecNested.mkSizeOfAuxLemma lhs rhs`.
+    pub fn mk_size_of_aux_lemma(m: &mut SizeOfSpecNestedM<'_>, lhs: Expr, rhs: Expr) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        super::mk_size_of_aux_lemma(m.inner_mut(), &cx, &lhs, &rhs)
+    }
+    /// `SizeOfSpecNested.mkSizeOfAuxLemmaProof info lhs`.
+    pub fn mk_size_of_aux_lemma_proof(
+        m: &mut SizeOfSpecNestedM<'_>,
+        info: lean_types::lean::declaration::InductiveVal,
+        lhs: Expr,
+    ) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        super::mk_size_of_aux_lemma_proof(m.inner_mut(), &cx, &info, &lhs)
+    }
+}

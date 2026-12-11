@@ -913,3 +913,67 @@ pub mod exports {
         )?))
     }
 }
+
+/// The private helpers' compiled entries (Lean/Meta/Match/MatchEqs.lean).
+pub mod private_entries {
+    use super::*;
+    use lean_types::init::prelude::NameView;
+
+    /// `substSomeVar mvarId`.
+    pub fn subst_some_var(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
+        Ok(LArray::from_vec(super::subst_some_var(m, &mvar_id)?))
+    }
+    /// `unfoldElimOffset mvarId`.
+    pub fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<MVarId> {
+        super::unfold_elim_offset(m, &mvar_id)
+    }
+    /// `proveCondEqThm.go matchDeclName mvarId depth`.
+    pub fn prove_cond_eq_thm_go(
+        m: &mut MetaM<'_>,
+        match_decl_name: Name,
+        mvar_id: MVarId,
+        depth: &lean_obj::Nat,
+    ) -> R<()> {
+        let d = depth.to_u64().map_or(usize::MAX, |d| d as usize);
+        super::prove_cond_eq_thm_go(m, &match_decl_name, mvar_id, d)
+    }
+    /// `isMatchEqName? env n`: the matcher of an equation (or splitter) name, through its private
+    /// prefix.
+    pub fn is_match_eq_name_q(
+        env: lean_types::lean::environment::LeanEnvironment,
+        n: Name,
+    ) -> lean_types::Option<Name> {
+        let NameView::Str { pre, str } = n.view() else {
+            return lean_types::Option::none();
+        };
+        let s = str.as_str();
+        if !(slean_meta::eqns::is_eqn_reserved_name_suffix(s) || s == "splitter") {
+            return lean_types::Option::none();
+        }
+        let Some(p) = lean_calls::lean::private_name::private_to_user_name_q(pre.clone())
+            .get()
+            .cloned()
+        else {
+            return lean_types::Option::none();
+        };
+        if !crate::match_::matcher_info::is_matcher_core(&env, &p) {
+            return lean_types::Option::none();
+        }
+        lean_types::Option::some(p)
+    }
+    /// `isMatchCongrEqName? env n`: the matcher of a congruence equation name.
+    pub fn is_match_congr_eq_name_q(
+        env: lean_types::lean::environment::LeanEnvironment,
+        n: Name,
+    ) -> lean_types::Option<Name> {
+        let NameView::Str { pre, str } = n.view() else {
+            return lean_types::Option::none();
+        };
+        if !crate::match_::basic::is_congr_eqn_reserved_name_suffix(str.as_str())
+            || !crate::match_::matcher_info::is_matcher_core(&env, pre)
+        {
+            return lean_types::Option::none();
+        }
+        lean_types::Option::some(pre.clone())
+    }
+}

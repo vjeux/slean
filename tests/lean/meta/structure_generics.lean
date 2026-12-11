@@ -30,3 +30,14 @@ structure D extends B, C where
   IO.println s!"{findParentProjStruct? env ``D `toNothing}"
   IO.println s!"{getDefaultFnForField? env ``B `b}"
   IO.println s!"{getDefaultFnForField? env ``B `a}"
+
+-- `setStructureParents`: a structure of this module, then one of another module (an error).
+structure P where x : Nat
+structure Q extends P where y : Nat
+#eval show MetaM Unit from do
+  let some info := getStructureInfo? (← getEnv) ``Q | throwError "no Q"
+  IO.println s!"{info.parentInfo.map (·.structName)}"
+  setStructureParents ``Q #[]
+  let some info := getStructureInfo? (← getEnv) ``Q | throwError "no Q"
+  IO.println s!"{info.parentInfo.map (·.structName)}"
+  try setStructureParents ``Prod #[] catch e => IO.println s!"{← e.toMessageData.toString}"

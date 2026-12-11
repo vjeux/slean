@@ -1482,3 +1482,1342 @@ pub mod lift_inst {
         Closure::cast_ref(&lift).apply2(Obj::boxed(0), m)
     }
 }
+
+/// `instantiateLCtxMVars lctx` (Lean/MetavarContext.lean, over the caller's `Monad`/`MonadMCtx`),
+/// as the compiled code builds it: `LocalContext.foldlM` from the empty context, each declaration
+/// re-added with its types and values instantiated, the continuations closures of the compiled
+/// lambdas (exported from here).
+pub mod lctx_inst {
+    use super::*;
+    use lean_obj::LeanLazy;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
+    use lean_types::lean::metavar_context::MonadMCtx;
+
+    lean_obj::import! {
+        fn local_context_fold_l_m(inst_monad: Obj, lctx: Obj, f: Obj, init: Obj, start: Obj) -> Obj = "l_Lean_LocalContext_foldlM___redArg";
+        fn inst_inhabited_of_monad(inst_monad: Obj, x: Obj) -> Obj = "l_instInhabitedOfMonad___redArg";
+        pap fn quick_cmp_pap() -> Closure = "l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl___boxed" / 2;
+        pap fn lam_0_pap(cmp: Obj, aux: Obj, fvar_id: Obj, acc: Obj, user_name: Obj, pure: Obj, inh: Obj) -> Closure = "l_Lean_instantiateLCtxMVars___redArg___lam__0___boxed" / 8;
+        pap fn lam_1_pap(acc: Obj, fvar_id: Obj, user_name: Obj, bi: Obj, kind: Obj, pure: Obj) -> Closure = "l_Lean_instantiateLCtxMVars___redArg___lam__1___boxed" / 7;
+        pap fn lam_2_pap(acc: Obj, fvar_id: Obj, user_name: Obj, ty: Obj, nondep: Obj, kind: Obj, pure: Obj) -> Closure = "l_Lean_instantiateLCtxMVars___redArg___lam__2___boxed" / 8;
+        pap fn lam_3_pap(acc: Obj, fvar_id: Obj, user_name: Obj, nondep: Obj, kind: Obj, pure: Obj, inst_monad: Obj, inst_mctx: Obj, value: Obj, bind: Obj) -> Closure = "l_Lean_instantiateLCtxMVars___redArg___lam__3___boxed" / 11;
+        pap fn lam_4_pap(cmp: Obj, aux: Obj, pure: Obj, inh: Obj, inst_monad: Obj, inst_mctx: Obj, bind: Obj) -> Closure = "l_Lean_instantiateLCtxMVars___redArg___lam__4" / 9;
+    }
+
+    /// `instantiateLCtxMVars._closed_0`: `Name.quickCmp`'s closure.
+    static QUICK_CMP: LeanLazy<Obj> = LeanLazy::new(|| quick_cmp_pap().into_obj());
+    /// `instantiateLCtxMVars._closed_4`: the empty local context.
+    static EMPTY_LCTX: LeanLazy<LocalContext> =
+        LeanLazy::new(|| super::super::local_context::mk_empty(Obj::boxed(0)));
+
+    fn bind(b: &Obj, x: Obj, k: Closure) -> Obj {
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+    fn pure(p: &Obj, x: Obj) -> Obj {
+        Closure::cast_ref(p).apply2(Obj::boxed(0), x)
+    }
+    fn inst_mvars(inst_monad: &Obj, inst_mctx: &Obj, e: Obj) -> Obj {
+        super::generic2::instantiate_mvars(
+            Value::from_obj(inst_monad.clone()),
+            Value::from_obj(inst_mctx.clone()),
+            Expr::from_obj(e),
+        )
+    }
+
+    /// `instantiateLCtxMVars lctx`.
+    pub fn instantiate_lctx_mvars(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        lctx: LocalContext,
+    ) -> Obj {
+        use lean_types::lean::local_context::LocalContextApi;
+        let aux = lctx.aux_decl_to_full_name().clone();
+        let b = inst_monad.to_bind().bind().clone();
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let inh = inst_inhabited_of_monad(
+            inst_monad.clone().into_obj(),
+            lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+                .get()
+                .clone()
+                .into_obj(),
+        );
+        let f = lam_4_pap(
+            QUICK_CMP.get().clone(),
+            aux.into_obj(),
+            p,
+            inh,
+            inst_monad.clone().into_obj(),
+            inst_mctx.into_obj(),
+            b,
+        );
+        local_context_fold_l_m(
+            inst_monad.into_obj(),
+            lctx.into_obj(),
+            f.into_obj(),
+            EMPTY_LCTX.get().clone().into_obj(),
+            Nat::small(0).into_obj(),
+        )
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// The auxiliary declaration re-added with its full name (a missing one is the original's
+        /// panic).
+        #[allow(clippy::too_many_arguments)]
+        pub fn ilctx_lam_0(
+            cmp: Obj,
+            aux: Obj,
+            fvar_id: Obj,
+            acc: Obj,
+            user_name: Obj,
+            p: Obj,
+            inh: &Obj,
+            ty: Obj,
+        ) -> Obj {
+            use lean_containers::TreeMapExt;
+            let map =
+                lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(&aux);
+            match map.get(lean_containers::name::quick_cmp, Name::cast_ref(&fvar_id)) {
+                Some(full) => {
+                    let full = full.clone();
+                    let l = super::super::super::local_context::mk_aux_decl(
+                        LocalContext::from_obj(acc),
+                        FVarId::from_obj(fvar_id),
+                        Name::from_obj(user_name),
+                        Expr::from_obj(ty),
+                        full,
+                    );
+                    pure(&p, l.into_obj())
+                }
+                None => crate::exports::lean_metavarcontext::originals::ilctx_lam_0(
+                    cmp, aux, fvar_id, acc, user_name, p, inh, ty,
+                ),
+            }
+        }
+        /// `pure (acc.mkLocalDecl fvarId userName type bi kind)`.
+        pub fn ilctx_lam_1(
+            acc: Obj,
+            fvar_id: Obj,
+            user_name: Obj,
+            bi: u8,
+            kind: u8,
+            p: Obj,
+            ty: Obj,
+        ) -> Obj {
+            let l = super::super::super::local_context::mk_local_decl(
+                LocalContext::from_obj(acc),
+                FVarId::from_obj(fvar_id),
+                Name::from_obj(user_name),
+                Expr::from_obj(ty),
+                BinderInfo::from_repr(bi),
+                LocalDeclKind::from_repr(kind),
+            );
+            pure(&p, l.into_obj())
+        }
+        /// `pure (acc.mkLetDecl fvarId userName type value nonDep kind)`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn ilctx_lam_2(
+            acc: Obj,
+            fvar_id: Obj,
+            user_name: Obj,
+            ty: Obj,
+            nondep: u8,
+            kind: u8,
+            p: Obj,
+            value: Obj,
+        ) -> Obj {
+            let l = super::super::super::local_context::mk_let_decl(
+                LocalContext::from_obj(acc),
+                FVarId::from_obj(fvar_id),
+                Name::from_obj(user_name),
+                Expr::from_obj(ty),
+                Expr::from_obj(value),
+                nondep != 0,
+                LocalDeclKind::from_repr(kind),
+            );
+            pure(&p, l.into_obj())
+        }
+        /// A let declaration's value, after its type.
+        #[allow(clippy::too_many_arguments)]
+        pub fn ilctx_lam_3(
+            acc: Obj,
+            fvar_id: Obj,
+            user_name: Obj,
+            nondep: u8,
+            kind: u8,
+            p: Obj,
+            inst_monad: Obj,
+            inst_mctx: Obj,
+            value: Obj,
+            b: Obj,
+            ty: Obj,
+        ) -> Obj {
+            let k = lam_2_pap(
+                acc,
+                fvar_id,
+                user_name,
+                ty,
+                Obj::boxed(nondep as usize),
+                Obj::boxed(kind as usize),
+                p,
+            );
+            let v = inst_mvars(&inst_monad, &inst_mctx, value);
+            bind(&b, v, k)
+        }
+        /// The fold's step: the declaration's type (and value) instantiated, then re-added.
+        #[allow(clippy::too_many_arguments)]
+        pub fn ilctx_lam_4(
+            cmp: Obj,
+            aux: Obj,
+            p: Obj,
+            inh: Obj,
+            inst_monad: Obj,
+            inst_mctx: Obj,
+            b: Obj,
+            acc: Obj,
+            decl: Obj,
+        ) -> Obj {
+            let d = LocalDecl::from_obj(decl);
+            match d.view() {
+                LocalDeclView::Cdecl {
+                    fvar_id,
+                    user_name,
+                    r#type: ty,
+                    bi,
+                    kind,
+                    ..
+                } => {
+                    if matches!(kind, LocalDeclKind::AuxDecl) {
+                        let k = lam_0_pap(
+                            cmp,
+                            aux,
+                            fvar_id.clone().into_obj(),
+                            acc,
+                            user_name.clone().into_obj(),
+                            p,
+                            inh,
+                        );
+                        let t = inst_mvars(&inst_monad, &inst_mctx, ty.clone().into_obj());
+                        bind(&b, t, k)
+                    } else {
+                        let k = lam_1_pap(
+                            acc,
+                            fvar_id.clone().into_obj(),
+                            user_name.clone().into_obj(),
+                            Obj::boxed(bi as usize),
+                            Obj::boxed(kind as usize),
+                            p,
+                        );
+                        let t = inst_mvars(&inst_monad, &inst_mctx, ty.clone().into_obj());
+                        bind(&b, t, k)
+                    }
+                }
+                LocalDeclView::Ldecl {
+                    fvar_id,
+                    user_name,
+                    r#type: ty,
+                    value,
+                    nondep,
+                    kind,
+                    ..
+                } => {
+                    let k = lam_3_pap(
+                        acc,
+                        fvar_id.clone().into_obj(),
+                        user_name.clone().into_obj(),
+                        Obj::boxed(nondep as usize),
+                        Obj::boxed(kind as usize),
+                        p,
+                        inst_monad.clone(),
+                        inst_mctx.clone(),
+                        value.clone().into_obj(),
+                        b.clone(),
+                    );
+                    let t = inst_mvars(&inst_monad, &inst_mctx, ty.clone().into_obj());
+                    bind(&b, t, k)
+                }
+                _ => unreachable!("LocalDecl has two constructors"),
+            }
+        }
+    }
+}
+
+/// `instantiateMVarDeclMVars mvarId` (Lean/MetavarContext.lean, over the caller's
+/// `Monad`/`MonadMCtx`), as the compiled code builds it: the declaration's local context and type
+/// instantiated, shared (`ShareCommon.shareCommon'`), and written back.
+pub mod decl_inst {
+    use super::*;
+    use lean_types::init::prelude::{BindApi, Monad, MonadApi};
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn mvar_beq_pap() -> Closure = "l_Lean_instBEqMVarId_beq___boxed" / 2;
+        pap fn mvar_hash_pap() -> Closure = "l_Lean_instHashableMVarId_hash___boxed" / 1;
+        pap fn lam_0_pap(user_name: Obj, lctx: Obj, ty: Obj, depth: Obj, insts: Obj, kind: Obj, num_scope_args: Obj, index: Obj, beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__0___boxed" / 12;
+        pap fn lam_1_pap(lctx: Obj, user_name: Obj, depth: Obj, insts: Obj, kind: Obj, num_scope_args: Obj, index: Obj, beq: Obj, hash: Obj, m: Obj, modify: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__1___boxed" / 12;
+        pap fn lam_2_pap(user_name: Obj, depth: Obj, insts: Obj, kind: Obj, num_scope_args: Obj, index: Obj, beq: Obj, hash: Obj, m: Obj, modify: Obj, inst_monad: Obj, inst_mctx: Obj, ty: Obj, bind: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__2___boxed" / 15;
+        pap fn lam_3_pap(m: Obj, beq: Obj, hash: Obj, modify: Obj, inst_monad: Obj, inst_mctx: Obj, bind: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__3___boxed" / 8;
+    }
+
+    fn bind(b: &Obj, x: Obj, k: Closure) -> Obj {
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+
+    /// `instantiateMVarDeclMVars mvarId`.
+    pub fn instantiate_mvar_decl_mvars(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+    ) -> Obj {
+        let b = inst_monad.to_bind().bind().clone();
+        let k = lam_3_pap(
+            m.into_obj(),
+            mvar_beq_pap().into_obj(),
+            mvar_hash_pap().into_obj(),
+            inst_mctx.modify_m_ctx().clone(),
+            inst_monad.into_obj(),
+            inst_mctx.clone().into_obj(),
+            b.clone(),
+        );
+        bind(&b, inst_mctx.get_m_ctx().clone(), k)
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `modifyMCtx`'s update: the instantiated declaration written back.
+        #[allow(clippy::too_many_arguments)]
+        pub fn imdm_lam_0(
+            user_name: Obj,
+            lctx: Obj,
+            ty: Obj,
+            depth: Obj,
+            insts: Obj,
+            kind: u8,
+            num_scope_args: Obj,
+            index: Obj,
+            _beq: Obj,
+            _hash: Obj,
+            m: Obj,
+            mctx: Obj,
+        ) -> Obj {
+            let d = MetavarDecl::mk(
+                Name::from_obj(user_name),
+                LocalContext::from_obj(lctx),
+                Expr::from_obj(ty),
+                Nat::from_obj(depth),
+                LArray::from_obj(insts),
+                MetavarKind::from_repr(kind),
+                Nat::from_obj(num_scope_args),
+                Nat::from_obj(index),
+            );
+            insert_decl(MetavarContext::from_obj(mctx), MVarId::from_obj(m), d).into_obj()
+        }
+        /// The type instantiated: `shareCommon' (lctx, type)`, then `modifyMCtx`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn imdm_lam_1(
+            lctx: Obj,
+            user_name: Obj,
+            depth: Obj,
+            insts: Obj,
+            kind: u8,
+            num_scope_args: Obj,
+            index: Obj,
+            beq: Obj,
+            hash: Obj,
+            m: Obj,
+            modify: Obj,
+            ty: Obj,
+        ) -> Obj {
+            use lean_types::ProdApi;
+            let p = lean_types::Prod::<Obj, Obj>::new(lctx, ty);
+            let p = lean_calls::init::share_common::share_common_prime(&p);
+            let (lctx2, ty2) = (p.fst().clone(), p.snd().clone());
+            let f = lam_0_pap(
+                user_name,
+                lctx2,
+                ty2,
+                depth,
+                insts,
+                Obj::boxed(kind as usize),
+                num_scope_args,
+                index,
+                beq,
+                hash,
+                m,
+            );
+            Closure::cast_ref(&modify).apply1(f.into_obj())
+        }
+        /// The local context instantiated: then the type.
+        #[allow(clippy::too_many_arguments)]
+        pub fn imdm_lam_2(
+            user_name: Obj,
+            depth: Obj,
+            insts: Obj,
+            kind: u8,
+            num_scope_args: Obj,
+            index: Obj,
+            beq: Obj,
+            hash: Obj,
+            m: Obj,
+            modify: Obj,
+            inst_monad: Obj,
+            inst_mctx: Obj,
+            ty: Obj,
+            b: Obj,
+            lctx: Obj,
+        ) -> Obj {
+            let k = lam_1_pap(
+                lctx,
+                user_name,
+                depth,
+                insts,
+                Obj::boxed(kind as usize),
+                num_scope_args,
+                index,
+                beq,
+                hash,
+                m,
+                modify,
+            );
+            let t = super::super::generic2::instantiate_mvars(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_mctx),
+                Expr::from_obj(ty),
+            );
+            bind(&b, t, k)
+        }
+        /// The declaration read: its local context instantiated first.
+        #[allow(clippy::too_many_arguments)]
+        pub fn imdm_lam_3(
+            m: Obj,
+            beq: Obj,
+            hash: Obj,
+            modify: Obj,
+            inst_monad: Obj,
+            inst_mctx: Obj,
+            b: Obj,
+            mctx: &Obj,
+        ) -> Obj {
+            use lean_types::lean::metavar_context::MetavarDeclApi;
+            let d = mctx_get_decl(MetavarContext::cast_ref(mctx), MVarId::cast_ref(&m).clone());
+            let k = lam_2_pap(
+                d.user_name().clone().into_obj(),
+                d.depth().clone().into_obj(),
+                d.local_instances().clone().into_obj(),
+                Obj::boxed(d.kind() as usize),
+                d.num_scope_args().clone().into_obj(),
+                d.index().clone().into_obj(),
+                beq,
+                hash,
+                m,
+                modify,
+                inst_monad.clone(),
+                inst_mctx.clone(),
+                d.r#type().clone().into_obj(),
+                b.clone(),
+            );
+            let l = super::super::lctx_inst::instantiate_lctx_mvars(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_mctx),
+                d.lctx().clone(),
+            );
+            bind(&b, l, k)
+        }
+    }
+}
+
+/// `instantiateLocalDeclMVars localDecl` (Lean/MetavarContext.lean, over the caller's
+/// `Monad`/`MonadMCtx`), as the compiled code builds it.
+pub mod local_decl_inst {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
+    use lean_types::lean::metavar_context::MonadMCtx;
+
+    lean_obj::import! {
+        pap fn lam_0_pap(index: Obj, fvar_id: Obj, user_name: Obj, bi: Obj, kind: Obj, pure: Obj) -> Closure = "l_Lean_instantiateLocalDeclMVars___redArg___lam__0___boxed" / 7;
+        pap fn lam_1_pap(index: Obj, fvar_id: Obj, user_name: Obj, ty: Obj, nondep: Obj, kind: Obj, pure: Obj) -> Closure = "l_Lean_instantiateLocalDeclMVars___redArg___lam__1___boxed" / 8;
+        pap fn lam_2_pap(index: Obj, fvar_id: Obj, user_name: Obj, nondep: Obj, kind: Obj, pure: Obj, inst_monad: Obj, inst_mctx: Obj, value: Obj, bind: Obj) -> Closure = "l_Lean_instantiateLocalDeclMVars___redArg___lam__2___boxed" / 11;
+    }
+
+    fn bind(b: &Obj, x: Obj, k: Closure) -> Obj {
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+    fn pure(p: &Obj, x: Obj) -> Obj {
+        Closure::cast_ref(p).apply2(Obj::boxed(0), x)
+    }
+    fn inst_mvars(inst_monad: &Obj, inst_mctx: &Obj, e: Obj) -> Obj {
+        super::generic2::instantiate_mvars(
+            Value::from_obj(inst_monad.clone()),
+            Value::from_obj(inst_mctx.clone()),
+            Expr::from_obj(e),
+        )
+    }
+
+    /// `instantiateLocalDeclMVars localDecl`: its type (and value) instantiated.
+    pub fn instantiate_local_decl_mvars(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        decl: LocalDecl,
+    ) -> Obj {
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let b = inst_monad.to_bind().bind().clone();
+        let im = inst_monad.into_obj();
+        let ic = inst_mctx.into_obj();
+        match decl.view() {
+            LocalDeclView::Cdecl {
+                index,
+                fvar_id,
+                user_name,
+                r#type: ty,
+                bi,
+                kind,
+            } => {
+                let k = lam_0_pap(
+                    index.clone().into_obj(),
+                    fvar_id.clone().into_obj(),
+                    user_name.clone().into_obj(),
+                    Obj::boxed(bi as usize),
+                    Obj::boxed(kind as usize),
+                    p,
+                );
+                bind(&b, inst_mvars(&im, &ic, ty.clone().into_obj()), k)
+            }
+            LocalDeclView::Ldecl {
+                index,
+                fvar_id,
+                user_name,
+                r#type: ty,
+                value,
+                nondep,
+                kind,
+            } => {
+                let k = lam_2_pap(
+                    index.clone().into_obj(),
+                    fvar_id.clone().into_obj(),
+                    user_name.clone().into_obj(),
+                    Obj::boxed(nondep as usize),
+                    Obj::boxed(kind as usize),
+                    p,
+                    im.clone(),
+                    ic.clone(),
+                    value.clone().into_obj(),
+                    b.clone(),
+                );
+                bind(&b, inst_mvars(&im, &ic, ty.clone().into_obj()), k)
+            }
+            _ => unreachable!("LocalDecl has two constructors"),
+        }
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `pure (.cdecl index fvarId userName type bi kind)`.
+        pub fn ildm_lam_0(
+            index: Obj,
+            fvar_id: Obj,
+            user_name: Obj,
+            bi: u8,
+            kind: u8,
+            p: Obj,
+            ty: Obj,
+        ) -> Obj {
+            use lean_types::lean::local_context::LocalDeclApi;
+            let d = LocalDecl::cdecl(
+                Nat::from_obj(index),
+                FVarId::from_obj(fvar_id),
+                Name::from_obj(user_name),
+                Expr::from_obj(ty),
+                BinderInfo::from_repr(bi),
+                LocalDeclKind::from_repr(kind),
+            );
+            pure(&p, d.into_obj())
+        }
+        /// `pure (.ldecl index fvarId userName type value nonDep kind)`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn ildm_lam_1(
+            index: Obj,
+            fvar_id: Obj,
+            user_name: Obj,
+            ty: Obj,
+            nondep: u8,
+            kind: u8,
+            p: Obj,
+            value: Obj,
+        ) -> Obj {
+            use lean_types::lean::local_context::LocalDeclApi;
+            let d = LocalDecl::ldecl(
+                Nat::from_obj(index),
+                FVarId::from_obj(fvar_id),
+                Name::from_obj(user_name),
+                Expr::from_obj(ty),
+                Expr::from_obj(value),
+                nondep != 0,
+                LocalDeclKind::from_repr(kind),
+            );
+            pure(&p, d.into_obj())
+        }
+        /// A let declaration's value, after its type.
+        #[allow(clippy::too_many_arguments)]
+        pub fn ildm_lam_2(
+            index: Obj,
+            fvar_id: Obj,
+            user_name: Obj,
+            nondep: u8,
+            kind: u8,
+            p: Obj,
+            inst_monad: Obj,
+            inst_mctx: Obj,
+            value: Obj,
+            b: Obj,
+            ty: Obj,
+        ) -> Obj {
+            let k = lam_1_pap(
+                index,
+                fvar_id,
+                user_name,
+                ty,
+                Obj::boxed(nondep as usize),
+                Obj::boxed(kind as usize),
+                p,
+            );
+            bind(&b, inst_mvars(&inst_monad, &inst_mctx, value), k)
+        }
+    }
+}
+
+/// `hasAssignedLevelMVar l` (Lean/MetavarContext.lean, over the caller's `Monad`/`MonadMCtx`), as
+/// the compiled code builds it: `(a.hasMVar <&&> hasAssignedLevelMVar a) <||> …` with the
+/// continuations closures of the compiled lambdas (exported from here).
+pub mod has_assigned_level {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::level::{Level, LevelView};
+    use lean_types::lean::metavar_context::MonadMCtx;
+
+    lean_obj::import! {
+        pap fn lam_0_pap(pure: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj) -> Closure = "l_Lean_hasAssignedLevelMVar___redArg___lam__0___boxed" / 5;
+        pap fn lam_1_pap(l: Obj, pure: Obj, bind: Obj, k: Obj) -> Closure = "l_Lean_hasAssignedLevelMVar___redArg___lam__1___boxed" / 5;
+        pap fn lam_2_pap(pure: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj) -> Closure = "l_Lean_hasAssignedLevelMVar___redArg___lam__2___boxed" / 5;
+        pap fn lam_3_pap(pure: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj) -> Closure = "l_Lean_hasAssignedLevelMVar___redArg___lam__3___boxed" / 5;
+    }
+
+    fn bind(b: &Obj, x: Obj, k: Closure) -> Obj {
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+    fn pure_bool(p: &Obj, b: bool) -> Obj {
+        Closure::cast_ref(p).apply2(Obj::boxed(0), Obj::boxed(b as usize))
+    }
+    fn has_mvar(l: &Level) -> bool {
+        super::super::level::has_mvar(l)
+    }
+
+    /// `hasAssignedLevelMVar l`.
+    pub fn has_assigned_level_mvar(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        l: Level,
+    ) -> Obj {
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let b = inst_monad.to_bind().bind().clone();
+        match l.view() {
+            LevelView::Succ { a0: a } => {
+                let k = lam_3_pap(
+                    p.clone(),
+                    inst_monad.into_obj(),
+                    inst_mctx.into_obj(),
+                    a.clone().into_obj(),
+                );
+                bind(&b, pure_bool(&p, has_mvar(a)), k)
+            }
+            LevelView::Max { a0: a, a1: c } | LevelView::Imax { a0: a, a1: c } => {
+                let im = inst_monad.into_obj();
+                let ic = inst_mctx.into_obj();
+                let k0 = lam_0_pap(p.clone(), im.clone(), ic.clone(), c.clone().into_obj());
+                let k1 = lam_1_pap(c.clone().into_obj(), p.clone(), b.clone(), k0.into_obj());
+                let k2 = lam_2_pap(p.clone(), im, ic, a.clone().into_obj());
+                let r = bind(&b, pure_bool(&p, has_mvar(a)), k2);
+                bind(&b, r, k1)
+            }
+            LevelView::Mvar { a0: a } => {
+                super::generic::is_level_mvar_assigned(inst_monad, inst_mctx, a.clone())
+            }
+            _ => pure_bool(&p, false),
+        }
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun r => if r then hasAssignedLevelMVar l else pure false` (`<&&>`).
+        fn and_then(p: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj, r: u8) -> Obj {
+            if r == 0 {
+                pure_bool(&p, false)
+            } else {
+                has_assigned_level_mvar(
+                    Value::from_obj(inst_monad),
+                    Value::from_obj(inst_mctx),
+                    Level::from_obj(l),
+                )
+            }
+        }
+        pub fn hal_lam_0(p: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj, r: u8) -> Obj {
+            and_then(p, inst_monad, inst_mctx, l, r)
+        }
+        /// `fun r => if r then pure true else (pure l.hasMVar >>= k)` (`<||>`).
+        pub fn hal_lam_1(l: &Obj, p: Obj, b: Obj, k: Obj, r: u8) -> Obj {
+            if r != 0 {
+                return pure_bool(&p, true);
+            }
+            let x = pure_bool(&p, has_mvar(Level::cast_ref(l)));
+            Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), x, k)
+        }
+        pub fn hal_lam_2(p: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj, r: u8) -> Obj {
+            and_then(p, inst_monad, inst_mctx, l, r)
+        }
+        pub fn hal_lam_3(p: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj, r: u8) -> Obj {
+            and_then(p, inst_monad, inst_mctx, l, r)
+        }
+    }
+}
+
+/// `hasAssignedMVar e` (Lean/MetavarContext.lean, over the caller's `Monad`/`MonadMCtx`), as the
+/// compiled code builds it: `(pure x.hasMVar <&&> hasAssignedMVar x) <||> …` over the children,
+/// with the continuations closures of the compiled lambdas (exported from here).
+pub mod has_assigned {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::metavar_context::MonadMCtx;
+
+    lean_obj::import! {
+        fn list_any_m(inst_monad: Obj, f: Obj, xs: Obj) -> Obj = "l_List_anyM___redArg";
+        pap fn has_assigned_level_pap(ty: Obj, inst_monad: Obj, inst_mctx: Obj) -> Closure = "l_Lean_hasAssignedLevelMVar" / 4;
+        pap fn and_0_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__0___boxed" / 5;
+        pap fn or_1_pap(e: Obj, pure: Obj, bind: Obj, k: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__1___boxed" / 5;
+        pap fn and_2_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__2___boxed" / 5;
+        pap fn mvar_3_pap(im: Obj, ic: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__3___boxed" / 5;
+        pap fn and_4_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__4___boxed" / 5;
+        pap fn or_5_pap(e: Obj, pure: Obj, bind: Obj, k: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__5___boxed" / 5;
+        pap fn and_6_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__6___boxed" / 5;
+        pap fn and_7_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__7___boxed" / 5;
+        pap fn or_8_pap(e: Obj, pure: Obj, bind: Obj, k: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__8___boxed" / 5;
+        pap fn and_9_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__9___boxed" / 5;
+        pap fn or_10_pap(e: Obj, pure: Obj, bind: Obj, k1: Obj, k2: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__10___boxed" / 6;
+        pap fn and_11_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__11___boxed" / 5;
+        pap fn and_12_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__12___boxed" / 5;
+        pap fn and_13_pap(pure: Obj, im: Obj, ic: Obj, e: Obj) -> Closure = "l_Lean_hasAssignedMVar___redArg___lam__13___boxed" / 5;
+    }
+
+    fn bind(b: &Obj, x: Obj, k: Closure) -> Obj {
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+    fn pure_bool(p: &Obj, b: bool) -> Obj {
+        Closure::cast_ref(p).apply2(Obj::boxed(0), Obj::boxed(b as usize))
+    }
+    fn hm(e: &Expr) -> bool {
+        super::super::expr::has_mvar(e)
+    }
+    fn o(e: &Expr) -> Obj {
+        e.clone().into_obj()
+    }
+
+    /// `hasAssignedMVar e`.
+    pub fn has_assigned_mvar(inst_monad: Monad<Obj>, inst_mctx: MonadMCtx<Obj>, e: Expr) -> Obj {
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let b = inst_monad.to_bind().bind().clone();
+        let im = inst_monad.clone().into_obj();
+        let ic = inst_mctx.clone().into_obj();
+        match e.view() {
+            ExprView::Mvar { mvar_id } => {
+                let k = mvar_3_pap(im, ic, mvar_id.clone().into_obj(), p);
+                let r = super::mvar_id_is_assigned(inst_monad, inst_mctx, mvar_id.clone());
+                bind(&b, r, k)
+            }
+            ExprView::Sort { u } => {
+                super::has_assigned_level::has_assigned_level_mvar(inst_monad, inst_mctx, u.clone())
+            }
+            ExprView::Const { us, .. } => {
+                let f = has_assigned_level_pap(Obj::boxed(0), im.clone(), ic);
+                list_any_m(im, f.into_obj(), us.clone().into_obj())
+            }
+            ExprView::App { r#fn: f, arg: a } => {
+                let k0 = and_4_pap(p.clone(), im.clone(), ic.clone(), o(a));
+                let k1 = or_5_pap(o(a), p.clone(), b.clone(), k0.into_obj());
+                let k2 = and_6_pap(p.clone(), im, ic, o(f));
+                let r = bind(&b, pure_bool(&p, hm(f)), k2);
+                bind(&b, r, k1)
+            }
+            ExprView::Lam {
+                binder_type: d,
+                body,
+                ..
+            }
+            | ExprView::ForallE {
+                binder_type: d,
+                body,
+                ..
+            } => {
+                let k0 = and_0_pap(p.clone(), im.clone(), ic.clone(), o(body));
+                let k1 = or_1_pap(o(body), p.clone(), b.clone(), k0.into_obj());
+                let k2 = and_2_pap(p.clone(), im, ic, o(d));
+                let r = bind(&b, pure_bool(&p, hm(d)), k2);
+                bind(&b, r, k1)
+            }
+            ExprView::LetE {
+                r#type: t,
+                value: v,
+                body,
+                ..
+            } => {
+                let k0 = and_7_pap(p.clone(), im.clone(), ic.clone(), o(body));
+                let k1 = or_8_pap(o(body), p.clone(), b.clone(), k0.into_obj());
+                let k2 = and_9_pap(p.clone(), im.clone(), ic.clone(), o(v));
+                let k3 = or_10_pap(o(v), p.clone(), b.clone(), k2.into_obj(), k1.into_obj());
+                let k4 = and_11_pap(p.clone(), im, ic, o(t));
+                let r = bind(&b, pure_bool(&p, hm(t)), k4);
+                bind(&b, r, k3)
+            }
+            ExprView::Mdata { expr: x, .. } => {
+                let k = and_12_pap(p.clone(), im, ic, o(x));
+                bind(&b, pure_bool(&p, hm(x)), k)
+            }
+            ExprView::Proj { r#struct: x, .. } => {
+                let k = and_13_pap(p.clone(), im, ic, o(x));
+                bind(&b, pure_bool(&p, hm(x)), k)
+            }
+            _ => pure_bool(&p, false),
+        }
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun r => if r then hasAssignedMVar e else pure false` (`<&&>`).
+        fn and_then(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            if r == 0 {
+                pure_bool(&p, false)
+            } else {
+                has_assigned_mvar(Value::from_obj(im), Value::from_obj(ic), Expr::from_obj(e))
+            }
+        }
+        /// `fun r => if r then pure true else (pure e.hasMVar >>= k)` (`<||>`).
+        fn or_else(e: &Obj, p: Obj, b: Obj, k: Obj, r: u8) -> Obj {
+            if r != 0 {
+                return pure_bool(&p, true);
+            }
+            let x = pure_bool(&p, hm(Expr::cast_ref(e)));
+            Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), x, k)
+        }
+        pub fn ham_lam_0(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+        pub fn ham_lam_1(e: &Obj, p: Obj, b: Obj, k: Obj, r: u8) -> Obj {
+            or_else(e, p, b, k, r)
+        }
+        pub fn ham_lam_2(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+        /// `mvarId.isAssigned <||> mvarId.isDelayedAssigned`.
+        pub fn ham_lam_3(im: Obj, ic: Obj, m: Obj, p: Obj, r: u8) -> Obj {
+            if r != 0 {
+                return pure_bool(&p, true);
+            }
+            super::super::generic::mvar_id_is_delayed_assigned(
+                Value::from_obj(im),
+                Value::from_obj(ic),
+                MVarId::from_obj(m),
+            )
+        }
+        pub fn ham_lam_4(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+        pub fn ham_lam_5(e: &Obj, p: Obj, b: Obj, k: Obj, r: u8) -> Obj {
+            or_else(e, p, b, k, r)
+        }
+        pub fn ham_lam_6(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+        pub fn ham_lam_7(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+        pub fn ham_lam_8(e: &Obj, p: Obj, b: Obj, k: Obj, r: u8) -> Obj {
+            or_else(e, p, b, k, r)
+        }
+        pub fn ham_lam_9(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+        /// `fun r => if r then pure true else ((pure e.hasMVar >>= k1) >>= k2)`.
+        pub fn ham_lam_10(e: &Obj, p: Obj, b: Obj, k1: Obj, k2: Obj, r: u8) -> Obj {
+            if r != 0 {
+                return pure_bool(&p, true);
+            }
+            let x = pure_bool(&p, hm(Expr::cast_ref(e)));
+            let y = Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), x, k1);
+            Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), y, k2)
+        }
+        pub fn ham_lam_11(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+        pub fn ham_lam_12(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+        pub fn ham_lam_13(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+            and_then(p, im, ic, e, r)
+        }
+    }
+}
+
+/// `instantiateExprMVars e` (Lean/MetavarContext.lean, over the caller's `Monad`/`MonadMCtx`), as
+/// the compiled code builds it: `instantiateExprMVarsImp` on the current context, which it then
+/// sets.
+pub mod expr_inst {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn lam_0_pap(pure: Obj, e: Obj) -> Closure = "l_Lean_instantiateExprMVars___redArg___lam__0" / 3;
+        pap fn lam_2_pap(e: Obj, pure: Obj, modify: Obj, bind: Obj) -> Closure = "l_Lean_instantiateExprMVars___redArg___lam__2" / 5;
+        pap fn set_lam_pap(mctx: Obj) -> Closure = "l_Lean_instantiateLevelMVars___redArg___lam__1___boxed" / 2;
+    }
+
+    /// `instantiateExprMVars e`.
+    pub fn instantiate_expr_mvars(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        e: Expr,
+    ) -> Obj {
+        let b = inst_monad.to_bind().bind().clone();
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let k = lam_2_pap(e.into_obj(), p, inst_mctx.modify_m_ctx().clone(), b.clone());
+        Closure::cast_ref(&b).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_mctx.get_m_ctx().clone(),
+            k.into_obj(),
+        )
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun _ => pure e'`.
+        pub fn iem_lam_0(p: Obj, e: Obj, _unit: Obj) -> Obj {
+            Closure::cast_ref(&p).apply2(Obj::boxed(0), e)
+        }
+        /// `let (mctx', e') := instantiateExprMVarsImp mctx e; modifyMCtx (fun _ => mctx') *> pure e'`.
+        pub fn iem_lam_2(e: Obj, p: Obj, modify: Obj, b: Obj, mctx: Obj) -> Obj {
+            use lean_types::ProdApi;
+            let r = lean_calls::lean::metavar_context::instantiate_expr_m_vars_imp(
+                MetavarContext::from_obj(mctx),
+                Expr::from_obj(e),
+            );
+            let (m2, e2) = (r.fst().clone(), r.snd().clone());
+            let k = lam_0_pap(p, e2.into_obj());
+            let f = set_lam_pap(m2.into_obj());
+            let set = Closure::cast_ref(&modify).apply1(f.into_obj());
+            Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), set, k.into_obj())
+        }
+    }
+}
+
+/// `instMonadMCtxStateMMetavarContext` and `instMonadMCtxStateRefT'MetavarContextST`
+/// (Lean/MetavarContext.lean): closed terms (spec 002 FR16) built as the compiled code builds them,
+/// over the compiled `Id.instMonad` lambdas, `StateT.get`, `StateRefT'.get` and `modify`.
+pub mod state_insts {
+    use super::*;
+    use lean_obj::LeanLazy;
+    use lean_types::init::prelude::{
+        Applicative, ApplicativeApi, Functor, FunctorApi, Monad, MonadApi,
+    };
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn id_lam_0() -> Closure = "l_Id_instMonad___lam__0" / 4;
+        pap fn id_lam_1() -> Closure = "l_Id_instMonad___lam__1___boxed" / 4;
+        pap fn id_lam_2() -> Closure = "l_Id_instMonad___lam__2___boxed" / 2;
+        pap fn id_lam_3() -> Closure = "l_Id_instMonad___lam__3" / 4;
+        pap fn id_lam_4() -> Closure = "l_Id_instMonad___lam__4___boxed" / 4;
+        pap fn id_lam_5() -> Closure = "l_Id_instMonad___lam__5___boxed" / 4;
+        pap fn id_lam_6() -> Closure = "l_Id_instMonad___lam__6" / 4;
+        pap fn state_t_get(a: Obj, b: Obj, inst: Obj) -> Closure = "l_StateT_get" / 4;
+        pap fn modify_pap(a: Obj, b: Obj, inst: Obj) -> Closure = "l_modify" / 4;
+        pap fn state_ref_get(a: Obj, b: Obj, c: Obj, inst: Obj) -> Closure = "l_StateRefT_x27_get___boxed" / 5;
+        pap fn lift_t_lam_0() -> Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
+        fn inst_monad_state_of_state_t(inst: Obj) -> Obj = "l_instMonadStateOfStateTOfMonad___redArg";
+        fn inst_monad_state_of_monad_state_of(inst: Obj) -> Obj = "l_instMonadStateOfMonadStateOf___redArg";
+        fn state_ref_inst_monad_state_of(inst: Obj) -> Obj = "l_StateRefT_x27_instMonadStateOfOfMonadLiftTST___redArg";
+    }
+
+    /// `instMonadMCtxStateMMetavarContext._closed_9`: `Id`'s monad, rebuilt from its lambdas once
+    /// (the closed term the `StateM` instances below share).
+    pub(crate) static ID_MONAD: LeanLazy<Monad<Obj>> = LeanLazy::new(build_id_monad);
+    fn id_monad() -> Monad<Obj> {
+        ID_MONAD.get().clone()
+    }
+    fn build_id_monad() -> Monad<Obj> {
+        let functor = Functor::<Obj>::mk(id_lam_0().into_obj(), id_lam_1().into_obj());
+        let app = Applicative::<Obj>::mk(
+            functor,
+            Value::from_obj(id_lam_2().into_obj()),
+            Value::from_obj(id_lam_3().into_obj()),
+            Value::from_obj(id_lam_4().into_obj()),
+            Value::from_obj(id_lam_5().into_obj()),
+        );
+        Monad::<Obj>::mk(app, Value::from_obj(id_lam_6().into_obj()))
+    }
+
+    static STATE_M: LeanLazy<MonadMCtx<Obj>> = LeanLazy::new(|| {
+        let m = id_monad().into_obj();
+        let st = inst_monad_state_of_state_t(m.clone());
+        let ms = inst_monad_state_of_monad_state_of(st);
+        let get = state_t_get(Obj::boxed(0), Obj::boxed(0), m);
+        let modify = modify_pap(Obj::boxed(0), Obj::boxed(0), ms);
+        MonadMCtx::<Obj>::mk(get.into_obj(), modify.into_obj())
+    });
+    static STATE_REF_ST: LeanLazy<MonadMCtx<Obj>> = LeanLazy::new(|| {
+        let lift = lift_t_lam_0().into_obj();
+        let st = state_ref_inst_monad_state_of(lift.clone());
+        let ms = inst_monad_state_of_monad_state_of(st);
+        let get = state_ref_get(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0), lift);
+        let modify = modify_pap(Obj::boxed(0), Obj::boxed(0), ms);
+        MonadMCtx::<Obj>::mk(get.into_obj(), modify.into_obj())
+    });
+
+    /// `instMonadMCtxStateMMetavarContext`.
+    pub fn inst_monad_mctx_state_m() -> MonadMCtx<Obj> {
+        STATE_M.get().clone()
+    }
+    /// `instMonadMCtxStateRefT'MetavarContextST` (its `ω` erased).
+    pub fn inst_monad_mctx_state_ref_st() -> MonadMCtx<Obj> {
+        STATE_REF_ST.get().clone()
+    }
+}
+
+/// `LevelMVarToParam.instMonadMCtxM` and `LevelMVarToParam.instMonadCacheExprStructEqExprM`
+/// (Lean/MetavarContext.lean, `M := ReaderT Context (StateM State)`): closed terms built as the
+/// compiled code builds them, over `StateT`'s monad at `Id` (spec 002 FR16).
+pub mod level_mvar_to_param_insts {
+    use super::*;
+    use lean_obj::LeanLazy;
+    use lean_types::init::prelude::{
+        Applicative, ApplicativeApi, Functor, FunctorApi, Monad, MonadApi,
+    };
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn state_t_map(a: Obj, b: Obj, inst: Obj) -> Closure = "l_StateT_map" / 8;
+        pap fn state_t_lam_1(inst: Obj) -> Closure = "l_StateT_instMonad___redArg___lam__1" / 6;
+        pap fn state_t_pure(a: Obj, b: Obj, inst: Obj) -> Closure = "l_StateT_pure" / 6;
+        pap fn state_t_lam_4(inst: Obj) -> Closure = "l_StateT_instMonad___redArg___lam__4" / 6;
+        pap fn state_t_lam_7(inst: Obj) -> Closure = "l_StateT_instMonad___redArg___lam__7" / 6;
+        pap fn state_t_lam_9(inst: Obj) -> Closure = "l_StateT_instMonad___redArg___lam__9" / 6;
+        pap fn state_t_bind(a: Obj, b: Obj, inst: Obj) -> Closure = "l_StateT_bind" / 8;
+        pap fn reader_t_bind(a: Obj, b: Obj, inst: Obj, c: Obj, d: Obj, x: Obj, f: Obj) -> Closure = "l_ReaderT_bind___boxed" / 8;
+        pap fn lam_0_pap() -> Closure = "l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__0___boxed" / 2;
+        pap fn lam_1_pap() -> Closure = "l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__1___boxed" / 3;
+        pap fn lam_2_pap() -> Closure = "l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM___lam__2___boxed" / 3;
+        pap fn beq_pap() -> Closure = "l_Lean_ExprStructEq_beq___boxed" / 2;
+        pap fn hash_pap() -> Closure = "l_Lean_ExprStructEq_hash___boxed" / 1;
+        pap fn cache_lam_0_pap(beq: Obj, hash: Obj) -> Closure = "l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM___lam__0___boxed" / 5;
+        pap fn cache_lam_1_pap(beq: Obj, hash: Obj) -> Closure = "l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM___lam__1___boxed" / 6;
+        fn hash_map_get_q(beq: Obj, hash: Obj, m: Obj, k: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___redArg";
+        fn hash_map_insert(beq: Obj, hash: Obj, m: Obj, k: Obj, v: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_insert___redArg";
+    }
+
+    /// `_closed_12`: `StateT σ Id`'s monad (`StateT.instMonad` at `Id`, its fields as paps).
+    static STATE_MONAD: LeanLazy<Monad<Obj>> = LeanLazy::new(|| {
+        let id = super::state_insts::ID_MONAD.get().clone().into_obj();
+        let e = || Obj::boxed(0);
+        let functor = Functor::<Obj>::mk(
+            state_t_map(e(), e(), id.clone()).into_obj(),
+            state_t_lam_1(id.clone()).into_obj(),
+        );
+        let app = Applicative::<Obj>::mk(
+            functor,
+            Value::from_obj(state_t_pure(e(), e(), id.clone()).into_obj()),
+            Value::from_obj(state_t_lam_4(id.clone()).into_obj()),
+            Value::from_obj(state_t_lam_7(id.clone()).into_obj()),
+            Value::from_obj(state_t_lam_9(id.clone()).into_obj()),
+        );
+        Monad::<Obj>::mk(app, Value::from_obj(state_t_bind(e(), e(), id).into_obj()))
+    });
+    static INST_MONAD_MCTX: LeanLazy<MonadMCtx<Obj>> = LeanLazy::new(|| {
+        let e = || Obj::boxed(0);
+        let get = reader_t_bind(
+            e(),
+            e(),
+            STATE_MONAD.get().clone().into_obj(),
+            e(),
+            e(),
+            lam_0_pap().into_obj(),
+            lam_1_pap().into_obj(),
+        );
+        MonadMCtx::<Obj>::mk(get.into_obj(), lam_2_pap().into_obj())
+    });
+    static INST_MONAD_CACHE: LeanLazy<Obj> = LeanLazy::new(|| {
+        let (beq, hash) = (beq_pap().into_obj(), hash_pap().into_obj());
+        let find = cache_lam_0_pap(beq.clone(), hash.clone());
+        let cache = cache_lam_1_pap(beq, hash);
+        use lean_types::lean::util::monad_cache::{MonadCache, MonadCacheApi};
+        MonadCache::<Obj, Obj, Obj>::mk(find.into_obj(), cache.into_obj()).into_obj()
+    });
+
+    /// `LevelMVarToParam.instMonadMCtxM`.
+    pub fn inst_monad_mctx_m() -> MonadMCtx<Obj> {
+        INST_MONAD_MCTX.get().clone()
+    }
+    /// `LevelMVarToParam.instMonadCacheExprStructEqExprM`.
+    pub fn inst_monad_cache_m() -> Obj {
+        INST_MONAD_CACHE.get().clone()
+    }
+
+    /// `{ s with mctx/cache := v }` on `LevelMVarToParam.State`, in place when unshared.
+    fn set_field(st: Obj, i: usize, f: impl FnOnce(Obj) -> Obj) -> Obj {
+        let mut st = st;
+        {
+            let mut c = st.make_mut().expect("LevelMVarToParam.State");
+            let v = c.take(i);
+            c.set(i, f(v));
+        }
+        st
+    }
+    fn pair(a: Obj, b: Obj) -> Obj {
+        lean_types::Prod::<Obj, Obj>::new(a, b).into_obj()
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `get`: `fun _ s => (s, s)`.
+        pub fn lmp_lam_0(_ctx: &Obj, s: Obj) -> Obj {
+            pair(s.clone(), s)
+        }
+        /// `fun s _ st => (s.mctx, st)`.
+        pub fn lmp_lam_1(s: &Obj, _ctx: &Obj, st: Obj) -> Obj {
+            let mctx = s.ctor().expect("LevelMVarToParam.State").field(0).clone();
+            pair(mctx, st)
+        }
+        /// `modifyMCtx f`: `((), { st with mctx := f st.mctx })`.
+        pub fn lmp_lam_2(f: Obj, _ctx: &Obj, st: Obj) -> Obj {
+            let st = set_field(st, 0, |m| Closure::cast_ref(&f).apply1(m));
+            pair(Obj::boxed(0), st)
+        }
+        /// `findCached? key`: `(st.cache.get? key, st)`.
+        pub fn lmp_cache_lam_0(beq: Obj, hash: Obj, key: Obj, _ctx: &Obj, st: Obj) -> Obj {
+            let cache = st.ctor().expect("LevelMVarToParam.State").field(3).clone();
+            pair(hash_map_get_q(beq, hash, cache, key), st)
+        }
+        /// `cache key val`: `((), { st with cache := st.cache.insert key val })`.
+        pub fn lmp_cache_lam_1(
+            beq: Obj,
+            hash: Obj,
+            key: Obj,
+            val: Obj,
+            _ctx: &Obj,
+            st: Obj,
+        ) -> Obj {
+            let st = set_field(st, 3, |c| hash_map_insert(beq, hash, c, key, val));
+            pair(Obj::boxed(0), st)
+        }
+    }
+}
+
+/// `MkBinding.instMonadMCtxM` and `MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM`
+/// (Lean/MetavarContext.lean, `M := ReaderT Context (EStateM Exception State)`): closed terms built
+/// as the compiled code builds them, over `EStateM`'s monad (spec 002 FR16).
+pub mod mk_binding_insts {
+    use super::*;
+    use lean_obj::LeanLazy;
+    use lean_types::init::prelude::{
+        Applicative, ApplicativeApi, Functor, FunctorApi, Monad, MonadApi,
+    };
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn estate_map(a: Obj, b: Obj) -> Closure = "l_EStateM_map" / 7;
+        pap fn estate_lam_0() -> Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
+        pap fn estate_pure(a: Obj, b: Obj) -> Closure = "l_EStateM_pure" / 5;
+        pap fn estate_lam_1() -> Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
+        pap fn estate_lam_2() -> Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
+        pap fn estate_seq_right(a: Obj, b: Obj) -> Closure = "l_EStateM_seqRight" / 7;
+        pap fn estate_bind(a: Obj, b: Obj) -> Closure = "l_EStateM_bind" / 7;
+        pap fn reader_t_bind(a: Obj, b: Obj, inst: Obj, c: Obj, d: Obj, x: Obj, f: Obj) -> Closure = "l_ReaderT_bind___boxed" / 8;
+        pap fn lam_0_pap() -> Closure = "l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__0___boxed" / 2;
+        pap fn lam_1_pap() -> Closure = "l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__1___boxed" / 3;
+        pap fn lam_2_pap() -> Closure = "l_Lean_MetavarContext_MkBinding_instMonadMCtxM___lam__2___boxed" / 3;
+        pap fn cache_lam_0_pap() -> Closure = "l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM___lam__0___boxed" / 3;
+        pap fn cache_lam_1_pap() -> Closure = "l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM___lam__1___boxed" / 3;
+    }
+
+    /// `_closed_12`: `EStateM ε σ`'s monad (`EStateM.instMonad`, its fields as paps).
+    static ESTATE_MONAD: LeanLazy<Monad<Obj>> = LeanLazy::new(|| {
+        let e = || Obj::boxed(0);
+        let functor =
+            Functor::<Obj>::mk(estate_map(e(), e()).into_obj(), estate_lam_0().into_obj());
+        let app = Applicative::<Obj>::mk(
+            functor,
+            Value::from_obj(estate_pure(e(), e()).into_obj()),
+            Value::from_obj(estate_lam_1().into_obj()),
+            Value::from_obj(estate_lam_2().into_obj()),
+            Value::from_obj(estate_seq_right(e(), e()).into_obj()),
+        );
+        Monad::<Obj>::mk(app, Value::from_obj(estate_bind(e(), e()).into_obj()))
+    });
+    /// `_closed_0`: `get` (`fun _ s => .ok s s`).
+    static GET: LeanLazy<Obj> = LeanLazy::new(|| lam_0_pap().into_obj());
+    static INST_MONAD_MCTX: LeanLazy<MonadMCtx<Obj>> = LeanLazy::new(|| {
+        let e = || Obj::boxed(0);
+        let get = reader_t_bind(
+            e(),
+            e(),
+            ESTATE_MONAD.get().clone().into_obj(),
+            e(),
+            e(),
+            GET.get().clone(),
+            lam_1_pap().into_obj(),
+        );
+        MonadMCtx::<Obj>::mk(get.into_obj(), lam_2_pap().into_obj())
+    });
+    static INST_CACHE_ADAPTER: LeanLazy<Obj> = LeanLazy::new(|| {
+        use lean_obj::Obj as O;
+        let e = || O::boxed(0);
+        let get_cache = reader_t_bind(
+            e(),
+            e(),
+            ESTATE_MONAD.get().clone().into_obj(),
+            e(),
+            e(),
+            GET.get().clone(),
+            cache_lam_1_pap().into_obj(),
+        );
+        let modify_cache = cache_lam_0_pap();
+        lean_types::Prod::<Obj, Obj>::new(get_cache.into_obj(), modify_cache.into_obj()).into_obj()
+    });
+
+    /// `MkBinding.instMonadMCtxM`.
+    pub fn inst_monad_mctx_m() -> MonadMCtx<Obj> {
+        INST_MONAD_MCTX.get().clone()
+    }
+    /// `MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM` (`MonadHashMapCacheAdapter.mk
+    /// getCache modifyCache`, a two-field constructor like `Prod.mk`).
+    pub fn inst_cache_adapter_m() -> Obj {
+        INST_CACHE_ADAPTER.get().clone()
+    }
+
+    /// `{ s with field i := f s.field_i }` on `MkBinding.State`, in place when unshared.
+    fn set_field(st: Obj, i: usize, f: impl FnOnce(Obj) -> Obj) -> Obj {
+        let mut st = st;
+        {
+            let mut c = st.make_mut().expect("MkBinding.State");
+            let v = c.take(i);
+            c.set(i, f(v));
+        }
+        st
+    }
+    /// `EStateM.Result.ok a s`.
+    fn ok(a: Obj, s: Obj) -> Obj {
+        lean_types::Prod::<Obj, Obj>::new(a, s).into_obj()
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `get`: `fun _ s => .ok s s`.
+        pub fn mkb_lam_0(_ctx: &Obj, s: Obj) -> Obj {
+            ok(s.clone(), s)
+        }
+        /// `fun s _ st => .ok s.mctx st`.
+        pub fn mkb_lam_1(s: &Obj, _ctx: &Obj, st: Obj) -> Obj {
+            ok(s.ctor().expect("MkBinding.State").field(0).clone(), st)
+        }
+        /// `modifyMCtx f`: `.ok () { st with mctx := f st.mctx }`.
+        pub fn mkb_lam_2(f: Obj, _ctx: &Obj, st: Obj) -> Obj {
+            let st = set_field(st, 0, |m| Closure::cast_ref(&f).apply1(m));
+            ok(Obj::boxed(0), st)
+        }
+        /// `modifyCache f`: `.ok () { st with cache := f st.cache }`.
+        pub fn mkb_cache_lam_0(f: Obj, _ctx: &Obj, st: Obj) -> Obj {
+            let st = set_field(st, 3, |c| Closure::cast_ref(&f).apply1(c));
+            ok(Obj::boxed(0), st)
+        }
+        /// `getCache`: `fun s _ st => .ok s.cache st`.
+        pub fn mkb_cache_lam_1(s: &Obj, _ctx: &Obj, st: Obj) -> Obj {
+            ok(s.ctor().expect("MkBinding.State").field(3).clone(), st)
+        }
+    }
+}
+
+/// `MkBinding.instToStringException` (Lean/MetavarContext.lean): `⟨fun (.revertFailure _ lctx
+/// toRevert decl) => "failed to revert …"⟩`, a closure of the compiled lambda over `ToString
+/// String`, as the compiled code builds it (spec 002 FR16).
+pub mod mk_binding_exception {
+    use super::*;
+    use lean_obj::{LString, LeanLazy};
+    use lean_types::lean::local_context::LocalContext;
+
+    lean_obj::import! {
+        pap fn lam_1_pap(inst: Obj) -> Closure = "l_Lean_MetavarContext_MkBinding_instToStringException___lam__1" / 2;
+        pap fn to_string_string_pap() -> Closure = "l_instToStringString___lam__0___boxed" / 1;
+    }
+
+    static INST: LeanLazy<Obj> =
+        LeanLazy::new(|| lam_1_pap(to_string_string_pap().into_obj()).into_obj());
+
+    /// `MkBinding.instToStringException`.
+    pub fn inst_to_string_exception() -> Obj {
+        INST.get().clone()
+    }
+
+    fn quoted_user_name(lctx: &LocalContext, x: &Expr) -> String {
+        let d = crate::vocab::local_context::get_fvar_bang(lctx.clone(), x);
+        let n = lean_calls::init::data::to_string::name::to_string(
+            crate::vocab::local_context::user_name(&d),
+            true,
+        );
+        format!("'{}'", n.as_str())
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun x => "'" ++ toString (lctx.getFVar! x).userName ++ "'"`.
+        pub fn mkb_ex_lam_0(lctx: Obj, x: &Obj) -> Obj {
+            LString::new(&quoted_user_name(
+                &LocalContext::from_obj(lctx),
+                Expr::cast_ref(x),
+            ))
+            .into_obj()
+        }
+        /// The message: the reverted variables (`toString` of the array), then the declaration.
+        pub fn mkb_ex_lam_1(_inst: Obj, ex: Obj) -> Obj {
+            let c = ex.ctor().expect("MkBinding.Exception");
+            let lctx = LocalContext::cast_ref(c.field(1));
+            let to_revert = lean_obj::LArray::<Expr>::cast_ref(c.field(2));
+            let decl = LString::cast_ref(c.field(3)).as_str().to_string();
+            let names: Vec<String> = to_revert
+                .iter()
+                .map(|x| quoted_user_name(lctx, x))
+                .collect();
+            LString::new(&format!(
+                "failed to revert #[{}], '{decl}' depends on them, and it is an auxiliary declaration created by the elaborator (possible solution: use tactic 'clear' to remove '{decl}' from local context)",
+                names.join(", ")
+            ))
+            .into_obj()
+        }
+    }
+}
