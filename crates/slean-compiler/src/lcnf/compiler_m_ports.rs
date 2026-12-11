@@ -925,3 +925,569 @@ pub mod subst_entries {
         crate::lcnf::compiler_m::norm_expr_go(&subst(s), &ex, translator)
     }
 }
+
+/// Port entries of `Lean.Compiler.LCNF.CompilerM` (`src/Lean/Compiler/LCNF/CompilerM.lean`):
+/// `CompilerM`'s `Monad` and `AddMessageContext` instances, `withPhase`, `modifyLCtx`,
+/// `CompilerM.run`, `NormalizerM`'s `MonadFVarSubst` instance, the normalizers generic over a
+/// monad lifting `CompilerM`, and `CacheExtension`.
+pub mod m_entries {
+    use super::*;
+    use lean_obj::closure::{Closure, est_out};
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::init::prelude::{BEq, Hashable, Inhabited, Monad as MonadG, MonadLiftT};
+    use lean_types::lean::compiler::lcnf::compiler_m::{
+        CacheExtension, Context, MonadFVarSubst, NormFVarResult, NormFVarResultView, State,
+    };
+    use lean_types::monad::CoreM;
+
+    type MonadI = MonadG<Obj>;
+    type Lift = MonadLiftT<Obj, Obj>;
+    type MFS = MonadFVarSubst<Obj>;
+
+    lean_obj::import! {
+        fn state_ref_t_inst_monad(m: Obj) -> Obj = "l_StateRefT_x27_instMonad___redArg";
+        pap fn reader_map_pap(f: Obj) -> Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+        pap fn reader_map_const_pap(f: Obj) -> Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+        pap fn reader_seq_right_pap(x: Obj) -> Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+        pap fn reader_seq_left_pap(x: Obj) -> Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+        pap fn reader_seq_pap(x: Obj) -> Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+        pap fn reader_t_read_pap(a: Obj, b: Obj, m: Obj) -> Closure = "l_ReaderT_read___boxed" / 4;
+        pap fn compiler_m_pure_pap() -> Closure = "l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed" / 7;
+        pap fn compiler_m_bind_pap() -> Closure = "l_Lean_Compiler_LCNF_instMonadCompilerM___lam__1___boxed" / 9;
+        pap fn add_message_context_lam_0_pap() -> Closure = "l_Lean_Compiler_LCNF_instAddMessageContextCompilerM___lam__0___boxed" / 6;
+        pap fn update_param_imp_pap(pu: Obj, p: Obj, ty: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_CompilerM_0__Lean_Compiler_LCNF_updateParamImp___boxed" / 8;
+        pap fn update_let_decl_imp_pap(pu: Obj, decl: Obj, ty: Obj, v: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_CompilerM_0__Lean_Compiler_LCNF_updateLetDeclImp___boxed" / 9;
+        pap fn mk_return_erased_pap(pu: Obj) -> Closure = "l_Lean_Compiler_LCNF_mkReturnErased___boxed" / 6;
+        pap fn norm_fun_decl_imp_pap(pu: Obj, t: Obj, decl: Obj, s: Obj) -> Closure = "l_Lean_Compiler_LCNF_normFunDeclImp___boxed" / 9;
+        pap fn norm_code_imp_pap(pu: Obj, t: Obj, code: Obj, s: Obj) -> Closure = "l_Lean_Compiler_LCNF_normCodeImp___boxed" / 9;
+        pap fn norm_param_lam_0_pap(pu: Obj, p: Obj, lift: Obj) -> Closure = "l_Lean_Compiler_LCNF_normParam___redArg___lam__0___boxed" / 4;
+        pap fn norm_param_lam_1_pap(pu: Obj, t: Obj, ty: Obj, pure: Obj) -> Closure = "l_Lean_Compiler_LCNF_normParam___redArg___lam__1___boxed" / 5;
+        pap fn norm_param_boxed_pap(e: Obj, pu: Obj, t: Obj, lift: Obj, monad: Obj, get_subst: Obj) -> Closure = "l_Lean_Compiler_LCNF_normParam___boxed" / 7;
+        fn map_mono_m_go(e1: Obj, e2: Obj, monad: Obj, f: Obj, i: Obj, xs: Obj) -> Obj = "l___private_Init_Data_Array_BasicAux_0__mapMonoMImp_go";
+        pap fn norm_let_decl_lam_0_pap(pu: Obj, decl: Obj, lift: Obj, ty: Obj) -> Closure = "l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__0___boxed" / 5;
+        pap fn norm_let_decl_lam_1_pap(pu: Obj, v: Obj, t: Obj, pure: Obj) -> Closure = "l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__1___boxed" / 5;
+        pap fn norm_let_decl_lam_2_pap(pu: Obj, decl: Obj, lift: Obj, v: Obj, t: Obj, pure: Obj, bind: Obj, get_subst: Obj) -> Closure = "l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__2___boxed" / 9;
+        pap fn norm_fun_decl_lam_0_pap(pu: Obj, t: Obj, decl: Obj, lift: Obj) -> Closure = "l_Lean_Compiler_LCNF_normFunDecl___redArg___lam__0___boxed" / 5;
+        pap fn norm_code_lam_0_pap(pu: Obj, t: Obj, code: Obj, lift: Obj) -> Closure = "l_Lean_Compiler_LCNF_normCode___redArg___lam__0___boxed" / 5;
+    }
+
+    lean_obj::global! {
+        pub static CORE_INST_MONAD: Obj = "l_Lean_Core_instMonadCoreM";
+    }
+
+    fn app(f: &Obj, args: Vec<Obj>) -> Obj {
+        Closure::cast_ref(f).apply(args)
+    }
+
+    fn field(o: &Obj, i: usize) -> Obj {
+        o.ctor().expect("a structure").field(i).clone()
+    }
+
+    fn e() -> Obj {
+        Obj::boxed(0)
+    }
+
+    fn bx(b: bool) -> Obj {
+        Obj::boxed(b as usize)
+    }
+
+    /// `ReaderT ρ m`'s `Monad` over `m`'s, with the given `pure` and `bind`
+    /// (`ReaderT.instMonad`'s functor and sequencing over `m`'s).
+    fn reader_monad(base: &Obj, pure: Obj, bind: Obj) -> Obj {
+        let app_inst = field(base, 0);
+        let functor = field(&app_inst, 0);
+        let f = Obj::new_ctor(
+            0,
+            [
+                reader_map_pap(functor.clone()).into_obj(),
+                reader_map_const_pap(functor).into_obj(),
+            ],
+            0,
+        )
+        .finish();
+        let a = Obj::new_ctor(
+            0,
+            [
+                f,
+                pure,
+                reader_seq_pap(field(&app_inst, 2)).into_obj(),
+                reader_seq_left_pap(field(&app_inst, 3)).into_obj(),
+                reader_seq_right_pap(field(&app_inst, 4)).into_obj(),
+            ],
+            0,
+        )
+        .finish();
+        Obj::new_ctor(0, [a, bind], 0).finish()
+    }
+
+    /// `instMonadCompilerM`: `ReaderT CompilerM.Context (StateRefT CompilerM.State CoreM)`'s
+    /// `Monad`, with its own `pure` and `bind`.
+    pub fn inst_monad_compiler_m() -> Obj {
+        let st = state_ref_t_inst_monad(CORE_INST_MONAD.get().clone());
+        reader_monad(
+            &st,
+            compiler_m_pure_pap().into_obj(),
+            compiler_m_bind_pap().into_obj(),
+        )
+    }
+
+    /// `instMonadCompilerM._lam_0 a`: `pure a`.
+    pub fn inst_monad_compiler_m_lam_0(a: Obj, _c: &Obj, _s: &Obj, _cc: &Obj, _cs: &Obj) -> Obj {
+        est_out(Ok(a))
+    }
+
+    /// `instMonadCompilerM._lam_1 x f`: `x >>= f`.
+    pub fn inst_monad_compiler_m_lam_1(
+        x: Obj,
+        f: Obj,
+        c: &Obj,
+        s: &Obj,
+        cc: &Obj,
+        cs: &Obj,
+    ) -> Obj {
+        let args = || vec![c.clone(), s.clone(), cc.clone(), cs.clone(), e()];
+        let r = app(&x, args());
+        match lean_obj::closure::decode_est_out(r) {
+            Ok(v) => {
+                let mut a = vec![v];
+                a.extend(args());
+                app(&f, a)
+            }
+            Err(err) => est_out(Err(err)),
+        }
+    }
+
+    /// `withPhase phase x`: `x` with the context's phase replaced.
+    pub fn with_phase(m: &mut CompilerM<'_>, phase: Phase, x: Obj) -> Res<Obj> {
+        let ctx = Context::mk(phase, m.ctx().config().clone());
+        m.with_ctx(&ctx, |m| Closure::cast_ref(&x).call(m, vec![]))
+            .map_err(Exception::from_obj)
+    }
+
+    /// `modifyLCtx f`.
+    pub fn modify_lctx(m: &mut CompilerM<'_>, f: Obj) -> Res<()> {
+        crate::lcnf::compiler_m::modify_lctx(m, |lctx| {
+            lean_types::lean::compiler::lcnf::l_ctx::LCtx::from_obj(app(&f, vec![lctx.into_obj()]))
+        });
+        Ok(())
+    }
+
+    /// `instAddMessageContextCompilerM`.
+    pub fn inst_add_message_context_compiler_m() -> Obj {
+        add_message_context_lam_0_pap().into_obj()
+    }
+
+    /// `instAddMessageContextCompilerM._lam_0 msgData`: `msgData` under the environment, the
+    /// local context (as a `LocalContext` of the current purity) and the options.
+    pub fn inst_add_message_context_compiler_m_lam_0(
+        msg: Obj,
+        c: &Obj,
+        s: &Obj,
+        cc: &Obj,
+        cs: &Obj,
+    ) -> Obj {
+        let core_st = lean_calls::init::system::st::r_ref_get_(<lean_types::init::system::st::Ref<
+            Obj,
+            Obj,
+        > as Value>::cast_ref(cs));
+        let env = field(&core_st, 0);
+        let st = lean_calls::init::system::st::r_ref_get_(<lean_types::init::system::st::Ref<
+            Obj,
+            Obj,
+        > as Value>::cast_ref(s));
+        let phase = Context::cast_ref(c).phase();
+        let pu = phase_to_purity(phase);
+        let lctx = lean_calls::lean::compiler::lcnf::l_ctx::to_local_context(
+            lean_types::lean::compiler::lcnf::l_ctx::LCtx::cast_ref(&field(&st, 0)),
+            pu as u8,
+        );
+        let opts = lean_calls::lean::core_m::checked_options(
+            lean_types::lean::core_m::Context::cast_ref(cc),
+        );
+        // `{}` : `MetavarContext`.
+        let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+            .get()
+            .as_obj()
+            .clone();
+        let dctx = Obj::new_ctor(0, [env, mctx, lctx.into_obj(), opts.into_obj()], 0).finish();
+        est_out(Ok(Obj::new_ctor(3, [dctx, msg], 0).finish()))
+    }
+
+    /// `instMonadFVarSubstNormalizerM`: `getSubst := read`.
+    pub fn inst_monad_fvar_subst_normalizer_m(_pu: Purity, _t: bool) -> MFS {
+        MFS::from_obj(reader_t_read_pap(e(), e(), inst_monad_compiler_m()).into_obj())
+    }
+
+    /// `CompilerM.run x s phase`: `x` under `{ phase, config := toConfigOptions (← getOptions) }`
+    /// from the state `s`, its final state dropped.
+    pub fn compiler_m_run(m: &mut CoreM<'_>, x: Obj, s: State, phase: Phase) -> Res<Obj> {
+        let config = crate::lcnf::public_decls_ext::to_config_options(m.options());
+        let ctx = Context::mk(phase, config);
+        let (r, _) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |m2| {
+            let mut m3 = m2.reborrow();
+            Closure::cast_ref(&x).call(&mut m3, vec![])
+        });
+        r.map_err(Exception::from_obj)
+    }
+
+    /// `normParam p`: `p.update (← normExpr p.type)`.
+    pub fn norm_param(
+        pu: Purity,
+        t: bool,
+        lift: Lift,
+        monad: MonadI,
+        get_subst: MFS,
+        p: Param,
+    ) -> Obj {
+        let m = monad.into_obj();
+        let (pure, bind) = (field(&field(&m, 0), 1), field(&m, 1));
+        let p = p.into_obj();
+        let ty = field(&p, 2);
+        let k = norm_param_lam_0_pap(bx(pu as u8 != 0), p, lift.into_obj()).into_obj();
+        let ne = norm_param_lam_1_pap(bx(pu as u8 != 0), bx(t), ty, pure).into_obj();
+        let x = app(&bind, vec![e(), e(), get_subst.into_obj(), ne]);
+        app(&bind, vec![e(), e(), x, k])
+    }
+
+    /// `normParam._redArg._lam_0 pu p lift ty`: `liftM (p.update ty)`.
+    pub fn norm_param_lam_0(pu: u8, p: Obj, lift: Obj, ty: Obj) -> Obj {
+        app(
+            &lift,
+            vec![
+                e(),
+                update_param_imp_pap(Obj::boxed(pu as usize), p, ty).into_obj(),
+            ],
+        )
+    }
+
+    /// `normParam._redArg._lam_1 pu t ty pure s`: `pure (normExprImp s ty t)`.
+    pub fn norm_param_lam_1(_pu: u8, t: u8, ty: Obj, pure: Obj, s: &Obj) -> Obj {
+        let r = crate::lcnf::compiler_m::norm_expr_go(&subst(s), &Expr::from_obj(ty), t != 0);
+        app(&pure, vec![e(), r.into_obj()])
+    }
+
+    /// `normParams ps`: `ps.mapMonoM normParam`.
+    pub fn norm_params(
+        pu: Purity,
+        t: bool,
+        lift: Lift,
+        monad: MonadI,
+        get_subst: MFS,
+        ps: LArray<Param>,
+    ) -> Obj {
+        let m = monad.into_obj();
+        let f = norm_param_boxed_pap(
+            e(),
+            bx(pu as u8 != 0),
+            bx(t),
+            lift.into_obj(),
+            m.clone(),
+            get_subst.into_obj(),
+        );
+        map_mono_m_go(e(), e(), m, f.into_obj(), Obj::boxed(0), ps.into_obj())
+    }
+
+    /// `normLetDecl decl`: `decl.update (← normExpr decl.type) (← normLetValue decl.value)`.
+    pub fn norm_let_decl(
+        pu: Purity,
+        t: bool,
+        lift: Lift,
+        monad: MonadI,
+        get_subst: MFS,
+        decl: LetDecl,
+    ) -> Obj {
+        let m = monad.into_obj();
+        let (pure, bind) = (field(&field(&m, 0), 1), field(&m, 1));
+        let decl = decl.into_obj();
+        let (ty, v) = (field(&decl, 2), field(&decl, 3));
+        let get_subst = get_subst.into_obj();
+        let k = norm_let_decl_lam_2_pap(
+            bx(pu as u8 != 0),
+            decl,
+            lift.into_obj(),
+            v,
+            bx(t),
+            pure.clone(),
+            bind.clone(),
+            get_subst.clone(),
+        )
+        .into_obj();
+        let ne = norm_param_lam_1_pap(bx(pu as u8 != 0), bx(t), ty, pure).into_obj();
+        let x = app(&bind, vec![e(), e(), get_subst, ne]);
+        app(&bind, vec![e(), e(), x, k])
+    }
+
+    /// `normLetDecl._redArg._lam_0 pu decl lift ty v`: `liftM (decl.update ty v)`.
+    pub fn norm_let_decl_lam_0(pu: u8, decl: Obj, lift: Obj, ty: Obj, v: Obj) -> Obj {
+        let u = update_let_decl_imp_pap(Obj::boxed(pu as usize), decl, ty, v);
+        app(&lift, vec![e(), u.into_obj()])
+    }
+
+    /// `normLetDecl._redArg._lam_1 pu v t pure s`: `pure (normLetValueImp s v t)`.
+    pub fn norm_let_decl_lam_1(_pu: u8, v: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
+        let r =
+            crate::lcnf::compiler_m::norm_let_value_imp(&subst(s), &LetValue::from_obj(v), t != 0);
+        app(&pure, vec![e(), r.into_obj()])
+    }
+
+    /// `normLetDecl._redArg._lam_2 … ty`: the value normalized, then the declaration updated.
+    #[allow(clippy::too_many_arguments)]
+    pub fn norm_let_decl_lam_2(
+        pu: u8,
+        decl: Obj,
+        lift: Obj,
+        v: Obj,
+        t: u8,
+        pure: Obj,
+        bind: Obj,
+        get_subst: Obj,
+        ty: Obj,
+    ) -> Obj {
+        let k = norm_let_decl_lam_0_pap(Obj::boxed(pu as usize), decl, lift, ty).into_obj();
+        let nv = norm_let_decl_lam_1_pap(Obj::boxed(pu as usize), v, Obj::boxed(t as usize), pure)
+            .into_obj();
+        let x = app(&bind, vec![e(), e(), get_subst, nv]);
+        app(&bind, vec![e(), e(), x, k])
+    }
+
+    /// `withNormFVarResult result x`: `x fvarId` for `.fvar fvarId`, else `mkReturnErased`.
+    pub fn with_norm_fvar_result(
+        pu: Purity,
+        lift: Lift,
+        _monad: &MonadI,
+        result: NormFVarResult,
+        x: Obj,
+    ) -> Obj {
+        match result.view() {
+            NormFVarResultView::Fvar { fvar_id } => app(&x, vec![fvar_id.clone().into_obj()]),
+            NormFVarResultView::Erased => app(
+                lift.as_obj(),
+                vec![e(), mk_return_erased_pap(bx(pu as u8 != 0)).into_obj()],
+            ),
+        }
+    }
+
+    /// `normFunDecl decl`: `normFunDeclImp decl (← getSubst)`.
+    pub fn norm_fun_decl(
+        pu: Purity,
+        t: bool,
+        lift: Lift,
+        monad: MonadI,
+        get_subst: MFS,
+        decl: FunDecl,
+    ) -> Obj {
+        let bind = field(monad.as_obj(), 1);
+        let k = norm_fun_decl_lam_0_pap(bx(pu as u8 != 0), bx(t), decl.into_obj(), lift.into_obj());
+        app(&bind, vec![e(), e(), get_subst.into_obj(), k.into_obj()])
+    }
+
+    /// `normFunDecl._redArg._lam_0 pu t decl lift s`: `liftM (normFunDeclImp decl s)`.
+    pub fn norm_fun_decl_lam_0(pu: u8, t: u8, decl: Obj, lift: Obj, s: Obj) -> Obj {
+        let x = norm_fun_decl_imp_pap(Obj::boxed(pu as usize), Obj::boxed(t as usize), decl, s);
+        app(&lift, vec![e(), x.into_obj()])
+    }
+
+    /// `normCode code`: `normCodeImp code (← getSubst)`.
+    pub fn norm_code(
+        pu: Purity,
+        t: bool,
+        lift: Lift,
+        monad: MonadI,
+        get_subst: MFS,
+        code: Code,
+    ) -> Obj {
+        let bind = field(monad.as_obj(), 1);
+        let k = norm_code_lam_0_pap(bx(pu as u8 != 0), bx(t), code.into_obj(), lift.into_obj());
+        app(&bind, vec![e(), e(), get_subst.into_obj(), k.into_obj()])
+    }
+
+    /// `normCode._redArg._lam_0 pu t code lift s`: `liftM (normCodeImp code s)`.
+    pub fn norm_code_lam_0(pu: u8, t: u8, code: Obj, lift: Obj, s: Obj) -> Obj {
+        let x = norm_code_imp_pap(Obj::boxed(pu as usize), Obj::boxed(t as usize), code, s);
+        app(&lift, vec![e(), x.into_obj()])
+    }
+
+    lean_obj::import! {
+        pap fn eio_pure_pap(e1: Obj, e2: Obj, a: Obj) -> Closure = "l_instMonadEIO___aux__5___boxed" / 4;
+        pap fn cache_replay_pap(beq: Obj, hash: Obj, inh: Obj) -> Closure = "l_Lean_Compiler_LCNF_CacheExtension_register___redArg___lam__1___boxed" / 7;
+        pap fn cache_replay_step_pap(beq: Obj, hash: Obj, map: Obj, inh: Obj) -> Closure = "l_Lean_Compiler_LCNF_CacheExtension_register___redArg___lam__0___boxed" / 6;
+        pap fn cache_insert_lam_0_pap(a: Obj, beq: Obj, hash: Obj, b: Obj) -> Closure = "l_Lean_Compiler_LCNF_CacheExtension_insert___redArg___lam__0" / 5;
+    }
+
+    slean_core::static_name! {
+        CACHE_EXTENSION_REGISTER = "Lean.Compiler.LCNF.CacheExtension.register";
+    }
+
+    type PHashMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Obj, Obj>;
+
+    /// `([], {})`: a cache extension's initial state.
+    fn cache_empty() -> Obj {
+        use lean_containers::PersistentHashMapExt as _;
+        // The empty map (its shape is the same for any key and value types).
+        let empty =
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Expr, Name>::empty();
+        Obj::new_ctor(
+            0,
+            [lean_types::List::<Obj>::nil().into_obj(), empty.into_obj()],
+            0,
+        )
+        .finish()
+    }
+
+    /// `CacheExtension.register`: an environment extension of `(List α × PHashMap α β)`, from
+    /// `([], {})`, synchronous, replaying the entries a newer state added.
+    pub fn cache_extension_register(
+        beq: BEq<Obj>,
+        hash: Hashable<Obj>,
+        inh: Inhabited<Obj>,
+    ) -> Result<CacheExtension<Obj, Obj>, lean_types::init::system::io_error::Error> {
+        use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+        let replay = cache_replay_pap(beq.into_obj(), hash.into_obj(), inh.into_obj());
+        let ext = lean_calls::lean::environment::register_env_extension::<Obj>(
+            eio_pure_pap(e(), e(), cache_empty()).into_obj(),
+            lean_types::Option::some(replay.into_obj()),
+            AsyncMode::sync(),
+            CACHE_EXTENSION_REGISTER.get().clone(),
+            false,
+            false,
+        )?;
+        Ok(CacheExtension::from_obj(ext.into_obj()))
+    }
+
+    /// `CacheExtension.register._redArg._lam_1 … oldState newState _ s`: the entries `newState`
+    /// added after `oldState`, added to `s`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn cache_extension_register_lam_1(
+        beq: Obj,
+        hash: Obj,
+        inh: Obj,
+        old_state: &Obj,
+        new_state: Obj,
+        _new_entries: &Obj,
+        s: Obj,
+    ) -> Obj {
+        let (new_list, new_map) = (field(&new_state, 0), field(&new_state, 1));
+        let old_list = field(old_state, 0);
+        let step = cache_replay_step_pap(beq, hash, new_map, inh).into_obj();
+        let entries = lean_calls::lean::environment::take_new_entries(
+            lean_types::List::<Obj>::from_obj(new_list),
+            lean_types::List::<Obj>::cast_ref(&old_list),
+        );
+        let mut s = s;
+        for x in entries.iter() {
+            s = app(&step, vec![s, x.clone()]);
+        }
+        s
+    }
+
+    /// `CacheExtension.register._redArg._lam_0 beq hash newMap inh s e`:
+    /// `(e :: s.1, s.2.insert e (newMap.find! e))`.
+    pub fn cache_extension_register_lam_0(
+        beq: Obj,
+        hash: Obj,
+        new_map: &Obj,
+        inh: &Obj,
+        s: Obj,
+        x: Obj,
+    ) -> Obj {
+        use lean_types::prelude::*;
+        let (beq, hash) = (BEq::<Obj>::from_obj(beq), Hashable::<Obj>::from_obj(hash));
+        let found = lean_calls::lean::data::persistent_hash_map::find_q(
+            beq.clone(),
+            hash.clone(),
+            PHashMap::cast_ref(new_map),
+            x.clone(),
+        );
+        let v = match found.get() {
+            Some(v) => v.clone(),
+            None => lean_calls::init::prelude::panic_core(
+                Inhabited::<Obj>::cast_ref(inh),
+                LString::new(
+                    "PANIC at Lean.PersistentHashMap.find! Lean.Data.PersistentHashMap:178:14: key is not in the map",
+                ),
+            ),
+        };
+        let list = Obj::new_ctor(1, [x.clone(), field(&s, 0)], 0).finish();
+        let map = lean_calls::lean::data::persistent_hash_map::insert(
+            beq,
+            hash,
+            PHashMap::from_obj(field(&s, 1)),
+            x,
+            v,
+        );
+        Obj::new_ctor(0, [list, map.into_obj()], 0).finish()
+    }
+
+    /// `CacheExtension.insert ext a b`: `modifyEnv (ext.modifyState · fun ⟨as, m⟩ => (a :: as,
+    /// m.insert a b))`.
+    pub fn cache_extension_insert(
+        m: &mut CoreM<'_>,
+        beq: BEq<Obj>,
+        hash: Hashable<Obj>,
+        _inh: &Inhabited<Obj>,
+        ext: CacheExtension<Obj, Obj>,
+        a: Obj,
+        b: Obj,
+    ) -> Res<()> {
+        use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
+        let ext = EnvExtension::<Obj>::from_obj(ext.into_obj());
+        let f = cache_insert_lam_0_pap(a, beq.into_obj(), hash.into_obj(), b).into_obj();
+        m.modify_env(|env| {
+            let env = if ext.log_writes() {
+                lean_calls::lean::environment::panic_unlogged_write(ext.clone(), &env)
+            } else {
+                env
+            };
+            lean_calls::lean::environment::modify_state_core(
+                ext.clone(),
+                env,
+                f,
+                &ext.async_mode().clone(),
+                Name::anonymous(),
+                true,
+            )
+        });
+        Ok(())
+    }
+
+    /// `CacheExtension.insert._redArg._lam_0 a beq hash b s`: `(a :: s.1, s.2.insert a b)`.
+    pub fn cache_extension_insert_lam_0(a: Obj, beq: Obj, hash: Obj, b: Obj, s: Obj) -> Obj {
+        let list = Obj::new_ctor(1, [a.clone(), field(&s, 0)], 0).finish();
+        let map = lean_calls::lean::data::persistent_hash_map::insert(
+            BEq::<Obj>::from_obj(beq),
+            Hashable::<Obj>::from_obj(hash),
+            PHashMap::from_obj(field(&s, 1)),
+            a,
+            b,
+        );
+        Obj::new_ctor(0, [list, map.into_obj()], 0).finish()
+    }
+
+    /// `CacheExtension.find? ext a`: `(ext.getState (← getEnv)).2.find? a`.
+    pub fn cache_extension_find_q(
+        m: &mut CoreM<'_>,
+        beq: BEq<Obj>,
+        hash: Hashable<Obj>,
+        _inh: &Inhabited<Obj>,
+        ext: &CacheExtension<Obj, Obj>,
+        a: Obj,
+    ) -> Res<lean_types::Option<Obj>> {
+        use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
+        use lean_types::prelude::*;
+        let ext = EnvExtension::<Obj>::cast_ref(ext.as_obj());
+        let s = lean_calls::lean::environment::get_state_unsafe(
+            &Inhabited::mk(cache_empty()),
+            ext,
+            m.env(),
+            &ext.async_mode().clone(),
+            Name::anonymous(),
+            false,
+        );
+        Ok(lean_calls::lean::data::persistent_hash_map::find_q(
+            beq,
+            hash,
+            PHashMap::cast_ref(&field(&s, 1)),
+            a,
+        ))
+    }
+}

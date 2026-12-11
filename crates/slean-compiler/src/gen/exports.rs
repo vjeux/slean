@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a9609a00a4fbbc3a
+//! ports.txt fingerprint: ce5d404a49db717e
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -6394,6 +6394,124 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.normExprCore" = crate::lcnf::compiler_m_ports::subst_entries::norm_expr_core {
         fn l_Lean_Compiler_LCNF_normExprCore(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: &lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: bool) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Compiler_LCNF_normExprCore___boxed;
+    }
+    global l_Lean_Compiler_LCNF_instMonadCompilerM = crate::lcnf::compiler_m_ports::m_entries::inst_monad_compiler_m;
+    port "Lean.Compiler.LCNF.instMonadCompilerM._lam_0" = crate::lcnf::compiler_m_ports::m_entries::inst_monad_compiler_m_lam_0 {
+        fn l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.instMonadCompilerM._lam_1" = crate::lcnf::compiler_m_ports::m_entries::inst_monad_compiler_m_lam_1 {
+        fn l_Lean_Compiler_LCNF_instMonadCompilerM___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_instMonadCompilerM___lam__1___boxed;
+    }
+    port "Lean.Compiler.LCNF.withPhase" = crate::lcnf::compiler_m_ports::m_entries::with_phase {
+        fn l_Lean_Compiler_LCNF_withPhase(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_withPhase___boxed;
+        red_arg l_Lean_Compiler_LCNF_withPhase___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Compiler_LCNF_withPhase___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.modifyLCtx" = crate::lcnf::compiler_m_ports::m_entries::modify_lctx {
+        fn l_Lean_Compiler_LCNF_modifyLCtx(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_modifyLCtx___boxed;
+        red_arg l_Lean_Compiler_LCNF_modifyLCtx___redArg(x0, x2 borrowed, void) boxed l_Lean_Compiler_LCNF_modifyLCtx___redArg___boxed;
+    }
+    global l_Lean_Compiler_LCNF_instAddMessageContextCompilerM = crate::lcnf::compiler_m_ports::m_entries::inst_add_message_context_compiler_m;
+    port "Lean.Compiler.LCNF.instAddMessageContextCompilerM._lam_0" = crate::lcnf::compiler_m_ports::m_entries::inst_add_message_context_compiler_m_lam_0 {
+        fn l_Lean_Compiler_LCNF_instAddMessageContextCompilerM___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_instAddMessageContextCompilerM___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.instMonadFVarSubstNormalizerM" = crate::lcnf::compiler_m_ports::m_entries::inst_monad_fvar_subst_normalizer_m {
+        fn l_Lean_Compiler_LCNF_instMonadFVarSubstNormalizerM(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: bool) -> lean_types::lean::compiler::lcnf::compiler_m::MonadFVarSubst<lean_obj::Obj>;
+        boxed l_Lean_Compiler_LCNF_instMonadFVarSubstNormalizerM___boxed;
+        red_arg l_Lean_Compiler_LCNF_instMonadFVarSubstNormalizerM___redArg(void) boxed l_Lean_Compiler_LCNF_instMonadFVarSubstNormalizerM___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.CompilerM.run" = crate::lcnf::compiler_m_ports::m_entries::compiler_m_run {
+        fn l_Lean_Compiler_LCNF_CompilerM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::compiler::lcnf::compiler_m::State, x3: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_CompilerM_run___boxed;
+        red_arg l_Lean_Compiler_LCNF_CompilerM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Compiler_LCNF_CompilerM_run___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.normParam" = crate::lcnf::compiler_m_ports::m_entries::norm_param {
+        fn l_Lean_Compiler_LCNF_normParam(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x2: bool, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::compiler_m::MonadFVarSubst<lean_obj::Obj>, x6: lean_types::lean::compiler::lcnf::basic::Param) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normParam___boxed;
+        red_arg l_Lean_Compiler_LCNF_normParam___redArg(x1, x2, x3, x4, x5, x6) boxed l_Lean_Compiler_LCNF_normParam___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.normParam._redArg._lam_0" = crate::lcnf::compiler_m_ports::m_entries::norm_param_lam_0 {
+        fn l_Lean_Compiler_LCNF_normParam___redArg___lam__0(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normParam___redArg___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.normParam._redArg._lam_1" = crate::lcnf::compiler_m_ports::m_entries::norm_param_lam_1 {
+        fn l_Lean_Compiler_LCNF_normParam___redArg___lam__1(x0: u8, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normParam___redArg___lam__1___boxed;
+    }
+    port "Lean.Compiler.LCNF.normParams" = crate::lcnf::compiler_m_ports::m_entries::norm_params {
+        fn l_Lean_Compiler_LCNF_normParams(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x2: bool, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::compiler_m::MonadFVarSubst<lean_obj::Obj>, x6: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normParams___boxed;
+        red_arg l_Lean_Compiler_LCNF_normParams___redArg(x1, x2, x3, x4, x5, x6) boxed l_Lean_Compiler_LCNF_normParams___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.normLetDecl" = crate::lcnf::compiler_m_ports::m_entries::norm_let_decl {
+        fn l_Lean_Compiler_LCNF_normLetDecl(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x2: bool, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::compiler_m::MonadFVarSubst<lean_obj::Obj>, x6: lean_types::lean::compiler::lcnf::basic::LetDecl) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normLetDecl___boxed;
+        red_arg l_Lean_Compiler_LCNF_normLetDecl___redArg(x1, x2, x3, x4, x5, x6) boxed l_Lean_Compiler_LCNF_normLetDecl___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.normLetDecl._redArg._lam_0" = crate::lcnf::compiler_m_ports::m_entries::norm_let_decl_lam_0 {
+        fn l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__0(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.normLetDecl._redArg._lam_1" = crate::lcnf::compiler_m_ports::m_entries::norm_let_decl_lam_1 {
+        fn l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__1(x0: u8, x1: lean_obj::Obj, x2: u8, x3: lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__1___boxed;
+    }
+    port "Lean.Compiler.LCNF.normLetDecl._redArg._lam_2" = crate::lcnf::compiler_m_ports::m_entries::norm_let_decl_lam_2 {
+        fn l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__2(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normLetDecl___redArg___lam__2___boxed;
+    }
+    port "Lean.Compiler.LCNF.withNormFVarResult" = crate::lcnf::compiler_m_ports::m_entries::with_norm_fvar_result {
+        fn l_Lean_Compiler_LCNF_withNormFVarResult(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: &lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_withNormFVarResult___boxed;
+        red_arg l_Lean_Compiler_LCNF_withNormFVarResult___redArg(x1, x2, x4, x5) boxed l_Lean_Compiler_LCNF_withNormFVarResult___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.normFunDecl" = crate::lcnf::compiler_m_ports::m_entries::norm_fun_decl {
+        fn l_Lean_Compiler_LCNF_normFunDecl(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x2: bool, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::compiler_m::MonadFVarSubst<lean_obj::Obj>, x6: lean_types::lean::compiler::lcnf::basic::FunDecl) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normFunDecl___boxed;
+        red_arg l_Lean_Compiler_LCNF_normFunDecl___redArg(x1, x2, x3, x4, x5, x6) boxed l_Lean_Compiler_LCNF_normFunDecl___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.normFunDecl._redArg._lam_0" = crate::lcnf::compiler_m_ports::m_entries::norm_fun_decl_lam_0 {
+        fn l_Lean_Compiler_LCNF_normFunDecl___redArg___lam__0(x0: u8, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normFunDecl___redArg___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.normCode" = crate::lcnf::compiler_m_ports::m_entries::norm_code {
+        fn l_Lean_Compiler_LCNF_normCode(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x2: bool, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::compiler_m::MonadFVarSubst<lean_obj::Obj>, x6: lean_types::lean::compiler::lcnf::basic::Code) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normCode___boxed;
+        red_arg l_Lean_Compiler_LCNF_normCode___redArg(x1, x2, x3, x4, x5, x6) boxed l_Lean_Compiler_LCNF_normCode___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.normCode._redArg._lam_0" = crate::lcnf::compiler_m_ports::m_entries::norm_code_lam_0 {
+        fn l_Lean_Compiler_LCNF_normCode___redArg___lam__0(x0: u8, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_normCode___redArg___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.CacheExtension.register" = crate::lcnf::compiler_m_ports::m_entries::cache_extension_register {
+        fn l_Lean_Compiler_LCNF_CacheExtension_register(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: void) -> eio lean_types::lean::compiler::lcnf::compiler_m::CacheExtension<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_Compiler_LCNF_CacheExtension_register___boxed;
+        red_arg l_Lean_Compiler_LCNF_CacheExtension_register___redArg(x2, x3, x4, void) boxed l_Lean_Compiler_LCNF_CacheExtension_register___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.CacheExtension.insert" = crate::lcnf::compiler_m_ports::m_entries::cache_extension_insert {
+        fn l_Lean_Compiler_LCNF_CacheExtension_insert(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_types::lean::compiler::lcnf::compiler_m::CacheExtension<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_CacheExtension_insert___boxed;
+        red_arg l_Lean_Compiler_LCNF_CacheExtension_insert___redArg(x2, x3, x5, x6, x7, x9 borrowed, void) boxed l_Lean_Compiler_LCNF_CacheExtension_insert___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.CacheExtension.find?" = crate::lcnf::compiler_m_ports::m_entries::cache_extension_find_q {
+        fn l_Lean_Compiler_LCNF_CacheExtension_find_x3f(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: &lean_types::lean::compiler::lcnf::compiler_m::CacheExtension<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_CacheExtension_find_x3f___boxed;
+        red_arg l_Lean_Compiler_LCNF_CacheExtension_find_x3f___redArg(x2, x3, x5 borrowed, x6, x8 borrowed, void) boxed l_Lean_Compiler_LCNF_CacheExtension_find_x3f___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.CacheExtension.register._redArg._lam_0" = crate::lcnf::compiler_m_ports::m_entries::cache_extension_register_lam_0 {
+        fn l_Lean_Compiler_LCNF_CacheExtension_register___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_CacheExtension_register___redArg___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.CacheExtension.register._redArg._lam_1" = crate::lcnf::compiler_m_ports::m_entries::cache_extension_register_lam_1 {
+        fn l_Lean_Compiler_LCNF_CacheExtension_register___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_CacheExtension_register___redArg___lam__1___boxed;
+    }
+    port "Lean.Compiler.LCNF.CacheExtension.insert._redArg._lam_0" = crate::lcnf::compiler_m_ports::m_entries::cache_extension_insert_lam_0 {
+        fn l_Lean_Compiler_LCNF_CacheExtension_insert___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
