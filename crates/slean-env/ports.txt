@@ -687,6 +687,10 @@ _private.Lean.Structure.0.Lean.mergeStructureResolutionOrders.selectParent = str
 # pending (runtime, elab-do handoff batch 18): Lean.withEnv = monad_env::with_env_entry
 # pending (runtime, elab-do handoff batch 18): Lean.withoutModifyingEnv = monad_env::without_modifying_env
 # pending (runtime, elab-do handoff batch 18): Lean.withoutModifyingEnv' = monad_env::without_modifying_env_prime
+# pending (runtime, elab-do handoff batch 18): Lean.getRefPos = log::get_ref_pos
+# pending (runtime, elab-do handoff batch 18): Lean.getRefPosition = log::get_ref_position
+# pending (runtime, elab-do handoff batch 18): Lean.logInfoAt = log::log_info_at
+# pending (runtime, elab-do handoff batch 18): Lean.logUnknownDecl = log::log_unknown_decl
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry

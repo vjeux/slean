@@ -22,6 +22,7 @@ pub mod globals;
 pub mod hygiene;
 pub mod internal_exception_id;
 pub mod keyed_decls_attribute;
+pub mod log;
 pub mod module_data;
 pub mod monad_env;
 pub mod namespace;
