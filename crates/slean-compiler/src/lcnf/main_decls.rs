@@ -3,7 +3,7 @@
 //! the `main` type check (`isValidMainType`).
 
 use lean_containers::smap::SMapExt;
-use lean_obj::LString;
+use lean_obj::{LString, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
@@ -240,6 +240,24 @@ pub fn checkpoint(
 pub mod driver_entries {
     use super::*;
 
+    /// `main`.
+    pub fn main(
+        m: &mut CoreM<'_>,
+        decl_names: lean_obj::LArray<Name>,
+        base_opts: lean_types::lean::data::options::Options,
+    ) -> Res<()> {
+        super::main(m, decl_names, base_opts)
+    }
+
+    /// `resumeCompilation`.
+    pub fn resume_compilation(
+        m: &mut CoreM<'_>,
+        decl_name: Name,
+        base_opts: lean_types::lean::data::options::Options,
+    ) -> Res<()> {
+        super::resume_compilation(m, decl_name, base_opts)
+    }
+
     /// `checkpoint`.
     pub fn checkpoint(
         m: &mut lean_types::monad::CompilerM<'_>,
@@ -250,4 +268,164 @@ pub mod driver_entries {
     ) -> Res<()> {
         super::checkpoint(m, pu, step_name, decls, should_check)
     }
+}
+
+lean_obj::import! {
+    /// `resumeCompilation._lam_1` (`fun s => declNames.foldl (·.erase) s`) over its exported
+    /// entry, `declNames` fixed.
+    pap fn resume_erase_closure(decl_names: lean_obj::LArray<Name>) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_resumeCompilation___lam__1___boxed" / 2;
+    fn st_ref_get_c(r: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
+}
+
+/// `resumeCompilation declName baseOpts` (src/Lean/Compiler/LCNF/Main.lean): a postponed group
+/// containing `declName` taken out of `postponedCompileDeclsExt` and compiled under its recorded
+/// options (`baseOpts` winning, `compiler.postponeCompile` off), its error prefixed with
+/// ``Failed to compile `declName` ``.
+pub fn resume_compilation(
+    m: &mut CoreM<'_>,
+    decl_name: Name,
+    base_opts: lean_types::lean::data::options::Options,
+) -> Res<()> {
+    use lean_containers::name::quick_cmp;
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::main::{
+        PostponedCompileDecls, PostponedCompileDeclsApi as _,
+    };
+    use lean_types::lean::exception::ExceptionView;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use slean_core::rt::trace::TraceM as _;
+    let ext = lean_calls::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT.get();
+    // `getState` with its defaults: the extension's async mode, no async declaration.
+    let mode = {
+        let to_env_ext = ext
+            .ctor()
+            .expect("SimplePersistentEnvExtension")
+            .field(0)
+            .clone();
+        let mode = to_env_ext.ctor().expect("EnvExtension").field(2).clone();
+        lean_types::lean::environment::AsyncMode::from_obj(mode)
+    };
+    let st: Obj = lean_calls::lean::env_extension::get_state(
+        lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(1)),
+        ext,
+        m.env(),
+        &mode,
+        Name::anonymous(),
+    );
+    let map = TreeMap::<Name, PostponedCompileDecls>::from_obj(st);
+    let Some(decls) = map.get(quick_cmp, &decl_name).cloned() else {
+        return Ok(());
+    };
+    let decl_names = decls.decl_names().clone();
+    // `baseOpts.mergeBy (fun _ base _ => base) decls.options`
+    let keep_base = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, a| a[1].clone());
+    let opts = lean_calls::lean::data::options::merge_by(
+        keep_base.into_obj(),
+        base_opts.clone(),
+        decls.options().clone(),
+    );
+    let opts = lean_calls::lean::data::options::set_bool(
+        opts,
+        name(&["compiler", "postponeCompile"]),
+        false,
+    );
+    let erase = resume_erase_closure(decl_names.clone());
+    let ext2 = ext.clone();
+    m.modify_env(move |env| {
+        lean_calls::lean::env_extension::modify_state(ext2, env, erase.into_obj())
+    });
+    // `withOptions (fun _ => opts) <| Core.prependError m!"Failed to compile `{declName}`" do
+    // (← compileDeclsRef.get) decls.declNames baseOpts`
+    m.with_options_unrestricted(
+        move |_| opts,
+        move |m| {
+            let f = lean_obj::closure::Closure::from_obj(st_ref_get_c(
+                lean_calls::lean::core_m::COMPILE_DECLS_REF.get(),
+            ));
+            match f.call(m, vec![decl_names.into_obj(), base_opts.into_obj()]) {
+                Ok(_) => Ok(()),
+                Err(e) => {
+                    let e = Exception::from_obj(e);
+                    if let ExceptionView::Error { r#ref, msg } = e.view() {
+                        let prefix = slean_core::m!("Failed to compile `", decl_name, "`");
+                        let msg =
+                            slean_core::m!(prefix, slean_core::rt::message::indent_d(msg.clone()));
+                        let msg = m.add_message_context(msg)?;
+                        return Err(Exception::error(r#ref.clone(), msg));
+                    }
+                    Err(e)
+                }
+            }
+        },
+    )
+}
+
+/// `CompilerM.run x {} phase` (src/Lean/Compiler/LCNF/CompilerM.lean): `x` under
+/// `{ phase, config := toConfigOptions (← getOptions) }`, from the state `{}` (an empty `LCtx`,
+/// `nextIdx := 1`), its final state dropped.
+pub fn compiler_m_run<T>(
+    core: &mut CoreM<'_>,
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+    x: impl FnOnce(&mut lean_types::monad::CompilerM<'_>) -> Res<T>,
+) -> Res<T> {
+    use lean_containers::hash_map::HashMapExt as _;
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::compiler::lcnf::compiler_m::{
+        Context, ContextApi as _, State, StateApi as _,
+    };
+    use lean_types::lean::compiler::lcnf::l_ctx::{LCtx, LCtxApi as _};
+    use lean_types::lean_std::data::hash_map::basic::HashMap;
+    let config = crate::lcnf::public_decls_ext::to_config_options(core.options());
+    let ctx = Context::mk(phase, config);
+    let lctx = LCtx::mk(
+        HashMap::empty(),
+        HashMap::empty(),
+        HashMap::empty(),
+        HashMap::empty(),
+        HashMap::empty(),
+        HashMap::empty(),
+    );
+    let st = State::mk(lctx, lean_obj::Nat::small(1));
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        x(&mut m3)
+    });
+    r
+}
+
+/// `main declNames baseOpts` (src/Lean/Compiler/LCNF/Main.lean): `PassManager.run` in
+/// `CompilerM`, under a `Compiler` trace node `compiling: {declNames}`.
+pub fn main(
+    m: &mut CoreM<'_>,
+    decl_names: lean_obj::LArray<Name>,
+    base_opts: lean_types::lean::data::options::Options,
+) -> Res<()> {
+    let cls = name(&["Compiler"]);
+    let names = decl_names.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        &cls,
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| {
+            use slean_core::rt::message::ToMessageData as _;
+            let msgs: Vec<_> = names.iter().map(|n| n.to_message_data()).collect();
+            Ok(slean_core::m!(
+                "compiling: ",
+                slean_core::rt::message::of_list(lean_types::List::from_vec(msgs))
+            ))
+        },
+        move |m| {
+            compiler_m_run(
+                m,
+                lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
+                |cm| {
+                    lean_calls::lean::compiler::lcnf::main::run(cm, &decl_names, base_opts)
+                        .map(drop)
+                },
+            )
+        },
+        true,
+        "",
+    )
 }
