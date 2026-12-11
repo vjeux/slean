@@ -15,6 +15,7 @@ pub mod exports;
 pub mod constructions;
 pub mod ind_pred_below;
 pub mod match_;
+pub mod match_startup;
 pub mod names;
 pub mod shell;
 pub mod size_of;

@@ -289,3 +289,10 @@ _private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfus
 _private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusion = constructions::no_confusion::private_entries::mk_no_confusion_enum_no_confusion_e
 _private.Lean.Meta.Constructions.BRecOn.0.Lean.buildBelowMinorPremise.go = constructions::b_rec_on::go_entries::build_below_minor_premise_go_e
 _private.Lean.Meta.Constructions.BRecOn.0.Lean.buildBRecOnMinorPremise.go = constructions::b_rec_on::go_entries::build_b_rec_on_minor_premise_go_e
+
+# Match's startup code (compiler-ir, for meta-match): its option and trace-class initFns
+# pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.3141877250._hygCtx._hyg.4 = match_startup::init_fn_backward_match_sparse_cases
+# pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.275925455._hygCtx._hyg.4 = match_startup::init_fn_backward_match_row_major
+# pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.3332127226._hygCtx._hyg.4 = match_startup::init_fn_match_max_counter_examples
+# pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.276520709._hygCtx._hyg.4 = match_startup::init_fn_bootstrap_gen_matcher_code
+# pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.initFn._@.Lean.Meta.Match.Match.1562246840._hygCtx._hyg.2 = match_startup::init_fn_trace_classes
