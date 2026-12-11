@@ -184,4 +184,8 @@ lean_obj::import! {
     pub fn option_expr_format_at_completion_info_format(e: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::init::data::format::basic::Format = "l_Option_format___at___00Lean_Elab_CompletionInfo_format_spec__0"(e);
     /// `Option.repr._at_.Lean.Elab.DelabTermInfo.format.spec_0` (calls-aux.txt)
     pub fn option_string_repr_at_delab_term_info_format(s: lean_types::Option<lean_obj::LString>, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Option_repr___at___00Lean_Elab_DelabTermInfo_format_spec__0"(s, prec);
+    /// `_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg` (calls-aux.txt)
+    pub fn with_saved_partial_info_context_red_arg(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst3: lean_obj::Obj, x: lean_obj::Obj, ctx_q: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg"(inst1, inst2, inst3, x, ctx_q);
+    /// `Lean.Elab.CommandContextInfo.save._redArg` (calls-aux.txt)
+    pub fn command_context_info_save_red_arg(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst3: lean_obj::Obj, inst4: lean_obj::Obj, inst5: lean_obj::Obj, inst6: lean_obj::Obj, inst7: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_CommandContextInfo_save___redArg"(inst1, inst2, inst3, inst4, inst5, inst6, inst7);
 }

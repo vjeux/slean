@@ -1988,3 +1988,160 @@ pub fn add_const_info_entry(
         expected_type_q.into_obj(),
     )
 }
+
+mod save_info_paps {
+    lean_obj::import! {
+        pub pap fn command_ctx(to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withSaveInfoContext___redArg___lam__0" / 2;
+        pub pap fn auto_implicit_ctx(to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withSaveAutoImplicitInfoContext___redArg___lam__0" / 2;
+        pub pap fn macro_expansion_info(stx: lean_obj::Obj, output: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withMacroExpansionInfo___redArg___lam__0" / 4;
+        /// `withInfoContext`'s `fun trees => do return .node (← mkInfo) trees` (shared by the compiler).
+        pub pap fn node_of(to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, mk_info: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext___redArg___lam__1" / 4;
+    }
+}
+
+/// The `bind` and `pure` of a `Monad` instance.
+fn monad_ops(inst_monad: &lean_obj::Obj) -> (lean_obj::Obj, lean_obj::Obj) {
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    let m = Monad::<lean_obj::Obj>::cast_ref(inst_monad);
+    (
+        m.to_bind().clone().into_obj(),
+        m.to_applicative().to_pure().clone().into_obj(),
+    )
+}
+
+/// `withSaveInfoContext`'s `return some (.commandCtx ctx)` (its `_lam_0`).
+pub fn with_save_info_context_command_ctx(
+    to_pure: lean_obj::Obj,
+    ctx: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, PartialContextInfo, PartialContextInfoApi as _,
+    };
+    let p = lean_types::Option::some(PartialContextInfo::command_ctx(
+        CommandContextInfo::from_obj(ctx),
+    ));
+    lean_obj::closure::Closure::cast_ref(&to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), p.into_obj()])
+}
+
+/// `withSaveInfoContext x` without its erased types (its `_redArg`): `x` under the command
+/// context `CommandContextInfo.save` takes.
+#[allow(clippy::too_many_arguments)]
+pub fn with_save_info_context_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    inst_name_generator: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    inst_env: lean_obj::Obj,
+    inst_options: lean_obj::Obj,
+    inst_mctx: lean_obj::Obj,
+    inst_resolve_name: lean_obj::Obj,
+    inst_file_map: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_calls::lean::elab::info_tree::main as im;
+    let (to_bind, to_pure) = monad_ops(&inst_monad);
+    let save = im::command_context_info_save_red_arg(
+        inst_monad.clone(),
+        inst_env,
+        inst_mctx,
+        inst_options,
+        inst_resolve_name,
+        inst_name_generator,
+        inst_file_map,
+    );
+    let ctx_q = bind(
+        &to_bind,
+        save,
+        save_info_paps::command_ctx(to_pure).into_obj(),
+    );
+    im::with_saved_partial_info_context_red_arg(inst_monad, inst_info_tree, inst_finally, x, ctx_q)
+}
+
+/// `withSaveAutoImplicitInfoContext`'s `return some (.autoImplicitCtx autoImplicits)` (its `_lam_0`).
+pub fn with_save_auto_implicit_info_context_ctx(
+    to_pure: lean_obj::Obj,
+    auto_implicits: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        PartialContextInfo, PartialContextInfoApi as _,
+    };
+    let p = lean_types::Option::some(PartialContextInfo::auto_implicit_ctx(
+        lean_obj::Value::from_obj(auto_implicits),
+    ));
+    lean_obj::closure::Closure::cast_ref(&to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), p.into_obj()])
+}
+
+/// `withSaveAutoImplicitInfoContext x` without its erased types (its `_redArg`): `x` under the
+/// auto-bound implicits' partial context.
+pub fn with_save_auto_implicit_info_context_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    get_auto_implicits: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let (to_bind, to_pure) = monad_ops(&inst_monad);
+    let ctx_q = bind(
+        &to_bind,
+        get_auto_implicits,
+        save_info_paps::auto_implicit_ctx(to_pure).into_obj(),
+    );
+    lean_calls::lean::elab::info_tree::main::with_saved_partial_info_context_red_arg(
+        inst_monad,
+        inst_info_tree,
+        inst_finally,
+        x,
+        ctx_q,
+    )
+}
+
+/// `withMacroExpansionInfo`'s `return .ofMacroExpansionInfo { lctx, stx, output }` (its `_lam_0`).
+pub fn with_macro_expansion_info_info(
+    stx: lean_obj::Obj,
+    output: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    lctx: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::elab::info_tree::types::{
+        Info, InfoApi as _, MacroExpansionInfo, MacroExpansionInfoApi as _,
+    };
+    let info = Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+        lean_obj::Value::from_obj(lctx),
+        lean_obj::Value::from_obj(stx),
+        lean_obj::Value::from_obj(output),
+    ));
+    lean_obj::closure::Closure::cast_ref(&to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), info.into_obj()])
+}
+
+/// `withMacroExpansionInfo stx output x` without its erased types (its `_redArg`): `x` as the child
+/// of a macro expansion info node.
+#[allow(clippy::too_many_arguments)]
+pub fn with_macro_expansion_info_red_arg(
+    inst_finally: lean_obj::Obj,
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    get_lctx: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    output: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let (to_bind, to_pure) = monad_ops(&inst_monad);
+    let mk_info = bind(
+        &to_bind,
+        get_lctx,
+        save_info_paps::macro_expansion_info(stx, output, to_pure.clone()).into_obj(),
+    );
+    let mk_tree = save_info_paps::node_of(to_pure, to_bind, mk_info);
+    with_info_tree_context_red_arg(
+        inst_monad,
+        inst_info_tree,
+        inst_finally,
+        x,
+        mk_tree.into_obj(),
+    )
+}
