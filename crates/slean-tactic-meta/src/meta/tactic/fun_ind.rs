@@ -1653,7 +1653,7 @@ use lean_types::lean::meta::tactic::fun_ind_info::{FunIndInfo, FunIndInfoApi, Fu
 
 /// `getConstInfo n` in `MetaM`.
 fn get_const_info(m: &mut MetaM<'_>, n: &Name) -> MetaResult<ConstantInfo> {
-    lm::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(m, n.clone())
+    slean_core::rt::monad_env::get_const_info(m, n.clone())
 }
 
 /// `(← getEnv).find? n`.

@@ -108,7 +108,7 @@ fn log_unnecessary_simpa(
     }
     {
         use lean_types::lean::data::options::OptionApi as _;
-        slean_tactic::log::log_lint(meta(t), orig::UNNECESSARY_SIMPA.get().name(), r#ref, msg)
+        slean_tactic::lint::log_lint(meta(t), orig::UNNECESSARY_SIMPA.get().name(), r#ref, msg)
     }
 }
 
@@ -631,7 +631,7 @@ fn simpa_discharged(
         empty_stats(),
     )?;
     let Some((_, g)) = r else {
-        let lopts = slean_tactic::log::get_linter_options(meta(t));
+        let lopts = slean_tactic::lint::get_linter_options(meta(t));
         if get_linter_unnecessary_simpa(&lopts) {
             let r#ref = meta(t).inner().ref_();
             let replacement = mk_simp_replacement(t, s, None)?;
@@ -748,7 +748,7 @@ fn simpa_discharged(
                     })?;
                 }
                 None => {
-                    let lopts = slean_tactic::log::get_linter_options(meta(t));
+                    let lopts = slean_tactic::lint::get_linter_options(meta(t));
                     if get_linter_unnecessary_simpa(&lopts) {
                         if let ExprView::Fvar { fvar_id } = e.view() {
                             let lctx = meta(t).lctx();

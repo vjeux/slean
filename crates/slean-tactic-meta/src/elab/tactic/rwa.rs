@@ -83,7 +83,7 @@ fn log_unnecessary_rwa(
     r#ref: &Syntax,
     replacement: &TSyntax,
 ) -> TacticResult<()> {
-    let lopts = slean_tactic::log::get_linter_options(meta(t));
+    let lopts = slean_tactic::lint::get_linter_options(meta(t));
     if !slean_linter::entries::get_linter_value(orig::UNNECESSARY_RWA.get(), &lopts) {
         return Ok(());
     }
@@ -114,7 +114,7 @@ fn log_unnecessary_rwa(
     }
     {
         use lean_types::lean::data::options::OptionApi as _;
-        slean_tactic::log::log_lint(meta(t), orig::UNNECESSARY_RWA.get().name(), r#ref, msg)
+        slean_tactic::lint::log_lint(meta(t), orig::UNNECESSARY_RWA.get().name(), r#ref, msg)
     }
 }
 

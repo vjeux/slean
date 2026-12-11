@@ -9,7 +9,7 @@ pub mod calls;
 pub mod elab;
 pub mod expr_util;
 pub mod generic;
-pub mod log;
+pub mod lint;
 pub mod meta;
 pub mod names;
 pub mod quote;

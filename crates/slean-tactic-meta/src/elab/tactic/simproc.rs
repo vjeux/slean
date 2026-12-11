@@ -15,8 +15,6 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::{CommandM, CoreM, MetaM, TermFamily};
 
-use lean_calls::lean::elab::tactic::simproc as orig;
-
 type Res<T> = Result<T, Exception>;
 
 slean_sym::name! {
@@ -77,7 +75,7 @@ pub fn elab_simproc_keys(
 pub fn check_simproc_type(c: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::expr::ExprView;
-    let decl = orig::get_const_info_at_check_simproc_type(c, decl_name.clone())?;
+    let decl = slean_core::rt::monad_env::get_const_info(c, decl_name.clone())?;
     let ty = lean_calls::lean::declaration::to_constant_val(&decl)
         .r#type()
         .clone();
