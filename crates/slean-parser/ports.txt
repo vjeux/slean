@@ -1001,3 +1001,7 @@ Lean.Parser.Tactic.Doc.allTagsWithInfo = safe::tactic_doc::enumerate_entries::al
 # pending (docstring batch 9): Lean.errorExplanationManualDomain = safe::links::error_explanation_manual_domain
 # pending (docstring batch 9): Lean.manualDomains = safe::links::manual_domains
 # pending (docstring batch 9): Lean.validateBuiltinDocString = safe::links::entries::validate_builtin_doc_string
+# docstring batch 9: the hand-written Repr instances of Lean.DocString.Extension
+# pending (docstring batch 9): Lean.instReprElabInline = safe::doc_extension_repr::inst_repr_elab_inline
+# pending (docstring batch 9): Lean.instReprElabBlock = safe::doc_extension_repr::inst_repr_elab_block
+# pending (docstring batch 9): Lean.instReprVersoModuleDocs = safe::doc_extension_repr::inst_repr_verso_module_docs

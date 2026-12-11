@@ -9,6 +9,7 @@ pub mod doc;
 pub mod doc_constants;
 pub mod doc_entries;
 pub mod doc_extension;
+pub mod doc_extension_repr;
 pub mod doc_formatter;
 pub mod doc_parser_rest;
 pub mod doc_printer;
