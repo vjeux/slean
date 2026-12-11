@@ -1463,18 +1463,20 @@ fn without_constants_section(text: &str) -> String {
 /// they are, a missing section appended): an entry the old section had switched on stays on, a
 /// new one is `pending` until its landing gate.
 fn rewrite_section(text: &str, s: &Section, pending: &str, entries: &[String]) -> String {
+    // An existing section is rewritten in place, the text around it kept byte for byte (a
+    // regeneration changes nothing else); a missing one is appended after a blank line.
     let (head, old, tail) = match text.split_once(s.begin) {
         Some((h, rest)) => {
             let (block, tail) = rest.split_once(s.end).map_or((rest, ""), |(b, t)| (b, t));
-            (h.trim_end(), block, tail)
+            (h.to_string(), block, tail)
         }
-        None => (text.trim_end(), "", ""),
+        None => (format!("{}\n\n", text.trim_end()), "", ""),
     };
     let active: std::collections::HashSet<&str> = old
         .lines()
         .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
         .collect();
-    let mut section = format!("{head}\n\n{}\n", s.begin);
+    let mut section = format!("{head}{}\n", s.begin);
     for e in entries {
         if active.contains(e.as_str()) {
             section.push_str(&format!("{e}\n"));
