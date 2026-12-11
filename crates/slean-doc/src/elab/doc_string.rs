@@ -3055,7 +3055,7 @@ pub fn gen_wrapper(
     let parser = match arg_type.get() {
         Some(at) => {
             check_content_param_type(t.inner_mut(), decl_name.clone(), at.clone())?;
-            let bn = c::term_mk_fresh_binder_name_gen_wrapper(t)?;
+            let bn = crate::log::mk_fresh_binder_name(t);
             let dn = decl_name.clone();
             t.inner_mut().with_local_decl(
                 bn,
@@ -3238,7 +3238,7 @@ pub fn gen_wrapper_build(
         )?;
         let doc_m = app_m(m, DOC_M_NAME.get(), Vec::new())?;
         let st = app_m(m, STATE_T.get(), vec![arr, doc_m])?;
-        let bn = c::meta_mk_fresh_binder_name_build(m)?;
+        let bn = crate::log::mk_fresh_binder_name(m);
         let unit = Expr::r#const(UNIT_NAME.get().clone(), List::nil());
         let k = m.with_local_decl(bn, BinderInfo::Default, unit, |m, u| {
             let mut all = args.clone();
