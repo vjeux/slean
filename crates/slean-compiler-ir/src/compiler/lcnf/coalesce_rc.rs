@@ -127,3 +127,21 @@ pub fn decl_coalesce_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 
 #[allow(dead_code)]
 fn _unused(_: Obj) {}
+
+/// `def coalesceRC : Pass := .mkPerDeclaration `coalesceRc .impure Decl.coalesceRC` (own constant, spec 002 FR16).
+pub fn coalesce_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
+        lean_obj::LeanLazy::new(|| {
+            lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+                slean_core::rt::names::name(&["coalesceRc"]),
+                lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure as u8,
+                lean_obj::Value::into_obj(coalesce_rc_pass_run()),
+                lean_obj::Nat::from_u64(0),
+            )
+        });
+    PASS.get().clone()
+}
+
+lean_obj::import! {
+    pap fn coalesce_rc_pass_run() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_CoalesceRC_0__Lean_Compiler_LCNF_Decl_coalesceRC___boxed" / 6;
+}

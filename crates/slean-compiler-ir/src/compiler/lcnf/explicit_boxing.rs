@@ -751,3 +751,25 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
         r,
     )
 }
+
+/// `def explicitBoxing : Pass where phase := .impure; phaseOut := .impure; name :=
+/// `explicitBoxing; run := run` (own constant, spec 002 FR16).
+pub fn explicit_boxing_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi as _};
+    static PASS: lean_obj::LeanLazy<Pass> = lean_obj::LeanLazy::new(|| {
+        Pass::mk(
+            lean_obj::Nat::from_u64(0),
+            Phase::Impure,
+            Phase::Impure,
+            false,
+            slean_core::rt::names::name(&["explicitBoxing"]),
+            lean_obj::Value::into_obj(explicit_boxing_run()),
+        )
+    });
+    PASS.get().clone()
+}
+
+lean_obj::import! {
+    pap fn explicit_boxing_run() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ExplicitBoxing_0__Lean_Compiler_LCNF_run___boxed" / 6;
+}
