@@ -48,6 +48,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR29 — One run per corpus run tree.** A lean-tests corpus run MUST hold an exclusive lock on its run tree in the work directory (`runs/<corpus>.lock`) for its whole run, and a second run of that corpus in the same work directory MUST say it waits and wait: Lean's tests run in place in the run tree, so concurrent runs delete and overwrite each other's files. `link-check --run-tests` runs in its own work directory. A lean-tests run MUST refuse to start at a niceness above 3 (tests/elab/async_systems_info.lean sets its priority to 3, which such a process may not), and a `--rust-bisect` parent takes no lock: its configurations run in work directories of their own, sharing sources and caches.
 - **FR31 — Flake rates.** `--repeat N` MUST run the selected items N times, each with a fresh `SLEAN_ORACLE_RUN` so nothing is served from the cache, and report how many runs each item failed; any failure fails the run.
 - **FR32 — Transient failures are not results.** A failed slean script run that produced no output in under half a second of CPU time MUST NOT be cached or served from the cache, and MUST be run once more before its result counts.
+- **FR33 — Unreferenced private declarations are evidenced.** `cargo xtask refscan NAME...` MUST search each declaration's C symbol in Lean's compiled C, in the compiled C of Mathlib and its dependencies, and in slean's hand-written Rust, not counting the declaration's own parts (its definition, declarations, `___boxed`, `___closed`, `___lam` and `___redArg` functions), and exit non-zero when any reference remains; `cargo xtask remaining` MUST count a `# unreferenced (oracle refscan <commit>: …): <name>` line in a ports.txt as done (the coordinator's Dec 10 ruling: a private declaration the Rust engine replaced is done once nothing references it, with that evidence recorded). `cargo xtask perf --rust-bisect` MUST confirm its culprits by measuring every port on but them against every port on.
 - **FR30 — Ports off for performance.** `cargo xtask perf-ports` MUST count, per crate, the ports.txt entries off only for performance (commented with a measured reason: `# compiled (hot accessor ...): `, `# pending (net loss while callers are compiled ...): `, or a pending reason quoting a measured cost such as `+19.6 G instructions`; a regression is not one) beside the pending entries not gated yet and the drafts, and `--on` MUST switch the performance ones on in place: the all-Rust finish-line build has no compiled caller left whose C-export calls they would slow.
 
 ## Verification plan
@@ -85,6 +86,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR29 | `a_second_corpus_run_waits_for_the_first`; `the_niceness_is_read_from_proc_stat` | unit |
 | FR31 | `xtask oracle lean-tests --repeat` | manual |
 | FR32 | `empty_quick_slean_failures_are_transient` | unit |
+| FR33 | `refscan_counts_only_other_functions`; `unreferenced_entries_count_as_done` | unit |
 | FR30 | `performance_offs_are_told_apart`; `xtask perf-ports` | unit |
 
 ## Decision log
