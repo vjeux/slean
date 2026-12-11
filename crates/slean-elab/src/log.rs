@@ -1250,7 +1250,7 @@ pub fn is_mutual_inductive(m: &mut CommandM<'_>, stx: &Syntax) -> bool {
 // `CoreM` (as `liftCoreM` runs them).
 
 /// `throwError msg` at `CoreM`: the current reference, the message in its context.
-fn core_throw_error<T>(m: &mut CoreM<'_>, msg: MessageData) -> Result<T, Exception> {
+pub fn core_throw_error<T>(m: &mut CoreM<'_>, msg: MessageData) -> Result<T, Exception> {
     let r = m.ctx().r#ref().clone();
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
@@ -1549,4 +1549,20 @@ pub fn elab_visibility(
         return Ok(2);
     }
     throw_error_at(m, &v, s("unexpected visibility modifier"))
+}
+
+/// `logWarning msg` at a monad over `CoreM`.
+pub fn core_log_warning<'a, H: TraceM<'a>>(h: &mut H, msg: MessageData) -> Result<(), Exception> {
+    let r = h.trace_core().ctx().r#ref().clone();
+    core_log_at(h, &r, msg, MessageSeverity::Warning, false)
+}
+
+/// `throwError msg` at `MetaM` (the default `AddErrorMessageContext`).
+pub fn meta_throw_error<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    msg: MessageData,
+) -> Result<T, Exception> {
+    let r = m.trace_core().ctx().r#ref().clone();
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
 }
