@@ -90,6 +90,20 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
+// The names the formatters compare with on every call, built once (compiled code hoists them as
+// closed terms; the coordinator's perf item, Dec 11).
+static CHOICE_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["choice"]));
+static NULL_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["null"]));
+static IDENT_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["ident"]));
+static FOO_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["foo"]));
+static RAW_STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["rawStx"]));
+static INTERPOLATED_STR_LIT_KIND: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name(&["interpolatedStrLitKind"]));
+static TRACE_FORMAT_BACKTRACK: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name(&["PrettyPrinter", "format", "backtrack"]));
+static TRACE_FORMAT: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name(&["PrettyPrinter", "format"]));
+
 // ---------------------------------------------------------------------------------------------
 // The format stack
 
@@ -343,7 +357,7 @@ pub fn or_else(
 /// `orelse.formatter p1 p2`.
 pub fn orelse_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj> {
     let stx = get_cur(m);
-    if kind(&stx) == name(&["choice"]) {
+    if kind(&stx) == *CHOICE_KIND.get() {
         visit_args_with(m, |m| orelse_formatter(m, p1, p2))
     } else {
         or_else(m, |m| run(m, &closure(&p1)), |m| run(m, &closure(&p2)))
@@ -479,7 +493,7 @@ pub fn trailing_node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResu
     check_kind(m, &k)?;
     visit_args_with(m, |m| {
         run(m, &closure(&p))?;
-        category_parser_formatter(m, name(&["foo"]))
+        category_parser_formatter(m, FOO_CAT.get().clone())
     })
 }
 
@@ -517,7 +531,7 @@ pub fn optional_no_antiquot_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult
 
 /// `many1Unbox.formatter p`.
 pub fn many1_unbox_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
-    if kind(&get_cur(m)) == name(&["null"]) {
+    if kind(&get_cur(m)) == *NULL_KIND.get() {
         many_no_antiquot_formatter(m, p)
     } else {
         run(m, &closure(&p))
@@ -543,7 +557,7 @@ pub fn interpolated_str_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj
         SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
         _ => Vec::new(),
     };
-    let lit_kind = name(&["interpolatedStrLitKind"]);
+    let lit_kind = INTERPOLATED_STR_LIT_KIND.get().clone();
     let p = closure(&p);
     visit_args_with(m, |m| {
         for chunk in chunks.iter().rev() {
@@ -740,7 +754,7 @@ fn is_ascii_ws(c: char) -> bool {
 
 /// `identNoAntiquot.formatter`.
 pub fn ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    check_kind(m, &name(&["ident"]))?;
+    check_kind(m, IDENT_KIND.get())?;
     let stx = get_cur(m);
     let SyntaxView::Ident { info, val, .. } = stx.view() else {
         return orig::ident_no_antiquot_formatter(m);
@@ -771,7 +785,7 @@ mod paps {
 
 /// `rawIdentNoAntiquot.formatter`, `identEq.formatter _`.
 pub fn raw_ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    check_kind(m, &name(&["ident"]))?;
+    check_kind(m, IDENT_KIND.get())?;
     let stx = get_cur(m);
     let SyntaxView::Ident { info, val, .. } = stx.view() else {
         return orig::raw_ident_no_antiquot_formatter(m);
@@ -837,7 +851,7 @@ fn backtrack_unexpected(
     stx: &Syntax,
     expected: &[&LString],
 ) -> FResult<Obj> {
-    let cls = name(&["PrettyPrinter", "format", "backtrack"]);
+    let cls = TRACE_FORMAT_BACKTRACK.get().clone();
     slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
         let mut parts = vec![
             msg_text("unexpected syntax '"),
@@ -957,7 +971,7 @@ pub fn check_kind(m: &mut FormatterM<'_>, k: &Name) -> FResult<Obj> {
     let stx = get_cur(m);
     let sk = kind(&stx);
     if *k != sk {
-        let cls = name(&["PrettyPrinter", "format", "backtrack"]);
+        let cls = TRACE_FORMAT_BACKTRACK.get().clone();
         slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
             let n = |n: &Name| {
                 slean_core::rt::message::of_format(Format::text(
@@ -1003,7 +1017,7 @@ pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Ob
     m.state()
         .update(|st| st.with_must_be_grouped(true).with_is_ungrouped(false));
     let stx = get_cur(m);
-    let cls = name(&["PrettyPrinter", "format"]);
+    let cls = TRACE_FORMAT.get().clone();
     slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
         let f = lean_calls::init::data::format::syntax::format_stx(
             stx.clone(),
@@ -1015,7 +1029,7 @@ pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Ob
             lean_calls::lean::message::indent_d(slean_core::rt::message::of_format(f)),
         )
     })?;
-    if kind(&stx) == name(&["choice"]) {
+    if kind(&stx) == *CHOICE_KIND.get() {
         // only the last choice is formatted
         visit_args_with(m, |m| {
             let k = kind(&get_cur(m));
@@ -1029,7 +1043,7 @@ pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Ob
             Obj::boxed(1),
             Obj::boxed(1),
         );
-        let p = if *cat == name(&["rawStx"]) {
+        let p = if *cat == *RAW_STX_CAT.get() {
             let f = lean_calls::init::data::format::syntax::format_stx(
                 stx.clone(),
                 lean_types::Option::none(),

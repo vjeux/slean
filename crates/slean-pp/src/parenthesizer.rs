@@ -40,6 +40,15 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
+/// A name built once per call site (compiled code hoists such names as closed terms; the
+/// coordinator's perf item, Dec 11).
+macro_rules! static_name {
+    ($($p:literal),+) => {{
+        static N: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&[$($p),+]));
+        N.get()
+    }};
+}
+
 fn kind(stx: &Syntax) -> Name {
     lean_calls::init::prelude::get_kind(stx.clone())
 }
@@ -167,7 +176,7 @@ fn or_else(
 /// `orelse.parenthesizer p1 p2`.
 pub fn orelse_parenthesizer(m: &mut ParenthesizerM<'_>, p1: Obj, p2: Obj) -> PResult<Obj> {
     let stx = get_cur(m);
-    if kind(&stx) == name(&["choice"]) {
+    if kind(&stx) == static_name!("choice").clone() {
         let n = args_len(&stx);
         visit_args_with(m, |m| {
             for _ in 0..n {
@@ -306,7 +315,7 @@ pub fn trailing_node_parenthesizer(
 
 /// `identNoAntiquot.parenthesizer`: `checkKind identKind; visitToken`.
 pub fn ident_no_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<Obj> {
-    check_kind(m, &name(&["ident"]))?;
+    check_kind(m, &static_name!("ident").clone())?;
     visit_token(m)
 }
 
@@ -324,7 +333,7 @@ pub fn many_no_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PRe
 
 /// `many1Unbox.parenthesizer p`.
 pub fn many1_unbox_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PResult<Obj> {
-    if kind(&get_cur(m)) == name(&["null"]) {
+    if kind(&get_cur(m)) == static_name!("null").clone() {
         many_no_antiquot_parenthesizer(m, p)
     } else {
         run(m, &closure(&p))
@@ -367,7 +376,7 @@ pub fn interpolated_str_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PRe
         SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
         _ => Vec::new(),
     };
-    let lit_kind = name(&["interpolatedStrLitKind"]);
+    let lit_kind = static_name!("interpolatedStrLitKind").clone();
     let p = closure(&p);
     visit_args_with(m, |m| {
         for chunk in chunks.iter().rev() {
@@ -444,7 +453,7 @@ fn fmt_stx(stx: &Syntax) -> Format {
 }
 
 fn trace_parenthesize(m: &mut ParenthesizerM<'_>, f: impl FnOnce() -> MessageData) -> PResult<()> {
-    let cls = name(&["PrettyPrinter", "parenthesize"]);
+    let cls = static_name!("PrettyPrinter", "parenthesize").clone();
     slean_core::rt::trace::trace(m.inner_mut(), &cls, f)
 }
 
@@ -681,7 +690,7 @@ pub fn parenthesize_category_core(
     let ctx = m.ctx().clone().with_cat(cat.clone());
     m.with_ctx(&ctx, |m| {
         let stx = get_cur(m);
-        if kind(&stx) == name(&["choice"]) {
+        if kind(&stx) == static_name!("choice").clone() {
             let n = args_len(&stx);
             visit_args_with(m, |m| {
                 for _ in 0..n {
@@ -734,7 +743,7 @@ pub fn category_parser_parenthesizer(
 
 /// `term.parenthesizer prec`.
 pub fn term_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
-    let cat = name(&["term"]);
+    let cat = static_name!("term").clone();
     maybe_parenthesize(m, &cat, true, orig::wrap_parens, prec, |m| {
         parenthesize_category_core(m, &cat, prec)
     })
@@ -755,8 +764,8 @@ fn paren_node(k: Name, stx: Syntax) -> Syntax {
 
 /// `tactic.parenthesizer prec`.
 pub fn tactic_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
-    let cat = name(&["tactic"]);
-    let k = name(&["Lean", "Parser", "Tactic", "paren"]);
+    let cat = static_name!("tactic").clone();
+    let k = static_name!("Lean", "Parser", "Tactic", "paren").clone();
     maybe_parenthesize(
         m,
         &cat,
@@ -769,8 +778,8 @@ pub fn tactic_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<O
 
 /// `level.parenthesizer prec`.
 pub fn level_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
-    let cat = name(&["level"]);
-    let k = name(&["Lean", "Parser", "Level", "paren"]);
+    let cat = static_name!("level").clone();
+    let k = static_name!("Lean", "Parser", "Level", "paren").clone();
     maybe_parenthesize(
         m,
         &cat,
@@ -849,7 +858,7 @@ pub mod entries2 {
 }
 
 fn trace_backtrack(m: &mut ParenthesizerM<'_>, f: impl FnOnce() -> MessageData) -> PResult<()> {
-    let cls = name(&["PrettyPrinter", "parenthesize", "backtrack"]);
+    let cls = static_name!("PrettyPrinter", "parenthesize", "backtrack").clone();
     slean_core::rt::trace::trace(m.inner_mut(), &cls, f)
 }
 
