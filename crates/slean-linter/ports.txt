@@ -169,3 +169,4 @@ Lean.Linter.List.binders = list::list_entries::binders
 # Batch V (kernel-perf): the unusedVariables and omit linters (closed terms).
 Lean.Linter.UnusedVariables.unusedVariables = constants::unused_variables
 Lean.Linter.omit = constants::omit
+# pending (runtime, reached batch 13): Lean.Linter.MissingDocs.mkHandlerUnsafe = missing_docs::mk_handler_unsafe

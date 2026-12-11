@@ -888,3 +888,55 @@ pub(crate) fn persistent_state_snd(
     let st = persistent_get_state(default, ext, env, &mode, Obj::boxed(0), 0);
     Prod::<Obj, Obj>::from_obj(st).snd().clone()
 }
+
+lean_obj::import! {
+    /// `SimpleHandler.toHandler h` (its handler arguments left), over its exported entry.
+    pap fn simple_handler_to_handler_pap(h: Obj) -> lean_obj::closure::Closure = "l_Lean_Linter_MissingDocs_SimpleHandler_toHandler___boxed" / 6;
+}
+
+/// `mkHandlerUnsafe constName : ImportM Handler` (src/Lean/Linter/MissingDocs.lean): the
+/// constant's value through `evalConst`, a `SimpleHandler` wrapped by `toHandler`; an unknown
+/// constant or another type an `IO.userError`.
+pub fn mk_handler_unsafe(
+    const_name: Name,
+    ctx: &lean_types::lean::environment::Context,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::init::system::io_error::{Error as IoError, ErrorApi as _};
+    use lean_types::lean::environment::ContextApi as _;
+    use lean_types::lean::expr::ExprView;
+    let env = ctx.env().clone();
+    let opts = ctx.opts().clone();
+    let shown = lean_calls::init::data::to_string::name::to_string(const_name.clone(), true);
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), const_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        return Err(IoError::user_error(LString::new(&format!(
+            "Unknown constant `{}`",
+            shown.as_str()
+        ))));
+    };
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let simple = name(&["Lean", "Linter", "MissingDocs", "SimpleHandler"]);
+    let handler = name(&["Lean", "Linter", "MissingDocs", "Handler"]);
+    let eval = || -> Result<Obj, IoError> {
+        let r = lean_calls::lean::environment::eval_const::<Obj>(&env, &opts, &const_name, true);
+        match r.view() {
+            ExceptView::Error { a0 } => Err(IoError::user_error(a0.clone())),
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+        }
+    };
+    match ty.view() {
+        ExprView::Const { decl_name, .. } if *decl_name == simple => {
+            let h = eval()?;
+            Ok(simple_handler_to_handler_pap(h).into_obj())
+        }
+        ExprView::Const { decl_name, .. } if *decl_name == handler => eval(),
+        _ => Err(IoError::user_error(LString::new(&format!(
+            "unexpected missing docs handler at '{}', `MissingDocs.Handler` or `MissingDocs.SimpleHandler` expected",
+            shown.as_str()
+        )))),
+    }
+}
