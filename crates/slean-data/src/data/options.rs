@@ -711,6 +711,22 @@ pub fn register_builtin_nat_option(
     )
 }
 
+/// [`register_builtin_option`] for an `Int` option.
+pub fn register_builtin_int_option(
+    name: Name,
+    def_value: lean_obj::Int,
+    descr: &str,
+    r#ref: Name,
+) -> Result<LeanOption<Obj>, IoError> {
+    register_builtin_option(
+        name,
+        def_value.clone().into_obj(),
+        DataValue::of_int(def_value),
+        descr,
+        r#ref,
+    )
+}
+
 /// [`register_builtin_option`] for a `String` option.
 pub fn register_builtin_string_option(
     name: Name,
@@ -731,7 +747,7 @@ pub fn register_builtin_string_option(
 /// startup code: `builtin_options! { namespace "Lean.Elab"; init_fn_auto_implicit = "autoImplicit":
 /// Bool = true, "…"; }` defines `pub fn init_fn_auto_implicit()`, which registers the option
 /// (`ref := decl_name%`, the option's constant in the namespace) and returns it. Types: `Bool`,
-/// `Nat` (a `u64` literal), `String` (a `&str`).
+/// `Nat` (a `u64` literal), `Int` (an `i64` literal), `String` (a `&str`).
 #[macro_export]
 macro_rules! builtin_options {
     (namespace $ns:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
@@ -754,5 +770,8 @@ macro_rules! builtin_options {
     };
     (@register String, $n:expr, $def:expr, $descr:expr, $r:expr) => {
         $crate::data::options::register_builtin_string_option($n, $def, $descr, $r)
+    };
+    (@register Int, $n:expr, $def:expr, $descr:expr, $r:expr) => {
+        $crate::data::options::register_builtin_int_option($n, ::lean_obj::Int::from_i64($def), $descr, $r)
     };
 }
