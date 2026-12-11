@@ -768,3 +768,14 @@ pub fn core_with_options_l(f: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
     };
     with_options_unrestricted_raw(&f, &x, ctx, st)
 }
+
+/// `logMessage msg` (`_lam_4`): `slean_core::rt::log`'s `logMessage` of `CoreM`, on the context and
+/// state reference.
+pub fn core_log_log_message_l(msg: Obj, ctx: &Obj, st: &Obj) -> Obj {
+    slean_core::rt::log::core_log_message_at(
+        core_ctx(ctx),
+        &core_state(st),
+        lean_types::lean::message::BaseMessage::from_obj(msg),
+    );
+    core_ok(Obj::boxed(0))
+}

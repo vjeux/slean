@@ -52,6 +52,16 @@ fn has_tag(p: &impl Fn(&Name) -> bool, msg: &MessageData) -> bool {
 /// current naming context.
 pub fn core_log_message(c: &mut CoreM<'_>, msg: BaseMessage<MessageData>) {
     let ctx = c.ctx().clone();
+    core_log_message_at(&ctx, &c.state_ref(), msg);
+}
+
+/// [`core_log_message`] on `CoreM`'s context and state reference, as the method of
+/// `instMonadLogCoreM` (an exported lambda over them) runs it.
+pub fn core_log_message_at(
+    ctx: &lean_types::lean::core_m::Context,
+    st: &lean_obj::monad::LeanRef<lean_types::lean::core_m::State>,
+    msg: BaseMessage<MessageData>,
+) {
     if ctx.suppress_elab_errors() {
         let keep = |n: &Name| {
             n == TAG_SYNTH_PLACEHOLDER.get()
@@ -67,7 +77,7 @@ pub fn core_log_message(c: &mut CoreM<'_>, msg: BaseMessage<MessageData>) {
     let naming = NamingContext::mk(cold.curr_namespace().clone(), cold.open_decls().clone());
     let data = MessageData::with_naming_context(naming, msg.data().clone());
     let msg = msg.with_data(data);
-    c.state().update(|s| {
+    st.modify(|s| {
         let log = s.messages().clone();
         s.with_messages(lean_calls::lean::message::add(msg, log))
     });

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d8d14ff5e8ed4372
+//! ports.txt fingerprint: 597f5a558603586f
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -942,6 +942,10 @@ lean_obj::export! {
     port "Lean.Core.instMonadLogCoreM._lam_2" = crate::globals::core_log_get_file_name_l {
         fn l_Lean_Core_instMonadLogCoreM___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lean_Core_instMonadLogCoreM___lam__2___boxed;
+    }
+    port "Lean.Core.instMonadLogCoreM._lam_4" = crate::globals::core_log_log_message_l {
+        fn l_Lean_Core_instMonadLogCoreM___lam__4(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Core_instMonadLogCoreM___lam__4___boxed;
     }
     global l_Lean_instMonadExceptOfExceptionCoreM = crate::globals::inst_monad_except_of_exception_core_m;
     port "Lean.instMonadExceptOfExceptionCoreM._lam_0" = crate::globals::core_except_throw_l {
