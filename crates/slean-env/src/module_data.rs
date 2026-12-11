@@ -909,7 +909,8 @@ pub fn finalize_import(
             .get()
             .is_some_and(|v| v.as_str() == "1");
     let Some(maps) = maps.get().cloned().filter(|_| !check) else {
-        return orig::finalize_import(
+        // the original itself (`lean_calls` would call this port back)
+        return crate::exports::lean_environment::originals::finalize_import(
             s,
             imports,
             opts,
@@ -919,7 +920,9 @@ pub fn finalize_import(
             level as u8,
             is_module,
             load_ir_sig,
-        );
+        )
+        .map(|e| LeanEnvironment::from_obj(e.into_obj()))
+        .map_err(|e| IoError::from_obj(e.into_obj()));
     };
     let (const2_mod_idx, rest) = (maps.fst().clone(), maps.snd().clone());
     let (private_map, public_map) = (rest.fst().clone(), rest.snd().clone());
@@ -1063,7 +1066,8 @@ pub fn import_modules(
         slean_data::data::options::get_bool(&opts, &n, false)
     };
     if profiler || !plugins.is_empty() {
-        return orig::import_modules(
+        // the original itself (`lean_calls` would call this port back)
+        return crate::exports::lean_environment::originals::import_modules(
             imports,
             opts,
             trust_level,
@@ -1072,7 +1076,9 @@ pub fn import_modules(
             load_exts,
             level as u8,
             arts,
-        );
+        )
+        .map(|e| LeanEnvironment::from_obj(e.into_obj()))
+        .map_err(|e| IoError::from_obj(e.into_obj()));
     }
     for imp in imports.iter() {
         if matches!(
