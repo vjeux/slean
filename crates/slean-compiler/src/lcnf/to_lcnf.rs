@@ -1894,11 +1894,26 @@ pub fn seq_to_code(
     seq: LArray<lean_types::lean::compiler::lcnf::to_lcnf::Element>,
     k: lean_types::lean::compiler::lcnf::basic::Code,
 ) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    let n = Nat::from_u64(seq.len() as u64);
+    seq_to_code_go(m, seq, n, k)
+}
+
+/// `seqToCode.go seq i c`: the first `i` elements of `seq` around `c`, the last innermost.
+pub fn seq_to_code_go(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    seq: LArray<lean_types::lean::compiler::lcnf::to_lcnf::Element>,
+    i: Nat,
+    k: lean_types::lean::compiler::lcnf::basic::Code,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
     use lean_calls::lean::compiler::lcnf::{compiler_m as cm, infer_type as it};
     use lean_types::lean::compiler::lcnf::basic::{Code, CodeView, FunDecl};
     use lean_types::lean::compiler::lcnf::to_lcnf::ElementView;
     let mut c = k;
-    let mut i = seq.len();
+    let mut i = i
+        .to_u64()
+        .and_then(|i| usize::try_from(i).ok())
+        .unwrap_or(usize::MAX)
+        .min(seq.len());
     while i > 0 {
         let el = at(&seq, i - 1);
         c = match el.view() {
