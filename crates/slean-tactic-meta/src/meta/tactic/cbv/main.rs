@@ -220,7 +220,7 @@ pub fn is_partial_app(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
 
 /// `getConstInfo c` in `MetaM` (its `throwUnknownConstant`, with the message context).
 fn get_const_info(m: &mut MetaM<'_>, c: &Name) -> MetaResult<ConstantInfo> {
-    lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(m, c.clone())
+    slean_core::rt::monad_env::get_const_info(m, c.clone())
 }
 
 /// `handleApp e`: the post-pass on applications. A `@[cbv_opaque]` or partially applied head only

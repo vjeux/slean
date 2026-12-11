@@ -90,7 +90,7 @@ pub fn add_suggestion(
         code_action_prefix,
         false,
     )?;
-    slean_tactic::log::log_info_at(
+    slean_core::rt::log::log_info_at(
         c,
         r#ref,
         m!(
@@ -140,7 +140,7 @@ pub fn add_suggestions(
         code_action_prefix,
         true,
     )?;
-    slean_tactic::log::log_info_at(
+    slean_core::rt::log::log_info_at(
         c,
         r#ref,
         m!(
@@ -624,7 +624,7 @@ pub fn add_have_suggestion(
     if let Some(check_state) = check_state_q {
         let Some((tac2, msg2)) = mk_validated_tactic(t, &tac, &msg, check_state, None)? else {
             let m = mk_failed_to_make_tactic_msg(m!("a proof"), msg);
-            return slean_tactic::log::log_info(meta(t), m);
+            return slean_core::rt::log::log_info(meta(t), m);
         };
         tac = tac2;
         msg = msg2;
@@ -767,7 +767,7 @@ pub fn add_rewrite_suggestion(
                 m!("an applicable rewrite lemma"),
                 m!(tac_msg, extra_msg),
             );
-            return slean_tactic::log::log_info(meta(t), msg);
+            return slean_core::rt::log::log_info(meta(t), msg);
         };
         tac = tac2;
         tac_msg = tac_msg2;
@@ -832,7 +832,7 @@ pub fn add_exact_suggestion(
         ),
         SumView::Inr { val: message } => {
             if tactic_error_as_info {
-                slean_tactic::log::log_info(meta(t), message.clone())
+                slean_core::rt::log::log_info(meta(t), message.clone())
             } else {
                 slean_tactic::meta::tactic::util::throw_error(meta(t), message.clone())
             }
@@ -887,7 +887,7 @@ pub fn add_exact_suggestions(
         lean_calls::lean::message::NIL.get().clone(),
     )?;
     for message in messages {
-        slean_tactic::log::log_info(meta(t), message)?;
+        slean_core::rt::log::log_info(meta(t), message)?;
     }
     Ok(())
 }

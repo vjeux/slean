@@ -195,8 +195,7 @@ pub fn expand_field(
                         ),
                     )
                 };
-            let info =
-                lean_calls::lean::elab::tactic::config::get_const_info_at_expand_field(m, proj_fn)?;
+            let info = slean_core::rt::monad_env::get_const_info(m, proj_fn)?;
             let body = lean_calls::lean::expr::get_forall_body(
                 &lean_calls::lean::declaration::r_type(&info),
             );

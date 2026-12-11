@@ -275,10 +275,7 @@ fn check_inductive(m: &mut MetaM<'_>, st: &mut St, local_decl: &LocalDecl) -> Me
         return Ok(());
     };
     let decl_name = decl_name.clone();
-    let info = lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
-        m,
-        decl_name.clone(),
-    )?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ConstantInfoView::InductInfo { val } = info.view() else {
         return Ok(());
     };

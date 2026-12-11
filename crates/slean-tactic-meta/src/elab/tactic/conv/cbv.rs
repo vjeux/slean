@@ -21,7 +21,7 @@ pub fn eval_cbv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
         let opts = meta(t).inner().options().clone();
         if slean_core::rt::options::get_bool(&opts, CBV_WARNING.get(), false) {
-            slean_tactic::log::log_warning_at(
+            slean_core::rt::log::log_warning_at(
                 meta(t),
                 stx,
                 slean_core::rt::message::of_str(

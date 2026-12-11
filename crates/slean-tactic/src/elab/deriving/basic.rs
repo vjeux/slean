@@ -1052,7 +1052,7 @@ mod process {
                                     "deriving instance ",
                                     "deriving noncomputable instance ",
                                 );
-                                crate::log::log_info_at(
+                                slean_core::rt::log::log_info_at(
                                     m.inner_mut(),
                                     cmd_ref,
                                     m!("Try this: ", new_text),

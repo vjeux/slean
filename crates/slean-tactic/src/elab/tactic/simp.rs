@@ -971,7 +971,23 @@ fn elab_simp_arg(
                 if lean_calls::lean::meta::tactic::simp::simproc::is_builtin_simproc(meta(t).inner_mut(), &name)? {
                     return Ok(ElabSimpArgResult::erase_simproc(name));
                 }
-                return orig::throw_unknown_constant_at_at_elab_simp_arg(t, &id, name).map(ElabSimpArgResult::from_obj);
+                // `throwUnknownConstantAt id name`: `withRef id (throwUnknownConstant name)`.
+                return crate::elab::tactic::basic::with_ref(t, &id, |t| {
+                    // TermElabM's `AddErrorMessageContext`: `getBetterRef` over the macro stack, the
+                    // message in its context, `addMacroStack`.
+                    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                    use slean_core::rt::trace::TraceM as _;
+                    let stack = t.inner().ctx().macro_stack().clone();
+                    let opts = slean_env::core_m_ops::checked_options(meta(t).inner().ctx());
+                    let mut add = |m: &mut MetaM<'_>,
+                                   r: lean_types::init::prelude::Syntax,
+                                   msg: lean_types::lean::message::MessageData| {
+                        let r = slean_elab::util::get_better_ref(&r, &stack);
+                        let msg = m.add_message_context(msg)?;
+                        Ok((r, crate::elab::tactic::basic::add_macro_stack(&opts, msg, &stack)))
+                    };
+                    slean_core::rt::monad_env::throw_unknown_constant_with(meta(t), name, &mut add)
+                });
             }
             if k == *K_SIMP_LEMMA.get() {
                 let post = if syntax::is_none(&syntax::arg(&arg, 0)) {
@@ -1020,7 +1036,7 @@ fn elab_simp_arg(
             },
             |t, ex| {
                 if t.recover() {
-                    crate::log::log_exception(meta(t), ex)?;
+                    slean_core::rt::log::log_exception(meta(t), &ex)?;
                     Ok(ElabSimpArgResult::none())
                 } else {
                     Err(ex)
@@ -1610,7 +1626,7 @@ pub fn trace_simp_call(
 ) -> MetaResult<()> {
     let s = mk_simp_only(m, stx, used_simps)?;
     let msg = slean_core::m!("Try this: ", slean_core::rt::message::of_syntax(&s), "");
-    crate::log::log_info_at(m, &syntax::arg(stx, 0), msg)
+    slean_core::rt::log::log_info_at(m, &syntax::arg(stx, 0), msg)
 }
 
 /// `warnUnusedSimpArgs simpArgs usedSimps`: the mask of the arguments the call used, as info for
