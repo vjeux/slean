@@ -140,3 +140,25 @@ impl Q {
         }
     }
 }
+
+impl Q {
+    /// The quotation's source info and macro scope in `MacroM`: the macro context's reference,
+    /// quotation context and macro scope.
+    pub fn from_macro(ctx: &lean_types::init::prelude::Context) -> Q {
+        use lean_types::init::prelude::ContextApi as _;
+        Q {
+            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            quot_context: ctx.quot_context().clone(),
+            scope: ctx.curr_macro_scope().clone(),
+        }
+    }
+
+    /// The same quotation context at another reference (`withRef r`).
+    pub fn at_ref(&self, r: &Syntax) -> Q {
+        Q {
+            info: lean_calls::init::prelude::from_ref(r, false),
+            quot_context: self.quot_context.clone(),
+            scope: self.scope.clone(),
+        }
+    }
+}

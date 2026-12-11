@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1fcc54075a60c4c4
+//! ports.txt fingerprint: a28820772e608741
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -168,6 +168,18 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab" = crate::elab::tactic::config::config_exports::check_command_config_elab {
         fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.mkConfigElaborator" = crate::elab::tactic::config_legacy::exports::mk_config_elaborator {
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_mkConfigElaborator(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::init::prelude::TSyntax, x2: lean_types::init::prelude::TSyntax, x3: lean_types::init::prelude::TSyntax, x4: lean_types::init::prelude::TSyntax, x5: lean_types::init::prelude::TSyntax, x6: &lean_types::init::prelude::Context, x7: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
+        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_mkConfigElaborator___boxed;
+    }
+    port "Lean.Elab.Tactic._aux_Lean_Elab_Tactic_Config___macroRules_Lean_Elab_Tactic_configElab_1" = crate::elab::tactic::config_legacy::exports::config_elab_macro {
+        fn l_Lean_Elab_Tactic___aux__Lean__Elab__Tactic__Config______macroRules__Lean__Elab__Tactic__configElab__1(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Elab_Tactic___aux__Lean__Elab__Tactic__Config______macroRules__Lean__Elab__Tactic__configElab__1___boxed;
+    }
+    port "Lean.Elab.Tactic._aux_Lean_Elab_Tactic_Config___macroRules_Lean_Elab_Tactic_commandConfigElab_1" = crate::elab::tactic::config_legacy::exports::command_config_elab_macro {
+        fn l_Lean_Elab_Tactic___aux__Lean__Elab__Tactic__Config______macroRules__Lean__Elab__Tactic__commandConfigElab__1(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Elab_Tactic___aux__Lean__Elab__Tactic__Config______macroRules__Lean__Elab__Tactic__commandConfigElab__1___boxed;
     }
 }
 

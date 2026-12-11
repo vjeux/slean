@@ -1,8 +1,7 @@
 //! Port of Lean v4.36.0's `Lean.Elab.Tactic.Config` (Lean/Elab/Tactic/Config.lean): the views of
-//! a tactic's configuration items, and `expandFieldName`/`expandField` (a configuration field
-//! resolved through the structure's parents). Not ported yet (the compiled originals run):
-//! `elabConfig` (structure-instance quotations around a nested `Unhygienic.run` quotation) and the
-//! `declare_config_elab` macros' `mkConfigElaborator`.
+//! a tactic's configuration items, `expandFieldName`/`expandField` (a configuration field
+//! resolved through the structure's parents), `elabConfig` and the legacy macros' missing-docs
+//! handlers. The legacy macros themselves and their `mkConfigElaborator` are in `config_legacy`.
 
 use lean_obj::{LArray, Value as _};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};

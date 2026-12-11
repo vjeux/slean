@@ -4,6 +4,7 @@ pub mod calc;
 pub mod cbv_simproc;
 pub mod classical;
 pub mod config;
+pub mod config_legacy;
 pub mod conv;
 pub mod impossible;
 pub mod meta;
