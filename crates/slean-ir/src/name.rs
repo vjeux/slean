@@ -10,7 +10,7 @@ use std::sync::Arc;
 /// One component of a hierarchical name.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub enum Comp {
-    Str(Box<str>),
+    Str(Arc<str>),
     Num(u64),
 }
 
