@@ -1548,9 +1548,29 @@ pub fn with_options<R>(
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     x: impl FnOnce(&mut TacticM<'_>) -> R,
 ) -> R {
+    let ctx = with_options_ctx(core(t), f);
+    with_core_ctx(t, &ctx, x)
+}
+
+/// `withOptions f x` at `MetaM`: [`with_options`]'s context, seen from `MetaM`.
+pub fn with_options_meta<R>(
+    m: &mut slean_meta::basic::MetaM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    x: impl FnOnce(&mut slean_meta::basic::MetaM<'_>) -> R,
+) -> R {
+    let ctx = with_options_ctx(m.inner_mut(), f);
+    m.with_inner(|core| core.rebind(&ctx), x)
+}
+
+/// The core context `withOptions f` runs its computation in (the kernel's diagnostics switched
+/// in the environment first, when the new options change them).
+fn with_options_ctx(
+    c: &mut slean_core::rt::core_m::CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+) -> lean_types::lean::core_m::Context {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use slean_core::rt::core_m::CoreOps;
-    let ctx = core(t).ctx().clone();
+    let ctx = c.ctx().clone();
     let current = ctx.to_cold().options().clone();
     let options = if ctx.is_recording_deps() {
         calls::lean_panic(
@@ -1562,8 +1582,8 @@ pub fn with_options<R>(
     };
     let flags = slean_core::rt::imports::option_flags_of_options(&options);
     let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
-    if slean_core::rt::imports::kernel_is_diagnostics_enabled(&core(t).env()) != diag {
-        core(t).modify_env(|env| slean_core::rt::imports::kernel_enable_diag(env, diag));
+    if slean_core::rt::imports::kernel_is_diagnostics_enabled(&c.env()) != diag {
+        c.modify_env(|env| slean_core::rt::imports::kernel_enable_diag(env, diag));
     }
     let (name, default) = slean_core::rt::imports::max_rec_depth_option();
     let max_rec_depth = slean_core::rt::options::get_nat(&options, &name, default);
@@ -1572,8 +1592,7 @@ pub fn with_options<R>(
         .clone()
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
-    with_core_ctx(t, &ctx, x)
+    ctx.with_to_cold(cold).with_option_flags(flags)
 }
 
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it
