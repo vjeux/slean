@@ -206,30 +206,32 @@ pub fn for_eligible_decls_m(
     f: Obj,
 ) -> Obj {
     use lean_types::lean::environment::MonadEnvApi as _;
-    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
-    let d1 = d.clone();
-    d.bind(inst_env.get_env().clone(), move |env| {
-        let lifted = Closure::from_obj(inst_lift.clone().into_obj()).apply2(
+    let d = slean_data::monad::Dict::new(&inst_monad);
+    // Each continuation's Lean values (the instances, `f`, the environment) are its captures
+    // (spec 003 FR13).
+    let caps = vec![d.inst(), inst_lift.into_obj(), f];
+    d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
+        let d = slean_data::monad::Dict::of(&c[0]);
+        let lifted = Closure::cast_ref(&c[1]).apply2(
             Obj::boxed(0),
             get_eligible_header_decls_pap(env.clone()).into_obj(),
         );
-        let (d2, inst_monad, f, env) = (d1.clone(), inst_monad.clone(), f.clone(), env.clone());
-        d1.bind(lifted, move |decls| {
+        d.bind_with(lifted, vec![c[0].clone(), c[2].clone(), env], |c, decls| {
+            let d = slean_data::monad::Dict::of(&c[0]);
             let beq = lean_calls::init::prelude::INST_B_EQ.get().clone();
             let hash = lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone();
             let header =
                 lean_calls::lean_std::data::hash_map::basic::for_m::<Name, EligibleDecl, Obj>(
                     &beq,
                     &hash,
-                    inst_monad.clone(),
-                    f.clone(),
+                    Value::from_obj(c[0].clone()),
+                    c[1].clone(),
                     EligibleHeaderDecls::from_obj(decls),
                 );
-            let (inst_monad, f, env) = (inst_monad.clone(), f.clone(), env.clone());
-            d2.bind(header, move |_| {
+            d.bind_with(header, c.to_vec(), |c, _| {
                 // `map₂` holds the current file's declarations. The action, environment and
                 // monad instance are the closure's captures (spec 003 FR13).
-                let kaps = vec![f.clone(), env.clone(), inst_monad.clone().into_obj()];
+                let kaps = vec![c[1].clone(), c[2].clone(), c[0].clone()];
                 let g = Closure::from_fn_with(kaps, 2, |kaps, a| {
                     let (name, c) = (Name::from_obj(a[0].clone()), a[1].clone());
                     if completion_name_calls::allow_completion(
@@ -249,9 +251,9 @@ pub fn for_eligible_decls_m(
                         .pure(Obj::boxed(0))
                     }
                 });
-                let constants = env_calls::constants(LeanEnvironment::from_obj(env.clone()));
+                let constants = env_calls::constants(LeanEnvironment::from_obj(c[2].clone()));
                 lean_calls::lean::data::persistent_hash_map::for_m::<Obj, Name, ConstantInfo>(
-                    inst_monad.clone(),
+                    Value::from_obj(c[0].clone()),
                     &lean_calls::init::prelude::INST_B_EQ.get().clone(),
                     &lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
                     Value::from_obj(constants.map2().clone()),

@@ -156,18 +156,19 @@ pub fn cancellable_t_check_cancelled(
     inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
     tk: &RequestCancellationToken,
 ) -> Obj {
-    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    let d = slean_data::monad::Dict::new(&inst_monad);
     let lifted = Closure::from_obj(inst_lift.into_obj()).apply2(
         Obj::boxed(0),
         was_cancelled_by_cancel_request_pap(tk.clone().into_obj()).into_obj(),
     );
-    let d2 = d.clone();
-    d.bind(lifted, move |cancelled| {
+    // The instance is the continuation's capture (spec 003 FR13).
+    d.bind_with(lifted, vec![d.inst()], |c, cancelled| {
+        let d = slean_data::monad::Dict::of(&c[0]);
         if support::to_bool(&cancelled) {
             // `RequestCancellation.requestCancelled`: the empty structure.
-            d2.pure(Except::<Obj, Obj>::error(Obj::boxed(0)).into_obj())
+            d.pure(Except::<Obj, Obj>::error(Obj::boxed(0)).into_obj())
         } else {
-            d2.pure(Except::<Obj, Obj>::ok(Obj::boxed(0)).into_obj())
+            d.pure(Except::<Obj, Obj>::ok(Obj::boxed(0)).into_obj())
         }
     })
 }

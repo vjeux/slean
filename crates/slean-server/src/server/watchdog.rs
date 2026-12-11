@@ -3701,19 +3701,20 @@ pub fn reference_data_modify_references_m(
     f: Obj,
 ) -> Obj {
     use lean_types::lean::server::watchdog::ReferenceDataApi as _;
-    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    let d = slean_data::monad::Dict::new(&inst_monad);
     let refs = rd.references().clone();
     let rd = rd.with_references(crate::server::references::references_empty());
-    let d2 = d.clone();
-    d.bind(
+    // The instance and `rd` are the continuation's captures (spec 003 FR13).
+    d.bind_with(
         lean_obj::closure::Closure::from_obj(f).apply1(refs.into_obj()),
-        move |refs| {
-            d2.pure(
-                rd.clone()
-                    .with_references(lean_types::lean::server::references::References::from_obj(
-                        refs,
-                    ))
-                    .into_obj(),
+        vec![d.inst(), rd.into_obj()],
+        |c, refs| {
+            let rd = lean_types::lean::server::watchdog::ReferenceData::from_obj(c[1].clone());
+            slean_data::monad::Dict::of(&c[0]).pure(
+                rd.with_references(lean_types::lean::server::references::References::from_obj(
+                    refs,
+                ))
+                .into_obj(),
             )
         },
     )

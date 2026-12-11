@@ -1478,10 +1478,11 @@ pub fn request_m_read_doc(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_reader: lean_types::init::prelude::MonadReaderOf<Obj>,
 ) -> Obj {
-    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
-    let d2 = d.clone();
-    // `MonadReaderOf` has one field: the instance is `read`.
-    d.bind(inst_reader.into_obj(), move |rc| {
-        d2.pure(RequestContext::from_obj(rc).doc().clone().into_obj())
+    let d = slean_data::monad::Dict::new(&inst_monad);
+    // `MonadReaderOf` has one field: the instance is `read`. The monad instance is the
+    // continuation's capture (spec 003 FR13).
+    d.bind_with(inst_reader.into_obj(), vec![d.inst()], |c, rc| {
+        slean_data::monad::Dict::of(&c[0])
+            .pure(RequestContext::from_obj(rc).doc().clone().into_obj())
     })
 }
