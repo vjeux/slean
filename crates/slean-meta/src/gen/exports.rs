@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2a6e2e40b46ff908
+//! ports.txt fingerprint: 7286dcdd2e0508f0
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -171,7 +171,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Basic] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_AbstractMVars_instMonadMCtxM];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -192,6 +192,7 @@ lean_obj::export! {
     port "Lean.Meta.AbstractMVars.mkFreshFVarId" = crate::abstract_mvars::exports::mk_fresh_fvar_id_e {
         fn l_Lean_Meta_AbstractMVars_mkFreshFVarId(x0: lean_types::lean::meta::abstract_m_vars::State) -> lean_obj::Obj;
     }
+    global l_Lean_Meta_AbstractMVars_instMonadMCtxM = crate::gen_constants::c_l_lean_meta_abstractmvars_instmonadmctxm;
 }
 
 lean_obj::export! {
@@ -557,6 +558,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.AppBuilder.0.Lean.Meta.initFn._@.Lean.Meta.AppBuilder.902289040._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_app_builder {
         fn l___private_Lean_Meta_AppBuilder_0__Lean_Meta_initFn_00___x40_Lean_Meta_AppBuilder_902289040____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_AppBuilder_0__Lean_Meta_initFn_00___x40_Lean_Meta_AppBuilder_902289040____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -763,7 +765,7 @@ lean_obj::export! {
         l_Lean_Meta_synthPending___boxed = lean_synth_pending(O, O, O, O, O, void) -> O; // Lean.Meta.synthPending (boxed, over its extern symbol)
         l_Lean_Meta_whnf___boxed = lean_whnf(O, O, O, O, O, void) -> O; // Lean.Meta.whnf (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_instBEqAbstractMVarsResult, l_Lean_Meta_instBEqDefEqCacheKey, l_Lean_Meta_instBEqInfoCacheKey, l_Lean_Meta_instBEqSynthInstanceCacheKey, l_Lean_Meta_instHashableSynthInstanceCacheKey, l_Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_383016249____hygCtx___hyg_24_, l_Lean_Meta_instReprCanUnfoldPredicateConfig, l_Lean_Meta_instReprConfig__2, l_Lean_Meta_instTypeNameFunInfo, l___private_Lean_Meta_Basic_0__Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_373817412____hygCtx___hyg_13_];
+    aliases [l_Lean_Meta_instBEqAbstractMVarsResult, l_Lean_Meta_instBEqDefEqCacheKey, l_Lean_Meta_instBEqInfoCacheKey, l_Lean_Meta_instBEqSynthInstanceCacheKey, l_Lean_Meta_instHashableSynthInstanceCacheKey, l_Lean_Meta_instReprCanUnfoldPredicateConfig, l_Lean_Meta_instReprConfig__2];
     globals [l_Lean_Meta_instInhabitedConfigWithKey, l_Lean_Meta_instInhabitedContext, l_Lean_Meta_instInhabitedContext_default, l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default, l_Lean_Meta_isDefEqStuckExceptionId, l_Lean_Meta_maxSynthPendingDepth, l_Lean_Meta_instInhabitedConfigWithKey___private__1, l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache];
     scalar_globals [l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8, l_Lean_Meta_CanUnfoldPredicateConfig_default: u8, l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig: u8, l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default: u8, l_Lean_Meta_instInhabitedProjReductionKind: u8, l_Lean_Meta_instInhabitedProjReductionKind_default: u8];
     global l_Lean_Meta_instInhabitedAbstractMVarsResult = crate::derived::lean_meta_inst_inhabited_abstract_mvars_result;
@@ -1995,13 +1997,19 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Basic.0.Lean.initFn._@.Lean.Meta.Basic.2682336532._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_is_level_def_eq_postponed {
         fn l___private_Lean_Meta_Basic_0__Lean_initFn_00___x40_Lean_Meta_Basic_2682336532____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Basic_0__Lean_initFn_00___x40_Lean_Meta_Basic_2682336532____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.4017134330._hygCtx._hyg.2" = crate::meta_startup::init_fn_is_def_eq_stuck_exception_id {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4017134330____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4017134330____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.4196696338._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4196696338____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4196696338____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_383016249____hygCtx___hyg_24_ = crate::gen_constants::c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24;
+    global l_Lean_Meta_instTypeNameFunInfo = crate::gen_constants::c_l_lean_meta_insttypenamefuninfo;
+    global l___private_Lean_Meta_Basic_0__Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_373817412____hygCtx___hyg_13_ = crate::gen_constants::c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13;
 }
 
 lean_obj::export! {
@@ -2184,6 +2192,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Check.0.Lean.Meta.initFn._@.Lean.Meta.Check.395883478._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_check {
         fn l___private_Lean_Meta_Check_0__Lean_Meta_initFn_00___x40_Lean_Meta_Check_395883478____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Check_0__Lean_Meta_initFn_00___x40_Lean_Meta_Check_395883478____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2302,6 +2311,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Closure.0.Lean.Meta.initFn._@.Lean.Meta.Closure.210311863._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_closure {
         fn l___private_Lean_Meta_Closure_0__Lean_Meta_initFn_00___x40_Lean_Meta_Closure_210311863____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Closure_0__Lean_Meta_initFn_00___x40_Lean_Meta_Closure_210311863____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2366,9 +2376,11 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Coe.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Coe.1863807188._hygCtx._hyg.2" = crate::meta_startup::coe_decl_attr_validate {
         fn l___private_Lean_Meta_Coe_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Coe_1863807188____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Coe_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Coe_1863807188____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1863807188._hygCtx._hyg.2" = crate::meta_startup::init_fn_coe_decl_attr {
         fn l___private_Lean_Meta_Coe_0__Lean_Meta_initFn_00___x40_Lean_Meta_Coe_1863807188____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_Meta_Coe_0__Lean_Meta_initFn_00___x40_Lean_Meta_Coe_1863807188____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2437,15 +2449,19 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._@.Lean.Meta.CoeAttr.477343235._hygCtx._hyg.2" = crate::meta_startup::init_fn_coe_ext {
         fn l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn_00___x40_Lean_Meta_CoeAttr_477343235____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn_00___x40_Lean_Meta_CoeAttr_477343235____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2" = crate::meta_startup::coe_attr_add {
         fn l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2" = crate::meta_startup::coe_attr_erase {
         fn l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2" = crate::meta_startup::init_fn_coe_attr {
         fn l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2551,6 +2567,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.CompletionName.0.Lean.Meta.initFn._@.Lean.Meta.CompletionName.3302084676._hygCtx._hyg.2" = crate::meta_startup::init_fn_completion_black_list_ext {
         fn l___private_Lean_Meta_CompletionName_0__Lean_Meta_initFn_00___x40_Lean_Meta_CompletionName_3302084676____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_CompletionName_0__Lean_Meta_initFn_00___x40_Lean_Meta_CompletionName_3302084676____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2649,18 +2666,23 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.3482611248._hygCtx._hyg.2" = crate::meta_startup::init_fn_congr_thm {
         fn l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_3482611248____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_3482611248____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.118617060._hygCtx._hyg.2" = crate::meta_startup::init_fn_congr_kinds_ext {
         fn l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_118617060____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::LArray<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>>>;
+        boxed l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_118617060____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2" = crate::meta_startup::congr_theorems_reserved_name_predicate {
         fn l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2" = crate::meta_startup::init_fn_congr_theorems_reserved_name_predicate {
         fn l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.4172217453._hygCtx._hyg.2" = crate::meta_startup::init_fn_congr_theorems_reserved_name_action {
         fn l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_4172217453____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_4172217453____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2693,12 +2715,15 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2" = crate::meta_startup::ctor_idx_hinj_reserved_name_predicate {
         fn l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CtorIdxHInj_3745005406____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CtorIdxHInj_3745005406____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2" = crate::meta_startup::init_fn_ctor_idx_hinj_reserved_name_predicate {
         fn l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn_00___x40_Lean_Meta_CtorIdxHInj_3745005406____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn_00___x40_Lean_Meta_CtorIdxHInj_3745005406____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.1686831688._hygCtx._hyg.2" = crate::meta_startup::init_fn_ctor_idx_hinj_reserved_name_action {
         fn l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn_00___x40_Lean_Meta_CtorIdxHInj_1686831688____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn_00___x40_Lean_Meta_CtorIdxHInj_1686831688____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2778,6 +2803,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.DecLevel.0.Lean.Meta.initFn._@.Lean.Meta.DecLevel.3263537904._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_is_level_def_eq_step {
         fn l___private_Lean_Meta_DecLevel_0__Lean_Meta_initFn_00___x40_Lean_Meta_DecLevel_3263537904____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_DecLevel_0__Lean_Meta_initFn_00___x40_Lean_Meta_DecLevel_3263537904____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -3237,9 +3263,11 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.177189230._hygCtx._hyg.2" = crate::eqns_startup::init_fn_eqn_options_ext_lam_0 {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.222358314._hygCtx._hyg.2" = crate::eqns_startup::init_fn_eqns_ext_lam_0 {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2____boxed;
     }
     port "Lean.Meta.registerGetEqnsFn" = crate::eqns::exports::register_get_eqns_fn {
         fn l_Lean_Meta_registerGetEqnsFn(x0: lean_obj::Obj, x1: void) -> eio ();
@@ -3260,12 +3288,15 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.758090479._hygCtx._hyg.2" = crate::meta_startup::eqns_reserved_name_predicate {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.758090479._hygCtx._hyg.2" = crate::meta_startup::init_fn_eqns_reserved_name_predicate {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3137104340._hygCtx._hyg.2" = crate::meta_startup::init_fn_eqns_reserved_name_action {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3137104340____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3137104340____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -3369,7 +3400,7 @@ lean_obj::export! {
         l_Lean_Meta_DeltaStepResult_unknown_elim(O, O, O, O) -> O; // Lean.Meta.DeltaStepResult.unknown.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_DeltaStepResult_unknown_elim___redArg(O, O) -> O; // Lean.Meta.DeltaStepResult.unknown.elim._redArg def (TObject, TObject) : TObject
     ];
-    aliases [l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM];
+    aliases [];
     globals [l_Lean_Meta_CheckAssignment_checkAssignmentExceptionId, l_Lean_Meta_CheckAssignment_outOfScopeExceptionId, l_Lean_Meta_backward_isDefEq_implicitBump, l_Lean_Meta_backward_isDefEq_lazyProjDelta, l_Lean_Meta_backward_isDefEq_lazyWhnfCore, l_Lean_Meta_backward_isDefEq_respectTransparency, l_Lean_Meta_backward_isDefEq_respectTransparency_instanceSearchTypes, l_Lean_Meta_backward_isDefEq_respectTransparency_types, l_Lean_Meta_backward_isDefEq_throwOnStuckAfterApp, l_Lean_Meta_trace_Meta_isDefEq_printTransparency];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3184283097____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_lazyProjDelta, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3626275840____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_lazyWhnfCore, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3774369566____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_respectTransparency, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2004534191____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_respectTransparency_types, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2115981163____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_implicitBump, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_1785608378____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_throwOnStuckAfterApp, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2877766863____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_respectTransparency_instanceSearchTypes, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_4012138160____hygCtx___hyg_4_ -> l_Lean_Meta_trace_Meta_isDefEq_printTransparency, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_initFn_00___x40_Lean_Meta_ExprDefEq_1872676577____hygCtx___hyg_2_ -> l_Lean_Meta_CheckAssignment_checkAssignmentExceptionId, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_initFn_00___x40_Lean_Meta_ExprDefEq_1623836216____hygCtx___hyg_2_ -> l_Lean_Meta_CheckAssignment_outOfScopeExceptionId, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2987699203____hygCtx___hyg_2_] meta [];
@@ -3616,6 +3647,7 @@ lean_obj::export! {
         fn l_Lean_Meta_whenUndefDo(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_whenUndefDo___boxed;
     }
+    global l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM = crate::gen_constants::c_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm;
 }
 
 lean_obj::export! {
@@ -3979,7 +4011,7 @@ lean_obj::export! {
         l_Lean_Meta_Hint_DiffGranularity_word_elim___redArg(O) -> O; // Lean.Meta.Hint.DiffGranularity.word.elim._redArg def (@& TObject) : TObject
         l_Lean_Meta_Hint_DiffGranularity_word_elim___redArg___boxed(O) -> O; // Lean.Meta.Hint.DiffGranularity.word.elim._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_Hint_textInsertionWidget, l_Lean_Meta_Hint_tryThisDiffWidget];
+    aliases [];
     globals [l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1, l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1, l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1];
     scalar_globals [];
     init_steps runtime [constant l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1" box u32 821, constant l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1" box u32 818, constant l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1" box u32 65] meta [];
@@ -4042,6 +4074,8 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitWordsAux(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: lean_obj::LArray<lean_obj::LString>, x4: lean_obj::LArray<lean_obj::LString>) -> lean_types::Prod<lean_obj::LArray<lean_obj::LString>, lean_obj::LArray<lean_obj::LString>>;
         boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitWordsAux___boxed;
     }
+    global l_Lean_Meta_Hint_textInsertionWidget = crate::gen_constants::c_l_lean_meta_hint_textinsertionwidget;
+    global l_Lean_Meta_Hint_tryThisDiffWidget = crate::gen_constants::c_l_lean_meta_hint_trythisdiffwidget;
 }
 
 lean_obj::export! {
@@ -4305,15 +4339,19 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.4172903888._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_injective {
         fn l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_4172903888____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_4172903888____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Injective.2395338317._hygCtx._hyg.2" = crate::meta_startup::injective_reserved_name_predicate {
         fn l___private_Lean_Meta_Injective_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Injective_2395338317____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Meta_Injective_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Injective_2395338317____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.2395338317._hygCtx._hyg.2" = crate::meta_startup::init_fn_injective_reserved_name_predicate {
         fn l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_2395338317____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_2395338317____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.677622092._hygCtx._hyg.2" = crate::meta_startup::init_fn_injective_reserved_name_action {
         fn l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_677622092____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_677622092____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -4428,27 +4466,35 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.583220288._hygCtx._hyg.2" = crate::meta_startup::init_fn_instance_extension {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2" = crate::meta_startup::instance_attr_add {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2" = crate::meta_startup::instance_attr_erase {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2" = crate::meta_startup::init_fn_instance_attr {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.1412103510._hygCtx._hyg.2" = crate::meta_startup::init_fn_default_instance_extension {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1412103510____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1412103510____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2" = crate::meta_startup::default_instance_attr_add {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2" = crate::meta_startup::default_instance_attr_erase {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2" = crate::meta_startup::init_fn_default_instance_attr {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5067,6 +5113,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.LetToHave.0.Lean.Meta.initFn._@.Lean.Meta.LetToHave.1606831773._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_let_to_have {
         fn l___private_Lean_Meta_LetToHave_0__Lean_Meta_initFn_00___x40_Lean_Meta_LetToHave_1606831773____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_LetToHave_0__Lean_Meta_initFn_00___x40_Lean_Meta_LetToHave_1606831773____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5135,6 +5182,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.initFn._@.Lean.Meta.LevelDefEq.1935786688._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_is_level_def_eq {
         fn l___private_Lean_Meta_LevelDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_LevelDefEq_1935786688____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_LevelDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_LevelDefEq_1935786688____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5380,24 +5428,31 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2329740376._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_method_specs {
         fn l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2329740376____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2329740376____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2970555752._hygCtx._hyg.2" = crate::meta_startup::init_fn_method_specs_simp_simp_attr {
         fn l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2970555752____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2970555752____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2" = crate::meta_startup::method_specs_reserved_name_predicate {
         fn l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2" = crate::meta_startup::init_fn_method_specs_reserved_names {
         fn l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2" = crate::meta_startup::method_specs_attr_after_set {
         fn l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_1._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2" = crate::meta_startup::method_specs_attr_filter_export {
         fn l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2" = crate::meta_startup::init_fn_method_specs_attr {
         fn l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::ParametricAttribute<lean_types::lean::meta::method_specs::MethodSpecsAttrData>;
+        boxed l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5491,6 +5546,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.initFn._@.Lean.Meta.MkIffOfInductiveProp.3649998058._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_mk_iff_of_inductive_prop {
         fn l___private_Lean_Meta_MkIffOfInductiveProp_0__Lean_Meta_initFn_00___x40_Lean_Meta_MkIffOfInductiveProp_3649998058____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_MkIffOfInductiveProp_0__Lean_Meta_initFn_00___x40_Lean_Meta_MkIffOfInductiveProp_3649998058____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5949,6 +6005,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.RecExt.0.Lean.Meta.initFn._@.Lean.Meta.RecExt.2067193597._hygCtx._hyg.2" = crate::meta_startup::init_fn_rec_ext {
         fn l___private_Lean_Meta_RecExt_0__Lean_Meta_initFn_00___x40_Lean_Meta_RecExt_2067193597____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_RecExt_0__Lean_Meta_initFn_00___x40_Lean_Meta_RecExt_2067193597____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5969,7 +6026,7 @@ lean_obj::export! {
         l_Lean_Meta_RecursorUnivLevelPos_motive_elim(O, O, O, O) -> O; // Lean.Meta.RecursorUnivLevelPos.motive.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_RecursorUnivLevelPos_motive_elim___redArg(O, O) -> O; // Lean.Meta.RecursorUnivLevelPos.motive.elim._redArg def (TObject, TObject) : TObject
     ];
-    aliases [l_Lean_Meta_RecursorInfo_instToString];
+    aliases [];
     globals [l_Lean_Meta_recursorAttribute];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2_ -> l_Lean_Meta_recursorAttribute] meta [];
@@ -6014,16 +6071,21 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2" = crate::meta_startup::recursor_attr_get_param {
         fn l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2" = crate::meta_startup::recursor_attr_after_set {
         fn l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2" = crate::meta_startup::recursor_attr_filter_export {
         fn l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2" = crate::meta_startup::init_fn_recursor_attribute {
         fn l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::ParametricAttribute<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Meta_RecursorInfo_instToString = crate::gen_constants::c_l_lean_meta_recursorinfo_insttostring;
 }
 
 lean_obj::export! {
@@ -6420,7 +6482,7 @@ lean_obj::export! {
         l_Lean_Meta_SynthInstance_wakeUp(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.SynthInstance.wakeUp def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_SynthInstance_wakeUp___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.SynthInstance.wakeUp (boxed)
     ];
-    aliases [l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM];
+    aliases [];
     globals [l_Lean_Meta_backward_synthInstance_canonInstances, l_Lean_Meta_debug_synthInstance_checkCacheHits, l_Lean_Meta_synthInstance_maxHeartbeats, l_Lean_Meta_synthInstance_maxSize, l_Lean_Meta_trace_Meta_synthInstance];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2211077559____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_maxHeartbeats, init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3057115917____hygCtx___hyg_4_ -> l_Lean_Meta_debug_synthInstance_checkCacheHits, init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3124109062____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_maxSize, init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2310057804____hygCtx___hyg_4_ -> l_Lean_Meta_backward_synthInstance_canonInstances, constant l_Lean_Meta_SynthInstance_instInhabitedInstance_default "Lean.Meta.SynthInstance.instInhabitedInstance.default", constant l_Lean_Meta_SynthInstance_instInhabitedInstance "Lean.Meta.SynthInstance.instInhabitedInstance", constant l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode_default "Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default", constant l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode "Lean.Meta.SynthInstance.instInhabitedGeneratorNode", constant l_Lean_Meta_SynthInstance_instInhabitedConsumerNode_default "Lean.Meta.SynthInstance.instInhabitedConsumerNode.default", constant l_Lean_Meta_SynthInstance_instInhabitedConsumerNode "Lean.Meta.SynthInstance.instInhabitedConsumerNode", constant l_Lean_Meta_SynthInstance_instInhabitedAnswer_default "Lean.Meta.SynthInstance.instInhabitedAnswer.default", constant l_Lean_Meta_SynthInstance_instInhabitedAnswer "Lean.Meta.SynthInstance.instInhabitedAnswer", init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1805915400____hygCtx___hyg_4_ -> l_Lean_Meta_trace_Meta_synthInstance, init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1794694641____hygCtx___hyg_2_] meta [];
@@ -6464,6 +6526,7 @@ lean_obj::export! {
         fn l_Lean_Meta_SynthInstance_getInstances(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::synth_instance::Instance> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_SynthInstance_getInstances___boxed;
     }
+    global l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM = crate::gen_constants::c_l_lean_meta_synthinstance_mktablekey_instmonadmctxm;
 }
 
 lean_obj::export! {
@@ -6587,7 +6650,7 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_TryThis_SuggestionText_tsyntax_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.TryThis.SuggestionText.tsyntax.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Tactic_TryThis_instCoeHeadTSyntaxConsSyntaxNodeKindNilSuggestionText(O) -> O; // Lean.Meta.Tactic.TryThis.instCoeHeadTSyntaxConsSyntaxNodeKindNilSuggestionText def (TObject) : Object
     ];
-    aliases [l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_, l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle, l_Lean_Meta_Tactic_TryThis_instTypeNameTryThisInfo];
+    aliases [l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle];
     globals [l_Lean_Meta_Tactic_TryThis_format_inputWidth, l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle, l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1];
     scalar_globals [];
     global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion = crate::derived::lean_meta_tactic_try_this_inst_inhabited_suggestion;
@@ -6644,6 +6707,8 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_TryThis_SuggestionStyle_warning(x0: bool) -> lean_types::lean::data::json::basic::Json;
         boxed l_Lean_Meta_Tactic_TryThis_SuggestionStyle_warning___boxed;
     }
+    global l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_ = crate::gen_constants::c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12;
+    global l_Lean_Meta_Tactic_TryThis_instTypeNameTryThisInfo = crate::gen_constants::c_l_lean_meta_tactic_trythis_insttypenametrythisinfo;
 }
 
 lean_obj::export! {
@@ -6655,7 +6720,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_SynthInstance] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_instToFormatUnificationHints];
+    aliases [];
     globals [l_Lean_Meta_instInhabitedUnificationHints, l_Lean_Meta_instInhabitedUnificationHints_default, l_Lean_Meta_unificationHintExtension, l___private_Lean_Meta_UnificationHint_0__Lean_Meta_config];
     scalar_globals [];
     global l_Lean_Meta_instInhabitedUnificationHintEntry = crate::derived::lean_meta_inst_inhabited_unification_hint_entry;
@@ -6673,19 +6738,25 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.2674080740._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_is_def_eq_hint {
         fn l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_2674080740____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_2674080740____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.3890461423._hygCtx._hyg.2" = crate::meta_startup::init_fn_unification_hint_extension {
         fn l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_3890461423____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_3890461423____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2" = crate::meta_startup::unification_hint_attr_add {
         fn l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2" = crate::meta_startup::unification_hint_attr_erase {
         fn l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2" = crate::meta_startup::init_fn_unification_hint_attr {
         fn l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Meta_instToFormatUnificationHints = crate::gen_constants::c_l_lean_meta_insttoformatunificationhints;
 }
 
 lean_obj::export! {
@@ -6988,6 +7059,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.WrapInstance.0.Lean.Meta.initFn._@.Lean.Meta.WrapInstance.3246864463._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_wrap_instance {
         fn l___private_Lean_Meta_WrapInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_WrapInstance_3246864463____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_WrapInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_WrapInstance_3246864463____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -7073,6 +7145,7 @@ lean_obj::export! {
     pending lean_meta_basic_pending;
     port "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.1288692271._hygCtx._hyg.4" = crate::options_startup::init_fn_max_synth_pending_depth {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_1288692271____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_1288692271____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -7085,6 +7158,7 @@ lean_obj::export! {
     pending lean_meta_coe_pending;
     port "_private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1330821246._hygCtx._hyg.4" = crate::options_startup::init_fn_auto_lift {
         fn l___private_Lean_Meta_Coe_0__Lean_Meta_initFn_00___x40_Lean_Meta_Coe_1330821246____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Coe_0__Lean_Meta_initFn_00___x40_Lean_Meta_Coe_1330821246____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -7098,21 +7172,27 @@ lean_obj::export! {
     pending lean_meta_eqns_pending;
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.1128896756._hygCtx._hyg.4" = crate::eqns_startup::init_fn_backward_eqns_nonrecursive {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1128896756____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1128896756____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.1234379183._hygCtx._hyg.4" = crate::eqns_startup::init_fn_backward_eqns_deep_recursive_split {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1234379183____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1234379183____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3508565914._hygCtx._hyg.2" = crate::eqns_startup::init_fn_get_eqns_fns_ref {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3508565914____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3508565914____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.408789758._hygCtx._hyg.2" = crate::eqns_startup::init_fn_get_unfold_eqn_fns_ref {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_408789758____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_408789758____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.177189230._hygCtx._hyg.2" = crate::eqns_startup::init_fn_eqn_options_ext {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::data::kv_map::DataValue>>>;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.222358314._hygCtx._hyg.2" = crate::eqns_startup::init_fn_eqns_ext {
         fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::lean::meta::eqns::EqnsExtState>;
+        boxed l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Meta_eqnThmSuffixBase = crate::closed_terms::eqn_thm_suffix_base;
     global l_Lean_Meta_eqnThmSuffixBasePrefix = crate::closed_terms::eqn_thm_suffix_base_prefix;
@@ -7126,36 +7206,47 @@ lean_obj::export! {
     pending lean_meta_exprdefeq_pending;
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.3184283097._hygCtx._hyg.4" = crate::startup_options::init_fn_backward_is_def_eq_lazy_proj_delta {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3184283097____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3184283097____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.3626275840._hygCtx._hyg.4" = crate::startup_options::init_fn_backward_is_def_eq_lazy_whnf_core {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3626275840____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3626275840____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.3774369566._hygCtx._hyg.4" = crate::startup_options::init_fn_backward_is_def_eq_respect_transparency {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3774369566____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3774369566____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2004534191._hygCtx._hyg.4" = crate::startup_options::init_fn_backward_is_def_eq_respect_transparency_types {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2004534191____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2004534191____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2115981163._hygCtx._hyg.4" = crate::startup_options::init_fn_backward_is_def_eq_implicit_bump {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2115981163____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2115981163____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.1785608378._hygCtx._hyg.4" = crate::startup_options::init_fn_backward_is_def_eq_throw_on_stuck_after_app {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_1785608378____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_1785608378____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2877766863._hygCtx._hyg.4" = crate::startup_options::init_fn_backward_is_def_eq_respect_transparency_instance_search_types {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2877766863____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2877766863____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.4012138160._hygCtx._hyg.4" = crate::startup_options::init_fn_trace_meta_is_def_eq_print_transparency {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_4012138160____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_4012138160____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.initFn._@.Lean.Meta.ExprDefEq.1872676577._hygCtx._hyg.2" = crate::startup_options::init_fn_check_assignment_exception_id {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_initFn_00___x40_Lean_Meta_ExprDefEq_1872676577____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_initFn_00___x40_Lean_Meta_ExprDefEq_1872676577____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.initFn._@.Lean.Meta.ExprDefEq.1623836216._hygCtx._hyg.2" = crate::startup_options::init_fn_out_of_scope_exception_id {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_initFn_00___x40_Lean_Meta_ExprDefEq_1623836216____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_initFn_00___x40_Lean_Meta_ExprDefEq_1623836216____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2987699203._hygCtx._hyg.2" = crate::startup_options::init_fn_expr_def_eq_trace_classes {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2987699203____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2987699203____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -7163,6 +7254,7 @@ lean_obj::export! {
     pending lean_meta_injective_pending;
     port "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.4151801446._hygCtx._hyg.4" = crate::options_startup::init_fn_gen_injectivity {
         fn l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_4151801446____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_4151801446____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -7171,6 +7263,7 @@ lean_obj::export! {
     global l___private_Lean_Meta_Instances_0__Lean_Meta_warnClassDefReducibility = crate::synth_instance_startup::warn_class_def_reducibility;
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.3022255136._hygCtx._hyg.4" = crate::options_startup::init_fn_synth_instance_check_synth_order {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_3022255136____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_3022255136____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -7183,21 +7276,27 @@ lean_obj::export! {
     pending lean_meta_ppgoal_pending;
     port "_private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.4182071446._hygCtx._hyg.4" = crate::startup_options::init_fn_pp_aux_decls {
         fn l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_4182071446____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_4182071446____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.3119699492._hygCtx._hyg.4" = crate::startup_options::init_fn_pp_implementation_detail_hyps {
         fn l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3119699492____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3119699492____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.3613105029._hygCtx._hyg.4" = crate::startup_options::init_fn_pp_inaccessible_names {
         fn l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3613105029____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3613105029____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.3896890698._hygCtx._hyg.4" = crate::startup_options::init_fn_pp_show_let_values {
         fn l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3896890698____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3896890698____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.1112997472._hygCtx._hyg.4" = crate::startup_options::init_fn_pp_show_let_values_threshold {
         fn l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_1112997472____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_1112997472____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.3655794009._hygCtx._hyg.4" = crate::startup_options::init_fn_pp_show_let_values_tactic_threshold {
         fn l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3655794009____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3655794009____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -7206,21 +7305,27 @@ lean_obj::export! {
     global l___private_Lean_Meta_SynthInstance_0__Lean_Meta_synthInstanceConfig = crate::synth_instance_startup::synth_instance_config;
     port "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.2211077559._hygCtx._hyg.4" = crate::synth_instance_startup::init_fn_synth_instance_max_heartbeats {
         fn l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2211077559____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2211077559____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.3057115917._hygCtx._hyg.4" = crate::synth_instance_startup::init_fn_debug_synth_instance_check_cache_hits {
         fn l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3057115917____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3057115917____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.3124109062._hygCtx._hyg.4" = crate::synth_instance_startup::init_fn_synth_instance_max_size {
         fn l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3124109062____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3124109062____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.2310057804._hygCtx._hyg.4" = crate::synth_instance_startup::init_fn_backward_synth_instance_canon_instances {
         fn l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2310057804____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2310057804____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.1805915400._hygCtx._hyg.4" = crate::synth_instance_startup::init_fn_trace_meta_synth_instance {
         fn l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1805915400____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1805915400____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.1794694641._hygCtx._hyg.2" = crate::synth_instance_startup::init_fn_trace_classes {
         fn l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1794694641____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1794694641____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -7228,6 +7333,7 @@ lean_obj::export! {
     pending lean_meta_trythis_pending;
     port "_private.Lean.Meta.TryThis.0.Lean.Meta.Tactic.TryThis.initFn._@.Lean.Meta.TryThis.1556063926._hygCtx._hyg.4" = crate::options_startup::init_fn_format_input_width {
         fn l___private_Lean_Meta_TryThis_0__Lean_Meta_Tactic_TryThis_initFn_00___x40_Lean_Meta_TryThis_1556063926____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_TryThis_0__Lean_Meta_Tactic_TryThis_initFn_00___x40_Lean_Meta_TryThis_1556063926____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -7240,12 +7346,15 @@ lean_obj::export! {
     pending lean_meta_whnf_pending;
     port "_private.Lean.Meta.WHNF.0.Lean.Meta.initFn._@.Lean.Meta.WHNF.490471668._hygCtx._hyg.4" = crate::startup_options::init_fn_smart_unfolding {
         fn l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_490471668____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_490471668____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.WHNF.0.Lean.Meta.initFn._@.Lean.Meta.WHNF.3398099200._hygCtx._hyg.4" = crate::startup_options::init_fn_backward_whnf_reducible_class_field {
         fn l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_3398099200____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_3398099200____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.WHNF.0.Lean.Meta.initFn._@.Lean.Meta.WHNF.4215588442._hygCtx._hyg.2" = crate::startup_options::init_fn_whnf_trace_classes {
         fn l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_4215588442____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_4215588442____hygCtx___hyg_2____boxed;
     }
 }
 
