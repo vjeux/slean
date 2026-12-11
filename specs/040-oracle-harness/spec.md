@@ -81,7 +81,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR23 | `the_canary_lists_the_modules_that_caught_regressions`; `a_failing_mathlib_item_makes_the_step_red` | unit |
 | FR24 | `the_perf_bisect_names_the_costly_ports`; `xtask perf --rust-bisect` | unit |
 | FR25 | `compiled_names_are_classified`; `task_combinators_are_flagged`; `source_declarations_are_cut_with_their_namespaces`; `xtask port-context --module Lake.Load.Toml` | unit |
-| FR26 | `declarations_without_a_compiled_symbol_are_no_code`; `remaining_work_counts_modules_and_declarations`; `anonymous_instances_resolve_to_their_generated_names`; `implemented_by_takes_its_implementations_status`; `private_entries_and_prop_instances_count`; `anonymous_instances_resolve_from_their_attributes`; `forwarded_declarations_are_not_internal`; `xtask remaining` | unit |
+| FR26 | `declarations_without_a_compiled_symbol_are_no_code`; `remaining_work_counts_modules_and_declarations`; `driver_ports_name_their_module`; `anonymous_instances_resolve_to_their_generated_names`; `implemented_by_takes_its_implementations_status`; `private_entries_and_prop_instances_count`; `anonymous_instances_resolve_from_their_attributes`; `forwarded_declarations_are_not_internal`; `xtask remaining` | unit |
 | FR27 | `link_commands_and_undefined_symbols_are_read`; `xtask link-check` | unit |
 | FR28 | `originals_reached_at_run_time_are_counted`; `xtask originals` | unit |
 | FR29 | `a_second_corpus_run_waits_for_the_first`; `the_niceness_is_read_from_proc_stat` | unit |

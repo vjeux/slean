@@ -102,6 +102,8 @@ fn ported_modules(text: &str) -> Vec<String> {
             || path.starts_with("LeanExport/")
             || path == "Lean"
             || path == "LeanExport"
+            // The executable drivers (spec 002's driver ports: a bin crate's Rust `main`).
+            || matches!(path, "LeanChecker" | "LeanIR" | "Leanc" | "LakeMain")
         {
             out.push(path.replace('/', "."));
         }
@@ -1058,6 +1060,22 @@ pub fn wip_lines(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR26: a driver's port (a bin crate's Rust `main`, whose header names
+    /// `src/LeanChecker.lean`) mirrors its module like a library port does; a Lean file outside
+    /// the ported trees names no module.
+    #[test]
+    fn driver_ports_name_their_module() {
+        assert_eq!(
+            ported_modules("//! Port of lean4 `src/LeanChecker.lean` (v4.36.0).\n\nfn main() {}\n"),
+            vec!["LeanChecker".to_string()]
+        );
+        assert_eq!(
+            ported_modules("//! Port of `src/LeanIR.lean`.\n"),
+            vec!["LeanIR".to_string()]
+        );
+        assert!(ported_modules("//! Reads `tests/Foo.lean`.\n").is_empty());
+    }
 
     /// spec 040 FR33: a `# unreferenced (…): name` line (a private declaration the Rust engine
     /// spec 040 FR26: a declaration with no compiled symbol in its module's C is no code; one with
