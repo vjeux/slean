@@ -80,3 +80,137 @@ pub fn sort_decl_level_params(
     out.extend(remaining);
     Except::ok(List::from_vec(out))
 }
+
+/// `forallTelescopeCompatibleAux k i type₁ type₂ xs` (`Lean.Meta`): the first `i` binders of the
+/// two types (after `whnf`) checked compatible (binder annotations, names up to hygienic instance
+/// names, definitionally equal domains) and introduced once, then `k` on the parameters and the
+/// two remaining types.
+pub fn forall_telescope_compatible_aux(
+    m: &mut lean_types::monad::MetaM<'_>,
+    k: lean_obj::Obj,
+    i: &Nat,
+    type1: lean_types::lean::expr::Expr,
+    type2: lean_types::lean::expr::Expr,
+    xs: LArray<lean_types::lean::expr::Expr>,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use slean_meta::basic::MetaOps as _;
+    if i.is_zero() {
+        return lean_obj::closure::Closure::cast_ref(&k)
+            .call(m, vec![xs.into_obj(), type1.into_obj(), type2.into_obj()])
+            .map_err(Exception::from_obj);
+    }
+    let i1 = i.sub(&Nat::from_u64(1));
+    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let ident = |n: &Name| {
+        lean_calls::lean::message::of_syntax(Syntax::from_obj(
+            lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj(),
+        ))
+    };
+    let throw = |m: &mut lean_types::monad::MetaM<'_>, parts: Vec<MessageData>| {
+        let msg = parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("nonempty");
+        lean_calls::lean::elab::app::throw_error_at_get_elab_elim_expr_info(m, msg)
+    };
+    let t1 = lean_calls::lean::meta::basic::whnf(m, type1)?;
+    let t2 = lean_calls::lean::meta::basic::whnf(m, type2)?;
+    match (t1.view(), t2.view()) {
+        (
+            ExprView::ForallE {
+                binder_name: n1,
+                binder_type: d1,
+                body: b1,
+                binder_info: c1,
+            },
+            ExprView::ForallE {
+                binder_name: n2,
+                binder_type: d2,
+                body: b2,
+                binder_info: c2,
+            },
+        ) => {
+            let (n1, n2, d1, d2, b1, b2, c1, c2) = (
+                n1.clone(),
+                n2.clone(),
+                d1.clone(),
+                d2.clone(),
+                b1.clone(),
+                b2.clone(),
+                c1,
+                c2,
+            );
+            if c1 != c2 {
+                throw(
+                    m,
+                    vec![
+                        text("Binder annotations for parameter `"),
+                        ident(&n1),
+                        text("` must match"),
+                    ],
+                )?;
+            }
+            let hygienic_inst = lean_calls::lean::expr::is_inst_implicit(c1 as u8)
+                && lean_calls::init::prelude::has_macro_scopes(&n1)
+                && lean_calls::init::prelude::has_macro_scopes(&n2);
+            if !(lean_calls::init::prelude::name_beq(&n1, &n2) || hygienic_inst) {
+                throw(
+                    m,
+                    vec![
+                        text("Parameter names `"),
+                        ident(&n1),
+                        text("` and `"),
+                        ident(&n2),
+                        text("` differ but were expected to match"),
+                    ],
+                )?;
+            }
+            if !lean_calls::lean::meta::basic::is_expr_def_eq(m, d1.clone(), d2.clone())? {
+                let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                    m,
+                    d1.clone(),
+                    d2,
+                    lean_types::Option::none(),
+                    &LArray::new(),
+                )?;
+                throw(m, vec![text("Parameter `"), ident(&n1), text("` "), msg])?;
+            }
+            m.with_local_decl(n1, c1, d1, |m, x| {
+                let t1 = lean_calls::lean::expr::instantiate1(&b1, &x);
+                let t2 = lean_calls::lean::expr::instantiate1(&b2, &x);
+                forall_telescope_compatible_aux(m, k, &i1, t1, t2, xs.push(x))
+            })
+        }
+        _ => throw(
+            m,
+            vec![text(
+                "Internal error: Mismatched number of parameters when checking type compatibility",
+            )],
+        ),
+    }
+}
+
+/// `forallTelescopeCompatibleAux` without its erased type argument (its `_redArg`, as compiled
+/// callers call it).
+pub fn forall_telescope_compatible_aux_red_arg(
+    m: &mut lean_types::monad::MetaM<'_>,
+    k: lean_obj::Obj,
+    i: &lean_obj::Obj,
+    type1: lean_obj::Obj,
+    type2: lean_obj::Obj,
+    xs: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    forall_telescope_compatible_aux(
+        m,
+        k,
+        &Nat::from_obj(i.clone()),
+        lean_types::lean::expr::Expr::from_obj(type1),
+        lean_types::lean::expr::Expr::from_obj(type2),
+        LArray::from_obj(xs),
+    )
+}

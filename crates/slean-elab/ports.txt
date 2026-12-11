@@ -1497,3 +1497,5 @@ Lean.Elab.instToFormatModifiers._lam_0 = decl_modifiers::inst_to_format_modifier
 Lean.Elab.instToFormatModifiers._lam_1 = decl_modifiers::inst_to_format_modifiers_lam_1
 Lean.Elab.instToFormatModifiers = decl_modifiers::inst_to_format_modifiers
 _private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.go = app::resolve_dotted_ident_fn_go
+Lean.Meta.forallTelescopeCompatibleAux = decl_util::forall_telescope_compatible_aux
+Lean.Meta.forallTelescopeCompatibleAux._redArg = decl_util::forall_telescope_compatible_aux_red_arg (via Lean.Meta.MetaM)
