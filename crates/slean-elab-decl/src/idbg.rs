@@ -975,6 +975,10 @@ lean_obj::import! {
     fn uv_tcp_recv(s: &Obj, size: u64) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_recv";
     /// `Std.Internal.UV.TCP.Socket.shutdown socket`.
     fn uv_tcp_shutdown(s: &Obj) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_shutdown";
+    /// `Std.Internal.UV.TCP.Socket.connect socket addr`: a promise of the connection.
+    fn uv_tcp_connect(s: &Obj, addr: &lean_types::lean_std::net::addr::SocketAddress) -> core::result::Result<Obj, IoErr> = "lean_uv_tcp_connect";
+    /// `ST.Prim.Ref.get` (a global `IO.Ref`).
+    fn st_ref_get_c(r: &Obj) -> Obj = "lean_st_ref_get";
     /// `IO.Promise.result? promise`.
     fn promise_result_opt(p: &Obj) -> Obj = "lean_io_promise_result_opt";
     /// `IO.wait task` (a `BaseIO` value).
@@ -1162,4 +1166,232 @@ pub fn idbg_server_port(
     let result = recv_msg(&client)?;
     await_promise(uv_tcp_shutdown(client.as_obj()))?;
     Ok(LOption::some(result))
+}
+
+// ----- `idbgCompileAndEval` and `idbgClientLoopImpl`
+
+/// `CoreM.toIO`'s rendering of an exception (`IO.userError`): the message, or the internal
+/// exception's name.
+fn core_exception_io_error(e: lean_types::lean::exception::Exception) -> IoErr {
+    use lean_types::init::system::io_error::ErrorApi as _;
+    use lean_types::lean::exception::ExceptionView;
+    let msg = match e.view() {
+        ExceptionView::Error { msg, .. } => {
+            lean_calls::lean::message::message_data_to_string(msg.clone())
+                .as_str()
+                .to_string()
+        }
+        ExceptionView::Internal { id, .. } => {
+            match lean_calls::lean::internal_exception_id::get_name(id) {
+                Ok(n) => format!(
+                    "internal exception {}",
+                    lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+                ),
+                Err(_) => {
+                    use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
+                    format!("internal exception #{} (unknown)", id.idx())
+                }
+            }
+        }
+    };
+    IoErr::user_error(LString::new(&msg))
+}
+
+/// `(x : CoreM α).toIO { fileName := "<idbg>", fileMap := default, options := {} } { env }`, as
+/// `CoreM.run` sets it up: the context's option-derived fields from the empty options, the kernel's
+/// diagnostics switched off when the environment has them on (the cache reset with it). The
+/// result and the final environment.
+fn idbg_run_core(
+    x: &Obj,
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> core::result::Result<(Obj, lean_types::lean::environment::LeanEnvironment), IoErr> {
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    use lean_types::lean::core_m::{
+        Cold, ColdApi as _, Context, ContextApi as _, DeclNameGenerator, DeclNameGeneratorApi as _,
+        State, StateApi as _,
+    };
+    use lean_types::lean::data::options::OptionApi as _;
+    let state = State::mk(
+        env,
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&Nat::small(1)),
+        NameGenerator::mk(
+            lean_types::init::prelude::Name::str(Name::anonymous(), LString::new("_uniq")),
+            Nat::small(1),
+        ),
+        DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), List::nil()),
+        lean_calls::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
+            .get()
+            .clone(),
+        lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone(),
+        lean_calls::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+            .get()
+            .clone(),
+        lean_calls::lean::message::EMPTY.get().clone(),
+        lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
+            .get()
+            .clone(),
+        LArray::new(),
+    );
+    let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let st = lean_obj::monad::LeanRef::<Obj>::alloc(state.into_obj());
+    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let empty = lean_calls::lean::data::options::EMPTY.get().clone();
+    let flags = lean_calls::lean::core_m::of_options(&empty);
+    // `CoreM.run`'s prologue: the kernel's diagnostics as the (empty) options ask
+    let diag = flags & 512 != 0;
+    {
+        let s = State::from_obj(st.get());
+        if lean_calls::lean::environment::kernel_is_diagnostics_enabled(s.env()) != diag {
+            let env = lean_calls::lean::environment::kernel_enable_diag(s.env().clone(), diag);
+            st.set(
+                s.with_env(env)
+                    .with_cache(
+                        lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+                            .get()
+                            .clone(),
+                    )
+                    .into_obj(),
+            );
+        }
+    }
+    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let max_rec = slean_data::data::options::get_nat(
+        &empty,
+        rec_decl.name(),
+        rec_decl.def_value().to_u64().unwrap_or(512),
+    );
+    let cold = Cold::mk(
+        LString::new("<idbg>"),
+        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+            .get()
+            .clone(),
+        empty.clone(),
+        max_rec,
+        Name::anonymous(),
+        List::nil(),
+        init_heartbeats,
+        lean_calls::lean::core_m::get_max_heartbeats(&empty),
+        Name::anonymous(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        LOption::none(),
+        lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
+    );
+    let ctx = Context::mk(cold, Nat::small(0), Syntax::missing(), flags, false, false);
+    let r = Closure::cast_ref(x).apply3(ctx.into_obj(), st.as_obj().clone(), Obj::boxed(0));
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(a) => Ok((a, State::from_obj(st.get()).env().clone())),
+        Err(e) => Err(core_exception_io_error(
+            lean_types::lean::exception::Exception::from_obj(e),
+        )),
+    }
+}
+
+lean_obj::import! {
+    /// `addAndCompile decl logCompileErrors markMeta` as a `CoreM` action.
+    pap fn add_and_compile_pap(decl: Obj, log_compile_errors: Obj, mark_meta: Obj) -> Closure =
+        "l_Lean_addAndCompile___boxed" / 6;
+}
+
+/// `idbgCompileAndEval α env type value`: `_idbg : type := value` (unsafe, opaque) added and
+/// compiled over `env`, then evaluated (`evalConst`, without the `meta` check).
+pub fn idbg_compile_and_eval(
+    env: lean_types::lean::environment::LeanEnvironment,
+    ty: Expr,
+    value: Expr,
+) -> core::result::Result<Obj, IoErr> {
+    use lean_types::init::system::io_error::ErrorApi as _;
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
+        DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
+    };
+    let name = Name::str(Name::anonymous(), LString::new("_idbg"));
+    let decl = Declaration::defn_decl(DefinitionVal::mk(
+        ConstantVal::mk(name.clone(), List::nil(), ty),
+        value,
+        ReducibilityHints::opaque(),
+        DefinitionSafety::Unsafe,
+        List::cons(name.clone(), List::nil()),
+    ));
+    let x = add_and_compile_pap(decl.into_obj(), Obj::boxed(1), Obj::boxed(0));
+    let (_, env) = idbg_run_core(&x.into_obj(), env)?;
+    let r = lean_calls::lean::environment::eval_const::<Obj>(
+        &env,
+        lean_calls::lean::data::options::EMPTY.get(),
+        &name,
+        false,
+    );
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(IoErr::user_error(LString::new(&format!(
+            "idbg evalConst failed: {}",
+            a0.as_str()
+        )))),
+    }
+}
+
+/// `IO.ofExcept` of a string error.
+fn of_except<T: Value + Clone>(r: Except<LString, T>) -> core::result::Result<T, IoErr> {
+    use lean_types::init::system::io_error::ErrorApi as _;
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(IoErr::user_error(a0.clone())),
+    }
+}
+
+/// One exchange of the client loop: connect, receive the expression, evaluate it, apply, reply.
+fn idbg_client_exchange(
+    base_env: &lean_types::lean::environment::LeanEnvironment,
+    addr: &lean_types::lean_std::net::addr::SocketAddress,
+    apply: &Obj,
+) -> core::result::Result<(), IoErr> {
+    let s = uv_tcp_new()?;
+    await_promise(uv_tcp_connect(&s, addr))?;
+    let client = lean_types::lean_std::r#async::tcp::Client::from_obj(s);
+    let msg = recv_msg(&client)?;
+    let json = of_except(lean_calls::lean::data::json::parser::parse(msg))?;
+    let get = |k: &str| {
+        of_except(lean_calls::lean::data::json::basic::get_obj_val_q(
+            json.clone(),
+            &LString::new(k),
+        ))
+    };
+    let ty = of_except(expr_from_json_q(get("type")?))?;
+    let value = of_except(expr_from_json_q(get("value")?))?;
+    let fn_val = idbg_compile_and_eval(base_env.clone(), ty, value)?;
+    let result = LString::from_obj(Closure::cast_ref(apply).apply1(fn_val));
+    send_msg(&client, result)?;
+    await_promise(uv_tcp_shutdown(client.as_obj()))?;
+    Ok(())
+}
+
+/// `idbgClientLoopImpl siteId imports apply` (`@[export lean_idbg_client_loop]`): the program's
+/// environment loaded, then forever: an exchange with the debug server on the site's port, its
+/// error reported (unless the connection was refused) and half a second's pause.
+pub fn idbg_client_loop_impl(
+    site_id: LString,
+    imports: LArray<lean_types::lean::setup::Import>,
+    apply: Obj,
+) -> core::result::Result<(), IoErr> {
+    use lean_types::lean_std::net::addr::{
+        SocketAddress, SocketAddressApi as _, SocketAddressV4, SocketAddressV4Api as _,
+    };
+    let base_env = idbg_load_env(imports)?;
+    let port = idbg_port(&site_id);
+    let addr = SocketAddress::v4(SocketAddressV4::mk(ipv4_of_parts(127, 0, 0, 1), port));
+    loop {
+        if let Err(e) = idbg_client_exchange(&base_env, &addr, &apply) {
+            let msg = lean_calls::init::system::io_error::to_string(e);
+            if !msg.as_str().contains("connection refused") {
+                let line = LString::new(&format!("idbg client: {}", msg.as_str()));
+                let _ = lean_calls::init::system::io::eprintln_aux(line);
+            }
+            io_sleep(500);
+        }
+    }
 }
