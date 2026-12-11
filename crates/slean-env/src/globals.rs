@@ -275,3 +275,210 @@ pub fn scoped_env_extension_descr_name_auto_param() -> Obj {
 pub fn simple_scoped_env_extension_descr_name_auto_param() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
+
+// ----- `CoreM`'s hand-written class instances (src/Lean/CoreM.lean): each method a pap of the
+// instance's exported lambda for it, or of the named function the source gives -----
+
+lean_obj::import! {
+    pap fn core_ref_get_ref_pap() -> Closure =
+        "l_Lean_Core_instMonadRefCoreM___lam__0___boxed" / 3;
+    pap fn core_ref_with_ref_pap() -> Closure =
+        "l_Lean_Core_instMonadRefCoreM___lam__1___boxed" / 6;
+    pap fn core_env_get_env_pap() -> Closure =
+        "l_Lean_Core_instMonadEnvCoreM___lam__0___boxed" / 3;
+    pap fn core_env_modify_env_pap() -> Closure =
+        "l_Lean_Core_instMonadEnvCoreM___lam__1___boxed" / 4;
+    pap fn core_options_get_options_pap() -> Closure =
+        "l_Lean_Core_instMonadOptionsCoreM___lam__0___boxed" / 3;
+    pap fn core_options_get_options_unrestricted_pap() -> Closure =
+        "l_Lean_Core_instMonadOptionsCoreM___lam__1___boxed" / 3;
+    pap fn core_ngen_get_pap() -> Closure =
+        "l_Lean_Core_instMonadNameGeneratorCoreM___lam__0___boxed" / 3;
+    pap fn core_ngen_set_pap() -> Closure =
+        "l_Lean_Core_instMonadNameGeneratorCoreM___lam__1___boxed" / 4;
+    pap fn core_decl_ngen_get_pap() -> Closure =
+        "l_Lean_Core_instMonadDeclNameGeneratorCoreM___lam__0___boxed" / 3;
+    pap fn core_decl_ngen_set_pap() -> Closure =
+        "l_Lean_Core_instMonadDeclNameGeneratorCoreM___lam__1___boxed" / 4;
+    pap fn core_rec_depth_with_pap() -> Closure =
+        "l_Lean_Core_instMonadRecDepthCoreM___lam__0___boxed" / 6;
+    pap fn core_rec_depth_get_pap() -> Closure =
+        "l_Lean_Core_instMonadRecDepthCoreM___lam__1___boxed" / 3;
+    pap fn core_rec_depth_get_max_pap() -> Closure =
+        "l_Lean_Core_instMonadRecDepthCoreM___lam__2___boxed" / 3;
+    pap fn core_resolve_get_curr_namespace_pap() -> Closure =
+        "l_Lean_Core_instMonadResolveNameCoreM___lam__0___boxed" / 3;
+    pap fn core_resolve_get_open_decls_pap() -> Closure =
+        "l_Lean_Core_instMonadResolveNameCoreM___lam__1___boxed" / 3;
+    pap fn core_quot_get_curr_macro_scope_pap() -> Closure =
+        "l_Lean_Core_instMonadQuotationCoreM___lam__0___boxed" / 3;
+    pap fn core_quot_get_context_pap() -> Closure =
+        "l_Lean_Core_instMonadQuotationCoreM___lam__1___boxed" / 3;
+    pap fn core_with_fresh_macro_scope_pap() -> Closure =
+        "l_Lean_Core_withFreshMacroScope___boxed" / 5;
+    pap fn core_info_get_info_state_pap() -> Closure =
+        "l_Lean_Core_instMonadInfoTreeCoreM___lam__0___boxed" / 3;
+    pap fn core_info_modify_info_state_pap() -> Closure =
+        "l_Lean_Core_instMonadInfoTreeCoreM___lam__1___boxed" / 4;
+    pap fn core_trace_modify_pap() -> Closure =
+        "l_Lean_Core_instMonadTraceCoreM___lam__0___boxed" / 4;
+    pap fn core_trace_get_pap() -> Closure =
+        "l_Lean_Core_instMonadTraceCoreM___lam__1___boxed" / 3;
+    pap fn core_trace_get_inherited_pap() -> Closure =
+        "l_Lean_Core_instMonadTraceCoreM___lam__2___boxed" / 3;
+    pap fn core_log_get_file_map_pap() -> Closure =
+        "l_Lean_Core_instMonadLogCoreM___lam__0___boxed" / 3;
+    pap fn core_log_has_errors_pap() -> Closure =
+        "l_Lean_Core_instMonadLogCoreM___lam__1___boxed" / 3;
+    pap fn core_log_get_file_name_pap() -> Closure =
+        "l_Lean_Core_instMonadLogCoreM___lam__2___boxed" / 3;
+    pap fn core_log_log_message_pap() -> Closure =
+        "l_Lean_Core_instMonadLogCoreM___lam__4___boxed" / 4;
+    pap fn core_except_throw_pap() -> Closure =
+        "l_Lean_instMonadExceptOfExceptionCoreM___lam__0___boxed" / 5;
+    pap fn core_try_catch_pap() -> Closure = "l_Lean_Core_tryCatch___boxed" / 6;
+}
+
+/// `instance : MonadRef CoreM where getRef := return (← read).ref; withRef ref x := withReader …`.
+pub fn core_inst_monad_ref_core_m() -> Obj {
+    G_CORE_MONAD_REF.get().clone()
+}
+static G_CORE_MONAD_REF: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::{MonadRef, MonadRefApi};
+    MonadRef::<Obj>::mk(
+        core_ref_get_ref_pap().into_obj(),
+        core_ref_with_ref_pap().into_obj(),
+    )
+    .into_obj()
+});
+
+/// `instance : MonadEnv CoreM where getEnv := return (← get).env; modifyEnv f := modify fun s =>
+/// { s with env := f s.env, cache := {} }`.
+pub fn core_inst_monad_env_core_m() -> Obj {
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    MonadEnv::<Obj>::mk(
+        core_env_get_env_pap().into_obj(),
+        core_env_modify_env_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadOptions CoreM where getOptions := return checkedOptions (← read);
+/// getOptionsUnrestricted := return (← read).options`.
+pub fn core_inst_monad_options_core_m() -> Obj {
+    use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi};
+    MonadOptions::<Obj>::mk(
+        core_options_get_options_pap().into_obj(),
+        core_options_get_options_unrestricted_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadNameGenerator CoreM where getNGen := return (← get).ngen; setNGen ngen :=
+/// modify fun s => { s with ngen := ngen }`.
+pub fn core_inst_monad_name_generator_core_m() -> Obj {
+    use lean_types::init::meta::defs::{MonadNameGenerator, MonadNameGeneratorApi};
+    MonadNameGenerator::<Obj>::mk(
+        core_ngen_get_pap().into_obj(),
+        core_ngen_set_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadDeclNameGenerator CoreM where getDeclNGen := return (← get).auxDeclNGen;
+/// setDeclNGen ngen := modify fun s => { s with auxDeclNGen := ngen }`.
+pub fn core_inst_monad_decl_name_generator_core_m() -> Obj {
+    use lean_types::lean::core_m::{MonadDeclNameGenerator, MonadDeclNameGeneratorApi};
+    MonadDeclNameGenerator::<Obj>::mk(
+        core_decl_ngen_get_pap().into_obj(),
+        core_decl_ngen_set_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadRecDepth CoreM where withRecDepth d x := withReader …; getRecDepth := return
+/// (← read).currRecDepth; getMaxRecDepth := return (← read).maxRecDepth`.
+pub fn core_inst_monad_rec_depth_core_m() -> Obj {
+    use lean_types::lean::exception::{MonadRecDepth, MonadRecDepthApi};
+    MonadRecDepth::<Obj>::mk(
+        core_rec_depth_with_pap().into_obj(),
+        core_rec_depth_get_pap().into_obj(),
+        core_rec_depth_get_max_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadResolveName CoreM where getCurrNamespace := return (← read).currNamespace;
+/// getOpenDecls := return (← read).openDecls`.
+pub fn core_inst_monad_resolve_name_core_m() -> Obj {
+    use lean_types::lean::resolve_name::{MonadResolveName, MonadResolveNameApi};
+    MonadResolveName::<Obj>::mk(
+        core_resolve_get_curr_namespace_pap().into_obj(),
+        core_resolve_get_open_decls_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadQuotation CoreM where getCurrMacroScope := return (← read).currMacroScope;
+/// getContext := return (← read).quotContext; withFreshMacroScope := Core.withFreshMacroScope`
+/// (its `MonadRef` the instance above).
+pub fn core_inst_monad_quotation_core_m() -> Obj {
+    use lean_types::init::prelude::{MonadQuotation, MonadQuotationApi, MonadRef};
+    MonadQuotation::<Obj>::mk(
+        MonadRef::from_obj(G_CORE_MONAD_REF.get().clone()),
+        core_quot_get_curr_macro_scope_pap().into_obj(),
+        core_quot_get_context_pap().into_obj(),
+        core_with_fresh_macro_scope_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : Elab.MonadInfoTree CoreM where getInfoState := return (← get).infoState;
+/// modifyInfoState f := modify fun s => { s with infoState := f s.infoState }`.
+pub fn core_inst_monad_info_tree_core_m() -> Obj {
+    use lean_types::lean::elab::info_tree::types::{MonadInfoTree, MonadInfoTreeApi};
+    MonadInfoTree::<Obj>::mk(
+        core_info_get_info_state_pap().into_obj(),
+        core_info_modify_info_state_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadTrace CoreM where getTraceState := return (← get).traceState;
+/// modifyTraceState f := modify …; getInheritedTraceOptions := return (← read).inheritedTraceOptions`.
+pub fn core_inst_monad_trace_core_m() -> Obj {
+    use lean_types::lean::util::trace::{MonadTrace, MonadTraceApi};
+    MonadTrace::<Obj>::mk(
+        core_trace_modify_pap().into_obj(),
+        core_trace_get_pap().into_obj(),
+        core_trace_get_inherited_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadLog CoreM where getRef := getRef; getFileMap := return (← read).fileMap;
+/// getFileName := return (← read).fileName; hasErrors := return (← get).messages.hasErrors;
+/// logMessage msg := …` (its `getRef` the `MonadRef` instance's).
+pub fn core_inst_monad_log_core_m() -> Obj {
+    use lean_types::lean::data::position::MonadFileMap;
+    use lean_types::lean::log::{MonadLog, MonadLogApi};
+    MonadLog::<Obj>::mk(
+        // `MonadFileMap` is its one method
+        MonadFileMap::from_obj(core_log_get_file_map_pap().into_obj()),
+        core_ref_get_ref_pap().into_obj(),
+        core_log_get_file_name_pap().into_obj(),
+        core_log_has_errors_pap().into_obj(),
+        core_log_log_message_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instance : MonadExceptOf Exception CoreM where throw := throw; tryCatch := Core.tryCatch`.
+pub fn inst_monad_except_of_exception_core_m() -> Obj {
+    use lean_types::init::prelude::{MonadExceptOf, MonadExceptOfApi};
+    MonadExceptOf::<Obj>::mk(
+        core_except_throw_pap().into_obj(),
+        core_try_catch_pap().into_obj(),
+    )
+    .into_obj()
+}

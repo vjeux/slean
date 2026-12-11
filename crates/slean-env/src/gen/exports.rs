@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a5eaafd2a9ec358c
+//! ports.txt fingerprint: a77543f785190a7d
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -612,7 +612,7 @@ lean_obj::export! {
         l___private_Lean_CoreM_0__Lean_mapErrorImp(O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
         l___private_Lean_CoreM_0__Lean_mapErrorImp___boxed(O, O, O, O, O, O) -> O; // _private.Lean.CoreM.0.Lean.mapErrorImp (boxed)
     ];
-    aliases [l_Lean_Core_instMonadDeclNameGeneratorCoreM, l_Lean_Core_instMonadEnvCoreM, l_Lean_Core_instMonadInfoTreeCoreM, l_Lean_Core_instMonadLogCoreM, l_Lean_Core_instMonadNameGeneratorCoreM, l_Lean_Core_instMonadOptionsCoreM, l_Lean_Core_instMonadQuotationCoreM, l_Lean_Core_instMonadRecDepthCoreM, l_Lean_Core_instMonadRefCoreM, l_Lean_Core_instMonadResolveNameCoreM, l_Lean_Core_instMonadTraceCoreM, l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags, l_Lean_instInhabitedDeclNameGenerator, l_Lean_instInhabitedDeclNameGenerator_default, l_Lean_instMonadExceptOfExceptionCoreM];
+    aliases [l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags, l_Lean_instInhabitedDeclNameGenerator, l_Lean_instInhabitedDeclNameGenerator_default];
     globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_instAddMessageContextCoreM, l_Lean_Core_instInhabitedCache, l_Lean_Core_instInhabitedCache_default, l_Lean_Core_instMonadCoreM, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_instInhabitedRecordedDeps, l_Lean_instInhabitedRecordedDeps_default, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats, l_Lean_useDiagnosticMsg];
     scalar_globals [l_Lean_instInhabitedOptionFlags: u16, l_Lean_instInhabitedOptionFlags_default: u16];
     port "Lean.DeclNameGenerator.mkChild" = crate::core_m::decl_name_gen_mk_child {
@@ -818,6 +818,18 @@ lean_obj::export! {
     global l_Lean_Core_Context_optionFlags__eq___autoParam = crate::globals::core_context_option_flags_eq_auto_param;
     global l_Lean_Core_mkSnapshot_x3f___auto__1 = crate::globals::core_mk_snapshot_q_auto_1;
     global l_Lean_Core_wrapAsyncAsSnapshot___auto__1 = crate::globals::core_wrap_async_as_snapshot_auto_1;
+    global l_Lean_Core_instMonadRefCoreM = crate::globals::core_inst_monad_ref_core_m;
+    global l_Lean_Core_instMonadEnvCoreM = crate::globals::core_inst_monad_env_core_m;
+    global l_Lean_Core_instMonadOptionsCoreM = crate::globals::core_inst_monad_options_core_m;
+    global l_Lean_Core_instMonadNameGeneratorCoreM = crate::globals::core_inst_monad_name_generator_core_m;
+    global l_Lean_Core_instMonadDeclNameGeneratorCoreM = crate::globals::core_inst_monad_decl_name_generator_core_m;
+    global l_Lean_Core_instMonadRecDepthCoreM = crate::globals::core_inst_monad_rec_depth_core_m;
+    global l_Lean_Core_instMonadResolveNameCoreM = crate::globals::core_inst_monad_resolve_name_core_m;
+    global l_Lean_Core_instMonadQuotationCoreM = crate::globals::core_inst_monad_quotation_core_m;
+    global l_Lean_Core_instMonadInfoTreeCoreM = crate::globals::core_inst_monad_info_tree_core_m;
+    global l_Lean_Core_instMonadTraceCoreM = crate::globals::core_inst_monad_trace_core_m;
+    global l_Lean_Core_instMonadLogCoreM = crate::globals::core_inst_monad_log_core_m;
+    global l_Lean_instMonadExceptOfExceptionCoreM = crate::globals::inst_monad_except_of_exception_core_m;
 }
 
 lean_obj::export! {
