@@ -1228,6 +1228,12 @@ Lean.Parser.instInhabitedError = derived::lean_parser_inst_inhabited_error
 Lean.Parser.instInhabitedError.default = derived::lean_parser_inst_inhabited_error_default
 Lean.Parser.instInhabitedFirstTokens = derived::lean_parser_inst_inhabited_first_tokens
 Lean.Parser.instInhabitedFirstTokens.default = derived::lean_parser_inst_inhabited_first_tokens_default
+# Lean.Parser.Tactic.Doc's five persistent extensions (tactic-meta)
+# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.44007290._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_alternative_ext
+# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3047250029._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_known_tactic_tag_ext
+# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2845012366._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_tag_ext
+# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.291731992._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_doc_ext_ext
+# pending (startup, off until its landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.754966946._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_name_ext
 Lean.Parser.instBEqLeadingIdentBehavior.beq = derived::lean_parser_inst_beq_leading_ident_behavior_beq
 Lean.Parser.instBEqLeadingIdentBehavior = derived::lean_parser_inst_beq_leading_ident_behavior
 Lean.Parser.instReprLeadingIdentBehavior.repr = derived::lean_parser_inst_repr_leading_ident_behavior_repr
