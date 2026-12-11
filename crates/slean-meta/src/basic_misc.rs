@@ -854,6 +854,88 @@ pub mod exports {
     }
 
     lean_obj::import! {
+        /// `lean_uint64_of_big_nat` (`UInt64.ofNat` of a big number: its value modulo 2^64).
+        fn uint64_of_big_nat(n: &Nat) -> u64 = "lean_uint64_of_big_nat";
+        // The instances' functions (Rust exports once switched on), as the instances' closures.
+        pap fn beq_expr_config_cache_key_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_instBEqExprConfigCacheKey___lam__0___boxed" / 2;
+        pap fn hash_expr_config_cache_key_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_instHashableExprConfigCacheKey___private__1___boxed" / 1;
+        pap fn hash_info_cache_key_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_instHashableInfoCacheKey___private__1___boxed" / 1;
+        pap fn hash_def_eq_cache_key_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_instHashableDefEqCacheKey___private__1___boxed" / 1;
+    }
+
+    fn expr_hash(e: &lean_types::lean::expr::Expr) -> u64 {
+        <lean_types::lean::expr::kinds::Expr as lean_obj::HashEq>::lean_hash(e.obj())
+    }
+
+    /// `instance : BEq ExprConfigCacheKey`'s `beq` (`instBEqExprConfigCacheKey._lam_0`):
+    /// `Expr.equal a.expr b.expr && a.configKey == b.configKey`.
+    pub fn inst_beq_expr_config_cache_key_lam(a: &Obj, b: &Obj) -> u8 {
+        use lean_types::lean::meta::basic::ExprConfigCacheKey as K;
+        let (a, b) = (K::cast_ref(a).view(), K::cast_ref(b).view());
+        (lean_calls::lean::expr::equal(a.expr, b.expr) && a.config_key == b.config_key) as u8
+    }
+
+    /// `instBEqExprConfigCacheKey`: `⟨beq⟩`, the closure of the function above.
+    pub fn inst_beq_expr_config_cache_key() -> Obj {
+        beq_expr_config_cache_key_pap().into_obj()
+    }
+
+    /// `instance : Hashable ExprConfigCacheKey`'s `hash`: `mixHash (hash expr) (hash configKey)`.
+    pub fn hash_expr_config_cache_key(
+        k: &lean_types::lean::meta::basic::ExprConfigCacheKey,
+    ) -> u64 {
+        let k = k.view();
+        lean_types::hash_eq::mix_hash(expr_hash(k.expr), k.config_key)
+    }
+
+    /// `instHashableExprConfigCacheKey`: `⟨hash⟩`.
+    pub fn inst_hashable_expr_config_cache_key() -> Obj {
+        hash_expr_config_cache_key_pap().into_obj()
+    }
+
+    /// `instance : Hashable InfoCacheKey`'s `hash`:
+    /// `mixHash (hash configKey) <| mixHash (hash expr) (hash nargs?)`, with `hash none = 11` and
+    /// `hash (some n) = mixHash (UInt64.ofNat n) 13`.
+    pub fn hash_info_cache_key(k: &lean_types::lean::meta::basic::InfoCacheKey) -> u64 {
+        let k = k.view();
+        let nargs = match k.nargs_q.get() {
+            None => 11,
+            Some(n) => {
+                let v = n.to_u64().unwrap_or_else(|| uint64_of_big_nat(n));
+                lean_types::hash_eq::mix_hash(v, 13)
+            }
+        };
+        lean_types::hash_eq::mix_hash(
+            k.config_key,
+            lean_types::hash_eq::mix_hash(expr_hash(k.expr), nargs),
+        )
+    }
+
+    /// `instHashableInfoCacheKey`: `⟨hash⟩`.
+    pub fn inst_hashable_info_cache_key() -> Obj {
+        hash_info_cache_key_pap().into_obj()
+    }
+
+    /// `instance : Hashable DefEqCacheKey`'s `hash`:
+    /// `mixHash (hash lhs) <| mixHash (hash rhs) (hash configKey)`.
+    pub fn hash_def_eq_cache_key(k: &lean_types::lean::meta::basic::DefEqCacheKey) -> u64 {
+        let k = k.view();
+        lean_types::hash_eq::mix_hash(
+            expr_hash(k.lhs),
+            lean_types::hash_eq::mix_hash(expr_hash(k.rhs), k.config_key),
+        )
+    }
+
+    /// `instHashableDefEqCacheKey`: `⟨hash⟩`.
+    pub fn inst_hashable_def_eq_cache_key() -> Obj {
+        hash_def_eq_cache_key_pap().into_obj()
+    }
+
+    lean_obj::import! {
         // The instance's function: the lambda above (a Rust export once switched on).
         pap fn inst_inhabited_meta_m_pap() -> lean_obj::closure::Closure =
             "l_Lean_Meta_instInhabitedMetaM___redArg___lam__0___boxed" / 5;

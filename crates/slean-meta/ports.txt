@@ -1289,3 +1289,11 @@ _private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr = structure
 # unreferenced (oracle refscan f15534b0: no caller outside Sorry.c in Lean's or Mathlib's C or slean's Rust; other modules compile their own specializations): Lean.Declaration.forEachSorryM
 # unreferenced (oracle refscan f15534b0: no caller outside Structure.c; slean-pp imports the Delaborator's own specialization): Lean.Meta.instantiateStructDefaultValueFn?
 # unreferenced (oracle refscan f15534b0: instantiateStructDefaultValueFn?'s own part): _private.Lean.Meta.Structure.0.Lean.Meta.instantiateStructDefaultValueFn?.go?
+# pending (batch off until the landing gate): Lean.Meta.instBEqExprConfigCacheKey._lam_0 = basic_misc::exports::inst_beq_expr_config_cache_key_lam
+# pending (batch off until the landing gate): Lean.Meta.instBEqExprConfigCacheKey = basic_misc::exports::inst_beq_expr_config_cache_key
+# pending (batch off until the landing gate): Lean.Meta.instHashableExprConfigCacheKey._private_1 = basic_misc::exports::hash_expr_config_cache_key
+# pending (batch off until the landing gate): Lean.Meta.instHashableExprConfigCacheKey = basic_misc::exports::inst_hashable_expr_config_cache_key
+# pending (batch off until the landing gate): Lean.Meta.instHashableInfoCacheKey._private_1 = basic_misc::exports::hash_info_cache_key
+# pending (batch off until the landing gate): Lean.Meta.instHashableInfoCacheKey = basic_misc::exports::inst_hashable_info_cache_key
+# pending (batch off until the landing gate): Lean.Meta.instHashableDefEqCacheKey._private_1 = basic_misc::exports::hash_def_eq_cache_key
+# pending (batch off until the landing gate): Lean.Meta.instHashableDefEqCacheKey = basic_misc::exports::inst_hashable_def_eq_cache_key
