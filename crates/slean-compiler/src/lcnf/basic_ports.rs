@@ -13,7 +13,8 @@ pub mod entries {
     use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
     use lean_types::lean::compiler::lcnf::basic::{
         Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl,
-        DeclValue, DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
+        DeclValue, DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, LitValue, Param,
+        Purity,
     };
     use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
     use lean_types::lean::level::Level;
@@ -1127,5 +1128,241 @@ pub mod entries {
     /// `collectParams`.
     pub fn collect_params(_pu: Purity, ps: &LArray<Param>, s: FVarIdHashSet) -> FVarIdHashSet {
         crate::lcnf::basic::collect_params(ps, s)
+    }
+
+    /// `.const n []` for a constant name of one string component: the module's closed term.
+    fn const0(n: &'static str) -> Expr {
+        Expr::r#const(
+            Name::str(Name::anonymous(), lean_obj::LString::new(n)),
+            lean_types::List::nil(),
+        )
+    }
+
+    /// `LitValue.toExpr` (lines 87–94): the fixed-width literals as `<T>.ofNat` applications.
+    pub fn lit_value_to_expr(v: LitValue) -> Expr {
+        use lean_types::lean::compiler::lcnf::basic::LitValueView;
+        use lean_types::lean::expr::Literal;
+        let of_nat = |c: Expr, n: Nat| Expr::app(c, Expr::lit(Literal::nat_val(n)));
+        let ty_of_nat = |t: &'static str| -> Expr {
+            Expr::r#const(
+                Name::str(
+                    Name::str(Name::anonymous(), lean_obj::LString::new(t)),
+                    lean_obj::LString::new("ofNat"),
+                ),
+                lean_types::List::nil(),
+            )
+        };
+        match v.view() {
+            LitValueView::Nat { val } => Expr::lit(Literal::nat_val(val.clone())),
+            LitValueView::Str { val } => Expr::lit(Literal::str_val(val.clone())),
+            LitValueView::Uint8 { val } => of_nat(
+                crate::closed!(Expr, ty_of_nat("UInt8")),
+                Nat::from_u64(val as u64),
+            ),
+            LitValueView::Uint16 { val } => of_nat(
+                crate::closed!(Expr, ty_of_nat("UInt16")),
+                Nat::from_u64(val as u64),
+            ),
+            LitValueView::Uint32 { val } => of_nat(
+                crate::closed!(Expr, ty_of_nat("UInt32")),
+                Nat::from_u64(val as u64),
+            ),
+            LitValueView::Uint64 { val } => of_nat(
+                crate::closed!(Expr, ty_of_nat("UInt64")),
+                Nat::from_u64(val),
+            ),
+            LitValueView::Usize { val } => {
+                of_nat(crate::closed!(Expr, ty_of_nat("USize")), Nat::from_u64(val))
+            }
+        }
+    }
+
+    /// `as.map Arg.toExpr`.
+    fn args_to_exprs(args: &LArray<Arg>) -> LArray<Expr> {
+        LArray::from_vec(
+            args.iter()
+                .map(|a| crate::lcnf::basic::arg_to_expr(Purity::Pure, a.clone()))
+                .collect(),
+        )
+    }
+
+    /// `LetValue.toExpr` (lines 334–352). The heads (`oproj`, `Bool.true`, …) are the module's
+    /// closed terms; `ToExpr Nat` is `mkNatLit`.
+    pub fn let_value_to_expr(_pu: Purity, e: LetValue) -> Expr {
+        use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
+        use lean_calls::lean::expr::{mk_app_n, mk_nat_lit};
+        let app2 = |f: Expr, a: Expr, b: Expr| Expr::app(Expr::app(f, a), b);
+        match e.view() {
+            LetValueView::Lit { value } => lit_value_to_expr(value.clone()),
+            LetValueView::Erased => ERASED_EXPR.get().clone(),
+            LetValueView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => Expr::proj(type_name.clone(), idx.clone(), Expr::fvar(r#struct.clone())),
+            LetValueView::Const {
+                decl_name,
+                us,
+                args,
+            } => mk_app_n(
+                Expr::r#const(decl_name.clone(), us.clone()),
+                &args_to_exprs(args),
+            ),
+            LetValueView::Fvar { fvar_id, args } => {
+                mk_app_n(Expr::fvar(fvar_id.clone()), &args_to_exprs(args))
+            }
+            LetValueView::Ctor { i, args } => mk_app_n(
+                Expr::r#const(i.name().clone(), lean_types::List::nil()),
+                &args_to_exprs(args),
+            ),
+            LetValueView::Fap { r#fn, args } | LetValueView::Pap { r#fn, args } => mk_app_n(
+                Expr::r#const(r#fn.clone(), lean_types::List::nil()),
+                &args_to_exprs(args),
+            ),
+            LetValueView::Oproj { i, var } => app2(
+                crate::closed!(Expr, const0("oproj")),
+                mk_nat_lit(i.clone()),
+                Expr::fvar(var.clone()),
+            ),
+            LetValueView::Uproj { i, var } => app2(
+                crate::closed!(Expr, const0("uproj")),
+                mk_nat_lit(i.clone()),
+                Expr::fvar(var.clone()),
+            ),
+            LetValueView::Sproj { n, offset, var } => Expr::app(
+                app2(
+                    crate::closed!(Expr, const0("sproj")),
+                    mk_nat_lit(n.clone()),
+                    mk_nat_lit(offset.clone()),
+                ),
+                Expr::fvar(var.clone()),
+            ),
+            LetValueView::Reset { n, var } => app2(
+                crate::closed!(Expr, const0("reset")),
+                mk_nat_lit(n.clone()),
+                Expr::fvar(var.clone()),
+            ),
+            LetValueView::Reuse {
+                var,
+                i,
+                update_header,
+                args,
+            } => {
+                let header = if update_header {
+                    crate::closed!(Expr, bool_const("true"))
+                } else {
+                    crate::closed!(Expr, bool_const("false"))
+                };
+                let mut all = vec![
+                    Expr::fvar(var.clone()),
+                    Expr::r#const(i.name().clone(), lean_types::List::nil()),
+                    header,
+                ];
+                all.extend(args_to_exprs(args).iter().cloned());
+                mk_app_n(
+                    crate::closed!(Expr, const0("reuse")),
+                    &LArray::from_vec(all),
+                )
+            }
+            LetValueView::Box { ty, fvar_id } => app2(
+                crate::closed!(Expr, const0("box")),
+                ty.clone(),
+                Expr::fvar(fvar_id.clone()),
+            ),
+            LetValueView::Unbox { fvar_id } => Expr::app(
+                crate::closed!(Expr, const0("unbox")),
+                Expr::fvar(fvar_id.clone()),
+            ),
+            LetValueView::IsShared { fvar_id } => Expr::app(
+                crate::closed!(Expr, const0("isShared")),
+                Expr::fvar(fvar_id.clone()),
+            ),
+        }
+    }
+
+    /// `mkConst ``Bool.<b>`.
+    fn bool_const(b: &'static str) -> Expr {
+        Expr::r#const(
+            Name::str(
+                Name::str(Name::anonymous(), lean_obj::LString::new("Bool")),
+                lean_obj::LString::new(b),
+            ),
+            lean_types::List::nil(),
+        )
+    }
+
+    /// `Cases.getCtorNames` (lines 459–464): the constructors with an explicit alternative, by
+    /// Lean's `NameSet.insert` from `{}`.
+    pub fn cases_get_ctor_names(
+        _pu: Purity,
+        c: &Cases,
+    ) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
+        use lean_calls::lean::data::name_map::basic::{NAME_SET_EMPTY, name_set_insert};
+        c.alts()
+            .iter()
+            .fold(NAME_SET_EMPTY.get().clone(), |s, alt| match alt.view() {
+                AltView::Default { .. } => s,
+                AltView::Alt { ctor_name, .. } => name_set_insert(s, ctor_name.clone()),
+                AltView::CtorAlt { info, .. } => name_set_insert(s, info.name().clone()),
+            })
+    }
+
+    /// `Decl.castPurity!` (lines 1057–1061): the declaration itself when the purities agree, else
+    /// Lean's panic (its message formats both) and `Decl`'s default at the other purity.
+    pub fn decl_cast_purity_x21(pu1: Purity, d: &Decl, pu2: Purity) -> Decl {
+        if pu1 == pu2 {
+            return d.clone();
+        }
+        let name = |p: Purity| if p == Purity::Pure { "pure" } else { "impure" };
+        crate::panic_at(
+            lb::inst_inhabited_decl(pu2 as u8).default().clone(),
+            "Lean.Compiler.LCNF.Decl.castPurity!",
+            MODULE,
+            1061,
+            4,
+            &format!(
+                "Purity {} does not match {}, this is a bug",
+                name(pu1),
+                name(pu2)
+            ),
+        )
+    }
+
+    /// `Decl.instantiateTypeLevelParams` (line 1087).
+    pub fn decl_instantiate_type_level_params(
+        _pu: Purity,
+        d: Decl,
+        us: lean_types::List<Level>,
+    ) -> Expr {
+        let s = d.to_signature();
+        lean_calls::lean::util::instantiate_level_params::instantiate_level_params_no_cache(
+            s.r#type().clone(),
+            s.level_params().clone(),
+            us,
+        )
+    }
+
+    /// `Decl.instantiateParamsLevelParams` (lines 1090–1091): `params.mapMono` of each parameter's
+    /// `updateCore` with its type instantiated.
+    pub fn decl_instantiate_params_level_params(
+        pu: Purity,
+        d: Decl,
+        us: lean_types::List<Level>,
+    ) -> LArray<Param> {
+        use lean_calls::lean::util::instantiate_level_params::instantiate_level_params_no_cache;
+        let s = d.to_signature();
+        let r: Result<LArray<Param>, std::convert::Infallible> =
+            crate::lcnf::basic::map_mono_m(s.params(), |p| {
+                let ty = instantiate_level_params_no_cache(
+                    p.r#type().clone(),
+                    s.level_params().clone(),
+                    us.clone(),
+                );
+                Ok(update_param_core_imp(pu, p.clone(), ty))
+            });
+        match r {
+            Ok(ps) => ps,
+            Err(e) => match e {},
+        }
     }
 }

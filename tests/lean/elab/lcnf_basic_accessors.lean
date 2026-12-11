@@ -3,7 +3,9 @@ import Lean
 spec 002 FR16 / spec 019: LCNF.Basic's accessors and predicates (`FunDecl.*`, `Cases.*`,
 `CtorInfo.isRef/isScalar/type`, `Param.toExpr/toArg`, `Arg.toLetValue`, `CodeDecl.fvarId`,
 `Code.isDecl/isFun/isReturnOf/toCodeDecl!`, `Decl.size/getArity/isCasesOnParam?`, the
-inline-attribute queries) and the CoreM `hasLocalInst`/`Decl.isTemplateLike`, called from Lean.
+inline-attribute queries, `LitValue.toExpr`, `LetValue.toExpr`, `Cases.getCtorNames`,
+`Decl.castPurity!` and `Decl.instantiateTypeLevelParams`) and the CoreM
+`hasLocalInst`/`Decl.isTemplateLike`, called from Lean.
 -/
 open Lean Compiler LCNF
 
@@ -42,6 +44,16 @@ def runTest : IO Unit := do
   let casesCode : Code .pure := .let d (.cases ⟨``Bool, ty, x, #[.default r]⟩)
   let decl3 : Decl .pure := { decl with params := #[p, { p with fvarId := x }], value := .code casesCode }
   IO.println s!"Decl.isCasesOnParam?: {decl3.isCasesOnParam?} {decl.isCasesOnParam?}"
+  -- batch 4: the `toExpr`s, getCtorNames, castPurity! (same purity) and instantiateTypeLevelParams.
+  IO.println s!"LitValue.toExpr: {LitValue.toExpr (.nat 7)} {LitValue.toExpr (.str "s")} {LitValue.toExpr (.uint8 200)} {LitValue.toExpr (.uint64 5)} {LitValue.toExpr (.usize 9)}"
+  let lv : LetValue .impure := .oproj 2 x
+  IO.println s!"LetValue.toExpr: {lv.toExpr} {(LetValue.sproj 1 8 x : LetValue .impure).toExpr} {(LetValue.reset 3 y : LetValue .impure).toExpr}"
+  IO.println s!"LetValue.toExpr: {(LetValue.reuse x i2 true #[.fvar y] : LetValue .impure).toExpr} {(LetValue.box ty y : LetValue .impure).toExpr} {(LetValue.isShared y : LetValue .impure).toExpr}"
+  IO.println s!"LetValue.toExpr: {(LetValue.fap `f #[.fvar x, .erased] : LetValue .impure).toExpr} {(LetValue.const ``Nat.succ [] #[.fvar x] : LetValue .pure).toExpr} {(LetValue.lit (.nat 3) : LetValue .pure).toExpr}"
+  let cs2 : Cases .pure := ⟨``Bool, ty, x, #[.alt ``Bool.true #[] r, .alt ``Bool.false #[] r, .default r]⟩
+  IO.println s!"Cases.getCtorNames: {cs2.getCtorNames.toList}"
+  IO.println s!"Decl.castPurity!: {(decl.castPurity! .pure).name}"
+  IO.println s!"Decl.instantiateTypeLevelParams: {({ decl with levelParams := [`u], type := .sort (.param `u) }).instantiateTypeLevelParams [.zero]}"
 where
   jp' (f : FunDecl .pure) (k : Code .pure) : Code .pure := .jp f k
 
