@@ -18,3 +18,5 @@ lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 slean-meta = { path = "../slean-meta" }
 slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
