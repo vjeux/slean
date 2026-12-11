@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c038233e1dae9eaa
+//! ports.txt fingerprint: 22da436f781e98f8
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -8846,6 +8846,74 @@ lean_obj::export! {
         fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn___lam__1_00___x40_Lake_DSL_AttributesCore_587736814____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> u8;
         boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn___lam__1_00___x40_Lake_DSL_AttributesCore_587736814____hygCtx___hyg_2____boxed;
     }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3272526623._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_package {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3272526623____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3272526623____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2767938986._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_package_dep {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2767938986____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2767938986____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1620868245._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_post_update {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1620868245____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1620868245____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3623187058._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_script {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3623187058____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3623187058____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2501670873._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_default_script {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2501670873____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2501670873____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1207319905._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_lean_lib {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1207319905____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1207319905____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3537518125._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_lean_exe {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3537518125____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3537518125____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.914944953._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_extern_lib {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_914944953____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_914944953____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2342384104._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_input_file {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2342384104____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2342384104____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2316908844._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_input_dir {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2316908844____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2316908844____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2750287618._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_target {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2750287618____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2750287618____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.736500823._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_default_target {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_736500823____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_736500823____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3062214538._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_test_driver {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3062214538____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3062214538____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.587736814._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_lint_driver {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_587736814____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_587736814____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3793002438._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_module_facet {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3793002438____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3793002438____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1817870049._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_package_facet {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1817870049____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1817870049____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1787873690._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_library_facet {
+        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1787873690____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1787873690____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -8958,6 +9026,18 @@ lean_obj::export! {
     port "_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2" = crate::dsl::extensions::opts_ext_lam_0 {
         fn l___private_Lake_DSL_Extensions_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l___private_Lake_DSL_Extensions_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_name_ext {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_855666303____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_obj::Nat, lean_types::init::prelude::Name>>;
+        boxed l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_855666303____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_dir_ext {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_4018895451____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Option<lean_types::init::system::file_path::FilePath>>;
+        boxed l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_4018895451____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_opts_ext {
+        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Option<lean_obj::Obj>>;
+        boxed l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -15208,94 +15288,6 @@ lean_obj::export! {
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
-}
-
-lean_obj::export! {
-    pending lake_dsl_attributescore_pending;
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3272526623._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_package {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3272526623____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3272526623____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2767938986._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_package_dep {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2767938986____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2767938986____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1620868245._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_post_update {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1620868245____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1620868245____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3623187058._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_script {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3623187058____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3623187058____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2501670873._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_default_script {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2501670873____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2501670873____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1207319905._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_lean_lib {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1207319905____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1207319905____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3537518125._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_lean_exe {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3537518125____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3537518125____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.914944953._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_extern_lib {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_914944953____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_914944953____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2342384104._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_input_file {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2342384104____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2342384104____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2316908844._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_input_dir {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2316908844____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2316908844____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2750287618._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_target {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2750287618____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2750287618____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.736500823._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_default_target {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_736500823____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_736500823____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3062214538._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_test_driver {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3062214538____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3062214538____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.587736814._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_lint_driver {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_587736814____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_587736814____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3793002438._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_module_facet {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3793002438____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3793002438____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1817870049._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_package_facet {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1817870049____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1817870049____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1787873690._hygCtx._hyg.2" = crate::dsl::attributes_core::init_fn_library_facet {
-        fn l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1787873690____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1787873690____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lake_dsl_extensions_pending;
-    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_name_ext {
-        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_855666303____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_obj::Nat, lean_types::init::prelude::Name>>;
-        boxed l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_855666303____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_dir_ext {
-        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_4018895451____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Option<lean_types::init::system::file_path::FilePath>>;
-        boxed l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_4018895451____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2" = crate::dsl::extensions::init_fn_opts_ext {
-        fn l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Option<lean_obj::Obj>>;
-        boxed l___private_Lake_DSL_Extensions_0__Lake_initFn_00___x40_Lake_DSL_Extensions_3376486231____hygCtx___hyg_2____boxed;
-    }
 }
 
 lean_obj::export! {
