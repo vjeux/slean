@@ -95,7 +95,7 @@ pub(crate) fn prepend_error(ex: Exception, msg: MessageData) -> Exception {
 
 /// `getConstInfoInduct n`.
 pub(crate) fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> Res<InductiveVal> {
-    let ci = crate::bv_decide::normalize::procs::get_const_info(m, n.clone())?;
+    let ci = slean_core::rt::monad_env::get_const_info(m, n.clone())?;
     match ci.view() {
         ConstantInfoView::InductInfo { val } => Ok(val.clone()),
         _ => {

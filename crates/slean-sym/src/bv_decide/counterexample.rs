@@ -259,21 +259,6 @@ fn width_error<T>(m: &mut MetaM<'_>, ty: &str, bits: u32, w: &Nat) -> Res<T> {
     slean_meta::imports::throw_error_meta(m, msg)
 }
 
-/// `getConstInfo declName` in `MetaM`.
-fn get_const_info(
-    m: &mut MetaM<'_>,
-    decl_name: &Name,
-) -> Res<lean_types::lean::declaration::ConstantInfo> {
-    let env = m.inner().env();
-    match lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(info) => Ok(info),
-        None => slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
-    }
-}
-
 /// `diagnose.transformEquation var value` (private): the equation's variable and value as the
 /// user wrote them (a fixed-width integer, a `Bool`, an enumeration constructor).
 fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Res<(Expr, Expr)> {
@@ -351,7 +336,7 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
             .get()
         {
             let p = p.clone();
-            let info = get_const_info(m, &p)?;
+            let info = slean_core::rt::monad_env::get_const_info(m, p.clone())?;
             use lean_types::lean::declaration::ConstantInfoView;
             let ConstantInfoView::InductInfo { val } = info.view() else {
                 crate::sym_m::lean_panic(

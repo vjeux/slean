@@ -425,7 +425,7 @@ pub fn proj_ctor_proc(
 
 /// `isEnumType declName` (`Lean/MonadEnv.lean`) in `MetaM`.
 pub(crate) fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<bool> {
-    let info = get_const_info(m, decl_name.clone())?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ConstantInfoView::InductInfo { val } = info.view() else {
         return Ok(false);
     };
@@ -443,7 +443,7 @@ pub(crate) fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<bool> {
     }
     let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
     for ctor in ctors {
-        let ci = get_const_info(m, ctor)?;
+        let ci = slean_core::rt::monad_env::get_const_info(m, ctor)?;
         let ConstantInfoView::CtorInfo { val } = ci.view() else {
             return Ok(false);
         };
@@ -513,7 +513,7 @@ pub fn is_supported_match(
     {
         return Ok(None);
     }
-    let ci = get_const_info(m, decl_name.clone())?;
+    let ci = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ConstantInfoView::DefnInfo { val: defn } = ci.view() else {
         return Ok(None);
     };
@@ -529,7 +529,7 @@ pub fn is_supported_match(
         if !is_enum_type(m, &discr_type_name)? {
             return Ok(None);
         }
-        let ind = get_const_info(m, discr_type_name.clone())?;
+        let ind = slean_core::rt::monad_env::get_const_info(m, discr_type_name.clone())?;
         let ConstantInfoView::InductInfo { val: inductive_info } = ind.view() else {
             // `unreachable!` at `MetaM`: the panic, then `MetaM`'s `default` (`throw default`).
             crate::sym_m::lean_panic(
@@ -567,7 +567,7 @@ pub fn is_supported_match(
                     ok = false;
                     break;
                 }
-                let cinfo = get_const_info(m, cname)?;
+                let cinfo = slean_core::rt::monad_env::get_const_info(m, cname)?;
                 let ConstantInfoView::CtorInfo { val } = cinfo.view() else {
                     ok = false;
                     break;
@@ -587,7 +587,7 @@ pub fn is_supported_match(
                 if !lean_calls::lean::expr::eqv(&mm, &motive) {
                     return Ok(None);
                 }
-                let cinfo = get_const_info(m, cname)?;
+                let cinfo = slean_core::rt::monad_env::get_const_info(m, cname)?;
                 let ConstantInfoView::CtorInfo { val } = cinfo.view() else { return Ok(None) };
                 handled.push(val.clone());
             }
@@ -668,19 +668,4 @@ pub fn entry_is_supported_match(
         Some(k) => lean_types::Option::some(k),
         None => lean_types::Option::none(),
     })
-}
-
-/// `getConstInfo c` in `MetaM`: the constant, or Lean's unknown-constant error.
-pub(crate) fn get_const_info(
-    m: &mut MetaM<'_>,
-    n: Name,
-) -> Res<lean_types::lean::declaration::ConstantInfo> {
-    let env = {
-        use slean_core::rt::core_m::CoreOps;
-        m.inner().env()
-    };
-    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false).get() {
-        Some(ci) => Ok(ci.clone()),
-        None => slean_meta::imports::throw_unknown_constant(m, n),
-    }
 }

@@ -11,7 +11,6 @@ use crate::eta::eta_reduce_all;
 use crate::is_class::is_class;
 use crate::name;
 use lean_calls::lean::declaration::r_type as constant_info_type;
-use lean_calls::lean::environment::environment_find_q_;
 use lean_calls::lean::meta::basic::{get_type as fvar_id_get_type, mk_forall_f_vars};
 use lean_calls::lean::meta::infer_type::is_prop;
 use lean_calls::lean::meta::sym::sym_m::unfold_reducible;
@@ -21,7 +20,6 @@ use lean_obj::{LArray, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
@@ -118,22 +116,10 @@ pub fn mk_proof_inst_arg_info_q(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<LOption<P
     }
 }
 
-/// `getConstInfo declName` in `MetaM`.
-fn get_const_info(m: &mut MetaM<'_>, decl_name: &Name) -> Res<ConstantInfo> {
-    let env = m.inner().env();
-    match environment_find_q_(env, decl_name.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(info) => Ok(info),
-        None => slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
-    }
-}
-
 /// `mkProofInstInfo? declName`: [`mk_proof_inst_arg_info_q`] on the arguments of the
 /// preprocessed type of `declName`.
 pub fn mk_proof_inst_info_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<LOption<ProofInstInfo>> {
-    let info = get_const_info(m, &decl_name)?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ty = preprocess_type(m, constant_info_type(&info), false, false)?;
     m.forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))
 }
