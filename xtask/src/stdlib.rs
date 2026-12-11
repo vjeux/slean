@@ -820,12 +820,17 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     if !leanchecker_main_c.exists() {
         return Err(format!("{}: missing", leanchecker_main_c.display()));
     }
-    if force
-        || match (mtime(&leanchecker_main_o), mtime(&leanchecker_main_c)) {
-            (Some(o), Some(c)) => o < c || headers.is_some_and(|h| o < h),
-            _ => true,
-        }
+    let leanchecker_key = content_key(&[
+        header_hash.as_bytes(),
+        b"-Dmain=slean_leanchecker_main",
+        &std::fs::read(&leanchecker_main_c).unwrap_or_default(),
+    ]);
+    if std::fs::read_to_string(side(&leanchecker_main_o))
+        .ok()
+        .as_deref()
+        != Some(leanchecker_key.as_str())
     {
+        let _ = std::fs::remove_file(side(&leanchecker_main_o));
         let o = Command::new(&cc)
             .args(&flags)
             .arg("-Dmain=slean_leanchecker_main")
@@ -842,6 +847,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 String::from_utf8_lossy(&o.stderr)
             ));
         }
+        let _ = std::fs::write(side(&leanchecker_main_o), &leanchecker_key);
     }
 
     // `LeanExport`, the `leanexport` driver, for slean's `leanexport`: its C `main` becomes
@@ -1380,7 +1386,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     leanchecker.push("-Wl,--no-whole-archive".into());
     leanchecker.extend(tail);
     let leanchecker_file = out.join("leanchecker-link-args.txt");
-    std::fs::write(&leanchecker_file, leanchecker.join("\n") + "\n").map_err(|e| e.to_string())?;
+    write_if_changed(&leanchecker_file, &(leanchecker.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", leanchecker_file.display());
     Ok(link_file)
 }
