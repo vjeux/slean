@@ -1013,3 +1013,39 @@ Lean.instReprElabInline._lam_0 = safe::doc_extension_repr::repr_elab_inline
 Lean.instReprElabBlock._lam_0 = safe::doc_extension_repr::repr_elab_block
 Lean.instReprVersoModuleDocs._lam_0 = safe::doc_extension_repr::repr_verso_module_docs
 Lean.Parser.Term.Doc.addRecommendedSpelling = safe::term_doc::add_recommended_spelling
+# runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ctorElim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ctorElim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ordered.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ordered.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.unordered.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.unordered.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ctorElim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ctorElim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.numDot.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.numDot.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ofNat
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.parenAfter.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.parenAfter.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.asterisk.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.asterisk.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ctorElim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ctorElim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.dash.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.dash.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ofNat
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.plus.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.plus.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instBEqOrderedListType.beq
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instBEqUnorderedListType.beq
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instDecidableEqOrderedListType
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instDecidableEqUnorderedListType
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprBlockCtxt.repr
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprBlockCtxt.repr._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprOrderedListType.repr
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprUnorderedListType.repr
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instOrdOrderedListType
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instOrdUnorderedListType
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.metadataContents
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPercents

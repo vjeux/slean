@@ -1400,3 +1400,113 @@ pub fn comment_body_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
         push_line(m)
     })
 }
+
+// ----- `OneLine.pretty` (src/Lean/PrettyPrinter/Formatter.lean) -----
+
+/// `OneLine.continuation`.
+const ONE_LINE_CONTINUATION: &str = " [...]";
+
+/// The fields of a `OneLine.State` (`line`, `column`, `tags`).
+fn one_line_state(st: &Obj) -> (Format, Nat, lean_types::List<Obj>) {
+    let c = st.ctor().expect("OneLine.State");
+    (
+        Format::from_obj(c.field(0).clone()),
+        Nat::from_obj(c.field(1).clone()),
+        lean_types::List::<Obj>::from_obj(c.field(2).clone()),
+    )
+}
+
+fn one_line_mk_state(line: Format, column: Nat, tags: lean_types::List<Obj>) -> Obj {
+    Obj::new_ctor(0, [line.into_obj(), column.into_obj(), tags.into_obj()], 0).finish()
+}
+
+/// `EStateM.Result.ok a s` / `.error e s`.
+fn estate_result(ok: bool, a: Obj, s: Obj) -> Obj {
+    Obj::new_ctor(if ok { 0 } else { 1 }, [a, s], 0).finish()
+}
+
+/// `tags.foldl (init := line) fun acc (t, line') => line'.append (acc.tag t)`.
+fn one_line_close_tags(line: Format, tags: &[Obj]) -> Format {
+    tags.iter().fold(line, |acc, p| {
+        let c = p.ctor().expect("a (Nat × Format) pair");
+        let t = Nat::from_obj(c.field(0).clone());
+        let line2 = Format::from_obj(c.field(1).clone());
+        Format::append(line2, Format::tag(t, acc))
+    })
+}
+
+/// `instance : Std.Format.MonadPrettyFormat OneLine.M` (`EStateM Unit State`): output up to the
+/// first line break, then `throw ()`.
+fn one_line_monad_pretty_format() -> lean_types::init::data::format::basic::MonadPrettyFormat<Obj> {
+    use lean_types::init::data::format::basic::{MonadPrettyFormat, MonadPrettyFormatApi as _};
+    let push_output = Closure::from_fn_with(vec![], 2, move |_, a| {
+        let s = LString::from_obj(a[0].clone());
+        let (line, column, tags) = one_line_state(&a[1]);
+        let text = |s: &str| Format::text(LString::new(s));
+        match s.as_str().find('\n') {
+            Some(i) => {
+                // `trimAsciiEnd`: `Char.isWhitespace` (space, tab, CR, LF)
+                let head = s.as_str()[..i].trim_end_matches([' ', '\t', '\r', '\n']);
+                let line = Format::append(line, text(&format!("{head}{ONE_LINE_CONTINUATION}")));
+                estate_result(false, Obj::boxed(0), one_line_mk_state(line, column, tags))
+            }
+            None => {
+                let n = s.as_str().chars().count() as u64;
+                let line = Format::append(line, text(s.as_str()));
+                let column = column.add(&Nat::from_u64(n));
+                estate_result(true, Obj::boxed(0), one_line_mk_state(line, column, tags))
+            }
+        }
+    });
+    let push_newline = Closure::from_fn_with(vec![], 2, move |_, a| {
+        let (line, column, tags) = one_line_state(&a[1]);
+        let line = Format::append(line, Format::text(LString::new(ONE_LINE_CONTINUATION)));
+        estate_result(false, Obj::boxed(0), one_line_mk_state(line, column, tags))
+    });
+    let curr_column = Closure::from_fn_with(vec![], 1, |_, a| {
+        let (_, column, _) = one_line_state(&a[0]);
+        estate_result(true, column.into_obj(), a[0].clone())
+    });
+    let start_tag = Closure::from_fn_with(vec![], 2, |_, a| {
+        let (line, column, tags) = one_line_state(&a[1]);
+        let pair = Obj::new_ctor(0, [a[0].clone(), line.into_obj()], 0).finish();
+        let st = one_line_mk_state(Format::nil(), column, lean_types::List::cons(pair, tags));
+        estate_result(true, Obj::boxed(0), st)
+    });
+    let end_tags = Closure::from_fn_with(vec![], 2, |_, a| {
+        let num = Nat::from_obj(a[0].clone())
+            .to_u64()
+            .map_or(usize::MAX, |n| n as usize);
+        let (line, column, tags) = one_line_state(&a[1]);
+        let all: Vec<Obj> = tags.iter().cloned().collect();
+        let k = num.min(all.len());
+        let acc = one_line_close_tags(line, &all[..k]);
+        let rest = lean_types::List::from_vec(all[k..].to_vec());
+        estate_result(true, Obj::boxed(0), one_line_mk_state(acc, column, rest))
+    });
+    MonadPrettyFormat::mk(
+        push_output.into_obj(),
+        push_newline.into_obj(),
+        curr_column.into_obj(),
+        start_tag.into_obj(),
+        end_tags.into_obj(),
+    )
+}
+
+/// `OneLine.pretty f width`: `Std.Format.prettyM f width` in `OneLine.M` from `{}`, the final
+/// line with the open tags closed.
+pub fn one_line_pretty(f: Format, width: &Nat) -> Format {
+    let m: Obj = lean_calls::init::data::format::basic::pretty_m(
+        f,
+        width.clone(),
+        Nat::small(0),
+        lean_calls::init::prelude::e_state_m_inst_monad(),
+        one_line_monad_pretty_format(),
+    );
+    let init = one_line_mk_state(Format::nil(), Nat::small(0), lean_types::List::nil());
+    let r = Closure::from_obj(m).apply1(init);
+    let s = r.ctor().expect("EStateM.Result").field(1).clone();
+    let (line, _, tags) = one_line_state(&s);
+    let all: Vec<Obj> = tags.iter().cloned().collect();
+    one_line_close_tags(line, &all)
+}
