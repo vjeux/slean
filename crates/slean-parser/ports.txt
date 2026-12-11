@@ -1254,7 +1254,6 @@ _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind.beq = derive
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind = derived::_private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind
 # ---- end of derived instances ----
 
-
 # tactics share, unreferenced instances (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C found no reference
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instMarkdownBlockEmpty
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instMarkdownInlineEmpty

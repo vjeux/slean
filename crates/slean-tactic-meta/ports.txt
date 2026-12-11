@@ -362,7 +362,6 @@ Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState = derived::lean_meta_ta
 Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState.default = derived::lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state_default
 # ---- end of derived instances ----
 
-
 # Lean.Parser.Tactic.Doc's attributes and parser attribute hook (tactic-meta)
 # pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::attr_erase (via Lean.Core.CoreM)
 # pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_3._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::tactic_alt_attr_add (via Lean.Core.CoreM)
