@@ -251,10 +251,7 @@ pub fn mk_let_rec_decl_view(
             return crate::term::term_elab_m::with_ref(m, &decl_id, move |m| throw_error(m, msg));
         }
         let binder_stx = arg(&decl, 1);
-        lean_calls::lean::elab::let_rec::check_not_already_declared_at_mk_let_rec_decl_view(
-            m,
-            decl_name.clone(),
-        )?;
+        crate::decl_checks::check_not_already_declared(m.inner_mut(), &decl_name)?;
         // `AttributeApplicationTime.beforeElaboration`
         lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
             m,

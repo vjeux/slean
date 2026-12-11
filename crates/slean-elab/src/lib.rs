@@ -23,6 +23,7 @@ pub mod check_tactic;
 pub mod command;
 pub mod config;
 pub mod config_eval;
+pub mod decl_checks;
 pub mod decl_modifiers;
 pub mod decl_name_gen;
 pub mod decl_util;
