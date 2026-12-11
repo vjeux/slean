@@ -2654,6 +2654,10 @@ Lean.KVMap.instValueNat = data::kv_map::inst_value_nat
 Lean.KVMap.instValueInt = data::kv_map::inst_value_int
 Lean.KVMap.instValueName = data::kv_map::inst_value_name
 Lean.KVMap.instValueString = data::kv_map::inst_value_string
+# pending (batch off until the landing gate): Lean.instToFormatName_lean = data::options::inst_to_format_name
+# pending (batch off until the landing gate): _private.Lean.Data.NameTrie.0.Lean.toKey = data::name_trie::to_key_list
+# pending (batch off until the landing gate): _private.Lean.Data.NameTrie.0.Lean.toKey.loop = data::name_trie::to_key_loop
+# pending (batch off until the landing gate): Lean.PersistentHashMap.instInhabited = data::persistent_hash_map::inst_inhabited
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format

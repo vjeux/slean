@@ -323,6 +323,17 @@ pub fn inst_monad_options_of_monad_lift(
     )
 }
 
+lean_obj::import! {
+    pap fn inst_to_format_name_lam_0_pap() -> lean_obj::closure::Closure =
+        "l_Lean_instToFormatName__lean___lam__0" / 1;
+}
+
+/// `instance : ToFormat Name` (`instToFormatName_lean`; spec 016 FR16: the one-field class is the
+/// native closure of the exported `format`).
+pub fn inst_to_format_name() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(inst_to_format_name_lam_0_pap())
+}
+
 /// `instance : ToFormat Name`'s `format n := n.toString` (src/Lean/Data/Format.lean): the name
 /// escaped where needed, as text.
 pub fn inst_to_format_name_lam_0(n: Obj) -> lean_types::init::data::format::basic::Format {

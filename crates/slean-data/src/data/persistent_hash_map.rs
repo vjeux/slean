@@ -103,6 +103,10 @@ pub fn mk_empty_entries() -> PNode {
 pub fn empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> PMap {
     PMap::from_obj(raw::mk_empty_entries())
 }
+/// `instance : Inhabited (PersistentHashMap α β) := ⟨{}⟩`: the empty map.
+pub fn inst_inhabited(beq: &BEq<Obj>, hash: &Hashable<Obj>) -> PMap {
+    empty(beq, hash)
+}
 /// `Node.isEmpty`.
 pub fn node_is_empty(n: &PNode) -> bool {
     raw::node_is_empty(n.as_obj())

@@ -65,6 +65,26 @@ fn to_key(n: &Name) -> Vec<Obj> {
     parts
 }
 
+/// `toKey n` (private): the name's parts from the first, as `NamePart`s.
+pub fn to_key_list(n: &Name) -> lean_types::List<Obj> {
+    to_key(n)
+        .into_iter()
+        .rev()
+        .fold(lean_types::List::nil(), |acc, p| {
+            lean_types::List::cons(p, acc)
+        })
+}
+
+/// `toKey.loop n parts`: `n`'s parts, from the first, in front of `parts`.
+pub fn to_key_loop(
+    n: &Name,
+    parts: lean_types::List<lean_types::lean::data::name_trie::NamePart>,
+) -> lean_types::List<lean_types::lean::data::name_trie::NamePart> {
+    to_key(n).into_iter().rev().fold(parts, |acc, p| {
+        lean_types::List::cons(lean_obj::Value::from_obj(p), acc)
+    })
+}
+
 /// `NameTrie.insert t n b`.
 pub fn insert(t: Obj, n: &Name, b: Obj) -> Obj {
     let ks = to_key(n);
