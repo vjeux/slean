@@ -2654,6 +2654,7 @@ Lean.PersistentHashMap.instForInProdOfMonad._redArg._lam_0 = data::persistent_ha
 Lean.profileitIOUnsafe = util::profile::profileit_io_unsafe
 # pending (batch off until the landing gate): _private.Lean.Util.Profile.0.Lean.get_profiler = util::profile::get_profiler
 # pending (batch off until the landing gate): Lean.profiler.threshold.getSecs = util::profile::profiler_threshold_get_secs
+# pending (batch off until the landing gate): Lean.Expr.replace = util::replace_expr::expr_replace
 Lean.ForEachExpr.visit = util::for_each_expr::visit
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
