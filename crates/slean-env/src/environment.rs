@@ -3250,3 +3250,95 @@ pub fn realize_const(
         Prod::new(Task::from_obj(ex.into_obj()), dyn_v),
     ))
 }
+
+/// `instInhabitedPersistentEnvExtensionState` (given the state's default): `{ importedEntries := #[],
+/// state := default }`.
+pub fn inst_inhabited_persistent_env_extension_state(
+    s: lean_types::init::prelude::Inhabited<Obj>,
+) -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::environment::PersistentEnvExtensionState<Obj, Obj>,
+> {
+    // `Inhabited α` is a structure of one field: the default itself
+    lean_types::init::prelude::Inhabited::from_obj(
+        lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::mk(
+            LArray::new(),
+            s.into_obj(),
+        )
+        .into_obj(),
+    )
+}
+
+lean_obj::import! {
+    pap fn iee_lam_0_pap() -> Closure =
+        "l_Lean_instInhabitedEnvExtension_default___redArg___lam__0___boxed" / 1;
+}
+/// `instInhabitedEnvExtension`'s `mkInitial` (`_lam_0`, an `IO` action): `throw default` (an
+/// `IO.Error`).
+pub fn iee_lam_0() -> Obj {
+    lean_obj::closure::est_out(Err(ext_io_user_error(
+        "(`Inhabited.default` for `IO.Error`)",
+    )
+    .into_obj()))
+}
+/// `instInhabitedEnvExtension.default`: index 0, an initial state that throws, `sync`, no replay,
+/// no name, no generation.
+pub fn inst_inhabited_env_extension_default() -> EnvExtension<Obj> {
+    EnvExtension::<Obj>::mk(
+        Nat::small(0),
+        iee_lam_0_pap().into_obj(),
+        lean_types::lean::environment::AsyncMode::sync(),
+        LOption::none(),
+        Name::anonymous(),
+        LOption::none(),
+        false,
+    )
+}
+
+lean_obj::import! {
+    pap fn ipee_lam_0_pap() -> Closure =
+        "l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__0___boxed" / 3;
+    pap fn ipee_lam_1_pap() -> Closure =
+        "l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__1___boxed" / 1;
+    pap fn ipee_lam_2_pap() -> Closure =
+        "l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__2___boxed" / 2;
+    pap fn ees_lam_0_pap0() -> Closure = "l_Lean_EnvExtension_setState___redArg___lam__0___boxed" / 2;
+}
+/// `instInhabitedPersistentEnvExtension`'s `addImportedFn` (`_lam_0`, an `ImportM` action):
+/// `throw default`.
+pub fn ipee_lam_0(_entries: &Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Err(ext_io_user_error(
+        "(`Inhabited.default` for `IO.Error`)",
+    )
+    .into_obj()))
+}
+/// Its `statsFn` (`_lam_1`): `fun _ => .nil`.
+pub fn ipee_lam_1(_s: &Obj) -> Obj {
+    lean_types::init::data::format::basic::Format::nil().into_obj()
+}
+/// Its `exportEntriesFn` (`_lam_2`): `fun _ _ => {}` (three empty entry arrays).
+pub fn ipee_lam_2(_env: &Obj, _s: &Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
+    OLeanEntries::<Obj>::mk(
+        LArray::<Obj>::new().into_obj(),
+        LArray::<Obj>::new().into_obj(),
+        LArray::<Obj>::new().into_obj(),
+    )
+    .into_obj()
+}
+/// `instInhabitedPersistentEnvExtension`: the default extension, its functions the original's.
+pub fn inst_inhabited_persistent_env_extension(
+    _inst: &lean_types::init::prelude::Inhabited<Obj>,
+) -> lean_types::init::prelude::Inhabited<PersistentEnvExtension<Obj, Obj, Obj>> {
+    // `Inhabited α` is a structure of one field: the default itself
+    lean_types::init::prelude::Inhabited::from_obj(
+        PersistentEnvExtension::<Obj, Obj, Obj>::mk(
+            EnvExtension::from_obj(inst_inhabited_env_extension_default().into_obj()),
+            Name::anonymous(),
+            ipee_lam_0_pap().into_obj(),
+            ees_lam_0_pap0().into_obj(),
+            ipee_lam_2_pap().into_obj(),
+            ipee_lam_1_pap().into_obj(),
+        )
+        .into_obj(),
+    )
+}
