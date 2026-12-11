@@ -273,3 +273,7 @@ Lean.Elab.Tactic.Grind.orElse = basic::exports::or_else
 Lean.Elab.Tactic.Grind.withMacroExpansion = basic::exports::with_macro_expansion
 Lean.Elab.Tactic.Grind.adaptExpander = basic::exports::adapt_expander
 Lean.Elab.Tactic.Grind.GrindTacticM.run = basic::exports::grind_tactic_m_run
+# Grind.Basic's instance values (Inhabited, OrElse, Alternative)
+# pending (batch 27, written, not yet gated): Lean.Elab.Tactic.Grind.instInhabitedGrindTacticM = basic::inst_inhabited_grind_tactic_m
+# pending (batch 27, written, not yet gated): Lean.Elab.Tactic.Grind.instOrElseGrindTacticM = basic::inst_or_else_grind_tactic_m
+# pending (batch 27, written, not yet gated): Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM = basic::inst_alternative_grind_tactic_m

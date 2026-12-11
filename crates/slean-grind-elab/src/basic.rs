@@ -1477,3 +1477,50 @@ pub fn mk_initial_tactic_info(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj>
     )
     .into_obj())
 }
+
+/// `Grind.orElse` as a closure (`fun {α} x y => Grind.orElse x y`): the `orElse` of the
+/// `OrElse`/`Alternative` instances.
+fn or_else_closure() -> Obj {
+    Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(3, |t, args| {
+        let mut it = args.into_iter().skip(1);
+        let x = it.next().expect("three arguments");
+        let y = it.next().expect("three arguments");
+        exports::or_else(t, x, y).map_err(Value::into_obj)
+    })
+    .into_obj()
+}
+
+/// `instance : OrElse (GrindTacticM α)`: `orElse := Grind.orElse` (a one-field class: the
+/// function itself).
+pub fn inst_or_else_grind_tactic_m() -> lean_types::init::prelude::OrElse<Obj> {
+    lean_types::init::prelude::OrElse::from_obj(or_else_closure())
+}
+
+/// `instance : Inhabited (GrindTacticM α)`: `default := fun _ _ => default`, `TacticM`'s
+/// default (an error with the default message at `Syntax.missing`); a one-field class: the action
+/// itself.
+pub fn inst_inhabited_grind_tactic_m() -> lean_types::init::prelude::Inhabited<Obj> {
+    let f = Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(0, |_t, _args| {
+        let msg = lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            .get()
+            .clone();
+        Err(Exception::error(Syntax::missing(), msg).into_obj())
+    })
+    .into_obj();
+    lean_types::init::prelude::Inhabited::from_obj(f)
+}
+
+/// `instance : Alternative GrindTacticM`: `failure := throwError "Failed"`, `orElse :=
+/// Grind.orElse`, over `instMonadGrindTacticM`'s applicative.
+pub fn inst_alternative_grind_tactic_m() -> Obj {
+    use lean_types::init::control::basic::{Alternative, AlternativeApi as _};
+    use lean_types::init::prelude::{Monad, MonadApi as _};
+    let app = Monad::<Obj>::from_obj(inst_monad_grind_tactic_m())
+        .to_applicative()
+        .clone();
+    let failure =
+        Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(1, |t, _args| {
+            throw_error::<Obj>(t, slean_core::m!("Failed")).map_err(Value::into_obj)
+        });
+    Alternative::<Obj>::mk(app, failure.into_obj(), or_else_closure()).into_obj()
+}
