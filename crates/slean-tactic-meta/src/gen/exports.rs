@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0d74d5d3019ced69
+//! ports.txt fingerprint: ee9c39da962ed16f
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -902,6 +902,9 @@ lean_obj::export! {
         fn l_Lean_Meta_mkAuxLemma(x0: lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::Option<lean_types::init::prelude::Name>, x4: bool, x5: bool, x6: bool, x7: bool, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkAuxLemma___boxed;
     }
+    port "_private.Lean.Meta.Tactic.AuxLemma.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.AuxLemma.830486828._hygCtx._hyg.2" = crate::meta_startup::init_fn_aux_lemmas_ext {
+        fn l___private_Lean_Meta_Tactic_AuxLemma_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_AuxLemma_830486828____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas>;
+    }
 }
 
 lean_obj::export! {
@@ -1463,6 +1466,9 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.Cbv.getMatchTheorems" = crate::meta::tactic::cbv::theorems_lookup::exports::get_match_theorems {
         fn l_Lean_Meta_Tactic_Cbv_getMatchTheorems(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::simp::theorems::Theorems via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Tactic_Cbv_getMatchTheorems___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.TheoremsLookup.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.TheoremsLookup.3695032707._hygCtx._hyg.2" = crate::meta_startup::init_fn_cbv_theorems_lookup {
+        fn l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_TheoremsLookup_3695032707____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState>;
     }
 }
 

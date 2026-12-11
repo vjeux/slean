@@ -1432,3 +1432,6 @@ _private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2970555752
 _private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.initFn._@.Lean.Meta.MkIffOfInductiveProp.3649998058._hygCtx._hyg.2 = meta_startup::init_fn_meta_mk_iff_of_inductive_prop
 _private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.2674080740._hygCtx._hyg.2 = meta_startup::init_fn_meta_is_def_eq_hint
 _private.Lean.Meta.WrapInstance.0.Lean.Meta.initFn._@.Lean.Meta.WrapInstance.3246864463._hygCtx._hyg.2 = meta_startup::init_fn_meta_wrap_instance
+_private.Lean.Meta.CompletionName.0.Lean.Meta.initFn._@.Lean.Meta.CompletionName.3302084676._hygCtx._hyg.2 = meta_startup::init_fn_completion_black_list_ext
+_private.Lean.Meta.RecExt.0.Lean.Meta.initFn._@.Lean.Meta.RecExt.2067193597._hygCtx._hyg.2 = meta_startup::init_fn_rec_ext
+_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.118617060._hygCtx._hyg.2 = meta_startup::init_fn_congr_kinds_ext
