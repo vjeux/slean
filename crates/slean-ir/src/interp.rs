@@ -263,6 +263,13 @@ pub trait Env: Send + Sync {
     /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
     /// to native code (setting their [`Code::jit`]), if this environment can (`SLEAN_JIT=1`).
     fn jit_compile(&self, _code: &Code) {}
+
+    /// A copy of this environment holding references to the objects it reads, for an
+    /// interpreter kept past the call that made it ([`with_interpreter`]); `None` when this one
+    /// already keeps them alive (a registered environment).
+    fn owned(&self) -> Option<Arc<dyn Env>> {
+        None
+    }
 }
 
 /// Whether hot interpreted code is compiled to native code: only with `SLEAN_JIT=1` (spec 015
@@ -478,41 +485,12 @@ pub struct Interp {
 thread_local! {
     static CURRENT: Cell<*const Interp> = const { Cell::new(std::ptr::null()) };
     static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
-    /// This thread's last top-level interpreter (see [`with_interpreter`]). `ManuallyDrop`: no
-    /// thread-exit destructor, which could run after the Lean runtime finalized; a thread's
-    /// last one is left to the process.
-    static CACHED: RefCell<ManuallyDrop<Option<Box<Cached>>>> =
+    /// This thread's last top-level interpreter (see [`with_interpreter`]), over an environment
+    /// that holds references to the objects it reads ([`Env::owned`]), so they stay alive and
+    /// their identity unique while it waits. `ManuallyDrop`: no thread-exit destructor, which
+    /// could run after the Lean runtime finalized; a thread's last one is left to the process.
+    static CACHED: RefCell<ManuallyDrop<Option<Box<Interp>>>> =
         const { RefCell::new(ManuallyDrop::new(None)) };
-}
-
-/// A top-level interpreter kept for the next top-level call on the same environment, with new
-/// references to the two objects of its environment's identity ([`Env::closure_ctx`]): they keep
-/// the environment the interpreter reads alive and its identity unique while it waits.
-struct Cached {
-    interp: ManuallyDrop<Interp>,
-    held: (Obj, Obj),
-}
-
-impl Cached {
-    fn new(env: Arc<dyn Env>) -> Cached {
-        let held = env.closure_ctx();
-        Cached {
-            interp: ManuallyDrop::new(Interp::new(env)),
-            held,
-        }
-    }
-}
-
-impl Drop for Cached {
-    fn drop(&mut self) {
-        // SAFETY: dropped once, here, before the references that keep its environment alive;
-        // `held` are the two references `closure_ctx` returned for this cache.
-        unsafe {
-            ManuallyDrop::drop(&mut self.interp);
-            abi::lean_dec(self.held.0);
-            abi::lean_dec(self.held.1);
-        }
-    }
 }
 
 struct Restore(*const Interp);
@@ -544,11 +522,11 @@ pub fn with_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R
     // Out of the cell while `f` runs; another environment's interpreter is dropped now.
     let cached = CACHED
         .with(|c| c.borrow_mut().take())
-        .filter(|k| k.interp.env.identity() == id)
-        .unwrap_or_else(|| Box::new(Cached::new(env)));
+        .filter(|i| i.env.identity() == id)
+        .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
     let r = {
-        let _restore = Restore(CURRENT.with(|c| c.replace(&*cached.interp)));
-        f(&cached.interp)
+        let _restore = Restore(CURRENT.with(|c| c.replace(&*cached)));
+        f(&cached)
     };
     // Not kept when `f` unwinds: its frames may be half-popped.
     CACHED.with(|c| **c.borrow_mut() = Some(cached));
