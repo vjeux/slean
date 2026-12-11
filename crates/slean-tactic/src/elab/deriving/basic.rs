@@ -113,6 +113,19 @@ pub fn register_deriving_handler(
 pub mod exports {
     use super::*;
 
+    /// `processDefDeriving view decl isNoncomputable cmdRef?`.
+    pub fn process_def_deriving(
+        m: &mut lean_types::monad::TermM<'_>,
+        view: DerivingClassView,
+        decl: lean_types::lean::expr::Expr,
+        is_noncomputable: bool,
+        cmd_ref: lean_types::Option<Syntax>,
+    ) -> TacticResult<()> {
+        use lean_types::prelude::*;
+        crate::init_ports();
+        super::process::process_def_deriving(m, &view, &decl, is_noncomputable, cmd_ref.get())
+    }
+
     /// `registerDerivingHandler className handler`.
     pub fn register_deriving_handler(
         class_name: Name,
@@ -145,4 +158,969 @@ pub mod exports {
         crate::init_ports();
         super::get_class_name(m, &view)
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Delta deriving (src/Lean/Elab/Deriving/Basic.lean: throwDeltaDeriveFailure, mkInst).
+
+mod delta {
+    use lean_obj::{LArray, Obj, Value as _};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
+    use lean_types::lean::message::{MessageData, MessageLog};
+    use lean_types::lean::metavar_context::MetavarKind;
+    use lean_types::monad::{MetaM, TermM};
+    use lean_types::prelude::*;
+    use slean_core::m;
+    use slean_meta::basic::MetaOps as _;
+
+    type R<T> = Result<T, Exception>;
+
+    lean_obj::import! {
+        /// `logException ex` at `TermElabM`.
+        fn log_exception(m: &mut TermM<'_>, ex: Exception) -> Result<Obj, Exception> =
+            "l_Lean_Elab_logException___at___00Lean_Elab_ConfigEval_EvalConfigItem_trySet_spec__0"(ex, m..6);
+    }
+
+    fn deriving_cls() -> Name {
+        ["Elab", "Deriving"].iter().fold(Name::anonymous(), |n, s| {
+            Name::str(n, lean_obj::LString::new(s))
+        })
+    }
+
+    fn of_const_name(n: &Name) -> MessageData {
+        lean_calls::lean::message::of_const_name(n.clone(), false)
+    }
+
+    fn indent_expr(e: &Expr) -> MessageData {
+        slean_core::rt::message::indent_expr(e)
+    }
+
+    /// `Core.getMessageLog`.
+    pub(super) fn get_message_log(m: &TermM<'_>) -> MessageLog {
+        use lean_types::lean::core_m::StateApi as _;
+        m.inner().inner().with_state(|s| s.messages().clone())
+    }
+
+    /// `Core.setMessageLog log`.
+    pub(super) fn set_message_log(m: &mut TermM<'_>, log: MessageLog) {
+        use lean_types::lean::core_m::StateApi as _;
+        m.inner_mut()
+            .inner_mut()
+            .state()
+            .update(|s| s.with_messages(log));
+    }
+
+    /// `Core.resetMessageLog`: `{}` (the reported-message count kept? no: an empty log).
+    pub(super) fn reset_message_log(m: &mut TermM<'_>) {
+        set_message_log(m, lean_calls::lean::message::EMPTY.get().clone());
+    }
+
+    /// `throwDeltaDeriveFailure className declName msg? suffix`.
+    pub(super) fn throw_delta_derive_failure<T>(
+        m: &mut MetaM<'_>,
+        class_name: &Name,
+        decl_name: &Name,
+        msg: Option<MessageData>,
+        suffix: MessageData,
+    ) -> R<T> {
+        let suffix = match msg {
+            Some(msg) => m!(", ", msg, suffix),
+            None => m!(".", suffix),
+        };
+        let msg = m!(
+            "Failed to delta derive `",
+            of_const_name(class_name),
+            "` instance for `",
+            of_const_name(decl_name),
+            "`",
+            suffix
+        );
+        crate::meta::tactic::util::throw_error(m, msg)
+    }
+
+    /// `MkInstResult`.
+    pub(super) struct MkInstResult {
+        pub inst_type: Expr,
+        pub inst_val: Expr,
+    }
+
+    /// The fixed inputs of `mkInst.go`.
+    struct Go<'g> {
+        class_expr: &'g Expr,
+        cls: &'g Expr,
+        xs: &'g [Expr],
+        bis: &'g [BinderInfo],
+        class_name: &'g Name,
+        decl_name: &'g Name,
+        decl_val: &'g Expr,
+        inst_mvars: &'g LArray<MVarId>,
+        inst_val: &'g Expr,
+    }
+
+    /// `mkInst classExpr declName declVal val`: the instance type `className … declVal …` in the
+    /// first explicit non-out-param position where `val` fits and the instance synthesizes,
+    /// unfolding `val` once at a time when none does (expects an empty message log).
+    pub(super) fn mk_inst(
+        m: &mut TermM<'_>,
+        class_expr: &Expr,
+        decl_name: &Name,
+        decl_val: &Expr,
+        val: &Expr,
+    ) -> R<MkInstResult> {
+        let class_expr = slean_meta::whnf::whnf_core(m.inner_mut(), class_expr.clone())?;
+        let cls = lean_calls::lean::expr::get_app_fn(&class_expr);
+        let cls_ty = m.inner_mut().infer_type(cls.clone())?;
+        let (xs, bis, _) = slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(
+            m.inner_mut(),
+            cls_ty,
+            true,
+            None,
+            MetavarKind::Natural,
+        )?;
+        for (x, y) in xs.iter().zip(get_app_args(&class_expr)) {
+            slean_meta::imports::mvar_id_assign(
+                m.inner_mut(),
+                lean_calls::lean::expr::mvar_id_bang(x),
+                y,
+            )?;
+        }
+        let class_expr = slean_data_mk_app_n(&cls, &xs);
+        let Some(class_name) =
+            slean_meta::basic_misc::exports::is_class_q(m.inner_mut(), class_expr.clone())?
+                .get()
+                .cloned()
+        else {
+            let msg = m!(
+                "Failed to delta derive instance for `",
+                of_const_name(decl_name),
+                "`, not a class:",
+                indent_expr(&class_expr)
+            );
+            return crate::meta::tactic::util::throw_error(m.inner_mut(), msg);
+        };
+        let mut inst_mvars = Vec::new();
+        for (x, bi) in xs.iter().zip(&bis) {
+            let id = lean_calls::lean::expr::mvar_id_bang(x);
+            if !is_assigned(m.inner_mut(), &id) && *bi == BinderInfo::InstImplicit {
+                slean_meta::meta_basic::exports::mvar_id_set_kind(
+                    m.inner_mut(),
+                    id.clone(),
+                    MetavarKind::Synthetic,
+                )?;
+                inst_mvars.push(id);
+            }
+        }
+        let inst_val = slean_meta::meta_basic::mk_fresh_expr_mvar(
+            m.inner_mut(),
+            Some(class_expr.clone()),
+            MetavarKind::Synthetic as u8,
+            Name::anonymous(),
+        );
+        inst_mvars.push(lean_calls::lean::expr::mvar_id_bang(&inst_val));
+        let inst_mvars = LArray::from_vec(inst_mvars);
+        let g = Go {
+            class_expr: &class_expr,
+            cls: &cls,
+            xs: &xs,
+            bis: &bis,
+            class_name: &class_name,
+            decl_name,
+            decl_val,
+            inst_mvars: &inst_mvars,
+            inst_val: &inst_val,
+        };
+        go(m, &g, val.clone())
+    }
+
+    fn get_app_args(e: &Expr) -> Vec<Expr> {
+        let mut args = Vec::new();
+        let mut e = e.clone();
+        while let ExprView::App { r#fn, arg } = e.view() {
+            args.push(arg.clone());
+            e = r#fn.clone();
+        }
+        args.reverse();
+        args
+    }
+
+    fn slean_data_mk_app_n(f: &Expr, xs: &[Expr]) -> Expr {
+        xs.iter().fold(f.clone(), |f, x| {
+            lean_calls::lean::expr::mk_app(f, x.clone())
+        })
+    }
+
+    /// `MVarId.isAssigned`: whether the metavariable context assigns it (`eAssignment`).
+    fn is_assigned(m: &mut MetaM<'_>, id: &MVarId) -> bool {
+        m.get_expr_mvar_assignment(id).is_some()
+    }
+
+    /// `mkInst.go val`.
+    fn go(m: &mut TermM<'_>, g: &Go<'_>, val: Expr) -> R<MkInstResult> {
+        let val = slean_meta::whnf::whnf_core(m.inner_mut(), val)?;
+        let (ce, v) = (g.class_expr.clone(), val.clone());
+        slean_core::rt::trace::trace(m, &deriving_cls(), || {
+            m!(
+                "Looking for arguments to `",
+                ce,
+                "` that can be used for the value",
+                indent_expr(&v)
+            )
+        })?;
+        let state = slean_elab::term::term_elab_m::save_state(m)?;
+        let val_ty = m.inner_mut().infer_type(val.clone())?;
+        let mut any_def_eq_success = false;
+        let mut messages = lean_calls::lean::message::EMPTY.get().clone();
+        for (i, (x, bi)) in g.xs.iter().zip(g.bis).enumerate() {
+            if *bi != BinderInfo::Default {
+                continue;
+            }
+            let id = lean_calls::lean::expr::mvar_id_bang(x);
+            let decl = m.inner_mut().get_mvar_decl(&id)?;
+            let decl_ty = {
+                use lean_types::lean::metavar_context::MetavarDeclApi as _;
+                decl.r#type().clone()
+            };
+            if lean_calls::lean::expr::is_out_param(&decl_ty) {
+                continue;
+            }
+            if !slean_elab::term::term_elab_m::is_mvar_app(m, x.clone())? {
+                continue;
+            }
+            let ok = slean_meta::meta_basic::is_expr_def_eq_guarded(
+                m.inner_mut(),
+                decl_ty,
+                val_ty.clone(),
+            )? && slean_meta::meta_basic::is_expr_def_eq_guarded(
+                m.inner_mut(),
+                x.clone(),
+                val.clone(),
+            )?;
+            if !ok {
+                slean_elab::term::term_elab_m::saved_state_restore(m, state.clone(), false)?;
+                continue;
+            }
+            any_def_eq_success = true;
+            let ce = g.class_expr.clone();
+            slean_core::rt::trace::trace(m, &deriving_cls(), || {
+                m!("Argument ", i, " gives option", indent_expr(&ce))
+            })?;
+            let r = lean_obj::except::try_catch(
+                m,
+                |m| {
+                    slean_elab::app::synthesize_app_inst_mvars(
+                        m,
+                        g.inst_mvars,
+                        g.class_expr.clone(),
+                    )?;
+                    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)
+                },
+                |_, ex| Err(ex),
+            );
+            if let Err(ex) = r {
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex);
+                }
+                slean_core::rt::trace::trace(m, &deriving_cls(), || {
+                    m!("Option for argument ", i, " failed")
+                })?;
+                log_exception(m, ex)?;
+                messages = lean_calls::lean::message::append(messages, get_message_log(m));
+                slean_elab::term::term_elab_m::saved_state_restore(m, state.clone(), false)?;
+                continue;
+            }
+            if lean_calls::lean::message::has_errors(&get_message_log(m)) {
+                slean_core::rt::trace::trace(m, &deriving_cls(), || {
+                    m!("Option for argument ", i, " failed, logged errors")
+                })?;
+                messages = lean_calls::lean::message::append(messages, get_message_log(m));
+                slean_elab::term::term_elab_m::saved_state_restore(m, state.clone(), false)?;
+                continue;
+            }
+            let ce = g.class_expr.clone();
+            slean_core::rt::trace::trace(m, &deriving_cls(), || {
+                m!("Argument ", i, " option succeeded", indent_expr(&ce))
+            })?;
+            let mut xs2: Vec<Expr> = g.xs.to_vec();
+            xs2[i] = g.decl_val.clone();
+            for (j, bj) in g.bis.iter().enumerate().take(xs2.len()) {
+                if *bj != BinderInfo::InstImplicit {
+                    continue;
+                }
+                let orig_inst = m.inner_mut().instantiate_mvars(g.xs[j].clone());
+                let arg_ty0 = m.inner_mut().infer_type(g.xs[j].clone())?;
+                let arg_ty = m.inner_mut().instantiate_mvars(arg_ty0);
+                let target_arg_ty = replace_eq(&arg_ty, &val, g.decl_val);
+                let found = slean_meta::synth_instance::exports::synth_instance_q(
+                    m.inner_mut(),
+                    target_arg_ty.clone(),
+                    lean_types::Option::none(),
+                )?;
+                if let Some(target_inst) = found.get().cloned() {
+                    if !m
+                        .inner_mut()
+                        .is_def_eq(orig_inst.clone(), target_inst.clone())?
+                    {
+                        let msg = m!(
+                            "instance diamond: the instance for the target type",
+                            indent_expr(&target_inst),
+                            "\nis not definitionally equal to the instance for the underlying type",
+                            indent_expr(&orig_inst),
+                            "\nfor",
+                            indent_expr(&target_arg_ty)
+                        );
+                        return throw_delta_derive_failure(
+                            m.inner_mut(),
+                            g.class_name,
+                            g.decl_name,
+                            Some(msg),
+                            m!(""),
+                        );
+                    }
+                    xs2[j] = target_inst;
+                }
+            }
+            let inst_type = slean_data_mk_app_n(g.cls, &xs2);
+            return Ok(MkInstResult {
+                inst_type,
+                inst_val: g.inst_val.clone(),
+            });
+        }
+        let r = lean_obj::except::try_catch(
+            m,
+            |m| match slean_meta::whnf::unfold_definition_q(m.inner_mut(), &val, false)? {
+                Some(val2) => {
+                    let v2 = val2.clone();
+                    slean_core::rt::trace::with_trace_node(
+                        m,
+                        &deriving_cls(),
+                        slean_core::rt::trace::default_trace_result,
+                        move |_, _| Ok(m!("Unfolded value to ", v2)),
+                        |m| go(m, g, val2),
+                        true,
+                        "",
+                    )
+                    .map(Some)
+                }
+                None => Ok(None),
+            },
+            |_, ex| Err(ex),
+        );
+        match r {
+            Ok(Some(res)) => return Ok(res),
+            Ok(None) => {}
+            Err(ex) => {
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex);
+                }
+                if !lean_calls::lean::message::has_errors(&messages) {
+                    return Err(ex);
+                }
+                reset_message_log(m);
+            }
+        }
+        if !any_def_eq_success {
+            let msg = m!(
+                "the class has no explicit non-out-param parameters where",
+                indent_expr(g.decl_val),
+                "\ncan be inserted."
+            );
+            throw_delta_derive_failure(m.inner_mut(), g.class_name, g.decl_name, Some(msg), m!(""))
+        } else {
+            let log = lean_calls::lean::message::append(messages, get_message_log(m));
+            set_message_log(m, log);
+            let note = lean_calls::lean::message::note(m!(
+                "Delta deriving tries the following strategies: (1) inserting the definition into each explicit non-out-param parameter of a class and (2) unfolding definitions further."
+            ));
+            throw_delta_derive_failure(m.inner_mut(), g.class_name, g.decl_name, None, note)
+        }
+    }
+
+    /// `e.replace fun e => if e == val then declVal else none`.
+    fn replace_eq(e: &Expr, val: &Expr, decl_val: &Expr) -> Expr {
+        let (val, decl_val) = (val.clone(), decl_val.clone());
+        let f = lean_obj::closure::Closure::from_fn_with(
+            vec![val.into_obj(), decl_val.into_obj()],
+            1,
+            |caps, args| {
+                let e = Expr::cast_ref(&args[0]);
+                if e == Expr::cast_ref(&caps[0]) {
+                    lean_types::Option::some(Expr::cast_ref(&caps[1]).clone()).into_obj()
+                } else {
+                    lean_types::Option::<Expr>::none().into_obj()
+                }
+            },
+        );
+        lean_calls::lean::util::replace_expr::replace(&f.into_obj(), e)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// `processDefDeriving` (src/Lean/Elab/Deriving/Basic.lean).
+
+mod process {
+    use super::delta::{get_message_log, mk_inst, reset_message_log, set_message_log};
+    use lean_obj::{LArray, Nat, Obj};
+    use lean_types::init::prelude::{Name, Syntax};
+    use lean_types::lean::declaration::{
+        ConstantInfoView, ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _,
+        DefinitionSafety, DefinitionVal, DefinitionValApi as _, ReducibilityHints,
+        ReducibilityHintsApi as _, TheoremVal, TheoremValApi as _,
+    };
+    use lean_types::lean::elab::deriving::basic::{DerivingClassView, DerivingClassViewApi as _};
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::expr::{Expr, ExprView};
+    use lean_types::monad::{CoreM, MetaM, TermM};
+    use lean_types::prelude::*;
+    use slean_core::m;
+    use slean_core::rt::core_m::CoreOps as _;
+    use slean_meta::basic::MetaOps as _;
+
+    type R<T> = Result<T, Exception>;
+
+    lean_obj::import! {
+        /// `logInfoAt ref msg` at `TermElabM` (compiled `processDefDeriving`'s specialization).
+        fn log_info_at(m: &mut MetaM<'_>, r#ref: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
+            "l_Lean_logInfoAt___at___00Lean_Elab_Term_processDefDeriving_spec__14___redArg"(r#ref, msg, m..4);
+        /// `addDeclarationRangesFromSyntax declName rangeStx selectionRangeStx` at `TermElabM`.
+        fn add_declaration_ranges_from_syntax(m: &mut TermM<'_>, decl: Name, stx: &Syntax, sel: &Syntax) -> Result<Obj, Exception> =
+            "l_Lean_Elab_addDeclarationRangesFromSyntax___at___00Lean_Elab_Term_processDefDeriving_spec__11"(decl, stx, sel, m..6);
+        /// `addDecl decl forceExpose`.
+        fn add_decl(m: &mut CoreM<'_>, d: Declaration, force_expose: bool) -> Result<Obj, Exception> =
+            "l_Lean_addDecl"(d, force_expose, m..2);
+        /// `backward.inferInstanceAs.wrap.get opts`.
+        fn infer_instance_as_wrap_get(opts: &lean_types::lean::data::options::Options, opt: &Obj) -> bool =
+            "l_Lean_Option_get___at___00__private_Lean_Elab_Deriving_Basic_0__Lean_Elab_Term_mkInst_go_spec__6";
+    }
+    lean_obj::global! {
+        /// `backward.inferInstanceAs.wrap : Lean.Option Bool`.
+        pub static INFER_INSTANCE_AS_WRAP: Obj = "l_Lean_Meta_backward_inferInstanceAs_wrap";
+    }
+
+    fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
+        lean_calls::lean::message::of_const_name(n.clone(), false)
+    }
+
+    fn throw<T>(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> R<T> {
+        crate::meta::tactic::util::throw_error(m.inner_mut(), msg)
+    }
+
+    /// `withReader` on the `MetaM` layer: `k` under the `Meta.Context` `ctx`.
+    fn with_meta_ctx<T>(
+        m: &mut TermM<'_>,
+        ctx: &lean_types::lean::meta::basic::Context,
+        k: impl FnOnce(&mut TermM<'_>) -> R<T>,
+    ) -> R<T> {
+        m.with_inner(|meta| meta.rebind(ctx), |m| k(m))
+    }
+
+    /// `lambdaTelescope e k` at `TermElabM` (`map2MetaM`): the binders opened in `MetaM`
+    /// (`lambdaTelescopeImp e true false true false none`), `k` run in the extended context.
+    fn lambda_telescope<T>(
+        m: &mut TermM<'_>,
+        e: Expr,
+        k: impl FnOnce(&mut TermM<'_>, Vec<Expr>, Expr) -> R<T>,
+    ) -> R<T> {
+        let (ctx, xs, body) = slean_meta::imports::lambda_telescope_imp(
+            m.inner_mut(),
+            e,
+            true,
+            false,
+            true,
+            false,
+            None,
+            false,
+            |mm, xs, b| Ok((mm.context().clone(), xs.to_vec(), b)),
+        )?;
+        with_meta_ctx(m, &ctx, |m| k(m, xs, body))
+    }
+
+    /// `forallTelescope e k` at `TermElabM`.
+    fn forall_telescope<T>(
+        m: &mut TermM<'_>,
+        e: Expr,
+        k: impl FnOnce(&mut TermM<'_>, Vec<Expr>, Expr) -> R<T>,
+    ) -> R<T> {
+        let (ctx, xs, body) = m.inner_mut().forall_telescope(e, false, |mm, xs, b| {
+            Ok((mm.context().clone(), xs.to_vec(), b))
+        })?;
+        with_meta_ctx(m, &ctx, |m| k(m, xs, body))
+    }
+
+    /// `withExporting (isExporting := b) x`: `x` with the environment's exporting flag `b`,
+    /// restored afterwards.
+    fn with_exporting<T>(
+        m: &mut TermM<'_>,
+        b: bool,
+        x: impl FnOnce(&mut TermM<'_>) -> R<T>,
+    ) -> R<T> {
+        use slean_core::rt::core_m::CoreOps as _;
+        let old = m.inner().inner().env().is_exporting();
+        m.inner_mut()
+            .inner_mut()
+            .modify_env(|env| slean_env::environment::set_exporting(env, b));
+        let r = x(m);
+        m.inner_mut()
+            .inner_mut()
+            .modify_env(|env| slean_env::environment::set_exporting(env, old));
+        r
+    }
+
+    /// `withoutErrToSorry x`.
+    fn without_err_to_sorry<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
+        use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+        let ctx = m.ctx().clone().with_err_to_sorry(false);
+        let mut m2 = m.rebind(&ctx);
+        x(&mut m2)
+    }
+
+    /// The distinct constants of `e` in `Expr.foldConsts`'s visiting order.
+    fn used_constants(e: &Expr) -> Vec<Name> {
+        fn visit(
+            e: &Expr,
+            seen: &mut std::collections::HashSet<usize>,
+            consts: &mut std::collections::HashSet<Name>,
+            out: &mut Vec<Name>,
+        ) {
+            if !seen.insert(lean_obj::Value::as_obj(e).addr()) {
+                return;
+            }
+            let c =
+                |n: &Name, consts: &mut std::collections::HashSet<Name>, out: &mut Vec<Name>| {
+                    if consts.insert(n.clone()) {
+                        out.push(n.clone());
+                    }
+                };
+            match e.view() {
+                ExprView::ForallE {
+                    binder_type, body, ..
+                }
+                | ExprView::Lam {
+                    binder_type, body, ..
+                } => {
+                    visit(binder_type, seen, consts, out);
+                    visit(body, seen, consts, out);
+                }
+                ExprView::Mdata { expr, .. } => visit(expr, seen, consts, out),
+                ExprView::LetE {
+                    r#type,
+                    value,
+                    body,
+                    ..
+                } => {
+                    visit(r#type, seen, consts, out);
+                    visit(value, seen, consts, out);
+                    visit(body, seen, consts, out);
+                }
+                ExprView::App { r#fn, arg } => {
+                    visit(r#fn, seen, consts, out);
+                    visit(arg, seen, consts, out);
+                }
+                ExprView::Proj {
+                    type_name,
+                    r#struct,
+                    ..
+                } => {
+                    c(type_name, consts, out);
+                    visit(r#struct, seen, consts, out);
+                }
+                ExprView::Const { decl_name, .. } => c(decl_name, consts, out),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        visit(
+            e,
+            &mut Default::default(),
+            &mut Default::default(),
+            &mut out,
+        );
+        out
+    }
+
+    /// `mkUnusedBaseName baseName` through `liftMacroM` (`Macro.hasDecl` the environment's
+    /// `contains`, the current namespace the core context's).
+    fn mk_unused_base_name(m: &mut TermM<'_>, ns: &Name, base: Name) -> Name {
+        let env = m.inner().inner().env();
+        let has = |n: &Name| {
+            lean_calls::lean::environment::contains(
+                env.clone(),
+                lean_calls::init::prelude::name_append_core(ns, n.clone()),
+                true,
+            )
+        };
+        if !has(&base) {
+            return base;
+        }
+        let mut idx = 1u64;
+        loop {
+            let n =
+                lean_calls::init::meta::defs::append_index_after(base.clone(), Nat::from_u64(idx));
+            if !has(&n) {
+                return n;
+            }
+            idx += 1;
+        }
+    }
+
+    /// `processDefDeriving view decl isNoncomputable cmdRef?`: the delta-derived instance of
+    /// `view.cls` for the definition `decl` unfolds to, added and registered.
+    pub fn process_def_deriving(
+        m: &mut TermM<'_>,
+        view: &DerivingClassView,
+        decl: &Expr,
+        is_noncomputable: bool,
+        cmd_ref: Option<&Syntax>,
+    ) -> R<()> {
+        let class_stx = Syntax::from_obj(view.cls().clone().into_obj());
+        let decl = slean_meta::whnf::whnf_core(m.inner_mut(), decl.clone())?;
+        let decl_name = match lean_calls::lean::expr::get_app_fn(&decl).view() {
+            ExprView::Const { decl_name, .. } => decl_name.clone(),
+            _ => {
+                let msg = m!(
+                    "Failed to delta derive instance, expecting a term of the form `C ...` where `C` is a constant, given",
+                    slean_core::rt::message::indent_expr(&decl)
+                );
+                return throw(m, msg);
+            }
+        };
+        let exposed =
+            slean_env::environment::has_exposed_body(m.inner().inner().env(), decl_name.clone());
+        let (result, pre_norm_value, inst_name) = with_exporting(m, exposed, |m| {
+            let info = match slean_meta::imports::environment_find_q(&m.inner().env(), &decl_name) {
+                Some(c) => c,
+                None => {
+                    return match slean_meta::imports::throw_unknown_constant::<Obj>(
+                        m.inner_mut(),
+                        decl_name.clone(),
+                    ) {
+                        Err(e) => Err(e),
+                        Ok(_) => unreachable!("throwUnknownConstant throws"),
+                    };
+                }
+            };
+            let value = match info.view() {
+                ConstantInfoView::DefnInfo { val } => val.value().clone(),
+                _ => {
+                    let msg = m!(
+                        "Failed to delta derive instance, `",
+                        of_const_name(&decl_name),
+                        "` is not a definition."
+                    );
+                    return throw(m, msg);
+                }
+            };
+            let args = super::delta_args(&decl);
+            let value = lean_calls::lean::expr::beta(value, LArray::from_vec(args));
+            lambda_telescope(m, value, |m, xs, value| {
+                without_err_to_sorry(m, |m| {
+                    let decl = xs.iter().fold(decl.clone(), |f, x| {
+                        lean_calls::lean::expr::mk_app(f, x.clone())
+                    });
+                    let mut lctx = m.inner().lctx().clone();
+                    for x in &xs {
+                        let fvar = lean_calls::lean::expr::fvar_id_bang(x);
+                        let found =
+                            lean_calls::lean::local_context::find_q(lctx.clone(), fvar.clone());
+                        let user_name = lean_calls::lean::local_context::user_name(
+                            found.get().expect("a telescope's local"),
+                        );
+                        let fresh = lean_calls::lean::core_m::mk_fresh_user_name(
+                            m.inner_mut().inner_mut(),
+                            user_name,
+                        )?;
+                        lctx = lean_calls::lean::local_context::local_context_set_user_name(
+                            lctx, fvar, fresh,
+                        );
+                    }
+                    let ctx = {
+                        use lean_types::lean::meta::basic::ContextApi as _;
+                        m.inner().context().clone().with_lctx(lctx)
+                    };
+                    with_meta_ctx(m, &ctx, |m| {
+                        let msg_log = get_message_log(m);
+                        reset_message_log(m);
+                        let r = (|| -> R<_> {
+                            let class_expr = slean_elab::term::term_elab_m::elab_term(
+                                m,
+                                class_stx.clone(),
+                                lean_types::Option::none(),
+                                true,
+                                true,
+                            )?;
+                            slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+                                m,
+                                lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::Partial,
+                                false,
+                            )?;
+                            if lean_calls::lean::message::has_errors(&get_message_log(m)) {
+                                return Err(slean_elab::exception::abort_term_exception());
+                            }
+                            forall_telescope(m, class_expr, |m, _, class_expr| {
+                                let result = mk_inst(m, &class_expr, &decl_name, &decl, &value)?;
+                                let pre_norm = slean_meta::closure::mk_value_type_closure(
+                                    m.inner_mut(),
+                                    &result.inst_type,
+                                    &result.inst_val,
+                                    true,
+                                )?;
+                                let env = m.inner().inner().env();
+                                let ns = {
+                                    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+                                    m.inner().inner().ctx().to_cold().curr_namespace().clone()
+                                };
+                                let base = slean_elab::decl_name_gen::mk_base_name_with_suffix(
+                                    m.inner_mut(),
+                                    lean_obj::LString::new("inst"),
+                                    pre_norm.r#type.clone(),
+                                )?;
+                                let inst_name =
+                                    lean_calls::init::prelude::name_append_core(&ns, base);
+                                let mut inst_name = mk_unused_base_name(m, &ns, inst_name);
+                                if lean_calls::lean::private_name::is_private_name(&decl_name) {
+                                    inst_name = lean_calls::lean::modifiers::mk_private_name(
+                                        &env, inst_name,
+                                    );
+                                }
+                                let is_meta = {
+                                    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                                    m.ctx().is_meta_section()
+                                }
+                                    || lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                                        m.inner().inner().env(),
+                                        decl_name.clone(),
+                                    );
+                                let opts = m.inner().inner().options();
+                                let inst = if infer_instance_as_wrap_get(
+                                    &opts,
+                                    INFER_INSTANCE_AS_WRAP.get(),
+                                ) {
+                                    super::with_decl_name_for_aux_naming(m, &inst_name, |m| {
+                                        m.inner_mut().with_new_mctx_depth(false, |mm| {
+                                            slean_meta::wrap_instance::wrap_instance(
+                                                mm,
+                                                &result.inst_val,
+                                                &result.inst_type,
+                                                true,
+                                                false,
+                                                is_meta,
+                                                true,
+                                            )
+                                        })
+                                    })?
+                                } else {
+                                    result.inst_val.clone()
+                                };
+                                let closure = slean_meta::closure::mk_value_type_closure(
+                                    m.inner_mut(),
+                                    &result.inst_type,
+                                    &inst,
+                                    true,
+                                )?;
+                                Ok((closure, pre_norm.value, inst_name))
+                            })
+                        })();
+                        let log = lean_calls::lean::message::append(msg_log, get_message_log(m));
+                        set_message_log(m, log);
+                        r
+                    })
+                })
+            })
+        })?;
+        let env = m.inner().inner().env();
+        let is_prop_type =
+            slean_meta::infer_type::exports::is_prop(m.inner_mut(), result.r#type.clone())?;
+        let level_params = lean_types::List::from_vec(result.level_params.clone());
+        if is_prop_type {
+            let thm = TheoremVal::mk(
+                ConstantVal::mk(inst_name.clone(), level_params, result.r#type.clone()),
+                result.value.clone(),
+                // `all := [name]`.
+                lean_types::List::from_vec(vec![inst_name.clone()]),
+            );
+            let d = mk_thm_or_unsafe_def(&env, thm);
+            add_decl(m.inner_mut().inner_mut(), d, false)?;
+        } else {
+            let height = slean_env::environment::get_max_height(env.clone(), result.value.clone());
+            let hints = ReducibilityHints::regular(height.wrapping_add(1));
+            let unsafe_ = lean_calls::lean::environment::has_unsafe(env.clone(), &result.r#type)
+                || lean_calls::lean::environment::has_unsafe(env.clone(), &result.value);
+            let dval = DefinitionVal::mk(
+                ConstantVal::mk(inst_name.clone(), level_params, result.r#type.clone()),
+                result.value.clone(),
+                hints,
+                if unsafe_ {
+                    DefinitionSafety::Unsafe
+                } else {
+                    DefinitionSafety::Safe
+                },
+                // `all := [name]`.
+                lean_types::List::from_vec(vec![inst_name.clone()]),
+            );
+            let noncomputable_section = {
+                use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                m.ctx().is_noncomputable_section()
+            };
+            if !(is_noncomputable || noncomputable_section) {
+                use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+                let local = AsyncMode::local();
+                let noncomp = used_constants(&pre_norm_value).into_iter().find(|n| {
+                    lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(
+                        env.clone(),
+                        n.clone(),
+                        &local,
+                    )
+                });
+                if let Some(noncomp_ref) = noncomp {
+                    if let Some(cmd_ref) = cmd_ref {
+                        if let Some(orig) = lean_calls::lean::syntax::reprint(cmd_ref.clone()).get()
+                        {
+                            let new_text = super::replace_trim(
+                                orig,
+                                "deriving instance ",
+                                "deriving noncomputable instance ",
+                            );
+                            log_info_at(m.inner_mut(), cmd_ref, m!("Try this: ", new_text))?;
+                        }
+                    }
+                    let msg = m!(
+                        "failed to derive instance because it depends on `",
+                        of_const_name(&noncomp_ref),
+                        "`, which is noncomputable"
+                    );
+                    return throw(m, msg);
+                }
+            }
+            let is_meta = {
+                use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                m.ctx().is_meta_section()
+            } || lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                m.inner().inner().env(),
+                decl_name.clone(),
+            );
+            if is_noncomputable || noncomputable_section {
+                add_decl(
+                    m.inner_mut().inner_mut(),
+                    Declaration::defn_decl(dval),
+                    false,
+                )?;
+                use slean_core::rt::core_m::CoreOps as _;
+                let n = inst_name.clone();
+                m.inner_mut().inner_mut().modify_env(|env| {
+                    lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, n)
+                });
+            } else {
+                slean_env::add_decl::add_and_compile(
+                    m.inner_mut().inner_mut(),
+                    Declaration::defn_decl(dval),
+                    true,
+                    is_meta,
+                )?;
+            }
+        }
+        let n = inst_name.clone();
+        slean_core::rt::trace::trace(m, &super::deriving_cls_name(), || {
+            m!("Derived instance `", of_const_name(&n), "`")
+        })?;
+        // `eval_prio default` is 1000; `AttributeKind.global` is 0.
+        let prio = Nat::from_u64(1000);
+        if is_prop_type {
+            slean_meta::instances::add_instance(m.inner_mut(), &inst_name, 0, &prio)?;
+        } else {
+            slean_meta::instances::register_instance(m.inner_mut(), &inst_name, 0, &prio)?;
+        }
+        let r = {
+            use lean_types::lean::core_m::ContextApi as _;
+            m.inner().inner().ctx().r#ref().clone()
+        };
+        add_declaration_ranges_from_syntax(m, inst_name, &r, &Syntax::missing())?;
+        Ok(())
+    }
+
+    /// `mkThmOrUnsafeDef thm`.
+    fn mk_thm_or_unsafe_def(
+        env: &lean_types::lean::environment::LeanEnvironment,
+        thm: TheoremVal,
+    ) -> Declaration {
+        if lean_calls::lean::environment::has_unsafe(env.clone(), thm.to_constant_val().r#type())
+            || lean_calls::lean::environment::has_unsafe(env.clone(), thm.value())
+        {
+            let cv = thm.to_constant_val().clone();
+            Declaration::defn_decl(DefinitionVal::mk(
+                cv,
+                thm.value().clone(),
+                ReducibilityHints::opaque(),
+                DefinitionSafety::Unsafe,
+                thm.all().clone(),
+            ))
+        } else {
+            Declaration::thm_decl(thm)
+        }
+    }
+}
+
+/// `decl.getAppArgs`.
+fn delta_args(e: &lean_types::lean::expr::Expr) -> Vec<lean_types::lean::expr::Expr> {
+    use lean_types::lean::expr::ExprView;
+    let mut args = Vec::new();
+    let mut e = e.clone();
+    while let ExprView::App { r#fn, arg } = e.view() {
+        args.push(arg.clone());
+        e = r#fn.clone();
+    }
+    args.reverse();
+    args
+}
+
+fn deriving_cls_name() -> Name {
+    use lean_types::prelude::*;
+    ["Elab", "Deriving"].iter().fold(Name::anonymous(), |n, s| {
+        Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// `(s.replace pat rep).trimAscii`.
+fn replace_trim(s: &lean_obj::LString, pat: &str, rep: &str) -> String {
+    s.as_str()
+        .replace(pat, rep)
+        .trim_matches(|c: char| c.is_ascii_whitespace())
+        .to_string()
+}
+
+/// `withDeclNameForAuxNaming name x` at `TermElabM`: `x` with the declaration-name generator's
+/// prefix `name` (unchanged when it already is), restored afterwards.
+fn with_decl_name_for_aux_naming<T>(
+    m: &mut lean_types::monad::TermM<'_>,
+    name: &Name,
+    x: impl FnOnce(
+        &mut lean_types::monad::TermM<'_>,
+    ) -> Result<T, lean_types::lean::exception::Exception>,
+) -> Result<T, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
+    use lean_types::prelude::*;
+    let ngen = m.inner().inner().with_state(|s| s.aux_decl_n_gen().clone());
+    if ngen.name_prefix() == name {
+        return x(m);
+    }
+    // `{ namePrefix := name }`: `idx := 1`, `parentIdxs := []`.
+    let fresh = DeclNameGenerator::mk(
+        name.clone(),
+        lean_obj::Nat::from_u64(1),
+        lean_types::List::nil(),
+    );
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_aux_decl_n_gen(fresh));
+    let r = x(m);
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_aux_decl_n_gen(ngen));
+    r
 }
