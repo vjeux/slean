@@ -39,10 +39,7 @@ slean_core::static_name! {
     COMPILER_SIMP_STAT = "Compiler.simp.stat";
     COMPILER_SIMP_STEP = "Compiler.simp.step";
     COMPILER_SIMP_STEP_NEW = "Compiler.simp.step.new";
-    COMPILER_SPECIALIZE = "Compiler.specialize";
-    COMPILER_SPECIALIZE_CANDIDATE = "Compiler.specialize.candidate";
     COMPILER_SPECIALIZE_INFO = "Compiler.specialize.info";
-    COMPILER_SPECIALIZE_STEP = "Compiler.specialize.step";
     COMPILER_SPLIT_SCC = "Compiler.splitSCC";
     COMPILER_STRUCT_PROJ_CASES = "Compiler.structProjCases";
     COMPILER_TEST = "Compiler.test";
@@ -313,22 +310,6 @@ pub fn init_fn_passes() -> Result<Obj, IoError> {
     register_trace_class(COMPILER_SAVE_MONO.get().clone(), true, r.clone())?;
     register_trace_class(COMPILER_SAVE_IMPURE.get().clone(), true, r.clone())?;
     register_trace_class(COMPILER_TRACE.get().clone(), true, r)
-}
-
-/// `builtin_initialize registerTraceClass `Compiler.specialize (inherited := true); registerTraceClass `Compiler.specialize.candidate; registerTraceClass `Compiler.specialize.step` (`src/Lean/Compiler/LCNF/Specialize.lean`): its `initFn`.
-pub fn init_fn_specialize() -> Result<Obj, IoError> {
-    let r = init_fn_name(
-        &["Lean", "Compiler", "LCNF", "Specialize"],
-        &["Lean", "Compiler", "LCNF", "initFn"],
-        4224660852,
-    );
-    register_trace_class(COMPILER_SPECIALIZE.get().clone(), true, r.clone())?;
-    register_trace_class(
-        COMPILER_SPECIALIZE_CANDIDATE.get().clone(),
-        false,
-        r.clone(),
-    )?;
-    register_trace_class(COMPILER_SPECIALIZE_STEP.get().clone(), false, r)
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.specialize.info` (`src/Lean/Compiler/LCNF/SpecInfo.lean`): its `initFn`.

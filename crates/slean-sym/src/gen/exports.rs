@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7e1fa43305a8c8e3
+//! ports.txt fingerprint: ec50e1648d796cb5
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -1790,20 +1790,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar] meta [];
     forward [
-        l_Lean_Meta_Sym_Arith_denoteMon(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteMon def (Erased, Object, Object, TObject, Object, Object, TObject, TObject) : TObject
-        l_Lean_Meta_Sym_Arith_denoteMon___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteMon._redArg def (Object, Object, TObject, Object, Object, TObject, TObject) : TObject
         l_Lean_Meta_Sym_Arith_denoteNatNum(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteNatNum def (Erased, Object, Object, Object, TObject) : TObject
         l_Lean_Meta_Sym_Arith_denoteNatNum___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteNatNum._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_Sym_Arith_denoteNum(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteNum def (Erased, Object, Object, TObject, Object, Object, TObject) : TObject
-        l_Lean_Meta_Sym_Arith_denoteNum___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteNum._redArg def (Object, Object, TObject, Object, Object, TObject) : TObject
-        l_Lean_Meta_Sym_Arith_denotePoly(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denotePoly def (Erased, Object, Object, TObject, Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_Sym_Arith_denotePoly___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denotePoly._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_Sym_Arith_denotePower(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denotePower def (Erased, Object, Object, TObject, Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_Sym_Arith_denotePower___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denotePower._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
         l_Lean_Meta_Sym_Arith_denoteRingExpr(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteRingExpr def (Erased, Object, Object, TObject, Object, Object, TObject, Object) : TObject
         l_Lean_Meta_Sym_Arith_denoteRingExpr___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteRingExpr._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_Sym_Arith_denoteRingExpr_x27(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteRingExpr' def (Erased, Object, Object, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_denoteRingExpr_x27___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteRingExpr'._redArg def (Object, Object, TObject, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Arith_denoteSemiringExpr_x27(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteSemiringExpr' def (Erased, Object, Object, TObject, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Arith_denoteSemiringExpr_x27___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteSemiringExpr'._redArg def (Object, Object, TObject, Object, Object, Object, Object) : TObject
         l___private_Lean_Meta_Sym_Arith_DenoteExpr_0__Lean_Meta_Sym_Arith_denoteRingExprCore_go___redArg(O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Arith.DenoteExpr.0.Lean.Meta.Sym.Arith.denoteRingExprCore.go._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
@@ -1812,6 +1802,36 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Meta.Sym.Arith.denoteNum" = crate::arith::denote_expr::dict::denote_num {
+        fn l_Lean_Meta_Sym_Arith_denoteNum(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>, x6: lean_obj::Int) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denoteNum._redArg" = crate::arith::denote_expr::dict::denote_num_red {
+        fn l_Lean_Meta_Sym_Arith_denoteNum___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denotePower" = crate::arith::denote_expr::dict::denote_power {
+        fn l_Lean_Meta_Sym_Arith_denotePower(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>, x6: lean_types::lean::meta::sym::arith::monad_var::MonadGetVar<lean_obj::Obj>, x7: lean_types::init::grind::ring::comm_solver::Power) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denotePower._redArg" = crate::arith::denote_expr::dict::denote_power_red {
+        fn l_Lean_Meta_Sym_Arith_denotePower___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denoteMon" = crate::arith::denote_expr::dict::denote_mon {
+        fn l_Lean_Meta_Sym_Arith_denoteMon(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>, x6: lean_types::lean::meta::sym::arith::monad_var::MonadGetVar<lean_obj::Obj>, x7: lean_types::init::grind::ring::comm_solver::Mon) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denoteMon._redArg" = crate::arith::denote_expr::dict::denote_mon_red {
+        fn l_Lean_Meta_Sym_Arith_denoteMon___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denotePoly" = crate::arith::denote_expr::dict::denote_poly {
+        fn l_Lean_Meta_Sym_Arith_denotePoly(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>, x6: lean_types::lean::meta::sym::arith::monad_var::MonadGetVar<lean_obj::Obj>, x7: lean_types::init::grind::ring::comm_solver::Poly) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denotePoly._redArg" = crate::arith::denote_expr::dict::denote_poly_red {
+        fn l_Lean_Meta_Sym_Arith_denotePoly___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denoteRingExpr'" = crate::arith::denote_expr::dict::denote_ring_expr_prime {
+        fn l_Lean_Meta_Sym_Arith_denoteRingExpr_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>, x6: lean_obj::LArray<lean_types::lean::expr::Expr>, x7: lean_types::init::grind::ring::comm_solver::Expr) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.denoteRingExpr'._redArg" = crate::arith::denote_expr::dict::denote_ring_expr_prime_red {
+        fn l_Lean_Meta_Sym_Arith_denoteRingExpr_x27___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -1870,40 +1890,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, runtime_initialize_Init_Grind_Ring] meta [];
     forward [
-        l_Lean_Meta_Sym_Arith_getAddFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddFn def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getAddFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddFn._redArg def (TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getAddFn_x27(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddFn' def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getAddFn_x27___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddFn'._redArg def (TObject, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Arith_getAddRightCancelInst_x3f(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddRightCancelInst? def (Erased, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Arith_getAddRightCancelInst_x3f___redArg(O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddRightCancelInst?._redArg def (Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getDivFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getDivFn def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getDivFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getDivFn._redArg def (TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getIntCastFn(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getIntCastFn def (Erased, TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getIntCastFn___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getIntCastFn._redArg def (TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getIntSMulFn(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getIntSMulFn def (Erased, TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getIntSMulFn___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getIntSMulFn._redArg def (TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getInvFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getInvFn def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getInvFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getInvFn._redArg def (TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getMulFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getMulFn def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getMulFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getMulFn._redArg def (TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getMulFn_x27(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getMulFn' def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getMulFn_x27___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getMulFn'._redArg def (TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNatCastFn(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatCastFn def (Erased, TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNatCastFn___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatCastFn._redArg def (TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNatCastFn_x27(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatCastFn' def (Erased, TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNatCastFn_x27___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatCastFn'._redArg def (TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNatSMulFn(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatSMulFn def (Erased, TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNatSMulFn___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatSMulFn._redArg def (TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNatSMulFn_x27(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatSMulFn' def (Erased, TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNatSMulFn_x27___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatSMulFn'._redArg def (TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNegFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNegFn def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getNegFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNegFn._redArg def (TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getPowFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getPowFn def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getPowFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getPowFn._redArg def (TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getPowFn_x27(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getPowFn' def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getPowFn_x27___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getPowFn'._redArg def (TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getSubFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getSubFn def (Erased, TObject, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getSubFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getSubFn._redArg def (TObject, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Arith_getToQFn(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getToQFn def (Erased, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Arith_getToQFn___redArg(O, O, O) -> O; // Lean.Meta.Sym.Arith.getToQFn._redArg def (Object, Object, Object) : TObject
         l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst(O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1913,6 +1901,102 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Meta.Sym.Arith.getNatSMulFn" = crate::arith::functions::dict::get_nat_smul_fn {
+        fn l_Lean_Meta_Sym_Arith_getNatSMulFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNatSMulFn._redArg" = crate::arith::functions::dict::get_nat_smul_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getNatSMulFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getIntSMulFn" = crate::arith::functions::dict::get_int_smul_fn {
+        fn l_Lean_Meta_Sym_Arith_getIntSMulFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getIntSMulFn._redArg" = crate::arith::functions::dict::get_int_smul_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getIntSMulFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getAddFn" = crate::arith::functions::dict::get_add_fn {
+        fn l_Lean_Meta_Sym_Arith_getAddFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getAddFn._redArg" = crate::arith::functions::dict::get_add_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getAddFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getMulFn" = crate::arith::functions::dict::get_mul_fn {
+        fn l_Lean_Meta_Sym_Arith_getMulFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getMulFn._redArg" = crate::arith::functions::dict::get_mul_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getMulFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getSubFn" = crate::arith::functions::dict::get_sub_fn {
+        fn l_Lean_Meta_Sym_Arith_getSubFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getSubFn._redArg" = crate::arith::functions::dict::get_sub_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getSubFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNegFn" = crate::arith::functions::dict::get_neg_fn {
+        fn l_Lean_Meta_Sym_Arith_getNegFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNegFn._redArg" = crate::arith::functions::dict::get_neg_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getNegFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getPowFn" = crate::arith::functions::dict::get_pow_fn {
+        fn l_Lean_Meta_Sym_Arith_getPowFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getPowFn._redArg" = crate::arith::functions::dict::get_pow_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getPowFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getIntCastFn" = crate::arith::functions::dict::get_int_cast_fn {
+        fn l_Lean_Meta_Sym_Arith_getIntCastFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getIntCastFn._redArg" = crate::arith::functions::dict::get_int_cast_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getIntCastFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNatCastFn" = crate::arith::functions::dict::get_nat_cast_fn {
+        fn l_Lean_Meta_Sym_Arith_getNatCastFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNatCastFn._redArg" = crate::arith::functions::dict::get_nat_cast_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getNatCastFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getInvFn" = crate::arith::functions::dict::get_inv_fn {
+        fn l_Lean_Meta_Sym_Arith_getInvFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadCommRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getInvFn._redArg" = crate::arith::functions::dict::get_inv_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getInvFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getDivFn" = crate::arith::functions::dict::get_div_fn {
+        fn l_Lean_Meta_Sym_Arith_getDivFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_ring::MonadCommRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getDivFn._redArg" = crate::arith::functions::dict::get_div_fn_red {
+        fn l_Lean_Meta_Sym_Arith_getDivFn___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNatSMulFn'" = crate::arith::functions::dict::get_nat_smul_fn_p {
+        fn l_Lean_Meta_Sym_Arith_getNatSMulFn_x27(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiring<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNatSMulFn'._redArg" = crate::arith::functions::dict::get_nat_smul_fn_p_red {
+        fn l_Lean_Meta_Sym_Arith_getNatSMulFn_x27___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getAddFn'" = crate::arith::functions::dict::get_add_fn_p {
+        fn l_Lean_Meta_Sym_Arith_getAddFn_x27(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiring<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getAddFn'._redArg" = crate::arith::functions::dict::get_add_fn_p_red {
+        fn l_Lean_Meta_Sym_Arith_getAddFn_x27___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getMulFn'" = crate::arith::functions::dict::get_mul_fn_p {
+        fn l_Lean_Meta_Sym_Arith_getMulFn_x27(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiring<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getMulFn'._redArg" = crate::arith::functions::dict::get_mul_fn_p_red {
+        fn l_Lean_Meta_Sym_Arith_getMulFn_x27___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getPowFn'" = crate::arith::functions::dict::get_pow_fn_p {
+        fn l_Lean_Meta_Sym_Arith_getPowFn_x27(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x5: lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiring<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getPowFn'._redArg" = crate::arith::functions::dict::get_pow_fn_p_red {
+        fn l_Lean_Meta_Sym_Arith_getPowFn_x27___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNatCastFn'" = crate::arith::functions::dict::get_nat_cast_fn_p {
+        fn l_Lean_Meta_Sym_Arith_getNatCastFn_x27(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiring<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.getNatCastFn'._redArg" = crate::arith::functions::dict::get_nat_cast_fn_p_red {
+        fn l_Lean_Meta_Sym_Arith_getNatCastFn_x27___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -2623,6 +2707,14 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_Arith_withExpThreshold___boxed;
         red_arg l_Lean_Meta_Sym_Arith_withExpThreshold___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Sym_Arith_withExpThreshold___redArg___boxed;
     }
+    port "_private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2" = crate::sym_startup::init_fn_arith_ext {
+        fn l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::sym::sym_m::SymExtension<lean_types::lean::meta::sym::arith::types::State>;
+        boxed l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._lam_0._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2" = crate::sym_startup::init_fn_arith_ext_lam_0 {
+        fn l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn___lam__0_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn___lam__0_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2715,6 +2807,10 @@ lean_obj::export! {
     port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isFalseCond" = crate::canon::entry_is_false_cond {
         fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_isFalseCond(x0: lean_types::lean::expr::Expr) -> bool;
         boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_isFalseCond___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.initFn._@.Lean.Meta.Sym.Canon.1925315962._hygCtx._hyg.2" = crate::sym_startup::init_fn_canon {
+        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_initFn_00___x40_Lean_Meta_Sym_Canon_1925315962____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_initFn_00___x40_Lean_Meta_Sym_Canon_1925315962____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult._lam_0" = crate::canon::entry_inst_repr_should_canon_result_lam_0 {
         fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instReprShouldCanonResult___lam__0(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
@@ -3353,6 +3449,21 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_default;
     global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_entry;
     global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_entry_default;
+    port "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2" = crate::sym_startup::init_fn_dsimp_variant_extension {
+        fn l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_0._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2" = crate::sym_startup::init_fn_dsimp_variant_extension_lam_0 {
+        fn l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn___lam__0_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn___lam__0_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_1._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2" = crate::sym_startup::init_fn_dsimp_variant_extension_lam_1 {
+        fn l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn___lam__1_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_2._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2" = crate::sym_startup::init_fn_dsimp_variant_extension_lam_2 {
+        fn l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn___lam__2_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn___lam__2_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2____boxed;
+    }
     port "Lean.Meta.Sym.DSimp.getSymDSimpVariant?" = crate::d_simp::variant::get_sym_d_simp_variant_q {
         fn l_Lean_Meta_Sym_DSimp_getSymDSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::d_simp::variant::SymDSimpVariant>;
         boxed l_Lean_Meta_Sym_DSimp_getSymDSimpVariant_x3f___boxed;
@@ -4243,6 +4354,10 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Meta_Sym_Simp_symSimpExtension, l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1, l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1];
     scalar_globals [];
+    port "_private.Lean.Meta.Sym.Simp.Attr.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Attr.3736676144._hygCtx._hyg.2" = crate::sym_startup::init_fn_sym_simp_extension {
+        fn l___private_Lean_Meta_Sym_Simp_Attr_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Attr_3736676144____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Attr_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Attr_3736676144____hygCtx___hyg_2____boxed;
+    }
     port "Lean.Meta.Sym.Simp.addSymSimpTheorem" = crate::simp::attr::entry_add_sym_simp_theorem {
         fn l_Lean_Meta_Sym_Simp_addSymSimpTheorem(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_Simp_addSymSimpTheorem___boxed;
@@ -4698,6 +4813,10 @@ lean_obj::export! {
         fn lean_sym_simp(x0: lean_types::lean::expr::Expr, x1: slot owned, x2: slot owned, x3: slot owned restored, x4: slot owned, x5: slot owned restored, x6: slot owned, x7: slot owned cell, x8: slot owned, x9: slot owned cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l___private_Lean_Meta_Sym_Simp_Main_0__Lean_Meta_Sym_Simp_simpImpl___boxed;
     }
+    port "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Main.2936340881._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_main {
+        fn l___private_Lean_Meta_Sym_Simp_Main_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Main_2936340881____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Sym_Simp_Main_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Main_2936340881____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -5055,6 +5174,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Simp_mkTheoremFromExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::simp::theorems::Theorem via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_Simp_mkTheoremFromExpr___boxed;
     }
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Theorems.3071968463._hygCtx._hyg.2" = crate::sym_startup::init_fn_sym_simp_extension_map_ref {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Theorems_3071968463____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Theorems_3071968463____hygCtx___hyg_2____boxed;
+    }
     port "Lean.Meta.Sym.Simp.instBEqTheorem._lam_0" = crate::simp::theorems::entry_inst_beq_theorem_lam_0 {
         fn l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0___boxed;
@@ -5116,6 +5239,21 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant_default = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_default;
     global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry;
     global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry_default = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry_default;
+    port "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_variant_extension {
+        fn l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_0._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_variant_extension_lam_0 {
+        fn l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__0_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__0_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_1._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_variant_extension_lam_1 {
+        fn l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__1_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_2._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_variant_extension_lam_2 {
+        fn l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__2_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__2_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2____boxed;
+    }
     port "Lean.Meta.Sym.Simp.getSymSimpVariant?" = crate::simp::variant::get_sym_simp_variant_q {
         fn l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::simp::variant::SymSimpVariant>;
         boxed l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f___boxed;

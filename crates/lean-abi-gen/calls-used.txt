@@ -1272,6 +1272,8 @@ lean::compiler::lcnf::phase_ext::get_local_impure_decl_q
 lean::compiler::lcnf::phase_ext::get_local_impure_decls
 lean::compiler::lcnf::phase_ext::get_mono_decl_q
 lean::compiler::lcnf::phase_ext::is_decl_transparent
+lean::compiler::lcnf::phase_ext::mk_decl_ext
+lean::compiler::lcnf::phase_ext::mk_sig_decl_ext
 lean::compiler::lcnf::phase_ext::record_final_impure_decl
 lean::compiler::lcnf::phase_ext::save
 lean::compiler::lcnf::phase_ext::save_base
@@ -1281,6 +1283,7 @@ lean::compiler::lcnf::pretty_printer::lcnf_pp_code
 lean::compiler::lcnf::pretty_printer::pp_decl
 lean::compiler::lcnf::pretty_printer::pp_decl_prime
 lean::compiler::lcnf::public_decls_ext::is_decl_public
+lean::compiler::lcnf::public_decls_ext::mk_ordered_decl_set_ext
 lean::compiler::lcnf::public_decls_ext::set_decl_public
 lean::compiler::lcnf::simp::constant_fold::FOLDER_EXT
 lean::compiler::lcnf::simp::constant_fold::fold_constants
