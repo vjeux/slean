@@ -1214,6 +1214,17 @@ pub fn name_append(a: &Name, b: &Name) -> Name {
     lean_calls::init::prelude::name_append(a.clone(), b.clone())
 }
 
+/// `nameOrBuiltinName x`: `x` when the environment has it, else `Lean.Doc ++ x` (monad-generic in
+/// Lean, at `CoreM` here; nothing calls it).
+pub fn name_or_builtin_name(c: &lean_types::monad::CoreM<'_>, x: &Name) -> Name {
+    use slean_core::rt::core_m::CoreOps;
+    if lean_calls::lean::environment::contains(c.env(), x.clone(), true) {
+        x.clone()
+    } else {
+        lean_calls::init::prelude::name_append(LEAN_DOC.get().clone(), x.clone())
+    }
+}
+
 /// `resolveBuiltinDocName builtins x`: `x` looked up in the builtins directly, under `Lean.Doc`,
 /// through the open declarations and through the current namespace and its prefixes.
 pub fn resolve_builtin_doc_name(t: &mut TermM<'_>, builtins: &Obj, x: Name) -> R<LOption<Obj>> {

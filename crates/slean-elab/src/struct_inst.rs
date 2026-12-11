@@ -1260,7 +1260,7 @@ pub fn add_struct_field(
 ) -> Result<()> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::{FieldInfo, FieldInfoApi, Info, InfoApi};
-    use lean_types::lean::elab::struct_inst::{ExpandedFieldApi, ExpandedFieldValView};
+    use lean_types::lean::elab::struct_inst::ExpandedFieldApi;
     use lean_types::lean::meta::basic::ContextApi as _;
     use lean_types::lean::structure::StructureFieldInfoApi;
     let field_name = field_view.name().clone();
@@ -1282,12 +1282,7 @@ pub fn add_struct_field(
     else {
         return Ok(());
     };
-    // `fieldView.forRefsM`: the field's reference, then a nested field's extra references.
-    let mut refs = vec![field_view.r#ref().clone()];
-    if let ExpandedFieldValView::Nested { extra_refs, .. } = field_view.val().view() {
-        refs.extend(extra_refs.iter().cloned());
-    }
-    for r in refs {
+    expanded_field_for_refs_m(&field_view, |r| {
         let lctx = m.inner().inner().ctx().lctx().clone();
         let info = Info::of_field_info(FieldInfo::mk(
             field_info.proj_fn().clone(),
@@ -1297,6 +1292,22 @@ pub fn add_struct_field(
             r,
         ));
         crate::info_tree::main::push_info_leaf(m.inner_mut(), info);
+        Ok::<(), Exception>(())
+    })
+}
+
+/// `ExpandedField.forRefsM field f`: `f` on the field's reference, then on a nested field's
+/// extra references.
+fn expanded_field_for_refs_m<E>(
+    field: &lean_types::lean::elab::struct_inst::ExpandedField,
+    mut f: impl FnMut(Syntax) -> core::result::Result<(), E>,
+) -> core::result::Result<(), E> {
+    use lean_types::lean::elab::struct_inst::{ExpandedFieldApi, ExpandedFieldValView};
+    f(field.r#ref().clone())?;
+    if let ExpandedFieldValView::Nested { extra_refs, .. } = field.val().view() {
+        for r in extra_refs.iter() {
+            f(r.clone())?;
+        }
     }
     Ok(())
 }
