@@ -1151,3 +1151,74 @@ Lean.Meta.Tactic.BVDecide.Normalize.enumsPass._lam_5 = bv_decide::normalize::enu
 # unreferenced (oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.SharedCoefficients.compute
 # unreferenced (oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.CoefficientsMap.toExpr
 # unreferenced (oracle refscan 0037d543: unreferenced; only its own boxed wrapper calls it, and an all-occurrence grep finds no other caller): Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr
+# Batch AA (kernel-perf): AlphaShareBuilder's monad-generic builders that other modules' compiled code calls (refscan --module at 772a4235: live).
+# pending: Lean.Meta.Sym.Internal.mkBVarS._redArg = alpha_share_builder::generic::mk_bvar_s_red_arg
+# pending: Lean.Meta.Sym.Internal.mkBVarS = alpha_share_builder::generic::mk_bvar_s
+# pending: Lean.Meta.Sym.Internal.mkFVarS._redArg = alpha_share_builder::generic::mk_fvar_s_red_arg
+# pending: Lean.Meta.Sym.Internal.mkFVarS = alpha_share_builder::generic::mk_fvar_s
+# pending: Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_0 = alpha_share_builder::generic::mk_mdata_s_lam_0
+# pending: Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_1 = alpha_share_builder::generic::mk_mdata_s_lam_1
+# pending: Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_2 = alpha_share_builder::generic::mk_mdata_s_lam_2
+# pending: Lean.Meta.Sym.Internal.mkMDataS._redArg = alpha_share_builder::generic::mk_mdata_s_red_arg
+# pending: Lean.Meta.Sym.Internal.mkMDataS = alpha_share_builder::generic::mk_mdata_s
+# pending: Lean.Meta.Sym.Internal.mkProjS._redArg._lam_0 = alpha_share_builder::generic::mk_proj_s_lam_0
+# pending: Lean.Meta.Sym.Internal.mkProjS._redArg._lam_2 = alpha_share_builder::generic::mk_proj_s_lam_2
+# pending: Lean.Meta.Sym.Internal.mkProjS._redArg = alpha_share_builder::generic::mk_proj_s_red_arg
+# pending: Lean.Meta.Sym.Internal.mkProjS = alpha_share_builder::generic::mk_proj_s
+# pending: Lean.Meta.Sym.Internal.mkAppS._redArg._lam_0 = alpha_share_builder::generic::mk_app_s_lam_0
+# pending: Lean.Meta.Sym.Internal.mkAppS._redArg._lam_1 = alpha_share_builder::generic::mk_app_s_lam_1
+# pending: Lean.Meta.Sym.Internal.mkAppS._redArg._lam_2 = alpha_share_builder::generic::mk_app_s_lam_2
+# pending: Lean.Meta.Sym.Internal.mkAppS._redArg = alpha_share_builder::generic::mk_app_s_red_arg
+# pending: Lean.Meta.Sym.Internal.mkAppS = alpha_share_builder::generic::mk_app_s
+# pending: Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_0 = alpha_share_builder::generic::mk_lambda_s_lam_0
+# pending: Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_1 = alpha_share_builder::generic::mk_lambda_s_lam_1
+# pending: Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_2 = alpha_share_builder::generic::mk_lambda_s_lam_2
+# pending: Lean.Meta.Sym.Internal.mkLambdaS._redArg = alpha_share_builder::generic::mk_lambda_s_red_arg
+# pending: Lean.Meta.Sym.Internal.mkLambdaS = alpha_share_builder::generic::mk_lambda_s
+# pending: Lean.Meta.Sym.Internal.mkForallS._redArg._lam_0 = alpha_share_builder::generic::mk_forall_s_lam_0
+# pending: Lean.Meta.Sym.Internal.mkForallS._redArg = alpha_share_builder::generic::mk_forall_s_red_arg
+# pending: Lean.Meta.Sym.Internal.mkForallS = alpha_share_builder::generic::mk_forall_s
+# pending: Lean.Meta.Sym.Internal.mkLetS._redArg._lam_0 = alpha_share_builder::generic::mk_let_s_lam_0
+# pending: Lean.Meta.Sym.Internal.mkLetS._redArg._lam_1 = alpha_share_builder::generic::mk_let_s_lam_1
+# pending: Lean.Meta.Sym.Internal.mkLetS._redArg._lam_3 = alpha_share_builder::generic::mk_let_s_lam_3
+# pending: Lean.Meta.Sym.Internal.mkLetS._redArg = alpha_share_builder::generic::mk_let_s_red_arg
+# pending: Lean.Meta.Sym.Internal.mkLetS = alpha_share_builder::generic::mk_let_s
+# pending: Lean.Meta.Sym.instInhabitedSymM._redArg = sym_m::inst_inhabited_sym_m_red_arg
+# pending: Lean.Meta.Sym.instInhabitedSymM = sym_m::inst_inhabited_sym_m
+# pending: Lean.Meta.Sym.DSimp.instInhabitedDSimpM._redArg = d_simp::d_simp_m::inst_inhabited_d_simp_m_red_arg
+# pending: Lean.Meta.Sym.DSimp.instInhabitedDSimpM = d_simp::d_simp_m::inst_inhabited_d_simp_m
+# pending: Lean.Meta.Sym.Simp.instInhabitedSimpM._redArg = simp::simp_m::inst_inhabited_simp_m_red_arg
+# pending: Lean.Meta.Sym.Simp.instInhabitedSimpM = simp::simp_m::inst_inhabited_simp_m
+# Batch AA (kernel-perf): the monad-generic builders nothing calls unspecialized (FR33).
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.liftBuilderM
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkLitS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkConstS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkSortS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkMVarS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkHaveS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateAppS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateMDataS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateProjS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateForallS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateLambdaS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateLetS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₂
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₃
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₄
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₅
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₆
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₇
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₈
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₉
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₁₀
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₁₁
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppRangeS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppNS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppRevRangeS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppRevS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.withLocalDeclS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.withLetDeclS
+# unreferenced (oracle refscan 7c9c1644: no reference in Lean's compiled C (Trim.lean defines it and never calls it) or slean; Mathlib's compiled C not built on this machine): _private.Lean.Meta.Tactic.BVDecide.LRAT.Trim.0.Lean.Meta.Tactic.BVDecide.LRAT.trim.computeToDelete
+# Batch AA (kernel-perf): Lean.Cadical.Internal's definitions with code (the rest are @[extern] bindings to CaDiCaL's C++).
+# pending: Lean.Cadical.Internal.Status.toInt32 = cadical::basic::entry_internal_status_to_int32
+# pending: Lean.Cadical.Internal.signature = cadical::basic::entry_internal_signature

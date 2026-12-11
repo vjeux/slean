@@ -327,3 +327,23 @@ pub fn entry_d_simp_m_run_prime(
 pub fn entry_sym_dsimp(s: &mut SymM<'_>, e: Expr, methods: Methods, config: Config) -> Res<Expr> {
     sym_dsimp(s, e, &methods, config)
 }
+
+/// `instance : Inhabited (DSimpM α) where default := throwError "<default>"`
+/// (`Lean/Meta/Sym/DSimp/DSimpM.lean`), its `_redArg` (the type erased): the action that throws it.
+pub fn inst_inhabited_d_simp_m_red_arg() -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(vec![], 0, |d, _, _| {
+        crate::sym_m::throw_error::<lean_obj::Obj>(
+            d.inner_mut().inner_mut(),
+            lean_calls::lean::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_obj::LString::new(
+                "<default>",
+            ))),
+        )
+        .map_err(lean_obj::Value::into_obj)
+    })
+    .into_obj()
+}
+
+/// `instInhabitedDSimpM α`.
+pub fn inst_inhabited_d_simp_m() -> lean_obj::Obj {
+    inst_inhabited_d_simp_m_red_arg()
+}

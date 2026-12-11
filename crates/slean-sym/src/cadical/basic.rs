@@ -488,3 +488,20 @@ pub fn state_inst_to_string() -> lean_obj::Obj {
 pub fn status_inst_to_string() -> lean_obj::Obj {
     status_to_string_pap().into_obj()
 }
+
+// ----- `src/Lean/Cadical/Internal.lean` (Copyright (c) 2026 Lean FRO, LLC, Apache 2.0): its two
+// definitions with code; the rest are `@[extern]` bindings to CaDiCaL's C++ FFI.
+
+/// `Lean.Cadical.Internal.Status.toInt32 s`: CaDiCaL's status codes.
+pub fn entry_internal_status_to_int32(s: IStatus) -> u32 {
+    match s {
+        IStatus::Satisfiable => 10,
+        IStatus::Unsatisfiable => 20,
+        IStatus::Unknown => 0,
+    }
+}
+
+/// `Lean.Cadical.Internal.signature := getSignature ()`.
+pub fn entry_internal_signature() -> LString {
+    ffi::get_signature(lean_obj::Obj::boxed(0))
+}

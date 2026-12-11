@@ -1161,3 +1161,20 @@ pub fn without_share_common_checks(
 ) -> lean_obj::Obj {
     without_share_common_checks_red_arg(lean_obj::Value::into_obj(inst), x)
 }
+
+/// `instance : Inhabited (SymM α) where default := throwError "<SymM default value>"`
+/// (`Lean/Meta/Sym/SymM.lean`), its `_redArg` (the type erased): the action that throws it.
+pub fn inst_inhabited_sym_m_red_arg() -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SymFamily>(vec![], 0, |s, _, _| {
+        throw_error::<lean_obj::Obj>(s, lean_calls::lean::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
+            lean_obj::LString::new("<SymM default value>"),
+        )))
+        .map_err(lean_obj::Value::into_obj)
+    })
+    .into_obj()
+}
+
+/// `instInhabitedSymM α`.
+pub fn inst_inhabited_sym_m() -> lean_obj::Obj {
+    inst_inhabited_sym_m_red_arg()
+}

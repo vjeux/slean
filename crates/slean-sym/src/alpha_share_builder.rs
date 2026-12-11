@@ -638,3 +638,384 @@ pub fn inst_monad_share_common_of_monad_lift_lam_1(
 ) -> lean_obj::Obj {
     lifted_op(assert_shared, lift, e)
 }
+
+// ----- The monad-generic builders (`[MonadShareCommon m] [Monad m]`, their instance dictionaries
+// passed): the unspecialized `mkBVarS`, `mkFVarS`, `mkMDataS`, `mkProjS`, `mkAppS`, `mkLambdaS`,
+// `mkForallS` and `mkLetS` that other modules' compiled code calls. Each is the compiled
+// closure structure: `isDebugEnabled >>= fun d => if d then assertShared .. >>= .. else k ()`,
+// `k` sharing the new node.
+
+/// The operations of a `MonadShareCommon` dictionary: `share1`, `assertShared`, `isDebugEnabled`.
+fn share_ops(share: &lean_obj::Obj) -> (lean_obj::Obj, lean_obj::Obj, lean_obj::Obj) {
+    let c = share.ctor().expect("MonadShareCommon is a structure");
+    (c.field(0).clone(), c.field(1).clone(), c.field(2).clone())
+}
+
+/// `Monad.toBind` of a `Monad` dictionary (`Bind` has one field: its `bind`).
+fn to_bind(monad: &lean_obj::Obj) -> lean_obj::Obj {
+    monad.ctor().expect("Monad is a structure").field(1).clone()
+}
+
+/// `bind x k` through a `bind` closure (its two type arguments erased).
+fn bind(to_bind: &lean_obj::Obj, x: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::Obj {
+    let b: lean_obj::closure::Closure = Value::from_obj(to_bind.clone());
+    b.apply4(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0), x, k)
+}
+
+/// `f a` for a closure object.
+fn call1(f: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    let f: lean_obj::closure::Closure = Value::from_obj(f.clone());
+    f.apply1(a)
+}
+
+lean_obj::import! {
+    pap fn mdata_lam_0_pap(d: lean_obj::Obj, e: lean_obj::Obj, share1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkMDataS___redArg___lam__0" / 4;
+    pap fn mdata_lam_1_pap(k: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkMDataS___redArg___lam__1" / 2;
+    pap fn mdata_lam_2_pap(k: lean_obj::Obj, assert_shared: lean_obj::Obj, e: lean_obj::Obj, to_bind: lean_obj::Obj, k1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkMDataS___redArg___lam__2___boxed" / 6;
+    pap fn proj_lam_0_pap(struct_name: lean_obj::Obj, idx: lean_obj::Obj, s: lean_obj::Obj, share1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkProjS___redArg___lam__0" / 5;
+    pap fn proj_lam_2_pap(k: lean_obj::Obj, assert_shared: lean_obj::Obj, s: lean_obj::Obj, to_bind: lean_obj::Obj, k1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkProjS___redArg___lam__2___boxed" / 6;
+    pap fn app_lam_0_pap(f: lean_obj::Obj, a: lean_obj::Obj, share1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkAppS___redArg___lam__0" / 4;
+    pap fn app_lam_2_pap(assert_shared: lean_obj::Obj, a: lean_obj::Obj, to_bind: lean_obj::Obj, k1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkAppS___redArg___lam__2" / 5;
+    pap fn app_lam_1_pap(k: lean_obj::Obj, assert_shared: lean_obj::Obj, a: lean_obj::Obj, to_bind: lean_obj::Obj, k1: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkAppS___redArg___lam__1___boxed" / 7;
+    pap fn lambda_lam_0_pap(x: lean_obj::Obj, t: lean_obj::Obj, b: lean_obj::Obj, bi: lean_obj::Obj, share1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___lam__0___boxed" / 6;
+    pap fn lambda_lam_2_pap(assert_shared: lean_obj::Obj, b: lean_obj::Obj, to_bind: lean_obj::Obj, k1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___lam__2" / 5;
+    pap fn lambda_lam_1_pap(k: lean_obj::Obj, assert_shared: lean_obj::Obj, b: lean_obj::Obj, to_bind: lean_obj::Obj, k1: lean_obj::Obj, t: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___lam__1___boxed" / 7;
+    pap fn forall_lam_0_pap(x: lean_obj::Obj, t: lean_obj::Obj, b: lean_obj::Obj, bi: lean_obj::Obj, share1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkForallS___redArg___lam__0___boxed" / 6;
+    pap fn let_lam_0_pap(x: lean_obj::Obj, t: lean_obj::Obj, v: lean_obj::Obj, b: lean_obj::Obj, nondep: lean_obj::Obj, share1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkLetS___redArg___lam__0___boxed" / 7;
+    pap fn let_lam_3_pap(assert_shared: lean_obj::Obj, v: lean_obj::Obj, to_bind: lean_obj::Obj, k1: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkLetS___redArg___lam__3" / 5;
+    pap fn let_lam_1_pap(k: lean_obj::Obj, assert_shared: lean_obj::Obj, b: lean_obj::Obj, to_bind: lean_obj::Obj, k1: lean_obj::Obj, v: lean_obj::Obj, t: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_mkLetS___redArg___lam__1___boxed" / 8;
+}
+
+/// Port entries of the monad-generic builders.
+pub mod generic {
+    use super::*;
+    type O = lean_obj::Obj;
+    type Share = lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<O>;
+    type Monad = lean_types::init::prelude::Monad<O>;
+
+    /// `mkBVarS._redArg share idx`: `share1 (.bvar idx)`.
+    pub fn mk_bvar_s_red_arg(share: O, idx: O) -> O {
+        let (share1, _, _) = share_ops(&share);
+        call1(&share1, Expr::bvar(Nat::from_obj(idx)).into_obj())
+    }
+    /// `mkBVarS m share idx`.
+    pub fn mk_bvar_s(
+        share: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<O>,
+        idx: Nat,
+    ) -> O {
+        mk_bvar_s_red_arg(share.into_obj(), idx.into_obj())
+    }
+    /// `mkFVarS._redArg share fvarId`: `share1 (.fvar fvarId)`.
+    pub fn mk_fvar_s_red_arg(share: O, fvar_id: O) -> O {
+        let (share1, _, _) = share_ops(&share);
+        call1(&share1, Expr::fvar(FVarId::from_obj(fvar_id)).into_obj())
+    }
+    /// `mkFVarS m share fvarId`.
+    pub fn mk_fvar_s(
+        share: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<O>,
+        fvar_id: FVarId,
+    ) -> O {
+        mk_fvar_s_red_arg(share.into_obj(), fvar_id.into_obj())
+    }
+
+    /// `mkMDataS._redArg._lam_0 d e share1 _`: `share1 (.mdata d e)`.
+    pub fn mk_mdata_s_lam_0(d: O, e: O, share1: O, _r: O) -> O {
+        call1(
+            &share1,
+            Expr::mdata(Value::from_obj(d), Expr::from_obj(e)).into_obj(),
+        )
+    }
+    /// `mkMDataS._redArg._lam_1 k r`: `k r` (the continuation after the checks).
+    pub fn mk_mdata_s_lam_1(k: O, r: O) -> O {
+        call1(&k, r)
+    }
+    /// `mkMDataS._redArg._lam_2 k assertShared e bind k1 debug`.
+    pub fn mk_mdata_s_lam_2(k: O, assert_shared: O, e: O, to_bind: O, k1: O, debug: u8) -> O {
+        if debug == 0 {
+            call1(&k, O::boxed(0))
+        } else {
+            bind(&to_bind, call1(&assert_shared, e), k1)
+        }
+    }
+    /// `mkMDataS._redArg share monad d e`.
+    pub fn mk_mdata_s_red_arg(share: O, monad: O, d: O, e: O) -> O {
+        let tb = to_bind(&monad);
+        let (share1, assert_shared, is_debug) = share_ops(&share);
+        let k = mdata_lam_0_pap(d, e.clone(), share1).into_obj();
+        let k1 = mdata_lam_1_pap(k.clone()).into_obj();
+        let kd = mdata_lam_2_pap(k, assert_shared, e, tb.clone(), k1).into_obj();
+        bind(&tb, is_debug, kd)
+    }
+    /// `mkMDataS m share monad d e`.
+    pub fn mk_mdata_s(
+        share: Share,
+        monad: Monad,
+        d: lean_types::lean::data::kv_map::KVMap,
+        e: Expr,
+    ) -> O {
+        mk_mdata_s_red_arg(
+            share.into_obj(),
+            monad.into_obj(),
+            d.into_obj(),
+            e.into_obj(),
+        )
+    }
+
+    /// `mkProjS._redArg._lam_0 structName idx struct share1 _`: `share1 (.proj ..)`.
+    pub fn mk_proj_s_lam_0(struct_name: O, idx: O, s: O, share1: O, _r: O) -> O {
+        call1(
+            &share1,
+            Expr::proj(
+                Name::from_obj(struct_name),
+                Nat::from_obj(idx),
+                Expr::from_obj(s),
+            )
+            .into_obj(),
+        )
+    }
+    /// `mkProjS._redArg._lam_2 k assertShared struct bind k1 debug`.
+    pub fn mk_proj_s_lam_2(k: O, assert_shared: O, s: O, to_bind: O, k1: O, debug: u8) -> O {
+        if debug == 0 {
+            call1(&k, O::boxed(0))
+        } else {
+            bind(&to_bind, call1(&assert_shared, s), k1)
+        }
+    }
+    /// `mkProjS._redArg share monad structName idx struct`.
+    pub fn mk_proj_s_red_arg(share: O, monad: O, struct_name: O, idx: O, s: O) -> O {
+        let tb = to_bind(&monad);
+        let (share1, assert_shared, is_debug) = share_ops(&share);
+        let k = proj_lam_0_pap(struct_name, idx, s.clone(), share1).into_obj();
+        let k1 = mdata_lam_1_pap(k.clone()).into_obj();
+        let kd = proj_lam_2_pap(k, assert_shared, s, tb.clone(), k1).into_obj();
+        bind(&tb, is_debug, kd)
+    }
+    /// `mkProjS m share monad structName idx struct`.
+    pub fn mk_proj_s(share: Share, monad: Monad, struct_name: Name, idx: Nat, s: Expr) -> O {
+        mk_proj_s_red_arg(
+            share.into_obj(),
+            monad.into_obj(),
+            struct_name.into_obj(),
+            idx.into_obj(),
+            s.into_obj(),
+        )
+    }
+
+    /// `mkAppS._redArg._lam_0 f a share1 _`: `share1 (.app f a)`.
+    pub fn mk_app_s_lam_0(f: O, a: O, share1: O, _r: O) -> O {
+        call1(
+            &share1,
+            Expr::app(Expr::from_obj(f), Expr::from_obj(a)).into_obj(),
+        )
+    }
+    /// `mkAppS._redArg._lam_2 assertShared a bind k1 _`: `assertShared a >>= k1`.
+    pub fn mk_app_s_lam_2(assert_shared: O, a: O, to_bind: O, k1: O, _r: O) -> O {
+        bind(&to_bind, call1(&assert_shared, a), k1)
+    }
+    /// `mkAppS._redArg._lam_1 k assertShared a bind k1 f debug`.
+    pub fn mk_app_s_lam_1(k: O, assert_shared: O, a: O, to_bind: O, k1: O, f: O, debug: u8) -> O {
+        if debug == 0 {
+            return call1(&k, O::boxed(0));
+        }
+        let next = app_lam_2_pap(assert_shared.clone(), a, to_bind.clone(), k1).into_obj();
+        bind(&to_bind, call1(&assert_shared, f), next)
+    }
+    /// `mkAppS._redArg share monad f a`.
+    pub fn mk_app_s_red_arg(share: O, monad: O, f: O, a: O) -> O {
+        let tb = to_bind(&monad);
+        let (share1, assert_shared, is_debug) = share_ops(&share);
+        let k = app_lam_0_pap(f.clone(), a.clone(), share1).into_obj();
+        let k1 = mdata_lam_1_pap(k.clone()).into_obj();
+        let kd = app_lam_1_pap(k, assert_shared, a, tb.clone(), k1, f).into_obj();
+        bind(&tb, is_debug, kd)
+    }
+    /// `mkAppS m share monad f a`.
+    pub fn mk_app_s(share: Share, monad: Monad, f: Expr, a: Expr) -> O {
+        mk_app_s_red_arg(
+            share.into_obj(),
+            monad.into_obj(),
+            f.into_obj(),
+            a.into_obj(),
+        )
+    }
+
+    /// `mkLambdaS._redArg._lam_0 x t b bi share1 _`: `share1 (.lam x t b bi)`.
+    pub fn mk_lambda_s_lam_0(x: O, t: O, b: O, bi: u8, share1: O, _r: O) -> O {
+        call1(
+            &share1,
+            Expr::lam(
+                Name::from_obj(x),
+                Expr::from_obj(t),
+                Expr::from_obj(b),
+                BinderInfo::from_repr(bi),
+            )
+            .into_obj(),
+        )
+    }
+    /// `mkLambdaS._redArg._lam_2 assertShared b bind k1 _`: `assertShared b >>= k1`.
+    pub fn mk_lambda_s_lam_2(assert_shared: O, b: O, to_bind: O, k1: O, _r: O) -> O {
+        bind(&to_bind, call1(&assert_shared, b), k1)
+    }
+    /// `mkLambdaS._redArg._lam_1 k assertShared b bind k1 t debug` (also `mkForallS`'s).
+    pub fn mk_lambda_s_lam_1(
+        k: O,
+        assert_shared: O,
+        b: O,
+        to_bind: O,
+        k1: O,
+        t: O,
+        debug: u8,
+    ) -> O {
+        if debug == 0 {
+            return call1(&k, O::boxed(0));
+        }
+        let next = lambda_lam_2_pap(assert_shared.clone(), b, to_bind.clone(), k1).into_obj();
+        bind(&to_bind, call1(&assert_shared, t), next)
+    }
+    /// `mkLambdaS._redArg share monad x bi t b`.
+    pub fn mk_lambda_s_red_arg(share: O, monad: O, x: O, bi: u8, t: O, b: O) -> O {
+        let tb = to_bind(&monad);
+        let (share1, assert_shared, is_debug) = share_ops(&share);
+        let k = lambda_lam_0_pap(x, t.clone(), b.clone(), O::boxed(bi as usize), share1).into_obj();
+        let k1 = mdata_lam_1_pap(k.clone()).into_obj();
+        let kd = lambda_lam_1_pap(k, assert_shared, b, tb.clone(), k1, t).into_obj();
+        bind(&tb, is_debug, kd)
+    }
+    /// `mkLambdaS m share monad x bi t b`.
+    pub fn mk_lambda_s(share: Share, monad: Monad, x: Name, bi: BinderInfo, t: Expr, b: Expr) -> O {
+        mk_lambda_s_red_arg(
+            share.into_obj(),
+            monad.into_obj(),
+            x.into_obj(),
+            bi as u8,
+            t.into_obj(),
+            b.into_obj(),
+        )
+    }
+
+    /// `mkForallS._redArg._lam_0 x t b bi share1 _`: `share1 (.forallE x t b bi)`.
+    pub fn mk_forall_s_lam_0(x: O, t: O, b: O, bi: u8, share1: O, _r: O) -> O {
+        call1(
+            &share1,
+            Expr::forall_e(
+                Name::from_obj(x),
+                Expr::from_obj(t),
+                Expr::from_obj(b),
+                BinderInfo::from_repr(bi),
+            )
+            .into_obj(),
+        )
+    }
+    /// `mkForallS._redArg share monad x bi t b`.
+    pub fn mk_forall_s_red_arg(share: O, monad: O, x: O, bi: u8, t: O, b: O) -> O {
+        let tb = to_bind(&monad);
+        let (share1, assert_shared, is_debug) = share_ops(&share);
+        let k = forall_lam_0_pap(x, t.clone(), b.clone(), O::boxed(bi as usize), share1).into_obj();
+        let k1 = mdata_lam_1_pap(k.clone()).into_obj();
+        let kd = lambda_lam_1_pap(k, assert_shared, b, tb.clone(), k1, t).into_obj();
+        bind(&tb, is_debug, kd)
+    }
+    /// `mkForallS m share monad x bi t b`.
+    pub fn mk_forall_s(share: Share, monad: Monad, x: Name, bi: BinderInfo, t: Expr, b: Expr) -> O {
+        mk_forall_s_red_arg(
+            share.into_obj(),
+            monad.into_obj(),
+            x.into_obj(),
+            bi as u8,
+            t.into_obj(),
+            b.into_obj(),
+        )
+    }
+
+    /// `mkLetS._redArg._lam_0 x t v b nondep share1 _`: `share1 (.letE x t v b nondep)`.
+    pub fn mk_let_s_lam_0(x: O, t: O, v: O, b: O, nondep: u8, share1: O, _r: O) -> O {
+        call1(
+            &share1,
+            Expr::let_e(
+                Name::from_obj(x),
+                Expr::from_obj(t),
+                Expr::from_obj(v),
+                Expr::from_obj(b),
+                nondep != 0,
+            )
+            .into_obj(),
+        )
+    }
+    /// `mkLetS._redArg._lam_3 assertShared v bind k1 _`: `assertShared v >>= k1`.
+    pub fn mk_let_s_lam_3(assert_shared: O, v: O, to_bind: O, k1: O, _r: O) -> O {
+        bind(&to_bind, call1(&assert_shared, v), k1)
+    }
+    /// `mkLetS._redArg._lam_1 k assertShared b bind k1 v t debug`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mk_let_s_lam_1(
+        k: O,
+        assert_shared: O,
+        b: O,
+        to_bind: O,
+        k1: O,
+        v: O,
+        t: O,
+        debug: u8,
+    ) -> O {
+        if debug == 0 {
+            return call1(&k, O::boxed(0));
+        }
+        let after_v = lambda_lam_2_pap(assert_shared.clone(), b, to_bind.clone(), k1).into_obj();
+        let after_t = let_lam_3_pap(assert_shared.clone(), v, to_bind.clone(), after_v).into_obj();
+        bind(&to_bind, call1(&assert_shared, t), after_t)
+    }
+    /// `mkLetS._redArg share monad x t v b nondep`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mk_let_s_red_arg(share: O, monad: O, x: O, t: O, v: O, b: O, nondep: u8) -> O {
+        let tb = to_bind(&monad);
+        let (share1, assert_shared, is_debug) = share_ops(&share);
+        let k = let_lam_0_pap(
+            x,
+            t.clone(),
+            v.clone(),
+            b.clone(),
+            O::boxed(nondep as usize),
+            share1,
+        )
+        .into_obj();
+        let k1 = mdata_lam_1_pap(k.clone()).into_obj();
+        let kd = let_lam_1_pap(k, assert_shared, b, tb.clone(), k1, v, t).into_obj();
+        bind(&tb, is_debug, kd)
+    }
+    /// `mkLetS m share monad x t v b nondep`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mk_let_s(
+        share: Share,
+        monad: Monad,
+        x: Name,
+        t: Expr,
+        v: Expr,
+        b: Expr,
+        nondep: bool,
+    ) -> O {
+        mk_let_s_red_arg(
+            share.into_obj(),
+            monad.into_obj(),
+            x.into_obj(),
+            t.into_obj(),
+            v.into_obj(),
+            b.into_obj(),
+            nondep as u8,
+        )
+    }
+}

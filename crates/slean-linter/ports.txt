@@ -183,3 +183,11 @@ Lean.Linter.MissingDocs.mkHandlerUnsafe = missing_docs::mk_handler_unsafe
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findConstValOfKind?
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.instToMessageDataParameter
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Linter.Extra.UnnecessarySeqFocus.getPath
+# Batch AA (kernel-perf): declarations nothing references (FR33).
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.collectMacroExpansions?
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.findMatchingDecl?
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.findCodeQualitySource?
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.findCodeQualitySource
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Deprecated: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.setDeprecated
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.UnusedVariables: no reference in Lean's compiled C or slean (the Rust visitAssignments keeps its own pointer set); Mathlib's compiled C not built on this machine): Lean.Linter.UnusedVariables.insertObjImpl
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.UnusedVariables: no reference in Lean's compiled C or slean (the Rust visitAssignments keeps its own pointer set); Mathlib's compiled C not built on this machine): Lean.Linter.UnusedVariables.insertObj
