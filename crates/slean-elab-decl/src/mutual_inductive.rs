@@ -2766,10 +2766,11 @@ pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R
             .map(|()| unit())
             .map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::mutual_inductive::with_save_info_context_at_add_term_info_views(
-        m,
-        x.into_obj(),
-    )?;
+    slean_elab::info_tree::main::with_save_info_context_term(m, |m| {
+        lean_obj::closure::Closure::from_obj(x.into_obj())
+            .call(m, vec![])
+            .map_err(Exception::from_obj)
+    })?;
     Ok(())
 }
 
@@ -4153,13 +4154,15 @@ pub fn elab_inductives(
                 vars,
                 flat.clone(),
             )?;
-            lean_calls::lean::elab::mutual_inductive::mk_sum_of_products_map_at_elab_inductives(
-                m.inner_mut().inner_mut(),
-                true,
-                flat.len(),
-                0,
-                flat.clone(),
-            )?;
+            // `discard <| flatElabs.mapM fun e => MetaM.run' do mkSumOfProducts e.view.declName`
+            for e in flat.iter() {
+                use lean_types::lean::elab::mutual_inductive::InductiveViewApi as _;
+                let n = e.view_().decl_name().clone();
+                run_meta_default(m.inner_mut().inner_mut(), |mm| {
+                    lean_calls::lean::meta::mk_iff_of_inductive_prop::mk_sum_of_products(mm, n)
+                        .map(drop)
+                })?;
+            }
             let data: Vec<lean_types::lean::elab::coinductive::CoinductiveElabData> = flat
                 .iter()
                 .map(|e| {

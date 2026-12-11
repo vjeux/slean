@@ -3903,7 +3903,7 @@ fn elab_async_body(
             header.to_def_view().value().clone(),
             dynamic.into_obj(),
         ));
-        let ctx = lean_calls::lean::elab::mutual_def::command_context_info_save_at_finish_elab(m)?;
+        let ctx = crate::info_tree::main::command_context_info_save_meta(m.inner());
         let trees = {
             use lean_types::lean::core_m::StateApi as CoreStateApi;
             m.inner().inner().get_state().info_state().trees().clone()
