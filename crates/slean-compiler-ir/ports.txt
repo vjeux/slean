@@ -102,6 +102,7 @@ Lean.getIRPhases = compiler::meta_attr::get_ir_phases
 Lean.Compiler.FFI.getCFlags = compiler::ffi::get_c_flags
 Lean.Compiler.FFI.getInternalCFlags = compiler::ffi::get_internal_c_flags
 Lean.Compiler.FFI.getLinkerFlags' = compiler::ffi::get_linker_flags_prime
+# pending (own constants, off until their landing gate): Lean.Compiler.FFI.getCFlags' = compiler::ffi::get_c_flags_prime
 Lean.Compiler.FFI.getLinkerFlags = compiler::ffi::get_linker_flags
 Lean.Compiler.FFI.getInternalLinkerFlags = compiler::ffi::get_internal_linker_flags
 # Lean.Compiler.BorrowedAnnotation:
@@ -241,6 +242,8 @@ Lean.IR.declToString = compiler::ir::format::decl_to_string
 # pending (own constants, off until their landing gate): Lean.IR.instToStringDecl = compiler::ir::format::inst_to_string_decl
 # Lean.Compiler.IR.CompilerM:
 Lean.IR.LogEntry.fmt = compiler::ir::compiler_m::log_entry_fmt
+# pending (own constants, off until their landing gate): Lean.IR.tracePrefixOptionName = compiler::ir::compiler_m::trace_prefix_option_name
+# pending (own constants, off until their landing gate): Lean.IR.LogEntry.instToFormat = compiler::ir::compiler_m::log_entry_inst_to_format
 Lean.IR.Log.format = compiler::ir::compiler_m::log_format
 Lean.IR.Log.toString = compiler::ir::compiler_m::log_to_string
 Lean.IR.log = compiler::ir::compiler_m::log
@@ -334,6 +337,7 @@ _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString = compiler::l
 Lean.Compiler.LCNF.emitCForDecls = compiler::lcnf::emit_c::emit_c_for_decls
 Lean.Compiler.LCNF.emitC = compiler::lcnf::emit_c::emit_c
 # Lean.Compiler.LCNF.ToImpureType:
+# pending (own constants, off until their landing gate): Lean.Compiler.LCNF.spillLinkIdx = compiler::lcnf::to_impure_type::spill_link_idx
 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum = compiler::lcnf::to_impure_type::impure_type_for_enum
 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType? = compiler::lcnf::to_impure_type::builtin_impure_type_q_entry
 Lean.Compiler.LCNF.setImpureType = compiler::lcnf::to_impure_type::set_impure_type

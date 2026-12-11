@@ -607,3 +607,20 @@ fn get_prefix(n: &Name) -> Name {
         _ => Name::anonymous(),
     }
 }
+
+/// `def tracePrefixOptionName := `trace.compiler.ir` (own constant, spec 002 FR16).
+pub fn trace_prefix_option_name() -> Name {
+    static N: lean_obj::LeanLazy<Name> =
+        lean_obj::LeanLazy::new(|| slean_core::rt::names::name(&["trace", "compiler", "ir"]));
+    N.get().clone()
+}
+
+/// `instance : ToFormat LogEntry := ⟨LogEntry.fmt⟩` (own constant, spec 002 FR16).
+pub fn log_entry_inst_to_format() -> Obj {
+    static I: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| log_entry_fmt_pap().into_obj());
+    I.get().clone()
+}
+
+lean_obj::import! {
+    pap fn log_entry_fmt_pap() -> Closure = "l_Lean_IR_LogEntry_fmt" / 1;
+}
