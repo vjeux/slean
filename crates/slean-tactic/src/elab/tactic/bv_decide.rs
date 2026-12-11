@@ -1127,13 +1127,18 @@ fn bv_trace_run(
     })?;
     let ref_ = g.inner().inner().inner().inner().ctx().r#ref().clone();
     let final_tac = bv_trace_final_tac(&ref_, r.action(), cfg_stx, types);
-    // `withHaves`: `(tacticSeq| $(haves.push finalTac)*)`.
+    // `withHaves`: `(tacticSeq| $(haves.push finalTac)*)`, its empty separators null nodes
+    // (`SepArray.ofElems`).
     let mut seq = haves;
     seq.push(final_tac);
     let info = lean_calls::init::prelude::from_ref(&ref_, false);
     let elems = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(seq), {
         use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
-        Syntax::atom(SourceInfo::none(), LString::new(""))
+        Syntax::node(
+            SourceInfo::none(),
+            name("null"),
+            LArray::from_vec(Vec::new()),
+        )
     });
     let tac_seq = stx_node(
         &info,
