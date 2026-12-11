@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 64625a80a8d5924f
+//! ports.txt fingerprint: cec4895453a42a19
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -592,8 +592,6 @@ lean_obj::export! {
         l_Lean_logMessageKind___redArg___boxed(O, O, O) -> O; // Lean.logMessageKind._redArg (boxed)
         l_Lean_mapCoreM(O, O, O, O, O, O) -> O; // Lean.mapCoreM def (Erased, Object, Object, Object, Erased, TObject) : TObject
         l_Lean_mapCoreM___redArg(O, O, O, O) -> O; // Lean.mapCoreM._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_mkAuxDeclName(O, O, O, O, O) -> O; // Lean.mkAuxDeclName def (Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_mkAuxDeclName___redArg(O, O, O, O) -> O; // Lean.mkAuxDeclName._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_withAtLeastMaxRecDepth(O, O, O, O, O) -> O; // Lean.withAtLeastMaxRecDepth def (Erased, Erased, TObject, TObject, TObject) : TObject
         l_Lean_withAtLeastMaxRecDepth___redArg(O, O, O) -> O; // Lean.withAtLeastMaxRecDepth._redArg def (TObject, TObject, TObject) : TObject
         l_Lean_withDeclNameForAuxNaming(O, O, O, O, O, O, O) -> O; // Lean.withDeclNameForAuxNaming def (Erased, Erased, Object, TObject, Object, TObject, TObject) : TObject
@@ -771,6 +769,19 @@ lean_obj::export! {
         fn l_Lean_Core_throwMaxHeartbeat(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: &lean_obj::Nat, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Core_throwMaxHeartbeat___boxed;
         red_arg l_Lean_Core_throwMaxHeartbeat___redArg(x0, x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_throwMaxHeartbeat___redArg___boxed;
+    }
+    port "Lean.mkAuxDeclName._redArg._lam_0" = crate::core_m_ops::madn_lam_0 {
+        fn l_Lean_mkAuxDeclName___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.mkAuxDeclName._redArg._lam_1" = crate::core_m_ops::madn_lam_1 {
+        fn l_Lean_mkAuxDeclName___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.mkAuxDeclName._redArg._lam_2" = crate::core_m_ops::madn_lam_2 {
+        fn l_Lean_mkAuxDeclName___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.mkAuxDeclName" = crate::core_m_ops::mk_aux_decl_name {
+        fn l_Lean_mkAuxDeclName(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::core_m::MonadDeclNameGenerator<lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_mkAuxDeclName___redArg(x1, x2, x3, x4);
     }
     port "Lean.ImportM.runCoreM" = crate::core_m_ops::import_m_run_core_m {
         fn l_Lean_ImportM_runCoreM(x0: _ O, x1: lean_obj::Obj, x2: &lean_types::lean::environment::Context, x3: void) -> eio lean_obj::Obj;
@@ -1817,6 +1828,10 @@ lean_obj::export! {
     port "Lean.Environment.realizeConst" = crate::environment::realize_const {
         fn l_Lean_Environment_realizeConst(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: void) -> eio lean_types::Prod<lean_types::lean::environment::LeanEnvironment, lean_types::Prod<lean_types::Task<lean_types::Option<lean_types::lean::environment::Exception>>, lean_obj::Obj>>;
         boxed l_Lean_Environment_realizeConst___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel" = crate::environment::replay_kernel_port {
+        fn l___private_Lean_Environment_0__Lean_Environment_replayConsts_replayKernel(x0: bool, x1: &lean_types::lean::environment::KernelEnvironment, x2: &lean_types::lean::environment::KernelEnvironment, x3: &lean_obj::LArray<lean_types::lean::environment::EnvExtension<lean_obj::Obj>>, x4: lean_types::List<lean_types::lean::environment::AsyncConst>, x5: lean_types::lean::environment::KernelEnvironment) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::KernelEnvironment>;
+        boxed l___private_Lean_Environment_0__Lean_Environment_replayConsts_replayKernel___boxed;
     }
     port "Lean.instOrdOLeanLevel.ord" = crate::environment::inst_ord_olean_level_ord {
         fn l_Lean_instOrdOLeanLevel_ord(x0: u8 as lean_types::lean::environment::OLeanLevel, x1: u8 as lean_types::lean::environment::OLeanLevel) -> u8 as lean_types::init::data::ord::basic::Ordering;
