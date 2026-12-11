@@ -64,17 +64,23 @@ fn indent_d(m: MessageData) -> MessageData {
     lean_calls::lean::message::indent_d(m)
 }
 
+/// `logInfo msg` in `CommandElabM`.
+fn log_info(m: &mut CommandM<'_>, msg: MessageData) -> R<()> {
+    crate::log_at::log_info_cmd(m, msg)
+}
+
+/// `logInfoAt ref msg` in `CommandElabM`.
+fn log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
+    crate::log_at::log_info_at_cmd(m, r, msg)
+}
+
 lean_obj::import! {
-    /// `logInfo msg` in `CommandElabM` (as `printAxiomLike` specializes it).
-    fn log_info(m: &mut CommandM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printAxiomLike_spec__0"(msg, m..2);
-    /// `logInfoAt ref msg` in `CommandElabM` (as `elabPrint` specializes it).
-    fn log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logInfoAt___at___00Lean_Elab_Command_elabPrint_spec__0"(r, msg, m..2);
-    /// `getConstInfo n` in `CommandElabM` (as `printInduct` specializes it).
+    /// `getConstInfo n` in `CommandElabM` (as `printInduct` specializes it; runtime's
+    /// `slean_core::rt::monad_env` replaces it when it lands).
     fn get_const_info(m: &mut CommandM<'_>, n: Name) -> Result<ConstantInfo, Exception> =
         "l_Lean_getConstInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printInduct_spec__0"(n, m..2);
-    /// `throwError msg` in `CommandElabM` (as `throwUnknownId` specializes it).
+    /// `throwError msg` in `CommandElabM` (as `throwUnknownId` specializes it; elab-do's
+    /// throwError replaces it when it lands).
     fn throw_error_obj(m: &mut CommandM<'_>, msg: MessageData) -> Result<Obj, Exception> =
         "l_Lean_throwError___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_throwUnknownId_spec__0___redArg"(msg, m..2);
 }
@@ -323,12 +329,9 @@ pub fn print_induct(
 }
 
 lean_obj::import! {
-    /// `addCompletionInfo info` in `CommandElabM` (as `printId` specializes it).
-    fn add_completion_info(m: &mut CommandM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> Result<Obj, Exception> =
-        "l_Lean_Elab_addCompletionInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printId_spec__0"(info, m..2);
-    /// `collectAxioms constName` in `CommandElabM` (as `printAxiomsOf` specializes it).
-    fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> Result<LArray<Name>, Exception> =
-        "l_Lean_collectAxioms___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printAxiomsOf_spec__0"(const_name, m..2);
+    /// `collectAxioms constName`, the declaration itself, at the dictionaries it is given.
+    fn collect_axioms_at(m_ty: Obj, inst_monad: Obj, inst_monad_env: Obj, const_name: Name) -> Obj =
+        "l_Lean_collectAxioms"(m_ty, inst_monad, inst_monad_env, const_name);
     /// `MessageData.ofList ms`: `[m₁, m₂, …]`.
     fn of_list(ms: List<MessageData>) -> MessageData = "l_Lean_MessageData_ofList"(ms);
 }
@@ -742,10 +745,15 @@ pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: &RecursorV
     log_info(m, msg).map(|_| ())
 }
 
-lean_obj::import! {
-    /// `panic msg` at `TermElabM MessageData` (as `mkRuleMsg` specializes it).
-    fn panic_rule_msg(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> Result<MessageData, Exception> =
-        "l_panic___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printRecursor_mkRuleMsg_spec__1"(msg, m..6);
+/// `panic msg` at `TermElabM MessageData`: Lean's panic with `instInhabitedTermElabM`'s default
+/// action, which then runs.
+fn panic_rule_msg(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<MessageData> {
+    let inst = lean_calls::lean::elab::term::term_elab_m::inst_inhabited_term_elab_m();
+    let act: Obj = lean_calls::init::prelude::panic_core(&inst, msg);
+    let r = lean_obj::closure::Closure::from_obj(act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj)?;
+    Ok(MessageData::from_obj(r))
 }
 
 /// `printRecursor.mkRuleMsg rule` (private): `rec params motives minors indices (ctor params
@@ -1039,28 +1047,161 @@ pub mod entries {
 }
 
 lean_obj::import! {
-    /// `getConstInfo n` in `TermElabM` (as `printStructure` specializes it).
+    /// `delabConstWithSignature (universes := u)`, the delaborator itself.
+    fn delab_const_with_signature_at(m: &mut lean_types::monad::DelabM<'_>, universes: bool) -> Result<Syntax, Exception> =
+        "l_Lean_PrettyPrinter_Delaborator_delabConstWithSignature"(universes, m..6);
+    /// `PrettyPrinter.delabCore e optionsPerPos delab` (its result type erased).
+    fn delab_core(m: &mut lean_types::monad::MetaM<'_>, ty: Obj, e: Expr, options_per_pos: Obj, delab: Obj) -> Result<lean_types::Prod<Syntax, Obj>, Exception> =
+        "l_Lean_PrettyPrinter_delabCore"(ty, e, options_per_pos, delab, m..4);
+    /// `getStructureResolutionOrder structName`, the declaration itself, at the dictionaries it is given.
+    fn get_structure_resolution_order_at(m_ty: Obj, inst_monad: Obj, inst_env: Obj, struct_name: Name) -> Obj =
+        "l_Lean_getStructureResolutionOrder"(m_ty, inst_monad, inst_env, struct_name);
+}
+
+lean_obj::import! {
+    /// `getConstInfo n` in `TermElabM` (as `printStructure` specializes it; runtime's
+    /// `slean_core::rt::monad_env` replaces it when it lands).
     fn get_const_info_term(m: &mut lean_types::monad::TermM<'_>, n: Name) -> Result<ConstantInfo, Exception> =
         "l_Lean_getConstInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__5"(n, m..6);
-    /// `ofExcept x` in `TermElabM` (an error string thrown).
+    /// `ofExcept x` in `TermElabM` (an error string thrown; elab-do's throwError replaces it when it
+    /// lands).
     fn of_except_syntax(m: &mut lean_types::monad::TermM<'_>, x: Obj) -> Result<Syntax, Exception> =
         "l_Lean_ofExcept___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__0___redArg"(x, m..6);
-    /// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?` in `TermElabM`.
-    fn instantiate_struct_default_value_fn_q(m: &mut lean_types::monad::TermM<'_>, default_fn: Name, levels_q: lean_types::Option<List<lean_types::lean::level::Level>>, params: LArray<Expr>, field_val_q: Obj) -> Result<lean_types::Option<lean_types::Prod<Obj, Expr>>, Exception> =
-        "l_Lean_Meta_instantiateStructDefaultValueFn_x3f___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__8"(default_fn, levels_q, params, field_val_q, m..6);
-    /// `getStructureResolutionOrder structName` in `TermElabM`.
-    fn get_structure_resolution_order(m: &mut lean_types::monad::TermM<'_>, struct_name: Name) -> Result<LArray<Name>, Exception> =
-        "l_Lean_getStructureResolutionOrder___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__3"(struct_name, m..6);
-    /// `logInfo msg` in `TermElabM` (as `printStructure` specializes it).
-    fn log_info_term(m: &mut lean_types::monad::TermM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__2"(msg, m..6);
-    /// `printStructure._lam_1 s optionsPerPos delab`: the structure's signature, delaborated (the
-    /// lazy part of the message).
-    pap fn print_structure_signature(s: Expr, options_per_pos: Obj, delab: Obj) -> lean_obj::closure::Closure =
-        "l___private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure___lam__1___boxed" / 8;
-    /// `delabConstWithSignature (universes := u)` as a delaborator.
-    pap fn delab_const_with_signature(universes: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_PrettyPrinter_Delaborator_delabConstWithSignature___boxed" / 8;
+}
+
+/// `getStructureResolutionOrder structName`, run at `MetaM`'s `Monad` and `MonadEnv` instances
+/// (its only effects are on the environment).
+fn get_structure_resolution_order(
+    m: &mut lean_types::monad::TermM<'_>,
+    struct_name: Name,
+) -> R<LArray<Name>> {
+    let act = get_structure_resolution_order_at(
+        Obj::boxed(0),
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone()
+            .into_obj(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone()
+            .into_obj(),
+        struct_name,
+    );
+    let r = lean_obj::closure::Closure::from_obj(act)
+        .call(m.inner_mut(), vec![])
+        .map_err(Exception::from_obj)?;
+    Ok(LArray::from_obj(r))
+}
+
+/// `logInfo msg` in `TermElabM`.
+fn log_info_term(m: &mut lean_types::monad::TermM<'_>, msg: MessageData) -> R<()> {
+    crate::log_at::log_info(m, msg)
+}
+
+/// `instantiateStructDefaultValueFn? defFn (some levels) params (pure ∘ fieldMap.find?)` in
+/// `TermElabM` (`Lean/Meta/Structure.lean`), the levels given: the default function's value at
+/// `levels`, applied to `params`, then to the fields its lambdas name (each checked by defeq), an
+/// `id` wrapper dropped; `none` at a missing field, a failed check or too few lambdas.
+fn instantiate_struct_default_value(
+    m: &mut lean_types::monad::TermM<'_>,
+    def_fn: &Name,
+    levels: &List<lean_types::lean::level::Level>,
+    params: &LArray<Expr>,
+    field_map: &lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Expr>,
+) -> R<Option<Expr>> {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean::expr::ExprView;
+    use slean_meta::basic::MetaOps as _;
+    let cinfo = get_const_info_term(m, def_fn.clone())?;
+    if levels.iter().count()
+        != lean_calls::lean::declaration::level_params(&cinfo)
+            .iter()
+            .count()
+    {
+        lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
+            lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Lean.Meta.Structure"),
+                &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
+                Nat::small(202),
+                Nat::small(2),
+                &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
+            ),
+        );
+    }
+    let mut val = lean_calls::lean::core_m::instantiate_value_level_params(
+        m.inner_mut().inner_mut(),
+        &cinfo,
+        levels.clone(),
+        false,
+    )?;
+    for param in params.iter() {
+        let ExprView::Lam { body, .. } = val.view() else {
+            return Ok(None);
+        };
+        val = lean_calls::lean::expr::instantiate1(body, param);
+    }
+    loop {
+        match val.view() {
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                ..
+            } => {
+                let Some(v) = field_map
+                    .get(lean_containers::name::quick_cmp, binder_name)
+                    .cloned()
+                else {
+                    return Ok(None);
+                };
+                let vt = m.inner_mut().infer_type(v.clone())?;
+                if !m.inner_mut().is_def_eq(vt, binder_type.clone())? {
+                    return Ok(None);
+                }
+                val = lean_calls::lean::expr::instantiate1(body, &v);
+            }
+            _ => {
+                let id = crate::quot::name(&["id"]);
+                if lean_calls::lean::expr::is_app_of_arity(&val, &id, Nat::small(2)) {
+                    return Ok(Some(lean_calls::lean::expr::app_arg_bang(&val)));
+                }
+                return Ok(Some(val));
+            }
+        }
+    }
+}
+
+/// `printStructure._lam_1`: the structure's signature, delaborated (`delabCore s (delab :=
+/// delabConstWithSignature)`, then `ppTerm`), the lazy part of the message.
+fn print_structure_signature(s: Expr) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![s.into_obj()],
+        0,
+        |mm, caps, _| {
+            let delab = lean_obj::closure::Closure::from_monadic_fn_with::<
+                lean_types::monad::DelabFamily,
+            >(vec![], 0, |dm, _, _| {
+                delab_const_with_signature_at(dm, true)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+            });
+            let p = delab_core(
+                mm,
+                Obj::boxed(0),
+                Expr::from_obj(caps[0].clone()),
+                Obj::boxed(1),
+                delab.into_obj(),
+            )
+            .map_err(Value::into_obj)?;
+            let fmt = lean_calls::lean::pretty_printer::pp_term(
+                mm.inner_mut(),
+                lean_types::init::prelude::TSyntax::from_obj(p.fst().clone().into_obj()),
+            )
+            .map_err(Value::into_obj)?;
+            Ok(Obj::new_ctor(0, [fmt.into_obj(), p.snd().clone()], 0).finish())
+        },
+    )
 }
 
 /// `printStructure id levelParams numParams type ctor isUnsafe` (private): the structure's
@@ -1140,8 +1281,7 @@ fn print_structure_body(
         |meta| meta.rebind(&ctx2),
         |m| {
             let mut msg = header;
-            let delab = delab_const_with_signature(Obj::boxed(1));
-            let sig = print_structure_signature(s_e.clone(), Obj::boxed(1), delab.into_obj());
+            let sig = print_structure_signature(s_e.clone());
             msg = cat(vec![
                 msg,
                 s(" "),
@@ -1288,28 +1428,12 @@ fn print_structure_body(
                         .get()
                         .cloned()
                     {
-                        let fm = field_map.clone();
-                        let field_val = lean_obj::closure::Closure::from_monadic_fn_local::<
-                            lean_types::monad::TermFamily,
-                        >(1, move |_tm, a| {
-                            let n = Name::from_obj(a[0].clone());
-                            Ok(lean_types::Option::from_option(
-                                fm.get(lean_containers::name::quick_cmp, &n).cloned(),
-                            )
-                            .into_obj())
-                        });
-                        match instantiate_struct_default_value_fn_q(
-                            m,
-                            def_fn,
-                            lean_types::Option::some(levels.clone()),
-                            params.clone(),
-                            field_val.into_obj(),
-                        )?
-                        .get()
-                        {
-                            Some(p) => MessageData::compose(
+                        match instantiate_struct_default_value(
+                            m, &def_fn, levels, &params, &field_map,
+                        )? {
+                            Some(v) => MessageData::compose(
                                 s(" :="),
-                                lean_calls::lean::message::indent_expr(p.snd().clone()),
+                                lean_calls::lean::message::indent_expr(v),
                             ),
                             None => s(" := <error>"),
                         }
@@ -1377,4 +1501,34 @@ fn print_structure_body(
             )
         },
     )
+}
+
+/// `addCompletionInfo info` in `CommandElabM`.
+fn add_completion_info(
+    m: &mut CommandM<'_>,
+    info: lean_types::lean::elab::info_tree::types::CompletionInfo,
+) -> R<()> {
+    crate::info_tree::main::add_completion_info(m, info);
+    Ok(())
+}
+
+/// `collectAxioms constName` in `CommandElabM`: the declaration run at `CommandElabM`'s `Monad`
+/// and `MonadEnv` instances.
+fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> R<LArray<Name>> {
+    let act = collect_axioms_at(
+        Obj::boxed(0),
+        lean_calls::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+            .get()
+            .clone()
+            .into_obj(),
+        lean_calls::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
+            .get()
+            .clone()
+            .into_obj(),
+        const_name,
+    );
+    let r = lean_obj::closure::Closure::from_obj(act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj)?;
+    Ok(LArray::from_obj(r))
 }
