@@ -42,16 +42,6 @@ lean_obj::import! {
     fn resolve_path(p: FilePath) -> Obj = "l_Lake_resolvePath_x3f";
     /// `System.FilePath.isDir`
     fn is_dir(p: &FilePath) -> u8 = "l_System_FilePath_isDir";
-    /// `Lake.resolveModuleTarget` (private)
-    fn resolve_module_target(ws: &Obj, module: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveModuleTarget";
-    /// `Lake.resolveConfigDeclTarget` (private)
-    fn resolve_config_decl_target(ws: &Obj, pkg: Obj, target: Obj, decl: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveConfigDeclTarget";
-    /// `Lake.resolvePackageTarget` (private)
-    fn resolve_package_target(ws: &Obj, pkg: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolvePackageTarget";
-    /// `Lake.resolveDefaultPackageTarget` (private)
-    fn resolve_default_package_target(ws: &Obj, pkg: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveDefaultPackageTarget";
-    /// `Lake.resolveTargetInPackage` (private)
-    fn resolve_target_in_package(ws: &Obj, pkg: Obj, target: Obj, facet: Obj) -> Obj = "l___private_Lake_CLI_Build_0__Lake_resolveTargetInPackage";
 }
 
 type Cli<T> = Result<T, Obj>;
@@ -489,4 +479,251 @@ pub fn resolve_custom_target(
     let info = Obj::new_ctor(0, [pkg, name], 0).finish();
     let spec = Obj::new_ctor(0, [info, format], 1).u8(0, 1).finish();
     Obj::new_ctor(1, [spec], 0).finish()
+}
+
+// ----- The private resolvers (`resolveModuleTarget`, `resolveConfigDeclTarget`,
+// `resolveTargetInPackage`, `resolveDefaultPackageTarget`, `resolvePackageTarget`): `Except
+// CliError` results (0 `error`, 1 `ok`). A `BuildSpec` is constructor 0 of `info` and `format`
+// with the `buildable` byte; a `FacetConfig` keeps its `format` in field 3 and `buildable` in its
+// first scalar byte. `BuildInfo.facet key kind target facet` is constructor 1; `BuildKey`:
+// 1 `package`, 2 `packageModule`, 3 `packageTarget`; `CliError`: 14 `unknownFacet`, 17
+// `missingTarget`.
+
+fn ex_error(e: Obj) -> Obj {
+    Obj::new_ctor(0, [e], 0).finish()
+}
+
+fn ex_ok(a: Obj) -> Obj {
+    Obj::new_ctor(1, [a], 0).finish()
+}
+
+fn is_anonymous(n: &Obj) -> bool {
+    n.unbox() == Some(0)
+}
+
+/// `Lean.Name.append a b`.
+fn name_append(a: &Obj, b: &Obj) -> Obj {
+    use lean_types::init::prelude::Name;
+    lean_calls::init::prelude::name_append(Name::cast_ref(a).clone(), Name::cast_ref(b).clone())
+        .into_obj()
+}
+
+/// `n.toString escape`.
+fn name_to_string(n: &Obj, escape: bool) -> Obj {
+    use lean_types::init::prelude::Name;
+    lean_calls::init::data::to_string::name::to_string(Name::cast_ref(n).clone(), escape).into_obj()
+}
+
+/// `.error (CliError.unknownFacet kind facet)`.
+fn unknown_facet(kind: Obj, facet: Obj) -> Obj {
+    ex_error(Obj::new_ctor(14, [kind, facet], 0).finish())
+}
+
+/// `{ info, format, buildable }`.
+fn build_spec(info: Obj, format: Obj, buildable: u8) -> Obj {
+    Obj::new_ctor(0, [info, format], 1)
+        .u8(0, buildable)
+        .finish()
+}
+
+/// `mkConfigBuildSpec info config rfl`: the configuration's format and buildability.
+fn config_build_spec(info: Obj, config: &Obj) -> Obj {
+    let c = config.ctor().expect("a FacetConfig");
+    build_spec(info, c.field(3).clone(), c.u8(0))
+}
+
+/// `BuildInfo.facet key kind target facet`.
+fn facet_info(key: Obj, kind: Obj, target: Obj, facet: Obj) -> Obj {
+    Obj::new_ctor(1, [key, kind, target, facet], 0).finish()
+}
+
+/// `Except.map (#[·])`.
+fn map_singleton(r: Obj) -> Obj {
+    match except(r) {
+        Ok(spec) => ex_ok(singleton(spec)),
+        Err(e) => ex_error(e),
+    }
+}
+
+/// `mkBuildSpec mod.irArts`'s format: `formatQuery` at the module's IR artifacts, whose
+/// `QueryText` and `QueryJson` are the defaults (`""` and `Json.null`).
+fn ir_arts_format() -> Obj {
+    lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, args| {
+        let fmt = args[0].unbox().expect("an OutFormat");
+        LString::new(if fmt == 0 { "" } else { "null" }).into_obj()
+    })
+    .into_obj()
+}
+
+/// `resolveModuleTarget ws mod facet` (private): the module's IR artifacts without a facet,
+/// else its facet of that name (`module` kind), or `unknownFacet "module" facet`.
+fn resolve_module_target(ws: &Obj, module: Obj, facet: Obj) -> Obj {
+    let pkg = field(field(&module, 0), 0);
+    let key = Obj::new_ctor(2, [field(pkg, 2).clone(), field(&module, 1).clone()], 0).finish();
+    let kind = crate::build::infos::MODULE_KEYWORD.get().clone().into_obj();
+    if is_anonymous(&facet) {
+        let ir_arts = crate::build::facet_names::module_ir_arts_facet();
+        let info = facet_info(key, kind, module, ir_arts);
+        return ex_ok(build_spec(info, ir_arts_format(), 1));
+    }
+    let n = name_append(&kind, &facet);
+    let config = crate::config::config_target::find_module_facet_config_q(
+        lean_types::init::prelude::Name::cast_ref(&n),
+        ws,
+    );
+    match config.get() {
+        Some(config) => ex_ok(config_build_spec(facet_info(key, kind, module, n), config)),
+        None => unknown_facet(LString::new("module").into_obj(), facet),
+    }
+}
+
+/// `resolveConfigDeclTarget ws pkg decl facet` (private): a custom target's spec, else the
+/// declaration's facet (`default` without one) of its kind, or `unknownFacet kind facet`.
+fn resolve_config_decl_target(ws: &Obj, pkg: Obj, target: Obj, decl: Obj, facet: Obj) -> Obj {
+    let (name, kind, config) = (
+        field(&decl, 1).clone(),
+        field(&decl, 2).clone(),
+        field(&decl, 3).clone(),
+    );
+    if is_anonymous(&kind) {
+        return map_singleton(resolve_custom_target(
+            pkg,
+            lean_types::init::prelude::Name::from_obj(target),
+            lean_types::init::prelude::Name::from_obj(facet),
+            config,
+        ));
+    }
+    let facet = if is_anonymous(&facet) {
+        use lean_types::init::prelude::{Name, NameApi};
+        Name::str(Name::anonymous(), LString::new("default")).into_obj()
+    } else {
+        facet
+    };
+    let n = name_append(&kind, &facet);
+    let found = crate::config::facet_config::facet_config_map_get_q(
+        lean_types::init::prelude::Name::cast_ref(&n),
+        field(ws, 6),
+    );
+    match found.get() {
+        Some(fc) => {
+            let key_name = field(&pkg, 2).clone();
+            let tgt = Obj::new_ctor(0, [pkg, name.clone(), config], 0).finish();
+            let key = Obj::new_ctor(3, [key_name, name], 0).finish();
+            ex_ok(singleton(config_build_spec(
+                facet_info(key, kind, tgt, n),
+                fc,
+            )))
+        }
+        None => unknown_facet(name_to_string(&kind, true), facet),
+    }
+}
+
+/// `resolveTargetInPackage ws pkg target facet` (private): the package's target declaration,
+/// else its module, or `missingTarget pkg.baseName (target.toString false)`.
+fn resolve_target_in_package(ws: &Obj, pkg: Obj, target: Obj, facet: Obj) -> Obj {
+    use lean_types::init::prelude::Name;
+    let decl = crate::config::config_target::find_target_decl_q(Name::cast_ref(&target), &pkg);
+    if let Some(decl) = decl.get() {
+        return resolve_config_decl_target(ws, pkg, target, decl.clone(), facet);
+    }
+    let module = crate::config::config_target::package_find_target_module_q(
+        Name::cast_ref(&target).clone(),
+        pkg.clone(),
+    );
+    if let Some(m) = module.get() {
+        return map_singleton(resolve_module_target(ws, m.clone(), facet));
+    }
+    let err = Obj::new_ctor(
+        17,
+        [field(&pkg, 1).clone(), name_to_string(&target, false)],
+        0,
+    )
+    .finish();
+    ex_error(err)
+}
+
+/// `resolveDefaultPackageTarget ws pkg` (private): the specs of the package's default targets,
+/// in order, or the first error.
+fn resolve_default_package_target(ws: &Obj, pkg: Obj) -> Obj {
+    let targets = LArray::<Obj>::cast_ref(field(&pkg, 17)).clone();
+    let mut out = Vec::new();
+    for t in targets.iter() {
+        let r = resolve_target_in_package(ws, pkg.clone(), t.clone(), Obj::boxed(0));
+        match except(r) {
+            Ok(specs) => out.extend(LArray::<Obj>::cast_ref(&specs).iter().cloned()),
+            Err(e) => return ex_error(e),
+        }
+    }
+    ex_ok(LArray::from_vec(out).into_obj())
+}
+
+/// `resolvePackageTarget ws pkg facet` (private): the package's default targets without a facet,
+/// else its facet of that name (`package` kind), or `unknownFacet "package" facet`.
+fn resolve_package_target(ws: &Obj, pkg: Obj, facet: Obj) -> Obj {
+    if is_anonymous(&facet) {
+        return resolve_default_package_target(ws, pkg);
+    }
+    let kind = crate::build::infos::PACKAGE_KEYWORD
+        .get()
+        .clone()
+        .into_obj();
+    let n = name_append(&kind, &facet);
+    let config = crate::config::config_target::find_package_facet_config_q(
+        lean_types::init::prelude::Name::cast_ref(&n),
+        ws,
+    );
+    match config.get() {
+        Some(config) => {
+            let key = Obj::new_ctor(1, [field(&pkg, 2).clone()], 0).finish();
+            ex_ok(singleton(config_build_spec(
+                facet_info(key, kind, pkg, n),
+                config,
+            )))
+        }
+        None => unknown_facet(LString::new("package").into_obj(), facet),
+    }
+}
+
+/// The exported `resolveModuleTarget`.
+pub fn resolve_module_target_port(
+    ws: &Obj,
+    module: Obj,
+    facet: lean_types::init::prelude::Name,
+) -> Obj {
+    resolve_module_target(ws, module, facet.into_obj())
+}
+
+/// The exported `resolveConfigDeclTarget`.
+pub fn resolve_config_decl_target_port(
+    ws: &Obj,
+    pkg: Obj,
+    target: lean_types::init::prelude::Name,
+    decl: Obj,
+    facet: lean_types::init::prelude::Name,
+) -> Obj {
+    resolve_config_decl_target(ws, pkg, target.into_obj(), decl, facet.into_obj())
+}
+
+/// The exported `resolveTargetInPackage`.
+pub fn resolve_target_in_package_port(
+    ws: &Obj,
+    pkg: Obj,
+    target: lean_types::init::prelude::Name,
+    facet: lean_types::init::prelude::Name,
+) -> Obj {
+    resolve_target_in_package(ws, pkg, target.into_obj(), facet.into_obj())
+}
+
+/// The exported `resolveDefaultPackageTarget`.
+pub fn resolve_default_package_target_port(ws: &Obj, pkg: Obj) -> Obj {
+    resolve_default_package_target(ws, pkg)
+}
+
+/// The exported `resolvePackageTarget`.
+pub fn resolve_package_target_port(
+    ws: &Obj,
+    pkg: Obj,
+    facet: lean_types::init::prelude::Name,
+) -> Obj {
+    resolve_package_target(ws, pkg, facet.into_obj())
 }
