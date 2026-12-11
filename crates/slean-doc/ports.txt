@@ -272,6 +272,23 @@ _private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.namedParserHasAtomPrefi
 _private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrNameHasAtomsUnsafe = elab::doc_string::builtin::keywords::parser_descr_name_has_atoms_unsafe
 _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.getHandlerUnsafe = elab::doc_string::builtin::postponed::get_handler_unsafe
 
+# Lean.Elab.DocString's extension tables (runtime, from server's handoff; startup path)
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3866164309._hygCtx._hyg.2 = startup::init_fn_builtin_doc_roles
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.288960067._hygCtx._hyg.2 = startup::init_fn_builtin_doc_code_blocks
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.966400761._hygCtx._hyg.2 = startup::init_fn_builtin_doc_directives
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1692624857._hygCtx._hyg.2 = startup::init_fn_builtin_doc_commands
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3328340222._hygCtx._hyg.2 = startup::init_fn_builtin_code_suggestions
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4070225551._hygCtx._hyg.2 = startup::init_fn_builtin_code_block_suggestions
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2 = startup::init_fn_code_suggestion_ext
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4042854543._hygCtx._hyg.2 = startup::init_fn_code_block_suggestion_ext
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2 = startup::init_fn_doc_role_ext
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4181173906._hygCtx._hyg.2 = startup::init_fn_doc_code_block_ext
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1381276721._hygCtx._hyg.2 = startup::init_fn_doc_directive_ext
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3145482433._hygCtx._hyg.2 = startup::init_fn_doc_command_ext
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2 = startup::init_lams::export_entry_set_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2 = startup::init_lams::finalize_import_lam_1
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2 = startup::init_lams::add_entry_map_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2 = startup::init_lams::export_entry_map_lam_1
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4 = options_startup::init_fn_linter_doc_deferred
 # register_builtin_option initFns, continued (compiler-ir, for the modules' owners, agreed per module)
