@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 58f6d86739623059
+//! ports.txt fingerprint: b520e157595bdcdb
 
 lean_obj::export! {
     module lean = "Lean";
@@ -64,100 +64,6 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
-}
-
-lean_obj::export! {
-    module lean_cadical_internal = "Lean.Cadical.Internal";
-    initializers runtime_initialize_Lean_Cadical_Internal, meta_initialize_Lean_Cadical_Internal, initialize_Lean_Cadical_Internal;
-    imports [
-        Init_Data_String_Bootstrap: runtime_initialize_Init_Data_String_Bootstrap, initialize_Init_Data_String_Bootstrap;
-        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
-        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
-    ];
-    phases runtime [runtime_initialize_Init_Data_String_Bootstrap, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_System_IO] meta [];
-    forward [
-        l_Lean_Cadical_Internal_Status_ctorElim(O, O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Cadical.Internal.Status.ctorElim (boxed)
-        l_Lean_Cadical_Internal_Status_ctorElim___redArg(O) -> O; // Lean.Cadical.Internal.Status.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_ctorElim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.ctorElim._redArg (boxed)
-        l_Lean_Cadical_Internal_Status_ofNat(O) -> u8; // Lean.Cadical.Internal.Status.ofNat def (@& TObject) : UInt8
-        l_Lean_Cadical_Internal_Status_ofNat___boxed(O) -> O; // Lean.Cadical.Internal.Status.ofNat (boxed)
-        l_Lean_Cadical_Internal_Status_satisfiable_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_satisfiable_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim (boxed)
-        l_Lean_Cadical_Internal_Status_satisfiable_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim._redArg def (@& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_satisfiable_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim._redArg (boxed)
-        l_Lean_Cadical_Internal_Status_toInt32(u8) -> u32; // Lean.Cadical.Internal.Status.toInt32 def (UInt8) : UInt32
-        l_Lean_Cadical_Internal_Status_toInt32___boxed(O) -> O; // Lean.Cadical.Internal.Status.toInt32 (boxed)
-        l_Lean_Cadical_Internal_Status_unknown_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.unknown.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_unknown_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.unknown.elim (boxed)
-        l_Lean_Cadical_Internal_Status_unknown_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.unknown.elim._redArg def (@& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_unknown_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.unknown.elim._redArg (boxed)
-        l_Lean_Cadical_Internal_Status_unsatisfiable_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim (boxed)
-        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim._redArg def (@& TObject) : TObject
-        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim._redArg (boxed)
-        l_Lean_Cadical_Internal_instDecidableEqStatus(u8, u8) -> u8; // Lean.Cadical.Internal.instDecidableEqStatus def (UInt8, UInt8) : UInt8
-        l_Lean_Cadical_Internal_instDecidableEqStatus___boxed(O, O) -> O; // Lean.Cadical.Internal.instDecidableEqStatus (boxed)
-    ];
-    extern_boxed [
-        l_Lean_Cadical_Internal_Solver_active___boxed = lean_cadical_solver_active(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.active (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_add___boxed = lean_cadical_solver_add(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.add (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_assume___boxed = lean_cadical_solver_assume(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.assume (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_clause___boxed = lean_cadical_solver_clause(O borrowed, O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.clause (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_conclude___boxed = lean_cadical_solver_conclude(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.conclude (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_configurations___boxed = lean_cadical_solver_configurations(void) -> O; // Lean.Cadical.Internal.Solver.configurations (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_configure___boxed = lean_cadical_solver_configure(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.configure (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_constrain___boxed = lean_cadical_solver_constrain(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.constrain (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_constraintFailed___boxed = lean_cadical_solver_constraint_failed(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.constraintFailed (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_failed___boxed = lean_cadical_solver_failed(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.failed (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_fixed___boxed = lean_cadical_solver_fixed(O borrowed, u32, void) -> u32; // Lean.Cadical.Internal.Solver.fixed (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_flip___boxed = lean_cadical_solver_flip(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.flip (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_flippable___boxed = lean_cadical_solver_flippable(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.flippable (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_freeze___boxed = lean_cadical_solver_freeze(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.freeze (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_frozen___boxed = lean_cadical_solver_frozen(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.frozen (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_get___boxed = lean_cadical_solver_get(O borrowed, O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.get (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_inconsistent___boxed = lean_cadical_solver_inconsistent(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.inconsistent (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_irredundant___boxed = lean_cadical_solver_irredundant(O borrowed, void) -> u64; // Lean.Cadical.Internal.Solver.irredundant (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isPreprocessingOption___boxed = lean_cadical_solver_is_preprocessing_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isPreprocessingOption (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isValidConfiguration___boxed = lean_cadical_solver_is_valid_configuration(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidConfiguration (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isValidLimit___boxed = lean_cadical_solver_is_valid_limit(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.isValidLimit (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isValidLongOption___boxed = lean_cadical_solver_is_valid_long_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidLongOption (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_isValidOption___boxed = lean_cadical_solver_is_valid_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidOption (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_limit___boxed = lean_cadical_solver_limit(O borrowed, O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.limit (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_lookahead___boxed = lean_cadical_solver_lookahead(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.lookahead (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_melt___boxed = lean_cadical_solver_melt(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.melt (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_new___boxed = lean_cadical_solver_new(void) -> O; // Lean.Cadical.Internal.Solver.new (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_optimize___boxed = lean_cadical_solver_optimize(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.optimize (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_phase___boxed = lean_cadical_solver_phase(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.phase (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_redundant___boxed = lean_cadical_solver_redundant(O borrowed, void) -> u64; // Lean.Cadical.Internal.Solver.redundant (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_resetAssumptions___boxed = lean_cadical_solver_reset_assumptions(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resetAssumptions (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_resetConstraint___boxed = lean_cadical_solver_reset_constraint(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resetConstraint (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_resize___boxed = lean_cadical_solver_resize(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.resize (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_resources___boxed = lean_cadical_solver_resources(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resources (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_setLongOption___boxed = lean_cadical_solver_set_long_option(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.setLongOption (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_set___boxed = lean_cadical_solver_set(O borrowed, O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.set (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_simplify___boxed = lean_cadical_solver_simplify(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.simplify (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_solve___boxed = lean_cadical_solver_solve(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.solve (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_state___boxed = lean_cadical_solver_state(O borrowed, void) -> u16; // Lean.Cadical.Internal.Solver.state (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_statistics___boxed = lean_cadical_solver_statistics(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.statistics (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_status___boxed = lean_cadical_solver_status(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.status (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_terminate___boxed = lean_cadical_solver_terminate(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.terminate (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_unphase___boxed = lean_cadical_solver_unphase(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.unphase (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_usage___boxed = lean_cadical_solver_usage(void) -> O; // Lean.Cadical.Internal.Solver.usage (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_val___boxed = lean_cadical_solver_val(O borrowed, u32, void) -> u32; // Lean.Cadical.Internal.Solver.val (boxed, over its extern symbol)
-        l_Lean_Cadical_Internal_Solver_vars___boxed = lean_cadical_solver_vars(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.vars (boxed, over its extern symbol)
-    ];
-    aliases [l_Lean_Cadical_Internal_instHashableStatus, l_Lean_Cadical_Internal_instReprStatus];
-    globals [l_Lean_Cadical_Internal_signature, l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl];
-    scalar_globals [l_Lean_Cadical_Internal_instInhabitedStatus: u8, l_Lean_Cadical_Internal_instInhabitedStatus_default: u8];
-    port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::derived::lean_cadical_internal_inst_hashable_status_hash {
-        fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
-        boxed l_Lean_Cadical_Internal_instHashableStatus_hash___boxed;
-    }
-    port "Lean.Cadical.Internal.instReprStatus.repr" = crate::derived::lean_cadical_internal_inst_repr_status_repr {
-        fn l_Lean_Cadical_Internal_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::internal::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Cadical_Internal_instReprStatus_repr___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -9284,6 +9190,8 @@ lean_obj::export! {
         l_Lean_instMonadLCtxOfMonadLift(O, O, O, O) -> O; // Lean.instMonadLCtxOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_instMonadLCtxOfMonadLift___redArg(O, O) -> O; // Lean.instMonadLCtxOfMonadLift._redArg def (TObject, TObject) : TObject
         l_Lean_mkLocalDeclEx___boxed(O, O, O, O, O) -> O; // Lean.mkLocalDeclEx (boxed)
+        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg def (Object, @& TObject) : Object
+        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg___boxed(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg (boxed)
         lean_local_ctx_find(O, O) -> O; // Lean.LocalContext.find? def (Object, TObject) : TObject
         lean_local_ctx_num_indices(O) -> O; // Lean.LocalContext.numIndices def (Object) : TObject
         lean_local_decl_binder_info(O) -> u8; // Lean.LocalDecl.binderInfoEx def (Object) : UInt8
@@ -13243,5 +13151,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean, lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_metavarcontext, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_occurscheck, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
+    entry_points [lean, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_metavarcontext, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_occurscheck, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
 }
