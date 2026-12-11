@@ -1089,3 +1089,6 @@ Lean.Meta.withLocalDeclsDND = generic::with_local_decls_dnd
 Lean.MVarId.freshenLCtxUserNamesSinceIdx = generic::freshen_lctx_user_names_since_idx
 Lean.Meta.MetaM.toIO = basic_misc::exports::meta_m_to_io
 Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_decl_no_local_instance_update
+# pending (batch off until the landing gate): Lean.Meta.AbstractMVars.abstractExprMVars = abstract_mvars::exports::abstract_expr_mvars_e
+# pending (batch off until the landing gate): Lean.Meta.AbstractMVars.mkFreshId = abstract_mvars::exports::mk_fresh_id_e
+# pending (batch off until the landing gate): Lean.Meta.AbstractMVars.mkFreshFVarId = abstract_mvars::exports::mk_fresh_fvar_id_e

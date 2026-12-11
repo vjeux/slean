@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a2ca0cf3cead1c0c
+//! ports.txt fingerprint: 61eb73f15689577c
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6370,6 +6370,19 @@ lean_obj::export! {
     port "Lean.Expr.instantiateLevelParams" = crate::level_params::exports::instantiate_level_params {
         fn l_Lean_Expr_instantiateLevelParams(x0: &lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_instantiateLevelParams___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_abstractmvars_pending;
+    port "Lean.Meta.AbstractMVars.abstractExprMVars" = crate::abstract_mvars::exports::abstract_expr_mvars_e {
+        fn l_Lean_Meta_AbstractMVars_abstractExprMVars(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::abstract_m_vars::State) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.AbstractMVars.mkFreshId" = crate::abstract_mvars::exports::mk_fresh_id_e {
+        fn l_Lean_Meta_AbstractMVars_mkFreshId(x0: lean_types::lean::meta::abstract_m_vars::State) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.AbstractMVars.mkFreshFVarId" = crate::abstract_mvars::exports::mk_fresh_fvar_id_e {
+        fn l_Lean_Meta_AbstractMVars_mkFreshFVarId(x0: lean_types::lean::meta::abstract_m_vars::State) -> lean_obj::Obj;
     }
 }
 

@@ -35,6 +35,9 @@ struct State {
     mvars: Vec<Expr>,
     lmap: FxHashMap<LevelMVarId, Level>,
     emap: FxHashMap<MVarId, Expr>,
+    /// The insertions into `lmap`/`emap`, in order (to rebuild Lean's maps for the exports).
+    lmap_log: Vec<(LevelMVarId, Level)>,
+    emap_log: Vec<(MVarId, Expr)>,
     abstract_levels: bool,
 }
 
@@ -96,6 +99,7 @@ impl State {
                 let p = Level::param(param_id.clone());
                 self.next_param_idx += 1;
                 self.lmap.insert(a0.clone(), p.clone());
+                self.lmap_log.push((a0.clone(), p.clone()));
                 self.param_names.push(param_id);
                 p
             }
@@ -176,6 +180,7 @@ impl State {
                     decl.user_name().clone()
                 };
                 self.emap.insert(mvar_id.clone(), fvar.clone());
+                self.emap_log.push((mvar_id.clone(), fvar.clone()));
                 self.fvars.push(fvar.clone());
                 self.mvars.push(e.clone());
                 self.lctx = lc::local_context::mk_local_decl(
@@ -189,6 +194,87 @@ impl State {
                 fvar
             }
         }
+    }
+}
+
+type LeanState = lean_types::lean::meta::abstract_m_vars::State;
+
+impl State {
+    /// The Rust state of a Lean `AbstractMVars.State` (its maps copied for lookups).
+    fn of_lean(s: &LeanState) -> State {
+        use lean_types::lean::meta::abstract_m_vars::StateApi as _;
+        let lmap = lean_calls::lean_std::data::hash_map::basic::to_list(
+            lc::level::INST_B_EQ_LEVEL_M_VAR_ID.get(),
+            lc::level::INST_HASHABLE_LEVEL_M_VAR_ID.get(),
+            s.lmap().clone(),
+        )
+        .iter()
+        .map(|p| (p.fst().clone(), p.snd().clone()))
+        .collect();
+        let emap = lean_calls::lean_std::data::hash_map::basic::to_list(
+            lc::expr::INST_B_EQ_M_VAR_ID.get(),
+            lc::expr::INST_HASHABLE_M_VAR_ID.get(),
+            s.emap().clone(),
+        )
+        .iter()
+        .map(|p| (p.fst().clone(), p.snd().clone()))
+        .collect();
+        State {
+            ngen: s.ngen().clone(),
+            lctx: s.lctx().clone(),
+            mctx: s.mctx().clone(),
+            next_param_idx: s.next_param_idx().to_small().unwrap_or(usize::MAX),
+            param_names: s.param_names().iter().cloned().collect(),
+            fvars: s.fvars().iter().cloned().collect(),
+            mvars: s.mvars().iter().cloned().collect(),
+            lmap,
+            emap,
+            lmap_log: Vec::new(),
+            emap_log: Vec::new(),
+            abstract_levels: s.abstract_levels(),
+        }
+    }
+
+    /// Back to a Lean state: `orig`'s maps with this run's insertions applied in order (Lean's
+    /// own `Std.HashMap.insert`, so the maps are laid out as Lean's would be).
+    fn into_lean(self, orig: &LeanState) -> LeanState {
+        use lean_types::lean::meta::abstract_m_vars::StateApi as _;
+        let lmap = self
+            .lmap_log
+            .into_iter()
+            .fold(orig.lmap().clone(), |m, (k, v)| {
+                lean_calls::lean_std::data::hash_map::basic::insert(
+                    lc::level::INST_B_EQ_LEVEL_M_VAR_ID.get().clone(),
+                    lc::level::INST_HASHABLE_LEVEL_M_VAR_ID.get().clone(),
+                    m,
+                    k,
+                    v,
+                )
+            });
+        let emap = self
+            .emap_log
+            .into_iter()
+            .fold(orig.emap().clone(), |m, (k, v)| {
+                lean_calls::lean_std::data::hash_map::basic::insert(
+                    lc::expr::INST_B_EQ_M_VAR_ID.get().clone(),
+                    lc::expr::INST_HASHABLE_M_VAR_ID.get().clone(),
+                    m,
+                    k,
+                    v,
+                )
+            });
+        LeanState::mk(
+            self.ngen,
+            self.lctx,
+            self.mctx,
+            Nat::small(self.next_param_idx),
+            LArray::from_vec(self.param_names),
+            LArray::from_vec(self.fvars),
+            LArray::from_vec(self.mvars),
+            lmap,
+            emap,
+            self.abstract_levels,
+        )
     }
 }
 
@@ -210,6 +296,8 @@ pub fn abstract_mvars(
         mvars: Vec::new(),
         lmap: FxHashMap::default(),
         emap: FxHashMap::default(),
+        lmap_log: Vec::new(),
+        emap_log: Vec::new(),
         abstract_levels: levels,
     };
     let e = s.abstract_expr_mvars(&e);
@@ -253,6 +341,25 @@ pub fn open_abstract_mvars_result(
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `AbstractMVars.abstractExprMVars e` at `StateM State`: the term and the final state.
+    pub fn abstract_expr_mvars_e(e: Expr, s: LeanState) -> lean_obj::Obj {
+        let mut st = State::of_lean(&s);
+        let r = st.abstract_expr_mvars(&e);
+        lean_types::Prod::new(r, st.into_lean(&s)).into_obj()
+    }
+    /// `AbstractMVars.mkFreshId`: the name generator's current name, the generator advanced.
+    pub fn mk_fresh_id_e(s: LeanState) -> lean_obj::Obj {
+        let mut st = State::of_lean(&s);
+        let n = st.mk_fresh_id();
+        lean_types::Prod::new(n, st.into_lean(&s)).into_obj()
+    }
+    /// `AbstractMVars.mkFreshFVarId`: `{ name := ← mkFreshId }`.
+    pub fn mk_fresh_fvar_id_e(s: LeanState) -> lean_obj::Obj {
+        let mut st = State::of_lean(&s);
+        let n = st.mk_fresh_id();
+        lean_types::Prod::new(FVarId::mk(n), st.into_lean(&s)).into_obj()
+    }
     use super::*;
 
     /// `Lean.Meta.abstractMVars`.
