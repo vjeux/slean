@@ -165,10 +165,6 @@ pub mod style_entries {
 // ----- `mkMissingFieldsHint`
 
 lean_obj::import! {
-    /// `newFields`: each `fieldName := value` (the value delaborated, or `_`) (this module's
-    /// specialization of `Array.mapM`).
-    fn map_fields(m: &mut lean_types::monad::MetaM<'_>, size: usize, i: usize, fields: lean_obj::Obj) -> Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> =
-        "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__2"(size, i, fields, m..4);
     pap fn code_action_title_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_StructInst_mkMissingFieldsHint___lam__0___boxed" / 1;
 }
 
@@ -438,4 +434,76 @@ fn panic_slice(msg: lean_obj::LString) -> lean_obj::Obj {
     .finish();
     let inst = <lean_types::init::prelude::Inhabited<Obj> as Value>::from_obj(default);
     lean_calls::init::prelude::panic_core(&inst, msg)
+}
+
+/// `newFields`: each `fieldName := value`, the value delaborated (with `pp.mvars` off) and
+/// pretty-printed as a term, or `_`.
+fn map_fields(
+    m: &mut lean_types::monad::MetaM<'_>,
+    _size: usize,
+    _start: usize,
+    fields: lean_obj::Obj,
+) -> Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::ContextApi as _;
+    let fields = lean_obj::LArray::<Obj>::from_obj(fields);
+    let mut out = Vec::new();
+    for p in fields.iter() {
+        let c = p.ctor().expect("a pair");
+        let field_name = <lean_types::init::prelude::Name as Value>::from_obj(c.field(0).clone());
+        let value = match c.field(1).ctor() {
+            Some(v) => {
+                let val = <lean_types::lean::expr::Expr as Value>::from_obj(v.field(0).clone());
+                // `withOptions (pp.mvars.set · false)` (a violation report when recording deps).
+                let recording = m.inner().ctx().is_recording_deps();
+                let stx = slean_meta::synth_instance::with_options_unrestricted_meta(
+                    m,
+                    move |opts| {
+                        if recording {
+                            lean_calls::lean::core_m::report_violation(opts)
+                        } else {
+                            lean_calls::lean::data::options::set_bool(
+                                opts,
+                                name(&["pp", "mvars"]),
+                                false,
+                            )
+                        }
+                    },
+                    &|m| {
+                        let empty = <lean_types::lean_std::data::tree_map::basic::TreeMap<
+                            Nat,
+                            lean_types::lean::data::options::Options,
+                        > as Value>::from_obj(Obj::boxed(1));
+                        lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+                            m,
+                            val.clone(),
+                            empty,
+                        )
+                    },
+                )?;
+                let stx = <Syntax as Value>::from_obj(stx.into_obj());
+                let fmt = lean_calls::lean::pretty_printer::pp_category(
+                    m.inner_mut(),
+                    name(&["term"]),
+                    stx,
+                )?;
+                let width = lean_calls::init::data::format::basic::DEF_WIDTH
+                    .get()
+                    .clone();
+                lean_calls::init::data::format::basic::pretty(
+                    fmt,
+                    &width,
+                    Nat::from_u64(0),
+                    Nat::from_u64(0),
+                )
+            }
+            None => LString::new("_"),
+        };
+        let n = lean_calls::init::data::to_string::name::to_string(field_name, true);
+        out.push(LString::new(&format!(
+            "{} := {}",
+            n.as_str(),
+            value.as_str()
+        )));
+    }
+    Ok(lean_obj::LArray::from_vec(out))
 }
