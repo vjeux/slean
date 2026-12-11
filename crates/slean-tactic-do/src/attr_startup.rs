@@ -110,13 +110,6 @@ pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
 
 /// `builtin_initialize registerBuiltinAttribute mkSpecAttr` (Attr.lean:720): the `spec`
 /// attribute.
-pub fn init_fn_spec_attr() -> Result<Obj, IoError> {
-    lean_calls::lean::attributes::register_builtin_attribute(
-        lean_calls::lean::elab::tactic::r#do::attr::MK_SPEC_ATTR
-            .get()
-            .clone(),
-    )
-}
 
 /// `builtin_initialize specInvariantAttr : TagAttribute ← registerTagAttribute
 /// `spec_invariant_type "marks a type as an invariant type for the `mvcgen` tactic"`
@@ -154,7 +147,189 @@ pub fn init_fn_spec_invariant_validate(
 
 mod imports {
     lean_obj::import! {
+        pub pap fn spec_attr_add(leaf: lean_obj::Obj, throw: lean_obj::Obj, elab: lean_obj::Obj, tactic: lean_obj::Obj, r#do: lean_obj::Obj, lean: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1___boxed" / 12;
+        pub pap fn spec_attr_throw() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__0___boxed" / 6;
+        pub pap fn spec_attr_erase(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed" / 5;
         /// `specInvariantAttr`'s `validate`: a pap of its `_lam_0`, which ports.txt provides.
         pub pap fn spec_invariant_validate() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn___lam__0_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2____boxed" / 4;
     }
+}
+
+/// `mkSpecAttr`'s `add` (`_lam_1`; six hoisted values first: the empty `NameMap`, the
+/// `throwError` closure and the strings of the trace class and syntax kind), at `go.run {} {}`:
+/// the declaration must exist; its priority from `stx[1]`; then, each failure trying the next,
+/// a legacy `Std.Do.Triple` spec (Do's `specAttr`), a new-metatheory spec (VCGen's), and an
+/// equality spec (the `mvcgen_simp` attribute's `add` on `` `(attr| mvcgen_simp) `` with the
+/// priority, then VCGen's simp specs), the last failure traced and reported.
+#[allow(clippy::too_many_arguments)]
+pub fn spec_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _leaf: Obj,
+    _throw: Obj,
+    _elab: Obj,
+    _tactic: Obj,
+    _do: Obj,
+    _lean: Obj,
+    decl: Obj,
+    stx: &Obj,
+    kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::except::try_catch;
+    use lean_types::ListApi as _;
+    use lean_types::init::prelude::{Syntax, SyntaxApi as _};
+    use lean_types::lean::attributes::{AttributeImplApi as _, AttributeKind};
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::exception::{Exception, ExceptionApi as _};
+    let decl = Name::from_obj(decl);
+    let stx = Syntax::cast_ref(stx).clone();
+    let attr_kind = AttributeKind::from_repr(kind);
+    slean_meta::startup::run_meta(c, |m| {
+        slean_core::rt::monad_env::get_async_const_info(m, decl.clone(), false)?;
+        let prio_stx = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
+        let prio =
+            lean_calls::lean::attributes::get_attr_param_opt_prio(m.inner_mut(), prio_stx.clone())?;
+        let do_ext = lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR.get();
+        let vcgen_ext = lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR_.get();
+        try_catch(
+            m,
+            |m| {
+                crate::do_::attr::do_add_spec_theorem_from_const(m, do_ext, &decl, &prio, attr_kind)
+            },
+            |m, _| {
+                try_catch(
+                    m,
+                    |m| {
+                        crate::do_::attr::add_spec_theorem_from_const(
+                            m, vcgen_ext, &decl, &prio, attr_kind,
+                        )
+                    },
+                    |m, _| {
+                        let imp = match lean_calls::lean::attributes::get_builtin_attribute_impl(
+                            name_of(&["mvcgen_simp"]),
+                        ) {
+                            Ok(imp) => imp,
+                            Err(e) => {
+                                let r = slean_core::rt::core_m::CoreOps::ref_(m.inner());
+                                let text = lean_calls::init::system::io_error::to_string(e);
+                                return Err(Exception::error(
+                                    r,
+                                    slean_core::rt::message::of_text_string(text),
+                                ));
+                            }
+                        };
+                        try_catch(
+                            m,
+                            |m| {
+                                // `` `(attr| mvcgen_simp) ``: `Lean.Parser.Attr.simple` over the
+                                // macro-scoped identifier and an empty null node, positioned at
+                                // the reference; `setArg 3` (out of range) keeps it.
+                                let (main, scope, r) = {
+                                    let ctx = m.inner().ctx();
+                                    let cold = ctx.to_cold();
+                                    (
+                                        cold.quot_context().clone(),
+                                        cold.curr_macro_scope().clone(),
+                                        slean_core::rt::core_m::CoreOps::ref_(m.inner()),
+                                    )
+                                };
+                                let info = lean_calls::init::prelude::from_ref(&r, false);
+                                let ident = Syntax::ident(
+                                    info.clone(),
+                                    lean_calls::init::prelude::to_raw_substring_prime(
+                                        LString::new("mvcgen_simp"),
+                                    ),
+                                    lean_calls::init::prelude::lean_add_macro_scope(
+                                        main,
+                                        name_of(&["mvcgen_simp"]),
+                                        scope,
+                                    ),
+                                    lean_types::List::nil(),
+                                );
+                                let null = Syntax::node(
+                                    info.clone(),
+                                    name_of(&["null"]),
+                                    lean_obj::LArray::new(),
+                                );
+                                let new_stx = lean_calls::init::prelude::node2(
+                                    info,
+                                    name_of(&["Lean", "Parser", "Attr", "simple"]),
+                                    ident,
+                                    null,
+                                );
+                                let new_stx = lean_calls::init::syntax::set_arg(
+                                    new_stx,
+                                    &lean_obj::Nat::small(3),
+                                    prio_stx.clone(),
+                                );
+                                lean_obj::closure::Closure::from_obj(imp.add().clone())
+                                    .call(
+                                        m.inner_mut(),
+                                        vec![
+                                            decl.clone().into_obj(),
+                                            new_stx.into_obj(),
+                                            Obj::boxed(kind as usize),
+                                        ],
+                                    )
+                                    .map_err(Exception::from_obj)?;
+                                crate::do_::attr::add_simp_spec_theorems_from_const(
+                                    m, vcgen_ext, &decl, &prio, attr_kind,
+                                )
+                            },
+                            |m, e| {
+                                let cls = name_of(&["Elab", "Tactic", "Do", "specAttr"]);
+                                if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &cls) {
+                                    let msg = slean_core::m!(
+                                        "Reason for failure to apply spec attribute: ",
+                                        lean_calls::lean::exception::to_message_data(e)
+                                    );
+                                    slean_core::rt::trace::add_trace(m, &cls, msg)?;
+                                }
+                                slean_meta::imports::throw_error_meta(
+                                    m,
+                                    slean_core::m!(
+                                        "Invalid 'spec': target was neither a Hoare triple specification nor a 'simp' lemma"
+                                    ),
+                                )
+                            },
+                        )
+                    },
+                )
+            },
+        )
+    })?;
+    Ok(Obj::boxed(0))
+}
+
+/// `mkSpecAttr`'s `erase` (`_lam_2`; the attribute's name captured): the default.
+pub fn spec_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_meta::startup::attr_cannot_be_erased(c, &attr)
+}
+
+/// `builtin_initialize registerBuiltinAttribute mkSpecAttr` (after compilation, ref
+/// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr`): its `initFn`, the implementation's closures paps
+/// of the exported lambdas with the compiled closed term's values (spec 002 FR26).
+pub fn init_fn_spec_attr() -> Result<Obj, IoError> {
+    let lean = Shared::new(LString::new("Lean")).into_inner().into_obj();
+    let elab = Shared::new(LString::new("Elab")).into_inner().into_obj();
+    let tactic = Shared::new(LString::new("Tactic")).into_inner().into_obj();
+    let do_ = Shared::new(LString::new("Do")).into_inner().into_obj();
+    slean_meta::startup::register_builtin_attribute(
+        name_of(&["Lean", "Elab", "Tactic", "Do", "SpecAttr", "mkSpecAttr"]),
+        name_of(&["spec"]),
+        "Marks Hoare triple specifications and simp theorems for use with `vcgen`",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        imports::spec_attr_add(
+            Obj::boxed(1),
+            imports::spec_attr_throw().into_obj(),
+            elab,
+            tactic,
+            do_,
+            lean,
+        ),
+        imports::spec_attr_erase(Shared::new(name_of(&["spec"])).into_inner().into_obj()),
+    )
 }
