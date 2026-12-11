@@ -2739,3 +2739,69 @@ pub fn mk_do_elem_elab_attribute_unsafe(
         r#ref,
     )
 }
+
+/// `warnIntrinsicExperimental kw what` (src/Lean/Elab/Do/Basic.lean; runtime's, from elab-do):
+/// unless `experimental.intrinsic` is set, a warning at `kw` that `what` is experimental
+/// (monad-generic; `MonadOptions`' instance is its `getOptions`).
+pub fn warn_intrinsic_experimental(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    mlog: lean_types::lean::log::MonadLog<lean_obj::Obj>,
+    ctx: lean_types::lean::message::AddMessageContext<lean_obj::Obj>,
+    opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    kw: lean_types::init::prelude::Syntax,
+    what: lean_types::lean::message::MessageData,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    let bind = Closure::cast_ref(monad.to_bind().bind()).clone();
+    let get_options = opts.as_obj().clone();
+    let caps = vec![
+        monad.into_obj(),
+        mlog.into_obj(),
+        ctx.into_obj(),
+        opts.into_obj(),
+        kw.into_obj(),
+        what.into_obj(),
+    ];
+    let k = Closure::from_fn_with(caps, 1, |c, a| {
+        let o = a[0].clone();
+        use lean_types::lean::data::options::OptionApi as _;
+        use lean_types::lean::message::MessageData;
+        let opt = lean_calls::lean::elab::r#do::basic::INTRINSIC.get();
+        let on = lean_calls::lean::data::options::option_get_bool(
+            lean_types::lean::data::options::Options::from_obj(o),
+            opt.name().clone(),
+            opt.def_value().get(),
+        );
+        if on {
+            let m = lean_types::init::prelude::Monad::<lean_obj::Obj>::cast_ref(&c[0]);
+            return Closure::cast_ref(m.to_applicative().to_pure().pure())
+                .apply2(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0));
+        }
+        let s =
+            |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+        let msg = MessageData::compose(
+            MessageData::compose(s("The "), MessageData::from_obj(c[5].clone())),
+            s(
+                " is part of the experimental intrinsic verification syntax; `set_option experimental.intrinsic true` acknowledges its experimental status and silences this warning.",
+            ),
+        );
+        // `logWarningAt kw msg`
+        lean_calls::lean::log::log_at(
+            lean_types::init::prelude::Monad::from_obj(c[0].clone()),
+            lean_types::lean::log::MonadLog::from_obj(c[1].clone()),
+            lean_types::lean::message::AddMessageContext::from_obj(c[2].clone()),
+            lean_types::lean::data::options::MonadOptions::from_obj(c[3].clone()),
+            lean_types::init::prelude::Syntax::from_obj(c[4].clone()),
+            msg,
+            1,
+            false,
+        )
+    });
+    bind.apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        get_options,
+        k.into_obj(),
+    )
+}
