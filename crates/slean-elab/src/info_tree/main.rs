@@ -661,9 +661,16 @@ pub fn partial_context_info_format(ctx: PartialContextInfo) -> Format {
             ftext(&format!("parent[{}]", n.as_str()))
         }
         PartialContextInfoView::AutoImplicitCtx { auto_implicits } => {
-            let l = List::from_vec(auto_implicits.iter().cloned().collect());
-            let s = lean_calls::lean::elab::info_tree::main::expr_list_to_string_at_partial_context_info_format(&l);
-            ftext(&format!("autoImplicits[#{}]", s.as_str()))
+            // `toString autoImplicits.toList`: `[e₁, e₂]` (`Expr.dbgToString`)
+            let items: Vec<String> = auto_implicits
+                .iter()
+                .map(|e| {
+                    lean_calls::lean::expr::dbg_to_string(e)
+                        .as_str()
+                        .to_string()
+                })
+                .collect();
+            ftext(&format!("autoImplicits[#[{}]]", items.join(", ")))
         }
         _ => unreachable!("PartialContextInfo has three constructors"),
     }
@@ -980,10 +987,16 @@ pub fn completion_info_format(
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
     use lean_types::lean::elab::info_tree::types::CompletionInfoView;
+    // `Option.format` (`format e` is `Expr.dbgToString`)
     let opt = |e: &LOption<Expr>| {
-        lean_calls::lean::elab::info_tree::main::option_expr_format_at_completion_info_format(
-            e.clone(),
-        )
+        use lean_types::OptionApi as _;
+        match e.get() {
+            None => ftext("none"),
+            Some(e) => fapp(
+                ftext("some "),
+                ftext(lean_calls::lean::expr::dbg_to_string(e).as_str()),
+            ),
+        }
     };
     match info.view() {
         CompletionInfoView::Dot {
@@ -1140,10 +1153,20 @@ pub fn delab_term_info_format(
         ),
         ftext("\nDocstring: "),
     );
-    let doc = lean_calls::lean::elab::info_tree::main::option_string_repr_at_delab_term_info_format(
-        doc,
-        &Nat::from_u64(0),
-    );
+    // `repr doc` (`Option.repr` at precedence 0, `String.quote`)
+    let doc = {
+        use lean_types::OptionApi as _;
+        match doc.get() {
+            None => ftext("none"),
+            Some(s) => lean_calls::init::data::repr::add_app_paren(
+                fapp(
+                    ftext("some "),
+                    ftext(lean_calls::init::data::repr::string_quote(s.clone()).as_str()),
+                ),
+                &Nat::from_u64(0),
+            ),
+        }
+    };
     let explicit = if info.explicit() { "true" } else { "false" };
     Ok(fapp(
         fapp(fapp(f, doc), ftext("\nExplicit: ")),
