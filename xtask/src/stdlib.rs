@@ -163,7 +163,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
     ];
     let args = Args::parse(args, &flags)?;
-    args.check(&[&flags[..], &["coverage", "memcheck", "asan"]].concat())?;
+    args.check(&[&flags[..], &["coverage", "memcheck", "asan", "lto"]].concat())?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let coverage = args.has("coverage");
     let memcheck = args.has("memcheck");
