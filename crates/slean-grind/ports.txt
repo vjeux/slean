@@ -2092,6 +2092,9 @@ Lean.Meta.Grind.AC.instInhabitedStruct = derived::lean_meta_grind_ac_inst_inhabi
 Lean.Meta.Grind.AC.instInhabitedStruct.default = derived::lean_meta_grind_ac_inst_inhabited_struct_default
 Lean.Meta.Grind.instInhabitedActionResult = derived::lean_meta_grind_inst_inhabited_action_result
 Lean.Meta.Grind.instInhabitedActionResult.default = derived::lean_meta_grind_inst_inhabited_action_result_default
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Meta.Tactic.Grind.SynthInstance = module
 Lean.Meta.Grind.Arith.CommRing.instInhabitedCommRingState = derived::lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state
 Lean.Meta.Grind.Arith.CommRing.instInhabitedCommRingState.default = derived::lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state_default
 Lean.Meta.Grind.Arith.CommRing.instInhabitedRingState = derived::lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state

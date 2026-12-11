@@ -1218,3 +1218,8 @@ Lean.Widget.instInhabitedUserWidgetDefinition.default = derived::lean_widget_ins
 Lean.Widget.instToJsonUserWidgetDefinition.toJson = derived::lean_widget_inst_to_json_user_widget_definition_to_json
 Lean.Widget.instToJsonUserWidgetDefinition = derived::lean_widget_inst_to_json_user_widget_definition
 # ---- end of derived instances ----
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Server.CodeActions = module
+Lean.LibrarySuggestions = module
+Lean.Server = module
+Lean.Widget = module

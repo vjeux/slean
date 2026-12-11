@@ -445,3 +445,6 @@ Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheoremKind.default = derived::
 Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems = derived::lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorems
 Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default = derived::lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorems_default
 # ---- end of derived instances ----
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Elab.Tactic.Do = module
+Lean.Elab.Tactic.VCGen = module
