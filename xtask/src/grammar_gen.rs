@@ -288,6 +288,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if modules.is_empty() && emit_to.is_none() {
         return Err(USAGE.into());
     }
+    let lib = lib_or_toolchain(lib, std::env::var_os("LEAN_SYSROOT").map(PathBuf::from));
     if let Some(m) = emit_to.as_ref() {
         let (text, left_out, emitted) = if pp {
             crate::grammar_gen_pp::emit_pp_module(&lib, m)?
@@ -1385,4 +1386,38 @@ fn copyright_holder(file: &str) -> String {
                 .to_string()
         })
         .unwrap_or_else(|| "Microsoft Corporation".to_string())
+}
+
+/// The .olean directory to read: `lib` when it exists, else the v4.36.0 toolchain's own
+/// (`$LEAN_SYSROOT/lib/lean`, the same modules' .olean files), so a checkout without a Lean build
+/// (the lander's box) still regenerates (spec 004 FR20; Dec 11: `gen-check --all` failed there on
+/// stage1's missing Lean/Parser/Attr.olean and bounced IR's enc1 twice).
+fn lib_or_toolchain(lib: PathBuf, sysroot: Option<PathBuf>) -> PathBuf {
+    if lib.is_dir() {
+        return lib;
+    }
+    match sysroot.map(|s| s.join("lib/lean")) {
+        Some(t) if t.is_dir() => t,
+        _ => lib,
+    }
+}
+
+#[cfg(test)]
+mod lib_tests {
+    /// spec 004 FR20: without the Lean build's .olean directory, grammar-gen reads the
+    /// toolchain's (positive control: an existing build directory is kept).
+    #[test]
+    fn grammar_gen_falls_back_to_the_toolchain_oleans() {
+        let base = std::env::temp_dir().join(format!("grammar-lib-{}", std::process::id()));
+        let build = base.join("stage1/lib/lean");
+        let sysroot = base.join("toolchain");
+        std::fs::create_dir_all(sysroot.join("lib/lean")).unwrap();
+        assert_eq!(
+            super::lib_or_toolchain(build.clone(), Some(sysroot.clone())),
+            sysroot.join("lib/lean")
+        );
+        std::fs::create_dir_all(&build).unwrap();
+        assert_eq!(super::lib_or_toolchain(build.clone(), Some(sysroot)), build);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }
