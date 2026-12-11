@@ -2002,3 +2002,4 @@ Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
 # pending: Lean.Meta.Grind.instBEqPreInstance = types_ematch::inst_beq_pre_instance
 # pending: Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr = arith::linear::var::poly_denote_as_int_module_expr
 # pending: Lean.Grind.CommRing.Poly.toIntModuleExpr = arith::linear::var::poly_to_int_module_expr
+# pending: Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map

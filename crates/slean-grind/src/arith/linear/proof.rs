@@ -1933,3 +1933,23 @@ pub fn entry_get_context(m: &mut LinearProofM<'_>) -> Res<Expr> {
 pub fn entry_get_ring_context(m: &mut LinearProofM<'_>) -> Res<Expr> {
     Ok(ring_ctx(m))
 }
+
+/// `mkLetOfMap m e varPrefix varType toExpr` (`ProofUtil.lean`) at any key type: [`mk_let_of_map`]
+/// with `toExpr` applied as a closure (the key's `Hashable`/`BEq` instances are not used: the map
+/// is read in its own order).
+#[allow(clippy::too_many_arguments)]
+pub fn entry_mk_let_of_map(
+    _hashable: &lean_types::init::prelude::Hashable<lean_obj::Obj>,
+    _beq: &lean_types::init::prelude::BEq<lean_obj::Obj>,
+    m: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, Expr>,
+    e: &Expr,
+    var_prefix: Name,
+    var_type: Expr,
+    to_expr: lean_obj::Obj,
+) -> Expr {
+    let f = lean_obj::closure::Closure::cast_ref(&to_expr);
+    let m = m.into_obj();
+    mk_let_of_map(&m, e.clone(), &var_prefix, &var_type, |p| {
+        Expr::from_obj(f.apply(vec![p.clone()]))
+    })
+}

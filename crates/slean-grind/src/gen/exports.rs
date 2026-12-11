@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ddbf46ef5de3e805
+//! ports.txt fingerprint: ae01206c5ba0dee2
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10039,6 +10039,15 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__4___boxed;
     }
     global l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem = crate::theorem_like::inst_theorem_like_injective_theorem;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_proofutil_pending;
+    port "Lean.Meta.Grind.mkLetOfMap" = crate::arith::linear::proof::entry_mk_let_of_map {
+        fn l_Lean_Meta_Grind_mkLetOfMap(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_types::lean::expr::Expr>, x4: &lean_types::lean::expr::Expr, x5: lean_types::init::prelude::Name, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Meta_Grind_mkLetOfMap___boxed;
+        red_arg l_Lean_Meta_Grind_mkLetOfMap___redArg(x3, x4 borrowed, x5, x6, x7) boxed l_Lean_Meta_Grind_mkLetOfMap___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
