@@ -2513,3 +2513,11 @@ pub fn eval_parser_const_unsafe_rs(
         },
     }
 }
+
+/// `parserOfStack._lam_0` (src/Lean/Parser/Extension.lean): `({ · with prec })` over the
+/// cacheable context, `prec` captured.
+pub fn parser_of_stack_lam_0(prec: Obj, c: Obj) -> Obj {
+    CacheableParserContext::from_obj(c)
+        .with_prec(Nat::from_obj(prec))
+        .into_obj()
+}

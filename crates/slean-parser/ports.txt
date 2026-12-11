@@ -1199,3 +1199,5 @@ Lean.Doc.runMarkdown = safe::markdown::render::run_markdown
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instForInProdNameListOfMonad._redArg
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedPrattParsingTables
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedInputContext
+# pending (runtime, aux batch 19): Lean.Doc.Parser.withoutVersoSyntax._lam_0 = safe::doc::without_verso_syntax_lam_0
+# pending (runtime, aux batch 19): Lean.Parser.parserOfStack._lam_0 = safe::extension::parser_of_stack_lam_0

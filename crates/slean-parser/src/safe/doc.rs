@@ -5112,3 +5112,19 @@ pub fn if_verso_module_docs_parenthesizer(
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     parenthesizer_or_else(m, p1, p2)
 }
+
+/// `withoutVersoSyntax._lam_0` (src/Lean/DocString/Parser.lean): `fun c => { c with options :=
+/// c.options.set `doc.verso false }`, the context adaptation its closure carries.
+pub fn without_verso_syntax_lam_0(c: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::kv_map::DataValueApi as _;
+    let c = ParserContext::from_obj(c);
+    let core = c.to_parser_context_core().clone();
+    let m = core.to_parser_module_context().clone();
+    let name = Name::str(Name::str(Name::anonymous(), ls("doc")), ls("verso"));
+    let opts = lean_calls::lean::data::options::insert(
+        m.options().clone(),
+        name,
+        lean_types::lean::data::kv_map::DataValue::of_bool(false),
+    );
+    ParserContext::mk(core.with_to_parser_module_context(m.with_options(opts))).into_obj()
+}
