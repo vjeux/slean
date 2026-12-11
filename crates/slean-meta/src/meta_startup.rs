@@ -748,9 +748,11 @@ fn empty_instances() -> lean_types::lean::meta::instances::Instances {
     Instances::mk(
         lean_obj::Value::from_obj(lean_obj::Value::into_obj(crate::discr_tree::basic::empty())),
         empty_phash_map(),
-        lean_obj::Value::into_obj(lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-            lean_types::init::prelude::Name,
-        >::empty()),
+        lean_obj::Value::into_obj(
+            lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+                lean_types::init::prelude::Name,
+            >::empty(),
+        ),
     )
 }
 
@@ -864,8 +866,7 @@ pub fn instance_attr_erase(
 
 /// Instances' `builtin_initialize registerBuiltinAttribute { name := `instance, … }`: its
 /// `initFn`.
-pub fn init_fn_instance_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
-{
+pub fn init_fn_instance_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = slean_core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Instances"],
         &["Lean", "Meta", "initFn"],
@@ -925,7 +926,9 @@ pub fn init_fn_default_instance_extension()
         let entries = args.pop().expect("one argument");
         LArray::<LArray<lean_obj::Obj>>::cast_ref(&entries)
             .iter()
-            .fold(empty().into_obj(), |s, es| es.iter().fold(s, |s, e| add(s, e)))
+            .fold(empty().into_obj(), |s, es| {
+                es.iter().fold(s, |s, e| add(s, e))
+            })
     });
     let to_array_fn = Closure::from_fn_with(vec![], 1, |_, mut args| {
         let es = args.pop().expect("one argument");
@@ -958,12 +961,8 @@ pub fn init_fn_default_instance_extension()
             .cloned()
             .collect();
         let exported = LArray::from_vec(exported);
-        OLeanEntries::<LArray<lean_obj::Obj>>::mk(
-            exported.clone(),
-            exported,
-            LArray::from_vec(all),
-        )
-        .into_obj()
+        OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
+            .into_obj()
     });
     let descr = SimplePersistentEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
         slean_core::rt::names::name(&["Lean", "Meta", "defaultInstanceExtension"]),
@@ -1060,4 +1059,91 @@ lean_obj::import! {
     pap fn instance_attr_erase_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed" / 5;
     pap fn default_instance_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed" / 9;
     pap fn default_instance_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// RecursorInfo's `recursor` attribute's `getParam` (`_lam_0`): `Attribute.Recursor.getMajorPos
+/// stx` at `AttrM`.
+pub fn recursor_attr_get_param(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _decl: &lean_obj::Obj,
+    stx: lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    crate::recursor_info::attribute_recursor_get_major_pos(
+        c,
+        lean_types::init::prelude::Syntax::cast_ref(&stx),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// RecursorInfo's `recursor` attribute's `afterSet` (`_lam_1`; a hoisted constant first):
+/// `discard <| mkRecursorInfoCore declName (some majorPos) |>.run'`.
+pub fn recursor_attr_after_set(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    major_pos: lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    let major_pos = lean_obj::Nat::from_obj(major_pos)
+        .to_small()
+        .unwrap_or(usize::MAX);
+    run_meta(c, |m| {
+        crate::recursor_info::mk_recursor_info_core(m, &decl, Some(major_pos))
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// RecursorInfo's `recursor` attribute's `filterExport` (`_lam_2`, the default; `skipRealize`
+/// captured): the declarations the environment has.
+pub fn recursor_attr_filter_export(
+    skip_realize: u8,
+    env: lean_obj::Obj,
+    n: lean_obj::Obj,
+    _param: &lean_obj::Obj,
+) -> u8 {
+    lean_calls::lean::environment::contains(
+        lean_obj::Value::from_obj(env),
+        lean_types::init::prelude::Name::from_obj(n),
+        skip_realize != 0,
+    ) as u8
+}
+
+/// RecursorInfo's `builtin_initialize recursorAttribute : ParametricAttribute Nat ←
+/// registerParametricAttribute { name := `recursor, descr, getParam, afterSet }`: its `initFn`.
+/// `getParam`, `afterSet` and `filterExport` end up in the attribute's implementation (in the
+/// environment), so they are paps of the exported lambdas (spec 002 FR26).
+pub fn init_fn_recursor_attribute()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,
+        ParametricAttributeImpl, ParametricAttributeImplApi as _,
+    };
+    let core = AttributeImplCore::mk(
+        slean_core::rt::names::name(&["Lean", "Meta", "recursorAttribute"]),
+        slean_core::rt::names::name(&["recursor"]),
+        lean_obj::LString::new(
+            "user defined recursor, numerical parameter specifies position of the major premise",
+        ),
+        AttributeApplicationTime::AfterTypeChecking,
+    );
+    let imp = ParametricAttributeImpl::<lean_obj::Obj>::mk(
+        core,
+        recursor_attr_get_param_pap().into_obj(),
+        recursor_attr_after_set_pap(lean_obj::Obj::boxed(1)).into_obj(),
+        false,
+        recursor_attr_filter_export_pap(lean_obj::Obj::boxed(0)).into_obj(),
+    );
+    lean_calls::lean::attributes::register_parametric_attribute::<lean_obj::Obj>(
+        lean_obj::Shared::new(imp).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+lean_obj::import! {
+    pap fn recursor_attr_get_param_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 5;
+    pap fn recursor_attr_after_set_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 6;
+    pap fn recursor_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 4;
 }
