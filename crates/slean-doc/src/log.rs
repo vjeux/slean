@@ -51,7 +51,7 @@ fn has_tag(p: &impl Fn(&Name) -> bool, msg: &MessageData) -> bool {
 /// `logMessage msg` of `CoreM`: dropped when elaboration errors are suppressed (after a parse
 /// error) unless tagged as one of the few kept; otherwise added to the message log, under the
 /// current naming context.
-fn core_log_message(c: &mut CoreM<'_>, msg: BaseMessage<MessageData>) {
+pub(crate) fn core_log_message(c: &mut CoreM<'_>, msg: BaseMessage<MessageData>) {
     let ctx = c.ctx().clone();
     if ctx.suppress_elab_errors() {
         let keep = |n: &Name| {

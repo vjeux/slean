@@ -105,8 +105,10 @@ pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
     }
     let mut res = Vec::with_capacity(out.len());
     for y in out {
-        res.push(c::doc_unresolve_name_global_avoiding_locals_get_qualified(
-            m, y, false,
+        res.push(crate::term_dicts::unresolve_name_global_avoiding_locals(
+            crate::elab::doc_string::term(m),
+            y,
+            false,
         )?);
     }
     Ok(LArray::from_vec(res))
@@ -190,7 +192,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
         }
         None => {
             let local = ds::lift(m, |t| {
-                lean_calls::lean::elab::doc_string::term_resolve_local_name(t, n_id.clone())
+                crate::term_dicts::resolve_local_name(t, n_id.clone())
             })?;
             if let Some(p) = local.get() {
                 let (e, fields) = (p.fst().clone(), p.snd().clone());
@@ -594,9 +596,7 @@ pub fn suggest_name_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
         let id = lean_calls::init::prelude::get_id(&stx);
         let local = {
             let id = id.clone();
-            ds::lift(m, |t| {
-                lean_calls::lean::elab::doc_string::term_resolve_local_name(t, id)
-            })?
+            ds::lift(m, |t| crate::term_dicts::resolve_local_name(t, id))?
         };
         if local.get().is_some_and(|p| p.snd().is_nil()) {
             suggestions.push(code_suggestion(NAME_ROLE.get()));
@@ -2644,8 +2644,10 @@ pub fn output(
                         _ => SEV_INFORMATION.get(),
                     }
                     .clone();
-                    let sev_name = c::doc_unresolve_name_global_avoiding_locals_get_qualified(
-                        m, sev_name, false,
+                    let sev_name = crate::term_dicts::unresolve_name_global_avoiding_locals(
+                        crate::elab::doc_string::term(m),
+                        sev_name,
+                        false,
                     )?;
                     let suggs = vec![ds::hint_suggestion(ds::name_to_string(&sev_name))];
                     let r = s_stx.clone();
