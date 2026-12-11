@@ -328,7 +328,11 @@ pub fn split_if_at(
 
 /// `getNumIndices mvarId`: the size of the goal's local context.
 fn get_num_indices(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<lean_obj::Nat> {
-    lean_calls::lean::meta::tactic::split_if::get_num_indices(m, mvar_id.clone())
+    m.with_mvar_context(mvar_id, |m| {
+        Ok(lean_calls::lean::local_context::num_indices(
+            m.lctx().clone(),
+        ))
+    })
 }
 
 fn use_new_semantics(m: &MetaM<'_>, use_new: bool) -> bool {
@@ -673,6 +677,20 @@ pub fn mk_discharge_q(m: &mut MetaM<'_>, use_decide: bool) -> MetaResult<lean_ob
 
 pub mod exports {
     use super::*;
+
+    /// `getNumIndices mvarId` (private; tactic-meta).
+    pub fn get_num_indices(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<lean_obj::Nat> {
+        super::get_num_indices(m, &mvar_id)
+    }
+
+    /// `backward.split : Option Bool` (`defValue := true`).
+    pub fn backward_split() -> lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {
+        use lean_types::lean::data::options::OptionApi as _;
+        lean_types::lean::data::options::Option::mk(
+            super::dotted(&["backward", "split"]),
+            lean_types::Boxed::new(true),
+        )
+    }
     use lean_obj::Value;
 
     pub fn split_kind_consider_ite(k: lean_types::lean::meta::tactic::split_if::SplitKind) -> bool {
