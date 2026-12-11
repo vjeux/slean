@@ -434,3 +434,30 @@ pub fn throw_unknown_constant(
         },
     )
 }
+
+/// `maxRecDepthErrorMessage` (Lean source: src/Init/Prelude.lean).
+const MAX_REC_DEPTH_ERROR_MESSAGE: &str = "maximum recursion depth has been reached\n\
+     use `set_option maxRecDepth <num>` to increase limit\n\
+     use `set_option diagnostics true` to get diagnostic information";
+
+/// `throwMaxRecDepthAt ref`: `throw <| .error ref (.tagged `runtime.maxRecDepth <| .ofFormat
+/// (.text maxRecDepthErrorMessage))`.
+pub fn throw_max_rec_depth_at(
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    r#ref: lean_types::init::prelude::Syntax,
+) -> lean_obj::Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::init::prelude::{Name, NameApi};
+    use lean_types::lean::message::MessageDataApi;
+    let tag = Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("runtime")),
+        lean_obj::LString::new("maxRecDepth"),
+    );
+    let msg = lean_types::lean::message::MessageData::tagged(
+        tag,
+        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(
+            MAX_REC_DEPTH_ERROR_MESSAGE,
+        ))),
+    );
+    throw_exception(&inst, r#ref, msg)
+}
