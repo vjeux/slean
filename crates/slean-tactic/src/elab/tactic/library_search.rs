@@ -130,7 +130,7 @@ pub fn exact_q(
         let required: Vec<Expr> = req_fvars.into_iter().map(Expr::fvar).collect();
         let (grind, try_q) = (config.grind(), config.try_q());
         let req1 = required.clone();
-        let tactic = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+        let tactic = Closure::from_monadic_fn_local::<MetaFamily>(1, move |m, mut args| {
             let goals = List::<MVarId>::from_obj(args.pop().expect("one argument"));
             crate::meta::tactic::library_search::solve_by_elim(
                 m,
@@ -145,7 +145,7 @@ pub fn exact_q(
             .map_err(|e: Exception| e.into_obj())
         });
         let req2 = required.clone();
-        let allow_failure = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+        let allow_failure = Closure::from_monadic_fn_local::<MetaFamily>(1, move |m, mut args| {
             let g = MVarId::from_obj(args.pop().expect("one argument"));
             let r: MetaResult<Expr> =
                 m.with_mvar_context(&g, |m| Ok(m.instantiate_mvars(Expr::mvar(g.clone()))));

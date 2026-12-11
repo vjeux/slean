@@ -72,7 +72,7 @@ fn sym_m_run<T: Value>(
     m: &mut MetaM<'_>,
     x: impl Fn(&mut SymM<'_>) -> Res<T> + 'static,
 ) -> MetaResult<T> {
-    let c = Closure::from_monadic_fn::<SymFamily>(0, move |s, _| {
+    let c = Closure::from_monadic_fn_local::<SymFamily>(0, move |s, _| {
         x(s).map(Value::into_obj).map_err(Value::into_obj)
     });
     lean_calls::lean::meta::sym::sym_m::run(m, c.into_obj())
@@ -85,7 +85,7 @@ fn simp_m_run_prime<T: Value>(
     config: SimpConfig,
     x: impl Fn(&mut SimpM<'_>) -> Res<T> + 'static,
 ) -> Res<T> {
-    let c = Closure::from_monadic_fn::<SimpFamily>(0, move |d, _| {
+    let c = Closure::from_monadic_fn_local::<SimpFamily>(0, move |d, _| {
         x(d).map(Value::into_obj).map_err(Value::into_obj)
     });
     lean_calls::lean::meta::sym::simp::simp_m::run_prime(s, c.into_obj(), methods, config)

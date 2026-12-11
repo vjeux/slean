@@ -26,7 +26,7 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 /// `Term.throwCalcFailure steps` as the closure `fun _ expectedType e => ...` the error-message
 /// arguments of `ensureHasTypeWithErrorMsgs` take.
 fn throw_calc_failure_closure(steps: LArray<CalcStepView>) -> Closure {
-    Closure::from_monadic_fn::<MetaFamily>(3, move |m, args| {
+    Closure::from_monadic_fn_local::<MetaFamily>(3, move |m, args| {
         let expected_type = Expr::from_obj(args[1].clone());
         let e = Expr::from_obj(args[2].clone());
         lean_calls::lean::elab::calc::throw_calc_failure::<Obj>(m, &steps, expected_type, e)
@@ -126,7 +126,7 @@ fn with_tactic_info_context_expr(
     x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<Expr> + 'static,
 ) -> TacticResult<Expr> {
     let x = std::cell::RefCell::new(Some(x));
-    let act = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+    let act = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
         let x = x.borrow_mut().take().expect("run once");
         x(t).map(|e| e.into_obj()).map_err(|e| e.into_obj())
     });

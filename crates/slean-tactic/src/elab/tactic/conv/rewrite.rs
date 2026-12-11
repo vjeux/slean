@@ -24,7 +24,7 @@ pub fn eval_rewrite(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         default_rewrite_config(),
         true,
     )?;
-    let x = Closure::from_monadic_fn::<TacticFamily>(2, move |t, mut args| {
+    let x = Closure::from_monadic_fn_local::<TacticFamily>(2, move |t, mut args| {
         let term = Syntax::from_obj(args.pop().expect("two arguments"));
         let symm = args.pop().expect("two arguments").unbox() == Some(1);
         let cfg = config.clone();

@@ -27,11 +27,11 @@ pub fn run_tactic(
         mvar_id.clone(),
     )?;
     let (mvar_id, code) = (mvar_id.clone(), tactic_code.clone());
-    let go = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+    let go = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
         let (mvar_id, code) = (mvar_id.clone(), code.clone());
-        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+        let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
             let code = code.clone();
-            let tac = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+            let tac = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
                 (|| -> Res<()> {
                     let _: Obj =
                         lean_calls::lean::elab::tactic::basic::eval_tactic(t, code.clone())?;

@@ -393,7 +393,7 @@ pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
             lean_types::init::prelude::TSyntax::from_obj(steps_stx.into_obj()),
         )?;
         let mk = |steps: LArray<CalcStepView>| {
-            Closure::from_monadic_fn::<MetaFamily>(3, move |m, args| {
+            Closure::from_monadic_fn_local::<MetaFamily>(3, move |m, args| {
                 throw_calc_failure(
                     m,
                     &steps,

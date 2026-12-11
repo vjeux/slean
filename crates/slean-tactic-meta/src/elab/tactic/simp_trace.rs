@@ -654,7 +654,7 @@ pub(crate) fn discharge_wrapper_with(
 ) -> TacticResult<Stats> {
     use lean_obj::Value;
     let x = std::cell::RefCell::new(Some(x));
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
         1,
         move |t, args| {
             let x = x.borrow_mut().take().expect("run once");
@@ -675,7 +675,7 @@ fn with_simp_diagnostics(
 ) -> TacticResult<()> {
     use lean_obj::Value;
     let x = std::cell::RefCell::new(Some(x));
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
         0,
         move |t, _| {
             let x = x.borrow_mut().take().expect("run once");

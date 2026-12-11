@@ -19,9 +19,9 @@ type Res<T> = Result<T, Exception>;
 /// (argIdx := 1) evalTactic stx`.
 pub fn eval_classical(t: &mut TacticM<'_>, stx: &Syntax) -> Res<()> {
     let stx = stx.clone();
-    let inner = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+    let inner = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
         let stx = stx.clone();
-        let reuse = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+        let reuse = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
             let eval = Closure::from_monadic_fn::<TacticFamily>(1, |t, args| {
                 lean_calls::lean::elab::tactic::basic::eval_tactic(
                     t,

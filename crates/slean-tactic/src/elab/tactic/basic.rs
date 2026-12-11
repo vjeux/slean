@@ -415,7 +415,7 @@ pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: &Syntax) -> lean_obj::Ob
     let mctx_before = meta(t).with_mctx_ref(|mctx| mctx.clone());
     let goals_before = get_unsolved_goals(t);
     let stx = stx.clone();
-    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+    lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
         0,
         move |t, _| {
             Ok(

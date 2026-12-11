@@ -197,7 +197,7 @@ pub fn mk_library_search_lemma(m: &mut MetaM<'_>, lem: &Name, md: DeclMod) -> Me
         DeclMod::Mp => NAME_IFF_MP.get().clone(),
         DeclMod::Mpr => NAME_IFF_MPR.get().clone(),
     };
-    let f = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+    let f = Closure::from_monadic_fn_local::<MetaFamily>(1, move |m, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         calls::mk_app_m(m, &iff, &[e])
             .map(|e| e.into_obj())

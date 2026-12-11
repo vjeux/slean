@@ -1479,7 +1479,7 @@ pub fn wp_simp_state_args_q(
             _ => return Ok(None),
         };
         let target2 = target.clone();
-        let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
+        let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
             0,
             move |d, _| {
                 let ar = slean_sym::simp::app::simp_app_arg_range(d, &rhs, start, stop)
@@ -1525,7 +1525,7 @@ pub fn split_lattice_op_callback(v: &mut VCGenM<'_>) -> lean_obj::closure::Closu
     use lean_obj::monad::MonadHandle as _;
     let ctx = v.ctx().clone();
     let st = v.state_ref();
-    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GrindFamily>(
+    lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::GrindFamily>(
         1,
         move |g, args| {
             let m = <MVarId as Value>::from_obj(args[0].clone());
@@ -1623,18 +1623,17 @@ pub fn apply_spec(
             lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(&target));
         let mk_op_app_m = <lean_obj::closure::Closure as Value>::from_obj(fp.mk_op_app_m().clone());
         let info2 = info.clone();
-        let mk_op_app = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SymFamily>(
-            0,
-            move |s, _| {
-                let e = mk_op_app_m.call(
-                    super::handles::meta_s(s),
-                    vec![Value::into_obj(info2.clone())],
-                )?;
-                share_common(s, <Expr as Value>::from_obj(e))
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
-            },
-        );
+        let mk_op_app = lean_obj::closure::Closure::from_monadic_fn_local::<
+            lean_types::monad::SymFamily,
+        >(0, move |s, _| {
+            let e = mk_op_app_m.call(
+                super::handles::meta_s(s),
+                vec![Value::into_obj(info2.clone())],
+            )?;
+            share_common(s, <Expr as Value>::from_obj(e))
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        });
         let infer_info = FrameInferenceInfo::mk(
             pre,
             le.clone(),

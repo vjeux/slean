@@ -667,16 +667,28 @@ pub fn throw_apply_error<T>(
         m.context().keyed_config().config().clone()
     };
     let es = lean_obj::LArray::from_vec(vec![e_type.clone(), target.clone()]);
-    let lazy = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+    // The message is reported later, possibly on another thread: its captures are Lean values.
+    let caps = vec![
+        e_type.into_obj(),
+        lean_types::Option::from_option(conclusion).into_obj(),
+        target.into_obj(),
+        lean_types::Option::from_option(term).into_obj(),
+        config.into_obj(),
+    ];
+    let lazy = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
         0,
-        move |m, _| {
-            let (e_type, conclusion, target, term) = (
-                e_type.clone(),
-                conclusion.clone(),
-                target.clone(),
-                term.clone(),
-            );
-            slean_meta::imports::with_config(m, config.clone(), move |m| {
+        |m, caps, _| {
+            let e_type = Expr::cast_ref(&caps[0]).clone();
+            let conclusion = lean_types::Option::<Expr>::cast_ref(&caps[1])
+                .get()
+                .cloned();
+            let target = Expr::cast_ref(&caps[2]).clone();
+            let term = lean_types::Option::<MessageData>::cast_ref(&caps[3])
+                .get()
+                .cloned();
+            let config = lean_types::lean::meta::basic::Config::cast_ref(&caps[4]).clone();
+            slean_meta::imports::with_config(m, config, move |m| {
                 let term_msg = || {
                     term.clone()
                         .unwrap_or_else(|| slean_core::rt::message::of_str("the term"))

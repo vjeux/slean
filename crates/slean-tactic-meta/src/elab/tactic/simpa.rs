@@ -322,7 +322,7 @@ fn discharge_wrapper_with(
     x: impl FnOnce(&mut TacticM<'_>, lean_types::Option<Obj>) -> TacticResult<Stats> + 'static,
 ) -> TacticResult<Stats> {
     let x = RefCell::new(Some(x));
-    let k = Closure::from_monadic_fn::<TacticFamily>(1, move |t, args| {
+    let k = Closure::from_monadic_fn_local::<TacticFamily>(1, move |t, args| {
         let x = x.borrow_mut().take().expect("run once");
         let d = lean_types::Option::<Obj>::from_obj(args[0].clone());
         x(t, d).map(|s| s.into_obj()).map_err(|e| e.into_obj())
@@ -339,7 +339,7 @@ fn with_simp_diagnostics(
     + 'static,
 ) -> TacticResult<()> {
     let x = RefCell::new(Some(x));
-    let k = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+    let k = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
         let x = x.borrow_mut().take().expect("run once");
         x(t).map(|d| d.into_obj()).map_err(|e| e.into_obj())
     });

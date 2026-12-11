@@ -256,7 +256,7 @@ fn run_check(
     kind: &'static str,
     goals: List<MVarId>,
 ) -> R<Option<MessageData>> {
-    let x = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+    let x = Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(0, move |m, _| {
         check_goals(m, kind, &goals)
             .map(|r| lean_types::Option::from_option(r).into_obj())
             .map_err(Value::into_obj)

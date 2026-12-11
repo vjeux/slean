@@ -386,8 +386,10 @@ fn meta_closure(
     n: usize,
     f: impl Fn(&mut MetaM<'_>, Vec<Obj>) -> MetaResult<Obj> + 'static,
 ) -> Obj {
-    Closure::from_monadic_fn::<MetaFamily>(n, move |m, args| f(m, args).map_err(Value::into_obj))
-        .into_obj()
+    Closure::from_monadic_fn_local::<MetaFamily>(n, move |m, args| {
+        f(m, args).map_err(Value::into_obj)
+    })
+    .into_obj()
 }
 
 /// A Rust closure as a Lean `M2` action of `n` arguments: the state arguments (cases, then
@@ -396,7 +398,7 @@ fn m2_closure(
     n: usize,
     f: impl Fn(&mut MetaM<'_>, &mut St, Vec<Obj>) -> MetaResult<Obj> + 'static,
 ) -> Obj {
-    Closure::from_monadic_fn::<MetaFamily>(n + 2, move |m, mut args| {
+    Closure::from_monadic_fn_local::<MetaFamily>(n + 2, move |m, mut args| {
         let ihs = LArray::<Expr>::from_obj(args.pop().expect("the hypotheses"));
         let cases = LArray::<MVarId>::from_obj(args.pop().expect("the cases"));
         let mut st = St {

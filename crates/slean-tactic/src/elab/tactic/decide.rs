@@ -136,14 +136,21 @@ fn do_elab(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> TacticRe
         ));
     }
     // The failure is diagnosed lazily, so that `decide` costs nothing more when it succeeds.
-    let (tn, et, d2, r2) = (
-        tactic_name.clone(),
-        expected.clone(),
-        dec.clone(),
-        r.clone(),
-    );
-    let lazy = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-        diagnose(m, &tn, &et, &d2, &r2)
+    // The message is reported later, possibly on another thread: its captures are Lean values.
+    let caps = vec![
+        tactic_name.clone().into_obj(),
+        expected.clone().into_obj(),
+        dec.clone().into_obj(),
+        r.clone().into_obj(),
+    ];
+    let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, |m, caps, _| {
+        let tn = Name::cast_ref(&caps[0]);
+        let (et, d2, r2) = (
+            Expr::cast_ref(&caps[1]),
+            Expr::cast_ref(&caps[2]),
+            Expr::cast_ref(&caps[3]),
+        );
+        diagnose(m, tn, et, d2, r2)
             .map(|msg: MessageData| msg.into_obj())
             .map_err(|e: Exception| e.into_obj())
     });
@@ -626,9 +633,20 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
         }
         Err(ex) => ex,
     };
-    let (tn, et) = (tactic_name.clone(), expected.clone());
-    let lazy = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-        let (tn, et, s, ex) = (tn.clone(), et.clone(), s.clone(), ex.clone());
+    // The message is reported later, possibly on another thread: its captures are Lean values.
+    let caps = vec![
+        tactic_name.clone().into_obj(),
+        expected.clone().into_obj(),
+        s.clone().into_obj(),
+        ex.clone().into_obj(),
+    ];
+    let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, |m, caps, _| {
+        let (tn, et, s, ex) = (
+            Name::cast_ref(&caps[0]).clone(),
+            Expr::cast_ref(&caps[1]).clone(),
+            Expr::cast_ref(&caps[2]).clone(),
+            Exception::cast_ref(&caps[3]).clone(),
+        );
         lean_obj::except::try_catch_runtime(
             m,
             |m| {

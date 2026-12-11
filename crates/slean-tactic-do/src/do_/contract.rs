@@ -216,7 +216,7 @@ pub fn elab_contract_e_posts(
         }
     }
     let (arg1, exp) = (arg(stx, 1), expected_type_q.cloned());
-    let k = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
+    let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
         lean_calls::lean::elab::term::term_elab_m::elab_term(
             m,
             arg1.clone(),

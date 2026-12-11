@@ -138,7 +138,7 @@ fn run(
         }
         // `next g (fun r => observing? do run goals n (r ++ gs) acc)`.
         let (s2, goals2, gs2, acc2) = (s.clone(), goals.clone(), gs.clone(), acc.clone());
-        let f = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+        let f = Closure::from_monadic_fn_local::<MetaFamily>(1, move |m, mut args| {
             let r = List::<MVarId>::from_obj(args.pop().expect("one argument"));
             let saved = m.save_state().map_err(|e| e.into_obj())?;
             match run(m, &s2, &goals2, n, append(&r, &gs2), acc2.clone()) {

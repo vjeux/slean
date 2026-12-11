@@ -52,7 +52,7 @@ pub fn frame_decision_of_frame(
     use slean_core::m;
     let excess = i.unframed_app().excess_args().clone();
     let (i, frame) = (i.clone(), frame.clone());
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GrindFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::GrindFamily>(
         1,
         move |g, args| {
             (|| -> MetaResult<FrameSplit> {

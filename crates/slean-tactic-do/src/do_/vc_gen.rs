@@ -73,7 +73,7 @@ use pm::{meta, with_meta_ctx};
 
 /// A `VCGenM Expr` action as a Lean closure.
 fn action_k(f: impl Fn(&mut DoVCGenM<'_>) -> MetaResult<Expr> + 'static) -> Obj {
-    Closure::from_monadic_fn::<DoVCGenFamily>(0, move |v, _| {
+    Closure::from_monadic_fn_local::<DoVCGenFamily>(0, move |v, _| {
         f(v).map(Value::into_obj).map_err(Value::into_obj)
     })
     .into_obj()
@@ -370,7 +370,7 @@ fn on_wp_app_body(
                     )
                 })?;
                 let e3 = e.clone();
-                let simp = Closure::from_monadic_fn::<MetaSimpFamily>(0, move |s, _| {
+                let simp = Closure::from_monadic_fn_local::<MetaSimpFamily>(0, move |s, _| {
                     lean_calls::lean::meta::tactic::simp::types::simp(s, e3.clone())
                         .map(Value::into_obj)
                         .map_err(Value::into_obj)
@@ -502,7 +502,7 @@ pub fn on_split(
     let (mo, alpha, e) = (wa[0].clone(), wa[3].clone(), wa[4].clone());
     // returns/continues only if old e is defeq to new e
     let (info2, e2) = (info.clone(), e.clone());
-    let discrs = Closure::from_monadic_fn::<MetaSimpFamily>(0, move |s, _| {
+    let discrs = Closure::from_monadic_fn_local::<MetaSimpFamily>(0, move |s, _| {
         crate::do_::vc_gen::split::simp_discrs_q(s, &info2, &e2)
             .map(|r| Value::into_obj(lean_types::Option::from_option(r)))
             .map_err(Value::into_obj)
@@ -526,7 +526,7 @@ pub fn on_split(
     basic::burn_one(v);
     let goal_expr = mgoal_to_expr(goal);
     let (name2, mo2, alpha2) = (name.clone(), mo, alpha);
-    let on_alt = Closure::from_monadic_fn::<DoVCGenFamily>(4, move |v, args| {
+    let on_alt = Closure::from_monadic_fn_local::<DoVCGenFamily>(4, move |v, args| {
         let mut it = args.into_iter();
         let alt_suff = Name::from_obj(it.next().expect("altSuff"));
         let exp_alt_type = Expr::from_obj(it.next().expect("expAltType"));
@@ -751,7 +751,7 @@ pub fn on_join_point(
         num_join_params,
         |v, join_params| {
             let (hm, jp) = (hyps_mvars.clone(), join_params.clone());
-            let on_alt = Closure::from_monadic_fn::<DoVCGenFamily>(4, move |_, args| {
+            let on_alt = Closure::from_monadic_fn_local::<DoVCGenFamily>(4, move |_, args| {
                 use lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVarsApi;
                 let mut it = args.into_iter();
                 let _suff = it.next();
@@ -2036,9 +2036,9 @@ fn run_on_vcs(
         let r = lean_obj::except::try_catch_runtime(
             term,
             |term| {
-                let k = Closure::from_monadic_fn::<TermFamily>(0, move |term, _| {
+                let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |term, _| {
                     let tac3 = tac2.clone();
-                    let x = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+                    let x = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
                         slean_tactic::elab::tactic::basic::eval_tactic(t, tac3.clone())
                             .map_err(Value::into_obj)?;
                         slean_tactic::elab::tactic::basic::prune_solved_goals(t);

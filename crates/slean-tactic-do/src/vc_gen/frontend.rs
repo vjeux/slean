@@ -477,7 +477,7 @@ fn theorems_rewrite_simproc(
 /// A simproc as the `Sym.Simp.Simproc` closure the methods carry.
 fn simproc_closure(f: SimprocFn) -> lean_obj::Obj {
     use lean_obj::Value;
-    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
+    lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
         1,
         move |d, args| {
             f(d, <Expr as Value>::from_obj(args[0].clone()))
@@ -590,7 +590,7 @@ pub fn with_pattern_elab(
     use lean_obj::closure::Closure;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
     use lean_types::monad::TermFamily;
-    let outer = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
+    let outer = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
         let ctx = m.ctx().clone().with_ignore_tc_failures(true);
         let k2 = k.clone();
         m.with_ctx(&ctx, |m| {
@@ -664,7 +664,7 @@ pub fn elab_until_pattern(
     use lean_obj::closure::Closure;
     use lean_types::monad::TermFamily;
     let (prog_ty, p) = (prog_ty.clone(), p.clone());
-    let k = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
+    let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
         with_ref_term(m, &p, |m| elab_prog_pattern(m, &prog_ty, &p))
             .map(|(_, pat)| lean_obj::Value::into_obj(pat))
             .map_err(lean_obj::Value::into_obj)
@@ -860,7 +860,7 @@ pub fn mk_context(
                 }
                 _ => {
                     let term2 = term.clone();
-                    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
                         0,
                         move |m, _| {
                             with_ref_term(m, &term2, |m| elab_spec_term(m, &term2))
@@ -1053,7 +1053,7 @@ pub fn elab_frame_db(
     use lean_obj::Value;
     use lean_obj::closure::Closure;
     let (prog_ty, alts) = (prog_ty.clone(), alts.to_vec());
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
         elab_frame_db_body(m, &prog_ty, &alts)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
@@ -1304,7 +1304,7 @@ pub fn eval_sym_vcgen(
     let goal = lean_calls::lean::elab::tactic::grind::basic::get_main_goal(t)?;
     let args = parse_args(t.inner_mut(), stx, goal.mvar_id())?;
     let (goal2, args2) = (goal.clone(), args.clone());
-    let k = Closure::from_monadic_fn::<GrindFamily>(0, move |g, _| {
+    let k = Closure::from_monadic_fn_local::<GrindFamily>(0, move |g, _| {
         let res = crate::vc_gen::driver::run(
             g,
             &goal2,
@@ -1339,7 +1339,7 @@ pub fn eval_sym_vcgen(
         .cloned()
         .collect();
     let vcs: Vec<Goal> = result.vcs().iter().cloned().collect();
-    let k2 = Closure::from_monadic_fn::<GrindFamily>(0, move |g, _| {
+    let k2 = Closure::from_monadic_fn_local::<GrindFamily>(0, move |g, _| {
         let mut goals = Vec::with_capacity(invariants.len() + vcs.len());
         for mv in invariants.iter() {
             goals.push(
@@ -1654,21 +1654,17 @@ pub fn elab_vcgen(
             t.inner_mut().inner_mut(),
             grind_config_no_clean(),
         )?;
-        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(
-            0,
-            move |gt, _| {
-                let goals = lean_calls::lean::elab::tactic::grind::basic::get_unsolved_goals(gt)
+        let k = lean_obj::closure::Closure::from_monadic_fn_local::<
+            lean_types::monad::GrindTacticFamily,
+        >(0, move |gt, _| {
+            let goals = lean_calls::lean::elab::tactic::grind::basic::get_unsolved_goals(gt)
+                .map_err(Value::into_obj)?;
+            if goals.iter().next().is_some() {
+                lean_calls::lean::elab::tactic::grind::basic::eval_grind_tactic(gt, step.clone())
                     .map_err(Value::into_obj)?;
-                if goals.iter().next().is_some() {
-                    lean_calls::lean::elab::tactic::grind::basic::eval_grind_tactic(
-                        gt,
-                        step.clone(),
-                    )
-                    .map_err(Value::into_obj)?;
-                }
-                Ok(lean_obj::Obj::boxed(0))
-            },
-        );
+            }
+            Ok(lean_obj::Obj::boxed(0))
+        });
         let p = lean_calls::lean::elab::tactic::grind::basic::run_at_goal::<lean_obj::Obj>(
             t,
             goal,

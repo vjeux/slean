@@ -871,7 +871,7 @@ fn split_rule_body(
                                 );
                                 let (info2, post2, eposts2, ss2) =
                                     (info.clone(), post.clone(), eposts.clone(), ss.clone());
-                                let on_alt = lean_obj::closure::Closure::from_monadic_fn::<
+                                let on_alt = lean_obj::closure::Closure::from_monadic_fn_local::<
                                     lean_types::monad::MetaFamily,
                                 >(
                                     4,

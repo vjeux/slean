@@ -2346,7 +2346,7 @@ fn expand_user_tactic(
         SuggestionApi as _, SuggestionTextView, TryThisInfo, TryThisInfoApi as _,
     };
     let (tac, goal) = (tac.clone(), goal.clone());
-    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+    let body = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |t, _| {
         (|| -> MetaResult<LArray<TSyntax>> {
             let initial_state = lean_calls::lean::elab::term::term_elab_m::save_state(t)?;
             let trees_of = |t: &mut lean_types::monad::TermM<'_>| {
@@ -2358,7 +2358,7 @@ fn expand_user_tactic(
                 // `withSaveInfoContext (Term.withoutErrToSorry? run goal (evalTactic tac))` at TermElabM
                 // through slean-tactic's Rust withSaveInfoContext.
                 slean_tactic::elab::tactic::basic::with_save_info_context_term(t, |t| {
-                    let k = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+                    let k = Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(0, move |t, _| {
                         lean_calls::lean::elab::tactic::basic::eval_tactic(t, raw(&tac).clone())
                             .map_err(Value::into_obj)
                     });
@@ -2739,7 +2739,7 @@ pub fn eval_and_collect_suggestions(
             |t, _| throw_eval_and_suggest_failed(t, &config2),
         )
     }));
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
         0,
         move |t, _| {
             let f = action.borrow_mut().take().expect("run once");

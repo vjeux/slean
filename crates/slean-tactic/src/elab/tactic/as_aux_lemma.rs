@@ -46,7 +46,7 @@ pub fn elab_as_aux_lemma(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     let s = lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(2));
     with_main_context(t, |t| {
         let mvar_id = get_main_goal(t)?;
-        let x = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+        let x = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
             eval_tactic(t, s.clone())
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())

@@ -1051,7 +1051,7 @@ fn eval_alts_with_reuse(
     use lean_obj::{Obj, Value};
     use lean_types::monad::TacticFamily;
     let tac_stx = syntax::arg(stx, 0);
-    let act = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+    let act = Closure::from_monadic_fn_local::<TacticFamily>(1, move |t, mut args| {
         let opt = Syntax::from_obj(args.pop().expect("one argument"));
         let r: TacticResult<()> = (|| {
             check_for_induction_with_no_alts(t, tactic_kind, &opt)?;
@@ -1073,7 +1073,7 @@ fn eval_alts_with_reuse(
             );
             let (generalized, to_clear, to_tag) =
                 (generalized.clone(), to_clear.clone(), to_tag.clone());
-            let cont = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+            let cont = Closure::from_monadic_fn_local::<TacticFamily>(1, move |t, mut args| {
                 let alts_q: lean_types::Option<LArray<Syntax>> =
                     lean_types::Option::from_obj(args.pop().expect("one argument"));
                 let r: TacticResult<()> = (|| {
@@ -1407,7 +1407,7 @@ fn with_tactic_info_context_rs(
     use lean_obj::closure::Closure;
     use lean_obj::{Obj, Value};
     let x = std::cell::RefCell::new(Some(x));
-    let act = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+    let act = Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(0, move |t, _| {
         let x = x.borrow_mut().take().expect("run once");
         x(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
@@ -1479,8 +1479,9 @@ pub fn eval_alt(
                 })
             } else {
                 let (rhs, add_info) = (rhs.clone(), add_info.clone());
-                let tac =
-                    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+                let tac = Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
+                    0,
+                    move |t, _| {
                         let (rhs, add_info) = (rhs.clone(), add_info.clone());
                         with_tactic_info_context_rs(t, info_stx.clone(), move |t| {
                             Closure::from_obj(add_info)
@@ -1490,7 +1491,8 @@ pub fn eval_alt(
                         })
                         .map(|()| Obj::boxed(0))
                         .map_err(|e| e.into_obj())
-                    });
+                    },
+                );
                 lean_calls::lean::elab::tactic::basic::close_using_or_admit(t, tac.into_obj())
                     .map(drop)
             }
@@ -1616,11 +1618,12 @@ fn expand_or_focus(
     use lean_obj::{Obj, Value};
     if let Some(stx_new) = expand_induction_q(stx) {
         let s2 = stx_new.clone();
-        let act = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
-            crate::elab::tactic::basic::eval_tactic(t, s2.clone())
-                .map(|()| Obj::boxed(0))
-                .map_err(|e| e.into_obj())
-        });
+        let act =
+            Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(0, move |t, _| {
+                crate::elab::tactic::basic::eval_tactic(t, s2.clone())
+                    .map(|()| Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+            });
         return lean_calls::lean::elab::tactic::basic::with_macro_expansion::<Obj>(
             t,
             stx.clone(),
@@ -2670,7 +2673,7 @@ fn eval_alts_apply_alt_stx(
                 alt_mvar_id.clone(),
                 fvar_ids.clone(),
             );
-            Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+            Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
                 (|| -> TacticResult<()> {
                     let enabled = t
                         .inner_mut()
@@ -2737,7 +2740,7 @@ fn eval_alts_apply_alt_stx(
                 let (gs, add_info) = (alt_mvar_ids.clone(), add_info.clone());
                 let act3 = move |alt_stx2: Syntax| {
                     let (gs, add_info) = (gs.clone(), add_info.clone());
-                    Closure::from_monadic_fn::<TacticFamily>(1, move |t, _| {
+                    Closure::from_monadic_fn_local::<TacticFamily>(1, move |t, _| {
                         let (gs, add_info, alt_stx2) =
                             (gs.clone(), add_info.clone(), alt_stx2.clone());
                         (|| -> TacticResult<()> {
@@ -2759,7 +2762,7 @@ fn eval_alts_apply_alt_stx(
                 };
                 let act2 = move |alt_stx2: Syntax| {
                     let act3 = act3.clone();
-                    Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+                    Closure::from_monadic_fn_local::<TacticFamily>(1, move |t, mut args| {
                         let rhs_q = Syntax::from_obj(args.pop().expect("one argument"));
                         crate::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse(
                             t,
@@ -2771,7 +2774,7 @@ fn eval_alts_apply_alt_stx(
                         .map_err(|e| e.into_obj())
                     })
                 };
-                let act1 = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+                let act1 = Closure::from_monadic_fn_local::<TacticFamily>(1, move |t, mut args| {
                     let alt_stx2 = Syntax::from_obj(args.pop().expect("one argument"));
                     crate::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse(
                         t,

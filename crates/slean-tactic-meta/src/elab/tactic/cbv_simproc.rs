@@ -26,7 +26,7 @@ slean_sym::name! {
 pub fn elab_cbv_simproc_pattern(m: &mut MetaM<'_>, stx: &Syntax) -> Res<Expr> {
     use lean_types::ProdApi as _;
     let stx = stx.clone();
-    let go = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+    let go = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
         (|| -> Res<Expr> {
             let pattern = lean_calls::lean::elab::term::term_elab_m::elab_term(
                 t,
@@ -137,7 +137,7 @@ pub fn command_elab_cbv_simproc_pattern(m: &mut CommandM<'_>, stx: &Syntax) -> R
     }
     let pattern = slean_tactic::syntax::arg(stx, 1).clone();
     let decl_name = slean_tactic::syntax::arg(stx, 3).clone();
-    let x = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+    let x = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
         (|| -> Res<()> {
             let decl_name =
                 lean_calls::lean::reserved_name_action::realize_global_const_no_overload(

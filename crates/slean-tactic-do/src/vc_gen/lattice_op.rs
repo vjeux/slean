@@ -165,7 +165,7 @@ pub fn saturate_lattice_op(
     let thms2 = thms.clone();
     let step = move |cur: Expr| {
         let thms3 = thms2.clone();
-        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
+        lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
             0,
             move |d, _| {
                 let discharge = lean_obj::closure::Closure::from_monadic_fn::<

@@ -192,7 +192,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let p2 = p.clone();
         let pattern_a: AbstractMVarsResult = t.with_term_ctx_tactic(&term_ctx, |t| {
             let p3 = p2.clone();
-            let act = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+            let act = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |t, _| {
                 let r: MetaResult<AbstractMVarsResult> = (|| {
                     let e = crate::elab::tactic::rcases::with_ref_term_pub(t, &p3, |t| {
                         lean_calls::lean::elab::term::term_elab_m::elab_term(
@@ -247,12 +247,13 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let ctx = get_context(m)?;
         let ctx = lean_calls::lean::meta::tactic::simp::types::set_memoize(ctx, memoize);
         let (pat, st) = (pattern_a.clone(), state.clone());
-        let pre_closure = Closure::from_monadic_fn::<MetaSimpFamily>(1, move |sm, mut args| {
-            let e = Expr::from_obj(args.pop().expect("one argument"));
-            pre(sm.inner_mut().inner_mut(), &pat, &st, &e)
-                .map(|s| s.into_obj())
-                .map_err(|e: Exception| e.into_obj())
-        });
+        let pre_closure =
+            Closure::from_monadic_fn_local::<MetaSimpFamily>(1, move |sm, mut args| {
+                let e = Expr::from_obj(args.pop().expect("one argument"));
+                pre(sm.inner_mut().inner_mut(), &pat, &st, &e)
+                    .map(|s| s.into_obj())
+                    .map_err(|e: Exception| e.into_obj())
+            });
         let methods = calls::simp_methods(Some(pre_closure.into_obj()), None);
         let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
             .get()

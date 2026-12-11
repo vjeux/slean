@@ -1227,8 +1227,9 @@ pub fn synthesize_synthetic_mvar(
             delay_on_m_vars,
         } => {
             let (tactic_code, kind, delay) = (tactic_code.clone(), kind.clone(), delay_on_m_vars);
-            let k =
-                Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+            let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+                0,
+                move |m, _args| {
                     (|| -> TermResult<bool> {
                         if !run_tactics {
                             return Ok(false);
@@ -1251,7 +1252,8 @@ pub fn synthesize_synthetic_mvar(
                     })()
                     .map(|b| lean_obj::Obj::boxed(b as usize))
                     .map_err(|e| e.into_obj())
-                });
+                },
+            );
             let r = crate::term::term_elab_m::with_saved_context(m, ctx.clone(), k.into_obj())?;
             Ok(r.unbox().unwrap_or(0) != 0)
         }
@@ -1360,7 +1362,7 @@ pub fn report_stuck_synthetic_mvar(
             ..
         } => {
             let mv = mvar_id.clone();
-            let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+            let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
                 0,
                 move |m, _args| {
                     crate::term::term_elab_m::with_mvar_context(m, &mv.clone(), |m| {
@@ -1473,7 +1475,7 @@ pub fn resume_postponed(
         crate::term::term_elab_m::with_mvar_context(m, &mvar_id.clone(), move |m| {
             let s = crate::term::term_elab_m::save_state(m)?;
             let (stx3, mv) = (stx.clone(), mvar_id.clone());
-            let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+            let body = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
                 0,
                 move |m, _args| {
                     (|| -> TermResult<bool> {
@@ -1482,7 +1484,7 @@ pub fn resume_postponed(
                     let (stx4, mv2) = (stx3.clone(), mv.clone());
                     with_info_hole_term(m, &mv.clone(), move |m| {
                         let (stx5, et) = (stx4.clone(), expected_type.clone());
-                        let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+                        let x = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _args| {
                             (|| -> TermResult<Expr> {
                                 let result = lean_calls::lean::elab::synthetic_m_vars::resume_elab_term(
                                     m,
@@ -1746,7 +1748,7 @@ pub fn maybe_without_recovery(
 fn tactic_closure(
     f: impl Fn(&mut lean_types::monad::TacticM<'_>) -> TermResult<Obj> + 'static,
 ) -> Obj {
-    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _args| {
+    Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(0, move |t, _args| {
         f(t).map_err(|e| e.into_obj())
     })
     .into_obj()
@@ -1754,7 +1756,7 @@ fn tactic_closure(
 
 /// A `TermElabM` closure over a Rust action (transient, as `tactic_closure`).
 fn term_closure(f: impl Fn(&mut TermM<'_>) -> TermResult<Obj> + 'static) -> Obj {
-    Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+    Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _args| {
         f(m).map_err(|e| e.into_obj())
     })
     .into_obj()
