@@ -81,6 +81,23 @@ fn ord_set_insert_name(s: &OrdSet<Name>, n: &Name) -> OrdSet<Name> {
     )
 }
 
+/// `OrdSet.insert s a` at `Name × EMatchTheoremKind` (lean-types' `HashEq` for the pair: Lean's
+/// `Hashable`/`BEq` instances).
+fn ord_set_insert_lib_search(
+    s: &OrdSet<Prod<Name, lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>>,
+    a: &Prod<Name, lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>,
+) -> OrdSet<Prod<Name, lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>> {
+    use lean_containers::HashSetExt as _;
+    use lean_types::lean::meta::tactic::r#try::collect::OrdSetApi as _;
+    if s.set().contains(a) {
+        return s.clone();
+    }
+    OrdSet::mk(
+        s.elems().clone().push(a.clone()),
+        s.set().clone().insert(a.clone()),
+    )
+}
+
 /// `getConfig`.
 fn get_config(st: &St) -> Config {
     st.config.clone()
@@ -225,9 +242,9 @@ fn save_lib_search_candidates(m: &mut MetaM<'_>, st: &mut St, e: &Expr) -> MetaR
                     DeclMod::Mp => EMatchTheoremKind::left_right(),
                     DeclMod::Mpr => EMatchTheoremKind::right_left(),
                 };
-                let s = lean_calls::lean::meta::tactic::r#try::collect::ord_set_insert_at_save_lib_search_candidates(
-                    st.result.lib_search_results().clone(),
-                    Prod::new(decl_name, kind),
+                let s = ord_set_insert_lib_search(
+                    st.result.lib_search_results(),
+                    &Prod::new(decl_name, kind),
                 );
                 st.result = st.result.clone().with_lib_search_results(s);
             }
