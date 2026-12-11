@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a4b1fcf5f4733b89
+//! ports.txt fingerprint: a0a3df39d72aabe3
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5251,6 +5251,29 @@ lean_obj::export! {
     port "Lean.Parser.Term.binderDefault.parenthesizer" = crate::pp_hand::binder_default_parenthesizer {
         fn l_Lean_Parser_Term_binderDefault_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderDefault_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_command_pending;
+    port "_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntil._lam_2" = crate::manual::aux_lams::skip_until_lam_2 {
+        fn l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntil___lam__2(x0: u32) -> u8;
+        boxed l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntil___lam__2___boxed;
+    }
+    port "_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWsOrDelim._lam_0" = crate::manual::aux_lams::skip_until_ws_or_delim_lam_0 {
+        fn l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntilWsOrDelim___lam__0(x0: u32) -> u8;
+        boxed l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntilWsOrDelim___lam__0___boxed;
+    }
+    port "Lean.Parser.Command.declId._lam_0" = crate::manual::aux_lams::decl_id_lam_0 {
+        fn l_Lean_Parser_Command_declId___lam__0(x0: u8, x1: u32) -> u8;
+        boxed l_Lean_Parser_Command_declId___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_term_pending;
+    port "Lean.Parser.Command.versoCommentBody._lam_0" = crate::manual::aux_lams::verso_comment_body_lam_0 {
+        fn l_Lean_Parser_Command_versoCommentBody___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

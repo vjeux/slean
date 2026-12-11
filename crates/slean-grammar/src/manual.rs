@@ -176,3 +176,53 @@ pub fn command_verso_comment_body() -> Parser {
         Parser::mk(info, paps::verso_comment_body_fn().into_obj()),
     )
 }
+
+/// Port entries of the lambdas Lean.Parser.Command's and Lean.Parser.Term's parsers close over
+/// (src/Lean/Parser/Command.lean, src/Lean/Parser/Term.lean), so their closures are native.
+pub mod aux_lams {
+    /// `Char.isWhitespace`: space, tab, carriage return, line feed.
+    fn is_whitespace(c: u32) -> bool {
+        c == 32 || c == 9 || c == 13 || c == 10
+    }
+
+    /// `skipUntil._lam_2`: `Char.isWhitespace` (its `takeWhileFn`'s predicate).
+    pub fn skip_until_lam_2(c: u32) -> u8 {
+        is_whitespace(c) as u8
+    }
+
+    /// `skipUntilWsOrDelim._lam_0`: `fun c => c.isWhitespace || c == '(' || c == ')' || c == ':'
+    /// || c == '{' || c == '}' || c == '|'`.
+    pub fn skip_until_ws_or_delim_lam_0(c: u32) -> u8 {
+        (is_whitespace(c)
+            || [b'(', b')', b':', b'{', b'}', b'|']
+                .iter()
+                .any(|&d| c == d as u32)) as u8
+    }
+
+    /// `declId._lam_0`: `fun c => c.isWhitespace || c ∈ [',', '}']`, the closure's `true` passed
+    /// as `x`.
+    pub fn decl_id_lam_0(x: u8, c: u32) -> u8 {
+        if is_whitespace(c) {
+            x
+        } else {
+            (c == b',' as u32 || c == b'}' as u32) as u8
+        }
+    }
+
+    /// `versoCommentBody._lam_0`: `(Doc.Parser.documentInfo.collectKinds · |>.insert
+    /// Doc.parseFailureKind)`, `collectKinds` captured.
+    pub fn verso_comment_body_lam_0(
+        collect_kinds: lean_obj::Obj,
+        x: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        use lean_obj::Value as _;
+        let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
+        lean_calls::lean::parser::types::insert(
+            lean_obj::Value::from_obj(s),
+            lean_calls::lean::doc_string::syntax::PARSE_FAILURE_KIND
+                .get()
+                .clone(),
+        )
+        .into_obj()
+    }
+}
