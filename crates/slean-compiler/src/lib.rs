@@ -42,6 +42,7 @@ pub mod lcnf {
     pub mod level;
     pub mod live_vars;
     pub mod main_decls;
+    pub mod monad_scope;
     pub mod mono_types;
     pub mod pass_manager;
     pub mod passes;

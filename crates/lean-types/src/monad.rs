@@ -748,6 +748,12 @@ pub type LcnfScopeM<'a> = StateLayer<
     CompilerM<'a>,
 >;
 
+/// [`LcnfScopeM`]'s family (ScopeM actions as Lean values).
+pub struct LcnfScopeFamily;
+impl lean_obj::closure::MonadFamily for LcnfScopeFamily {
+    type Handle<'a> = LcnfScopeM<'a>;
+}
+
 /// `UnreachableBranches.InterpM := ReaderT InterpContext StateRefT InterpState CompilerM`
 /// (`Lean/Compiler/LCNF/ElimDeadBranches.lean`).
 pub type ElimDeadInterpM<'a> = Layer<

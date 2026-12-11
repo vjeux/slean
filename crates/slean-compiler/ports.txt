@@ -348,6 +348,14 @@ Lean.Compiler.LCNF.ScopeM.setScope = lcnf::scope_m::set_scope
 Lean.Compiler.LCNF.ScopeM.clearScope = lcnf::scope_m::clear_scope
 Lean.Compiler.LCNF.ScopeM.isInScope = lcnf::scope_m::is_in_scope
 Lean.Compiler.LCNF.ScopeM.addToScope = lcnf::scope_m::add_to_scope
+Lean.Compiler.LCNF.ScopeM.withBackTrackingScope = lcnf::scope_m::with_back_tracking_scope (unchecked)
+Lean.Compiler.LCNF.ScopeM.withNewScope = lcnf::scope_m::with_new_scope (unchecked)
+Lean.Compiler.LCNF.inScope = lcnf::monad_scope::in_scope (unchecked)
+Lean.Compiler.LCNF.withParams = lcnf::monad_scope::with_params (unchecked)
+Lean.Compiler.LCNF.withFVar = lcnf::monad_scope::with_fvar (unchecked)
+Lean.Compiler.LCNF.withNewScope = lcnf::monad_scope::with_new_scope (unchecked)
+Lean.Compiler.LCNF.instMonadScopeScopeTOfMonad = lcnf::monad_scope::inst_monad_scope_scope_t_of_monad (unchecked)
+Lean.Compiler.LCNF.instMonadScopeOfMonadLiftOfMonadFunctor = lcnf::monad_scope::inst_monad_scope_of_monad_lift_of_monad_functor (unchecked)
 # PhaseExt's transparency sets and sorted lookups, ported whole (not recorded, as isDeclPublic).
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.getTransparencyExt = lcnf::phase_ext::get_transparency_ext
 Lean.Compiler.LCNF.isDeclTransparent = lcnf::phase_ext::is_decl_transparent
