@@ -809,3 +809,35 @@ fn dedupe_manifests(dir: &Path) -> bool {
     }
     changed
 }
+
+#[cfg(test)]
+mod tests {
+    /// spec 004 FR19: identical lines a merge doubled within a crate's Cargo.toml section, and
+    /// ports.txt entries repeated verbatim, are deduplicated in the composed union; distinct lines
+    /// and comments stay (positive control: a clean tree changes nothing).
+    #[test]
+    fn doubled_manifest_keys_and_port_entries_are_deduplicated() {
+        let root = std::env::temp_dir().join(format!("lander-dedupe-{}", std::process::id()));
+        let c = root.join("crates/x");
+        std::fs::create_dir_all(&c).unwrap();
+        std::fs::write(
+            c.join("Cargo.toml"),
+            "[package]\nname = \"x\"\n\n[dependencies]\nslean-data = { path = \"../slean-data\" }\nlean-obj = { path = \"../lean-obj\" }\nslean-data = { path = \"../slean-data\" }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            c.join("ports.txt"),
+            "# a comment\nLean.A.f = a::f\n# a comment\nLean.A.g = a::g\nLean.A.f = a::f\n",
+        )
+        .unwrap();
+        assert!(super::dedupe_manifests(&root));
+        let toml = std::fs::read_to_string(c.join("Cargo.toml")).unwrap();
+        assert_eq!(toml.matches("slean-data =").count(), 1, "{toml}");
+        assert!(toml.contains("lean-obj ="));
+        let ports = std::fs::read_to_string(c.join("ports.txt")).unwrap();
+        assert_eq!(ports.matches("Lean.A.f = a::f").count(), 1, "{ports}");
+        assert_eq!(ports.matches("# a comment").count(), 2, "{ports}");
+        assert!(!super::dedupe_manifests(&root));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
