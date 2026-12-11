@@ -2256,3 +2256,249 @@ pub fn inst_decidable_eq_log_level(a: u8, b: u8) -> bool {
 pub fn inst_decidable_eq_verbosity(a: u8, b: u8) -> bool {
     a == b
 }
+
+// ----- `withLoggedIO` (monad-generic)
+
+lean_obj::import! {
+    pap fn wlio_mk_ref_pap(erased: Obj, init: Obj) -> lean_obj::closure::Closure = "l_IO_mkRef___boxed" / 3;
+    pap fn wlio_set_stdout_pap(stream: Obj) -> lean_obj::closure::Closure = "l_IO_setStdout___boxed" / 2;
+    pap fn wlio_set_stderr_pap(stream: Obj) -> lean_obj::closure::Closure = "l_IO_setStderr___boxed" / 2;
+    pap fn wlio_lam_0_pap() -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__0___boxed" / 1;
+    pap fn wlio_lam_1_pap(buf: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__1___boxed" / 2;
+    pap fn wlio_lam_2_pap(pure: Obj, a: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__2" / 3;
+    pap fn wlio_lam_3_pap(zero: Obj, log: Obj, bind: Obj, k: Obj, pure: Obj, a: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__3" / 7;
+    pap fn wlio_lam_4_pap(pure: Obj, zero: Obj, log: Obj, bind: Obj, lift: Obj, get: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__4" / 7;
+    pap fn wlio_lam_5_pap(old_err: Obj, lift: Obj, map_const: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__5" / 4;
+    pap fn wlio_lam_6_pap(fin: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__6___boxed" / 2;
+    pap fn wlio_lam_7_pap(functor: Obj, lift: Obj, old_out: Obj, bind: Obj, finally: Obj, act: Obj, fst: Obj, k: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__7" / 9;
+    pap fn wlio_lam_8_pap(functor: Obj, lift: Obj, bind: Obj, finally: Obj, act: Obj, fst: Obj, k: Obj, stream: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__8" / 9;
+    pap fn wlio_lam_9_pap(pure: Obj, zero: Obj, log: Obj, bind: Obj, lift: Obj, functor: Obj, finally: Obj, act: Obj, fst: Obj) -> lean_obj::closure::Closure = "l_Lake_withLoggedIO___redArg___lam__9" / 10;
+}
+
+fn wlio_field(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("an instance").field(i).clone()
+}
+
+fn wlio_e() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Lake.withLoggedIO x`: `x` with stdout and stderr redirected into a buffer (both restored
+/// afterwards, `try … finally`); non-empty output is logged as `stdout/stderr:` information.
+pub fn with_logged_io(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    log: Obj,
+    finally: lean_types::init::control::except::MonadFinally<Obj>,
+    act: Obj,
+) -> Obj {
+    let (lift, finally) = (lift.into_obj(), finally.into_obj());
+    let m = monad.into_obj();
+    let app_inst = wlio_field(&m, 0);
+    let bind = wlio_field(&m, 1);
+    let functor = wlio_field(&app_inst, 0);
+    let pure = wlio_field(&app_inst, 1);
+    let empty = Obj::new_ctor(
+        0,
+        [
+            lean_obj::LByteArray::new().into_obj(),
+            Nat::from_u64(0).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    let mk = apply(
+        &lift,
+        vec![wlio_e(), wlio_mk_ref_pap(wlio_e(), empty).into_obj()],
+    );
+    let k = wlio_lam_9_pap(
+        pure,
+        Obj::boxed(0),
+        log,
+        bind.clone(),
+        lift,
+        functor,
+        finally,
+        act,
+        wlio_lam_0_pap().into_obj(),
+    );
+    apply(&bind, vec![wlio_e(), wlio_e(), mk, k.into_obj()])
+}
+
+/// `Lake.withLoggedIO._redArg._lam_0 p`: `p.1`.
+pub fn with_logged_io_lam_0(p: &Obj) -> Obj {
+    wlio_field(p, 0)
+}
+
+/// `Lake.withLoggedIO._redArg._lam_1 buf`: the buffer's contents (`buf.get`).
+pub fn with_logged_io_lam_1(buf: &Obj) -> Obj {
+    let r = <lean_types::init::system::st::Ref<Obj, Obj> as Value>::cast_ref(buf);
+    lean_calls::init::system::st::r_ref_get_(r)
+}
+
+/// `Lake.withLoggedIO._redArg._lam_2 pure a _`: `pure a`.
+pub fn with_logged_io_lam_2(pure: Obj, a: Obj, _u: Obj) -> Obj {
+    apply(&pure, vec![wlio_e(), a])
+}
+
+/// `Lake.withLoggedIO._redArg._lam_3 … buf`: the captured output (`String.fromUTF8!`) logged
+/// as `stdout/stderr:` information unless empty, then `a` returned.
+pub fn with_logged_io_lam_3(
+    _zero: Obj,
+    log: Obj,
+    bind: Obj,
+    k: Obj,
+    pure: Obj,
+    a: Obj,
+    buf: Obj,
+) -> Obj {
+    let data = wlio_field(&buf, 0);
+    let bytes = lean_obj::LByteArray::cast_ref(&data).as_slice().to_vec();
+    let out = match String::from_utf8(bytes) {
+        Ok(s) => s,
+        Err(_) => {
+            use lean_types::prelude::*;
+            // `String.fromUTF8!`: invalid UTF-8 panics, with the empty string as the value.
+            let _: Obj = lean_calls::init::prelude::panic_core(
+                &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
+                LString::new(
+                    "PANIC at String.fromUTF8! Init.Data.String.Basic:193:46: invalid UTF-8 string",
+                ),
+            );
+            String::new()
+        }
+    };
+    if out.is_empty() {
+        return apply(&pure, vec![wlio_e(), a]);
+    }
+    let msg = format!("stdout/stderr:\n{}", trim_ascii(&out));
+    let entry = Obj::new_ctor(0, [LString::new(&msg).into_obj()], 1)
+        .u8(0, 1)
+        .finish();
+    apply(&bind, vec![wlio_e(), wlio_e(), apply(&log, vec![entry]), k])
+}
+
+/// `Lake.withLoggedIO._redArg._lam_4 … a`: the buffer read (`liftM buf.get`), then logged.
+pub fn with_logged_io_lam_4(
+    pure: Obj,
+    zero: Obj,
+    log: Obj,
+    bind: Obj,
+    lift: Obj,
+    get: Obj,
+    a: Obj,
+) -> Obj {
+    let k2 = wlio_lam_2_pap(pure.clone(), a.clone()).into_obj();
+    let k3 = wlio_lam_3_pap(zero, log, bind.clone(), k2, pure, a).into_obj();
+    let read = apply(&lift, vec![wlio_e(), get]);
+    apply(&bind, vec![wlio_e(), wlio_e(), read, k3])
+}
+
+/// `Lake.withLoggedIO._redArg._lam_5 oldErr lift mapConst _`: `discard <| IO.setStderr oldErr`.
+pub fn with_logged_io_lam_5(old_err: Obj, lift: Obj, map_const: Obj, _u: Obj) -> Obj {
+    let set = apply(
+        &lift,
+        vec![wlio_e(), wlio_set_stderr_pap(old_err).into_obj()],
+    );
+    apply(&map_const, vec![wlio_e(), wlio_e(), Obj::boxed(0), set])
+}
+
+/// `Lake.withLoggedIO._redArg._lam_6 fin _`: the finalizer.
+pub fn with_logged_io_lam_6(fin: &Obj, _r: &Obj) -> Obj {
+    fin.clone()
+}
+
+/// `Lake.withLoggedIO._redArg._lam_7 … oldErr`: `x` run (`try … finally` restoring both
+/// streams), its result passed on.
+#[allow(clippy::too_many_arguments)]
+pub fn with_logged_io_lam_7(
+    functor: Obj,
+    lift: Obj,
+    old_out: Obj,
+    bind: Obj,
+    finally: Obj,
+    act: Obj,
+    fst: Obj,
+    k: Obj,
+    old_err: Obj,
+) -> Obj {
+    let map = wlio_field(&functor, 0);
+    let map_const = wlio_field(&functor, 1);
+    let restore_err = wlio_lam_5_pap(old_err, lift.clone(), map_const.clone()).into_obj();
+    let set_out = apply(
+        &lift,
+        vec![wlio_e(), wlio_set_stdout_pap(old_out).into_obj()],
+    );
+    let restore_out = apply(&map_const, vec![wlio_e(), wlio_e(), Obj::boxed(0), set_out]);
+    let fin = apply(&bind, vec![wlio_e(), wlio_e(), restore_out, restore_err]);
+    let r = apply(
+        &finally,
+        vec![wlio_e(), wlio_e(), act, wlio_lam_6_pap(fin).into_obj()],
+    );
+    let a = apply(&map, vec![wlio_e(), wlio_e(), fst, r]);
+    apply(&bind, vec![wlio_e(), wlio_e(), a, k])
+}
+
+/// `Lake.withLoggedIO._redArg._lam_8 … oldOut`: stderr redirected into the buffer.
+#[allow(clippy::too_many_arguments)]
+pub fn with_logged_io_lam_8(
+    functor: Obj,
+    lift: Obj,
+    bind: Obj,
+    finally: Obj,
+    act: Obj,
+    fst: Obj,
+    k: Obj,
+    stream: Obj,
+    old_out: Obj,
+) -> Obj {
+    let k7 = wlio_lam_7_pap(
+        functor,
+        lift.clone(),
+        old_out,
+        bind.clone(),
+        finally,
+        act,
+        fst,
+        k,
+    );
+    let set = apply(
+        &lift,
+        vec![wlio_e(), wlio_set_stderr_pap(stream).into_obj()],
+    );
+    apply(&bind, vec![wlio_e(), wlio_e(), set, k7.into_obj()])
+}
+
+/// `Lake.withLoggedIO._redArg._lam_9 … buf`: stdout redirected into the new buffer.
+#[allow(clippy::too_many_arguments)]
+pub fn with_logged_io_lam_9(
+    pure: Obj,
+    zero: Obj,
+    log: Obj,
+    bind: Obj,
+    lift: Obj,
+    functor: Obj,
+    finally: Obj,
+    act: Obj,
+    fst: Obj,
+    buf: Obj,
+) -> Obj {
+    let get = wlio_lam_1_pap(buf.clone()).into_obj();
+    let k4 = wlio_lam_4_pap(pure, zero, log, bind.clone(), lift.clone(), get).into_obj();
+    let stream = lean_calls::init::system::io::of_buffer(buf).into_obj();
+    let k8 = wlio_lam_8_pap(
+        functor,
+        lift.clone(),
+        bind.clone(),
+        finally,
+        act,
+        fst,
+        k4,
+        stream.clone(),
+    );
+    let set = apply(
+        &lift,
+        vec![wlio_e(), wlio_set_stdout_pap(stream).into_obj()],
+    );
+    apply(&bind, vec![wlio_e(), wlio_e(), set, k8.into_obj()])
+}
