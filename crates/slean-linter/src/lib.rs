@@ -26,6 +26,7 @@ pub mod internal_module;
 pub mod list;
 pub mod missing_docs;
 pub mod omit;
+pub mod options_startup;
 pub mod persistent_lint_log;
 pub mod sets;
 pub mod unnecessary_seq_focus;
