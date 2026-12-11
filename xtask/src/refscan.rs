@@ -115,15 +115,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or_else(|| root.join("target/lean4/build/release/stage1/lib/temp"));
     let mathlib = value("--mathlib")
         .unwrap_or_else(|| crate::oracle::work_dir(None).join("lean-bench/mathlib/.lake/packages"));
-    let names: Vec<&String> = args
+    let names: Vec<String> = args
         .iter()
         .enumerate()
         .filter(|(i, a)| {
             !a.starts_with("--")
-                && !(*i > 0 && matches!(args[i - 1].as_str(), "--lean-c" | "--mathlib"))
+                && !(*i > 0
+                    && matches!(args[i - 1].as_str(), "--lean-c" | "--mathlib" | "--module"))
         })
-        .map(|(_, a)| a)
+        .map(|(_, a)| a.clone())
         .collect();
+    // --module M: every declaration still in M's forward lists (its compiled code is linked),
+    // judged by M's own call graph (module_live).
+    let module = args
+        .iter()
+        .position(|a| a == "--module")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    if let Some(m) = &module {
+        return run_module(&root, &lean_c, &mathlib, m);
+    }
     if names.is_empty() {
         return Err(USAGE.into());
     }
@@ -146,15 +157,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut rs = vec![];
     rust_files(&root.join("crates"), &mut rs);
     let syms: Vec<(String, String)> = names.iter().map(|n| (n.to_string(), c_symbol(n))).collect();
-    let mut refs: Vec<Vec<String>> = vec![vec![]; syms.len()];
+    // C references (file, function) and Rust references (always live), per name.
+    let mut c_refs: Vec<Vec<(PathBuf, String)>> = vec![vec![]; syms.len()];
+    let mut rust_refs: Vec<Vec<String>> = vec![vec![]; syms.len()];
+    let mut def_file: Vec<Option<PathBuf>> = vec![None; syms.len()];
     for f in &files {
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
         for (i, (_, sym)) in syms.iter().enumerate() {
             if text.contains(sym.as_str()) {
+                if defines(&text, sym) {
+                    def_file[i] = Some(f.clone());
+                }
                 for func in references_in_c(&text, sym) {
-                    refs[i].push(format!("{} ({func})", f.display()));
+                    c_refs[i].push((f.clone(), func));
                 }
             }
         }
@@ -165,10 +182,52 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         for (i, (name, sym)) in syms.iter().enumerate() {
             if text.contains(sym.as_str()) || text.contains(&format!("\"{name}\"")) {
-                refs[i].push(format!("{}", f.display()));
+                rust_refs[i].push(format!("{}", f.display()));
             }
         }
     }
+    // The coordinator's rule (Dec 10, 17:52): a reference from a declaration of the same module
+    // that is itself On (ported) or replaced (a scanned name with no live reference) does not
+    // count; live names make the names they reference live, to a fixpoint.
+    let on_syms = on_symbols(&root);
+    let mut live = vec![false; syms.len()];
+    loop {
+        let dead: std::collections::HashSet<&str> = syms
+            .iter()
+            .zip(&live)
+            .filter(|(_, l)| !**l)
+            .map(|((_, s), _)| s.as_str())
+            .collect();
+        let next: Vec<bool> = (0..syms.len())
+            .map(|i| {
+                !rust_refs[i].is_empty()
+                    || c_refs[i].iter().any(|(f, func)| {
+                        let same_module = def_file[i].as_ref() == Some(f);
+                        let replaced = owner_symbols(func)
+                            .iter()
+                            .any(|o| on_syms.contains(o) || dead.contains(o.as_str()));
+                        !(same_module && replaced)
+                    })
+            })
+            .collect();
+        if next == live {
+            break;
+        }
+        live = next;
+    }
+    let refs: Vec<Vec<String>> = (0..syms.len())
+        .map(|i| {
+            if !live[i] {
+                return vec![];
+            }
+            let mut v: Vec<String> = c_refs[i]
+                .iter()
+                .map(|(f, func)| format!("{} ({func})", f.display()))
+                .collect();
+            v.extend(rust_refs[i].iter().cloned());
+            v
+        })
+        .collect();
     let head = std::process::Command::new("git")
         .args(["rev-parse", "--short=8", "HEAD"])
         .current_dir(&root)
@@ -205,6 +264,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::{c_symbol, references_in_c};
 
+    /// spec 040 FR33 (the coordinator's 17:52 rule): in a module's call graph, code reached only
+    /// through an On declaration is dead; an outside reference makes its chain live (positive
+    /// control).
+    #[test]
+    fn module_liveness_stops_at_on_declarations() {
+        use std::collections::HashSet;
+        let c = "LEAN_EXPORT lean_object* l_M_entry(lean_object* x_1) {\nx_2 = l_M_a(x_1);\n}\nLEAN_EXPORT lean_object* l_M_a(lean_object* x_1) {\nx_2 = l_M_b(x_1);\n}\nLEAN_EXPORT lean_object* l_M_b(lean_object* x_1) {\nreturn x_1;\n}\n";
+        let on: HashSet<String> = ["l_M_entry".to_string()].into();
+        let none: HashSet<String> = HashSet::new();
+        assert!(super::module_live(c, &none, &on).is_empty());
+        let out: HashSet<String> = ["l_M_a".to_string()].into();
+        let live = super::module_live(c, &out, &on);
+        assert!(live.contains("l_M_a") && live.contains("l_M_b") && !live.contains("l_M_entry"));
+    }
+
     /// spec 040 FR33: a declaration's own parts and declarations are no references; a call from
     /// another function is (positive control: removing the caller leaves none).
     #[test]
@@ -225,4 +299,294 @@ mod tests {
         );
         assert!(references_in_c(&longer, &sym).is_empty());
     }
+}
+
+/// Whether a C file defines `sym` (a column-0 line naming it and opening a body).
+fn defines(text: &str, sym: &str) -> bool {
+    text.lines().any(|l| {
+        !l.starts_with(' ')
+            && l.trim_end().ends_with('{')
+            && l.find(sym)
+                .is_some_and(|p| l[p + sym.len()..].starts_with('('))
+    })
+}
+
+/// The declarations a compiled function belongs to: its own symbol before a part suffix
+/// (`___boxed`, `___closed`, `___lam`, `___redArg`, `___elam`), and for a specialization
+/// `l_A___at___00B_spec__N` also the declaration B it was specialized into.
+pub fn owner_symbols(func: &str) -> Vec<String> {
+    let f = func.trim_start_matches("_init_");
+    let mut out = vec![];
+    let cut = [
+        "___boxed",
+        "___closed",
+        "___lam",
+        "___redArg",
+        "___elam",
+        "___at___",
+    ]
+    .iter()
+    .filter_map(|m| f.find(m))
+    .min()
+    .unwrap_or(f.len());
+    out.push(f[..cut].to_string());
+    if let Some(p) = f.find("___at___") {
+        let b = f[p + "___at___".len()..].trim_start_matches("00");
+        let end = b.find("_spec").unwrap_or(b.len());
+        out.push(format!("l_{}", &b[..end]));
+    }
+    out
+}
+
+/// The C symbols of every On entry in the crates' ports.txt files.
+fn on_symbols(root: &Path) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+            continue;
+        };
+        for l in text.lines().map(str::trim) {
+            if l.is_empty() || l.starts_with('#') {
+                continue;
+            }
+            if let Some((lean, _)) = l.split_once('=') {
+                out.insert(c_symbol(lean.trim()));
+            }
+        }
+    }
+    out
+}
+
+/// The full Lean names in module `module`'s `forward [...]` lists (each entry's trailing
+/// `// <name>` comment) across the crates' generated export blocks.
+fn forwarded_full_names(root: &Path, module: &str) -> Vec<String> {
+    let mut out = vec![];
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        let (mut current, mut in_forward) = (String::new(), false);
+        for l in text.lines().map(str::trim) {
+            if let Some(m) = l
+                .strip_prefix("module ")
+                .and_then(|r| r.split_once('"'))
+                .and_then(|(_, r)| r.split_once('"'))
+            {
+                current = m.0.to_string();
+            } else if l.starts_with("forward [") {
+                in_forward = !l.ends_with("];");
+            } else if in_forward && l.starts_with(']') {
+                in_forward = false;
+            } else if in_forward
+                && current == module
+                && let Some((_, c)) = l.split_once("// ")
+                && let Some(name) = c.split_whitespace().next()
+            {
+                out.push(name.to_string());
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// The `l_…` symbols a text names (whole tokens).
+fn l_tokens(text: &str) -> impl Iterator<Item = &str> {
+    let b = text.as_bytes();
+    let mut i = 0;
+    std::iter::from_fn(move || {
+        while i + 2 <= b.len() {
+            let start = i;
+            if b[i] == b'l'
+                && b[i + 1] == b'_'
+                && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
+            {
+                let mut j = i + 2;
+                while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_') {
+                    j += 1;
+                }
+                i = j;
+                return Some(&text[start..j]);
+            }
+            i += 1;
+        }
+        None
+    })
+}
+
+/// The declaration a compiled function's code belongs to: for a specialization
+/// `l_A___at___00B_spec__N`, B (the code is B's); otherwise its symbol before a part suffix.
+fn code_owner(func: &str) -> String {
+    let o = owner_symbols(func);
+    o.last().cloned().unwrap_or_default()
+}
+
+/// spec 040 FR33 (the coordinator's Dec 10 17:52 rule): the declarations of a module's compiled C
+/// whose code is live: referenced from outside the module (`outside`) or run at startup (an
+/// `initFn`), and everything their code references in the module, never through an On (ported)
+/// declaration, whose compiled body slean replaces.
+pub fn module_live(
+    text: &str,
+    outside: &std::collections::HashSet<String>,
+    on: &std::collections::HashSet<String>,
+) -> std::collections::HashSet<String> {
+    use std::collections::{HashMap, HashSet};
+    // Functions: name and the l_ symbols its body names.
+    let mut funcs: Vec<(String, Vec<String>)> = vec![];
+    let mut current: Option<(String, Vec<String>)> = None;
+    for l in text.lines() {
+        let top = !l.starts_with(' ') && !l.starts_with('\t');
+        if top && l.trim_end().ends_with('{') && current.is_none() {
+            if let Some(i) = l.find("l_") {
+                let rest = &l[i..];
+                let end = rest.find('(').unwrap_or(rest.len());
+                let name = rest[..end].to_string();
+                let name = if l[..i].ends_with("_init_") {
+                    format!("_init_{name}")
+                } else {
+                    name
+                };
+                current = Some((name, vec![]));
+                continue;
+            }
+        }
+        if top && l.starts_with('}') {
+            if let Some(c) = current.take() {
+                funcs.push(c);
+            }
+            continue;
+        }
+        if let Some((_, refs)) = current.as_mut() {
+            refs.extend(l_tokens(l).map(str::to_string));
+        }
+    }
+    let decls: HashSet<String> = funcs.iter().map(|(f, _)| code_owner(f)).collect();
+    let mut by_owner: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, (f, _)) in funcs.iter().enumerate() {
+        by_owner.entry(code_owner(f)).or_default().push(i);
+    }
+    let mut live: HashSet<String> = HashSet::new();
+    let mut stack: Vec<String> = decls
+        .iter()
+        .filter(|d| !on.contains(*d) && (outside.contains(*d) || d.contains("_initFn")))
+        .cloned()
+        .collect();
+    while let Some(d) = stack.pop() {
+        if !live.insert(d.clone()) {
+            continue;
+        }
+        for &i in by_owner.get(&d).map(Vec::as_slice).unwrap_or(&[]) {
+            for t in &funcs[i].1 {
+                let o = owner_symbols(t)[0].clone();
+                if decls.contains(&o) && !on.contains(&o) && !live.contains(&o) {
+                    stack.push(o);
+                }
+            }
+        }
+    }
+    live
+}
+
+/// `refscan --module M`: each declaration in M's forward lists, unreferenced when M's compiled
+/// code is dead for it (module_live) and no hand-written Rust names it.
+fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Result<(), String> {
+    use std::collections::HashSet;
+    let file = lean_c.join(module.replace('.', "/") + ".c");
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let decls: HashSet<String> = text
+        .lines()
+        .filter(|l| !l.starts_with(' ') && l.trim_end().ends_with('{'))
+        .filter_map(|l| {
+            let i = l.find("l_")?;
+            let rest = &l[i..];
+            Some(code_owner(&rest[..rest.find('(').unwrap_or(rest.len())]))
+        })
+        .collect();
+    let mut files = vec![];
+    c_files(lean_c, &mut files);
+    if let Ok(rd) = std::fs::read_dir(mathlib) {
+        for e in rd.flatten() {
+            c_files(&e.path().join(".lake/build/ir"), &mut files);
+        }
+    }
+    let mut outside: HashSet<String> = HashSet::new();
+    for f in &files {
+        if *f == file {
+            continue;
+        }
+        let Ok(t) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for tok in l_tokens(&t) {
+            let o = &owner_symbols(tok)[0];
+            if decls.contains(o) {
+                outside.insert(o.clone());
+            }
+        }
+    }
+    let names = forwarded_full_names(root, module);
+    let mut rs = vec![];
+    rust_files(&root.join("crates"), &mut rs);
+    let mut rust_named: HashSet<String> = HashSet::new();
+    for f in &rs {
+        let Ok(t) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for tok in l_tokens(&t) {
+            let o = &owner_symbols(tok)[0];
+            if decls.contains(o) {
+                outside.insert(o.clone());
+            }
+        }
+        for n in &names {
+            if t.contains(&format!("\"{n}\"")) {
+                rust_named.insert(n.clone());
+            }
+        }
+    }
+    let on = on_symbols(root);
+    let live = module_live(&text, &outside, &on);
+    let head = std::process::Command::new("git")
+        .args(["rev-parse", "--short=8", "HEAD"])
+        .current_dir(root)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    println!(
+        "refscan --module {module} at {head}: {} compiled declaration(s), {} live, {} referenced from outside; {} forwarded name(s)",
+        decls.len(),
+        live.len(),
+        outside.len(),
+        names.len()
+    );
+    let mut unreferenced = 0;
+    for n in &names {
+        let sym = c_symbol(n);
+        let o = owner_symbols(&sym)[0].clone();
+        if live.contains(&o) || rust_named.contains(n) {
+            println!(
+                "{n} ({sym}): live{}",
+                if outside.contains(&o) {
+                    " (referenced outside the module)"
+                } else {
+                    ""
+                }
+            );
+        } else {
+            unreferenced += 1;
+            println!("{n} ({sym}): unreferenced");
+        }
+    }
+    println!(
+        "refscan --module {module}: {unreferenced} of {} forwarded name(s) unreferenced",
+        names.len()
+    );
+    Ok(())
 }
