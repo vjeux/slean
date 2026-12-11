@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a486681daf102bc2
+//! ports.txt fingerprint: a4d687a0fcdee352
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10043,6 +10043,16 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey = crate::types_misc::inst_hashable_congr_theorem_cache_key;
     global l_Lean_Meta_Grind_instBEqSplitInfo = crate::types_misc::inst_beq_split_info;
     global l_Lean_Meta_Grind_instHashableSplitInfo = crate::types_misc::inst_hashable_split_info;
+    port "Lean.Meta.Grind.instHashablePreInstance._lam_1" = crate::types_ematch::pre_instance_hash {
+        fn l_Lean_Meta_Grind_instHashablePreInstance___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u64;
+        boxed l_Lean_Meta_Grind_instHashablePreInstance___lam__1___boxed;
+    }
+    port "Lean.Meta.Grind.instBEqPreInstance._lam_1" = crate::types_ematch::pre_instance_beq {
+        fn l_Lean_Meta_Grind_instBEqPreInstance___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_Grind_instBEqPreInstance___lam__1___boxed;
+    }
+    global l_Lean_Meta_Grind_instHashablePreInstance = crate::types_ematch::inst_hashable_pre_instance;
+    global l_Lean_Meta_Grind_instBEqPreInstance = crate::types_ematch::inst_beq_pre_instance;
 }
 
 lean_obj::export! {

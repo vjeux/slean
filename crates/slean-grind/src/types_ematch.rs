@@ -47,7 +47,7 @@ pub(crate) fn mix_hash(h: u64, k: u64) -> u64 {
 }
 
 /// `PreInstance`'s `Hashable` and `BEq`: the proof by structure, the assignment by address.
-struct PreInstanceOps;
+pub(crate) struct PreInstanceOps;
 
 impl KeyOps for PreInstanceOps {
     fn hash(&self, k: &Obj) -> u64 {
@@ -270,4 +270,38 @@ pub fn entry_activate_next_guard(
     generation: Nat,
 ) -> Res<ActivateNextGuardResult> {
     activate_next_guard(g, thm, &guards, &generation)
+}
+
+// `PreInstance`'s `Hashable` and `BEq` instances, built as Lean builds them: paps over their
+// lambdas with the fixed `Id` dictionaries, which the ports below do not read (placeholders).
+
+lean_obj::import! {
+    pap fn pre_instance_hash_closure(x: Obj, f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashablePreInstance___lam__1___boxed" / 3;
+    pap fn pre_instance_beq_closure(x: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqPreInstance___lam__1___boxed" / 3;
+}
+
+/// `instHashablePreInstance`'s `hash i` (its `Id` dictionary and loop body unused).
+pub fn pre_instance_hash(_x: Obj, _f: Obj, i: Obj) -> u64 {
+    PreInstanceOps.hash(&i)
+}
+
+/// `instBEqPreInstance`'s `beq i₁ i₂` (its `Id` dictionary unused).
+pub fn pre_instance_beq(_x: Obj, a: Obj, b: Obj) -> u8 {
+    PreInstanceOps.eq(&a, &b) as u8
+}
+
+/// `instHashablePreInstance`.
+pub fn inst_hashable_pre_instance() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(pre_instance_hash_closure(Obj::boxed(0), Obj::boxed(0)))
+    });
+    V.get().clone()
+}
+
+/// `instBEqPreInstance`.
+pub fn inst_beq_pre_instance() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(pre_instance_beq_closure(Obj::boxed(0)))
+    });
+    V.get().clone()
 }
