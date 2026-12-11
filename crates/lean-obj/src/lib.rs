@@ -44,6 +44,7 @@ pub use lean_obj_macros::{
 pub mod builtin;
 pub mod closure;
 pub mod containers;
+pub mod dynsym;
 pub mod except;
 pub mod ffi;
 pub mod graph;
