@@ -2175,4 +2175,5 @@ Lean.instToJsonPrintImportResult = derived::lean_inst_to_json_print_import_resul
 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind.beq = derived::_private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind_beq
 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind = derived::_private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind
 # ---- end of derived instances ----
+
 Lean.Elab.Term.mkFreshBinderName._at_.Lean.Elab.Term.ElabElim.mkMotive.spec_2._redArg = app::mk_fresh_binder_name_core_spec (via Lean.Core.CoreM)
