@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4ae07a9ab6d8df93
+//! ports.txt fingerprint: f8f39ad379f12a8a
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -256,7 +256,7 @@ lean_obj::export! {
         l_Lean_Cadical_Internal_Solver_vars___boxed = lean_cadical_solver_vars(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.vars (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Cadical_Internal_instHashableStatus, l_Lean_Cadical_Internal_instReprStatus];
-    globals [];
+    globals [l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl];
     scalar_globals [l_Lean_Cadical_Internal_instInhabitedStatus: u8, l_Lean_Cadical_Internal_instInhabitedStatus_default: u8];
     port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::derived::lean_cadical_internal_inst_hashable_status_hash {
         fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
@@ -271,7 +271,6 @@ lean_obj::export! {
         boxed l_Lean_Cadical_Internal_Status_toInt32___boxed;
     }
     global l_Lean_Cadical_Internal_signature = crate::cadical::basic::entry_internal_signature;
-    global l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl = crate::gen_constants::c_l_private_lean_cadical_internal_0_lean_cadical_internal_solverimpl;
 }
 
 lean_obj::export! {
@@ -2066,7 +2065,7 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Arith_normalize_x3f___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.normalize?._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Arith_instInhabitedNode_default, l_Lean_Meta_Sym_Arith_instMonadCommRingNormM, l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM, l_Lean_Meta_Sym_Arith_instMonadRingNormM, l_Lean_Meta_Sym_Arith_instMonadSemiringNormM, l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, l_Lean_Meta_Sym_Arith_sym_arith_maxTerms, l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode];
+    globals [l_Lean_Meta_Sym_Arith_instInhabitedNode_default, l_Lean_Meta_Sym_Arith_instMonadCommRingNormM, l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM, l_Lean_Meta_Sym_Arith_instMonadGetVarNormM, l_Lean_Meta_Sym_Arith_instMonadRingNormM, l_Lean_Meta_Sym_Arith_instMonadSemiringNormM, l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, l_Lean_Meta_Sym_Arith_sym_arith_maxTerms, l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode];
     scalar_globals [l_Lean_Meta_Sym_Arith_instInhabitedRelKind: u8, l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default: u8];
     global l_Lean_Meta_Sym_Arith_instInhabitedKind = crate::derived::lean_meta_sym_arith_inst_inhabited_kind;
     global l_Lean_Meta_Sym_Arith_instInhabitedKind_default = crate::derived::lean_meta_sym_arith_inst_inhabited_kind_default;
@@ -2247,7 +2246,6 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Sym_Arith_instMonadCanonNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm;
     global l_Lean_Meta_Sym_Arith_instMonadMkVarNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm;
-    global l_Lean_Meta_Sym_Arith_instMonadGetVarNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm;
 }
 
 lean_obj::export! {
@@ -3593,9 +3591,8 @@ lean_obj::export! {
         l_Lean_Meta_Sym_IntrosResult_goal_elim___redArg(O, O) -> O; // Lean.Meta.Sym.IntrosResult.goal.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_hugeNat];
     scalar_globals [];
-    init_steps runtime [constant l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_hugeNat "_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat"] meta [];
     port "_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.introCore" = crate::intro::entry_intro_core value_only {
         fn l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_introCore(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: bool, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId> via lean_types::monad::SymM<'_>;
         boxed l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_introCore___boxed;
@@ -3608,7 +3605,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_introN(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Nat, x2: bool, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::intro::IntrosResult via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_introN___boxed;
     }
-    global l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_hugeNat = crate::gen_constants::c_l_private_lean_meta_sym_intro_0_lean_meta_sym_hugenat;
 }
 
 lean_obj::export! {
@@ -4163,9 +4159,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Simp_symSimpExtension];
+    globals [l_Lean_Meta_Sym_Simp_symSimpExtension, l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1, l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Meta_Sym_Simp_Attr_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Attr_3736676144____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_Simp_symSimpExtension] meta [constant l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1 "Lean.Meta.Sym.Simp.mkSymSimpAttr._auto_1", constant l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1 "Lean.Meta.Sym.Simp.registerSymSimpAttr._auto_1"];
     port "Lean.Meta.Sym.Simp.addSymSimpTheorem" = crate::simp::attr::entry_add_sym_simp_theorem {
         fn l_Lean_Meta_Sym_Simp_addSymSimpTheorem(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_Simp_addSymSimpTheorem___boxed;
@@ -4199,8 +4194,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed;
     }
-    global l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_sym_simp_mksymsimpattr_auto_1;
-    global l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_sym_simp_registersymsimpattr_auto_1;
 }
 
 lean_obj::export! {
@@ -4946,9 +4939,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef];
+    globals [l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef, l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Meta_Sym_Simp_instInhabitedTheorem_default "Lean.Meta.Sym.Simp.instInhabitedTheorem.default", constant l_Lean_Meta_Sym_Simp_instInhabitedTheorem "Lean.Meta.Sym.Simp.instInhabitedTheorem", constant l_Lean_Meta_Sym_Simp_instInhabitedTheorems_default "Lean.Meta.Sym.Simp.instInhabitedTheorems.default", constant l_Lean_Meta_Sym_Simp_instInhabitedTheorems "Lean.Meta.Sym.Simp.instInhabitedTheorems", init l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Theorems_3071968463____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef] meta [constant l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1 "Lean.Meta.Sym.Simp.mkSymSimpExt._auto_1"];
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorem = crate::derived::lean_meta_sym_simp_inst_inhabited_theorem;
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorem_default = crate::derived::lean_meta_sym_simp_inst_inhabited_theorem_default;
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorems = crate::derived::lean_meta_sym_simp_inst_inhabited_theorems;
@@ -5022,7 +5014,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1___boxed;
     }
-    global l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1 = crate::gen_constants::c_l_lean_meta_sym_simp_mksymsimpext_auto_1;
 }
 
 lean_obj::export! {
@@ -5431,9 +5422,8 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.elabBVDecideConfig._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, l_Lean_Meta_Tactic_BVDecide_sat_solver, l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt];
+    globals [l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, l_Lean_Meta_Tactic_BVDecide_sat_solver, l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt, l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig, l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode, l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_921759773____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_3575118154____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1024257597____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_ -> l_Lean_Meta_Tactic_BVDecide_sat_solver, constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig", constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode", constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode", init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1523930783____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_980589113____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_2280756816____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType" = crate::bv_decide::attr::entry_is_potential_type_analysis_type {
         fn l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType(x0: &lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType___boxed;
@@ -5444,9 +5434,6 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Tactic_BVDecide_symIntToBitVecName = crate::bv_decide::attr::entry_sym_int_to_bit_vec_name;
     global l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecName = crate::bv_decide::attr::entry_meta_int_to_bit_vec_name;
-    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig;
-    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode;
-    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode;
 }
 
 lean_obj::export! {

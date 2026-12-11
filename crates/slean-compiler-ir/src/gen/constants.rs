@@ -164,33 +164,3 @@ pub(crate) fn c_l_private_lean_compiler_lcnf_inferborrow_0_lean_compiler_lcnf_in
     });
     V.get().clone()
 }
-
-/// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1`
-pub(crate) fn c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 85u32;
-        lean_obj::Obj::boxed(x_1 as usize)
-    });
-    V.get().clone()
-}
-
-/// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1`
-pub(crate) fn c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 117u32;
-        lean_obj::Obj::boxed(x_1 as usize)
-    });
-    V.get().clone()
-}
-
-/// `_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1`
-pub(crate) fn c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 120u32;
-        lean_obj::Obj::boxed(x_1 as usize)
-    });
-    V.get().clone()
-}

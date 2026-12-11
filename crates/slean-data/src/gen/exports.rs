@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b938b35e62488b3f
+//! ports.txt fingerprint: d328691599415006
 
 lean_obj::export! {
     module lean = "Lean";
@@ -222,9 +222,8 @@ lean_obj::export! {
         l_Lean_instDecidableEqDeclarationRange___boxed(O, O) -> O; // Lean.instDecidableEqDeclarationRange (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_instToExprDeclarationRange, l_Lean_instToExprDeclarationRanges];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_instInhabitedDeclarationRange_default "Lean.instInhabitedDeclarationRange.default", constant l_Lean_instInhabitedDeclarationRange "Lean.instInhabitedDeclarationRange", constant l_Lean_instToExprDeclarationRange "Lean.instToExprDeclarationRange", constant l_Lean_instInhabitedDeclarationRanges_default "Lean.instInhabitedDeclarationRanges.default", constant l_Lean_instInhabitedDeclarationRanges "Lean.instInhabitedDeclarationRanges", constant l_Lean_instToExprDeclarationRanges "Lean.instToExprDeclarationRanges", constant l_Lean_instInhabitedDeclarationLocation_default "Lean.instInhabitedDeclarationLocation.default", constant l_Lean_instInhabitedDeclarationLocation "Lean.instInhabitedDeclarationLocation"] meta [];
     port "Lean.instDecidableEqDeclarationLocation.decEq" = crate::derived::lean_inst_decidable_eq_declaration_location_dec_eq {
         fn l_Lean_instDecidableEqDeclarationLocation_decEq(x0: &lean_types::lean::data::declaration_range::DeclarationLocation, x1: &lean_types::lean::data::declaration_range::DeclarationLocation) -> bool;
         boxed l_Lean_instDecidableEqDeclarationLocation_decEq___boxed;
@@ -257,8 +256,6 @@ lean_obj::export! {
         red_arg l_Lean_instReprDeclarationRanges_repr___redArg(x0);
     }
     global l_Lean_instReprDeclarationRanges = crate::derived::lean_inst_repr_declaration_ranges;
-    global l_Lean_instToExprDeclarationRange = crate::gen_constants::c_l_lean_insttoexprdeclarationrange;
-    global l_Lean_instToExprDeclarationRanges = crate::gen_constants::c_l_lean_insttoexprdeclarationranges;
 }
 
 lean_obj::export! {
@@ -467,9 +464,8 @@ lean_obj::export! {
         l_Lean_instToExprHtml_toExpr(O) -> O; // Lean.instToExprHtml.toExpr def (Object) : Object
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_instToExprHtml];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_instToExprHtml "Lean.instToExprHtml"] meta [];
     port "Lean.instBEqHtml.beq" = crate::derived::lean_inst_beq_html_beq {
         fn l_Lean_instBEqHtml_beq(x0: &lean_types::lean::data::html::basic::Html, x1: &lean_types::lean::data::html::basic::Html) -> bool;
         boxed l_Lean_instBEqHtml_beq___boxed;
@@ -540,7 +536,6 @@ lean_obj::export! {
     global l_Lean_Html_instFromJson = crate::data::html::inst_from_json;
     global l_Lean_Html_instQuoteMkStr1 = crate::data::html::inst_quote_mk_str1;
     global l_Lean_instTypeNameHtml = crate::gen_constants::c_l_lean_insttypenamehtml;
-    global l_Lean_instToExprHtml = crate::gen_constants::c_l_lean_insttoexprhtml;
 }
 
 lean_obj::export! {
@@ -820,9 +815,8 @@ lean_obj::export! {
         l_Lean_Html_Syntax_text_parenthesizer___redArg___boxed(O, O) -> O; // Lean.Html.Syntax.text.parenthesizer._redArg (boxed)
     ];
     aliases [l_Lean_Html_Syntax_instBEqAttrValView, l_Lean_Html_Syntax_instBEqAttrView, l_Lean_Html_Syntax_instBEqContentItemView, l_Lean_Html_Syntax_instBEqElementView, l_Lean_Html_Syntax_instBEqTagView, l_Lean_Html_Syntax_instBEqTextCommentsView, l_Lean_Html_Syntax_instBEqValAttrView, l_Lean_Html_Syntax_instInhabitedTextCommentsView, l_Lean_Html_Syntax_instInhabitedTextCommentsView_default, l_Lean_Html_Syntax_instReprAttrValView, l_Lean_Html_Syntax_instReprAttrView, l_Lean_Html_Syntax_instReprContentItemView, l_Lean_Html_Syntax_instReprElementView, l_Lean_Html_Syntax_instReprTagView, l_Lean_Html_Syntax_instReprTextCommentsView, l_Lean_Html_Syntax_instReprValAttrView];
-    globals [];
+    globals [l_Lean_Html_Syntax_attr, l_Lean_Html_Syntax_attrName, l_Lean_Html_Syntax_attrVal, l_Lean_Html_Syntax_comment, l_Lean_Html_Syntax_content, l_Lean_Html_Syntax_element, l_Lean_Html_Syntax_html_x25, l_Lean_Html_Syntax_tagName, l_Lean_Html_Syntax_text];
     scalar_globals [];
-    init_steps runtime [] meta [constant l_Lean_Html_Syntax_text "Lean.Html.Syntax.text", constant l_Lean_Html_Syntax_comment "Lean.Html.Syntax.comment", constant l_Lean_Html_Syntax_tagName "Lean.Html.Syntax.tagName", constant l_Lean_Html_Syntax_attrName "Lean.Html.Syntax.attrName", constant l_Lean_Html_Syntax_attrVal "Lean.Html.Syntax.attrVal", constant l_Lean_Html_Syntax_attr "Lean.Html.Syntax.attr", constant l_Lean_Html_Syntax_content "Lean.Html.Syntax.content", constant l_Lean_Html_Syntax_element "Lean.Html.Syntax.element", constant l_Lean_Html_Syntax_html_x25 "Lean.Html.Syntax.«html%»"];
     global l_Lean_Html_Syntax_instInhabitedAttrValView = crate::derived::lean_html_syntax_inst_inhabited_attr_val_view;
     global l_Lean_Html_Syntax_instInhabitedAttrValView_default = crate::derived::lean_html_syntax_inst_inhabited_attr_val_view_default;
     global l_Lean_Html_Syntax_instInhabitedAttrView = crate::derived::lean_html_syntax_inst_inhabited_attr_view;
@@ -1068,15 +1062,6 @@ lean_obj::export! {
     global l_Lean_Html_Syntax_elementKind = crate::gen_constants::c_l_lean_html_syntax_elementkind;
     global l_Lean_Html_Syntax_tagNameKind = crate::gen_constants::c_l_lean_html_syntax_tagnamekind;
     global l_Lean_Html_Syntax_textKind = crate::gen_constants::c_l_lean_html_syntax_textkind;
-    global l_Lean_Html_Syntax_attr = crate::gen_constants::c_l_lean_html_syntax_attr;
-    global l_Lean_Html_Syntax_attrName = crate::gen_constants::c_l_lean_html_syntax_attrname;
-    global l_Lean_Html_Syntax_attrVal = crate::gen_constants::c_l_lean_html_syntax_attrval;
-    global l_Lean_Html_Syntax_comment = crate::gen_constants::c_l_lean_html_syntax_comment;
-    global l_Lean_Html_Syntax_content = crate::gen_constants::c_l_lean_html_syntax_content;
-    global l_Lean_Html_Syntax_element = crate::gen_constants::c_l_lean_html_syntax_element;
-    global l_Lean_Html_Syntax_html_x25 = crate::gen_constants::c_l_lean_html_syntax_html_x25;
-    global l_Lean_Html_Syntax_tagName = crate::gen_constants::c_l_lean_html_syntax_tagname;
-    global l_Lean_Html_Syntax_text = crate::gen_constants::c_l_lean_html_syntax_text;
 }
 
 lean_obj::export! {
@@ -3791,9 +3776,8 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonLeanStaleDependencyParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanStaleDependencyParams.toJson def (Object) : TObject
     ];
     aliases [l_Lean_Lsp_instFromJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instFromJsonLeanIleanInfoParams, l_Lean_Lsp_instFromJsonLeanImportClosureParams, l_Lean_Lsp_instFromJsonLeanQueryModuleParams, l_Lean_Lsp_instFromJsonLeanQueryModuleResponse, l_Lean_Lsp_instFromJsonLeanStaleDependencyParams, l_Lean_Lsp_instInhabitedLeanQueryModuleResponse, l_Lean_Lsp_instInhabitedLeanQueryModuleResponse_default, l_Lean_Lsp_instOrdRefIdent, l_Lean_Lsp_instToJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instToJsonLeanIleanInfoParams, l_Lean_Lsp_instToJsonLeanImportClosureParams, l_Lean_Lsp_instToJsonLeanQueryModuleParams, l_Lean_Lsp_instToJsonLeanQueryModuleResponse, l_Lean_Lsp_instToJsonLeanStaleDependencyParams];
-    globals [];
+    globals [l_Lean_Lsp_instEmptyCollectionDecls, l_Lean_Lsp_instEmptyCollectionModuleRefs, l_Lean_Lsp_instEmptyCollectionDecls___aux__1, l_Lean_Lsp_instEmptyCollectionModuleRefs___aux__1];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Lsp_instEmptyCollectionDecls___aux__1 "Lean.Lsp.instEmptyCollectionDecls._aux_1", constant l_Lean_Lsp_instEmptyCollectionDecls "Lean.Lsp.instEmptyCollectionDecls", constant l_Lean_Lsp_instEmptyCollectionModuleRefs___aux__1 "Lean.Lsp.instEmptyCollectionModuleRefs._aux_1", constant l_Lean_Lsp_instEmptyCollectionModuleRefs "Lean.Lsp.instEmptyCollectionModuleRefs"] meta [];
     global l_Lean_Lsp_instInhabitedImportInfo = crate::derived::lean_lsp_inst_inhabited_import_info;
     global l_Lean_Lsp_instInhabitedImportInfo_default = crate::derived::lean_lsp_inst_inhabited_import_info_default;
     port "Lean.Lsp.instFromJsonLeanDeclIdent.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_decl_ident_from_json {
@@ -3930,10 +3914,6 @@ lean_obj::export! {
     global l_Lean_Lsp_RefIdent_instFromJson = crate::data::lsp::ref_ident_inst_from_json;
     global l_Lean_Lsp_RefIdent_instToJson = crate::data::lsp::ref_ident_inst_to_json;
     global l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo = crate::gen_constants::c_l_lean_lsp_instforiniddeclsprodstringdeclinfo;
-    global l_Lean_Lsp_instEmptyCollectionDecls = crate::gen_constants::c_l_lean_lsp_instemptycollectiondecls;
-    global l_Lean_Lsp_instEmptyCollectionModuleRefs = crate::gen_constants::c_l_lean_lsp_instemptycollectionmodulerefs;
-    global l_Lean_Lsp_instEmptyCollectionDecls___aux__1 = crate::gen_constants::c_l_lean_lsp_instemptycollectiondecls_aux_1;
-    global l_Lean_Lsp_instEmptyCollectionModuleRefs___aux__1 = crate::gen_constants::c_l_lean_lsp_instemptycollectionmodulerefs_aux_1;
 }
 
 lean_obj::export! {
@@ -5646,7 +5626,7 @@ lean_obj::export! {
         l_Lean_instInhabitedOption_default___redArg(O) -> O; // Lean.instInhabitedOption.default._redArg def (TObject) : Object
     ];
     aliases [l_Lean_Options_instBEq, l_Lean_Options_instInhabited];
-    globals [l_Lean_instInhabitedOptionDecls, l___private_Lean_Data_Options_0__Lean_optionDeclsRef];
+    globals [l_Lean_instInhabitedOptionDecls, l_Lean_OptionDecl_declName___autoParam, l_Lean_Option_register___auto__1, l___private_Lean_Data_Options_0__Lean_optionDeclsRef];
     scalar_globals [];
     global l_Lean_instInhabitedOptionDecl = crate::derived::lean_inst_inhabited_option_decl;
     global l_Lean_instInhabitedOptionDecl_default = crate::derived::lean_inst_inhabited_option_decl_default;
@@ -5835,8 +5815,6 @@ lean_obj::export! {
     }
     global l_Lean_Option_registerBuiltinOption = crate::gen_constants::c_l_lean_option_registerbuiltinoption;
     global l_Lean_Option_registerOption = crate::gen_constants::c_l_lean_option_registeroption;
-    global l_Lean_OptionDecl_declName___autoParam = crate::gen_constants::c_l_lean_optiondecl_declname_autoparam;
-    global l_Lean_Option_register___auto__1 = crate::gen_constants::c_l_lean_option_register_auto_1;
 }
 
 lean_obj::export! {
@@ -7139,9 +7117,8 @@ lean_obj::export! {
         l_Lean_Data_Trie_node_elim___redArg(O, O) -> O; // Lean.Data.Trie.node.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_Data_Trie_matchPrefix___auto__1];
     scalar_globals [];
-    init_steps runtime [] meta [constant l_Lean_Data_Trie_matchPrefix___auto__1 "Lean.Data.Trie.matchPrefix._auto_1"];
     port "Lean.Data.Trie.empty" = crate::data::trie::empty {
         fn l_Lean_Data_Trie_empty(x0: _ O) -> lean_types::lean::data::trie::Trie<lean_obj::Obj>;
         red_arg l_Lean_Data_Trie_empty___redArg(void) boxed l_Lean_Data_Trie_empty___redArg___boxed;
@@ -7176,7 +7153,6 @@ lean_obj::export! {
         boxed l_Lean_Data_Trie_matchPrefix___boxed;
         red_arg l_Lean_Data_Trie_matchPrefix___redArg(x1 borrowed, x2 borrowed, x3, x4 borrowed) boxed l_Lean_Data_Trie_matchPrefix___redArg___boxed;
     }
-    global l_Lean_Data_Trie_matchPrefix___auto__1 = crate::gen_constants::c_l_lean_data_trie_matchprefix_auto_1;
 }
 
 lean_obj::export! {
@@ -8255,7 +8231,7 @@ lean_obj::export! {
         l_Lean_Expr_quickLt___boxed = lean_expr_quick_lt(O borrowed, O borrowed) -> u8; // Lean.Expr.quickLt (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Expr_instHashable, l_Lean_instBEqFVarId, l_Lean_instBEqMVarId, l_Lean_instHashableBinderInfo, l_Lean_instHashableFVarId, l_Lean_instHashableLiteral, l_Lean_instHashableMVarId, l_Lean_instReprData__1, l_Lean_instReprExpr, l_Lean_instReprFVarId, l_Lean_instReprMVarId];
-    globals [l_Lean_instInhabitedExprStructEq, l_Lean_instInhabitedExprStructEq_default, l_Lean_instInhabitedFVarId, l_Lean_instInhabitedFVarId_default, l_Lean_instInhabitedMVarId, l_Lean_instInhabitedMVarId_default];
+    globals [l_Lean_MData_empty, l_Lean_instInhabitedExprStructEq, l_Lean_instInhabitedExprStructEq_default, l_Lean_instInhabitedFVarId, l_Lean_instInhabitedFVarId_default, l_Lean_instInhabitedMVarId, l_Lean_instInhabitedMVarId_default, l_Lean_instLTLiteral];
     scalar_globals [l_Lean_instInhabitedBinderInfo: u8, l_Lean_instInhabitedBinderInfo_default: u8];
     port "Lean.instBEqBinderInfo.beq" = crate::derived::lean_inst_beq_binder_info_beq {
         fn l_Lean_instBEqBinderInfo_beq(x0: u8 as lean_types::lean::expr::BinderInfo, x1: u8 as lean_types::lean::expr::BinderInfo) -> bool;
@@ -8873,8 +8849,6 @@ lean_obj::export! {
         boxed l_Lean_FVarIdSet_ofArray___boxed;
     }
     global l_Lean_instCoeExprExprStructEq = crate::gen_constants::c_l_lean_instcoeexprexprstructeq;
-    global l_Lean_MData_empty = crate::gen_constants::c_l_lean_mdata_empty;
-    global l_Lean_instLTLiteral = crate::gen_constants::c_l_lean_instltliteral;
 }
 
 lean_obj::export! {
@@ -9045,7 +9019,7 @@ lean_obj::export! {
         l_Lean_Level_mkData___boxed = lean_level_mk_data(u64, O, u8, u8) -> u64; // Lean.Level.mkData (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Level_instBEq, l_Lean_Level_instHashable, l_Lean_instBEqData, l_Lean_instBEqLevelMVarId, l_Lean_instHashableLevelMVarId, l_Lean_instReprData, l_Lean_instReprLMVarId, l_Lean_instReprLevel, l_Lean_instReprLevelMVarId];
-    globals [l_Lean_instInhabitedLMVarIdSet, l_Lean_instInhabitedLevel, l_Lean_instInhabitedLevelMVarId, l_Lean_instInhabitedLevelMVarId_default, l_Lean_instInhabitedLevel_default, l_Lean_instInhabitedLMVarIdSet___aux__1];
+    globals [l_Lean_Level_one, l_Lean_instEmptyCollectionLMVarIdSet, l_Lean_instInhabitedLMVarIdSet, l_Lean_instInhabitedLevel, l_Lean_instInhabitedLevelMVarId, l_Lean_instInhabitedLevelMVarId_default, l_Lean_instInhabitedLevel_default, l_Lean_levelOne, l_Lean_levelZero, l_Lean_Level_zero___override, l_Lean_instEmptyCollectionLMVarIdSet___aux__1, l_Lean_instInhabitedLMVarIdSet___aux__1];
     scalar_globals [l_Lean_instInhabitedData: u64, l_Lean_instInhabitedData___aux__1: u64];
     port "Lean.Nat.imax" = crate::vocab::level::nat_imax {
         fn l_Lean_Nat_imax(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> lean_obj::Nat;
@@ -9201,12 +9175,6 @@ lean_obj::export! {
     global l_Lean_Level_instQuoteMkStr1 = crate::gen_constants::c_l_lean_level_instquotemkstr1;
     global l_Lean_Level_instToFormat = crate::gen_constants::c_l_lean_level_insttoformat;
     global l_Lean_Level_instToString = crate::gen_constants::c_l_lean_level_insttostring;
-    global l_Lean_Level_one = crate::gen_constants::c_l_lean_level_one;
-    global l_Lean_instEmptyCollectionLMVarIdSet = crate::gen_constants::c_l_lean_instemptycollectionlmvaridset;
-    global l_Lean_levelOne = crate::gen_constants::c_l_lean_levelone;
-    global l_Lean_levelZero = crate::gen_constants::c_l_lean_levelzero;
-    global l_Lean_Level_zero___override = crate::gen_constants::c_l_lean_level_zero_override;
-    global l_Lean_instEmptyCollectionLMVarIdSet___aux__1 = crate::gen_constants::c_l_lean_instemptycollectionlmvaridset_aux_1;
 }
 
 lean_obj::export! {
@@ -10814,7 +10782,7 @@ lean_obj::export! {
         l_Lean_SubExpr_Pos_instDecidableEq___boxed(O, O) -> O; // Lean.SubExpr.Pos.instDecidableEq (boxed)
     ];
     aliases [l_Lean_SubExpr_Pos_instFromJson, l_Lean_SubExpr_Pos_instOrd, l_Lean_SubExpr_Pos_instRepr, l_Lean_SubExpr_Pos_instToJson, l_Lean_SubExpr_instFromJsonFVarId, l_Lean_SubExpr_instFromJsonMVarId, l_Lean_SubExpr_instToJsonFVarId, l_Lean_SubExpr_instToJsonMVarId];
-    globals [l_Lean_SubExpr_Pos_instInhabited];
+    globals [l_Lean_SubExpr_Pos_instEmptyCollection, l_Lean_SubExpr_Pos_instInhabited, l_Lean_SubExpr_Pos_maxChildren, l_Lean_SubExpr_Pos_root, l_Lean_SubExpr_Pos_typeCoord];
     scalar_globals [];
     global l_Lean_instInhabitedSubExpr = crate::derived::lean_inst_inhabited_sub_expr;
     global l_Lean_instInhabitedSubExpr_default = crate::derived::lean_inst_inhabited_sub_expr_default;
@@ -10957,10 +10925,6 @@ lean_obj::export! {
         fn l_Lean_SubExpr_Pos_fromString_x3f(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Nat>;
     }
     global l_Lean_SubExpr_Pos_instToString = crate::gen_constants::c_l_lean_subexpr_pos_insttostring;
-    global l_Lean_SubExpr_Pos_instEmptyCollection = crate::gen_constants::c_l_lean_subexpr_pos_instemptycollection;
-    global l_Lean_SubExpr_Pos_maxChildren = crate::gen_constants::c_l_lean_subexpr_pos_maxchildren;
-    global l_Lean_SubExpr_Pos_root = crate::gen_constants::c_l_lean_subexpr_pos_root;
-    global l_Lean_SubExpr_Pos_typeCoord = crate::gen_constants::c_l_lean_subexpr_pos_typecoord;
 }
 
 lean_obj::export! {
@@ -12052,7 +12016,7 @@ lean_obj::export! {
         l_Lean_instReprLeanOptions_repr___redArg___boxed(O) -> O; // Lean.instReprLeanOptions.repr._redArg (boxed)
     ];
     aliases [l_Lean_instFromJsonLeanOptionValue, l_Lean_instFromJsonLeanOptions, l_Lean_instReprLeanOptions, l_Lean_instToJsonLeanOptionValue, l_Lean_instToJsonLeanOptions];
-    globals [l_Lean_instInhabitedLeanOptions, l_Lean_instInhabitedLeanOptions_default];
+    globals [l_Lean_instEmptyCollectionLeanOptions, l_Lean_instInhabitedLeanOptions, l_Lean_instInhabitedLeanOptions_default];
     scalar_globals [];
     global l_Lean_instInhabitedLeanOption = crate::derived::lean_inst_inhabited_lean_option;
     global l_Lean_instInhabitedLeanOption_default = crate::derived::lean_inst_inhabited_lean_option_default;
@@ -12104,7 +12068,6 @@ lean_obj::export! {
     global l_Lean_instCoeStringLeanOptionValue = crate::gen_constants::c_l_lean_instcoestringleanoptionvalue;
     global l_Lean_instHAppendLeanOptionsArrayLeanOption = crate::gen_constants::c_l_lean_insthappendleanoptionsarrayleanoption;
     global l_Lean_instValueLeanOptionValue = crate::gen_constants::c_l_lean_instvalueleanoptionvalue;
-    global l_Lean_instEmptyCollectionLeanOptions = crate::gen_constants::c_l_lean_instemptycollectionleanoptions;
 }
 
 lean_obj::export! {
@@ -13340,9 +13303,8 @@ lean_obj::export! {
         l_Lean_instExceptToTraceResultExpr___redArg___lam__0___boxed(O) -> O; // Lean.instExceptToTraceResultExpr._redArg._lam_0 (boxed)
     ];
     aliases [];
-    globals [l_Lean_inheritedTraceOptions, l_Lean_trace_profiler, l_Lean_trace_profiler_output, l_Lean_trace_profiler_output_pp, l_Lean_trace_profiler_serve, l_Lean_trace_profiler_threshold, l_Lean_trace_profiler_useHeartbeats];
+    globals [l_Lean_inheritedTraceOptions, l_Lean_trace_profiler, l_Lean_trace_profiler_output, l_Lean_trace_profiler_output_pp, l_Lean_trace_profiler_serve, l_Lean_trace_profiler_threshold, l_Lean_trace_profiler_useHeartbeats, l_Lean_MonadTrace_getInheritedTraceOptions___autoParam, l_Lean_registerTraceClass___auto__1];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_instInhabitedTraceElem_default "Lean.instInhabitedTraceElem.default", constant l_Lean_instInhabitedTraceElem "Lean.instInhabitedTraceElem", constant l_Lean_instInhabitedTraceState_default "Lean.instInhabitedTraceState.default", constant l_Lean_instInhabitedTraceState "Lean.instInhabitedTraceState", init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3842689300____hygCtx___hyg_2_ -> l_Lean_inheritedTraceOptions, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1728529786____hygCtx___hyg_4_ -> l_Lean_trace_profiler, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2834694386____hygCtx___hyg_4_ -> l_Lean_trace_profiler_threshold, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3737982518____hygCtx___hyg_4_ -> l_Lean_trace_profiler_useHeartbeats, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_545552135____hygCtx___hyg_4_ -> l_Lean_trace_profiler_output, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1925802394____hygCtx___hyg_4_ -> l_Lean_trace_profiler_serve, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_4169215340____hygCtx___hyg_4_ -> l_Lean_trace_profiler_output_pp, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2826257906____hygCtx___hyg_2_] meta [constant l_Lean_MonadTrace_getInheritedTraceOptions___autoParam "Lean.MonadTrace.getInheritedTraceOptions._autoParam", constant l_Lean_registerTraceClass___auto__1 "Lean.registerTraceClass._auto_1"];
     global l_Lean_instInhabitedTraceElem = crate::derived::lean_inst_inhabited_trace_elem;
     global l_Lean_instInhabitedTraceElem_default = crate::derived::lean_inst_inhabited_trace_elem_default;
     global l_Lean_instInhabitedTraceState = crate::derived::lean_inst_inhabited_trace_state;
@@ -13505,8 +13467,6 @@ lean_obj::export! {
         fn l___private_Lean_Util_Trace_0__Lean_expandTraceMacro(x0: &lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax, x2: &lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
         boxed l___private_Lean_Util_Trace_0__Lean_expandTraceMacro___boxed;
     }
-    global l_Lean_MonadTrace_getInheritedTraceOptions___autoParam = crate::gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam;
-    global l_Lean_registerTraceClass___auto__1 = crate::gen_constants::c_l_lean_registertraceclass_auto_1;
 }
 
 lean_obj::export! {

@@ -791,12 +791,5 @@ Lean.Meta.instInhabitedSimpTheorems.default = derived::lean_meta_inst_inhabited_
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-Lean.Meta.mkSimpAttr._auto_1 = gen_constants::c_l_lean_meta_mksimpattr_auto_1
-Lean.Meta.registerSimpAttr._auto_1 = gen_constants::c_l_lean_meta_registersimpattr_auto_1
 Lean.Meta.Simp.instMonadSimpSimpM = gen_constants::c_l_lean_meta_simp_instmonadsimpsimpm
-Lean.Meta.simpGlobalConfig = gen_constants::c_l_lean_meta_simpglobalconfig
-Lean.Meta.mkSimpExt._auto_1 = gen_constants::c_l_lean_meta_mksimpext_auto_1
-Lean.Meta.Simp.mkSimprocExt._auto_1 = gen_constants::c_l_lean_meta_simp_mksimprocext_auto_1
-Lean.Meta.Simp.registerSimprocAttr._auto_1 = gen_constants::c_l_lean_meta_simp_registersimprocattr_auto_1
-_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed = gen_constants::c_l_private_lean_meta_tactic_simp_types_0_lean_meta_simp_methodsrefpointed
 # ---- end of generated constants ----

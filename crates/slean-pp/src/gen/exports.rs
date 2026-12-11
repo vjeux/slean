@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 67508e8bbc665067
+//! ports.txt fingerprint: fb077311df7d31d7
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -148,7 +148,7 @@ lean_obj::export! {
         l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed(O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_ParserCompiler_instInhabitedCombinatorAttribute, l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default];
+    globals [l_Lean_ParserCompiler_instInhabitedCombinatorAttribute, l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default, l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1];
     scalar_globals [];
     port "Lean.ParserCompiler.CombinatorAttribute.getDeclFor?" = crate::parser_compiler::attribute_entries::get_decl_for_q {
         fn l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f(x0: &lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
@@ -175,7 +175,6 @@ lean_obj::export! {
         fn l_Lean_mkStateFromImportedEntries___at___00Lean_ParserCompiler_registerCombinatorAttribute_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_mkStateFromImportedEntries___at___00Lean_ParserCompiler_registerCombinatorAttribute_spec__1___boxed;
     }
-    global l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1 = crate::gen_constants::c_l_lean_parsercompiler_registercombinatorattribute_auto_1;
 }
 
 lean_obj::export! {

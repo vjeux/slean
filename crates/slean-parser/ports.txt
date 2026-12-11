@@ -1258,27 +1258,5 @@ Lean.Parser.mkParserAttributeImpl._lam_0 = safe::extension::attr_lams::add_lam_0
 Lean.Parser.evalInsideQuot._lam_1 = safe::extension::eval_inside_quot_lam_1
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1 = gen_constants::c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_0_boxed_const_1
-_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1 = gen_constants::c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_1_boxed_const_1
 Lean.Doc.instMarkdownInlineEmpty = gen_constants::c_l_lean_doc_instmarkdowninlineempty
-Lean.Doc.mdRendererHeartbeats = gen_constants::c_l_lean_doc_mdrendererheartbeats
-Lean.Doc.Parser.blockOpenerFn._lam_1._boxed_const_1 = gen_constants::c_l_lean_doc_parser_blockopenerfn_lam_1_boxed_const_1
-Lean.Doc.Parser.blockOpenerFn._lam_3._boxed_const_1 = gen_constants::c_l_lean_doc_parser_blockopenerfn_lam_3_boxed_const_1
-Lean.Doc.Parser.blockOpenerFn._lam_4._closed_3._boxed_const_1 = gen_constants::c_l_lean_doc_parser_blockopenerfn_lam_4_closed_3_boxed_const_1
-Lean.Doc.Parser.headerFn._lam_6._closed_1._boxed_const_1 = gen_constants::c_l_lean_doc_parser_headerfn_lam_6_closed_1_boxed_const_1
-Lean.Doc.Parser.linkFn._lam_0._closed_0._boxed_const_1 = gen_constants::c_l_lean_doc_parser_linkfn_lam_0_closed_0_boxed_const_1
-Lean.Doc.Parser.roleFn._lam_1._closed_0._boxed_const_1 = gen_constants::c_l_lean_doc_parser_rolefn_lam_1_closed_0_boxed_const_1
-_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockCommandFn.intro._lam_0._boxed_const_1 = gen_constants::c_l_private_lean_docstring_parser_0_lean_doc_parser_blockcommandfn_intro_lam_0_boxed_const_1
-_private.Lean.DocString.Parser.0.Lean.Doc.Parser.emphLike._lam_3._closed_1._boxed_const_1 = gen_constants::c_l_private_lean_docstring_parser_0_lean_doc_parser_emphlike_lam_3_closed_1_boxed_const_1
-_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._closed_0._boxed_const_1 = gen_constants::c_l_private_lean_docstring_parser_0_lean_doc_parser_rolefn_bracketed_closed_0_boxed_const_1
-_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._lam_2._boxed_const_1 = gen_constants::c_l_private_lean_docstring_parser_0_lean_doc_parser_rolefn_bracketed_lam_2_boxed_const_1
-_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode._lam_2._closed_3._boxed_const_1 = gen_constants::c_l_private_lean_docstring_syntax_0_lean_doc_parser_inlinecode_lam_2_closed_3_boxed_const_1
-Lean.Parser.withForbiddens._auto_1 = gen_constants::c_l_lean_parser_withforbiddens_auto_1
-Lean.Parser.mkInputContext._auto_1 = gen_constants::c_l_lean_parser_mkinputcontext_auto_1
-Lean.Parser.mkParserAttributeImpl._auto_1 = gen_constants::c_l_lean_parser_mkparserattributeimpl_auto_1
-Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1 = gen_constants::c_l_lean_parser_registerbuiltindynamicparserattribute_auto_1
-Lean.Parser.registerBuiltinParserAttribute._auto_1 = gen_constants::c_l_lean_parser_registerbuiltinparserattribute_auto_1
-Lean.Parser.registerParserCategory._auto_1 = gen_constants::c_l_lean_parser_registerparsercategory_auto_1
-Lean.Parser.InputContext.endPos_valid._autoParam = gen_constants::c_l_lean_parser_inputcontext_endpos_valid_autoparam
-Lean.Parser.InputContext.mk._auto_1 = gen_constants::c_l_lean_parser_inputcontext_mk_auto_1
 # ---- end of generated constants ----

@@ -682,7 +682,6 @@ Lean.ParserCompiler.registerCombinatorAttribute._lam_2 = parser_compiler::combin
 Lean.mkStateFromImportedEntries._at_.Lean.ParserCompiler.registerCombinatorAttribute.spec_1 = parser_compiler::combinator_lams::mk_state_from_imported_entries_spec_1
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-Lean.ParserCompiler.registerCombinatorAttribute._auto_1 = gen_constants::c_l_lean_parsercompiler_registercombinatorattribute_auto_1
 Lean.PrettyPrinter.Delaborator.attrApp_delab_ = gen_constants::c_l_lean_prettyprinter_delaborator_attrapp_delab
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM = gen_constants::c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM = gen_constants::c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem

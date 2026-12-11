@@ -1498,13 +1498,7 @@ _private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygC
 Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM = gen_constants::c_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm
 Lean.Meta.Hint.textInsertionWidget = gen_constants::c_l_lean_meta_hint_textinsertionwidget
 Lean.Meta.Hint.tryThisDiffWidget = gen_constants::c_l_lean_meta_hint_trythisdiffwidget
-_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1 = gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1
-_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1 = gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_1_closed_0_boxed_const_1
-_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1 = gen_constants::c_l_private_init_while_0_repeatm_erased_at_00lean_diff_diff_at_00_private_lean_meta_hint_0_lean_meta_hint_readablediff_mkwhitespacediff_spec_1_spec_2_redarg_boxed_const_1
-_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1 = gen_constants::c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1
-_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3 = gen_constants::c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_3
 Lean.Meta.RecursorInfo.instToString = gen_constants::c_l_lean_meta_recursorinfo_insttostring
-_private.Init.Data.Range.Basic.0.Std.Legacy.Range.forIn'.loop._at_.Lean.Meta.mkStringLitNeProof.spec_1._redArg._boxed_const_1 = gen_constants::c_l_private_init_data_range_basic_0_std_legacy_range_forin_x27_loop_at_00lean_meta_mkstringlitneproof_spec_1_redarg_boxed_const_1
 Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM = gen_constants::c_l_lean_meta_synthinstance_mktablekey_instmonadmctxm
 Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12 = gen_constants::c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12
 Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo = gen_constants::c_l_lean_meta_tactic_trythis_insttypenametrythisinfo

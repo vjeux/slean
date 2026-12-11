@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2b2342ecb9aca357
+//! ports.txt fingerprint: fdaa6a7f2de4624f
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -487,9 +487,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Linter_Extra_UnreachableTactic_ignoreTacticKindsRef, l_Lean_Linter_Extra_linter_extra_unreachableTactic];
+    globals [l_Lean_Linter_Extra_UnreachableTactic_ignoreTacticKindsRef, l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter, l_Lean_Linter_Extra_linter_extra_unreachableTactic];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_3804698830____hygCtx___hyg_4_ -> l_Lean_Linter_Extra_linter_extra_unreachableTactic, init l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_UnreachableTactic_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_949854657____hygCtx___hyg_2_ -> l_Lean_Linter_Extra_UnreachableTactic_ignoreTacticKindsRef, constant l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter "Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter", init l___private_Lean_Linter_Extra_UnreachableTactic_0__Lean_Linter_Extra_UnreachableTactic_initFn_00___x40_Lean_Linter_Extra_UnreachableTactic_1366347041____hygCtx___hyg_2_] meta [];
     port "Lean.Linter.Extra.UnreachableTactic.isIgnoreTacticKind" = crate::unreachable_tactic::entries::is_ignore_tactic_kind {
         fn l_Lean_Linter_Extra_UnreachableTactic_isIgnoreTacticKind(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Linter_Extra_UnreachableTactic_isIgnoreTacticKind___boxed;
@@ -514,7 +513,6 @@ lean_obj::export! {
         fn l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0___boxed;
     }
-    global l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter = crate::gen_constants::c_l_lean_linter_extra_unreachabletactic_unreachabletacticlinter;
 }
 
 lean_obj::export! {
@@ -621,7 +619,7 @@ lean_obj::export! {
         l_Lean_Linter_LinterOptions_get_x3f___redArg___boxed(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Linter_builtinLinterSetsRef, l_Lean_Linter_envLinterOptionsRef, l_Lean_Linter_envLinterSnapshotExt, l_Lean_Linter_instInhabitedLinterSets, l_Lean_Linter_linterSetsExt, l_Lean_Linter_linter_all, l_Lean_Linter_linter_coreInternal, l_Lean_Linter_linter_extra, l_Lean_Linter_instInhabitedLinterSets___aux__1];
+    globals [l_Lean_Linter_builtinLinterSetsRef, l_Lean_Linter_envLinterOptionsRef, l_Lean_Linter_envLinterSnapshotExt, l_Lean_Linter_instEmptyCollectionLinterSets, l_Lean_Linter_instInhabitedLinterSets, l_Lean_Linter_linterSetsExt, l_Lean_Linter_linter_all, l_Lean_Linter_linter_coreInternal, l_Lean_Linter_linter_extra, l_Lean_Linter_instEmptyCollectionLinterSets___aux__1, l_Lean_Linter_instInhabitedLinterSets___aux__1];
     scalar_globals [];
     global l_Lean_Linter_instInhabitedLinterSetsState = crate::derived::lean_linter_inst_inhabited_linter_sets_state;
     global l_Lean_Linter_instInhabitedLinterSetsState_default = crate::derived::lean_linter_inst_inhabited_linter_sets_state_default;
@@ -678,8 +676,6 @@ lean_obj::export! {
         fn l_Lean_Linter_logLintIf(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x6: lean_types::lean::data::options::Option<lean_types::Boxed<bool>>, x7: lean_types::init::prelude::Syntax, x8: lean_types::lean::message::MessageData) -> lean_obj::Obj;
         red_arg l_Lean_Linter_logLintIf___redArg(x1, x2, x3, x4, x5, x6, x7, x8);
     }
-    global l_Lean_Linter_instEmptyCollectionLinterSets = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets;
-    global l_Lean_Linter_instEmptyCollectionLinterSets___aux__1 = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets_aux_1;
 }
 
 lean_obj::export! {
@@ -1018,9 +1014,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_Linter_registerSet___auto__1];
     scalar_globals [];
-    init_steps runtime [] meta [constant l_Lean_Linter_registerSet___auto__1 "Lean.Linter.registerSet._auto_1"];
     port "Lean.Linter.registerSet" = crate::sets::entries::register_set {
         fn l_Lean_Linter_registerSet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l_Lean_Linter_registerSet___boxed;
@@ -1029,7 +1024,6 @@ lean_obj::export! {
         fn l_Lean_Linter_insertLinterSet(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj;
         red_arg l_Lean_Linter_insertLinterSet___redArg(x1, x2, x3);
     }
-    global l_Lean_Linter_registerSet___auto__1 = crate::gen_constants::c_l_lean_linter_registerset_auto_1;
 }
 
 lean_obj::export! {

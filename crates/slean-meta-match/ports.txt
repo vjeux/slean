@@ -393,7 +393,3 @@ _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnK
 _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash = derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash
 _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey = derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key
 # ---- end of derived instances ----
-
-# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1 = gen_constants::c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1
-# ---- end of generated constants ----

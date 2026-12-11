@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a99f0681347d0f30
+//! ports.txt fingerprint: 5104a3dbb25a29a0
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -2588,7 +2588,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1, l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1, l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1" box u32 85, constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1" box u32 117, constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1" box u32 120] meta [];
     port "String.Internal.mangle" = crate::compiler::name_mangling::string_internal_mangle {
@@ -2625,9 +2625,6 @@ lean_obj::export! {
         fn l_Lean_Name_demangle_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_types::init::prelude::Name>;
         boxed l_Lean_Name_demangle_x3f___boxed;
     }
-    global l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1 = crate::gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1;
-    global l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1 = crate::gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1;
-    global l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1 = crate::gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1;
 }
 
 lean_obj::export! {

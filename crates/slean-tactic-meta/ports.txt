@@ -360,6 +360,4 @@ Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState.default = derived::lean
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.Tactic.commandConfigElab = gen_constants::c_l_lean_elab_tactic_commandconfigelab
 Lean.Elab.Tactic.configElab = gen_constants::c_l_lean_elab_tactic_configelab
-_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig = gen_constants::c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig
-_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig
 # ---- end of generated constants ----
