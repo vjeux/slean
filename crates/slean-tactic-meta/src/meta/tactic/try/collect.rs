@@ -68,10 +68,16 @@ fn empty_result() -> CollectResult {
     )
 }
 
+/// `OrdSet.insert s n` at `Name`: `s` when its set has `n`, else `n` appended to both.
 fn ord_set_insert_name(s: &OrdSet<Name>, n: &Name) -> OrdSet<Name> {
-    lean_calls::lean::meta::tactic::r#try::collect::ord_set_insert_at_save_const(
-        s.clone(),
-        n.clone(),
+    use lean_containers::HashSetExt as _;
+    use lean_types::lean::meta::tactic::r#try::collect::OrdSetApi as _;
+    if s.set().contains(n) {
+        return s.clone();
+    }
+    OrdSet::mk(
+        s.elems().clone().push(n.clone()),
+        s.set().clone().insert(n.clone()),
     )
 }
 
