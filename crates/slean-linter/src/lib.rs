@@ -25,6 +25,7 @@ pub mod list;
 pub mod missing_docs;
 pub mod omit;
 pub mod persistent_lint_log;
+pub mod sets;
 pub mod unnecessary_seq_focus;
 pub mod unreachable_tactic;
 pub mod unused_decidable_in_type;
