@@ -1994,3 +1994,11 @@ Lean.throwError._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFrom
 Lean.withoutExporting._at_.Lean.Elab.Term.elabDoubleQuotedName.spec_1._redArg = app::without_exporting_term_spec (via Lean.Elab.Term.TermElabM)
 panic._at_.Lean.Elab.Term.elabValueOf.spec_1 = builtin_term::panic_spec (via Lean.Elab.Term.TermElabM)
 Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0._redArg = term::term_elab_m::lift_macro_m_spec (via Lean.Elab.Term.TermElabM)
+Lean.Elab.Term.expandDeclId = term::elab_term::expand_decl_id
+Lean.Elab.addBuiltinIncrementalElab = term::elab_term::add_builtin_incremental_elab
+Lean.Elab.isIncrementalElab._redArg._lam_0 = term::elab_term::is_incremental_elab_read_builtins
+Lean.Elab.isIncrementalElab._redArg._lam_1 = term::elab_term::is_incremental_elab_contains
+Lean.Elab.isIncrementalElab._redArg._lam_2 = term::elab_term::is_incremental_elab_has_tag
+Lean.Elab.isIncrementalElab._redArg._lam_3 = term::elab_term::is_incremental_elab_or_tagged
+Lean.Elab.isIncrementalElab._redArg = term::elab_term::is_incremental_elab_red_arg
+Lean.Elab.isIncrementalElab = term::elab_term::is_incremental_elab_entry

@@ -118,6 +118,7 @@ pub mod syntax;
 pub mod time;
 pub mod util;
 pub mod term {
+    pub mod elab_term;
     pub mod term_elab_m;
 }
 pub mod where_finally;
