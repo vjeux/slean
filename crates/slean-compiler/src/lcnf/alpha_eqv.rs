@@ -1,27 +1,52 @@
 //! Port of `Lean.Compiler.LCNF.AlphaEqv` (`src/Lean/Compiler/LCNF/AlphaEqv.lean`): alpha
 //! equivalence of LCNF code. `EqvM`'s reader map (`FVarIdMap FVarId`, only looked up) is a
-//! Rust map, scoped as `withReader` scopes it.
+//! Rust map for Rust callers, scoped as `withReader` scopes it, and Lean's own map for the
+//! exported `EqvM` entries, which receive it.
 
 use crate::lcnf::basic::FKey;
 use lean_containers::key::Key;
-use lean_obj::LArray;
+use lean_containers::tree_map::TreeMapExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, Code, CodeView, LetValue, LetValueView, Param,
+    Alt, AltView, Arg, ArgView, Code, CodeView, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
+use std::cmp::Ordering;
 
-/// `EqvM`'s context: the second code's binders mapped to the first's.
+/// `FVarIdMap`'s order: `Name.quickCmp` of the names.
+fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
+    lean_containers::name::quick_cmp(a.name(), b.name())
+}
+
+/// `EqvM`'s context, the second code's binders mapped to the first's: a Rust map, or Lean's
+/// `FVarIdMap FVarId` as an exported entry receives it.
+enum Map {
+    Rust(FxHashMap<FKey, FVarId>),
+    Lean(TreeMap<FVarId, FVarId>),
+}
+
+/// What `withFVar` restores.
+enum Saved {
+    Rust(Option<FVarId>),
+    Lean(TreeMap<FVarId, FVarId>),
+}
+
 struct Eqv {
-    map: FxHashMap<FKey, FVarId>,
+    map: Map,
 }
 
 impl Eqv {
     /// `eqvFVar`.
     fn fvar(&self, f1: &FVarId, f2: &FVarId) -> bool {
-        let f2 = self.map.get(&FKey(f2.clone())).unwrap_or(f2);
-        f1.key_eq(f2)
+        let found = match &self.map {
+            Map::Rust(m) => m.get(&FKey(f2.clone())).cloned(),
+            Map::Lean(m) => m.get(fvar_cmp, f2).cloned(),
+        };
+        f1.key_eq(found.as_ref().unwrap_or(f2))
     }
 
     /// `eqvType`.
@@ -189,13 +214,25 @@ impl Eqv {
 
     /// `withFVar`: `x` with `f2 ↦ f1`, restored afterwards.
     fn with_fvar(&mut self, f1: &FVarId, f2: &FVarId, x: impl FnOnce(&mut Self) -> bool) -> bool {
-        let key = FKey(f2.clone());
-        let saved = self.map.insert(key.clone(), f1.clone());
-        let r = x(self);
-        match saved {
-            Some(v) => self.map.insert(key, v),
-            None => self.map.remove(&key),
+        let saved = match &mut self.map {
+            Map::Rust(m) => Saved::Rust(m.insert(FKey(f2.clone()), f1.clone())),
+            Map::Lean(m) => {
+                let inserted = m.clone().insert(fvar_cmp, f2.clone(), f1.clone());
+                Saved::Lean(std::mem::replace(m, inserted))
+            }
         };
+        let r = x(self);
+        match (&mut self.map, saved) {
+            (Map::Rust(m), Saved::Rust(prev)) => {
+                let key = FKey(f2.clone());
+                match prev {
+                    Some(v) => m.insert(key, v),
+                    None => m.remove(&key),
+                };
+            }
+            (Map::Lean(m), Saved::Lean(prev)) => *m = prev,
+            _ => unreachable!("an Eqv's map keeps its kind"),
+        }
         r
     }
 
@@ -435,7 +472,7 @@ fn sort_alts(alts: &LArray<Alt>) -> Vec<Alt> {
 /// `Code.alphaEqv`.
 pub(crate) fn code_alpha_eqv(c1: &Code, c2: &Code) -> bool {
     let mut e = Eqv {
-        map: FxHashMap::default(),
+        map: Map::Rust(FxHashMap::default()),
     };
     e.code(c1, c2)
 }
@@ -447,4 +484,110 @@ pub fn code_alpha_eqv_entry(
     c2: Code,
 ) -> bool {
     code_alpha_eqv(&c1, &c2)
+}
+
+/// Port entries of the `EqvM` functions, over the `FVarIdMap FVarId` they are called with.
+pub mod entries {
+    use super::*;
+
+    fn lean(ctx: &Obj) -> Eqv {
+        Eqv {
+            map: Map::Lean(TreeMap::from_obj(ctx.clone())),
+        }
+    }
+
+    /// `eqvFVar`.
+    pub fn eqv_fvar(f1: &FVarId, f2: &FVarId, ctx: &Obj) -> u8 {
+        lean(ctx).fvar(f1, f2) as u8
+    }
+
+    /// `eqvType`.
+    pub fn eqv_type(e1: &Expr, e2: &Expr, ctx: &Obj) -> u8 {
+        lean(ctx).ty(e1, e2) as u8
+    }
+
+    /// `eqvTypes`: same sizes and pairwise `eqvType`, in order, stopping at the first difference.
+    pub fn eqv_types(es1: &LArray<Expr>, es2: LArray<Expr>, ctx: &Obj) -> u8 {
+        let e = lean(ctx);
+        (es1.len() == es2.len() && es1.iter().zip(es2.iter()).all(|(a, b)| e.ty(a, b))) as u8
+    }
+
+    /// `eqvArg`.
+    pub fn eqv_arg(_pu: Purity, a1: &Arg, a2: &Arg, ctx: &Obj) -> u8 {
+        lean(ctx).arg(a1, a2) as u8
+    }
+
+    /// `eqvArgs`.
+    pub fn eqv_args(_pu: Purity, as1: &LArray<Arg>, as2: LArray<Arg>, ctx: &Obj) -> u8 {
+        lean(ctx).args(as1, &as2) as u8
+    }
+
+    /// `eqvLetValue`.
+    pub fn eqv_let_value(_pu: Purity, e1: &LetValue, e2: LetValue, ctx: &Obj) -> u8 {
+        lean(ctx).let_value(e1, &e2) as u8
+    }
+
+    /// `withFVar f1 f2 x`: `x` run on the map with `f2 ↦ f1`.
+    pub fn with_fvar(f1: FVarId, f2: FVarId, x: Obj, ctx: &Obj) -> Obj {
+        let m = TreeMap::<FVarId, FVarId>::from_obj(ctx.clone()).insert(fvar_cmp, f2, f1);
+        Closure::from_obj(x).apply1(m.into_obj())
+    }
+
+    /// `withParams ps1 ps2 x`: `false` for different sizes, else its `go 0`.
+    pub fn with_params(
+        pu: Purity,
+        ps1: &LArray<Param>,
+        ps2: &LArray<Param>,
+        x: Obj,
+        ctx: &Obj,
+    ) -> u8 {
+        if ps2.len() != ps1.len() {
+            return 0;
+        }
+        with_params_go(pu, ps1, ps2, x, Nat::from_u64(0), ctx)
+    }
+
+    /// `withParams.go i`: the parameters from `i` on pairwise `eqvType`-equivalent, each pair
+    /// identified for the rest, then `x`.
+    pub fn with_params_go(
+        _pu: Purity,
+        ps1: &LArray<Param>,
+        ps2: &LArray<Param>,
+        x: Obj,
+        i: Nat,
+        ctx: &Obj,
+    ) -> u8 {
+        let mut m = TreeMap::<FVarId, FVarId>::from_obj(ctx.clone());
+        let mut i = i
+            .to_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .unwrap_or(usize::MAX);
+        while let (Some(p1), Some(p2)) = (ps1.get(i), ps2.get(i)) {
+            let e = Eqv {
+                map: Map::Lean(m.clone()),
+            };
+            if !e.ty(p1.r#type(), p2.r#type()) {
+                return 0;
+            }
+            m = m.insert(fvar_cmp, p2.fvar_id().clone(), p1.fvar_id().clone());
+            i += 1;
+        }
+        let r = Closure::from_obj(x).apply1(m.into_obj());
+        (r.unbox() != Some(0)) as u8
+    }
+
+    /// `sortAlts`.
+    pub fn sort_alts(_pu: Purity, alts: LArray<Alt>) -> LArray<Alt> {
+        LArray::from_vec(super::sort_alts(&alts))
+    }
+
+    /// `eqvAlts`.
+    pub fn eqv_alts(_pu: Purity, alts1: LArray<Alt>, alts2: LArray<Alt>, ctx: &Obj) -> u8 {
+        lean(ctx).alts(&alts1, &alts2) as u8
+    }
+
+    /// `eqv`.
+    pub fn eqv(_pu: Purity, c1: Code, c2: Code, ctx: Obj) -> u8 {
+        lean(&ctx).code(&c1, &c2) as u8
+    }
 }
