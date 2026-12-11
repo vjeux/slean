@@ -1161,3 +1161,81 @@ pub mod entries_or_else {
             .map_err(Exception::from_obj)
     }
 }
+
+/// Port entries of the parenthesizer's `MonadQuotation` instance (Lean source:
+/// src/Lean/PrettyPrinter/Parenthesizer.lean; elab-decl: the module whole): macro scopes are
+/// ignored by the pretty printer, so `getCurrMacroScope := pure default`, `getContext := pure
+/// default` and `withFreshMacroScope := fun x => x`, over the `MonadRef` the instance lifts from
+/// `CoreM`'s, built once (spec 002 FR16) as the compiled closed terms build it.
+pub mod entries_quotation {
+    use super::*;
+
+    /// `withFreshMacroScope := fun x => x` (`instMonadQuotationParenthesizerM._lam_0`): `x` run on
+    /// the parenthesizer's context, state ref and core context and state (an `EST.Out` back).
+    pub fn with_fresh_macro_scope(
+        x: Obj,
+        ctx: &Obj,
+        st: &Obj,
+        core_ctx: &Obj,
+        core_st: &Obj,
+    ) -> Obj {
+        Closure::cast_ref(&x).apply(vec![
+            ctx.clone(),
+            st.clone(),
+            core_ctx.clone(),
+            core_st.clone(),
+            Obj::boxed(0),
+        ])
+    }
+
+    lean_obj::import! {
+        /// `instMonadQuotationParenthesizerM._lam_0` (the field takes the type argument).
+        pap fn with_fresh_macro_scope_pap() -> Closure =
+            "l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM___lam__0___boxed" / 7;
+        /// `ReaderT.pure a` over the monad `inst` (its type arguments given).
+        pap fn reader_t_pure_pap(rho: Obj, m: Obj, inst: Obj, alpha: Obj, a: Obj) -> Closure =
+            "l_ReaderT_pure___boxed" / 6;
+    }
+
+    static INSTANCE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        use lean_calls::init::control::state_ref as st;
+        use lean_types::init::prelude::{MonadQuotation, MonadQuotationApi as _};
+        let e = || Obj::boxed(0);
+        // `MonadQuotation ParenthesizerM` lifted from `CoreM`'s through `StateRefT` and `ReaderT`:
+        // the instance's `MonadRef`.
+        let core = lean_calls::lean::core_m::INST_MONAD_QUOTATION_CORE_M
+            .get()
+            .clone();
+        let st_q = lean_calls::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift::<
+            Obj,
+            Obj,
+        >(st::inst_monad_functor(), st::inst_monad_lift(), core);
+        let rd_q = lean_calls::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift::<
+            Obj,
+            Obj,
+        >(
+            lean_calls::init::prelude::inst_monad_functor(),
+            lean_calls::init::prelude::inst_monad_lift(),
+            st_q,
+        );
+        let to_monad_ref = rd_q.to_monad_ref().clone();
+        // `pure default` in `ReaderT Context (StateRefT State CoreM)`
+        let st_monad =
+            st::inst_monad::<Obj>(lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone())
+                .into_obj();
+        let get_curr = reader_t_pure_pap(e(), e(), st_monad.clone(), e(), Obj::boxed(0));
+        let get_ctx = reader_t_pure_pap(e(), e(), st_monad, e(), Name::anonymous().into_obj());
+        MonadQuotation::<Obj>::mk(
+            to_monad_ref,
+            get_curr.into_obj(),
+            get_ctx.into_obj(),
+            with_fresh_macro_scope_pap().into_obj(),
+        )
+        .into_obj()
+    });
+
+    /// `instMonadQuotationParenthesizerM`.
+    pub fn inst_monad_quotation_parenthesizer_m() -> Obj {
+        INSTANCE.get().clone()
+    }
+}

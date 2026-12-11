@@ -364,6 +364,11 @@ pub fn get_expr_pos(stx: &Syntax) -> Option<PosRaw> {
         SyntaxView::Ident { info, .. } => info.clone(),
         SyntaxView::Missing => return None,
     };
+    source_info_get_expr_pos(&info)
+}
+
+/// `SourceInfo.getExprPos? info` (private): the position of synthetic source info.
+pub fn source_info_get_expr_pos(info: &lean_types::init::prelude::SourceInfo) -> Option<PosRaw> {
     match info.view() {
         SourceInfoView::Synthetic { pos, .. } => Some(pos.clone()),
         _ => None,
@@ -1549,5 +1554,12 @@ pub mod entries_or_else {
     /// `OneLine.continuation`: `" [...]"`.
     pub fn one_line_continuation() -> LString {
         CONTINUATION.get().clone()
+    }
+
+    /// `SourceInfo.getExprPos? info` (private).
+    pub fn source_info_get_expr_pos(
+        info: &lean_types::init::prelude::SourceInfo,
+    ) -> lean_types::Option<PosRaw> {
+        lean_types::Option::from_option(super::source_info_get_expr_pos(info))
     }
 }

@@ -17,6 +17,7 @@ pub mod exports;
 pub mod for_kind;
 pub mod formatter;
 pub mod interp_descr;
+pub mod one_line;
 pub mod options_startup;
 pub mod paren_entries;
 pub mod parenthesizer;
