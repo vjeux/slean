@@ -1747,7 +1747,7 @@ _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.quoteSyntax = quotation:
 Lean.Elab.Term.Quotation.mkSyntaxQuotation = quotation::elab::quote_entries::mk_syntax_quotation
 Lean.Elab.Term.Quotation.stxQuot.expand = quotation::elab::quote_entries::stx_quot_expand
 # Batch Z (kernel-perf, handed over by elab-do): Elab.Quotation's match half.
-# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.deduplicate = quotation::match_syntax::entries::deduplicate
-# pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.compileStxMatch = quotation::match_syntax::entries::compile_stx_match
-# pending: Lean.Elab.Term.Quotation.match_syntax.expand = quotation::match_syntax::entries::match_syntax_expand
-# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure = print::entries::print_structure
+_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.deduplicate = quotation::match_syntax::entries::deduplicate
+_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.compileStxMatch = quotation::match_syntax::entries::compile_stx_match
+Lean.Elab.Term.Quotation.match_syntax.expand = quotation::match_syntax::entries::match_syntax_expand
+_private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure = print::entries::print_structure

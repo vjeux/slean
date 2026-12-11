@@ -582,7 +582,7 @@ pub fn array_stx_builder_mk_node(m: &TermM<'_>, b: ArrayStxBuilder, k: &Name) ->
 lean_obj::import! {
     /// `match_syntax.expand` as a `TermElabM` macro (`adaptExpander`'s argument).
     pap fn match_syntax_expand_pap() -> lean_obj::closure::Closure =
-        "l_Lean_Elab_Term_Quotation_match__syntax_expand___boxed" / 7;
+        "l_Lean_Elab_Term_Quotation_match__syntax_expand___boxed" / 8;
 }
 
 /// `elabMatchSyntax`: `adaptExpander match_syntax.expand`.
