@@ -113,6 +113,18 @@ pub fn register_deriving_handler(
 pub mod exports {
     use super::*;
 
+    /// `elabDefDeriving classes decls isNoncomputable cmdRef?`.
+    pub fn elab_def_deriving(
+        m: &mut lean_types::monad::CommandM<'_>,
+        classes: LArray<DerivingClassView>,
+        decls: LArray<Syntax>,
+        is_noncomputable: bool,
+        cmd_ref: lean_types::Option<Syntax>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::def_deriving::elab_def_deriving(m, classes, decls, is_noncomputable, cmd_ref)
+    }
+
     /// `processDefDeriving view decl isNoncomputable cmdRef?`.
     pub fn process_def_deriving(
         m: &mut lean_types::monad::TermM<'_>,
@@ -1123,4 +1135,171 @@ fn with_decl_name_for_aux_naming<T>(
         .state()
         .update(|s| s.with_aux_decl_n_gen(ngen));
     r
+}
+
+// ---------------------------------------------------------------------------------------------
+// `elabDefDeriving` (src/Lean/Elab/Deriving/Basic.lean).
+
+mod def_deriving {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Obj, Value as _};
+    use lean_types::init::prelude::{Name, Syntax};
+    use lean_types::lean::declaration::ConstantInfoView;
+    use lean_types::lean::elab::deriving::basic::{DerivingClassView, DerivingClassViewApi as _};
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::expr::Expr;
+    use lean_types::monad::{CommandM, TermFamily, TermM};
+    use lean_types::prelude::*;
+    use slean_core::m;
+
+    type R<T> = Result<T, Exception>;
+
+    lean_obj::import! {
+        /// `logException ex` at `TermElabM`.
+        fn log_exception(m: &mut TermM<'_>, ex: Exception) -> Result<Obj, Exception> =
+            "l_Lean_Elab_logException___at___00Lean_Elab_ConfigEval_EvalConfigItem_trySet_spec__0"(ex, m..6);
+    }
+
+    /// `withRef ref x` at `TermElabM`.
+    fn with_ref<T>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> T) -> T {
+        use lean_types::lean::core_m::ContextApi as _;
+        let core_ctx = m.inner().inner().ctx().clone();
+        let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+        let core_ctx = core_ctx.with_ref(new_ref);
+        m.with_inner(
+            |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
+            |m| f(m),
+        )
+    }
+
+    /// `withLogging x`: `x`, its exception (other than an interrupt or a runtime one) logged.
+    fn with_logging(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<()>) -> R<()> {
+        lean_obj::except::try_catch(m, x, |m, ex| log_exception(m, ex).map(drop))
+    }
+
+    fn body(
+        m: &mut TermM<'_>,
+        classes: &LArray<DerivingClassView>,
+        decls: &LArray<Syntax>,
+        is_noncomputable: bool,
+        cmd_ref: Option<&Syntax>,
+    ) -> R<()> {
+        for decl in decls.iter() {
+            with_ref(m, decl, |m| {
+                with_logging(m, |m| {
+                    let decl_expr: Expr = if lean_calls::init::prelude::is_ident(decl) {
+                        let decl_name = lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                            m.inner_mut().inner_mut(),
+                            decl.clone(),
+                        )?;
+                        let env = {
+                            use slean_core::rt::core_m::CoreOps as _;
+                            m.inner().inner().env()
+                        };
+                        let info = match slean_meta::imports::environment_find_q(&env, &decl_name) {
+                            Some(c) => c,
+                            None => {
+                                return match slean_meta::imports::throw_unknown_constant::<Obj>(
+                                    m.inner_mut(),
+                                    decl_name.clone(),
+                                ) {
+                                    Err(e) => Err(e),
+                                    Ok(_) => unreachable!("throwUnknownConstant throws"),
+                                };
+                            }
+                        };
+                        if !matches!(info.view(), ConstantInfoView::DefnInfo { .. }) {
+                            let note = lean_calls::lean::message::note(m!(
+                                "When any declaration is a definition, this command goes into delta deriving mode, which applies only to definitions. Delta deriving unfolds definitions and infers pre-existing instances."
+                            ));
+                            let msg = m!(
+                                "Declaration `",
+                                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                                "` is not a definition.",
+                                note
+                            );
+                            return crate::meta::tactic::util::throw_error(m.inner_mut(), msg);
+                        }
+                        slean_elab::info_tree::main::mk_const_with_level_params(
+                            m.inner_mut().inner_mut(),
+                            &decl_name,
+                        )?
+                    } else {
+                        slean_elab::synthetic_m_vars::elab_term_and_synthesize(
+                            m,
+                            decl.clone(),
+                            lean_types::Option::none(),
+                        )?
+                    };
+                    for cls in classes.iter() {
+                        with_logging(m, |m| {
+                            let (c, d) = (
+                                Syntax::from_obj(cls.cls().clone().into_obj()),
+                                decl_expr.clone(),
+                            );
+                            slean_core::rt::trace::with_trace_node(
+                                m,
+                                &super::deriving_cls_name(),
+                                slean_core::rt::trace::default_trace_result,
+                                move |_, _| {
+                                    Ok(m!(
+                                        "running delta deriving handler for `",
+                                        c,
+                                        "` and definition `",
+                                        d,
+                                        "`"
+                                    ))
+                                },
+                                |m| {
+                                    super::process::process_def_deriving(
+                                        m,
+                                        cls,
+                                        &decl_expr,
+                                        is_noncomputable,
+                                        cmd_ref,
+                                    )
+                                },
+                                true,
+                                "",
+                            )
+                        })?;
+                    }
+                    Ok(())
+                })
+            })?;
+        }
+        Ok(())
+    }
+
+    /// `elabDefDeriving classes decls isNoncomputable cmdRef?`: delta deriving of each class
+    /// for each definition (an identifier, or a term elaborated and synthesized), every failure
+    /// logged, under `runTermElabM`.
+    pub fn elab_def_deriving(
+        m: &mut CommandM<'_>,
+        classes: LArray<DerivingClassView>,
+        decls: LArray<Syntax>,
+        is_noncomputable: bool,
+        cmd_ref: lean_types::Option<Syntax>,
+    ) -> R<()> {
+        let caps = vec![
+            classes.into_obj(),
+            decls.into_obj(),
+            lean_types::Boxed::new(is_noncomputable).into_obj(),
+            cmd_ref.into_obj(),
+        ];
+        let f = Closure::from_monadic_fn_with::<TermFamily>(caps, 1, |t, caps, _vars| {
+            let classes = LArray::<DerivingClassView>::cast_ref(&caps[0]);
+            let decls = LArray::<Syntax>::cast_ref(&caps[1]);
+            let nc = lean_types::Boxed::<bool>::cast_ref(&caps[2]).get();
+            let cmd_ref = lean_types::Option::<Syntax>::cast_ref(&caps[3]);
+            body(t, classes, decls, nc, cmd_ref.get())
+                .map(|()| Obj::boxed(0))
+                .map_err(Exception::into_obj)
+        });
+        slean_elab::command::run_term_elab_m(m, f.into_obj())?;
+        Ok(())
+    }
+
+    #[allow(dead_code)]
+    fn _name(_: Name) {}
 }
