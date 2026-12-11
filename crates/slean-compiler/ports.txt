@@ -936,10 +936,10 @@ Lean.Compiler.LCNF.Specialize.addEntry = lcnf::specialize::cache_entries::add_en
 # unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.ctorAppToMono
 # unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.mkFieldParamsForComputedFields
 # unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.trivialStructToMono
-# pending (runtime, reached batch 15): Lean.Compiler.LCNF.instToStringPhase = lcnf::pass_manager::instance_entries::inst_to_string_phase
-# pending (runtime, reached batch 15): Lean.Compiler.LCNF.instLTPhase = lcnf::pass_manager::instance_entries::inst_lt_phase
-# pending (runtime, reached batch 15): Lean.Compiler.LCNF.instLEPhase = lcnf::pass_manager::instance_entries::inst_le_phase
-# pending (runtime, reached batch 15): Lean.Compiler.LCNF.instInhabitedPass = lcnf::pass_manager::instance_entries::inst_inhabited_pass
-# pending (runtime, reached batch 15): _private.Lean.Compiler.LCNF.PassManager.0.Lean.Compiler.LCNF.PassInstaller.getPassInstallerUnsafe = lcnf::pass_manager::instance_entries::get_pass_installer_unsafe
-# pending (runtime, reached batch 15): Lean.Compiler.LCNF.instToStringPhase._lam_0 = lcnf::pass_manager::instance_entries::to_string_phase_lam_0
-# pending (runtime, reached batch 15): Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+Lean.Compiler.LCNF.instToStringPhase = lcnf::pass_manager::instance_entries::inst_to_string_phase
+Lean.Compiler.LCNF.instLTPhase = lcnf::pass_manager::instance_entries::inst_lt_phase
+Lean.Compiler.LCNF.instLEPhase = lcnf::pass_manager::instance_entries::inst_le_phase
+Lean.Compiler.LCNF.instInhabitedPass = lcnf::pass_manager::instance_entries::inst_inhabited_pass
+_private.Lean.Compiler.LCNF.PassManager.0.Lean.Compiler.LCNF.PassInstaller.getPassInstallerUnsafe = lcnf::pass_manager::instance_entries::get_pass_installer_unsafe
+Lean.Compiler.LCNF.instToStringPhase._lam_0 = lcnf::pass_manager::instance_entries::to_string_phase_lam_0
+Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass_lam_0 (via Lean.Compiler.LCNF.CompilerM)
