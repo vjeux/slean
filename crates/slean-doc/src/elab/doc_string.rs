@@ -2224,8 +2224,7 @@ pub fn elab_mod_snippet_prime(
             } else {
                 max_level = nat_succ(&n);
                 let title = elab_title(m, b.raw(), &content)?;
-                let Some(header_range) = c::doc_get_declaration_range_q(m, b.raw())?.get().cloned()
-                else {
+                let Some(header_range) = get_declaration_range_q(m, b.raw())?.get().cloned() else {
                     return throw_error_at(
                         m,
                         b.raw(),
@@ -4712,4 +4711,28 @@ pub(crate) fn add_const_info<'a, H: slean_core::rt::trace::TraceM<'a>>(
     );
     slean_elab::info_tree::main::push_info_leaf(term(h), Info::of_term_info(ti));
     Ok(())
+}
+
+/// `getDeclarationRange? stx` (Lean/Elab/DeclarationRange.lean) at `DocM`: the syntax's range in
+/// the file (`DeclarationRange.ofStringPositions`), if it has one.
+pub(crate) fn get_declaration_range_q(
+    m: &mut DocM<'_>,
+    stx: &Syntax,
+) -> R<LOption<lean_types::lean::data::declaration_range::DeclarationRange>> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::syntax::RangeApi as _;
+    let Some(range) = lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+        .get()
+        .cloned()
+    else {
+        return Ok(LOption::none());
+    };
+    let file_map = term(m).inner().inner().ctx().to_cold().file_map().clone();
+    Ok(LOption::some(
+        lean_calls::lean::data::lsp::utf16::of_string_positions(
+            file_map,
+            range.start(),
+            range.stop(),
+        ),
+    ))
 }
