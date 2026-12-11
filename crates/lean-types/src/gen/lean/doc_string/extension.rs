@@ -1340,6 +1340,10 @@ pub mod kinds {
     #[lean(field = "text", get = text, ty = lean_obj::LArray<crate::lean::doc_string::types::Block<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock>>)]
     #[lean(field = "subsections", get = subsections, ty = lean_obj::LArray<crate::lean::doc_string::types::Part<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>)]
     pub struct VersoDocString;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::extension::VersoModuleDocs as crate::lean::doc_string::extension::VersoModuleDocsApi>::mk(<crate::lean::data::persistent_array::PersistentArray<crate::lean::doc_string::extension::Snippet> as crate::lean::data::persistent_array::PersistentArrayApi<crate::lean::doc_string::extension::Snippet>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::doc_string::extension::Snippet> as crate::lean::data::persistent_array::PersistentArrayNodeApi<crate::lean::doc_string::extension::Snippet>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::doc_string::extension::Snippet>>>::new()), <lean_obj::LArray<crate::lean::doc_string::extension::Snippet>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0))))]
+    #[lean(name = "Lean.VersoModuleDocs", rust = crate::lean::doc_string::extension::VersoModuleDocs, structure)]
+    #[lean(field = "snippets", get = snippets, ty = crate::lean::data::persistent_array::PersistentArray<crate::lean::doc_string::extension::Snippet>)]
     pub struct VersoModuleDocs;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::doc_string::extension::Snippet as crate::lean::doc_string::extension::SnippetApi>::mk(lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), <crate::lean::data::declaration_range::DeclarationRange as crate::derive::Inhabited>::default_value()))]

@@ -192,6 +192,47 @@ pub fn lean_compiler_inst_beq_specialize_attribute_kind() -> lean_types::init::p
         lean_compiler_inst_beq_specialize_attribute_kind_closure(),
     ))
 }
+/// `Lean.instBEqExternAttrData.beq`.
+pub fn lean_inst_beq_extern_attr_data_beq(
+    a: &lean_types::lean::compiler::extern_attr::ExternAttrData,
+    b: &lean_types::lean::compiler::extern_attr::ExternAttrData,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instBEqExternAttrData.beq`.
+    pap fn lean_inst_beq_extern_attr_data_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqExternAttrData_beq___boxed" / 2;
+}
+/// `Lean.instBEqExternAttrData`: the closure over its one method.
+pub fn lean_inst_beq_extern_attr_data()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternAttrData> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(lean_obj::Value::into_obj(lean_inst_beq_extern_attr_data_closure()))
+}
+/// `Lean.instHashableExternAttrData.hash`.
+pub fn lean_inst_hashable_extern_attr_data_hash(
+    x: &lean_types::lean::compiler::extern_attr::ExternAttrData,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instHashableExternAttrData.hash`.
+    pap fn lean_inst_hashable_extern_attr_data_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableExternAttrData_hash___boxed" / 1;
+}
+/// `Lean.instHashableExternAttrData`: the closure over its one method.
+pub fn lean_inst_hashable_extern_attr_data()
+-> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternAttrData> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_extern_attr_data_closure()))
+}
+/// `Lean.instInhabitedExternAttrData.default`.
+pub fn lean_inst_inhabited_extern_attr_data_default()
+-> lean_types::lean::compiler::extern_attr::ExternAttrData {
+    <lean_types::lean::compiler::extern_attr::ExternAttrData as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedExternAttrData`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_extern_attr_data()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::extern_attr::ExternAttrData> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(<lean_types::lean::compiler::extern_attr::ExternAttrData as Inhabited>::default_value())
+}
 /// `Lean.instBEqExternEntry.beq`.
 pub fn lean_inst_beq_extern_entry_beq(
     a: &lean_types::lean::compiler::extern_attr::ExternEntry,
@@ -223,6 +264,22 @@ pub fn lean_inst_hashable_extern_entry()
 -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::extern_attr::ExternEntry>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_extern_entry_closure()))
 }
+/// `Lean.IR.instBEqArg.beq`.
+pub fn lean_ir_inst_beq_arg_beq(
+    a: &lean_types::lean::compiler::ir::basic::Arg,
+    b: &lean_types::lean::compiler::ir::basic::Arg,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instBEqArg.beq`.
+    pap fn lean_ir_inst_beq_arg_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqArg_beq___boxed" / 2;
+}
+/// `Lean.IR.instBEqArg`: the closure over its one method.
+pub fn lean_ir_inst_beq_arg()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::Arg> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_arg_closure()))
+}
 /// `Lean.IR.instInhabitedArg.default`.
 pub fn lean_ir_inst_inhabited_arg_default() -> lean_types::lean::compiler::ir::basic::Arg {
     <lean_types::lean::compiler::ir::basic::Arg as Inhabited>::default_value()
@@ -231,6 +288,22 @@ pub fn lean_ir_inst_inhabited_arg_default() -> lean_types::lean::compiler::ir::b
 pub fn lean_ir_inst_inhabited_arg()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(<lean_types::lean::compiler::ir::basic::Arg as Inhabited>::default_value())
+}
+/// `Lean.IR.instReprArg.repr`.
+pub fn lean_ir_inst_repr_arg_repr(
+    x: lean_types::lean::compiler::ir::basic::Arg,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instReprArg.repr`.
+    pap fn lean_ir_inst_repr_arg_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprArg_repr___boxed" / 2;
+}
+/// `Lean.IR.instReprArg`: the closure over its one method.
+pub fn lean_ir_inst_repr_arg()
+-> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Arg> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_arg_closure()))
 }
 /// `Lean.IR.instBEqCtorInfo.beq`.
 pub fn lean_ir_inst_beq_ctor_info_beq(
@@ -333,6 +406,63 @@ pub fn lean_ir_inst_repr_irtype()
 -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_irtype_closure()))
 }
+/// `Lean.IR.instBEqJoinPointId.beq`.
+pub fn lean_ir_inst_beq_join_point_id_beq(
+    a: &lean_types::lean::compiler::ir::basic::JoinPointId,
+    b: &lean_types::lean::compiler::ir::basic::JoinPointId,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instBEqJoinPointId.beq`.
+    pap fn lean_ir_inst_beq_join_point_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqJoinPointId_beq___boxed" / 2;
+}
+/// `Lean.IR.instBEqJoinPointId`: the closure over its one method.
+pub fn lean_ir_inst_beq_join_point_id()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::JoinPointId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_join_point_id_closure()))
+}
+/// `Lean.IR.instHashableJoinPointId.hash`.
+pub fn lean_ir_inst_hashable_join_point_id_hash(
+    x: &lean_types::lean::compiler::ir::basic::JoinPointId,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instHashableJoinPointId.hash`.
+    pap fn lean_ir_inst_hashable_join_point_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instHashableJoinPointId_hash___boxed" / 1;
+}
+/// `Lean.IR.instHashableJoinPointId`: the closure over its one method.
+pub fn lean_ir_inst_hashable_join_point_id()
+-> lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::JoinPointId> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_hashable_join_point_id_closure()))
+}
+/// `Lean.IR.instInhabitedJoinPointId.default`.
+pub fn lean_ir_inst_inhabited_join_point_id_default()
+-> lean_types::lean::compiler::ir::basic::JoinPointId {
+    <lean_types::lean::compiler::ir::basic::JoinPointId as Inhabited>::default_value()
+}
+/// `Lean.IR.instInhabitedJoinPointId`: its default (a one-field class is its field).
+pub fn lean_ir_inst_inhabited_join_point_id()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::JoinPointId> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(<lean_types::lean::compiler::ir::basic::JoinPointId as Inhabited>::default_value())
+}
+/// `Lean.IR.instReprJoinPointId.repr`.
+pub fn lean_ir_inst_repr_join_point_id_repr(
+    x: lean_types::lean::compiler::ir::basic::JoinPointId,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instReprJoinPointId.repr`.
+    pap fn lean_ir_inst_repr_join_point_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprJoinPointId_repr___boxed" / 2;
+}
+/// `Lean.IR.instReprJoinPointId`: the closure over its one method.
+pub fn lean_ir_inst_repr_join_point_id()
+-> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::JoinPointId> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_join_point_id_closure()))
+}
 /// `Lean.IR.instBEqLitVal.beq`.
 pub fn lean_ir_inst_beq_lit_val_beq(
     a: &lean_types::lean::compiler::ir::basic::LitVal,
@@ -366,6 +496,76 @@ pub fn lean_ir_inst_inhabited_param_default() -> lean_types::lean::compiler::ir:
 pub fn lean_ir_inst_inhabited_param()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Param>>::mk(<lean_types::lean::compiler::ir::basic::Param as Inhabited>::default_value())
+}
+/// `Lean.IR.instReprParam.repr`.
+pub fn lean_ir_inst_repr_param_repr(
+    x: lean_types::lean::compiler::ir::basic::Param,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instReprParam.repr`.
+    pap fn lean_ir_inst_repr_param_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprParam_repr___boxed" / 2;
+}
+/// `Lean.IR.instReprParam`: the closure over its one method.
+pub fn lean_ir_inst_repr_param()
+-> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Param> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Param> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::Param>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_param_closure()))
+}
+/// `Lean.IR.instBEqVarId.beq`.
+pub fn lean_ir_inst_beq_var_id_beq(
+    a: &lean_types::lean::compiler::ir::basic::VarId,
+    b: &lean_types::lean::compiler::ir::basic::VarId,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instBEqVarId.beq`.
+    pap fn lean_ir_inst_beq_var_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqVarId_beq___boxed" / 2;
+}
+/// `Lean.IR.instBEqVarId`: the closure over its one method.
+pub fn lean_ir_inst_beq_var_id()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::VarId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_var_id_closure()))
+}
+/// `Lean.IR.instHashableVarId.hash`.
+pub fn lean_ir_inst_hashable_var_id_hash(x: &lean_types::lean::compiler::ir::basic::VarId) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instHashableVarId.hash`.
+    pap fn lean_ir_inst_hashable_var_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instHashableVarId_hash___boxed" / 1;
+}
+/// `Lean.IR.instHashableVarId`: the closure over its one method.
+pub fn lean_ir_inst_hashable_var_id()
+-> lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::VarId> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_hashable_var_id_closure()))
+}
+/// `Lean.IR.instInhabitedVarId.default`.
+pub fn lean_ir_inst_inhabited_var_id_default() -> lean_types::lean::compiler::ir::basic::VarId {
+    <lean_types::lean::compiler::ir::basic::VarId as Inhabited>::default_value()
+}
+/// `Lean.IR.instInhabitedVarId`: its default (a one-field class is its field).
+pub fn lean_ir_inst_inhabited_var_id()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::VarId> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(<lean_types::lean::compiler::ir::basic::VarId as Inhabited>::default_value())
+}
+/// `Lean.IR.instReprVarId.repr`.
+pub fn lean_ir_inst_repr_var_id_repr(
+    x: lean_types::lean::compiler::ir::basic::VarId,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.IR.instReprVarId.repr`.
+    pap fn lean_ir_inst_repr_var_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprVarId_repr___boxed" / 2;
+}
+/// `Lean.IR.instReprVarId`: the closure over its one method.
+pub fn lean_ir_inst_repr_var_id()
+-> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::VarId> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_var_id_closure()))
 }
 /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey.beq`.
 pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_beq(

@@ -1247,7 +1247,15 @@ pub mod kinds {
     pub struct HasSubset<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Insert<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct Inter<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::core::NonScalar as crate::init::core::NonScalarApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "NonScalar", rust = crate::init::core::NonScalar, structure)]
+    #[lean(field = "val", get = val, ty = lean_obj::Nat)]
     pub struct NonScalar;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::core::PNonScalar as crate::init::core::PNonScalarApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "PNonScalar", rust = crate::init::core::PNonScalar, structure)]
+    #[lean(field = "v", get = v, ty = lean_obj::Nat)]
     pub struct PNonScalar;
     pub struct PSigma<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct PSum<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);

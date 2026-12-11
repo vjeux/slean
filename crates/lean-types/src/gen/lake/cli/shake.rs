@@ -1015,7 +1015,17 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Args;
+    #[derive(lean_derive::Repr, lean_derive::DecidableEq)]
+    #[lean(name = "_private.Lake.CLI.Shake.0.Lake.Shake.Bitset", rust = crate::lake::cli::shake::Bitset, structure)]
+    #[lean(raw = to_nat)]
+    #[lean(reprfield = "toNat", get = to_nat)]
     pub struct Bitset;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "_private.Lake.CLI.Shake.0.Lake.Shake.Needs", rust = crate::lake::cli::shake::Needs, structure)]
+    #[lean(reprfield = "pub", get = r#pub)]
+    #[lean(reprfield = "priv", get = r#priv)]
+    #[lean(reprfield = "metaPub", get = meta_pub)]
+    #[lean(reprfield = "metaPriv", get = meta_priv)]
     pub struct Needs;
     #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
     #[lean(name = "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind", rust = crate::lake::cli::shake::NeedsKind, structure)]

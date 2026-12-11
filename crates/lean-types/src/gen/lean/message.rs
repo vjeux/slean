@@ -1553,7 +1553,7 @@ pub mod kinds {
     pub struct AddMessageContext<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct BaseMessage<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_goal(<crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(default = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_goal(<crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.MessageData", rust = crate::lean::message::MessageData, inductive)]
     #[lean(ctor = "ofFormatWithInfos", variant = OfFormatWithInfos, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_format_with_infos(a0), fields(a0: crate::lean::util::pp_ext::FormatWithInfos = _))]
     #[lean(ctor = "ofGoal", variant = OfGoal, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_goal(a0), fields(a0: crate::lean::expr::MVarId = _))]

@@ -987,7 +987,7 @@ pub mod kinds {
     #[lean(ctor = "as", variant = As, mk = <crate::lean::meta::r#match::basic::Pattern as crate::lean::meta::r#match::basic::PatternApi>::r#as(var_id, p, h_id), fields(var_id: crate::lean::expr::FVarId = "varId", p: crate::lean::meta::r#match::basic::Pattern = "p", h_id: crate::lean::expr::FVarId = "hId"))]
     pub struct Pattern;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::meta::r#match::basic::Problem as crate::lean::meta::r#match::basic::ProblemApi>::mk(<crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::List<crate::lean::expr::Expr> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::meta::r#match::basic::Alt> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::meta::r#match::basic::Example> as crate::ListApi<_>>::nil()))]
+    #[lean(default = <crate::lean::meta::r#match::basic::Problem as crate::lean::meta::r#match::basic::ProblemApi>::mk(<crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value(), <crate::List<crate::lean::expr::Expr> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::meta::r#match::basic::Alt> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::meta::r#match::basic::Example> as crate::ListApi<_>>::nil()))]
     #[lean(name = "Lean.Meta.Match.Problem", rust = crate::lean::meta::r#match::basic::Problem, structure)]
     #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
     #[lean(field = "vars", get = vars, ty = crate::List<crate::lean::expr::Expr>)]

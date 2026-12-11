@@ -35,6 +35,16 @@ pub fn lean_meta_inst_inhabited_cache()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Cache> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Cache> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::Cache>>::mk(<lean_types::lean::meta::basic::Cache as Inhabited>::default_value())
 }
+/// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default`.
+pub fn lean_meta_canonicalizer_inst_inhabited_expr_visited_default()
+-> lean_types::lean::meta::canonicalizer::ExprVisited {
+    <lean_types::lean::meta::canonicalizer::ExprVisited as Inhabited>::default_value()
+}
+/// `Lean.Meta.Canonicalizer.instInhabitedExprVisited`: its default (a one-field class is its field).
+pub fn lean_meta_canonicalizer_inst_inhabited_expr_visited()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::canonicalizer::ExprVisited> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::canonicalizer::ExprVisited> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::canonicalizer::ExprVisited>>::mk(<lean_types::lean::meta::canonicalizer::ExprVisited as Inhabited>::default_value())
+}
 /// `Lean.Meta.Closure.instInhabitedToProcessElement.default`.
 pub fn lean_meta_closure_inst_inhabited_to_process_element_default()
 -> lean_types::lean::meta::closure::ToProcessElement {
@@ -214,6 +224,16 @@ pub fn lean_meta_discr_tree_inst_inhabited_key_default()
 pub fn lean_meta_discr_tree_inst_inhabited_key()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Key> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(<lean_types::lean::meta::discr_tree::types::Key as Inhabited>::default_value())
+}
+/// `Lean.Meta.instInhabitedEqnsExtState.default`.
+pub fn lean_meta_inst_inhabited_eqns_ext_state_default()
+-> lean_types::lean::meta::eqns::EqnsExtState {
+    <lean_types::lean::meta::eqns::EqnsExtState as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedEqnsExtState`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_eqns_ext_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::eqns::EqnsExtState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::eqns::EqnsExtState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::eqns::EqnsExtState>>::mk(<lean_types::lean::meta::eqns::EqnsExtState as Inhabited>::default_value())
 }
 /// `Lean.Meta.instInhabitedExprConfigCacheKey.default`.
 pub fn lean_meta_inst_inhabited_expr_config_cache_key_default()
@@ -442,6 +462,17 @@ pub fn lean_meta_inst_inhabited_unification_hint_entry() -> lean_types::init::pr
     lean_types::lean::meta::unification_hint::UnificationHintEntry,
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHintEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::unification_hint::UnificationHintEntry>>::mk(<lean_types::lean::meta::unification_hint::UnificationHintEntry as Inhabited>::default_value())
+}
+/// `Lean.Meta.instInhabitedUnificationHints.default`.
+pub fn lean_meta_inst_inhabited_unification_hints_default()
+-> lean_types::lean::meta::unification_hint::UnificationHints {
+    <lean_types::lean::meta::unification_hint::UnificationHints as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedUnificationHints`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_unification_hints()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHints>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::unification_hint::UnificationHints>>::mk(<lean_types::lean::meta::unification_hint::UnificationHints as Inhabited>::default_value())
 }
 /// `Lean.instInhabitedMethodSpecsAttrData.default`.
 pub fn lean_inst_inhabited_method_specs_attr_data_default()

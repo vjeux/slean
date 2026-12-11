@@ -523,7 +523,16 @@ impl crate::BoxedScalar for Verbosity {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::util::log::Log as crate::lake::util::log::LogApi>::mk(<lean_obj::LArray<crate::lake::util::log::LogEntry>>::new()))]
+    #[lean(name = "Lake.Log", rust = crate::lake::util::log::Log, structure)]
+    #[lean(field = "entries", get = entries, ty = lean_obj::LArray<crate::lake::util::log::LogEntry>)]
     pub struct Log;
+    #[derive(lean_derive::Inhabited, lean_derive::DecidableEq)]
+    #[lean(default = <crate::lake::util::log::Pos as crate::lake::util::log::PosApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lake.Log.Pos", rust = crate::lake::util::log::Pos, structure)]
+    #[lean(field = "val", get = val, ty = lean_obj::Nat)]
+    #[lean(raw = val)]
     pub struct Pos;
     pub struct LogConfig;
     #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]

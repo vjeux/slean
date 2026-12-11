@@ -2653,5 +2653,9 @@ pub mod kinds {
     #[lean(field = "index", get = index, ty = lean_obj::Nat)]
     pub struct MetavarDecl;
     pub struct MonadMCtx<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::metavar_context::SynthNormMemoSlot as crate::lean::metavar_context::SynthNormMemoSlotApi>::mk(<crate::Option<crate::init::core::NonScalar> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.SynthNormMemoSlot", rust = crate::lean::metavar_context::SynthNormMemoSlot, structure)]
+    #[lean(field = "raw?", get = raw_q, ty = crate::Option<crate::init::core::NonScalar>)]
     pub struct SynthNormMemoSlot;
 }

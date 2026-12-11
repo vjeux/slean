@@ -269,5 +269,9 @@ pub mod kinds {
     #[lean(ctor = "other", variant = Other, mk = <crate::lean::compiler::lcnf::spec_info::SpecParamInfo as crate::lean::compiler::lcnf::spec_info::SpecParamInfoApi>::other(), fields())]
     #[lean(reprctor = "Lean.Compiler.LCNF.SpecParamInfo.other", variant = Other, args())]
     pub struct SpecParamInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::spec_info::SpecState as crate::lean::compiler::lcnf::spec_info::SpecStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.Compiler.LCNF.SpecState", rust = crate::lean::compiler::lcnf::spec_info::SpecState, structure)]
+    #[lean(field = "specInfo", get = spec_info, ty = lean_obj::Obj)]
     pub struct SpecState;
 }

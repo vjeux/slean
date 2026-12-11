@@ -946,11 +946,20 @@ impl NoInfoApi for NoInfo {
 pub mod kinds {
     pub struct Attribute;
     pub struct Attributes;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.Const", rust = crate::lean::elab::doc_string::builtin::Const, structure)]
+    #[lean(reprfield = "name", get = name)]
     pub struct Const;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.ConvTactic", rust = crate::lean::elab::doc_string::builtin::ConvTactic, structure)]
+    #[lean(reprfield = "name", get = name)]
     pub struct ConvTactic;
     pub struct LeanBlock;
     pub struct LeanTerm;
     pub struct Local;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.ModuleName", rust = crate::lean::elab::doc_string::builtin::ModuleName, structure)]
+    #[lean(reprfield = "module", get = module)]
     pub struct ModuleName;
     #[derive(lean_derive::Repr)]
     #[lean(name = "Lean.Doc.Data.Option", rust = crate::lean::elab::doc_string::builtin::Option, structure)]
@@ -959,7 +968,13 @@ pub mod kinds {
     pub struct Option;
     pub struct SetOption;
     pub struct Syntax;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.SyntaxCat", rust = crate::lean::elab::doc_string::builtin::SyntaxCat, structure)]
+    #[lean(reprfield = "name", get = name)]
     pub struct SyntaxCat;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.Tactic", rust = crate::lean::elab::doc_string::builtin::Tactic, structure)]
+    #[lean(reprfield = "name", get = name)]
     pub struct Tactic;
     pub struct DocCode;
     pub struct DocHighlight;

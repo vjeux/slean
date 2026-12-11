@@ -423,7 +423,7 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::meta::tactic::grind::arith::cutsat::search_m::Case as crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseApi>::mk(<crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as crate::derive::Inhabited>::default_value(), <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::lean::meta::tactic::grind::arith::cutsat::types::State as crate::derive::Inhabited>::default_value()))]
+    #[lean(default = <crate::lean::meta::tactic::grind::arith::cutsat::search_m::Case as crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseApi>::mk(<crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as crate::derive::Inhabited>::default_value(), <crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <crate::lean::meta::tactic::grind::arith::cutsat::types::State as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Meta.Grind.Arith.Cutsat.Case", rust = crate::lean::meta::tactic::grind::arith::cutsat::search_m::Case, structure)]
     #[lean(field = "kind", get = kind, ty = crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind)]
     #[lean(field = "fvarId", get = fvar_id, ty = crate::lean::expr::FVarId)]

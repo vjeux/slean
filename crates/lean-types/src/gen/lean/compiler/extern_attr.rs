@@ -169,6 +169,11 @@ impl lean_obj::HashEq for kinds::ExternEntry {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::extern_attr::ExternAttrData as crate::lean::compiler::extern_attr::ExternAttrDataApi>::mk(<crate::List<crate::lean::compiler::extern_attr::ExternEntry> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.ExternAttrData", rust = crate::lean::compiler::extern_attr::ExternAttrData, structure)]
+    #[lean(field = "entries", get = entries, ty = crate::List<crate::lean::compiler::extern_attr::ExternEntry>)]
+    #[lean(raw = entries)]
     pub struct ExternAttrData;
     #[derive(lean_derive::BEq, lean_derive::Hashable)]
     #[lean(name = "Lean.ExternEntry", rust = crate::lean::compiler::extern_attr::ExternEntry, inductive)]

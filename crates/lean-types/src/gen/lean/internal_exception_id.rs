@@ -32,5 +32,10 @@ impl InternalExceptionIdApi for InternalExceptionId {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::internal_exception_id::InternalExceptionId as crate::lean::internal_exception_id::InternalExceptionIdApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.InternalExceptionId", rust = crate::lean::internal_exception_id::InternalExceptionId, structure)]
+    #[lean(field = "idx", get = idx, ty = lean_obj::Nat)]
+    #[lean(raw = idx)]
     pub struct InternalExceptionId;
 }

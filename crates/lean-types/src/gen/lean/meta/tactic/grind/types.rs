@@ -6491,7 +6491,7 @@ pub mod kinds {
     #[lean(field = "ematchDiagSource", get = ematch_diag_source, ty = crate::lean::meta::tactic::grind::types::EMatchDiagSource)]
     pub struct ENode;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::meta::tactic::grind::types::Goal as crate::lean::meta::tactic::grind::types::GoalApi>::mk(<crate::lean::meta::tactic::grind::types::GoalState as crate::derive::Inhabited>::default_value(), <crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(default = <crate::lean::meta::tactic::grind::types::Goal as crate::lean::meta::tactic::grind::types::GoalApi>::mk(<crate::lean::meta::tactic::grind::types::GoalState as crate::derive::Inhabited>::default_value(), <crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Meta.Grind.Goal", rust = crate::lean::meta::tactic::grind::types::Goal, structure)]
     #[lean(field = "nextDeclIdx", get = to_goal_state.next_decl_idx, ty = lean_obj::Nat)]
     #[lean(field = "enodeMap", get = to_goal_state.enode_map, ty = lean_obj::Obj)]
@@ -6562,6 +6562,10 @@ pub mod kinds {
     #[lean(field = "splitSource", get = split_source, ty = crate::lean::meta::tactic::grind::types::SplitSource)]
     #[lean(field = "ematchDiagSource", get = ematch_diag_source, ty = crate::lean::meta::tactic::grind::types::EMatchDiagSource)]
     pub struct NewRawFact;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::types::ParentSet as crate::lean::meta::tactic::grind::types::ParentSetApi>::mk(<crate::List<crate::lean::expr::Expr> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Meta.Grind.ParentSet", rust = crate::lean::meta::tactic::grind::types::ParentSet, structure)]
+    #[lean(field = "parents", get = parents, ty = crate::List<crate::lean::expr::Expr>)]
     pub struct ParentSet;
     pub struct PendingSolverPropagations;
     pub struct PreInstance;
@@ -6615,6 +6619,10 @@ pub mod kinds {
     #[lean(field = "check", get = check, ty = bool)]
     pub struct TheoremGuard;
     pub struct ToProcessElement;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::types::UnitLikeState as crate::lean::meta::tactic::grind::types::UnitLikeStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.Meta.Grind.UnitLike.State", rust = crate::lean::meta::tactic::grind::types::UnitLikeState, structure)]
+    #[lean(field = "map", get = map, ty = lean_obj::Obj)]
     pub struct UnitLikeState;
     pub struct PendingSolverPropagationsData;
 }

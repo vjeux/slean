@@ -1378,6 +1378,10 @@ impl lean_obj::HashEq for kinds::EMatchTheoremKind {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::extension::CasesTypes as crate::lean::meta::tactic::grind::extension::CasesTypesApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.Meta.Grind.CasesTypes", rust = crate::lean::meta::tactic::grind::extension::CasesTypes, structure)]
+    #[lean(field = "casesMap", get = cases_map, ty = lean_obj::Obj)]
     pub struct CasesTypes;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::grind::extension::CnstrRHS as crate::lean::meta::tactic::grind::extension::CnstrRHSApi>::mk(<lean_obj::LArray<crate::init::prelude::Name>>::new(), lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
@@ -1466,5 +1470,9 @@ pub mod kinds {
     #[lean(field = "symbols", get = symbols, ty = crate::List<crate::lean::head_index::HeadIndex>)]
     #[lean(field = "origin", get = origin, ty = crate::lean::meta::tactic::grind::theorems::Origin)]
     pub struct InjectiveTheorem;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::extension::SymbolPriorities as crate::lean::meta::tactic::grind::extension::SymbolPrioritiesApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.Meta.Grind.SymbolPriorities", rust = crate::lean::meta::tactic::grind::extension::SymbolPriorities, structure)]
+    #[lean(field = "map", get = map, ty = lean_obj::Obj)]
     pub struct SymbolPriorities;
 }

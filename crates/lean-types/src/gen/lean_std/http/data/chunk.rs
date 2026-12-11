@@ -247,5 +247,9 @@ pub mod kinds {
     pub struct Chunk;
     pub struct ExtensionName;
     pub struct ExtensionValue;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::chunk::Trailer as crate::lean_std::http::data::chunk::TrailerApi>::mk(<crate::lean_std::http::data::headers::Headers as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Std.Http.Trailer", rust = crate::lean_std::http::data::chunk::Trailer, structure)]
+    #[lean(field = "headers", get = headers, ty = crate::lean_std::http::data::headers::Headers)]
     pub struct Trailer;
 }

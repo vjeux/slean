@@ -269,6 +269,10 @@ pub mod kinds {
     #[lean(ctor = "ofInt", variant = OfInt, mk = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_int(v), fields(v: lean_obj::Int = "v"))]
     #[lean(ctor = "ofSyntax", variant = OfSyntax, mk = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_syntax(v), fields(v: crate::init::prelude::Syntax = "v"))]
     pub struct DataValue;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::kv_map::KVMap as crate::lean::data::kv_map::KVMapApi>::mk(<crate::List<crate::Prod<crate::init::prelude::Name, crate::lean::data::kv_map::DataValue>> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.KVMap", rust = crate::lean::data::kv_map::KVMap, structure)]
+    #[lean(field = "entries", get = entries, ty = crate::List<crate::Prod<crate::init::prelude::Name, crate::lean::data::kv_map::DataValue>>)]
     pub struct KVMap;
     pub struct Value<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

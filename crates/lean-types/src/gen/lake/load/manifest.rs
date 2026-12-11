@@ -618,7 +618,7 @@ pub mod kinds {
     #[lean(field = "src", get = src, ty = crate::lake::load::manifest::PackageEntrySrc)]
     pub struct PackageEntry;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lake::load::manifest::PackageEntrySrc as crate::lake::load::manifest::PackageEntrySrcApi>::path(<crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new("")), false))]
+    #[lean(default = <crate::lake::load::manifest::PackageEntrySrc as crate::lake::load::manifest::PackageEntrySrcApi>::path(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), false))]
     #[lean(name = "Lake.PackageEntrySrc", rust = crate::lake::load::manifest::PackageEntrySrc, inductive)]
     #[lean(ctor = "path", variant = Path, mk = <crate::lake::load::manifest::PackageEntrySrc as crate::lake::load::manifest::PackageEntrySrcApi>::path(dir, copy), fields(dir: crate::init::system::file_path::FilePath = "dir", copy: bool = "copy"))]
     #[lean(ctor = "git", variant = Git, mk = <crate::lake::load::manifest::PackageEntrySrc as crate::lake::load::manifest::PackageEntrySrcApi>::git(url, rev, input_rev_q, sub_dir_q), fields(url: lean_obj::LString = "url", rev: lean_obj::LString = "rev", input_rev_q: crate::Option<lean_obj::LString> = "inputRev?", sub_dir_q: crate::Option<crate::init::system::file_path::FilePath> = "subDir?"))]

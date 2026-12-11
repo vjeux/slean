@@ -1197,6 +1197,12 @@ Lean.Widget.instFromJsonDiffTag.fromJson = derived::lean_widget_inst_from_json_d
 Lean.Widget.instFromJsonDiffTag = derived::lean_widget_inst_from_json_diff_tag
 Lean.Widget.instToJsonDiffTag.toJson = derived::lean_widget_inst_to_json_diff_tag_to_json
 Lean.Widget.instToJsonDiffTag = derived::lean_widget_inst_to_json_diff_tag
+Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson = derived::lean_widget_inst_from_json_get_interactive_diagnostics_params_from_json
+Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams = derived::lean_widget_inst_from_json_get_interactive_diagnostics_params
+Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams = derived::lean_widget_inst_inhabited_get_interactive_diagnostics_params
+Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams.default = derived::lean_widget_inst_inhabited_get_interactive_diagnostics_params_default
+Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson = derived::lean_widget_inst_to_json_get_interactive_diagnostics_params_to_json
+Lean.Widget.instToJsonGetInteractiveDiagnosticsParams = derived::lean_widget_inst_to_json_get_interactive_diagnostics_params
 Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson = derived::lean_widget_inst_from_json_get_widget_source_params_from_json
 Lean.Widget.instFromJsonGetWidgetSourceParams = derived::lean_widget_inst_from_json_get_widget_source_params
 Lean.Widget.instToJsonGetWidgetSourceParams.toJson = derived::lean_widget_inst_to_json_get_widget_source_params_to_json
@@ -1217,6 +1223,12 @@ Lean.Widget.instInhabitedUserWidgetDefinition = derived::lean_widget_inst_inhabi
 Lean.Widget.instInhabitedUserWidgetDefinition.default = derived::lean_widget_inst_inhabited_user_widget_definition_default
 Lean.Widget.instToJsonUserWidgetDefinition.toJson = derived::lean_widget_inst_to_json_user_widget_definition_to_json
 Lean.Widget.instToJsonUserWidgetDefinition = derived::lean_widget_inst_to_json_user_widget_definition
+Lean.Widget.instFromJsonWidgetSource.fromJson = derived::lean_widget_inst_from_json_widget_source_from_json
+Lean.Widget.instFromJsonWidgetSource = derived::lean_widget_inst_from_json_widget_source
+Lean.Widget.instInhabitedWidgetSource = derived::lean_widget_inst_inhabited_widget_source
+Lean.Widget.instInhabitedWidgetSource.default = derived::lean_widget_inst_inhabited_widget_source_default
+Lean.Widget.instToJsonWidgetSource.toJson = derived::lean_widget_inst_to_json_widget_source_to_json
+Lean.Widget.instToJsonWidgetSource = derived::lean_widget_inst_to_json_widget_source
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

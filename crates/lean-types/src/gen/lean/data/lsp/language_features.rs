@@ -7431,6 +7431,11 @@ pub mod kinds {
     #[lean(field = "fromRanges", get = from_ranges, ty = lean_obj::LArray<crate::lean::data::lsp::basic_aux::Range>)]
     pub struct CallHierarchyOutgoingCall;
     pub struct CallHierarchyOutgoingCallsParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CallHierarchyPrepareParams", rust = crate::lean::data::lsp::language_features::CallHierarchyPrepareParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::CallHierarchyPrepareParams as crate::lean::data::lsp::language_features::CallHierarchyPrepareParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct CallHierarchyPrepareParams;
     pub struct Color;
     pub struct ColorInformation;
@@ -7465,21 +7470,65 @@ pub mod kinds {
     #[lean(field = "resolveProvider", get = resolve_provider, ty = bool)]
     #[lean(mk = <crate::lean::data::lsp::language_features::CompletionOptions as crate::lean::data::lsp::language_features::CompletionOptionsApi>::mk(trigger_characters_q, all_commit_characters_q, resolve_provider))]
     pub struct CompletionOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CompletionParams", rust = crate::lean::data::lsp::language_features::CompletionParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::CompletionParams as crate::lean::data::lsp::language_features::CompletionParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct CompletionParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DeclarationParams", rust = crate::lean::data::lsp::language_features::DeclarationParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::DeclarationParams as crate::lean::data::lsp::language_features::DeclarationParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct DeclarationParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DefinitionParams", rust = crate::lean::data::lsp::language_features::DefinitionParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::DefinitionParams as crate::lean::data::lsp::language_features::DefinitionParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct DefinitionParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DocumentColorParams", rust = crate::lean::data::lsp::language_features::DocumentColorParams, structure)]
+    #[lean(field = "workDoneToken?", get = to_work_done_progress_params.work_done_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "partialResultToken?", get = to_partial_result_params.partial_result_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::DocumentColorParams as crate::lean::data::lsp::language_features::DocumentColorParamsApi>::mk(<crate::lean::data::lsp::basic::WorkDoneProgressParams as crate::lean::data::lsp::basic::WorkDoneProgressParamsApi>::mk(work_done_token_q), <crate::lean::data::lsp::basic::PartialResultParams as crate::lean::data::lsp::basic::PartialResultParamsApi>::mk(partial_result_token_q), text_document))]
     pub struct DocumentColorParams;
     pub struct DocumentHighlight;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DocumentHighlightParams", rust = crate::lean::data::lsp::language_features::DocumentHighlightParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::DocumentHighlightParams as crate::lean::data::lsp::language_features::DocumentHighlightParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct DocumentHighlightParams;
     pub struct DocumentSymbol;
     pub struct DocumentSymbolAux<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DocumentSymbolParams", rust = crate::lean::data::lsp::language_features::DocumentSymbolParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::DocumentSymbolParams as crate::lean::data::lsp::language_features::DocumentSymbolParamsApi>::mk(text_document))]
     pub struct DocumentSymbolParams;
     pub struct DocumentSymbolResult;
     pub struct FoldingRange;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.FoldingRangeParams", rust = crate::lean::data::lsp::language_features::FoldingRangeParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::FoldingRangeParams as crate::lean::data::lsp::language_features::FoldingRangeParamsApi>::mk(text_document))]
     pub struct FoldingRangeParams;
     pub struct Hover;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.HoverParams", rust = crate::lean::data::lsp::language_features::HoverParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::HoverParams as crate::lean::data::lsp::language_features::HoverParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct HoverParams;
     pub struct InlayHint;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.InlayHintClientCapabilities", rust = crate::lean::data::lsp::language_features::InlayHintClientCapabilities, structure)]
+    #[lean(field = "dynamicRegistration?", get = dynamic_registration_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "resolveSupport?", get = resolve_support_q, ty = crate::Option<crate::lean::data::lsp::basic::ResolveSupport>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::InlayHintClientCapabilities as crate::lean::data::lsp::language_features::InlayHintClientCapabilitiesApi>::mk(dynamic_registration_q, resolve_support_q))]
     pub struct InlayHintClientCapabilities;
     pub struct InlayHintLabel;
     pub struct InlayHintLabelPart;
@@ -7489,6 +7538,12 @@ pub mod kinds {
     #[lean(field = "resolveProvider?", get = resolve_provider_q, ty = crate::Option<crate::Boxed<bool>>)]
     #[lean(mk = <crate::lean::data::lsp::language_features::InlayHintOptions as crate::lean::data::lsp::language_features::InlayHintOptionsApi>::mk(to_work_done_progress_options, resolve_provider_q))]
     pub struct InlayHintOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.InlayHintParams", rust = crate::lean::data::lsp::language_features::InlayHintParams, structure)]
+    #[lean(field = "workDoneToken?", get = to_work_done_progress_params.work_done_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::InlayHintParams as crate::lean::data::lsp::language_features::InlayHintParamsApi>::mk(<crate::lean::data::lsp::basic::WorkDoneProgressParams as crate::lean::data::lsp::basic::WorkDoneProgressParamsApi>::mk(work_done_token_q), text_document, range))]
     pub struct InlayHintParams;
     pub struct InlayHintTooltip;
     #[derive(
@@ -7505,8 +7560,19 @@ pub mod kinds {
     pub struct InsertReplaceEdit;
     pub struct ParameterInformation;
     pub struct ParameterInformationLabel;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.PrepareRenameParams", rust = crate::lean::data::lsp::language_features::PrepareRenameParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::PrepareRenameParams as crate::lean::data::lsp::language_features::PrepareRenameParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct PrepareRenameParams;
     pub struct ReferenceParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RenameParams", rust = crate::lean::data::lsp::language_features::RenameParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(field = "newName", get = new_name, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::RenameParams as crate::lean::data::lsp::language_features::RenameParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position), new_name))]
     pub struct RenameParams;
     #[derive(lean_derive::Hashable, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::data::lsp::language_features::ResolvableCompletionItem as crate::lean::data::lsp::language_features::ResolvableCompletionItemApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::basic::MarkupContent> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<crate::lean::data::lsp::language_features::CompletionItemKind>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::language_features::InsertReplaceEdit> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::language_features::ResolvableCompletionItemData> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::CompletionItemTag>> as crate::OptionApi<_>>::none()))]
@@ -7555,7 +7621,16 @@ pub mod kinds {
     #[lean(field = "full", get = full, ty = bool)]
     #[lean(mk = <crate::lean::data::lsp::language_features::SemanticTokensOptions as crate::lean::data::lsp::language_features::SemanticTokensOptionsApi>::mk(legend, range, full))]
     pub struct SemanticTokensOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SemanticTokensParams", rust = crate::lean::data::lsp::language_features::SemanticTokensParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SemanticTokensParams as crate::lean::data::lsp::language_features::SemanticTokensParamsApi>::mk(text_document))]
     pub struct SemanticTokensParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SemanticTokensRangeParams", rust = crate::lean::data::lsp::language_features::SemanticTokensRangeParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SemanticTokensRangeParams as crate::lean::data::lsp::language_features::SemanticTokensRangeParamsApi>::mk(text_document, range))]
     pub struct SemanticTokensRangeParams;
     pub struct SignatureHelp;
     pub struct SignatureHelpContext;
@@ -7574,6 +7649,15 @@ pub mod kinds {
     #[lean(name = "Lean.Lsp.SymbolTag", rust = crate::lean::data::lsp::language_features::SymbolTag, inductive)]
     #[lean(ctor = "deprecated", variant = Deprecated, mk = <crate::lean::data::lsp::language_features::SymbolTag as crate::lean::data::lsp::language_features::SymbolTagApi>::deprecated(), fields())]
     pub struct SymbolTag;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TypeDefinitionParams", rust = crate::lean::data::lsp::language_features::TypeDefinitionParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::TypeDefinitionParams as crate::lean::data::lsp::language_features::TypeDefinitionParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct TypeDefinitionParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WorkspaceSymbolParams", rust = crate::lean::data::lsp::language_features::WorkspaceSymbolParams, structure)]
+    #[lean(field = "query", get = query, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::WorkspaceSymbolParams as crate::lean::data::lsp::language_features::WorkspaceSymbolParamsApi>::mk(query))]
     pub struct WorkspaceSymbolParams;
 }

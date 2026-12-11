@@ -324,6 +324,10 @@ impl ShowMessageRequestParamsApi for ShowMessageRequestParams {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.MessageActionItem", rust = crate::lean::data::lsp::window::MessageActionItem, structure)]
+    #[lean(field = "title", get = title, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::window::MessageActionItem as crate::lean::data::lsp::window::MessageActionItemApi>::mk(title))]
     pub struct MessageActionItem;
     pub struct ShowMessageParams;
     pub struct ShowMessageRequestParams;

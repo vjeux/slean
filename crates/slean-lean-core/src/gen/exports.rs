@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 85a90f38290e1f93
+//! ports.txt fingerprint: 994e62383c9d52bd
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -124,7 +124,7 @@ lean_obj::export! {
         l_Lean_instReprHeadIndex_repr(O, O) -> O; // Lean.instReprHeadIndex.repr def (TObject, @& TObject) : TObject
         l_Lean_instReprHeadIndex_repr___boxed(O, O) -> O; // Lean.instReprHeadIndex.repr (boxed)
     ];
-    aliases [l_Lean_instBEqHeadIndex, l_Lean_instReprHeadIndex];
+    aliases [l_Lean_instReprHeadIndex];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -132,6 +132,7 @@ lean_obj::export! {
         fn l_Lean_instBEqHeadIndex_beq(x0: &lean_types::lean::head_index::HeadIndex, x1: &lean_types::lean::head_index::HeadIndex) -> bool;
         boxed l_Lean_instBEqHeadIndex_beq___boxed;
     }
+    global l_Lean_instBEqHeadIndex = crate::derived::lean_inst_beq_head_index;
     global l_Lean_instInhabitedHeadIndex = crate::derived::lean_inst_inhabited_head_index;
     global l_Lean_instInhabitedHeadIndex_default = crate::derived::lean_inst_inhabited_head_index_default;
     port "Lean.HeadIndex.hash" = crate::head_index::hash {
@@ -375,11 +376,6 @@ lean_obj::export! {
     port "Lean.ToLevel.imax" = crate::to_level::imax {
         fn l_Lean_ToLevel_imax(x0: lean_types::lean::to_level::ToLevel, x1: lean_types::lean::to_level::ToLevel) -> lean_types::lean::to_level::ToLevel;
     }
-}
-
-lean_obj::export! {
-    pending lean_headindex_pending;
-    global l_Lean_instBEqHeadIndex = crate::derived::lean_inst_beq_head_index;
 }
 
 lean_obj::export! {

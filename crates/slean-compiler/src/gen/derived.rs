@@ -385,6 +385,16 @@ pub fn lean_compiler_lcnf_inst_repr_spec_param_info()
 -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_spec_param_info_closure()))
 }
+/// `Lean.Compiler.LCNF.instInhabitedSpecState.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_spec_state_default()
+-> lean_types::lean::compiler::lcnf::spec_info::SpecState {
+    <lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.instInhabitedSpecState`: its default (a one-field class is its field).
+pub fn lean_compiler_lcnf_inst_inhabited_spec_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecState>>::mk(<lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value())
+}
 /// `Lean.Compiler.LCNF.Specialize.instInhabitedCacheEntry.default`.
 pub fn lean_compiler_lcnf_specialize_inst_inhabited_cache_entry_default()
 -> lean_types::lean::compiler::lcnf::specialize::CacheEntry {

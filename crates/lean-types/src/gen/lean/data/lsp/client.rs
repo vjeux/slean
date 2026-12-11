@@ -169,5 +169,9 @@ pub mod kinds {
     #[lean(field = "registerOptions", get = register_options, ty = crate::Option<crate::lean::data::json::basic::Json>)]
     #[lean(mk = <crate::lean::data::lsp::client::Registration as crate::lean::data::lsp::client::RegistrationApi>::mk(id, method, register_options))]
     pub struct Registration;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RegistrationParams", rust = crate::lean::data::lsp::client::RegistrationParams, structure)]
+    #[lean(field = "registrations", get = registrations, ty = lean_obj::LArray<crate::lean::data::lsp::client::Registration>)]
+    #[lean(mk = <crate::lean::data::lsp::client::RegistrationParams as crate::lean::data::lsp::client::RegistrationParamsApi>::mk(registrations))]
     pub struct RegistrationParams;
 }

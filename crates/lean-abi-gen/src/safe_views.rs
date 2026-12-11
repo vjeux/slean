@@ -287,6 +287,10 @@ impl TypeDb {
                 .collect();
             if config.contains(&ind.name) && self.derive_attrs(ind, &["LeanConfig"]).is_some() {
                 classes.push("LeanConfig");
+                // A one-field configuration structure's attributes are its own (`trivial_config_attrs`).
+                if self.trivial.contains_key(&ind.name) {
+                    classes.retain(|c| *c == "LeanConfig");
+                }
             }
             if !classes.is_empty() && self.derive_attrs(ind, &classes).is_some() {
                 for c in classes.iter().filter(|c| **c != "LeanConfig") {
@@ -312,6 +316,13 @@ impl TypeDb {
                 continue;
             };
             for (c, borrow) in classes {
+                // Derived on the view already (`trivial_shape`).
+                if derive_emitted
+                    .iter()
+                    .any(|(n, _, k, _)| n == name && k == c)
+                {
+                    continue;
+                }
                 if *c == "BEq" || *c == "Hashable" {
                     derive_emitted.push((
                         name.clone(),

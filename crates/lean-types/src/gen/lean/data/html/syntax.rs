@@ -988,6 +988,10 @@ pub mod kinds {
     #[lean(field = "attrs", get = attrs, ty = lean_obj::LArray<crate::init::prelude::TSyntax>)]
     #[lean(field = "gt", get = gt, ty = crate::init::prelude::Syntax)]
     pub struct TagView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::html::syntax::TextCommentsView as crate::lean::data::html::syntax::TextCommentsViewApi>::mk(<lean_obj::LArray<crate::init::core::Sum<crate::init::prelude::TSyntax, crate::init::prelude::TSyntax>>>::new()))]
+    #[lean(name = "Lean.Html.Syntax.TextCommentsView", rust = crate::lean::data::html::syntax::TextCommentsView, structure)]
+    #[lean(field = "stxs", get = stxs, ty = lean_obj::LArray<crate::init::core::Sum<crate::init::prelude::TSyntax, crate::init::prelude::TSyntax>>)]
     pub struct TextCommentsView;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::data::html::syntax::ValAttrView as crate::lean::data::html::syntax::ValAttrViewApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]

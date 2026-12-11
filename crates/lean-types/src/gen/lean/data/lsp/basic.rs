@@ -3270,6 +3270,10 @@ pub mod kinds {
     #[lean(raw = kind)]
     #[lean(raw = value)]
     pub struct MarkupContent;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.PartialResultParams", rust = crate::lean::data::lsp::basic::PartialResultParams, structure)]
+    #[lean(field = "partialResultToken?", get = partial_result_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::PartialResultParams as crate::lean::data::lsp::basic::PartialResultParamsApi>::mk(partial_result_token_q))]
     pub struct PartialResultParams;
     pub struct ProgressParams<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
@@ -3280,10 +3284,31 @@ pub mod kinds {
     #[lean(field = "annotationId?", get = annotation_id_q, ty = crate::Option<lean_obj::LString>)]
     #[lean(mk = <crate::lean::data::lsp::basic::RenameFile as crate::lean::data::lsp::basic::RenameFileApi>::mk(old_uri, new_uri, options_q, annotation_id_q))]
     pub struct RenameFile;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ResolveSupport", rust = crate::lean::data::lsp::basic::ResolveSupport, structure)]
+    #[lean(field = "properties", get = properties, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::ResolveSupport as crate::lean::data::lsp::basic::ResolveSupportApi>::mk(properties))]
     pub struct ResolveSupport;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SnippetString", rust = crate::lean::data::lsp::basic::SnippetString, structure)]
+    #[lean(field = "value", get = value, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::basic::SnippetString as crate::lean::data::lsp::basic::SnippetStringApi>::mk(value))]
     pub struct SnippetString;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.StaticRegistrationOptions", rust = crate::lean::data::lsp::basic::StaticRegistrationOptions, structure)]
+    #[lean(field = "id?", get = id_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::StaticRegistrationOptions as crate::lean::data::lsp::basic::StaticRegistrationOptionsApi>::mk(id_q))]
     pub struct StaticRegistrationOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextDocumentEdit", rust = crate::lean::data::lsp::basic::TextDocumentEdit, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::VersionedTextDocumentIdentifier)]
+    #[lean(field = "edits", get = edits, ty = lean_obj::LArray<crate::lean::data::lsp::basic::TextEdit>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::TextDocumentEdit as crate::lean::data::lsp::basic::TextDocumentEditApi>::mk(text_document, edits))]
     pub struct TextDocumentEdit;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextDocumentIdentifier", rust = crate::lean::data::lsp::basic::TextDocumentIdentifier, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::basic::TextDocumentIdentifier as crate::lean::data::lsp::basic::TextDocumentIdentifierApi>::mk(uri))]
     pub struct TextDocumentIdentifier;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.TextDocumentItem", rust = crate::lean::data::lsp::basic::TextDocumentItem, structure)]
@@ -3293,8 +3318,24 @@ pub mod kinds {
     #[lean(field = "text", get = text, ty = lean_obj::LString)]
     #[lean(mk = <crate::lean::data::lsp::basic::TextDocumentItem as crate::lean::data::lsp::basic::TextDocumentItemApi>::mk(uri, language_id, version, text))]
     pub struct TextDocumentItem;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextDocumentPositionParams", rust = crate::lean::data::lsp::basic::TextDocumentPositionParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position))]
     pub struct TextDocumentPositionParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextDocumentRegistrationOptions", rust = crate::lean::data::lsp::basic::TextDocumentRegistrationOptions, structure)]
+    #[lean(field = "documentSelector?", get = document_selector_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::basic::DocumentFilter>>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::TextDocumentRegistrationOptions as crate::lean::data::lsp::basic::TextDocumentRegistrationOptionsApi>::mk(document_selector_q))]
     pub struct TextDocumentRegistrationOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextEdit", rust = crate::lean::data::lsp::basic::TextEdit, structure)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "newText", get = new_text, ty = lean_obj::LString)]
+    #[lean(field = "leanExtSnippet?", get = lean_ext_snippet_q, ty = crate::Option<crate::lean::data::lsp::basic::SnippetString>)]
+    #[lean(field = "annotationId?", get = annotation_id_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::TextEdit as crate::lean::data::lsp::basic::TextEditApi>::mk(range, new_text, lean_ext_snippet_q, annotation_id_q))]
     pub struct TextEdit;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.VersionedTextDocumentIdentifier", rust = crate::lean::data::lsp::basic::VersionedTextDocumentIdentifier, structure)]
@@ -3315,6 +3356,10 @@ pub mod kinds {
     #[lean(field = "kind", get = kind, ty = lean_obj::LString)]
     #[lean(field = "message?", get = message_q, ty = crate::Option<lean_obj::LString>)]
     pub struct WorkDoneProgressEnd;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WorkDoneProgressParams", rust = crate::lean::data::lsp::basic::WorkDoneProgressParams, structure)]
+    #[lean(field = "workDoneToken?", get = work_done_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::WorkDoneProgressParams as crate::lean::data::lsp::basic::WorkDoneProgressParamsApi>::mk(work_done_token_q))]
     pub struct WorkDoneProgressParams;
     #[derive(lean_derive::ToJson)]
     #[lean(name = "Lean.Lsp.WorkDoneProgressReport", rust = crate::lean::data::lsp::basic::WorkDoneProgressReport, structure)]

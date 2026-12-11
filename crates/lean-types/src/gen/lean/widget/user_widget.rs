@@ -773,5 +773,10 @@ pub mod kinds {
     #[lean(field = "javascript", get = javascript, ty = lean_obj::LString)]
     #[lean(mk = <crate::lean::widget::user_widget::UserWidgetDefinition as crate::lean::widget::user_widget::UserWidgetDefinitionApi>::mk(name, javascript))]
     pub struct UserWidgetDefinition;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::widget::user_widget::WidgetSource as crate::lean::widget::user_widget::WidgetSourceApi>::mk(lean_obj::LString::new("")))]
+    #[lean(name = "Lean.Widget.WidgetSource", rust = crate::lean::widget::user_widget::WidgetSource, structure)]
+    #[lean(field = "sourcetext", get = sourcetext, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::widget::user_widget::WidgetSource as crate::lean::widget::user_widget::WidgetSourceApi>::mk(sourcetext))]
     pub struct WidgetSource;
 }

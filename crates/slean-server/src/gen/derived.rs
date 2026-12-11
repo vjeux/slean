@@ -526,6 +526,67 @@ pub fn lean_widget_inst_to_json_diff_tag()
         lean_widget_inst_to_json_diff_tag_closure(),
     ))
 }
+/// `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson`.
+pub fn lean_widget_inst_from_json_get_interactive_diagnostics_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+> {
+    except(<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson`.
+    pap fn lean_widget_inst_from_json_get_interactive_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson" / 1;
+}
+/// `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams`: the closure over its one method.
+pub fn lean_widget_inst_from_json_get_interactive_diagnostics_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_from_json_get_interactive_diagnostics_params_closure(),
+    ))
+}
+/// `Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams.default`.
+pub fn lean_widget_inst_inhabited_get_interactive_diagnostics_params_default()
+-> lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams {
+    <lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as Inhabited>::default_value()
+}
+/// `Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams`: its default (a one-field class is its field).
+pub fn lean_widget_inst_inhabited_get_interactive_diagnostics_params()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>>::mk(<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as Inhabited>::default_value())
+}
+/// `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson`.
+pub fn lean_widget_inst_to_json_get_interactive_diagnostics_params_to_json(
+    x: lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson`.
+    pap fn lean_widget_inst_to_json_get_interactive_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson" / 1;
+}
+/// `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams`: the closure over its one method.
+pub fn lean_widget_inst_to_json_get_interactive_diagnostics_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_to_json_get_interactive_diagnostics_params_closure(),
+    ))
+}
 /// `Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson`.
 pub fn lean_widget_inst_from_json_get_widget_source_params_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -704,5 +765,64 @@ pub fn lean_widget_inst_to_json_user_widget_definition()
         lean_types::lean::widget::user_widget::UserWidgetDefinition,
     >>::mk(lean_obj::Value::into_obj(
         lean_widget_inst_to_json_user_widget_definition_closure(),
+    ))
+}
+/// `Lean.Widget.instFromJsonWidgetSource.fromJson`.
+pub fn lean_widget_inst_from_json_widget_source_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::widget::user_widget::WidgetSource,
+> {
+    except(<lean_types::lean::widget::user_widget::WidgetSource as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instFromJsonWidgetSource.fromJson`.
+    pap fn lean_widget_inst_from_json_widget_source_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonWidgetSource_fromJson" / 1;
+}
+/// `Lean.Widget.instFromJsonWidgetSource`: the closure over its one method.
+pub fn lean_widget_inst_from_json_widget_source()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::widget::user_widget::WidgetSource,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::widget::user_widget::WidgetSource,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::widget::user_widget::WidgetSource,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_from_json_widget_source_closure(),
+    ))
+}
+/// `Lean.Widget.instInhabitedWidgetSource.default`.
+pub fn lean_widget_inst_inhabited_widget_source_default()
+-> lean_types::lean::widget::user_widget::WidgetSource {
+    <lean_types::lean::widget::user_widget::WidgetSource as Inhabited>::default_value()
+}
+/// `Lean.Widget.instInhabitedWidgetSource`: its default (a one-field class is its field).
+pub fn lean_widget_inst_inhabited_widget_source()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::WidgetSource> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::WidgetSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::user_widget::WidgetSource>>::mk(<lean_types::lean::widget::user_widget::WidgetSource as Inhabited>::default_value())
+}
+/// `Lean.Widget.instToJsonWidgetSource.toJson`.
+pub fn lean_widget_inst_to_json_widget_source_to_json(
+    x: lean_types::lean::widget::user_widget::WidgetSource,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instToJsonWidgetSource.toJson`.
+    pap fn lean_widget_inst_to_json_widget_source_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonWidgetSource_toJson" / 1;
+}
+/// `Lean.Widget.instToJsonWidgetSource`: the closure over its one method.
+pub fn lean_widget_inst_to_json_widget_source()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::widget::user_widget::WidgetSource,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::widget::user_widget::WidgetSource,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::widget::user_widget::WidgetSource,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_to_json_widget_source_closure(),
     ))
 }

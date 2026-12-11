@@ -1551,7 +1551,7 @@ pub mod kinds {
     #[lean(field = "fragment", get = fragment, ty = crate::Option<lean_obj::LString>)]
     pub struct Builder;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean_std::http::data::uri::basic::Host as crate::lean_std::http::data::uri::basic::HostApi>::ipv4(<crate::lean_std::net::addr::IPv4Addr as crate::lean_std::net::addr::IPv4AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 4])))))]
+    #[lean(default = <crate::lean_std::http::data::uri::basic::Host as crate::lean_std::http::data::uri::basic::HostApi>::ipv4(<crate::lean_std::net::addr::IPv4Addr as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Std.Http.URI.Host", rust = crate::lean_std::http::data::uri::basic::Host, inductive)]
     #[lean(ctor = "name", variant = Name, mk = <crate::lean_std::http::data::uri::basic::Host as crate::lean_std::http::data::uri::basic::HostApi>::name(name), fields(name: crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj> = "name"))]
     #[lean(ctor = "ipv4", variant = Ipv4, mk = <crate::lean_std::http::data::uri::basic::Host as crate::lean_std::http::data::uri::basic::HostApi>::ipv4(ipv4), fields(ipv4: crate::lean_std::net::addr::IPv4Addr = "ipv4"))]

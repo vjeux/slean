@@ -731,8 +731,21 @@ impl TextDocumentSyncOptionsApi for TextDocumentSyncOptions {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DidChangeTextDocumentParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DidCloseTextDocumentParams", rust = crate::lean::data::lsp::text_sync::DidCloseTextDocumentParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(mk = <crate::lean::data::lsp::text_sync::DidCloseTextDocumentParams as crate::lean::data::lsp::text_sync::DidCloseTextDocumentParamsApi>::mk(text_document))]
     pub struct DidCloseTextDocumentParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DidOpenTextDocumentParams", rust = crate::lean::data::lsp::text_sync::DidOpenTextDocumentParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentItem)]
+    #[lean(mk = <crate::lean::data::lsp::text_sync::DidOpenTextDocumentParams as crate::lean::data::lsp::text_sync::DidOpenTextDocumentParamsApi>::mk(text_document))]
     pub struct DidOpenTextDocumentParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DidSaveTextDocumentParams", rust = crate::lean::data::lsp::text_sync::DidSaveTextDocumentParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "text?", get = text_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::text_sync::DidSaveTextDocumentParams as crate::lean::data::lsp::text_sync::DidSaveTextDocumentParamsApi>::mk(text_document, text_q))]
     pub struct DidSaveTextDocumentParams;
     pub struct TextDocumentChangeRegistrationOptions;
     pub struct TextDocumentContentChangeEvent;

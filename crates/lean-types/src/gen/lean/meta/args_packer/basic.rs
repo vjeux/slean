@@ -32,5 +32,9 @@ impl ArgsPackerApi for ArgsPacker {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::args_packer::basic::ArgsPacker as crate::lean::meta::args_packer::basic::ArgsPackerApi>::mk(<lean_obj::LArray<lean_obj::LArray<crate::init::prelude::Name>>>::new()))]
+    #[lean(name = "Lean.Meta.ArgsPacker", rust = crate::lean::meta::args_packer::basic::ArgsPacker, structure)]
+    #[lean(field = "varNamess", get = var_namess, ty = lean_obj::LArray<lean_obj::LArray<crate::init::prelude::Name>>)]
     pub struct ArgsPacker;
 }

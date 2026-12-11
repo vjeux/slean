@@ -2273,6 +2273,11 @@ pub mod kinds {
     #[lean(name = "Lean.Lsp.HighlightMatchesOptions", rust = crate::lean::data::lsp::extra::HighlightMatchesOptions, structure)]
     #[lean(mk = <crate::lean::data::lsp::extra::HighlightMatchesOptions as crate::lean::data::lsp::extra::HighlightMatchesOptionsApi>::mk_())]
     pub struct HighlightMatchesOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanDidOpenTextDocumentParams", rust = crate::lean::data::lsp::extra::LeanDidOpenTextDocumentParams, structure)]
+    #[lean(field = "textDocument", get = to_did_open_text_document_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentItem)]
+    #[lean(field = "dependencyBuildMode?", get = dependency_build_mode_q, ty = crate::Option<crate::Boxed<crate::lean::data::lsp::extra::DependencyBuildMode>>)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanDidOpenTextDocumentParams as crate::lean::data::lsp::extra::LeanDidOpenTextDocumentParamsApi>::mk(<crate::lean::data::lsp::text_sync::DidOpenTextDocumentParams as crate::lean::data::lsp::text_sync::DidOpenTextDocumentParamsApi>::mk(text_document), dependency_build_mode_q))]
     pub struct LeanDidOpenTextDocumentParams;
     pub struct LeanFileProgressParams;
     pub struct LeanFileProgressProcessingInfo;
@@ -2296,8 +2301,20 @@ pub mod kinds {
     #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
     #[lean(mk = <crate::lean::data::lsp::extra::LeanModule as crate::lean::data::lsp::extra::LeanModuleApi>::mk(name, uri, data_q))]
     pub struct LeanModule;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanModuleHierarchyImportedByParams", rust = crate::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams, structure)]
+    #[lean(field = "module", get = module, ty = crate::lean::data::lsp::extra::LeanModule)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams as crate::lean::data::lsp::extra::LeanModuleHierarchyImportedByParamsApi>::mk(module))]
     pub struct LeanModuleHierarchyImportedByParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanModuleHierarchyImportsParams", rust = crate::lean::data::lsp::extra::LeanModuleHierarchyImportsParams, structure)]
+    #[lean(field = "module", get = module, ty = crate::lean::data::lsp::extra::LeanModule)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanModuleHierarchyImportsParams as crate::lean::data::lsp::extra::LeanModuleHierarchyImportsParamsApi>::mk(module))]
     pub struct LeanModuleHierarchyImportsParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanPrepareModuleHierarchyParams", rust = crate::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams as crate::lean::data::lsp::extra::LeanPrepareModuleHierarchyParamsApi>::mk(text_document))]
     pub struct LeanPrepareModuleHierarchyParams;
     #[derive(
         lean_derive::ToJson, lean_derive::FromJson, lean_derive::Repr, lean_derive::Inhabited,
@@ -2320,6 +2337,11 @@ pub mod kinds {
     #[lean(field = "goals", get = goals, ty = lean_obj::LArray<lean_obj::LString>)]
     #[lean(mk = <crate::lean::data::lsp::extra::PlainGoal as crate::lean::data::lsp::extra::PlainGoalApi>::mk(rendered, goals))]
     pub struct PlainGoal;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.PlainGoalParams", rust = crate::lean::data::lsp::extra::PlainGoalParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::extra::PlainGoalParams as crate::lean::data::lsp::extra::PlainGoalParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct PlainGoalParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.PlainTermGoal", rust = crate::lean::data::lsp::extra::PlainTermGoal, structure)]
@@ -2327,8 +2349,25 @@ pub mod kinds {
     #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
     #[lean(mk = <crate::lean::data::lsp::extra::PlainTermGoal as crate::lean::data::lsp::extra::PlainTermGoalApi>::mk(goal, range))]
     pub struct PlainTermGoal;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.PlainTermGoalParams", rust = crate::lean::data::lsp::extra::PlainTermGoalParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::data::lsp::extra::PlainTermGoalParams as crate::lean::data::lsp::extra::PlainTermGoalParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct PlainTermGoalParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RpcCallParams", rust = crate::lean::data::lsp::extra::RpcCallParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(field = "sessionId", get = session_id, ty = u64)]
+    #[lean(field = "method", get = method, ty = crate::init::prelude::Name)]
+    #[lean(field = "params", get = params, ty = crate::lean::data::json::basic::Json)]
+    #[lean(mk = <crate::lean::data::lsp::extra::RpcCallParams as crate::lean::data::lsp::extra::RpcCallParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position), session_id, method, params))]
     pub struct RpcCallParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RpcConnectParams", rust = crate::lean::data::lsp::extra::RpcConnectParams, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::extra::RpcConnectParams as crate::lean::data::lsp::extra::RpcConnectParamsApi>::mk(uri))]
     pub struct RpcConnectParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.RpcKeepAliveParams", rust = crate::lean::data::lsp::extra::RpcKeepAliveParams, structure)]

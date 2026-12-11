@@ -366,6 +366,16 @@ pub fn lean_elab_structural_inst_inhabited_ind_group_inst() -> lean_types::init:
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst>>::mk(<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as Inhabited>::default_value())
 }
+/// `Lean.Elab.Tactic.instInhabitedState.default`.
+pub fn lean_elab_tactic_inst_inhabited_state_default()
+-> lean_types::lean::elab::term::term_elab_m::TacticState {
+    <lean_types::lean::elab::term::term_elab_m::TacticState as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::TacticState>>::mk(<lean_types::lean::elab::term::term_elab_m::TacticState as Inhabited>::default_value())
+}
 /// `Lean.Elab.Term.instInhabitedArg.default`.
 pub fn lean_elab_term_inst_inhabited_arg_default() -> lean_types::lean::elab::arg::Arg {
     <lean_types::lean::elab::arg::Arg as Inhabited>::default_value()
@@ -696,6 +706,29 @@ pub fn lean_inst_to_json_print_import_result()
         lean_types::lean::elab::parse_imports_fast::PrintImportResult,
     >>::mk(lean_obj::Value::into_obj(
         lean_inst_to_json_print_import_result_closure(),
+    ))
+}
+/// `Lean.instToJsonPrintImportsResult.toJson`.
+pub fn lean_inst_to_json_print_imports_result_to_json(
+    x: lean_types::lean::elab::parse_imports_fast::PrintImportsResult,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instToJsonPrintImportsResult.toJson`.
+    pap fn lean_inst_to_json_print_imports_result_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonPrintImportsResult_toJson" / 1;
+}
+/// `Lean.instToJsonPrintImportsResult`: the closure over its one method.
+pub fn lean_inst_to_json_print_imports_result()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::elab::parse_imports_fast::PrintImportsResult,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::elab::parse_imports_fast::PrintImportsResult,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::elab::parse_imports_fast::PrintImportsResult,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_inst_to_json_print_imports_result_closure(),
     ))
 }
 /// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind.beq`.

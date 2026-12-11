@@ -557,7 +557,16 @@ impl lean_obj::HashEq for kinds::MVarId {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Expr;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::expr::ExprStructEq as crate::lean::expr::ExprStructEqApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.ExprStructEq", rust = crate::lean::expr::ExprStructEq, structure)]
+    #[lean(field = "val", get = val, ty = crate::lean::expr::Expr)]
     pub struct ExprStructEq;
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "Lean.FVarId", rust = crate::lean::expr::FVarId, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(raw = name)]
     pub struct FVarId;
     #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::expr::Literal as crate::lean::expr::LiteralApi>::nat_val(lean_obj::Nat::from_u64(0)))]
@@ -567,5 +576,10 @@ pub mod kinds {
     #[lean(ctor = "strVal", variant = StrVal, mk = <crate::lean::expr::Literal as crate::lean::expr::LiteralApi>::str_val(val), fields(val: lean_obj::LString = "val"))]
     #[lean(reprctor = "Lean.Literal.strVal", variant = StrVal, args(val))]
     pub struct Literal;
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "Lean.MVarId", rust = crate::lean::expr::MVarId, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(raw = name)]
     pub struct MVarId;
 }

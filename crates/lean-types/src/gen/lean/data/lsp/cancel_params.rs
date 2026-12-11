@@ -32,5 +32,9 @@ impl CancelParamsApi for CancelParams {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::cancel_params::CancelParams as crate::lean::data::lsp::cancel_params::CancelParamsApi>::mk(<crate::lean::data::json_rpc::RequestID as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Lsp.CancelParams", rust = crate::lean::data::lsp::cancel_params::CancelParams, structure)]
+    #[lean(field = "id", get = id, ty = crate::lean::data::json_rpc::RequestID)]
     pub struct CancelParams;
 }

@@ -199,7 +199,7 @@ impl DynlibApi for Dynlib {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lake::config::dynlib::Dynlib as crate::lake::config::dynlib::DynlibApi>::mk(<crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new("")), lean_obj::LString::new(""), false, lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(default = <crate::lake::config::dynlib::Dynlib as crate::lake::config::dynlib::DynlibApi>::mk(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), lean_obj::LString::new(""), false, lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]
     #[lean(name = "Lake.Dynlib", rust = crate::lake::config::dynlib::Dynlib, structure)]
     #[lean(field = "path", get = path, ty = crate::init::system::file_path::FilePath)]
     #[lean(field = "name", get = name, ty = lean_obj::LString)]

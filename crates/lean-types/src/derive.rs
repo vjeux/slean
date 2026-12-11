@@ -287,28 +287,6 @@ impl FromJson for crate::lean::expr::MVarId {
         ))
     }
 }
-/// Lean/Expr.lean and Lean/Level.lean `deriving BEq, Hashable` on the one-field structures `FVarId`,
-/// `MVarId` and `LevelMVarId`: their name's instance, the hash mixed into 0 as a structure's
-/// derived hash is (so types holding these ids derive both, spec 002 FR17).
-macro_rules! name_id_hash_beq {
-    ($($t:ty),*) => {$(
-        impl BEq for $t {
-            fn beq(&self, other: &Self) -> bool {
-                <Name as BEq>::beq(self.name(), other.name())
-            }
-        }
-        impl Hashable for $t {
-            fn hash(&self) -> u64 {
-                mix_hash(0, <Name as Hashable>::hash(self.name()))
-            }
-        }
-    )*};
-}
-name_id_hash_beq!(
-    crate::lean::expr::FVarId,
-    crate::lean::expr::MVarId,
-    crate::lean::level::LevelMVarId
-);
 /// `p.toString`, `FilePath.mk <$> Json.getStr? j`.
 impl ToJson for crate::init::system::file_path::FilePath {
     fn to_json<R: JsonRt>(&self) -> Json {

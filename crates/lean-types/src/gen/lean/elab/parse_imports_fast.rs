@@ -428,5 +428,8 @@ pub mod kinds {
     #[lean(field = "result?", get = result_q, ty = crate::Option<crate::lean::setup::ModuleHeader>)]
     #[lean(field = "errors", get = errors, ty = lean_obj::LArray<lean_obj::LString>)]
     pub struct PrintImportResult;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.PrintImportsResult", rust = crate::lean::elab::parse_imports_fast::PrintImportsResult, structure)]
+    #[lean(field = "imports", get = imports, ty = lean_obj::LArray<crate::lean::elab::parse_imports_fast::PrintImportResult>)]
     pub struct PrintImportsResult;
 }

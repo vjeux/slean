@@ -185,6 +185,15 @@ impl OffsetApi for Offset {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Std.Time.TimeZone", rust = crate::lean_std::time::zoned::time_zone::TimeZone, structure)]
+    #[lean(raw = offset)]
+    #[lean(raw = name)]
+    #[lean(raw = abbreviation)]
+    #[lean(raw = is_dst)]
     pub struct TimeZone;
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Std.Time.TimeZone.Offset", rust = crate::lean_std::time::zoned::time_zone::Offset, structure)]
+    #[lean(raw = second)]
     pub struct Offset;
 }

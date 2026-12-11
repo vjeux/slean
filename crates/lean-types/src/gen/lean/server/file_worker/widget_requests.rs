@@ -1851,6 +1851,11 @@ impl TaggedTextHighlightStateApi for TaggedTextHighlightState {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct GetGoToLocationParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParamsApi>::mk(<crate::Option<crate::lean::data::lsp::extra::LineRange> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Widget.GetInteractiveDiagnosticsParams", rust = crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams, structure)]
+    #[lean(field = "lineRange?", get = line_range_q, ty = crate::Option<crate::lean::data::lsp::extra::LineRange>)]
+    #[lean(mk = <crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParamsApi>::mk(line_range_q))]
     pub struct GetInteractiveDiagnosticsParams;
     pub struct HighlightMatchesParams;
     #[derive(lean_derive::Inhabited)]

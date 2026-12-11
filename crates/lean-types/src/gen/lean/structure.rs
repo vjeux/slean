@@ -981,6 +981,10 @@ pub mod kinds {
     #[lean(field = "resolutionOrder", get = resolution_order, ty = lean_obj::LArray<crate::init::prelude::Name>)]
     #[lean(field = "conflicts", get = conflicts, ty = lean_obj::LArray<crate::lean::structure::StructureResolutionOrderConflict>)]
     pub struct StructureResolutionOrderResult;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::structure::StructureResolutionState as crate::lean::structure::StructureResolutionStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.StructureResolutionState", rust = crate::lean::structure::StructureResolutionState, structure)]
+    #[lean(field = "resolutions", get = resolutions, ty = lean_obj::Obj)]
     pub struct StructureResolutionState;
     pub struct StructureState;
 }
