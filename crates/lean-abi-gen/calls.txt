@@ -585,6 +585,9 @@ Lean.PrettyPrinter.Delaborator.Attributes
 Lean.Namespace
 # olean/db: Lean.Data.Html (character references, rendering)
 Lean.Data.Html.Basic
+# runtime (via compiler-ir): Html.Syntax's formatter/parenthesizer combinators, which
+# `grammar-gen --emit-pp Lean.Data.Html.Syntax` resolves through lean-calls
+Lean.Data.Html.Syntax
 Lean.Hygiene
 Lean.Linter.Deprecated
 Lean.Elab.Command
