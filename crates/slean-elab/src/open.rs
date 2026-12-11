@@ -110,72 +110,6 @@ fn mk_const(n: &Name) -> Expr {
 // ---------------------------------------------------------------------------------------------
 // Lean/Exception.lean: unknown constants
 
-/// `mkUnknownIdentifierMessageCore msg declHint`: a note when `declHint` exists but is not
-/// accessible here (private, or imported privately).
-fn mk_unknown_identifier_message_core<M: OpenDeclM>(
-    m: &mut M,
-    msg: MessageData,
-    decl_hint: &Name,
-) -> MessageData {
-    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
-    let env = m.get_env();
-    if matches!(
-        decl_hint.view(),
-        lean_types::init::prelude::NameView::Anonymous
-    ) || !env.is_exporting()
-    {
-        return msg;
-    }
-    let private_env = lean_calls::lean::environment::set_exporting(env.clone(), false);
-    if !lean_calls::lean::environment::contains(private_env.clone(), decl_hint.clone(), true) {
-        return msg;
-    }
-    let c = MessageData::with_context(
-        lean_types::lean::message::MessageDataContext::mk(
-            private_env,
-            slean_core::rt::imports::metavar_context_default(),
-            lean_calls::lean::local_context::EMPTY.get().clone(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-        ),
-        lean_calls::lean::message::of_const_name(decl_hint.clone(), false),
-    );
-    let note = match lean_calls::lean::environment::get_module_idx_for_q(&env, decl_hint).get() {
-        None => compose(vec![
-            text("A private declaration `"),
-            c,
-            text("` (from the current module) exists but would need to be public to access here."),
-        ]),
-        Some(idx) => {
-            let header = lean_calls::lean::environment::header(&env);
-            let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
-            let module = header
-                .module_names()
-                .iter()
-                .nth(i)
-                .cloned()
-                .unwrap_or_else(Name::anonymous);
-            if lean_calls::lean::private_name::is_private_name(decl_hint) {
-                compose(vec![
-                    text("A private declaration `"),
-                    c,
-                    text("` (from `"),
-                    lean_calls::lean::message::of_name(module),
-                    text("`) exists but would need to be public to access here."),
-                ])
-            } else {
-                compose(vec![
-                    text("A public declaration `"),
-                    c,
-                    text("` exists but is imported privately; consider adding `public import "),
-                    lean_calls::lean::message::of_name(module),
-                    text("`."),
-                ])
-            }
-        }
-    };
-    MessageData::compose(msg, lean_calls::lean::message::note(note))
-}
-
 /// `throwUnknownConstantAt ref constName`.
 fn throw_unknown_constant_at<M: OpenDeclM, T>(m: &mut M, r: &Syntax, const_name: &Name) -> Res<T> {
     let msg = compose(vec![
@@ -184,7 +118,11 @@ fn throw_unknown_constant_at<M: OpenDeclM, T>(m: &mut M, r: &Syntax, const_name:
         text("`"),
     ]);
     // `throwUnknownIdentifierAt (declHint := constName)`: `mkUnknownIdentifierMessage`'s tag.
-    let msg = mk_unknown_identifier_message_core(m, msg, const_name);
+    let msg = slean_core::rt::monad_env::mk_unknown_identifier_message_core(
+        &m.get_env(),
+        msg,
+        const_name,
+    );
     let msg = MessageData::tagged(
         lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
             .get()

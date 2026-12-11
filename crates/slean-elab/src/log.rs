@@ -493,85 +493,6 @@ pub fn meta_mk_fresh_fvar_id(
 // `throwUnknownConstantAt`, `getConstInfo`, `mkConstWithLevelParams` (`src/Lean/MonadEnv.lean`)
 // and `addConstInfo` (`src/Lean/Elab/InfoTree/Main.lean`) at the monads the ports use.
 
-/// `mkUnknownIdentifierMessage msg declHint` (its only effect is reading the environment): a
-/// note when `declHint` exists but is private or privately imported; tagged as an unknown
-/// identifier.
-pub fn mk_unknown_identifier_message(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    msg: MessageData,
-    decl_hint: &Name,
-) -> MessageData {
-    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
-    let mut msg = msg;
-    if !lean_calls::init::prelude::name_beq(decl_hint, &Name::anonymous()) && env.is_exporting() {
-        let private_env = lean_calls::lean::environment::set_exporting(env.clone(), false);
-        if lean_calls::lean::environment::contains(private_env.clone(), decl_hint.clone(), true) {
-            let c = MessageData::with_context(
-                MessageDataContext::mk(
-                    private_env,
-                    mctx_empty(),
-                    lean_calls::lean::local_context::EMPTY.get().clone(),
-                    lean_calls::lean::data::options::get_empty(lean_obj::Obj::boxed(0)),
-                ),
-                lean_calls::lean::message::of_const_name(decl_hint.clone(), false),
-            );
-            let note = match lean_calls::lean::environment::get_module_idx_for_q(env, decl_hint)
-                .get()
-                .cloned()
-            {
-                None => MessageData::compose(
-                    MessageData::compose(s("A private declaration `"), c),
-                    s(
-                        "` (from the current module) exists but would need to be public to access here.",
-                    ),
-                ),
-                Some(idx) => {
-                    let names = lean_calls::lean::environment::header(env)
-                        .module_names()
-                        .clone();
-                    let module = idx
-                        .to_u64()
-                        .and_then(|i| names.get(i as usize).cloned())
-                        .unwrap_or_else(Name::anonymous);
-                    if lean_calls::lean::private_name::is_private_name(decl_hint) {
-                        MessageData::compose(
-                            MessageData::compose(
-                                MessageData::compose(
-                                    MessageData::compose(s("A private declaration `"), c),
-                                    s("` (from `"),
-                                ),
-                                lean_calls::lean::message::of_name(module),
-                            ),
-                            s("`) exists but would need to be public to access here."),
-                        )
-                    } else {
-                        MessageData::compose(
-                            MessageData::compose(
-                                MessageData::compose(
-                                    MessageData::compose(s("A public declaration `"), c),
-                                    s(
-                                        "` exists but is imported privately; consider adding `public import ",
-                                    ),
-                                ),
-                                lean_calls::lean::message::of_name(module),
-                            ),
-                            s("`."),
-                        )
-                    }
-                }
-            };
-            msg = MessageData::compose(msg, lean_calls::lean::message::note(note));
-        }
-    }
-    MessageData::tagged(
-        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
-            .get()
-            .clone(),
-        msg,
-    )
-}
-
 /// ``m!"Unknown constant `{.ofConstName constName}`"``.
 fn unknown_constant_msg(n: &Name) -> MessageData {
     let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
@@ -589,7 +510,8 @@ pub fn throw_unknown_constant<T>(m: &mut CommandM<'_>, n: &Name) -> CommandResul
     use lean_types::lean::elab::command::StateApi as _;
     let r = get_ref(m)?;
     let env = m.with_state(|s| s.env().clone());
-    let msg = mk_unknown_identifier_message(&env, unknown_constant_msg(n), n);
+    let msg =
+        slean_core::rt::monad_env::mk_unknown_identifier_message(&env, unknown_constant_msg(n), n);
     throw_error_at(m, &r, msg)
 }
 
