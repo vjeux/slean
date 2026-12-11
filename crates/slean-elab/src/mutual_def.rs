@@ -700,11 +700,7 @@ pub fn check_all_decl_names_distinct(
                 text("`"),
             );
             let dup_stx = dup_stx.clone();
-            lean_calls::lean::elab::mutual_def::log_error_at_check_all_decl_names_distinct(
-                m,
-                &dup_stx,
-                msg.clone(),
-            )?;
+            crate::log_at::log_error_at(m, &dup_stx, msg.clone())?;
             lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
                 m,
                 pre_def.r#ref(),
@@ -2807,12 +2803,20 @@ fn elab_mutual_def_go_body(
         if !has_attr && view.kind() == DefKind::Instance {
             if !lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), header_type(header))? {
                 // `ReducibilityStatus.instanceReducible`
-                lean_calls::lean::elab::mutual_def::set_reducibility_status_at_elab_mutual_def(
-                    m,
-                    header.to_def_view_elab_header_data().decl_name().clone(),
-                    lean_types::lean::reducibility_attrs::ReducibilityStatus::InstanceReducible
-                        as u8,
-                )?;
+                // `setReducibilityStatus`: `modifyEnv fun env => setReducibilityStatusCore env declName s
+                // .global .anonymous`
+                use slean_core::rt::core_m::CoreOps;
+                let n = header.to_def_view_elab_header_data().decl_name().clone();
+                m.inner_mut().inner_mut().modify_env(|env| {
+                    lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
+                        env,
+                        n,
+                        lean_types::lean::reducibility_attrs::ReducibilityStatus::InstanceReducible
+                            as u8,
+                        lean_types::lean::attributes::AttributeKind::Global as u8,
+                        Name::anonymous(),
+                    )
+                });
             }
         }
     }
@@ -2879,18 +2883,20 @@ fn elab_mutual_def_go_body(
             continue;
         }
         let decl_name = header.to_def_view_elab_header_data().decl_name().clone();
-        let status =
-            lean_calls::lean::elab::mutual_def::get_reducibility_status_at_elab_mutual_def(
-                m,
+        let status = {
+            use slean_core::rt::core_m::CoreOps;
+            lean_calls::lean::reducibility_attrs::get_reducibility_status_core(
+                m.inner().inner().env(),
                 decl_name.clone(),
-            )?;
+            )
+        };
         if status == lean_types::lean::reducibility_attrs::ReducibilityStatus::Semireducible as u8 {
             let msg = slean_core::m!(
                 "Definition `",
                 lean_calls::lean::message::of_name(decl_name),
                 "` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this\ndefinition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`."
             );
-            lean_calls::lean::elab::mutual_def::log_warning_at_elab_mutual_def(m, msg)?;
+            crate::log_at::log_warning(m, msg)?;
         }
     }
     for (view, decl_id) in views.iter().zip(expanded.iter()) {
@@ -3582,7 +3588,7 @@ fn fill_holes_run(
                 // make info from `runTactic` available
                 for g in goals2.iter() {
                     let t = <lean_types::lean::elab::info_tree::types::InfoTree as lean_types::lean::elab::info_tree::types::InfoTreeApi>::hole(g.clone());
-                    lean_calls::lean::elab::mutual_def::push_info_tree_at_fill_holes(m, t)?;
+                    crate::info_tree::main::push_info_tree(m, t);
                 }
                 // assign goals
                 let (gl, wf2) = (goals2.clone(), wf.clone());
@@ -3621,10 +3627,13 @@ fn fill_holes_run(
                 }
                 if is_no_longer_exporting {
                     for (mvar_id, mvar_id2) in goals.iter().zip(goals2.iter()) {
-                        let mut e = lean_calls::lean::elab::mutual_def::instantiate_expr_mvars_at_fill_holes(
-                            m,
-                            lean_calls::lean::expr::mk_m_var(mvar_id2.clone()),
-                        )?;
+                        let mut e = {
+                            use slean_meta::basic::MetaOps;
+                            m.inner_mut()
+                                .instantiate_mvars(lean_calls::lean::expr::mk_m_var(
+                                    mvar_id2.clone(),
+                                ))
+                        };
                         if !lean_calls::lean::expr::is_f_var(&e) {
                             let e2 = e.clone();
                             let (abs, _scope_abs) = crate::scoped::scoped_monadic_fn::<
@@ -3670,11 +3679,7 @@ fn fill_holes_run(
                                 abs.into_obj(),
                             )?);
                         }
-                        lean_calls::lean::elab::mutual_def::mvar_id_assign_at_fill_holes(
-                            m,
-                            mvar_id.clone(),
-                            e,
-                        )?;
+                        slean_meta::imports::mvar_id_assign(m.inner_mut(), mvar_id.clone(), e)?;
                     }
                 }
                 Ok(lean_obj::Obj::boxed(0))
@@ -3761,7 +3766,10 @@ pub fn elab_mutual_def_elab_async(
     let hmods = hview.modifiers().clone().with_attrs(LArray::new());
     let header = header.clone().with_to_def_view(hview.with_modifiers(hmods));
     // a hole for the proof's info trees in the main info tree
-    let info_hole = lean_calls::lean::elab::mutual_def::mk_fresh_mvar_id_at_elab_async(m)?;
+    let info_hole = {
+        use slean_meta::basic::MetaOps;
+        lean_types::lean::expr::MVarId::mk(m.inner_mut().mk_fresh_id())
+    };
     let info_promise: lean_types::init::system::promise::Promise<InfoTree> =
         lean_calls::init::system::promise::new();
     let dflt_tree = lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
@@ -3922,7 +3930,10 @@ fn elab_async_commit_signature(
                 except.into_obj(),
             )
         })?;
-    let ty = lean_calls::lean::elab::mutual_def::instantiate_mvars_at_elab_fun_values(m, ty)?;
+    let ty = {
+        use slean_meta::basic::MetaOps;
+        m.inner_mut().instantiate_mvars(ty)
+    };
     let s = lean_calls::lean::util::collect_level_params::collect_level_params(
         {
             use lean_types::init::prelude::InhabitedApi;
