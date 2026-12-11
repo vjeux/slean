@@ -193,6 +193,118 @@ fn eval_unary(
     }
 }
 
+/// `evalAdd α a b`.
+fn eval_add(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, cfg, ARITH, alpha, BinOp::Add, a, b)
+}
+
+/// `evalSub α a b`.
+fn eval_sub(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, cfg, ARITH, alpha, BinOp::Sub, a, b)
+}
+
+/// `evalMul α a b`.
+fn eval_mul(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, cfg, ARITH, alpha, BinOp::Mul, a, b)
+}
+
+/// `evalDiv e α a b`: a `Rat` quotient kept only when it changes `e` (`skipIfUnchanged`).
+fn eval_div(
+    d: &mut SimpM<'_>,
+    cfg: &Cfg,
+    e: &Expr,
+    alpha: &Expr,
+    a: &Expr,
+    b: &Expr,
+) -> Res<SResult> {
+    if ty_of(alpha) == Some(Rat) {
+        let res = eval_bin(d, cfg, &[Rat], alpha, BinOp::Div, a, b)?;
+        return Ok(skip_if_unchanged(e, res));
+    }
+    eval_bin(d, cfg, ARITH, alpha, BinOp::Div, a, b)
+}
+
+/// `evalMod α a b`.
+fn eval_mod(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, cfg, MODT, alpha, BinOp::Mod, a, b)
+}
+
+/// `evalAnd α a b` (`declare_eval_bin_bitwise`).
+fn eval_and(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, cfg, BITW, alpha, BinOp::And, a, b)
+}
+
+/// `evalOr α a b` (`declare_eval_bin_bitwise`).
+fn eval_or(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, cfg, BITW, alpha, BinOp::Or, a, b)
+}
+
+/// `evalXOr α a b` (`declare_eval_bin_bitwise`).
+fn eval_xor(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, cfg, BITW, alpha, BinOp::Xor, a, b)
+}
+
+/// `evalInv α a`: `Rat` only.
+fn eval_inv(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr) -> Res<SResult> {
+    eval_unary(d, cfg, &[Rat], alpha, a, |v| match v {
+        Val::Rat(q) => Some(Val::Rat(lean_calls::init::data::rat::basic::inv(q.clone()))),
+        _ => None,
+    })
+}
+
+/// `evalNeg α a`.
+fn eval_neg(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr) -> Res<SResult> {
+    let tys = [Int, Rat, Fin, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
+    eval_unary(d, cfg, &tys, alpha, a, neg)
+}
+
+/// `evalComplement α a`.
+fn eval_complement(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr) -> Res<SResult> {
+    let tys = [Int, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
+    eval_unary(d, cfg, &tys, alpha, a, complement)
+}
+
+/// `evalLog2 a`: only below `2 ^ maxExponent`.
+fn eval_log2(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    let Some(n) = get_nat_value(a) else {
+        return Ok(rfl());
+    };
+    if n > lean_calls::init::prelude::pow(&Nat::small(2), cfg.max_exponent()) {
+        return Ok(rfl());
+    }
+    step_val(d, &Val::Nat(lean_calls::init::data::nat::log2::log2(&n)))
+}
+
+/// `evalIntGcd a b`.
+fn eval_int_gcd(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
+    let (Some(a), Some(b)) = (get_int_value(a), get_int_value(b)) else {
+        return Ok(rfl());
+    };
+    step_val(d, &Val::Nat(a.gcd(&b)))
+}
+
+/// `evalIntBDiv a b`.
+fn eval_int_bdiv(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
+    let (Some(a), Some(b)) = (get_int_value(a), get_nat_value(b)) else {
+        return Ok(rfl());
+    };
+    step_val(
+        d,
+        &Val::Int(lean_calls::init::data::int::div_mod::basic::bdiv(&a, b)),
+    )
+}
+
+/// `evalIntBMod a b`.
+fn eval_int_bmod(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
+    let (Some(a), Some(b)) = (get_int_value(a), get_nat_value(b)) else {
+        return Ok(rfl());
+    };
+    step_val(
+        d,
+        &Val::Int(lean_calls::init::data::int::div_mod::basic::bmod(&a, b)),
+    )
+}
+
 /// `evalPow α β a b`.
 fn eval_pow(
     d: &mut SimpM<'_>,
@@ -834,36 +946,23 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
         };
     }
     match (head.as_str(), k) {
-        ("HAdd.hAdd", 6) => r!(eval_bin(d, cfg, ARITH, &x[0], BinOp::Add, &x[4], &x[5])),
-        ("HSub.hSub", 6) => r!(eval_bin(d, cfg, ARITH, &x[0], BinOp::Sub, &x[4], &x[5])),
-        ("HMul.hMul", 6) => r!(eval_bin(d, cfg, ARITH, &x[0], BinOp::Mul, &x[4], &x[5])),
-        ("HDiv.hDiv", 6) => {
-            if ty_of(&x[0]) == Some(Rat) {
-                let res = eval_bin(d, cfg, &[Rat], &x[0], BinOp::Div, &x[4], &x[5])?;
-                r!(Ok(skip_if_unchanged(&e, res)));
-            }
-            r!(eval_bin(d, cfg, ARITH, &x[0], BinOp::Div, &x[4], &x[5]))
-        }
-        ("HMod.hMod", 6) => r!(eval_bin(d, cfg, MODT, &x[0], BinOp::Mod, &x[4], &x[5])),
+        ("HAdd.hAdd", 6) => r!(eval_add(d, cfg, &x[0], &x[4], &x[5])),
+        ("HSub.hSub", 6) => r!(eval_sub(d, cfg, &x[0], &x[4], &x[5])),
+        ("HMul.hMul", 6) => r!(eval_mul(d, cfg, &x[0], &x[4], &x[5])),
+        ("HDiv.hDiv", 6) => r!(eval_div(d, cfg, &e, &x[0], &x[4], &x[5])),
+        ("HMod.hMod", 6) => r!(eval_mod(d, cfg, &x[0], &x[4], &x[5])),
         ("HPow.hPow", 6) => r!(eval_pow(d, cfg, &x[0], &x[1], &x[4], &x[5])),
-        ("HAnd.hAnd", 6) => r!(eval_bin(d, cfg, BITW, &x[0], BinOp::And, &x[4], &x[5])),
-        ("HXor.hXor", 6) => r!(eval_bin(d, cfg, BITW, &x[0], BinOp::Xor, &x[4], &x[5])),
-        ("HOr.hOr", 6) => r!(eval_bin(d, cfg, BITW, &x[0], BinOp::Or, &x[4], &x[5])),
+        ("HAnd.hAnd", 6) => r!(eval_and(d, cfg, &x[0], &x[4], &x[5])),
+        ("HXor.hXor", 6) => r!(eval_xor(d, cfg, &x[0], &x[4], &x[5])),
+        ("HOr.hOr", 6) => r!(eval_or(d, cfg, &x[0], &x[4], &x[5])),
         ("HShiftLeft.hShiftLeft", 6) => r!(eval_shift(d, cfg, true, &x[0], &x[1], &x[4], &x[5])),
         ("HShiftRight.hShiftRight", 6) => r!(eval_shift(d, cfg, false, &x[0], &x[1], &x[4], &x[5])),
-        ("Inv.inv", 3) => r!(eval_unary(d, cfg, &[Rat], &x[0], &x[2], |v| match v {
-            Val::Rat(q) => Some(Val::Rat(lean_calls::init::data::rat::basic::inv(q.clone()))),
-            _ => None,
-        })),
+        ("Inv.inv", 3) => r!(eval_inv(d, cfg, &x[0], &x[2])),
         ("Neg.neg", 3) => {
-            let tys = [Int, Rat, Fin, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
-            let res = eval_unary(d, cfg, &tys, &x[0], &x[2], neg)?;
+            let res = eval_neg(d, cfg, &x[0], &x[2])?;
             r!(Ok(skip_if_unchanged(&e, res)))
         }
-        ("Complement.complement", 3) => {
-            let tys = [Int, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
-            r!(eval_unary(d, cfg, &tys, &x[0], &x[2], complement))
-        }
+        ("Complement.complement", 3) => r!(eval_complement(d, cfg, &x[0], &x[2])),
         ("Nat.gcd", 2) => {
             let (Some(a), Some(b)) = (get_nat_value(&x[0]), get_nat_value(&x[1])) else {
                 r!(Ok(rfl()))
@@ -876,24 +975,8 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             };
             r!(step_val(d, &Val::Nat(a.add(&Nat::small(1)))))
         }
-        ("Nat.log2", 1) => {
-            let Some(n) = get_nat_value(&x[0]) else {
-                r!(Ok(rfl()))
-            };
-            if n > lean_calls::init::prelude::pow(&Nat::small(2), cfg.max_exponent()) {
-                r!(Ok(rfl()));
-            }
-            r!(step_val(
-                d,
-                &Val::Nat(lean_calls::init::data::nat::log2::log2(&n))
-            ))
-        }
-        ("Int.gcd", 2) => {
-            let (Some(a), Some(b)) = (get_int_value(&x[0]), get_int_value(&x[1])) else {
-                r!(Ok(rfl()))
-            };
-            r!(step_val(d, &Val::Nat(a.gcd(&b))))
-        }
+        ("Nat.log2", 1) => r!(eval_log2(d, cfg, &x[0])),
+        ("Int.gcd", 2) => r!(eval_int_gcd(d, &x[0], &x[1])),
         ("Int.tdiv" | "Int.fdiv" | "Int.tmod" | "Int.fmod", 2) => {
             let (Some(a), Some(b)) = (get_int_value(&x[0]), get_int_value(&x[1])) else {
                 r!(Ok(rfl()))
@@ -907,18 +990,8 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             };
             r!(step_val(d, &Val::Int(v)))
         }
-        ("Int.bdiv" | "Int.bmod", 2) => {
-            let (Some(a), Some(b)) = (get_int_value(&x[0]), get_nat_value(&x[1])) else {
-                r!(Ok(rfl()))
-            };
-            use lean_calls::init::data::int::div_mod::basic as dm;
-            let v = if head == "Int.bdiv" {
-                dm::bdiv(&a, b)
-            } else {
-                dm::bmod(&a, b)
-            };
-            r!(step_val(d, &Val::Int(v)))
-        }
+        ("Int.bdiv", 2) => r!(eval_int_bdiv(d, &x[0], &x[1])),
+        ("Int.bmod", 2) => r!(eval_int_bmod(d, &x[0], &x[1])),
         ("LE.le", 4) => r!(eval_order(d, &x[0], &x[2], &x[3], false)),
         ("LT.lt", 4) => r!(eval_order(d, &x[0], &x[2], &x[3], true)),
         ("Dvd.dvd", 4) => r!(eval_dvd(d, &x[0], &x[2], &x[3])),
