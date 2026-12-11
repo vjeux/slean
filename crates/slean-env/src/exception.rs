@@ -129,7 +129,6 @@ pub fn throw_interrupt_exception(
     _opts: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
 ) -> lean_obj::Obj {
     use lean_obj::Value;
-    let inst = inst.into_obj();
     use lean_types::lean::exception::ExceptionApi;
     let ex = lean_types::lean::exception::Exception::internal(
         lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
@@ -139,17 +138,10 @@ pub fn throw_interrupt_exception(
         lean_types::lean::data::kv_map::KVMap::from_obj(lean_obj::Obj::boxed(0)),
     );
     // `MonadError m`'s `toMonadExceptOf.throw`
-    let of = inst
-        .ctor()
-        .expect("MonadError: a structure")
-        .field(0)
-        .clone();
-    let throw = of
-        .ctor()
-        .expect("MonadExceptOf: a structure")
-        .field(0)
-        .clone();
-    lean_obj::closure::Closure::from_obj(throw).apply2(lean_obj::Obj::boxed(0), ex.into_obj())
+    use lean_types::init::prelude::MonadExceptOfApi;
+    use lean_types::lean::exception::MonadErrorApi;
+    lean_obj::closure::Closure::cast_ref(inst.to_monad_except_of().throw())
+        .apply2(lean_obj::Obj::boxed(0), ex.into_obj())
 }
 
 // ----- The `MonadError` throws (Lean source: src/Lean/Exception.lean), over any monad -----

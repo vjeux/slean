@@ -3231,12 +3231,10 @@ pub fn realize_const(
         .with_async_consts_map(VisibilityMap::mk(private, public))
         .with_all_realizations(Task::from_obj(all));
     let ex = lean_calls::init::system::promise::result_q(&ex_promise);
-    let dyn_v = res
-        .as_obj()
-        .ctor()
-        .expect("RealizeConstResult: a structure")
-        .field(2)
-        .clone();
+    let dyn_v = {
+        use lean_types::lean::environment::{RealizeConstResult, RealizeConstResultApi};
+        RealizeConstResult::cast_ref(res.as_obj()).r#dyn().clone()
+    };
     Ok(Prod::new(
         env2,
         Prod::new(Task::from_obj(ex.into_obj()), dyn_v),

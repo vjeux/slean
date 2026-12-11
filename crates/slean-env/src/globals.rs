@@ -80,11 +80,9 @@ static G_ENV_EXTENSION_STATE_SPEC: lean_obj::LeanLazy<Obj> =
 
 /// `instance : Inhabited EnvExtensionState := EnvExtensionStateSpec.snd`.
 pub fn inst_inhabited_env_extension_state() -> Obj {
-    G_ENV_EXTENSION_STATE_SPEC
-        .get()
-        .ctor()
-        .expect("a Sigma")
-        .field(1)
+    use lean_types::init::core::{Sigma, SigmaApi};
+    Sigma::<Obj, Obj>::cast_ref(G_ENV_EXTENSION_STATE_SPEC.get())
+        .snd()
         .clone()
 }
 
