@@ -23,6 +23,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_warn_sorry];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_1069955831____hygCtx___hyg_4_ -> l_Lean_warn_sorry, init l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_337188874____hygCtx___hyg_2_] meta [];
     port "_private.Lean.AddDecl.0.Lean.isNamespaceName" = crate::auto_decl::is_namespace_name {
         fn l___private_Lean_AddDecl_0__Lean_isNamespaceName(x0: &lean_types::init::prelude::Name) -> bool;
         boxed l___private_Lean_AddDecl_0__Lean_isNamespaceName___boxed;
@@ -392,6 +393,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.isAutoDeclOrPrivate_Internal" = crate::auto_decl::is_auto_decl_or_private_internal {
         fn l_Lean_isAutoDeclOrPrivate__Internal(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_isAutoDeclOrPrivate__Internal___boxed;
@@ -817,6 +819,7 @@ lean_obj::export! {
     aliases [l_Lean_instInhabitedDeprecatedModuleEntry, l_Lean_instInhabitedDeprecatedModuleEntry_default];
     globals [l_Lean_deprecatedModuleExt, l_Lean_linter_deprecated_module];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_2653774227____hygCtx___hyg_4_ -> l_Lean_linter_deprecated_module, init l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_3390955509____hygCtx___hyg_2_ -> l_Lean_deprecatedModuleExt] meta [];
     port "Lean.formatDeprecatedModuleWarning" = crate::deprecated_module::format_deprecated_module_warning {
         fn l_Lean_formatDeprecatedModuleWarning(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat, x2: lean_types::init::prelude::Name, x3: lean_types::lean::deprecated_module::DeprecatedModuleEntry) -> lean_obj::LString;
         boxed l_Lean_formatDeprecatedModuleWarning___boxed;
@@ -1895,6 +1898,7 @@ lean_obj::export! {
     aliases [l_Lean_ErrorExplanation_instFromJsonMetadata, l_Lean_ErrorExplanation_instToJsonMetadata];
     globals [l_Lean_errorExplanationExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_ErrorExplanation_0__Lean_initFn_00___x40_Lean_ErrorExplanation_3643637962____hygCtx___hyg_2_ -> l_Lean_errorExplanationExt] meta [];
     port "Lean.getErrorExplanationRaw?" = crate::error_explanation::get_error_explanation_raw_q {
         fn l_Lean_getErrorExplanationRaw_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::error_explanation::ErrorExplanation>;
         boxed l_Lean_getErrorExplanationRaw_x3f___boxed;
@@ -2033,6 +2037,7 @@ lean_obj::export! {
     aliases [l_Lean_instBEqExtraModUse, l_Lean_instBEqIndirectModUse, l_Lean_instHashableExtraModUse, l_Lean_instReprExtraModUse];
     globals [l_Lean_indirectModUseExt, l___private_Lean_ExtraModUses_0__Lean_extraModUses, l___private_Lean_ExtraModUses_0__Lean_isExtraRevModUseExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2_ -> l_Lean_indirectModUseExt, init l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2_ -> l___private_Lean_ExtraModUses_0__Lean_extraModUses, init l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2_ -> l___private_Lean_ExtraModUses_0__Lean_isExtraRevModUseExt, init l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_4259277863____hygCtx___hyg_2_] meta [];
     port "Lean.getIndirectModUses" = crate::extra_mod_uses::get_indirect_mod_uses {
         fn l_Lean_getIndirectModUses(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat) -> lean_obj::LArray<lean_types::lean::extra_mod_uses::IndirectModUse>;
         boxed l_Lean_getIndirectModUses___boxed;
@@ -2078,6 +2083,7 @@ lean_obj::export! {
     aliases [l_Lean_Unhygienic_instMonadQuotation];
     globals [l_Lean_pp_sanitizeNames];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_ -> l_Lean_pp_sanitizeNames] meta [];
     port "Lean.getSanitizeNames" = crate::hygiene::get_sanitize_names {
         fn l_Lean_getSanitizeNames(x0: &lean_types::lean::data::options::Options) -> bool;
         boxed l_Lean_getSanitizeNames___boxed;
@@ -2282,6 +2288,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.isInductiveCore" = crate::monad_env::is_inductive_core {
         fn l_Lean_isInductiveCore(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_isInductiveCore___boxed;
@@ -2358,6 +2365,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_Namespace_0__Lean_namespacesExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Namespace_0__Lean_initFn_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_ -> l___private_Lean_Namespace_0__Lean_namespacesExt] meta [];
     port "Lean.Environment.isNamespace" = crate::namespace::is_namespace {
         fn l_Lean_Environment_isNamespace(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Environment_isNamespace___boxed;
@@ -2480,6 +2488,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Kernel.Environment.replay" = crate::replay::kernel_replay {
         fn l_Lean_Kernel_Environment_replay(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_types::lean::declaration::ConstantInfo>, x1: lean_types::lean::environment::KernelEnvironment, x2: void) -> eio lean_types::lean::environment::KernelEnvironment;
         boxed l_Lean_Kernel_Environment_replay___boxed;
@@ -2527,6 +2536,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_ResolveName_backward_privateInPublic, l_Lean_ResolveName_backward_privateInPublic_warn, l_Lean_aliasExtension, l_Lean_reservedNamePredicatesExt, l_Lean_reservedNamePredicatesRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_2351709485____hygCtx___hyg_2_ -> l_Lean_reservedNamePredicatesRef, init l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2_ -> l_Lean_reservedNamePredicatesExt, init l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_ -> l_Lean_aliasExtension, init l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_3045884420____hygCtx___hyg_4_ -> l_Lean_ResolveName_backward_privateInPublic, init l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_2661638853____hygCtx___hyg_4_ -> l_Lean_ResolveName_backward_privateInPublic_warn] meta [];
     port "Lean.isReservedName" = crate::resolve_name::is_reserved_name {
         fn lean_is_reserved_name(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_isReservedName___boxed;
@@ -3255,6 +3265,7 @@ lean_obj::export! {
     aliases [l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState];
     globals [l___private_Lean_Util_CollectAxioms_0__Lean_exportedAxiomsExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Util_CollectAxioms_0__Lean_initFn_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_ -> l___private_Lean_Util_CollectAxioms_0__Lean_exportedAxiomsExt] meta [];
     port "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collect" = crate::collect_axioms::collect {
         fn l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collect(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: &lean_types::lean::environment::LeanEnvironment, x3: lean_types::lean::util::collect_axioms::State) -> lean_obj::Obj;
         boxed l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collect___boxed;
@@ -3293,6 +3304,7 @@ lean_obj::export! {
     aliases [l_Lean_instCoeFormatFormatWithInfos, l_Lean_instInhabitedPPFns, l_Lean_instInhabitedPPFns_default];
     globals [l_Lean_ppExt, l_Lean_ppFnsRef, l_Lean_pp_raw, l_Lean_pp_rawOnError, l_Lean_pp_raw_maxDepth, l_Lean_pp_raw_showInfo];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2520900279____hygCtx___hyg_4_ -> l_Lean_pp_raw, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2448793243____hygCtx___hyg_4_ -> l_Lean_pp_raw_showInfo, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3942376209____hygCtx___hyg_4_ -> l_Lean_pp_raw_maxDepth, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3629515885____hygCtx___hyg_4_ -> l_Lean_pp_rawOnError, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2_ -> l_Lean_ppFnsRef, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_1764952756____hygCtx___hyg_2_ -> l_Lean_ppExt] meta [];
     port "_private.Lean.Util.PPExt.0.Lean.PPContext.unrestricted" = crate::pp_ext::pp_context_unrestricted {
         fn l___private_Lean_Util_PPExt_0__Lean_PPContext_unrestricted(x0: lean_types::lean::data::pp_context::PPContext) -> lean_types::lean::data::pp_context::PPContext;
     }

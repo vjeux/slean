@@ -189,6 +189,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__0___boxed__const__1, l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__1___boxed__const__1];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__0___boxed__const__1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1" box u32 41, constant l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__1___boxed__const__1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1" box u32 93, init l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_document_formatter___regBuiltin_Lean_Doc_Parser_document_formatter__1] meta [];
     port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.textString" = crate::safe::doc_formatter::entries::text_string {
         fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_textString(x0: bool, x1: lean_obj::LString) -> lean_obj::LString;
         boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_textString___boxed;
@@ -1494,6 +1495,7 @@ lean_obj::export! {
     aliases [l_Lean_Doc_instInhabitedBlockView, l_Lean_Doc_instInhabitedBlockView_default, l_Lean_Doc_instInhabitedInlineView, l_Lean_Doc_instInhabitedInlineView_default, l_Lean_Doc_instInhabitedParaView, l_Lean_Doc_instInhabitedParaView_default, l_Lean_Doc_instInhabitedTextView, l_Lean_Doc_instInhabitedTextView_default];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Doc.ArgValView.of" = crate::safe::view::entries::arg_val_view_of {
         fn l_Lean_Doc_ArgValView_of(x0: lean_types::init::prelude::TSyntax) -> lean_types::Option<lean_types::lean::doc_string::view::ArgValView>;
     }
@@ -2948,6 +2950,7 @@ lean_obj::export! {
     aliases [l_Lean_Parser_instInhabitedModuleParserState, l_Lean_Parser_instInhabitedModuleParserState_default];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Parser.Module.updateTokens" = crate::safe::entries2::module_update_tokens {
         fn l_Lean_Parser_Module_updateTokens(x0: lean_types::lean::data::trie::Trie<lean_obj::LString>) -> lean_types::lean::data::trie::Trie<lean_obj::LString>;
     }
@@ -2991,6 +2994,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Parser_StrInterpolation_0__Lean_Parser_interpolatedStr___regBuiltin_Lean_Parser_interpolatedStr_docString__1] meta [];
     port "Lean.Parser.isQuotableCharForStrInterpolant" = crate::safe::entries2::is_quotable_char_for_str_interpolant {
         fn l_Lean_Parser_isQuotableCharForStrInterpolant(x0: char) -> bool;
         boxed l_Lean_Parser_isQuotableCharForStrInterpolant___boxed;
@@ -3022,6 +3026,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Parser_Tactic_Doc_knownTacticTagExt, l_Lean_Parser_Tactic_Doc_tacticAlternativeExt, l_Lean_Parser_Tactic_Doc_tacticDocExtExt, l_Lean_Parser_Tactic_Doc_tacticNameExt, l_Lean_Parser_Tactic_Doc_tacticTagExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_44007290____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticAlternativeExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3047250029____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_knownTacticTagExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2845012366____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticTagExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_291731992____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticDocExtExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_754966946____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticNameExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2735967850____hygCtx___hyg_2_] meta [];
     port "Lean.Parser.Tactic.Doc.isTactic" = crate::safe::tactic_doc::entries::is_tactic {
         fn l_Lean_Parser_Tactic_Doc_isTactic(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Parser_Tactic_Doc_isTactic___boxed;
@@ -3077,6 +3082,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Parser_Term_Doc_recommendedSpellingByNameExt, l_Lean_Parser_Term_Doc_recommendedSpellingExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn_00___x40_Lean_Parser_Term_Doc_383197578____hygCtx___hyg_2_ -> l_Lean_Parser_Term_Doc_recommendedSpellingByNameExt, init l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn_00___x40_Lean_Parser_Term_Doc_205972326____hygCtx___hyg_2_ -> l_Lean_Parser_Term_Doc_recommendedSpellingExt] meta [];
     port "Lean.Parser.Term.Doc.getRecommendedSpellingString" = crate::safe::term_doc::entries::get_recommended_spelling_string {
         fn l_Lean_Parser_Term_Doc_getRecommendedSpellingString(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
     }
