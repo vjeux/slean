@@ -207,3 +207,57 @@ pub fn run_m(env: LeanEnvironment, x: Obj) -> Obj {
     let r = Closure::cast_ref(&x).apply2(env.into_obj(), init.into_obj());
     Prod::<Obj, Obj>::from_obj(r).fst().clone()
 }
+
+/// `collectAxioms constName` (over the caller's `Monad`/`MonadEnv`), as the compiled code builds
+/// it: `getEnv >>= fun env => pure (runM (env.setExporting false) (collectAndGet find? c))` with
+/// `find?` the imported entries of `exportedAxiomsExt`.
+pub mod generic {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Inhabited, Monad, MonadApi, PureApi};
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi, MonadEnv, MonadEnvApi};
+
+    lean_obj::global! {
+        /// `exportedAxiomsExt` (private).
+        pub static EXPORTED_AXIOMS_EXT: Obj = "l___private_Lean_Util_CollectAxioms_0__Lean_exportedAxiomsExt";
+        /// `instInhabitedExportedAxiomsState` (private).
+        pub static INST_INHABITED_STATE: Obj = "l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState";
+    }
+    lean_obj::import! {
+        pap fn find_q_pap(s: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f___boxed" / 3;
+        pap fn collect_and_get_pap(find: Obj, c: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collectAndGet___boxed" / 4;
+        pap fn collect_lam_0_pap(inh: Obj, c: Obj, pure: Obj) -> Closure = "l_Lean_collectAxioms___redArg___lam__0" / 4;
+    }
+
+    /// `collectAxioms constName`.
+    pub fn collect_axioms(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, c: Name) -> Obj {
+        let pure = inst_monad.to_applicative().to_pure().pure().clone();
+        let k = collect_lam_0_pap(INST_INHABITED_STATE.get().clone(), c.into_obj(), pure);
+        Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_env.get_env().clone(),
+            k.into_obj(),
+        )
+    }
+
+    /// `collectAxioms`' continuation over the environment.
+    pub fn collect_lam_0(inh: Obj, c: Obj, pure: Obj, env: Obj) -> Obj {
+        let env = LeanEnvironment::from_obj(env);
+        let env2 = crate::environment::set_exporting(env.clone(), false);
+        let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+            EXPORTED_AXIOMS_EXT.get(),
+        );
+        let st = crate::environment::persistent_get_state(
+            Inhabited::<Obj>::from_obj(inh),
+            ext,
+            env,
+            &AsyncMode::main_only(),
+            Name::anonymous(),
+            false,
+        );
+        let find = find_q_pap(st);
+        let act = collect_and_get_pap(find.into_obj(), c);
+        let r = run_m(env2, act.into_obj());
+        Closure::cast_ref(&pure).apply2(Obj::boxed(0), r)
+    }
+}

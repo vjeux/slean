@@ -516,3 +516,83 @@ pub mod exports {
         }
     }
 }
+
+/// `throwReservedNameNotAvailable` and `ensureReservedNameAvailable` (over the caller's
+/// dictionaries), as the compiled code builds them.
+pub mod reserved {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::exception::MonadError;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+
+    lean_obj::import! {
+        pap fn ensure_lam_0_pap(reserved: Obj, pure: Obj, inst_monad: Obj, inst_error: Obj, decl: Obj) -> Closure = "l_Lean_ensureReservedNameAvailable___redArg___lam__0" / 6;
+    }
+
+    fn text(s: &str) -> MessageData {
+        lean_calls::lean::message::string_to_message_data(LString::new(s))
+    }
+
+    /// `throwReservedNameNotAvailable declName reservedName`.
+    pub fn throw_reserved_name_not_available(
+        inst_monad: Monad<Obj>,
+        inst_error: MonadError<Obj>,
+        decl_name: Name,
+        reserved_name: Name,
+    ) -> Obj {
+        let of_const = slean_data::vocab::message_format::of_const_name_port;
+        let m = MessageData::compose(text("failed to declare `"), of_const(decl_name, false));
+        let m = MessageData::compose(m, text("` because `"));
+        let m = MessageData::compose(m, of_const(reserved_name, true));
+        let m = MessageData::compose(m, text("` has already been declared"));
+        lean_calls::lean::exception::throw_error::<Obj>(inst_monad, inst_error, m)
+    }
+
+    /// `ensureReservedNameAvailable declName suffix`: throws when `declName ++ suffix` exists.
+    pub fn ensure_reserved_name_available(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_error: MonadError<Obj>,
+        decl_name: Name,
+        suffix: LString,
+    ) -> Obj {
+        let reserved = Name::str(decl_name.clone(), suffix);
+        let pure = inst_monad.to_applicative().to_pure().pure().clone();
+        let k = ensure_lam_0_pap(
+            reserved.into_obj(),
+            pure,
+            inst_monad.clone().into_obj(),
+            inst_error.into_obj(),
+            decl_name.into_obj(),
+        );
+        Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_env.get_env().clone(),
+            k.into_obj(),
+        )
+    }
+
+    /// `ensureReservedNameAvailable`'s continuation over the environment.
+    pub fn ensure_lam_0(
+        reserved: Obj,
+        pure: Obj,
+        inst_monad: Obj,
+        inst_error: Obj,
+        decl_name: Obj,
+        env: Obj,
+    ) -> Obj {
+        let reserved = Name::from_obj(reserved);
+        if contains(LeanEnvironment::from_obj(env), reserved.clone(), true) {
+            throw_reserved_name_not_available(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_error),
+                Name::from_obj(decl_name),
+                reserved,
+            )
+        } else {
+            Closure::cast_ref(&pure).apply2(Obj::boxed(0), Obj::boxed(0))
+        }
+    }
+}

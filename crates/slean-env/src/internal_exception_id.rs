@@ -40,3 +40,19 @@ pub fn register_internal_exception_id(
     r.set(exs.push(name).into_obj());
     Ok(InternalExceptionId::from_obj(next.into_obj()))
 }
+
+/// `InternalExceptionId.getName id`: the registered name at the id's index.
+pub fn get_name(
+    id: &InternalExceptionId,
+) -> Result<lean_types::init::prelude::Name, lean_types::init::system::io_error::Error> {
+    let r = lean_obj::monad::LeanRef::new(INTERNAL_EXCEPTIONS_REF.get().clone())
+        .expect("internalExceptionsRef: an IO.Ref");
+    let names = lean_obj::LArray::<lean_types::init::prelude::Name>::from_obj(r.get());
+    let i = idx(id).to_u64().map_or(usize::MAX, |i| i as usize);
+    match names.get(i) {
+        Some(n) => Ok(n.clone()),
+        None => Err(lean_calls::init::system::io_error::user_error(
+            LString::new("invalid internal exception id"),
+        )),
+    }
+}

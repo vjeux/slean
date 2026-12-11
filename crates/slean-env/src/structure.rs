@@ -614,3 +614,126 @@ pub mod exports {
         Prod::<LOption<List<Name>>, NameSet>::new(LOption::from_option(r), v).into_obj()
     }
 }
+
+/// The monad-generic `getStructureResolutionOrder`, `getAllParentStructures` and
+/// `setStructureResolutionOrder` (Lean/Structure.lean), as the compiled code builds them.
+pub mod generic {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{ApplicativeApi, FunctorApi, Monad, MonadApi};
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+
+    lean_obj::import! {
+        pap fn order_lam_0_pap() -> Closure = "l_Lean_getStructureResolutionOrder___redArg___lam__0___boxed" / 1;
+        pap fn parents_lam_0_pap(beq: Obj, n: Obj) -> Closure = "l_Lean_getAllParentStructures___redArg___lam__0" / 3;
+        pap fn set_order_lam_0_pap(beq: Obj, hash: Obj, n: Obj, order: Obj) -> Closure = "l___private_Lean_Structure_0__Lean_setStructureResolutionOrder___redArg___lam__0" / 5;
+        pap fn set_order_lam_1_pap(f: Obj) -> Closure = "l___private_Lean_Structure_0__Lean_setStructureResolutionOrder___redArg___lam__1" / 2;
+        pap fn name_beq_pap() -> Closure = "l_Lean_Name_beq___boxed" / 2;
+        pap fn name_hash_pap() -> Closure = "l_Lean_Name_hash___override___boxed" / 1;
+    }
+
+    /// `getStructureResolutionOrder._closed_0`: `fun r => r.resolutionOrder`.
+    static ORDER_OF: LeanLazy<Obj> = LeanLazy::new(|| order_lam_0_pap().into_obj());
+    /// `setStructureParents._closed_0/_1`: `Name`'s `BEq` and `Hashable` closures.
+    static NAME_BEQ: LeanLazy<Obj> = LeanLazy::new(|| name_beq_pap().into_obj());
+    static NAME_HASH: LeanLazy<Obj> = LeanLazy::new(|| name_hash_pap().into_obj());
+
+    fn map_of(inst: &Monad<Obj>) -> &Closure {
+        Closure::cast_ref(inst.to_applicative().to_functor().map())
+    }
+
+    /// `getStructureResolutionOrder structName`: the (relaxed) C3 resolution order.
+    pub fn get_structure_resolution_order(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        n: Name,
+    ) -> Obj {
+        let r = lean_calls::lean::structure::compute_structure_resolution_order::<Obj>(
+            inst_monad.clone(),
+            inst_env,
+            n,
+            true,
+        );
+        map_of(&inst_monad).apply4(Obj::boxed(0), Obj::boxed(0), ORDER_OF.get().clone(), r)
+    }
+
+    /// `getAllParentStructures structName`: the resolution order without the structure itself.
+    pub fn get_all_parent_structures(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        n: Name,
+    ) -> Obj {
+        let f = parents_lam_0_pap(NAME_BEQ.get().clone(), n.clone().into_obj());
+        let r = get_structure_resolution_order(inst_monad.clone(), inst_env, n);
+        map_of(&inst_monad).apply4(Obj::boxed(0), Obj::boxed(0), f.into_obj(), r)
+    }
+
+    /// `setStructureResolutionOrder structName order` (private): records the order in
+    /// `structureResolutionExt`.
+    pub fn set_structure_resolution_order(
+        inst_env: MonadEnv<Obj>,
+        n: Name,
+        order: LArray<Name>,
+    ) -> Obj {
+        let f = set_order_lam_0_pap(
+            NAME_BEQ.get().clone(),
+            NAME_HASH.get().clone(),
+            n.into_obj(),
+            order.into_obj(),
+        );
+        let g = set_order_lam_1_pap(f.into_obj());
+        Closure::cast_ref(inst_env.modify_env()).apply1(g.into_obj())
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun r => r.resolutionOrder`.
+        pub fn order_lam_0(r: &Obj) -> Obj {
+            use lean_types::lean::structure::{
+                StructureResolutionOrderResult, StructureResolutionOrderResultApi,
+            };
+            StructureResolutionOrderResult::cast_ref(r)
+                .resolution_order()
+                .clone()
+                .into_obj()
+        }
+        /// `fun order => order.erase structName`.
+        pub fn parents_lam_0(_beq: Obj, n: Obj, order: Obj) -> Obj {
+            let order = LArray::<Name>::from_obj(order);
+            let n = Name::cast_ref(&n);
+            let pos = order.iter().position(|x| x == n);
+            match pos {
+                None => order.into_obj(),
+                Some(i) => {
+                    let mut v: Vec<Name> = order.iter().cloned().collect();
+                    v.remove(i);
+                    LArray::from_vec(v).into_obj()
+                }
+            }
+        }
+        /// `fun s => s.insert structName order`.
+        pub fn set_order_lam_0(_beq: Obj, _hash: Obj, n: Obj, order: Obj, s: Obj) -> Obj {
+            let m: PersistentHashMap<Name, LArray<Name>> = Value::from_obj(s);
+            m.insert(Name::from_obj(n), LArray::from_obj(order))
+                .into_obj()
+        }
+        /// `fun env => structureResolutionExt.modifyState env f`.
+        pub fn set_order_lam_1(f: Obj, env: Obj) -> Obj {
+            let ext = lean_calls::lean::structure::STRUCTURE_RESOLUTION_EXT
+                .get()
+                .clone();
+            let mode = ext.async_mode().clone();
+            crate::environment::modify_state_core(
+                lean_types::lean::environment::EnvExtension::from_obj(ext.into_obj()),
+                LeanEnvironment::from_obj(env),
+                f,
+                &mode,
+                Name::anonymous(),
+                true,
+            )
+            .into_obj()
+        }
+    }
+}

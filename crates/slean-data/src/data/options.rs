@@ -312,6 +312,29 @@ pub fn inst_to_format_name_lam_0(n: Obj) -> lean_types::init::data::format::basi
     ))
 }
 
+/// `Options.empty` and `Options.instEmptyCollection`: one closed term, no options, no trace.
+pub mod consts {
+    use super::*;
+    use lean_obj::LeanLazy;
+    use lean_types::lean::data::options::OptionsApi;
+
+    static EMPTY: LeanLazy<Options> = LeanLazy::new(|| {
+        Options::mk(
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj(),
+            false,
+        )
+    });
+
+    /// `Options.empty`.
+    pub fn options_empty() -> Options {
+        EMPTY.get().clone()
+    }
+    /// `Options.instEmptyCollection := ⟨Options.empty⟩`.
+    pub fn options_inst_empty_collection() -> Options {
+        EMPTY.get().clone()
+    }
+}
+
 /// The monad-generic definitions of Lean/Data/Options.lean, as the compiled code builds them:
 /// their continuations closures of their own lambdas (exported from here) over the arguments.
 pub mod generic {

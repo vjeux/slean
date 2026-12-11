@@ -596,3 +596,174 @@ pub mod insts {
         crate::vocab::message_format::of_expr_port(e)
     }
 }
+
+/// Lean/Message.lean's parametric `ToMessageData` instances: closures of their lambdas over the
+/// element instances, as the compiled code builds them.
+pub mod param_insts {
+    use super::*;
+    type ToMd<T> = lean_types::lean::message::ToMessageData<T>;
+
+    lean_obj::import! {
+        pap fn list_lam_0_pap(inst: Obj) -> Closure = "l_Lean_instToMessageDataList___redArg___lam__0" / 2;
+        pap fn array_lam_0_pap(inst: Obj) -> Closure = "l_Lean_instToMessageDataArray___redArg___lam__0" / 2;
+        pap fn option_lam_0_pap(inst: Obj) -> Closure = "l_Lean_instToMessageDataOption___redArg___lam__0" / 2;
+        pap fn prod_lam_0_pap(ia: Obj, ib: Obj) -> Closure = "l_Lean_instToMessageDataProd___redArg___lam__0" / 3;
+        pap fn comp_pap(a: Obj, b: Obj, c: Obj, f: Obj, g: Obj) -> Closure = "l_Function_comp" / 6;
+        pap fn of_format_pap() -> Closure = "l_Lean_MessageData_ofFormat" / 1;
+        pap fn of_syntax_pap() -> Closure = "l_Lean_MessageData_ofSyntax" / 1;
+    }
+
+    /// `ofFormat (.text "some (")`, `ofFormat (.text ")")`, `ofFormat (.text "none")`,
+    /// `ofFormat (.text ",")` and `ofFormat .line`.
+    static SOME_OPEN: LeanLazy<MessageData> =
+        LeanLazy::new(|| message_of_format(Format::text(LString::new("some ("))));
+    static CLOSE: LeanLazy<MessageData> =
+        LeanLazy::new(|| message_of_format(Format::text(LString::new(")"))));
+    static NONE_TEXT: LeanLazy<MessageData> =
+        LeanLazy::new(|| message_of_format(Format::text(LString::new("none"))));
+    static COMMA: LeanLazy<MessageData> =
+        LeanLazy::new(|| message_of_format(Format::text(LString::new(","))));
+    static LINE: LeanLazy<MessageData> = LeanLazy::new(|| message_of_format(Format::line()));
+    /// `MessageData.instCoeSyntax._closed_0`, `instToMessageDataTSyntax`'s value.
+    static COE_SYNTAX: LeanLazy<Obj> = LeanLazy::new(|| of_syntax_pap().into_obj());
+
+    fn apply(inst: &Obj, x: Obj) -> MessageData {
+        MessageData::from_obj(Closure::cast_ref(inst).apply1(x))
+    }
+
+    /// `instToMessageDataList`: `fun as => .ofList (as.map toMessageData)`.
+    pub fn inst_list(inst: ToMd<Obj>) -> ToMd<lean_types::List<Obj>> {
+        Value::from_obj(list_lam_0_pap(inst.into_obj()).into_obj())
+    }
+    /// `instToMessageDataArray`: `fun as => .ofList (as.toList.map toMessageData)`.
+    pub fn inst_array(inst: ToMd<Obj>) -> ToMd<lean_obj::LArray<Obj>> {
+        Value::from_obj(array_lam_0_pap(inst.into_obj()).into_obj())
+    }
+    /// `instToMessageDataOption`: `none`, or `some (…)`.
+    pub fn inst_option(inst: ToMd<Obj>) -> ToMd<lean_types::Option<Obj>> {
+        Value::from_obj(option_lam_0_pap(inst.into_obj()).into_obj())
+    }
+    /// `instToMessageDataProd`: `(a, b)` as `paren (a ++ "," ++ .line ++ b)`.
+    pub fn inst_prod(ia: ToMd<Obj>, ib: ToMd<Obj>) -> ToMd<lean_types::Prod<Obj, Obj>> {
+        Value::from_obj(prod_lam_0_pap(ia.into_obj(), ib.into_obj()).into_obj())
+    }
+    /// `instToMessageDataOfToFormat`: `ofFormat ∘ format`.
+    pub fn inst_of_to_format(
+        inst: lean_types::init::data::format::basic::ToFormat<Obj>,
+    ) -> ToMd<Obj> {
+        let f = comp_pap(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            of_format_pap().into_obj(),
+            inst.into_obj(),
+        );
+        Value::from_obj(f.into_obj())
+    }
+    /// `instToMessageDataTSyntax`: `MessageData.ofSyntax`.
+    pub fn inst_tsyntax(
+        _ks: &lean_types::List<lean_types::init::prelude::Name>,
+    ) -> ToMd<lean_types::init::prelude::TSyntax> {
+        Value::from_obj(COE_SYNTAX.get().clone())
+    }
+
+    /// The instances' lambdas.
+    pub mod lambdas {
+        use super::*;
+        use lean_types::ListApi;
+
+        pub fn list_lam_0(inst: Obj, xs: Obj) -> Obj {
+            let xs = lean_types::List::<Obj>::from_obj(xs);
+            let v: Vec<MessageData> = xs.iter().map(|x| apply(&inst, x.clone())).collect();
+            crate::vocab::message::message_of_list(lean_types::List::from_vec(v)).into_obj()
+        }
+        pub fn array_lam_0(inst: Obj, xs: Obj) -> Obj {
+            let xs = lean_obj::LArray::<Obj>::from_obj(xs);
+            let v: Vec<MessageData> = xs.iter().map(|x| apply(&inst, x.clone())).collect();
+            crate::vocab::message::message_of_list(lean_types::List::from_vec(v)).into_obj()
+        }
+        pub fn option_lam_0(inst: Obj, o: Obj) -> Obj {
+            match lean_types::Option::<Obj>::cast_ref(&o).get() {
+                None => NONE_TEXT.get().clone().into_obj(),
+                Some(x) => {
+                    let m = MessageData::compose(SOME_OPEN.get().clone(), apply(&inst, x.clone()));
+                    MessageData::compose(m, CLOSE.get().clone()).into_obj()
+                }
+            }
+        }
+        pub fn prod_lam_0(ia: Obj, ib: Obj, p: Obj) -> Obj {
+            use lean_types::{Prod, ProdApi};
+            let p = Prod::<Obj, Obj>::from_obj(p);
+            let m = MessageData::compose(apply(&ia, p.fst().clone()), COMMA.get().clone());
+            let m = MessageData::compose(m, LINE.get().clone());
+            let m = MessageData::compose(m, apply(&ib, p.snd().clone()));
+            crate::vocab::message::message_paren(m).into_obj()
+        }
+    }
+}
+
+/// `MessageData.ofUserName userName` (Lean/Message.lean, over the caller's `Monad`/`MonadLCtx`),
+/// as the compiled code builds it: the name with a hover on its local, or `ofName` when no local
+/// has that user name.
+pub mod user_name {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, Name, PureApi};
+    use lean_types::lean::local_context::{LocalContext, MonadLCtx, MonadLCtxApi};
+
+    lean_obj::import! {
+        pap fn lam_0_pap(user: Obj, simp: Obj, pure: Obj, inst_monad: Obj, inst_lctx: Obj) -> Closure = "l_Lean_MessageData_ofUserName___redArg___lam__0___boxed" / 6;
+    }
+
+    /// `MessageData.ofUserName userName`.
+    pub fn of_user_name(inst_monad: Monad<Obj>, inst_lctx: MonadLCtx<Obj>, user_name: Name) -> Obj {
+        let simp = lean_calls::init::prelude::simp_macro_scopes(user_name.clone());
+        let pure = inst_monad.to_applicative().to_pure().pure().clone();
+        let k = lam_0_pap(
+            user_name.into_obj(),
+            simp.into_obj(),
+            pure,
+            inst_monad.clone().into_obj(),
+            inst_lctx.clone().into_obj(),
+        );
+        Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_lctx.get_l_ctx().clone(),
+            k.into_obj(),
+        )
+    }
+
+    /// `ofUserName`'s continuation over the local context.
+    pub fn of_user_name_lam_0(
+        user: &Obj,
+        simp: Obj,
+        pure: Obj,
+        inst_monad: Obj,
+        inst_lctx: Obj,
+        lctx: &Obj,
+    ) -> Obj {
+        let lctx = LocalContext::cast_ref(lctx);
+        let simp = Name::from_obj(simp);
+        match super::super::local_context::find_from_user_name_q(lctx, Name::cast_ref(user)).get() {
+            None => Closure::cast_ref(&pure).apply2(
+                Obj::boxed(0),
+                crate::vocab::message::message_of_name(simp).into_obj(),
+            ),
+            Some(decl) => {
+                let s = lean_calls::init::data::to_string::name::to_string(simp, true);
+                let e = crate::vocab::expr::mk_fvar(super::super::local_context::fvar_id(decl));
+                super::hover::with_expr_hover_m(
+                    Value::from_obj(inst_monad),
+                    Value::from_obj(inst_lctx),
+                    Format::text(s),
+                    e,
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    false,
+                )
+            }
+        }
+    }
+}

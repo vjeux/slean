@@ -1194,7 +1194,11 @@ pub mod generic2 {
         with_mctx(&inst_monad, &inst_mctx, f)
     }
     /// `mvarId.isAssignable`.
-    pub fn mvar_id_is_assignable(inst_monad: Monad<Obj>, inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
+    pub fn mvar_id_is_assignable(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+    ) -> Obj {
         let f = assignable_lam_0_pap(m.into_obj(), pure_of(&inst_monad));
         with_mctx(&inst_monad, &inst_mctx, f)
     }
@@ -1214,7 +1218,10 @@ pub mod generic2 {
         kind: LocalDeclKind,
     ) -> Obj {
         let k = Obj::boxed(kind as usize);
-        modify_mctx(&inst_mctx, set_kind_lam_0_pap(m.into_obj(), fvar_id.into_obj(), k))
+        modify_mctx(
+            &inst_mctx,
+            set_kind_lam_0_pap(m.into_obj(), fvar_id.into_obj(), k),
+        )
     }
     /// `mvarId.setFVarBinderInfo fvarId bi`.
     pub fn mvar_id_set_fvar_binder_info(
@@ -1224,10 +1231,18 @@ pub mod generic2 {
         bi: BinderInfo,
     ) -> Obj {
         let b = Obj::boxed(bi as usize);
-        modify_mctx(&inst_mctx, set_bi_lam_0_pap(m.into_obj(), fvar_id.into_obj(), b))
+        modify_mctx(
+            &inst_mctx,
+            set_bi_lam_0_pap(m.into_obj(), fvar_id.into_obj(), b),
+        )
     }
     /// `mvarId.setFVarType fvarId type`.
-    pub fn mvar_id_set_fvar_type(inst_mctx: MonadMCtx<Obj>, m: MVarId, fvar_id: FVarId, ty: Expr) -> Obj {
+    pub fn mvar_id_set_fvar_type(
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+        fvar_id: FVarId,
+        ty: Expr,
+    ) -> Obj {
         modify_mctx(
             &inst_mctx,
             set_type_lam_0_pap(m.into_obj(), fvar_id.into_obj(), ty.into_obj()),
@@ -1262,11 +1277,14 @@ pub mod generic2 {
         }
         /// `{ mctx with dAssignment := mctx.dAssignment.insert mvarId { fvars, mvarIdPending } }`.
         pub fn delayed_lam_0(fvars: Obj, pending: Obj, _b: Obj, _h: Obj, m: Obj, mctx: Obj) -> Obj {
-            use lean_types::lean::metavar_context::{DelayedMetavarAssignment, DelayedMetavarAssignmentApi};
+            use lean_types::lean::metavar_context::{
+                DelayedMetavarAssignment, DelayedMetavarAssignmentApi,
+            };
             let d = DelayedMetavarAssignment::mk(Value::from_obj(fvars), MVarId::from_obj(pending));
             let (mctx, a): (_, PersistentHashMap<MVarId, DelayedMetavarAssignment>) =
                 take_field(MetavarContext::from_obj(mctx), D_ASSIGNMENT);
-            mctx.with_d_assignment(a.insert(MVarId::from_obj(m), d)).into_obj()
+            mctx.with_d_assignment(a.insert(MVarId::from_obj(m), d))
+                .into_obj()
         }
         /// `pure (mctx.levelAssignDepth ≤ (mctx.getLevelDecl mvarId).depth)`.
         pub fn lassignable_lam_0(m: Obj, pure: Obj, mctx: &Obj) -> Obj {
@@ -1341,7 +1359,11 @@ pub mod generic3 {
     }
 
     /// `getDelayedMVarRoot mvarId`: follows the delayed assignments' pending metavariables.
-    pub fn get_delayed_mvar_root(inst_monad: Monad<Obj>, inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
+    pub fn get_delayed_mvar_root(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+    ) -> Obj {
         let q = lean_calls::lean::metavar_context::get_delayed_m_var_assignment_q::<Obj>(
             inst_monad.clone(),
             inst_mctx.clone(),
