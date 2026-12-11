@@ -1056,3 +1056,6 @@ Lean.Doc.runMarkdown = safe::markdown::render::run_markdown
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4243742150._hygCtx._hyg.4 = options_startup::init_fn_internal_parse_quot_with_current_stage
+# register_builtin_option initFns, continued (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1462683259._hygCtx._hyg.4 = options_startup::init_fn_doc_verso
+# pending (startup, off until its landing gate): _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2096677768._hygCtx._hyg.4 = options_startup::init_fn_doc_verso_module

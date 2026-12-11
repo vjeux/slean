@@ -69,3 +69,59 @@ slean_data::builtin_options! {
     init_fn_linter_omit = "linter.omit": Bool = false,
         "enable the 'avoid omit' linter";
 }
+
+// src/Lean/Linter/CheckUnivs.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter";
+    init_fn_linter_check_univs = "linter.checkUnivs": Bool = true,
+        "enable the `checkUnivs` linter, which warns when a declaration has a universe parameter that only ever occurs in a `max u v` together with another parameter, never on its own.";
+}
+
+// src/Lean/Linter/Coe.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter.Coe";
+    init_fn_linter_deprecated_coercions = "linter.deprecatedCoercions": Bool = true,
+        "Validate that no deprecated coercions are used.";
+}
+
+// src/Lean/Linter/ConstructorAsVariable.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter";
+    init_fn_linter_constructor_name_as_variable = "linter.constructorNameAsVariable": Bool = true,
+        "enable the linter that warns when bound variable names are nullary constructor names";
+}
+
+// src/Lean/Linter/DefProp.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter";
+    init_fn_linter_def_prop = "linter.defProp": Bool = true,
+        "enable the `defProp` linter, which warns when a `def` is used to introduce a declaration whose type is a `Prop`; such a declaration should be written using `theorem` instead.";
+}
+
+// src/Lean/Linter/DocsOnAlt.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter";
+    init_fn_linter_tactic_docs_on_alt = "linter.tactic.docsOnAlt": Bool = true,
+        "enable the 'documentation on tactic alternatives' linter";
+}
+
+// src/Lean/Linter/Extra/UnreachableTactic.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter.Extra";
+    init_fn_linter_extra_unreachable_tactic = "linter.extra.unreachableTactic": Bool = false,
+        "enable the 'unreachable tactic' linter";
+}
+
+// src/Lean/Linter/InternalModule.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter";
+    init_fn_linter_core_internal_internal_module = "linter.coreInternal.internalModule": Bool = false,
+        "enable the `internalModule` linter, which warns when a module considered \"internal\" declares a declaration that is not itself \"internal\".";
+}
+
+// src/Lean/Linter/MissingDocs.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter";
+    init_fn_linter_missing_docs = "linter.missingDocs": Bool = false,
+        "enable the 'missing documentation' linter";
+}

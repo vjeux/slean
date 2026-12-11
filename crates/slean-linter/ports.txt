@@ -207,3 +207,12 @@ Lean.Linter.MissingDocs.mkHandlerUnsafe = missing_docs::mk_handler_unsafe
 # pending (startup, off until its landing gate): _private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.3536400388._hygCtx._hyg.4 = options_startup::init_fn_linter_list_variables
 # pending (startup, off until its landing gate): _private.Lean.Linter.Builtin.0.Lean.Linter.initFn._@.Lean.Linter.Builtin.1271794952._hygCtx._hyg.4 = options_startup::init_fn_linter_suspicious_unexpander_patterns
 # pending (startup, off until its landing gate): _private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3596935212._hygCtx._hyg.4 = options_startup::init_fn_linter_omit
+# register_builtin_option initFns, continued (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Linter.CheckUnivs.0.Lean.Linter.initFn._@.Lean.Linter.CheckUnivs.1878690737._hygCtx._hyg.4 = options_startup::init_fn_linter_check_univs
+# pending (startup, off until its landing gate): _private.Lean.Linter.Coe.0.Lean.Linter.Coe.initFn._@.Lean.Linter.Coe.2393295658._hygCtx._hyg.4 = options_startup::init_fn_linter_deprecated_coercions
+# pending (startup, off until its landing gate): _private.Lean.Linter.ConstructorAsVariable.0.Lean.Linter.initFn._@.Lean.Linter.ConstructorAsVariable.4011908533._hygCtx._hyg.4 = options_startup::init_fn_linter_constructor_name_as_variable
+# pending (startup, off until its landing gate): _private.Lean.Linter.DefProp.0.Lean.Linter.initFn._@.Lean.Linter.DefProp.814211969._hygCtx._hyg.4 = options_startup::init_fn_linter_def_prop
+# pending (startup, off until its landing gate): _private.Lean.Linter.DocsOnAlt.0.Lean.Linter.initFn._@.Lean.Linter.DocsOnAlt.861232146._hygCtx._hyg.4 = options_startup::init_fn_linter_tactic_docs_on_alt
+# pending (startup, off until its landing gate): _private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnreachableTactic.3804698830._hygCtx._hyg.4 = options_startup::init_fn_linter_extra_unreachable_tactic
+# pending (startup, off until its landing gate): _private.Lean.Linter.InternalModule.0.Lean.Linter.initFn._@.Lean.Linter.InternalModule.2831130310._hygCtx._hyg.4 = options_startup::init_fn_linter_core_internal_internal_module
+# pending (startup, off until its landing gate): _private.Lean.Linter.MissingDocs.0.Lean.Linter.initFn._@.Lean.Linter.MissingDocs.3645095946._hygCtx._hyg.4 = options_startup::init_fn_linter_missing_docs

@@ -8,3 +8,12 @@ slean_data::builtin_options! {
     init_fn_internal_parse_quot_with_current_stage = "internal.parseQuotWithCurrentStage": Bool = false,
         "(Lean bootstrapping) use parsers from the current stage inside quotations";
 }
+
+// src/Lean/DocString/Extension.lean
+slean_data::builtin_options! {
+    namespace "Lean";
+    init_fn_doc_verso = "doc.verso": Bool = false,
+        "whether to use Verso syntax in docstrings";
+    init_fn_doc_verso_module = "doc.verso.module": Bool = false,
+        "whether to use Verso syntax in module docstrings (falls back to `doc.verso` if not set)";
+}
