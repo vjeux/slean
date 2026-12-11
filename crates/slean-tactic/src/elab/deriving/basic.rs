@@ -113,6 +113,45 @@ pub fn register_deriving_handler(
 pub mod exports {
     use super::*;
 
+    /// `throwDeltaDeriveFailure className declName msg? suffix` (private), at any result type.
+    pub fn throw_delta_derive_failure(
+        m: &mut lean_types::monad::MetaM<'_>,
+        class_name: Name,
+        decl_name: Name,
+        msg: &lean_types::Option<lean_types::lean::message::MessageData>,
+        suffix: lean_types::lean::message::MessageData,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        use lean_types::prelude::*;
+        crate::init_ports();
+        super::delta::throw_delta_derive_failure::<lean_obj::Obj>(
+            m,
+            &class_name,
+            &decl_name,
+            msg.get().cloned(),
+            suffix,
+        )
+    }
+
+    /// `mkInst classExpr declName declVal val` (private): the delta-derived instance's value.
+    pub fn mk_inst(
+        m: &mut lean_types::monad::TermM<'_>,
+        class_expr: lean_types::lean::expr::Expr,
+        decl_name: Name,
+        decl_val: lean_types::lean::expr::Expr,
+        val: lean_types::lean::expr::Expr,
+    ) -> Result<
+        lean_types::lean::elab::deriving::basic::MkInstResult,
+        lean_types::lean::exception::Exception,
+    > {
+        use lean_types::lean::elab::deriving::basic::MkInstResultApi as _;
+        crate::init_ports();
+        let r = super::delta::mk_inst(m, &class_expr, &decl_name, &decl_val, &val)?;
+        Ok(lean_types::lean::elab::deriving::basic::MkInstResult::mk(
+            r.inst_type,
+            r.inst_val,
+        ))
+    }
+
     /// `elabDefDeriving classes decls isNoncomputable cmdRef?`.
     pub fn elab_def_deriving(
         m: &mut lean_types::monad::CommandM<'_>,

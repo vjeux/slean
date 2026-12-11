@@ -917,6 +917,8 @@ Lean.Elab.Tactic.Doc.firstTacticTokens = elab::tactic::doc::exports::first_tacti
 _private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.docCommentMarkdown = elab::tactic::doc::exports::doc_comment_markdown
 Lean.Elab.registerDerivingHandler = elab::deriving::basic::exports::register_deriving_handler
 Lean.Elab.Term.processDefDeriving = elab::deriving::basic::exports::process_def_deriving
+# pending (batch off until the landing gate): _private.Lean.Elab.Deriving.Basic.0.Lean.Elab.Term.throwDeltaDeriveFailure = elab::deriving::basic::exports::throw_delta_derive_failure
+# pending (batch off until the landing gate): _private.Lean.Elab.Deriving.Basic.0.Lean.Elab.Term.mkInst = elab::deriving::basic::exports::mk_inst
 _private.Lean.Elab.Deriving.Basic.0.Lean.Elab.elabDefDeriving = elab::deriving::basic::exports::elab_def_deriving
 _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.traceHint = elab::tactic::split::trace_hint
 # Modules of imports only, swapped whole so the all-Rust startup owns their initializers (spec 016 FR31).
