@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aed006172b0fb7ae
+//! ports.txt fingerprint: 32dcc95e1c1dfa42
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -490,6 +490,18 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_mergeFailures___boxed;
         red_arg l___private_Lean_Elab_App_0__Lean_Elab_Term_mergeFailures___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_mergeFailures___redArg___boxed;
     }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.go._lam_0" = crate::app::add_lval_arg_ty_ctor_msg {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_addLValArg_go___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_addLValArg_go___lam__0___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.go" = crate::app::add_lval_arg_go {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_addLValArg_go(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_obj::LArray<lean_types::lean::elab::arg::Arg>, x3: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x4: bool, x5: lean_types::Option<lean_types::lean::expr::Expr>, x6: lean_types::lean::expr::Expr, x7: lean_types::lean::expr::Expr, x8: lean_obj::Nat, x9: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x10: lean_obj::LArray<lean_types::init::prelude::Name>, x11: bool, x12: slot, x13: slot cell, x14: slot owned, x15: slot cell, x16: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::elab::arg::Arg>, lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_addLValArg_go___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg" = crate::app::add_lval_arg {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_addLValArg(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_obj::LArray<lean_types::lean::elab::arg::Arg>, x3: lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>, x4: lean_types::lean::expr::Expr, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::elab::arg::Arg>, lean_obj::LArray<lean_types::lean::elab::arg::NamedArg>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_addLValArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -590,7 +602,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_autoImplicit, l_Lean_Elab_instEmptyCollectionAutoBoundImplicitContext, l_Lean_Elab_instInhabitedAutoBoundImplicitContext, l_Lean_Elab_instInhabitedAutoBoundImplicitContext_default, l_Lean_Elab_relaxedAutoImplicit];
+    globals [l_Lean_Elab_autoImplicit, l_Lean_Elab_instInhabitedAutoBoundImplicitContext, l_Lean_Elab_instInhabitedAutoBoundImplicitContext_default, l_Lean_Elab_relaxedAutoImplicit];
     scalar_globals [];
     port "_private.Lean.Elab.AutoBound.0.Lean.Elab.isValidAutoBoundSuffix" = crate::auto_bound::is_valid_auto_bound_suffix {
         fn l___private_Lean_Elab_AutoBound_0__Lean_Elab_isValidAutoBoundSuffix(x0: lean_obj::LString) -> bool;
@@ -607,6 +619,7 @@ lean_obj::export! {
     port "Lean.Elab.AutoBoundImplicitContext.push" = crate::auto_bound::push {
         fn l_Lean_Elab_AutoBoundImplicitContext_push(x0: lean_types::lean::elab::auto_bound::AutoBoundImplicitContext, x1: lean_types::lean::expr::Expr) -> lean_types::lean::elab::auto_bound::AutoBoundImplicitContext;
     }
+    global l_Lean_Elab_instEmptyCollectionAutoBoundImplicitContext = crate::auto_bound::inst_empty_collection_auto_bound_implicit_context;
 }
 
 lean_obj::export! {
@@ -1758,7 +1771,6 @@ lean_obj::export! {
         l_Lean_Elab_Command_liftTermElabM___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.liftTermElabM (boxed)
         l_Lean_Elab_Command_liftTermElabM___redArg(O, O, O) -> O; // Lean.Elab.Command.liftTermElabM._redArg def (Object, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_liftTermElabM___redArg___boxed(O, O, O, O) -> O; // Lean.Elab.Command.liftTermElabM._redArg (boxed)
-        l_Lean_Elab_Command_mkState(O, O, O) -> O; // Lean.Elab.Command.mkState def (Object, Object, Object) : Object
         l_Lean_Elab_Command_prevLinterStatesTask(O) -> O; // Lean.Elab.Command.prevLinterStatesTask def (@& TObject, Void) : Object
         l_Lean_Elab_Command_prevLinterStatesTask___boxed(O, O) -> O; // Lean.Elab.Command.prevLinterStatesTask (boxed)
         l_Lean_Elab_Command_registerStatefulLinterImpl(O, O, O, O, O) -> O; // Lean.Elab.Command.registerStatefulLinterImpl def (Erased, Erased, TObject, Object, Object, Void) : Object
@@ -1787,7 +1799,7 @@ lean_obj::export! {
         l_Lean_liftCommandElabM___redArg___boxed(O, O, O, O, O) -> O; // Lean.liftCommandElabM._redArg (boxed)
     ];
     aliases [l_Lean_Elab_Command_LinterStateSpec, l_Lean_Elab_Command_instMonadEvalTermElabMCommandElabM, l_Lean_Elab_Command_instTypeNameMacroExpandedSnapshot];
-    globals [l_Lean_Elab_Command_commandElabAttribute, l_Lean_Elab_Command_instAddErrorMessageContextCommandElabM, l_Lean_Elab_Command_instAddMessageContextCommandElabM, l_Lean_Elab_Command_instInhabitedLinterState, l_Lean_Elab_Command_instMonadCommandElabM, l_Lean_Elab_Command_instMonadQuotationCommandElabM, l_Lean_Elab_Command_instToSnapshotTreeMacroExpandedSnapshot, l_Lean_Elab_Command_lintersRef, l_Lean_Elab_Command_mkMetaContext, l_Lean_Elab_Command_moduleLintersRef, l_Lean_Elab_Command_showPartialSyntaxErrors, l_Lean_Elab_Command_statefulLintersRef, l_Lean_Elab_Command_Linter_name___autoParam, l_Lean_Elab_Command_ModuleLinter_name___autoParam, l_Lean_Elab_Command_wrapAsyncAsSnapshot___auto__1];
+    globals [l_Lean_Elab_Command_commandElabAttribute, l_Lean_Elab_Command_instAddErrorMessageContextCommandElabM, l_Lean_Elab_Command_instAddMessageContextCommandElabM, l_Lean_Elab_Command_instInhabitedLinterState, l_Lean_Elab_Command_instMonadCommandElabM, l_Lean_Elab_Command_instMonadQuotationCommandElabM, l_Lean_Elab_Command_instToSnapshotTreeMacroExpandedSnapshot, l_Lean_Elab_Command_lintersRef, l_Lean_Elab_Command_moduleLintersRef, l_Lean_Elab_Command_showPartialSyntaxErrors, l_Lean_Elab_Command_statefulLintersRef, l_Lean_Elab_Command_Linter_name___autoParam, l_Lean_Elab_Command_ModuleLinter_name___autoParam, l_Lean_Elab_Command_wrapAsyncAsSnapshot___auto__1];
     scalar_globals [];
     port "Lean.Elab.Command.getRef" = crate::command::get_ref {
         fn l_Lean_Elab_Command_getRef(x0: slot, x1: slot cell, x2: void) -> eio lean_types::init::prelude::Syntax via lean_types::monad::CommandM<'_>;
@@ -2053,6 +2065,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Command.0.Lean.Elab.Command.mkTermContext" = crate::command::mk_term_context {
         fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_mkTermContext(x0: &lean_types::lean::elab::command::Context, x1: &lean_types::lean::elab::command::State, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::elab::term::term_elab_m::Context via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_mkTermContext___boxed;
+    }
+    global l_Lean_Elab_Command_mkMetaContext = crate::command::mk_meta_context;
+    port "Lean.Elab.Command.mkState" = crate::command::mk_state {
+        fn l_Lean_Elab_Command_mkState(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::message::MessageLog, x2: lean_types::lean::data::options::Options) -> lean_types::lean::elab::command::State;
     }
 }
 
@@ -3747,7 +3763,7 @@ lean_obj::export! {
         l_Lean_Elab_withSaveParentDeclInfoContext(O, O, O, O, O, O, O) -> O; // Lean.Elab.withSaveParentDeclInfoContext def (Erased, Object, Object, Erased, TObject, TObject, TObject) : TObject
         l_Lean_Elab_withSaveParentDeclInfoContext___redArg(O, O, O, O, O) -> O; // Lean.Elab.withSaveParentDeclInfoContext._redArg def (Object, Object, TObject, TObject, TObject) : TObject
     ];
-    aliases [l_Lean_Elab_instToFormatCustomInfo];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lean.Elab.realizeGlobalConstNoOverloadWithInfo" = crate::info_tree::main::realize_global_const_no_overload_with_info_entry {
@@ -3866,6 +3882,7 @@ lean_obj::export! {
         fn l_Lean_Elab_DelabTermInfo_format(x0: lean_types::lean::elab::info_tree::types::ContextInfo, x1: lean_types::lean::elab::info_tree::types::DelabTermInfo, x2: void) -> eio lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_DelabTermInfo_format___boxed;
     }
+    global l_Lean_Elab_instToFormatCustomInfo = crate::info_tree::main::inst_to_format_custom_info;
 }
 
 lean_obj::export! {
@@ -3893,11 +3910,9 @@ lean_obj::export! {
         l_Lean_Elab_InfoTree_visitM___redArg(O, O, O, O, O) -> O; // Lean.Elab.InfoTree.visitM._redArg def (Object, TObject, TObject, TObject, Object) : TObject
         l_Lean_Elab_InfoTree_visitM_x27(O, O, O, O, O, O) -> O; // Lean.Elab.InfoTree.visitM' def (Erased, Object, TObject, TObject, TObject, Object) : TObject
         l_Lean_Elab_InfoTree_visitM_x27___redArg(O, O, O, O, O) -> O; // Lean.Elab.InfoTree.visitM'._redArg def (Object, TObject, TObject, TObject, Object) : TObject
-        l_Lean_Elab_instOrdHoverableInfoPrio___lam__0(O, O) -> u8; // Lean.Elab.instOrdHoverableInfoPrio._lam_0 def (@& Object, @& Object) : UInt8
-        l_Lean_Elab_instOrdHoverableInfoPrio___lam__0___boxed(O, O) -> O; // Lean.Elab.instOrdHoverableInfoPrio._lam_0 (boxed)
         l___private_Lean_Elab_InfoTree_Util_0__Lean_Elab_InfoTree_visitM_go(O, O, O, O, O, O, O) -> O; // _private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go def (Erased, Erased, Object, TObject, TObject, TObject, Object) : TObject
     ];
-    aliases [l_Lean_Elab_instBEqHoverableInfoPrio, l_Lean_Elab_instMaxHoverableInfoPrio, l_Lean_Elab_instOrdHoverableInfoPrio];
+    aliases [l_Lean_Elab_instBEqHoverableInfoPrio, l_Lean_Elab_instMaxHoverableInfoPrio];
     globals [l_Lean_Elab_instLEHoverableInfoPrio];
     scalar_globals [];
     port "Lean.Elab.InfoTree.collectNodesBottomUp" = crate::info_tree::util::collect_nodes_bottom_up {
@@ -4016,6 +4031,11 @@ lean_obj::export! {
         fn l_Lean_Elab_Info_fmtHover_x3f(x0: lean_types::lean::elab::info_tree::types::ContextInfo, x1: lean_types::lean::elab::info_tree::types::Info, x2: void) -> eio lean_types::Option<lean_types::lean::util::pp_ext::FormatWithInfos>;
         boxed l_Lean_Elab_Info_fmtHover_x3f___boxed;
     }
+    port "Lean.Elab.instOrdHoverableInfoPrio._lam_0" = crate::info_tree::util::inst_ord_hoverable_info_prio_lam_0 {
+        fn l_Lean_Elab_instOrdHoverableInfoPrio___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Elab_instOrdHoverableInfoPrio___lam__0___boxed;
+    }
+    global l_Lean_Elab_instOrdHoverableInfoPrio = crate::info_tree::util::inst_ord_hoverable_info_prio;
 }
 
 lean_obj::export! {
@@ -6511,8 +6531,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Coe, runtime_initialize_Lean_Util_CollectLevelMVars, runtime_initialize_Lean_Linter_Deprecated, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Elab_Attributes, runtime_initialize_Lean_Elab_Level, runtime_initialize_Lean_Elab_PreDefinition_TerminationHint, runtime_initialize_Lean_Elab_DeclarationRange, runtime_initialize_Lean_Elab_WhereFinally, runtime_initialize_Lean_Elab_InfoTree_InlayHints] meta [runtime_initialize_Lean_Parser_Term];
     forward [
-        l_Lean_Elab_Tactic_TacticFinishedSnapshot_transform(O, O) -> O; // Lean.Elab.Tactic.TacticFinishedSnapshot.transform def (Object, Object) : Object
-        l_Lean_Elab_Tactic_TacticParsedSnapshot_applyTransform(O) -> O; // Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform def (Object) : Object
         l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshotInner(O) -> O; // Lean.Elab.Tactic.instInhabitedTacticParsedSnapshotInner def (Erased) : Object
         l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshotInner___redArg() -> O; // Lean.Elab.Tactic.instInhabitedTacticParsedSnapshotInner._redArg def (Void) : Object
         l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshotInner___redArg___boxed(O) -> O; // Lean.Elab.Tactic.instInhabitedTacticParsedSnapshotInner._redArg (boxed)
@@ -6562,10 +6580,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_TacticMVarKind_fieldAutoParam_elim___redArg(O, O) -> O; // Lean.Elab.Term.TacticMVarKind.fieldAutoParam.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Elab_Term_TacticMVarKind_term_elim(O, O, O, O) -> O; // Lean.Elab.Term.TacticMVarKind.term.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Elab_Term_TacticMVarKind_term_elim___redArg(O, O) -> O; // Lean.Elab.Term.TacticMVarKind.term.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Term_TermElabM_toIO(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.toIO def (Erased, Object, Object, Object, @& Object, Object, Object, Object, Void) : Object
-        l_Lean_Elab_Term_TermElabM_toIO___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.toIO (boxed)
-        l_Lean_Elab_Term_TermElabM_toIO___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.toIO._redArg def (Object, Object, Object, @& Object, Object, Object, Object, Void) : Object
-        l_Lean_Elab_Term_TermElabM_toIO___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.TermElabM.toIO._redArg (boxed)
         l_Lean_Elab_Term_UseImplicitLambdaResult_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Term.UseImplicitLambdaResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
         l_Lean_Elab_Term_UseImplicitLambdaResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Term.UseImplicitLambdaResult.ctorElim (boxed)
         l_Lean_Elab_Term_UseImplicitLambdaResult_ctorElim___redArg(O, O) -> O; // Lean.Elab.Term.UseImplicitLambdaResult.ctorElim._redArg def (TObject, TObject) : TObject
@@ -6580,7 +6594,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_instInhabitedTermElabM___redArg___boxed(O) -> O; // Lean.Elab.Term.instInhabitedTermElabM._redArg (boxed)
         l_Lean_Elab_Term_instMonadTermElabM___lam__0___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.instMonadTermElabM._lam_0 (boxed)
         l_Lean_Elab_Term_instMonadTermElabM___lam__1___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.instMonadTermElabM._lam_1 (boxed)
-        l_Lean_Elab_Term_instToStringLVal_levelsToString(O) -> O; // Lean.Elab.Term.instToStringLVal.levelsToString def (TObject) : Object
         l_Lean_Elab_Term_mkFreshBinderName(O, O, O) -> O; // Lean.Elab.Term.mkFreshBinderName def (Erased, Object, Object) : TObject
         l_Lean_Elab_Term_mkFreshBinderName___redArg(O, O) -> O; // Lean.Elab.Term.mkFreshBinderName._redArg def (Object, Object) : TObject
         l_Lean_Elab_Term_mkFreshIdent(O, O, O, O, u8) -> O; // Lean.Elab.Term.mkFreshIdent def (Erased, Object, Object, TObject, UInt8) : TObject
@@ -6629,7 +6642,7 @@ lean_obj::export! {
         l_List_elem___at___00Lean_Elab_Term_levelMVarToParam_spec__0(O, O) -> u8; // List.elem._at_.Lean.Elab.Term.levelMVarToParam.spec_0 def (@& TObject, @& TObject) : UInt8
         l_List_elem___at___00Lean_Elab_Term_levelMVarToParam_spec__0___boxed(O, O) -> O; // List.elem._at_.Lean.Elab.Term.levelMVarToParam.spec_0 (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot, l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_Term_TermElabM_2377040249____hygCtx___hyg_9_, l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_Term_TermElabM_4118479936____hygCtx___hyg_9_, l_Lean_Elab_Term_instInhabitedState, l_Lean_Elab_Term_instInhabitedState_default, l_Lean_Elab_Term_instInhabitedSyntheticMVarDecl, l_Lean_Elab_Term_instInhabitedSyntheticMVarDecl_default, l_Lean_Elab_Term_instInhabitedSyntheticMVarKind, l_Lean_Elab_Term_instInhabitedSyntheticMVarKind_default, l_Lean_Elab_Term_instToStringLVal, l_Lean_Elab_Term_instToStringMVarErrorKind, l_Lean_Elab_Term_instToStringSyntheticMVarKind, l_Lean_Elab_Term_instTypeNameBodyInfo, l_Lean_Elab_Term_instTypeNameCoeExpansionTrace];
+    aliases [l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot, l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_Term_TermElabM_2377040249____hygCtx___hyg_9_, l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_Term_TermElabM_4118479936____hygCtx___hyg_9_, l_Lean_Elab_Term_instInhabitedState, l_Lean_Elab_Term_instInhabitedState_default, l_Lean_Elab_Term_instInhabitedSyntheticMVarDecl, l_Lean_Elab_Term_instInhabitedSyntheticMVarDecl_default, l_Lean_Elab_Term_instInhabitedSyntheticMVarKind, l_Lean_Elab_Term_instInhabitedSyntheticMVarKind_default, l_Lean_Elab_Term_instTypeNameBodyInfo, l_Lean_Elab_Term_instTypeNameCoeExpansionTrace];
     globals [l_Lean_Elab_Tactic_instInhabitedState, l_Lean_Elab_Tactic_instInhabitedState_default, l_Lean_Elab_Tactic_instInhabitedTacticFinishedSnapshot, l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshot, l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshot_default, l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot, l_Lean_Elab_Term_debug_byAsSorry, l_Lean_Elab_Term_derivableRef, l_Lean_Elab_Term_instAddErrorMessageContextTermElabM, l_Lean_Elab_Term_instInhabitedLetRecToLift, l_Lean_Elab_Term_instInhabitedLetRecToLift_default, l_Lean_Elab_Term_instInhabitedLevelMVarErrorInfo, l_Lean_Elab_Term_instInhabitedLevelMVarErrorInfo_default, l_Lean_Elab_Term_instInhabitedMVarErrorInfo, l_Lean_Elab_Term_instInhabitedMVarErrorInfo_default, l_Lean_Elab_Term_instInhabitedMVarErrorKind, l_Lean_Elab_Term_instInhabitedMVarErrorKind_default, l_Lean_Elab_Term_instMonadMacroAdapterTermElabM, l_Lean_Elab_Term_instMonadTermElabM, l_Lean_Elab_Term_termElabAttribute, l_Lean_Elab_Term_useTraceSynthMsg, l_Lean_Parser_Term_elabToSyntax, l_Lean_Elab_Term_wrapAsyncAsSnapshot___auto__1, l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_FixedTermElabRefPointed];
     scalar_globals [];
     port "Lean.Elab.Term.getLevelNames" = crate::term::term_elab_m::get_level_names {
@@ -7305,6 +7318,45 @@ lean_obj::export! {
         boxed l_Lean_Elab_Term_elabToSyntax___boxed;
         red_arg l_Lean_Elab_Term_elabToSyntax___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Term_elabToSyntax___redArg___boxed;
     }
+    port "Lean.Elab.Term.instToStringLVal.levelsToString" = crate::term::term_elab_m::inst_to_string_lval_levels_to_string {
+        fn l_Lean_Elab_Term_instToStringLVal_levelsToString(x0: lean_types::List<lean_types::lean::level::Level>) -> lean_obj::LString;
+    }
+    port "Lean.Elab.Term.instToStringLVal._lam_0" = crate::term::term_elab_m::inst_to_string_lval_fn {
+        fn l_Lean_Elab_Term_instToStringLVal___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Term.instToStringMVarErrorKind._lam_0" = crate::term::term_elab_m::inst_to_string_mvar_error_kind_fn {
+        fn l_Lean_Elab_Term_instToStringMVarErrorKind___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_instToStringMVarErrorKind___lam__0___boxed;
+    }
+    port "Lean.Elab.Term.instToStringSyntheticMVarKind._lam_0" = crate::term::term_elab_m::inst_to_string_synthetic_mvar_kind_fn {
+        fn l_Lean_Elab_Term_instToStringSyntheticMVarKind___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_instToStringSyntheticMVarKind___lam__0___boxed;
+    }
+    global l_Lean_Elab_Term_instToStringLVal = crate::term::term_elab_m::inst_to_string_lval;
+    global l_Lean_Elab_Term_instToStringMVarErrorKind = crate::term::term_elab_m::inst_to_string_mvar_error_kind;
+    global l_Lean_Elab_Term_instToStringSyntheticMVarKind = crate::term::term_elab_m::inst_to_string_synthetic_mvar_kind;
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.collectUnassignedMVars.go" = crate::term::term_elab_m::collect_unassigned_mvars_go {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_collectUnassignedMVars_go(x0: lean_obj::Obj, x1: lean_types::List<lean_types::lean::expr::MVarId>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_collectUnassignedMVars_go___boxed;
+        red_arg l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_collectUnassignedMVars_go___redArg(x0, x1, x2, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_collectUnassignedMVars_go___redArg___boxed;
+    }
+    port "Lean.Elab.Term.TermElabM.toIO" = crate::term::term_elab_m::term_elab_m_to_io {
+        fn l_Lean_Elab_Term_TermElabM_toIO(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: &lean_types::lean::meta::basic::Context, x5: lean_types::lean::meta::basic::State, x6: lean_types::lean::elab::term::term_elab_m::Context, x7: lean_types::lean::elab::term::term_elab_m::TermState, x8: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_types::lean::core_m::State, lean_types::Prod<lean_types::lean::meta::basic::State, lean_types::lean::elab::term::term_elab_m::TermState>>>;
+        boxed l_Lean_Elab_Term_TermElabM_toIO___boxed;
+        red_arg l_Lean_Elab_Term_TermElabM_toIO___redArg(x1, x2, x3, x4 borrowed, x5, x6, x7, void) boxed l_Lean_Elab_Term_TermElabM_toIO___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.TacticFinishedSnapshot.transform" = crate::term::term_elab_m::tactic_finished_snapshot_transform {
+        fn l_Lean_Elab_Tactic_TacticFinishedSnapshot_transform(x0: lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot, x1: lean_types::lean::language::basic::SnapshotTreeTransform) -> lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot;
+    }
+    port "Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform._lam_0" = crate::term::term_elab_m::tactic_parsed_snapshot_apply_transform_finished {
+        fn l_Lean_Elab_Tactic_TacticParsedSnapshot_applyTransform___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform._lam_1" = crate::term::term_elab_m::tactic_parsed_snapshot_apply_transform_inner {
+        fn l_Lean_Elab_Tactic_TacticParsedSnapshot_applyTransform___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform" = crate::term::term_elab_m::tactic_parsed_snapshot_apply_transform {
+        fn l_Lean_Elab_Tactic_TacticParsedSnapshot_applyTransform(x0: lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot) -> lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshotInner<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>;
+    }
 }
 
 lean_obj::export! {
@@ -7347,8 +7399,6 @@ lean_obj::export! {
         l_Lean_Elab_checkSyntaxNodeKindAtNamespaces(O, O, O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKindAtNamespaces def (Erased, Object, Object, Object, TObject, TObject) : TObject
         l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg(O, O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg def (Object, Object, Object, TObject, TObject) : TObject
         l_Lean_Elab_checkSyntaxNodeKind___redArg(O, O, O, O) -> O; // Lean.Elab.checkSyntaxNodeKind._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Elab_expandMacroImpl_x3f(O, O, O, O) -> O; // Lean.Elab.expandMacroImpl? def (Object, TObject, @& Object, Object) : Object
-        l_Lean_Elab_expandMacroImpl_x3f___boxed(O, O, O, O) -> O; // Lean.Elab.expandMacroImpl? (boxed)
         l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation(O, O, O, O, O) -> O; // Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation def (Erased, Erased, TObject, Object, Object) : Object
         l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation___redArg(O, O, O) -> O; // Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg def (TObject, Object, Object) : Object
         l_Lean_Elab_liftMacroM(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM def (Erased, Erased, Object, Object, Object, Object, Object, Object, Object, Object, TObject, @& TObject, Object) : TObject
@@ -7408,6 +7458,10 @@ lean_obj::export! {
     port "Lean.Elab.syntaxNodeKindOfAttrParam" = crate::util::syntax_node_kind_of_attr_param {
         fn l_Lean_Elab_syntaxNodeKindOfAttrParam(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_syntaxNodeKindOfAttrParam___boxed;
+    }
+    port "Lean.Elab.expandMacroImpl?" = crate::util::expand_macro_impl_q {
+        fn l_Lean_Elab_expandMacroImpl_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Syntax, x2: &lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Except<lean_types::init::prelude::Exception, lean_types::init::prelude::Syntax>>>>;
+        boxed l_Lean_Elab_expandMacroImpl_x3f___boxed;
     }
 }
 
@@ -7469,15 +7523,13 @@ lean_obj::export! {
         l_Lean_Language_instInhabitedSnapshotTask_default___redArg(O) -> O; // Lean.Language.instInhabitedSnapshotTask.default._redArg def (TObject) : Object
         l_Lean_Language_instInhabitedTransformedSnap(O, O) -> O; // Lean.Language.instInhabitedTransformedSnap def (Erased, TObject) : Object
         l_Lean_Language_instInhabitedTransformedSnap___redArg(O) -> O; // Lean.Language.instInhabitedTransformedSnap._redArg def (TObject) : Object
-        l_Lean_Language_instToSnapshotTreeDynamicSnapshot___lam__0___boxed(O, O) -> O; // Lean.Language.instToSnapshotTreeDynamicSnapshot._lam_0 (boxed)
         l_Lean_Language_instToSnapshotTreeOption(O, O) -> O; // Lean.Language.instToSnapshotTreeOption def (Erased, Object) : Object
         l_Lean_Language_instToSnapshotTreeOption___redArg(O) -> O; // Lean.Language.instToSnapshotTreeOption._redArg def (Object) : Object
         l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed(O, O, O) -> O; // Lean.Language.instToSnapshotTreeOption._redArg._lam_0 (boxed)
-        l_Lean_Language_instToSnapshotTreeSnapshotLeaf___lam__0___boxed(O, O) -> O; // Lean.Language.instToSnapshotTreeSnapshotLeaf._lam_0 (boxed)
         l_Lean_Language_instToSnapshotTreeTransformedSnap(O, O) -> O; // Lean.Language.instToSnapshotTreeTransformedSnap def (Erased, Object) : Object
         l_Lean_Language_instToSnapshotTreeTransformedSnap___redArg(O) -> O; // Lean.Language.instToSnapshotTreeTransformedSnap._redArg def (Object) : Object
     ];
-    aliases [l_Lean_Language_instImpl_00___x40_Lean_Language_Basic_3093936625____hygCtx___hyg_8_, l_Lean_Language_instInhabitedSnapshotTreeTransform, l_Lean_Language_instInhabitedSnapshotTreeTransform_default, l_Lean_Language_instMonadLiftProcessingMProcessingTIO, l_Lean_Language_instToSnapshotTreeDynamicSnapshot, l_Lean_Language_instToSnapshotTreeSnapshotLeaf, l_Lean_Language_instToSnapshotTreeSnapshotTree, l_Lean_Language_instTypeNameSnapshotLeaf, l_Lean_Language_instTypeNameSnapshotTree];
+    aliases [l_Lean_Language_instImpl_00___x40_Lean_Language_Basic_3093936625____hygCtx___hyg_8_, l_Lean_Language_instInhabitedSnapshotTreeTransform, l_Lean_Language_instInhabitedSnapshotTreeTransform_default, l_Lean_Language_instTypeNameSnapshotLeaf, l_Lean_Language_instTypeNameSnapshotTree];
     globals [l_Lean_Language_SnapshotTask_instInhabitedReportingRange, l_Lean_Language_SnapshotTask_instInhabitedReportingRange_default, l_Lean_Language_Snapshot_instInhabitedDiagnostics, l_Lean_Language_Snapshot_instInhabitedDiagnostics_default, l_Lean_Language_instInhabitedDynamicSnapshot, l_Lean_Language_instInhabitedSnapshot, l_Lean_Language_instInhabitedSnapshotLeaf, l_Lean_Language_instInhabitedSnapshotTree, l_Lean_Language_instInhabitedSnapshotTree_default, l_Lean_Language_maxErrors, l_Lean_Language_printMessageEndPos, l_Lean_Language_Snapshot_desc___autoParam];
     scalar_globals [];
     global l_Lean_Language_Snapshot_Diagnostics_empty = crate::language::basic::diagnostics_empty;
@@ -7603,6 +7655,22 @@ lean_obj::export! {
         fn l_Lean_Language_DynamicSnapshot_ofTyped(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::lean::language::basic::DynamicSnapshot;
         red_arg l_Lean_Language_DynamicSnapshot_ofTyped___redArg(x1, x2, x3);
     }
+    port "Lean.Language.instToSnapshotTreeSnapshotLeaf._lam_0" = crate::language::basic::inst_to_snapshot_tree_snapshot_leaf_fn {
+        fn l_Lean_Language_instToSnapshotTreeSnapshotLeaf___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Language_instToSnapshotTreeSnapshotLeaf___lam__0___boxed;
+    }
+    port "Lean.Language.instToSnapshotTreeDynamicSnapshot._lam_0" = crate::language::basic::inst_to_snapshot_tree_dynamic_snapshot_fn {
+        fn l_Lean_Language_instToSnapshotTreeDynamicSnapshot___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Language_instToSnapshotTreeDynamicSnapshot___lam__0___boxed;
+    }
+    port "Lean.Language.instMonadLiftProcessingMProcessingTIO._lam_0" = crate::language::basic::inst_monad_lift_processing_m_fn {
+        fn l_Lean_Language_instMonadLiftProcessingMProcessingTIO___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Language_instMonadLiftProcessingMProcessingTIO___lam__0___boxed;
+    }
+    global l_Lean_Language_instToSnapshotTreeSnapshotLeaf = crate::language::basic::inst_to_snapshot_tree_snapshot_leaf;
+    global l_Lean_Language_instToSnapshotTreeDynamicSnapshot = crate::language::basic::inst_to_snapshot_tree_dynamic_snapshot;
+    global l_Lean_Language_instToSnapshotTreeSnapshotTree = crate::language::basic::inst_to_snapshot_tree_snapshot_tree;
+    global l_Lean_Language_instMonadLiftProcessingMProcessingTIO = crate::language::basic::inst_monad_lift_processing_m_processing_t_io;
 }
 
 lean_obj::export! {
