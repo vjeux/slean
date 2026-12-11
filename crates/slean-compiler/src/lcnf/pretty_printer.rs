@@ -927,3 +927,8 @@ static INST_TO_FORMAT_CTOR_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
 pub fn inst_to_format_ctor_info() -> lean_obj::Obj {
     INST_TO_FORMAT_CTOR_INFO.get().clone()
 }
+
+/// `indentD f` (the module's private abbreviation of `Std.Format.indentD`).
+pub fn indent_d_entry(f: Format) -> Format {
+    lean_calls::init::data::format::basic::indent_d(f)
+}

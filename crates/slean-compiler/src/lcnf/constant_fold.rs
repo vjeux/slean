@@ -2919,3 +2919,18 @@ pub fn register_folder_entry(
     });
     Ok(())
 }
+
+/// `getFolderCoreUnsafe env opts declName`: `declName`'s value as a `Folder`
+/// (`env.evalConstCheck Folder opts ``Folder declName`), or the error.
+pub fn get_folder_core_unsafe_entry(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    decl_name: Name,
+) -> Obj {
+    lean_calls::lean::environment::eval_const_check(
+        env,
+        opts,
+        name(&["Lean", "Compiler", "LCNF", "Simp", "ConstantFold", "Folder"]),
+        decl_name,
+    )
+}
