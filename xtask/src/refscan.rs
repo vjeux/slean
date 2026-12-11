@@ -133,7 +133,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .and_then(|i| args.get(i + 1))
         .cloned();
     if let Some(m) = &module {
-        return run_module(&root, &lean_c, &mathlib, m);
+        // --all: also every source declaration with compiled code (Lean sources from --lean-src,
+        // default target/lean4/src).
+        let src = value("--lean-src").unwrap_or_else(|| root.join("target/lean4/src"));
+        let all = args.iter().any(|a| a == "--all");
+        return run_module(&root, &lean_c, &mathlib, m, all.then_some(src.as_path()));
     }
     if names.is_empty() {
         return Err(USAGE.into());
@@ -525,7 +529,13 @@ pub fn module_live(
 
 /// `refscan --module M`: each declaration in M's forward lists, unreferenced when M's compiled
 /// code is dead for it (module_live) and no hand-written Rust names it.
-fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Result<(), String> {
+fn run_module(
+    root: &Path,
+    lean_c: &Path,
+    mathlib: &Path,
+    module: &str,
+    all_src: Option<&Path>,
+) -> Result<(), String> {
     use std::collections::HashSet;
     let file = lean_c.join(module.replace('.', "/") + ".c");
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -614,8 +624,36 @@ fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Resul
         outside.len(),
         names.len()
     );
+    // The names judged: the forwarded ones, and with --all every source declaration with compiled
+    // code in M (its public or private symbol), forwarded or not (elaborator core, Dec 10: Left
+    // declarations in no forward list close by the same evidence).
+    let mut judged: Vec<String> = names.clone();
+    if let Some(src) = all_src {
+        let rel = module.replace('.', "/") + ".lean";
+        let path = [src.join(&rel), src.join("lake").join(&rel)]
+            .into_iter()
+            .find(|p| p.exists())
+            .ok_or_else(|| format!("{module}: no source under {}", src.display()))?;
+        let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        for c in crate::port_context::chunks(&text) {
+            if crate::remaining::no_code(&c) || c.name.contains('<') {
+                continue;
+            }
+            let private = format!("_private.{module}.0.{}", c.name);
+            let n = if decls.contains(&c_symbol(&c.name)) {
+                c.name.clone()
+            } else if decls.contains(&c_symbol(&private)) {
+                private
+            } else {
+                continue;
+            };
+            if !judged.contains(&n) {
+                judged.push(n);
+            }
+        }
+    }
     let mut unreferenced = 0;
-    for n in &names {
+    for n in &judged {
         let sym = c_symbol(n);
         let o = code_owner(&sym);
         if rust_named.contains(n) {
@@ -639,8 +677,8 @@ fn run_module(root: &Path, lean_c: &Path, mathlib: &Path, module: &str) -> Resul
         }
     }
     println!(
-        "refscan --module {module}: {unreferenced} of {} forwarded name(s) unreferenced",
-        names.len()
+        "refscan --module {module}: {unreferenced} of {} name(s) unreferenced",
+        judged.len()
     );
     Ok(())
 }
