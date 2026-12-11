@@ -922,7 +922,7 @@ fn ports_tails(dir: &Path) -> Vec<(std::path::PathBuf, Vec<String>)> {
                 kept.append(&mut lines);
                 continue;
             }
-            if inside && !l.trim().is_empty() && !l.contains(" = derived::") {
+            if inside && !l.trim().is_empty() && !is_generated_line(l) {
                 kept.push(l.to_string());
             }
             if after && !l.trim().is_empty() {
@@ -1354,7 +1354,7 @@ fn tail_culprits<'a>(dir: &Path, set: &[&'a Branch]) -> Vec<&'a Branch> {
                 after = false;
                 continue;
             }
-            if !l.trim().is_empty() && (after || (inside && !l.contains(" = derived::"))) {
+            if !l.trim().is_empty() && (after || (inside && !is_generated_line(l))) {
                 out.push(l.to_string());
             }
         }
@@ -1516,6 +1516,10 @@ mod tails_tests {
              X.instBEqY.beq = derived::x_beq\n\
              # pending (init! would interpret): X.instBEqY = derived::x_inst\n\
              # ---- end of derived instances ----\n\
+             # ---- generated constants ----\n\
+             Y.c = gen_constants::c_y\n\
+             # pending (generated constants, interpreted): Y.d = gen_constants::c_d\n\
+             # ---- end of generated constants ----\n\
              B = b::g\n",
         )
         .unwrap();
@@ -1524,7 +1528,12 @@ mod tails_tests {
         assert!(lines.iter().any(|l| *l == "Lean.M = module"), "{lines:?}");
         assert!(lines.iter().any(|l| *l == "B = b::g"), "{lines:?}");
         // Positive control: the generated lines and the hand line above the header are not at risk.
-        assert!(!lines.iter().any(|l| l.contains("derived::")), "{lines:?}");
+        assert!(
+            !lines
+                .iter()
+                .any(|l| l.contains("derived::") || l.contains("gen_constants::")),
+            "{lines:?}"
+        );
         assert!(!lines.iter().any(|l| *l == "A = a::f"), "{lines:?}");
         // A regeneration that drops the inside line is reported.
         std::fs::write(
@@ -1541,4 +1550,11 @@ mod tails_tests {
         assert!(dropped[0].contains("Lean.M = module"), "{dropped:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// A line a generated ports.txt block writes itself: `NAME = derived::fn` (spec 002 FR17's derived
+/// instances) or `NAME = gen_constants::c_…` (spec 016's generated constants), pending forms
+/// included. Anything else inside a block is hand-written, and a regeneration would drop it.
+fn is_generated_line(l: &str) -> bool {
+    l.contains(" = derived::") || l.contains(" = gen_constants::") || l.contains(" = gen_")
 }
