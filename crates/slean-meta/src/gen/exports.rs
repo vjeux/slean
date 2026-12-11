@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b4e883e76b74e892
+//! ports.txt fingerprint: 68e289349d95735d
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6202,6 +6202,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_aclt_pending;
+    port "Lean.Expr.ctorWeight" = crate::ac_lt::exports::ctor_weight {
+        fn l_Lean_Expr_ctorWeight(x0: &lean_types::lean::expr::Expr) -> u8;
+        boxed l_Lean_Expr_ctorWeight___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_basic_pending;
     port "Lean.Meta.mkLevelStuckErrorMessage" = crate::meta_basic::exports::mk_level_stuck_error_message {
         fn l_Lean_Meta_mkLevelStuckErrorMessage(x0: lean_types::lean::meta::basic::PostponedEntry, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaM<'_>;
@@ -6260,6 +6268,28 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_exprdefeq_pending;
+    port "Lean.Meta.withImplicitConfig" = crate::expr_def_eq::exports::with_implicit_config_e {
+        fn l_Lean_Meta_withImplicitConfig(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withImplicitConfig___boxed;
+        red_arg l_Lean_Meta_withImplicitConfig___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_withImplicitConfig___redArg___boxed;
+    }
+    port "Lean.Meta.withExactInstancesConfig" = crate::expr_def_eq::exports::with_exact_instances_config_e {
+        fn l_Lean_Meta_withExactInstancesConfig(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withExactInstancesConfig___boxed;
+        red_arg l_Lean_Meta_withExactInstancesConfig___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_withExactInstancesConfig___redArg___boxed;
+    }
+    port "Lean.Meta.isDefEqBindingDomain" = crate::expr_def_eq::exports::is_def_eq_binding_domain_e {
+        fn l_Lean_Meta_isDefEqBindingDomain(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isDefEqBindingDomain___boxed;
+    }
+    port "Lean.Meta.whenUndefDo" = crate::expr_def_eq::exports::when_undef_do_e {
+        fn l_Lean_Meta_whenUndefDo(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_whenUndefDo___boxed;
+    }
 }
 
 lean_obj::export! {

@@ -3386,6 +3386,53 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// Runs the Lean action `k : MetaM α`.
+    fn run_lean_action(m: &mut MetaM<'_>, k: &lean_obj::Obj) -> MetaResult<lean_obj::Obj> {
+        lean_obj::closure::Closure::cast_ref(k)
+            .call(m, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+    /// `withImplicitConfig x` with `x` a Lean action.
+    pub fn with_implicit_config_e(
+        m: &mut MetaM<'_>,
+        x: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        super::with_implicit_config(m, |m| run_lean_action(m, &x))
+    }
+    /// `withExactInstancesConfig x` with `x` a Lean action.
+    pub fn with_exact_instances_config_e(
+        m: &mut MetaM<'_>,
+        x: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        super::with_exact_instances_config(m, |m| run_lean_action(m, &x))
+    }
+    /// `isDefEqBindingDomain fvars ds₂ k` with `k` a Lean action.
+    pub fn is_def_eq_binding_domain_e(
+        m: &mut MetaM<'_>,
+        fvars: LArray<Expr>,
+        ds2: LArray<Expr>,
+        k: lean_obj::Obj,
+    ) -> MetaResult<bool> {
+        let fvars: Vec<Expr> = fvars.iter().cloned().collect();
+        let ds2: Vec<Expr> = ds2.iter().cloned().collect();
+        super::is_def_eq_binding_domain(m, &fvars, &ds2, 0, &mut |m| {
+            run_lean_action(m, &k).map(|b| b.unbox() == Some(1))
+        })
+    }
+    /// `whenUndefDo x k`: `x`'s answer, or `k` when it is `undef` (both Lean actions).
+    pub fn when_undef_do_e(
+        m: &mut MetaM<'_>,
+        x: lean_obj::Obj,
+        k: lean_obj::Obj,
+    ) -> MetaResult<bool> {
+        // `LBool`: false, true, undef.
+        match run_lean_action(m, &x)?.unbox() {
+            Some(0) => Ok(false),
+            Some(1) => Ok(true),
+            _ => run_lean_action(m, &k).map(|b| b.unbox() == Some(1)),
+        }
+    }
+
     /// `respectTransparencyAtTypes` in `CoreM`: both option flags set.
     pub fn respect_transparency_at_types_core(
         m: &mut slean_core::rt::core_m::CoreM<'_>,
