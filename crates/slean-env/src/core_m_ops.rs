@@ -1440,7 +1440,11 @@ pub fn core_m_to_io_prime(
     core_m_to_io(x, ctx, s).map(|p| p.fst().clone())
 }
 
-/// `id`, as the closure `withConsistentCtx` passes to `withOptions` (a closed term).
+/// `id` as a closure (a closed term): what `withConsistentCtx` passes to `withOptions`, and
+/// `reportViolation`'s `Inhabited` default.
+pub(crate) fn id_fn() -> &'static Obj {
+    ID_FN.get()
+}
 static ID_FN: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     lean_obj::closure::Closure::from_fn_with(vec![], 1, |_c, mut args| args.remove(0)).into_obj()
 });

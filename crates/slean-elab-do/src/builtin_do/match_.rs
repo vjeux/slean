@@ -11,7 +11,6 @@ use crate::do_::basic::{
 use crate::do_::infer_control_info::{control_info_alternative, infer_control_info_seq};
 use crate::do_::pattern_var::{get_patterns_vars_ex, is_kind};
 use crate::quote::Q;
-use lean_calls::lean::elab::builtin_do::r#match as orig;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
@@ -386,8 +385,11 @@ pub fn elab_match_alt(
                         }
                         Ok(Prod::new(lhs4.clone(), rhs).into_obj())
                     });
-                    let decls = lhs3.fvar_decls().clone();
-                    orig::with_local_instances_match(m, &decls, body.into_obj())
+                    let decls: Vec<_> = lhs3.fvar_decls().iter().cloned().collect();
+                    slean_elab::term::term_elab_m::with_local_instances_with(m, &decls, |t| {
+                        body.call(t, vec![])
+                            .map_err(lean_types::lean::exception::Exception::from_obj)
+                    })
                 });
                 lean_calls::lean::elab::r#match::with_eqs::<Obj>(
                     m,
@@ -432,9 +434,8 @@ pub fn elab_match_alts(
         lean_calls::lean::elab::r#match::expand_macros_in_patterns(&k, alts.clone(), ctx, st)
             .into_obj()
     });
-    let alts = LArray::<MatchAltView>::from_obj(
-        lean_calls::lean::elab::r#do::basic::lift_macro_m_do(m, expand.into_obj())?,
-    );
+    let alts =
+        LArray::<MatchAltView>::from_obj(slean_elab::util::lift_macro_m(m, &expand.into_obj())?);
     let gamma = dm::ctx(m).do_block_result_type().clone();
     let m_gamma = mk_monad_app(m, gamma)?;
     let match_type = mk_dep_match_motive(dm::term(m), &discrs, m_gamma)?;
@@ -489,19 +490,27 @@ pub fn compile_match(
         matcher_result.clone(),
     )?;
     dm::run_meta(m, matcher_result.add_matcher(), vec![])?;
-    let k = dm::do_fn(2, |m, args| {
-        let xs = LArray::<Expr>::from_obj(args[0].clone());
-        let match_type = Expr::from_obj(args[1].clone());
-        Ok(crate::do_::basic::mk_lambda_fvars(m, &xs, match_type)?.into_obj())
-    });
-    let motive = Expr::from_obj(orig::forall_bounded_telescope_match(
-        m,
+    // `forallBoundedTelescope matchType numDiscrs fun xs matchType => mkLambdaFVars xs matchType`
+    let motive = slean_elab::term::term_elab_m::forall_bounded_telescope_with(
+        dm::term(m),
         match_type,
-        LOption::some(Nat::small(num_discrs)),
-        k.into_obj(),
+        Some(num_discrs),
         false,
         false,
-    )?);
+        |t, xs, body| {
+            let xs = LArray::from_vec(xs.to_vec());
+            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                t.inner_mut(),
+                &xs,
+                body,
+                false,
+                true,
+                false,
+                true,
+                1,
+            )
+        },
+    )?;
     let r = lean_calls::lean::expr::mk_app(matcher_result.matcher().clone(), motive);
     let r = discrs.iter().fold(r, |r, d| {
         lean_calls::lean::expr::mk_app(r, d.expr().clone())
@@ -771,9 +780,7 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
         )
         .into_obj()
     });
-    let stx_new = LOption::<Syntax>::from_obj(
-        lean_calls::lean::elab::builtin_do::r#let::lift_macro_m_do(m, x.into_obj())?,
-    );
+    let stx_new = LOption::<Syntax>::from_obj(slean_elab::util::lift_macro_m(m, &x.into_obj())?);
     if let Some(stx_new) = stx_new.get().cloned() {
         return with_macro_expansion_elab(m, s, stx_new, dec);
     }
@@ -894,12 +901,9 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
                     .into_obj())
                 });
                 return Ok(Expr::from_obj(
-                    lean_calls::lean::elab::builtin_do::r#let::with_macro_expansion_do(
-                        m,
-                        s,
-                        new_stx,
-                        k.into_obj(),
-                    )?,
+                    slean_elab::term::term_elab_m::with_macro_expansion_do(m, s, new_stx, |m| {
+                        crate::dm::run(m, k.as_obj(), vec![])
+                    })?,
                 ));
             }
         }
@@ -966,12 +970,9 @@ fn with_macro_expansion_elab(
         .into_obj())
     });
     Ok(Expr::from_obj(
-        lean_calls::lean::elab::builtin_do::r#let::with_macro_expansion_do(
-            m,
-            stx,
-            stx_new,
-            k.into_obj(),
-        )?,
+        slean_elab::term::term_elab_m::with_macro_expansion_do(m, stx, stx_new, |m| {
+            crate::dm::run(m, k.as_obj(), vec![])
+        })?,
     ))
 }
 
