@@ -23,6 +23,21 @@ pub enum BuiltinKind {
     DocString = 1,
     /// `addBuiltinDeclarationRanges`.
     DeclRange = 2,
+    /// `registerBuiltinSimproc` / `registerBuiltinDSimproc` (a hygienic `declare_N` entry,
+    /// spec 016 FR44).
+    SimprocDecl = 3,
+    /// `addSimprocBuiltinAttr` (`@[builtin_simproc]`'s `simp` set).
+    SimprocAttr = 4,
+    /// `addSEvalprocBuiltinAttr` (the `seval` set).
+    SEvalprocAttr = 5,
+    /// `registerBuiltinCbvSimproc` (`@[builtin_cbv_simproc]`'s declaration).
+    CbvSimprocDecl = 6,
+    /// `addCbvSimprocBuiltinAttr`.
+    CbvSimprocAttr = 7,
+    /// `registerBuiltinUpwardPropagator` (`@[builtin_grind_propagator ↑]`).
+    GrindUpPropagator = 8,
+    /// `registerBuiltinDownwardPropagator` (`@[builtin_grind_propagator ↓]`).
+    GrindDownPropagator = 9,
 }
 
 /// The `KeyedDeclsAttribute` table a keyed builtin attribute adds to.
@@ -35,6 +50,22 @@ pub enum BuiltinTable {
     Tactic,
     /// `Lean.Elab.Command.commandElabAttribute` (`@[builtin_command_elab]`).
     CommandElab,
+    /// `Lean.Elab.Tactic.Grind.grindTacElabAttribute` (`@[builtin_grind_tactic]`).
+    GrindTactic,
+    /// `Lean.Elab.macroAttribute` (`@[builtin_macro]`).
+    Macro,
+    /// `Lean.Elab.Tactic.Grind.symSimprocElabAttribute` (`@[builtin_sym_simproc]`).
+    SymSimproc,
+    /// `Lean.Elab.Tactic.Grind.symDSimprocElabAttribute` (`@[builtin_sym_dsimproc]`).
+    SymDSimproc,
+    /// `Lean.Elab.Tactic.Grind.symDischargerElabAttribute` (`@[builtin_sym_discharger]`).
+    SymDischarger,
+    /// `Lean.PrettyPrinter.formatterAttribute` (a parser's `X.formatter`).
+    Formatter,
+    /// `Lean.PrettyPrinter.parenthesizerAttribute` (a parser's `X.parenthesizer`).
+    Parenthesizer,
+    /// `Lean.PrettyPrinter.categoryParenthesizerAttribute` (a syntax category's parenthesizer).
+    CategoryParenthesizer,
 }
 
 /// A position of a declaration range: line, column and UTF-16 column.
@@ -58,6 +89,45 @@ pub enum BuiltinData {
         range: (BuiltinPos, BuiltinPos),
         selection: (BuiltinPos, BuiltinPos),
     },
+    /// `registerBuiltinSimproc decl keys proc` (`registerBuiltinDSimproc` when `dsimproc`): the
+    /// simproc's discrimination-tree keys, one string per key (`c:<name>:<arity>`, `*`, `o`,
+    /// `->`, `n:<nat>`, `s:<string>`, `p:<structure>:<index>:<arity>`), and the closure of the
+    /// declaration (its boxed entry `boxed` of `arity` arguments).
+    SimprocDecl {
+        dsimproc: bool,
+        keys: &'static [&'static str],
+        boxed: &'static str,
+        arity: u32,
+    },
+    /// `addSimprocBuiltinAttr decl post proc` (`addSEvalprocBuiltinAttr` when `seval`), `proc` the
+    /// declaration's closure as `Sum.inl` (`Sum.inr` when `dsimproc`).
+    SimprocAttr {
+        seval: bool,
+        post: bool,
+        dsimproc: bool,
+        boxed: &'static str,
+        arity: u32,
+    },
+    /// `registerBuiltinCbvSimproc decl keys proc` (keys as [`BuiltinData::SimprocDecl`]'s).
+    CbvSimprocDecl {
+        keys: &'static [&'static str],
+        boxed: &'static str,
+        arity: u32,
+    },
+    /// `addCbvSimprocBuiltinAttr decl phase proc`, `phase` the `CbvSimprocPhase` (`pre` 0, `eval`
+    /// 1, `post` 2).
+    CbvSimprocAttr {
+        phase: u8,
+        boxed: &'static str,
+        arity: u32,
+    },
+    /// `registerBuiltinUpwardPropagator decl proc` (`registerBuiltinDownwardPropagator` when not
+    /// `up`).
+    GrindPropagator {
+        up: bool,
+        boxed: &'static str,
+        arity: u32,
+    },
 }
 
 /// A registration of the declaration `decl` of `module` (both Lean names, printed), run when the
@@ -76,6 +146,13 @@ impl BuiltinEntry {
             BuiltinData::Keyed { .. } => BuiltinKind::Declare,
             BuiltinData::DocString { .. } => BuiltinKind::DocString,
             BuiltinData::DeclRange { .. } => BuiltinKind::DeclRange,
+            BuiltinData::SimprocDecl { .. } => BuiltinKind::SimprocDecl,
+            BuiltinData::SimprocAttr { seval: false, .. } => BuiltinKind::SimprocAttr,
+            BuiltinData::SimprocAttr { seval: true, .. } => BuiltinKind::SEvalprocAttr,
+            BuiltinData::CbvSimprocDecl { .. } => BuiltinKind::CbvSimprocDecl,
+            BuiltinData::CbvSimprocAttr { .. } => BuiltinKind::CbvSimprocAttr,
+            BuiltinData::GrindPropagator { up: true, .. } => BuiltinKind::GrindUpPropagator,
+            BuiltinData::GrindPropagator { up: false, .. } => BuiltinKind::GrindDownPropagator,
         }
     }
 }

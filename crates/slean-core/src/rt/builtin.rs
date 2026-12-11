@@ -34,6 +34,28 @@ fn table(t: BuiltinTable) -> &'static KeyedDeclsAttribute<Obj> {
         }
         BuiltinTable::Tactic => lean_calls::lean::elab::tactic::basic::TACTIC_ELAB_ATTRIBUTE.get(),
         BuiltinTable::CommandElab => lean_calls::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get(),
+        BuiltinTable::GrindTactic => {
+            lean_calls::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE.get()
+        }
+        BuiltinTable::Macro => lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
+        BuiltinTable::SymSimproc => {
+            lean_calls::lean::elab::tactic::grind::simproc_dsl::SYM_SIMPROC_ELAB_ATTRIBUTE.get()
+        }
+        BuiltinTable::SymDSimproc => {
+            lean_calls::lean::elab::tactic::grind::d_simproc_dsl::SYM_D_SIMPROC_ELAB_ATTRIBUTE.get()
+        }
+        BuiltinTable::SymDischarger => {
+            lean_calls::lean::elab::tactic::grind::simproc_dsl::SYM_DISCHARGER_ELAB_ATTRIBUTE.get()
+        }
+        BuiltinTable::Formatter => {
+            lean_calls::lean::pretty_printer::formatter::FORMATTER_ATTRIBUTE.get()
+        }
+        BuiltinTable::Parenthesizer => {
+            lean_calls::lean::pretty_printer::parenthesizer::PARENTHESIZER_ATTRIBUTE.get()
+        }
+        BuiltinTable::CategoryParenthesizer => {
+            lean_calls::lean::pretty_printer::parenthesizer::CATEGORY_PARENTHESIZER_ATTRIBUTE.get()
+        }
     }
 }
 
@@ -63,6 +85,57 @@ fn registered(map: &Obj, decl: &Name) -> Option<Obj> {
     let cmp =
         |a: &Obj, b: &Obj| lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b));
     lean_containers::tree_map::raw::get_entry(&cmp, &m, decl.as_obj()).map(|(_, v)| v.clone())
+}
+
+/// A simproc key of the registry's form (lean-obj's `BuiltinData::SimprocDecl`) as a
+/// `DiscrTree.Key`.
+fn simproc_key(k: &str) -> lean_types::lean::meta::discr_tree::types::Key {
+    use lean_types::lean::expr::{Literal, LiteralApi as _};
+    use lean_types::lean::meta::discr_tree::types::{Key, KeyApi as _};
+    let nat = |s: &str| Nat::from_u64(s.parse::<u64>().expect("a simproc key's number"));
+    match k {
+        "*" => Key::star(),
+        "o" => Key::other(),
+        "->" => Key::arrow(),
+        _ => match k.split_once(':') {
+            Some(("c", rest)) => {
+                let (n, a) = rest.rsplit_once(':').expect("`c:<name>:<arity>`");
+                Key::r#const(name(n), nat(a))
+            }
+            Some(("n", v)) => Key::lit(Literal::nat_val(nat(v))),
+            Some(("s", v)) => Key::lit(Literal::str_val(LString::new(v))),
+            Some(("p", rest)) => {
+                let mut it = rest.rsplitn(3, ':');
+                let (Some(a), Some(i), Some(n)) = (it.next(), it.next(), it.next()) else {
+                    panic!("`p:<structure>:<index>:<arity>`")
+                };
+                Key::proj(name(n), nat(i), nat(a))
+            }
+            _ => panic!("simproc key `{k}`"),
+        },
+    }
+}
+
+/// A simproc's keys (lean-obj's form) as `Array DiscrTree.Key`, multi-threaded.
+fn simproc_keys(keys: &[&str]) -> lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key> {
+    shared(lean_obj::LArray::from_vec(
+        keys.iter().map(|k| simproc_key(k)).collect(),
+    ))
+}
+
+/// The keys the original registered for `decl` in a builtin simproc declarations ref
+/// (`BuiltinSimprocs`' or `BuiltinCbvSimprocs`' `keys` map, the structure's first field).
+fn registered_simproc_keys(decls_ref: &Obj, decl: &Name) -> Option<Obj> {
+    let s = lean_obj::monad::LeanRef::<Obj>::new(decls_ref.clone())
+        .expect("a builtin simproc declarations IO.Ref")
+        .get();
+    let keys = s
+        .ctor()
+        .expect("a BuiltinSimprocs structure")
+        .field(0)
+        .clone();
+    let ops = lean_containers::key::Static::<Name>::OPS;
+    lean_containers::hash_map::raw::find_entry(&ops, &keys, decl.as_obj()).map(|(_, v)| v.clone())
 }
 
 /// Performs the entry's registration (`Err`: the `IO.Error`). In check mode
@@ -102,6 +175,95 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 lean_obj::builtin::check(e.module, e.decl, what, original.as_ref(), &ours);
             }
             add_builtin_declaration_ranges(decl, ranges)
+        }
+        // spec 016 FR44: under check mode the original registered first; a second declaration
+        // would throw ("already declared") and a second attribute would add the simproc twice,
+        // so the entry compares its keys and registers nothing.
+        BuiltinData::SimprocDecl {
+            dsimproc,
+            keys,
+            boxed,
+            arity,
+        } => {
+            use lean_calls::lean::meta::tactic::simp::simproc as sp;
+            let keys = simproc_keys(keys);
+            if checking {
+                let original = registered_simproc_keys(sp::BUILTIN_SIMPROC_DECLS_REF.get(), &decl);
+                let ours = keys.clone().into_obj();
+                lean_obj::builtin::check(
+                    e.module,
+                    e.decl,
+                    "simproc keys",
+                    original.as_ref(),
+                    &ours,
+                );
+                return Ok(());
+            }
+            let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            if *dsimproc {
+                sp::register_builtin_d_simproc(decl, keys, proc)
+            } else {
+                sp::register_builtin_simproc(decl, keys, proc)
+            }
+        }
+        BuiltinData::SimprocAttr {
+            seval,
+            post,
+            dsimproc,
+            boxed,
+            arity,
+        } => {
+            use lean_calls::lean::meta::tactic::simp::simproc as sp;
+            use lean_types::init::core::{Sum, SumApi as _};
+            if checking {
+                return Ok(());
+            }
+            let f = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            let proc = shared(if *dsimproc { Sum::inr(f) } else { Sum::inl(f) });
+            if *seval {
+                sp::add_s_evalproc_builtin_attr(decl, *post, proc)
+            } else {
+                sp::add_simproc_builtin_attr(decl, *post, proc)
+            }
+        }
+        BuiltinData::CbvSimprocDecl { keys, boxed, arity } => {
+            use lean_calls::lean::meta::tactic::cbv::cbv_simproc as cbv;
+            let keys = simproc_keys(keys);
+            if checking {
+                let decls = cbv::BUILTIN_CBV_SIMPROC_DECLS_REF.get();
+                let original = registered_simproc_keys(decls, &decl);
+                let ours = keys.clone().into_obj();
+                let what = "cbv simproc keys";
+                lean_obj::builtin::check(e.module, e.decl, what, original.as_ref(), &ours);
+                return Ok(());
+            }
+            let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            cbv::register_builtin_cbv_simproc(decl, keys, proc)
+        }
+        BuiltinData::CbvSimprocAttr {
+            phase,
+            boxed,
+            arity,
+        } => {
+            if checking {
+                return Ok(());
+            }
+            let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            lean_calls::lean::meta::tactic::cbv::cbv_simproc::add_cbv_simproc_builtin_attr(
+                decl, *phase, proc,
+            )
+        }
+        BuiltinData::GrindPropagator { up, boxed, arity } => {
+            use lean_calls::lean::meta::tactic::grind::propagator_attr as pa;
+            if checking {
+                return Ok(());
+            }
+            let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            if *up {
+                pa::register_builtin_upward_propagator(decl, proc)
+            } else {
+                pa::register_builtin_downward_propagator(decl, proc)
+            }
         }
     };
     r.map(|_| ()).map_err(|e| e.into_obj())

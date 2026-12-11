@@ -5465,6 +5465,8 @@ lean::meta::tactic::grind::pp::pp_expr_array
 lean::meta::tactic::grind::pp::pp_q
 lean::meta::tactic::grind::pp::pp_state
 lean::meta::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF
+lean::meta::tactic::grind::propagator_attr::register_builtin_downward_propagator
+lean::meta::tactic::grind::propagator_attr::register_builtin_upward_propagator
 lean::meta::tactic::grind::simp::preprocess_light
 lean::meta::tactic::grind::simp::push_new_fact
 lean::meta::tactic::grind::simp_util::get_simp_context
@@ -5729,11 +5731,15 @@ lean::meta::tactic::simp::simproc::SIMPROC_DECL_EXT
 lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION
 lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF
 lean::meta::tactic::simp::simproc::SIMPROC_S_EVAL_EXTENSION
+lean::meta::tactic::simp::simproc::add_s_evalproc_builtin_attr
+lean::meta::tactic::simp::simproc::add_simproc_builtin_attr
 lean::meta::tactic::simp::simproc::get_s_eval_simprocs
 lean::meta::tactic::simp::simproc::get_simproc_decl_keys_q
 lean::meta::tactic::simp::simproc::get_simproc_extension_q
 lean::meta::tactic::simp::simproc::is_builtin_simproc
 lean::meta::tactic::simp::simproc::is_simproc
+lean::meta::tactic::simp::simproc::register_builtin_d_simproc
+lean::meta::tactic::simp::simproc::register_builtin_simproc
 lean::meta::tactic::simp::simproc::register_simproc
 lean::meta::tactic::simp::simproc::register_simproc_attr
 lean::meta::tactic::simp::simproc::simp_attr_name_to_simproc_attr_name

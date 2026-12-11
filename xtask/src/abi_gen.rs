@@ -512,13 +512,58 @@ fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
 /// the module swaps whole. The required symbols come from the compiled objects (`--obj`, default
 /// `target/slean/obj`, from `cargo xtask slean`) and Lean's build (`--lean-build`, the directory
 /// with `lib/temp/libleanshell.a`).
+/// spec 016 FR44: the registry kind of a hygienic `declare_N` registration, by the function its
+/// init entry calls: a simproc's declaration with its keys (`registerBuiltinSimproc`,
+/// `registerBuiltinDSimproc`) or the attribute adding it to the `simp` or `seval` set; a cbv
+/// simproc's (`registerBuiltinCbvSimproc`, `addCbvSimprocBuiltinAttr`); a grind propagator's, per
+/// direction.
+fn declared_registration_kind(callee: &str) -> Option<&'static str> {
+    Some(match callee {
+        "Lean.Meta.Simp.registerBuiltinSimproc" | "Lean.Meta.Simp.registerBuiltinDSimproc" => {
+            "SimprocDecl"
+        }
+        "Lean.Meta.Simp.addSimprocBuiltinAttr" => "SimprocAttr",
+        "Lean.Meta.Simp.addSEvalprocBuiltinAttr" => "SEvalprocAttr",
+        "Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc" => "CbvSimprocDecl",
+        "Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr" => "CbvSimprocAttr",
+        "Lean.Meta.Grind.registerBuiltinUpwardPropagator" => "GrindUpPropagator",
+        "Lean.Meta.Grind.registerBuiltinDownwardPropagator" => "GrindDownPropagator",
+        _ => return None,
+    })
+}
+
+/// The registration function an init entry's body calls among those of
+/// [`declared_registration_kind`], if any.
+fn declared_registration_callee(d: &slean_ir::types::Decl) -> Option<String> {
+    let slean_ir::types::Decl::Fdecl { body, .. } = d else {
+        return None;
+    };
+    let mut callees = Vec::new();
+    body.callees(&mut callees);
+    callees
+        .iter()
+        .map(|c| c.to_string())
+        .find(|c| declared_registration_kind(c).is_some())
+}
+
 /// spec 002 FR19: the builtin registration an init entry `<…>._regBuiltin.<decl><suffix>` performs:
-/// the attribute's own (`<decl>_N`), its doc string (`<decl>.docString_N`) or its declaration
-/// ranges (`<decl>.declRange_N`), as the declaration's name and the registry kind; `None` for any
-/// other entry (formatters, parenthesizers, hygienic `declare` entries).
-fn builtin_registration(init: &str) -> Option<(String, &'static str)> {
+/// the attribute's own (`<decl>_N`; a parser's `X.formatter_N`/`X.parenthesizer_N` included), its
+/// doc string (`<decl>.docString_N`) or its declaration ranges (`<decl>.declRange_N`), as the
+/// declaration's name and the registry kind; `None` for any other entry (a bare `declare`). A
+/// hygienic `<decl>.declare_N._@…` entry is a registration of spec 016 FR44 when `callee`, the
+/// registration function its body calls, is one ([`declared_registration_kind`]); other hygienic
+/// entries are not registry entries.
+fn builtin_registration(init: &str, callee: Option<&str>) -> Option<(String, &'static str)> {
     let (_, rest) = init.split_once("._regBuiltin.")?;
-    if rest.contains("._@.") || rest.contains('«') {
+    if rest.contains("._@.") {
+        let (decl, after) = rest.split_once(".declare_")?;
+        let (n, _) = after.split_once("._@.")?;
+        if decl.is_empty() || decl.contains("._@.") || !n.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        return Some((decl.to_string(), declared_registration_kind(callee?)?));
+    }
+    if rest.contains('«') {
         return None;
     }
     let numbered = |s: &str| {
@@ -537,7 +582,7 @@ fn builtin_registration(init: &str) -> Option<(String, &'static str)> {
     }
     let decl = numbered(rest)?;
     let last = decl.rsplit('.').next().unwrap_or_default();
-    if last.ends_with("formatter") || last.ends_with("parenthesizer") || last == "declare" {
+    if last == "declare" {
         return None;
     }
     Some((decl, "Declare"))
@@ -1108,7 +1153,14 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                                                 None => format!("init {} -> {g}", c(f)),
                                             }
                                         }
-                                        None => match builtin_registration(&e.decl.to_string()) {
+                                        None => match builtin_registration(
+                                            &e.decl.to_string(),
+                                            ir.decls
+                                                .iter()
+                                                .find(|d| d.name() == &e.decl)
+                                                .and_then(declared_registration_callee)
+                                                .as_deref(),
+                                        ) {
                                             // spec 002 FR19: a builtin attribute's registration, run
                                             // from the registry when a port carries its attribute.
                                             Some((decl, kind)) => {
@@ -2804,36 +2856,102 @@ mod tests {
     }
 
     /// spec 002 FR19: the builtin registrations init entries perform, by their names: the
-    /// attribute's own, the doc string and the declaration ranges; formatters, parenthesizers and
-    /// hygienic `declare` entries are not registry entries.
+    /// attribute's own (a parser's formatter and parenthesizer included), the doc string and the
+    /// declaration ranges; hygienic `declare` entries other than spec 016 FR44's are not registry
+    /// entries.
     #[test]
     fn builtin_registrations_are_read_from_init_entry_names() {
         use super::builtin_registration;
         let p =
             "_private.Lean.Elab.Tactic.AsAuxLemma.0.Lean.Elab.Tactic.elabAsAuxLemma._regBuiltin.";
+        let reg = |s: &str| builtin_registration(&format!("{p}{s}"), None);
         assert_eq!(
-            builtin_registration(&format!("{p}Lean.Elab.Tactic.elabAsAuxLemma_1")),
+            reg("Lean.Elab.Tactic.elabAsAuxLemma_1"),
             Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "Declare"))
         );
         assert_eq!(
-            builtin_registration(&format!("{p}Lean.Elab.Tactic.elabAsAuxLemma.docString_2")),
+            reg("Lean.Elab.Tactic.elabAsAuxLemma.docString_2"),
             Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "DocString"))
         );
         assert_eq!(
-            builtin_registration(&format!("{p}Lean.Elab.Tactic.elabAsAuxLemma.declRange_3")),
+            reg("Lean.Elab.Tactic.elabAsAuxLemma.declRange_3"),
             Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "DeclRange"))
         );
         assert_eq!(
-            builtin_registration(&format!("{p}Lean.Parser.Term.app.formatter_9")),
-            None
+            reg("Lean.Parser.Term.app.formatter_9"),
+            Some(("Lean.Parser.Term.app.formatter".to_string(), "Declare"))
         );
-        assert_eq!(
-            builtin_registration(&format!("{p}X.declare_1._@.M._hyg.354")),
-            None
-        );
-        assert_eq!(builtin_registration("Lean.initFn._@.M._hyg.2"), None);
+        assert_eq!(reg("X.declare_1._@.M._hyg.354"), None);
+        assert_eq!(builtin_registration("Lean.initFn._@.M._hyg.2", None), None);
     }
 
+    /// spec 016 FR44: the hygienic `<decl>.declare_N._@…` init entries of simprocs, cbv simprocs
+    /// and grind propagators are registry entries of the kind their registration function names;
+    /// a hygienic entry calling anything else, or with no known callee, is still not one.
+    #[test]
+    fn simproc_registrations_are_read_from_hygienic_declare_entries() {
+        use super::builtin_registration;
+        let m = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat";
+        let decl_entry = format!(
+            "_private.{m}.0._regBuiltin.Nat.reduceAdd.declare_34._@.{m}.2577847471._hygCtx._hyg.26"
+        );
+        let attr_entry = format!(
+            "_private.{m}.0.Nat.reduceAdd._regBuiltin.Nat.reduceAdd.declare_1._@.{m}.2577847471._hygCtx._hyg.28"
+        );
+        let kind =
+            |e: &str, c: &str| builtin_registration(e, Some(c)).map(|(d, k)| (d, k.to_string()));
+        let reduce_add = |k: &str| Some(("Nat.reduceAdd".to_string(), k.to_string()));
+        assert_eq!(
+            kind(&decl_entry, "Lean.Meta.Simp.registerBuiltinDSimproc"),
+            reduce_add("SimprocDecl")
+        );
+        assert_eq!(
+            kind(&decl_entry, "Lean.Meta.Simp.registerBuiltinSimproc"),
+            reduce_add("SimprocDecl")
+        );
+        assert_eq!(
+            kind(&attr_entry, "Lean.Meta.Simp.addSimprocBuiltinAttr"),
+            reduce_add("SimprocAttr")
+        );
+        assert_eq!(
+            kind(&attr_entry, "Lean.Meta.Simp.addSEvalprocBuiltinAttr"),
+            reduce_add("SEvalprocAttr")
+        );
+        assert_eq!(
+            kind(
+                &decl_entry,
+                "Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc"
+            ),
+            reduce_add("CbvSimprocDecl")
+        );
+        assert_eq!(
+            kind(&attr_entry, "Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr"),
+            reduce_add("CbvSimprocAttr")
+        );
+        assert_eq!(
+            kind(
+                &attr_entry,
+                "Lean.Meta.Grind.registerBuiltinUpwardPropagator"
+            ),
+            reduce_add("GrindUpPropagator")
+        );
+        assert_eq!(
+            kind(
+                &attr_entry,
+                "Lean.Meta.Grind.registerBuiltinDownwardPropagator"
+            ),
+            reduce_add("GrindDownPropagator")
+        );
+        assert_eq!(kind(&decl_entry, "Lean.Parser.addBuiltinParser"), None);
+        assert_eq!(builtin_registration(&decl_entry, None), None);
+        assert_eq!(
+            kind(
+                &format!("_private.{m}.0._regBuiltin.Nat.reduceAdd.formatter._@.{m}._hyg.3"),
+                "Lean.Meta.Simp.addSimprocBuiltinAttr"
+            ),
+            None
+        );
+    }
     /// spec 016 FR28: exports that record their `ports.txt`'s fingerprint are up to date; any edit
     /// of `ports.txt` (here, a pending line) makes them stale.
     #[test]
