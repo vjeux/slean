@@ -300,6 +300,8 @@ pub fn local_instances_erase(
 // ----- Level assignments, delayed assignments and level declarations -----
 
 const L_ASSIGNMENT: usize = 7;
+const INSTANCE_TYPED_MVARS: usize = 10;
+const D_ASSIGNMENT: usize = 9;
 type LAssignment = PersistentHashMap<LevelMVarId, lean_types::lean::level::Level>;
 
 /// `assignLevelMVarExp mctx mvarId val` (`lean_assign_lmvar`).
@@ -883,5 +885,543 @@ pub mod instantiate {
             }
         }
         lctx
+    }
+}
+
+/// The monad-generic accessors and updates of Lean/MetavarContext.lean, as the compiled code
+/// builds them: `getMCtx >>= fun mctx => pure …` and `modifyMCtx fun mctx => …` with the
+/// continuations closures of their own lambdas (exported from here) over the arguments and the
+/// key instances' closures.
+pub mod generic {
+    use super::*;
+    use lean_obj::LeanLazy;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn lmvar_beq_pap() -> Closure = "l_Lean_instBEqLevelMVarId_beq___boxed" / 2;
+        pap fn lmvar_hash_pap() -> Closure = "l_Lean_instHashableLevelMVarId_hash___boxed" / 1;
+        pap fn mvar_beq_pap() -> Closure = "l_Lean_instBEqMVarId_beq___boxed" / 2;
+        pap fn mvar_hash_pap() -> Closure = "l_Lean_instHashableMVarId_hash___boxed" / 1;
+        pap fn set_mctx_lam_0_pap(mctx: Obj) -> Closure = "l_Lean_setMCtx___redArg___lam__0___boxed" / 2;
+        pap fn get_lassign_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_getLevelMVarAssignment_x3f___redArg___lam__0___boxed" / 5;
+        pap fn is_lassigned_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_isLevelMVarAssigned___redArg___lam__0" / 5;
+        pap fn is_delayed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isDelayedAssigned___redArg___lam__0" / 5;
+        pap fn is_assigned_or_delayed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isAssignedOrDelayedAssigned___redArg___lam__0" / 5;
+        pap fn is_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isInstanceTyped___redArg___lam__0" / 5;
+        pap fn mark_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_MVarId_markInstanceTyped___redArg___lam__0" / 4;
+        pap fn assign_level_lam_0_pap(beq: Obj, hash: Obj, m: Obj, val: Obj) -> Closure = "l_Lean_assignLevelMVar___redArg___lam__0" / 5;
+        pap fn assign_lam_0_pap(beq: Obj, hash: Obj, m: Obj, val: Obj) -> Closure = "l_Lean_MVarId_assign___redArg___lam__0" / 5;
+    }
+
+    /// `getLevelMVarAssignment?._redArg._closed_0/_1`: `LMVarId`'s `BEq` and `Hashable` closures.
+    static LMVAR_BEQ: LeanLazy<Obj> = LeanLazy::new(|| lmvar_beq_pap().into_obj());
+    static LMVAR_HASH: LeanLazy<Obj> = LeanLazy::new(|| lmvar_hash_pap().into_obj());
+    /// `MVarId.isAssigned._redArg._closed_0/_1`: `MVarId`'s.
+    static MVAR_BEQ: LeanLazy<Obj> = LeanLazy::new(|| mvar_beq_pap().into_obj());
+    static MVAR_HASH: LeanLazy<Obj> = LeanLazy::new(|| mvar_hash_pap().into_obj());
+
+    fn bind_of(inst: &Monad<Obj>) -> &Closure {
+        Closure::cast_ref(inst.to_bind().bind())
+    }
+    fn pure_of(inst: &Monad<Obj>) -> Obj {
+        inst.to_applicative().to_pure().pure().clone()
+    }
+    /// `getMCtx >>= f`.
+    fn with_mctx(inst_monad: &Monad<Obj>, inst_mctx: &MonadMCtx<Obj>, f: Closure) -> Obj {
+        bind_of(inst_monad).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_mctx.get_m_ctx().clone(),
+            f.into_obj(),
+        )
+    }
+    /// `modifyMCtx f`.
+    fn modify_mctx(inst_mctx: &MonadMCtx<Obj>, f: Closure) -> Obj {
+        Closure::cast_ref(inst_mctx.modify_m_ctx()).apply1(f.into_obj())
+    }
+    fn l_keys() -> (Obj, Obj) {
+        (LMVAR_BEQ.get().clone(), LMVAR_HASH.get().clone())
+    }
+    fn e_keys() -> (Obj, Obj) {
+        (MVAR_BEQ.get().clone(), MVAR_HASH.get().clone())
+    }
+
+    /// `setMCtx mctx`: `modifyMCtx fun _ => mctx`.
+    pub fn set_mctx(inst_mctx: MonadMCtx<Obj>, mctx: MetavarContext) -> Obj {
+        modify_mctx(&inst_mctx, set_mctx_lam_0_pap(mctx.into_obj()))
+    }
+    /// `getLevelMVarAssignment? mvarId`.
+    pub fn get_level_mvar_assignment_q(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: LevelMVarId,
+    ) -> Obj {
+        let (b, h) = l_keys();
+        let f = get_lassign_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
+        with_mctx(&inst_monad, &inst_mctx, f)
+    }
+    /// `isLevelMVarAssigned mvarId`.
+    pub fn is_level_mvar_assigned(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: LevelMVarId,
+    ) -> Obj {
+        let (b, h) = l_keys();
+        let f = is_lassigned_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
+        with_mctx(&inst_monad, &inst_mctx, f)
+    }
+    /// `mvarId.isDelayedAssigned`.
+    pub fn mvar_id_is_delayed_assigned(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+    ) -> Obj {
+        let (b, h) = e_keys();
+        let f = is_delayed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
+        with_mctx(&inst_monad, &inst_mctx, f)
+    }
+    /// `mvarId.isAssignedOrDelayedAssigned`.
+    pub fn mvar_id_is_assigned_or_delayed_assigned(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+    ) -> Obj {
+        let (b, h) = e_keys();
+        let f = is_assigned_or_delayed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
+        with_mctx(&inst_monad, &inst_mctx, f)
+    }
+    /// `mvarId.isInstanceTyped`.
+    pub fn mvar_id_is_instance_typed(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+    ) -> Obj {
+        let (b, h) = e_keys();
+        let f = is_instance_typed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
+        with_mctx(&inst_monad, &inst_mctx, f)
+    }
+    /// `mvarId.markInstanceTyped`.
+    pub fn mvar_id_mark_instance_typed(inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
+        let (b, h) = e_keys();
+        modify_mctx(
+            &inst_mctx,
+            mark_instance_typed_lam_0_pap(b, h, m.into_obj()),
+        )
+    }
+    /// `assignLevelMVar mvarId val`.
+    pub fn assign_level_mvar(
+        inst_mctx: MonadMCtx<Obj>,
+        m: LevelMVarId,
+        val: lean_types::lean::level::Level,
+    ) -> Obj {
+        let (b, h) = l_keys();
+        modify_mctx(
+            &inst_mctx,
+            assign_level_lam_0_pap(b, h, m.into_obj(), val.into_obj()),
+        )
+    }
+    /// `mvarId.assign val`.
+    pub fn mvar_id_assign(inst_mctx: MonadMCtx<Obj>, m: MVarId, val: Expr) -> Obj {
+        let (b, h) = e_keys();
+        modify_mctx(
+            &inst_mctx,
+            assign_lam_0_pap(b, h, m.into_obj(), val.into_obj()),
+        )
+    }
+    /// `mctx.findLevelDecl? mvarId`.
+    pub fn find_level_decl_q(mctx: &MetavarContext, m: &LevelMVarId) -> LOption<LevelMetavarDecl> {
+        LOption::from_option(mctx.l_decls().find(m).cloned())
+    }
+
+    /// The exported lambdas (their key closures unused: the maps' own Rust operations agree
+    /// with them).
+    pub mod lambdas {
+        use super::*;
+
+        fn pure_box(pure: &Obj, b: bool) -> Obj {
+            Closure::cast_ref(pure).apply2(Obj::boxed(0), Obj::boxed(b as usize))
+        }
+
+        /// `setMCtx`'s `fun _ => mctx`.
+        pub fn set_mctx_lam_0(mctx: &Obj, _old: &Obj) -> Obj {
+            mctx.clone()
+        }
+        /// `pure (mctx.lAssignment.find? mvarId)`.
+        pub fn get_lassign_lam_0(_b: Obj, _h: Obj, m: Obj, pure: Obj, mctx: &Obj) -> Obj {
+            let mctx = MetavarContext::cast_ref(mctx);
+            let r =
+                LOption::from_option(mctx.l_assignment().find(LevelMVarId::cast_ref(&m)).cloned());
+            Closure::cast_ref(&pure).apply2(Obj::boxed(0), r.into_obj())
+        }
+        /// `pure (mctx.lAssignment.contains mvarId)`.
+        pub fn is_lassigned_lam_0(_b: Obj, _h: Obj, m: Obj, pure: Obj, mctx: Obj) -> Obj {
+            let mctx = MetavarContext::from_obj(mctx);
+            pure_box(
+                &pure,
+                mctx.l_assignment().contains(LevelMVarId::cast_ref(&m)),
+            )
+        }
+        /// `pure (mctx.dAssignment.contains mvarId)`.
+        pub fn is_delayed_lam_0(_b: Obj, _h: Obj, m: Obj, pure: Obj, mctx: Obj) -> Obj {
+            let mctx = MetavarContext::from_obj(mctx);
+            pure_box(&pure, mctx.d_assignment().contains(MVarId::cast_ref(&m)))
+        }
+        /// `pure (mctx.eAssignment.contains mvarId || mctx.dAssignment.contains mvarId)`.
+        pub fn is_assigned_or_delayed_lam_0(_b: Obj, _h: Obj, m: Obj, pure: Obj, mctx: Obj) -> Obj {
+            let mctx = MetavarContext::from_obj(mctx);
+            let m = MVarId::cast_ref(&m);
+            pure_box(
+                &pure,
+                mctx.e_assignment().contains(m) || mctx.d_assignment().contains(m),
+            )
+        }
+        /// `pure (mctx.instanceTypedMVars.contains mvarId)`.
+        pub fn is_instance_typed_lam_0(_b: Obj, _h: Obj, m: Obj, pure: Obj, mctx: Obj) -> Obj {
+            let mctx = MetavarContext::from_obj(mctx);
+            pure_box(
+                &pure,
+                mctx.instance_typed_m_vars().contains(MVarId::cast_ref(&m)),
+            )
+        }
+        /// `{ mctx with instanceTypedMVars := mctx.instanceTypedMVars.insert mvarId () }`.
+        pub fn mark_instance_typed_lam_0(_b: Obj, _h: Obj, m: Obj, mctx: Obj) -> Obj {
+            let (mctx, s): (_, PersistentHashMap<MVarId, Obj>) =
+                take_field(MetavarContext::from_obj(mctx), INSTANCE_TYPED_MVARS);
+            mctx.with_instance_typed_m_vars(Value::from_obj(
+                s.insert(MVarId::from_obj(m), Obj::boxed(0)).into_obj(),
+            ))
+            .into_obj()
+        }
+        /// `{ mctx with lAssignment := mctx.lAssignment.insert mvarId val }`.
+        pub fn assign_level_lam_0(_b: Obj, _h: Obj, m: Obj, val: Obj, mctx: Obj) -> Obj {
+            assign_level_mvar_exp(
+                MetavarContext::from_obj(mctx),
+                LevelMVarId::from_obj(m),
+                Value::from_obj(val),
+            )
+            .into_obj()
+        }
+        /// `{ mctx with eAssignment := mctx.eAssignment.insert mvarId val }`.
+        pub fn assign_lam_0(_b: Obj, _h: Obj, m: Obj, val: Obj, mctx: Obj) -> Obj {
+            assign_exp(
+                MetavarContext::from_obj(mctx),
+                MVarId::from_obj(m),
+                Expr::from_obj(val),
+            )
+            .into_obj()
+        }
+    }
+}
+
+/// More monad-generic definitions of Lean/MetavarContext.lean, as the compiled code builds them.
+pub mod generic2 {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn inst_lam_0_pap(mctx: Obj) -> Closure = "l_Lean_instantiateMVars___redArg___lam__0___boxed" / 2;
+        pap fn inst_lam_1_pap(pure: Obj, e: Obj) -> Closure = "l_Lean_instantiateMVars___redArg___lam__1" / 3;
+        pap fn inst_lam_2_pap(e: Obj, pure: Obj, modify: Obj, bind: Obj) -> Closure = "l_Lean_instantiateMVars___redArg___lam__2" / 5;
+        pap fn delayed_lam_0_pap(fvars: Obj, pending: Obj, beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_assignDelayedMVar___redArg___lam__0" / 6;
+        pap fn lassignable_lam_0_pap(m: Obj, pure: Obj) -> Closure = "l_Lean_isLevelMVarAssignable___redArg___lam__0___boxed" / 3;
+        pap fn assignable_lam_0_pap(m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isAssignable___redArg___lam__0___boxed" / 3;
+        pap fn modify_decl_lam_0_pap(m: Obj, f: Obj) -> Closure = "l_Lean_MVarId_modifyDecl___redArg___lam__0" / 3;
+        pap fn modify_lctx_lam_0_pap(m: Obj, f: Obj) -> Closure = "l_Lean_MVarId_modifyLCtx___redArg___lam__0" / 3;
+        pap fn set_kind_lam_0_pap(m: Obj, fvar_id: Obj, kind: Obj) -> Closure = "l_Lean_MVarId_setFVarKind___redArg___lam__0___boxed" / 4;
+        pap fn set_bi_lam_0_pap(m: Obj, fvar_id: Obj, bi: Obj) -> Closure = "l_Lean_MVarId_setFVarBinderInfo___redArg___lam__0___boxed" / 4;
+        pap fn set_type_lam_0_pap(m: Obj, fvar_id: Obj, ty: Obj) -> Closure = "l_Lean_MVarId_setFVarType___redArg___lam__0" / 4;
+        pap fn mvar_beq_pap() -> Closure = "l_Lean_instBEqMVarId_beq___boxed" / 2;
+        pap fn mvar_hash_pap() -> Closure = "l_Lean_instHashableMVarId_hash___boxed" / 1;
+    }
+
+    fn bind_of(inst: &Monad<Obj>) -> Obj {
+        inst.to_bind().bind().clone()
+    }
+    fn pure_of(inst: &Monad<Obj>) -> Obj {
+        inst.to_applicative().to_pure().pure().clone()
+    }
+    fn with_mctx(inst_monad: &Monad<Obj>, inst_mctx: &MonadMCtx<Obj>, f: Closure) -> Obj {
+        Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_mctx.get_m_ctx().clone(),
+            f.into_obj(),
+        )
+    }
+    fn modify_mctx(inst_mctx: &MonadMCtx<Obj>, f: Closure) -> Obj {
+        Closure::cast_ref(inst_mctx.modify_m_ctx()).apply1(f.into_obj())
+    }
+
+    /// `instantiateMVars e`: `e` itself without metavariables, else `instantiateMVarsCore` on the
+    /// current context, which it then sets.
+    pub fn instantiate_mvars(inst_monad: Monad<Obj>, inst_mctx: MonadMCtx<Obj>, e: Expr) -> Obj {
+        if !super::super::expr::has_mvar(&e) {
+            return Closure::cast_ref(&pure_of(&inst_monad)).apply2(Obj::boxed(0), e.into_obj());
+        }
+        let f = inst_lam_2_pap(
+            e.into_obj(),
+            pure_of(&inst_monad),
+            inst_mctx.modify_m_ctx().clone(),
+            bind_of(&inst_monad),
+        );
+        with_mctx(&inst_monad, &inst_mctx, f)
+    }
+    /// `assignDelayedMVar mvarId fvars mvarIdPending`.
+    pub fn assign_delayed_mvar(
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+        fvars: LArray<Expr>,
+        pending: MVarId,
+    ) -> Obj {
+        let f = delayed_lam_0_pap(
+            fvars.into_obj(),
+            pending.into_obj(),
+            mvar_beq_pap().into_obj(),
+            mvar_hash_pap().into_obj(),
+            m.into_obj(),
+        );
+        modify_mctx(&inst_mctx, f)
+    }
+    /// `isLevelMVarAssignable mvarId`.
+    pub fn is_level_mvar_assignable(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: LevelMVarId,
+    ) -> Obj {
+        let f = lassignable_lam_0_pap(m.into_obj(), pure_of(&inst_monad));
+        with_mctx(&inst_monad, &inst_mctx, f)
+    }
+    /// `mvarId.isAssignable`.
+    pub fn mvar_id_is_assignable(inst_monad: Monad<Obj>, inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
+        let f = assignable_lam_0_pap(m.into_obj(), pure_of(&inst_monad));
+        with_mctx(&inst_monad, &inst_mctx, f)
+    }
+    /// `mvarId.modifyDecl f`.
+    pub fn mvar_id_modify_decl(inst_mctx: MonadMCtx<Obj>, m: MVarId, f: Obj) -> Obj {
+        modify_mctx(&inst_mctx, modify_decl_lam_0_pap(m.into_obj(), f))
+    }
+    /// `mvarId.modifyLCtx f`.
+    pub fn mvar_id_modify_lctx(inst_mctx: MonadMCtx<Obj>, m: MVarId, f: Obj) -> Obj {
+        modify_mctx(&inst_mctx, modify_lctx_lam_0_pap(m.into_obj(), f))
+    }
+    /// `mvarId.setFVarKind fvarId kind`.
+    pub fn mvar_id_set_fvar_kind(
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+        fvar_id: FVarId,
+        kind: LocalDeclKind,
+    ) -> Obj {
+        let k = Obj::boxed(kind as usize);
+        modify_mctx(&inst_mctx, set_kind_lam_0_pap(m.into_obj(), fvar_id.into_obj(), k))
+    }
+    /// `mvarId.setFVarBinderInfo fvarId bi`.
+    pub fn mvar_id_set_fvar_binder_info(
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+        fvar_id: FVarId,
+        bi: BinderInfo,
+    ) -> Obj {
+        let b = Obj::boxed(bi as usize);
+        modify_mctx(&inst_mctx, set_bi_lam_0_pap(m.into_obj(), fvar_id.into_obj(), b))
+    }
+    /// `mvarId.setFVarType fvarId type`.
+    pub fn mvar_id_set_fvar_type(inst_mctx: MonadMCtx<Obj>, m: MVarId, fvar_id: FVarId, ty: Expr) -> Obj {
+        modify_mctx(
+            &inst_mctx,
+            set_type_lam_0_pap(m.into_obj(), fvar_id.into_obj(), ty.into_obj()),
+        )
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `instantiateMVars`' `fun _ => mctx'`.
+        pub fn inst_lam_0(mctx: &Obj, _old: &Obj) -> Obj {
+            mctx.clone()
+        }
+        /// `instantiateMVars`' `fun _ => pure e'`.
+        pub fn inst_lam_1(pure: Obj, e: Obj, _unit: Obj) -> Obj {
+            Closure::cast_ref(&pure).apply2(Obj::boxed(0), e)
+        }
+        /// `instantiateMVars`' body: `let (e', mctx') := instantiateMVarsCore mctx e;
+        /// modifyMCtx (fun _ => mctx') *> pure e'`.
+        pub fn inst_lam_2(e: Obj, pure: Obj, modify: Obj, bind: Obj, mctx: Obj) -> Obj {
+            use lean_types::ProdApi;
+            let r = super::super::instantiate::instantiate_mvars_core(
+                MetavarContext::from_obj(mctx),
+                Expr::from_obj(e),
+            );
+            let (e2, m2) = (r.fst().clone(), r.snd().clone());
+            let f = inst_lam_0_pap(m2.into_obj());
+            let k = inst_lam_1_pap(pure, e2.into_obj());
+            let set = Closure::cast_ref(&modify).apply1(f.into_obj());
+            Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), set, k.into_obj())
+        }
+        /// `{ mctx with dAssignment := mctx.dAssignment.insert mvarId { fvars, mvarIdPending } }`.
+        pub fn delayed_lam_0(fvars: Obj, pending: Obj, _b: Obj, _h: Obj, m: Obj, mctx: Obj) -> Obj {
+            use lean_types::lean::metavar_context::{DelayedMetavarAssignment, DelayedMetavarAssignmentApi};
+            let d = DelayedMetavarAssignment::mk(Value::from_obj(fvars), MVarId::from_obj(pending));
+            let (mctx, a): (_, PersistentHashMap<MVarId, DelayedMetavarAssignment>) =
+                take_field(MetavarContext::from_obj(mctx), D_ASSIGNMENT);
+            mctx.with_d_assignment(a.insert(MVarId::from_obj(m), d)).into_obj()
+        }
+        /// `pure (mctx.levelAssignDepth ≤ (mctx.getLevelDecl mvarId).depth)`.
+        pub fn lassignable_lam_0(m: Obj, pure: Obj, mctx: &Obj) -> Obj {
+            let mctx = MetavarContext::cast_ref(mctx);
+            let d = get_level_decl(mctx, LevelMVarId::from_obj(m));
+            let b = mctx.level_assign_depth() <= d.depth();
+            Closure::cast_ref(&pure).apply2(Obj::boxed(0), Obj::boxed(b as usize))
+        }
+        /// `pure ((mctx.getDecl mvarId).depth == mctx.depth)`.
+        pub fn assignable_lam_0(m: Obj, pure: Obj, mctx: &Obj) -> Obj {
+            let mctx = MetavarContext::cast_ref(mctx);
+            let d = mctx_get_decl(mctx, MVarId::from_obj(m));
+            let b = d.depth() == mctx.depth();
+            Closure::cast_ref(&pure).apply2(Obj::boxed(0), Obj::boxed(b as usize))
+        }
+        /// `mctx.modifyExprMVarDecl mvarId f`.
+        pub fn modify_decl_lam_0(m: Obj, f: Obj, mctx: Obj) -> Obj {
+            modify_expr_mvar_decl(MetavarContext::from_obj(mctx), MVarId::from_obj(m), f).into_obj()
+        }
+        /// `mctx.modifyExprMVarLCtx mvarId f`.
+        pub fn modify_lctx_lam_0(m: Obj, f: Obj, mctx: Obj) -> Obj {
+            modify_expr_mvar_lctx(MetavarContext::from_obj(mctx), MVarId::from_obj(m), f).into_obj()
+        }
+        /// `mctx.setFVarKind mvarId fvarId kind`.
+        pub fn set_kind_lam_0(m: Obj, fvar_id: Obj, kind: u8, mctx: Obj) -> Obj {
+            set_fvar_kind(
+                MetavarContext::from_obj(mctx),
+                MVarId::from_obj(m),
+                FVarId::from_obj(fvar_id),
+                LocalDeclKind::from_repr(kind),
+            )
+            .into_obj()
+        }
+        /// `mctx.setFVarBinderInfo mvarId fvarId bi`.
+        pub fn set_bi_lam_0(m: Obj, fvar_id: Obj, bi: u8, mctx: Obj) -> Obj {
+            set_fvar_binder_info(
+                MetavarContext::from_obj(mctx),
+                MVarId::from_obj(m),
+                FVarId::from_obj(fvar_id),
+                BinderInfo::from_repr(bi),
+            )
+            .into_obj()
+        }
+        /// `mctx.setFVarType mvarId fvarId type`.
+        pub fn set_type_lam_0(m: Obj, fvar_id: Obj, ty: Obj, mctx: Obj) -> Obj {
+            set_fvar_type(
+                MetavarContext::from_obj(mctx),
+                MVarId::from_obj(m),
+                FVarId::from_obj(fvar_id),
+                Expr::from_obj(ty),
+            )
+            .into_obj()
+        }
+    }
+}
+
+/// `getDelayedMVarRoot` and `instantiateLevelMVars`, as the compiled code builds them.
+pub mod generic3 {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn root_lam_0_pap(pure: Obj, m: Obj, inst_monad: Obj, inst_mctx: Obj) -> Closure = "l_Lean_getDelayedMVarRoot___redArg___lam__0" / 5;
+        pap fn level_lam_0_pap(pure: Obj, l: Obj) -> Closure = "l_Lean_instantiateLevelMVars___redArg___lam__0" / 3;
+        pap fn level_lam_1_pap(mctx: Obj) -> Closure = "l_Lean_instantiateLevelMVars___redArg___lam__1___boxed" / 2;
+        pap fn level_lam_2_pap(l: Obj, pure: Obj, modify: Obj, bind: Obj) -> Closure = "l_Lean_instantiateLevelMVars___redArg___lam__2" / 5;
+    }
+
+    fn pure_of(inst: &Monad<Obj>) -> Obj {
+        inst.to_applicative().to_pure().pure().clone()
+    }
+
+    /// `getDelayedMVarRoot mvarId`: follows the delayed assignments' pending metavariables.
+    pub fn get_delayed_mvar_root(inst_monad: Monad<Obj>, inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
+        let q = lean_calls::lean::metavar_context::get_delayed_m_var_assignment_q::<Obj>(
+            inst_monad.clone(),
+            inst_mctx.clone(),
+            m.clone(),
+        );
+        let k = root_lam_0_pap(
+            pure_of(&inst_monad),
+            m.into_obj(),
+            inst_monad.clone().into_obj(),
+            inst_mctx.into_obj(),
+        );
+        Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            q,
+            k.into_obj(),
+        )
+    }
+
+    /// `instantiateLevelMVars l`: `instantiateLevelMVarsImp` on the current context, which it
+    /// then sets.
+    pub fn instantiate_level_mvars(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        l: lean_types::lean::level::Level,
+    ) -> Obj {
+        let bind = inst_monad.to_bind().bind().clone();
+        let f = level_lam_2_pap(
+            l.into_obj(),
+            pure_of(&inst_monad),
+            inst_mctx.modify_m_ctx().clone(),
+            bind.clone(),
+        );
+        Closure::cast_ref(&bind).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_mctx.get_m_ctx().clone(),
+            f.into_obj(),
+        )
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `getDelayedMVarRoot`'s continuation: `mvarId` without a delayed assignment, else the
+        /// root of its pending metavariable.
+        pub fn root_lam_0(pure: Obj, m: Obj, inst_monad: Obj, inst_mctx: Obj, o: Obj) -> Obj {
+            use lean_types::lean::metavar_context::{
+                DelayedMetavarAssignment, DelayedMetavarAssignmentApi,
+            };
+            match LOption::<DelayedMetavarAssignment>::cast_ref(&o).get() {
+                None => Closure::cast_ref(&pure).apply2(Obj::boxed(0), m),
+                Some(d) => get_delayed_mvar_root(
+                    Value::from_obj(inst_monad),
+                    Value::from_obj(inst_mctx),
+                    d.mvar_id_pending().clone(),
+                ),
+            }
+        }
+        /// `instantiateLevelMVars`' `fun _ => pure l'`.
+        pub fn level_lam_0(pure: Obj, l: Obj, _unit: Obj) -> Obj {
+            Closure::cast_ref(&pure).apply2(Obj::boxed(0), l)
+        }
+        /// `instantiateLevelMVars`' `fun _ => mctx'`.
+        pub fn level_lam_1(mctx: &Obj, _old: &Obj) -> Obj {
+            mctx.clone()
+        }
+        /// `instantiateLevelMVars`' body.
+        pub fn level_lam_2(l: Obj, pure: Obj, modify: Obj, bind: Obj, mctx: Obj) -> Obj {
+            use lean_types::ProdApi;
+            let r = lean_calls::lean::metavar_context::instantiate_level_m_vars_imp(
+                MetavarContext::from_obj(mctx),
+                Value::from_obj(l),
+            );
+            let (m2, l2) = (r.fst().clone(), r.snd().clone());
+            let k = level_lam_0_pap(pure, l2.into_obj());
+            let f = level_lam_1_pap(m2.into_obj());
+            let set = Closure::cast_ref(&modify).apply1(f.into_obj());
+            Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), set, k.into_obj())
+        }
     }
 }
