@@ -59,6 +59,7 @@ pub mod get_unfoldable_const;
 pub mod has_assignable_mvar;
 pub mod have_telescope;
 pub mod hint;
+pub mod hint_widgets;
 pub mod imports;
 pub mod infer_type;
 pub mod injective;

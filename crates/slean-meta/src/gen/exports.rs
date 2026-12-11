@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6ad49b80a034bbdb
+//! ports.txt fingerprint: 87fb966fae69a299
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6716,6 +6716,12 @@ lean_obj::export! {
     port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2987699203._hygCtx._hyg.2" = crate::startup_options::init_fn_expr_def_eq_trace_classes {
         fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2987699203____hygCtx___hyg_2_(x0: void) -> eio ();
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_hint_pending;
+    global l_Lean_Meta_Hint_textInsertionWidget = crate::hint_widgets::text_insertion_widget;
+    global l_Lean_Meta_Hint_tryThisDiffWidget = crate::hint_widgets::try_this_diff_widget;
 }
 
 lean_obj::export! {

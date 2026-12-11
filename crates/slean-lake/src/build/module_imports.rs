@@ -2402,8 +2402,6 @@ pub fn module_compute_ir_artifacts(
 // ----- Module artifacts computed after a build, and the Lean build itself.
 
 lean_obj::import! {
-    /// `ModulePreSetup.postponeCompile self` (the `compiler.postponeCompile` option).
-    fn presetup_postpone_compile_m(p: Obj) -> u8 = "l___private_Lake_Build_Module_0__Lake_ModulePreSetup_postponeCompile";
     /// `ToJson ModuleOutputDescrs`.
     fn module_output_descrs_to_json_m(d: Obj) -> Obj = "l_Lake_ModuleOutputDescrs_toJson";
 }
@@ -2620,7 +2618,7 @@ fn build_lean_in(
                 ));
             }
             let is_module = setup.ctor().expect("a ModuleSetup").u8(0) != 0;
-            let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
+            let postpone = presetup_postpone_compile(presetup.clone());
             compute_artifacts_in(&mut jm, m, is_module, postpone)
         })();
         jm.finish(r)
@@ -2835,7 +2833,7 @@ fn fetch_from_cache(
     };
     let oc = outs.ctor().expect("a ModuleOutputs");
     let pc = presetup.ctor().expect("a ModulePreSetup");
-    let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
+    let postpone = presetup_postpone_compile(presetup.clone());
     if oc.tag() == 0 {
         let ltar = oc.field(0).clone();
         jm.update_action(3);
@@ -2989,7 +2987,7 @@ fn elab_fetch_core(
     let dep_trace = jm.trace().clone();
     let pc = presetup.ctor().expect("a ModulePreSetup");
     let is_module = pc.u8(0) != 0;
-    let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
+    let postpone = presetup_postpone_compile(presetup.clone());
     let (ce, gm) = module_instances(m, is_module, postpone);
     let old = lean_types::init::system::io::SystemTime::cast_ref(pc.field(2)).clone();
     let r = crate::build::common::read_trace_file(md::trace_file(m.clone()), jm.log.take());
@@ -4930,4 +4928,17 @@ pub fn prepare_lean_command(
         );
         eresult(0, j, log)
     })
+}
+
+/// `ModulePreSetup.postponeCompile self` (private): the `compiler.postponeCompile` option in the
+/// module's Lean options (`Option.get`: the option's Boolean value, else its default).
+pub fn presetup_postpone_compile(p: Obj) -> bool {
+    use lean_types::containers::BoxedApi as _;
+    use lean_types::lean::data::options::OptionApi as _;
+    let lean_opts = p.ctor().expect("a ModulePreSetup").field(8).clone();
+    let opts = lean_calls::lean::util::lean_options::lean_options_to_options(
+        lean_obj::Value::from_obj(lean_opts),
+    );
+    let decl = lean_calls::lean::compiler::options::POSTPONE_COMPILE.get();
+    lean_calls::lean::data::options::options_get_bool(&opts, decl.name(), decl.def_value().get())
 }

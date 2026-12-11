@@ -413,10 +413,6 @@ lean_obj::global! {
     /// `TypeName TryThisInfo`'s instance (`Lean.Meta.TryThis`), the type tag of the code action's
     /// `Dynamic`.
     pub static TRY_THIS_INFO_TYPE_NAME: Obj = "l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_";
-    /// `textInsertionWidget`.
-    pub static TEXT_INSERTION_WIDGET: Obj = "l_Lean_Meta_Hint_textInsertionWidget";
-    /// `tryThisDiffWidget`.
-    pub static TRY_THIS_DIFF_WIDGET: Obj = "l_Lean_Meta_Hint_tryThisDiffWidget";
 }
 
 lean_obj::import! {
@@ -631,7 +627,7 @@ pub fn mk_suggestions_message(
                 ]));
             let apply = widget_message(
                 mk_name(&["Lean", "Meta", "Hint", "textInsertionWidget"]),
-                TEXT_INSERTION_WIDGET.get(),
+                &crate::hint_widgets::text_insertion_widget(),
                 json,
                 of_text(LString::new("[apply]")),
             );
@@ -664,7 +660,7 @@ pub fn mk_suggestions_message(
             };
             let widget = widget_message(
                 mk_name(&["Lean", "Meta", "Hint", "tryThisDiffWidget"]),
-                TRY_THIS_DIFF_WIDGET.get(),
+                &crate::hint_widgets::try_this_diff_widget(),
                 json,
                 of_text(diff_string),
             );

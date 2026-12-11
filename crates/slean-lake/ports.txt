@@ -3771,3 +3771,6 @@ _private.Lake.CLI.Build.0.Lake.resolvePackageTarget = cli::build::resolve_packag
 
 # build track (session 4653518b): Lake.CLI.Translate's mkConfigString (Dec 11).
 Lake.Package.mkConfigString = cli::translate::package_mk_config_string
+
+# build track (session 4653518b): Lake.Build.Module's ModulePreSetup.postponeCompile (Dec 11).
+# pending (batch off until the landing gate): _private.Lake.Build.Module.0.Lake.ModulePreSetup.postponeCompile = build::module_imports::presetup_postpone_compile
