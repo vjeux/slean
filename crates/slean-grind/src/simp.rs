@@ -389,3 +389,24 @@ pub fn sym_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
         })
     })
 }
+
+/// `normSym e` (`NormSym.lean`): `e` through [`sym_norm`] with the normalizer's `Sym` theorem set
+/// (derived from the legacy one on demand) and methods, from empty simplifier states.
+pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
+    use lean_calls::lean::meta::tactic::grind::norm_sym::{
+        mk_norm_sym_d_simp_methods, mk_norm_sym_methods, mk_norm_sym_theorems,
+    };
+    let thms = mk_norm_sym_theorems(m.inner_mut().inner_mut().inner_mut())?;
+    let config = crate::grind_m::get_config(m)?;
+    let methods = mk_norm_sym_methods(&config, thms.clone());
+    let dmethods = mk_norm_sym_d_simp_methods(&config, thms);
+    let (r, _, _) = sym_norm(
+        m.inner_mut().inner_mut(),
+        e,
+        &methods,
+        &dmethods,
+        empty_sym_simp_state(),
+        empty_sym_d_simp_state(),
+    )?;
+    Ok(r)
+}

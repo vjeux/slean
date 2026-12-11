@@ -2043,3 +2043,4 @@ Lean.Meta.Grind.NormSym.simpForall = norm_sym_procs::simp_forall
 # pending: Lean.Meta.Grind.symNorm = simp::entry_sym_norm
 # pending: _private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symSimpCore = simp::sym_simp_core
 # pending: _private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symDSimpCore = simp::sym_d_simp_core
+# pending: Lean.Meta.Grind.normSym = simp::norm_sym
