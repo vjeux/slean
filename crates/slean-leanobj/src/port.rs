@@ -305,15 +305,10 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
 /// # Safety
 /// Only resolves a symbol; using the address is the caller's business.
 pub unsafe fn original_addr(symbol: &str) -> usize {
-    let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
-    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
-    log_original(&name);
-    let p = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
-    if p.is_null() {
+    original_addr_if_linked(symbol).unwrap_or_else(|| {
         eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
         std::process::abort();
-    }
-    p as usize
+    })
 }
 
 /// The value of an exported global of the original module (`slean_lean_<symbol>`), for ports
@@ -1143,13 +1138,8 @@ fn share_global_with(
 /// port's value (see [`share_global_with`]); a binary without the original (the all-Rust
 /// binary) skips it.
 pub fn set_original_global(symbol: &str, value: *mut lean_object) {
-    share_global_with(symbol, value, |name| {
-        // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; resolving
-        // only.
-        unsafe {
-            log_original(name);
-            dlsym(std::ptr::null_mut(), name.as_ptr())
-        }
+    share_global_with(symbol, value, |_| {
+        original_addr_if_linked(symbol).map_or(std::ptr::null_mut(), |p| p as *mut c_void)
     });
 }
 
