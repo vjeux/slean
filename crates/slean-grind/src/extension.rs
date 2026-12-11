@@ -153,16 +153,17 @@ pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
         EntryView::Cases { decl_name, .. } => decl_name.clone(),
         EntryView::_Phantom(..) => unreachable!(),
     };
-    let some_e = || lean_types::Option::<Obj>::some(e.clone());
+    // `.uniform (some e)`: one `some e` at every level, as Lean builds it.
+    let some_e = lean_types::Option::<Obj>::some(e);
     if lean_calls::lean::private_name::is_private_name(&decl_name) {
         OLeanEntries::mk(
             lean_types::Option::none(),
             lean_types::Option::none(),
-            some_e(),
+            some_e,
         )
         .into_obj()
     } else {
-        OLeanEntries::mk(some_e(), some_e(), some_e()).into_obj()
+        OLeanEntries::mk(some_e.clone(), some_e.clone(), some_e).into_obj()
     }
 }
 
