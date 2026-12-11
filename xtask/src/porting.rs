@@ -853,6 +853,11 @@ const OWNERS: &[(&str, &str)] = &[
         "tactic-meta",
     ),
     ("Lean.Parser.Tactic.Doc", "tactic-meta"),
+    // 20:08 (runtime): four modules to server.
+    ("Lean.Util.Trace", "server"),
+    ("Lean.Data.RBMap", "server"),
+    ("Lean.Data.Iterators.Producers.PersistentHashMap", "server"),
+    ("Lean.Util.ForEachExprWhere", "server"),
     ("Lean.Compiler.LCNF.FixedParams", "tactic-do"),
     ("Lean.Compiler.LCNF.Visibility", "runtime"),
     ("Lean.Compiler.LCNF.SimpleGroundExpr", "compiler-ir"),
