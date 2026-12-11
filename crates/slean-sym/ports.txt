@@ -1047,3 +1047,10 @@ _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cega
 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.configureSolver = bv_decide::prover::cegar::entry_configure_solver
 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.cegarLoop = bv_decide::prover::cegar::entry_cegar_loop
 Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps = bv_decide::prover::cegar::lemmas::entry_process_new_hyps
+# bv batch 7: Prover.Cegar.Function (the UF theory solver)
+# pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.new = bv_decide::prover::cegar::function::entry_entry_new
+# pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.insert = bv_decide::prover::cegar::function::entry_entry_insert
+# pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.findConflictWith? = bv_decide::prover::cegar::function::entry_find_conflict_with
+# pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.insert = bv_decide::prover::cegar::function::entry_fun_model_insert
+# pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma = bv_decide::prover::cegar::function::entry_add_function_congruence_lemma
+# pending (bv batch 7): Lean.Meta.Tactic.BVDecide.Cegar.checkUf = bv_decide::prover::cegar::function::entry_check_uf

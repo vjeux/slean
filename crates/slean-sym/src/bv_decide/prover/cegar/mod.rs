@@ -2,6 +2,7 @@
 //! `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/`.
 
 pub mod basic;
+pub mod function;
 pub mod lemmas;
 pub mod red_args;
 
