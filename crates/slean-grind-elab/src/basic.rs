@@ -882,6 +882,72 @@ pub mod exports {
         x.call(t, vec![]).map_err(Exception::from_obj)
     }
 
+    /// `withTacticInfoContext stx x`.
+    pub fn with_tactic_info_context(t: &mut GrindTacticM<'_>, stx: Syntax, x: Obj) -> Res<Obj> {
+        let x = Closure::from_obj(x);
+        super::with_tactic_info_context(t, &stx, |t| run(t, &x))
+    }
+
+    /// `throwNoGoalsToBeSolved`.
+    pub fn throw_no_goals_to_be_solved(t: &mut GrindTacticM<'_>) -> Res<Obj> {
+        super::throw_no_goals_to_be_solved(t)
+    }
+
+    /// `Grind.tryCatch x h`.
+    pub fn try_catch(t: &mut GrindTacticM<'_>, x: Obj, h: Obj) -> Res<Obj> {
+        let (x, h) = (Closure::from_obj(x), Closure::from_obj(h));
+        super::try_catch_grind(
+            t,
+            |t| run(t, &x),
+            |t, e| h.call(t, vec![e.into_obj()]).map_err(Exception::from_obj),
+        )
+    }
+
+    /// `Grind.orElse x y` (`y` takes `()`).
+    pub fn or_else(t: &mut GrindTacticM<'_>, x: Obj, y: Obj) -> Res<Obj> {
+        let (x, y) = (Closure::from_obj(x), Closure::from_obj(y));
+        super::or_else(
+            t,
+            |t| run(t, &x),
+            |t| y.call(t, vec![Obj::boxed(0)]).map_err(Exception::from_obj),
+        )
+    }
+
+    /// `withMacroExpansion beforeStx afterStx x`.
+    pub fn with_macro_expansion(
+        t: &mut GrindTacticM<'_>,
+        before: Syntax,
+        after: Syntax,
+        x: Obj,
+    ) -> Res<Obj> {
+        let x = Closure::from_obj(x);
+        super::with_macro_expansion(t, &before, &after, |t| run(t, &x))
+    }
+
+    /// `adaptExpander exp stx`: `stx` expanded by `exp`, the expansion evaluated on the macro
+    /// stack.
+    pub fn adapt_expander(t: &mut GrindTacticM<'_>, exp: Obj, stx: Syntax) -> Res<()> {
+        let exp = Closure::from_obj(exp);
+        let stx2 = Syntax::from_obj(
+            exp.call(t, vec![stx.clone().into_obj()])
+                .map_err(Exception::from_obj)?,
+        );
+        let s2 = stx2.clone();
+        super::with_macro_expansion(t, &stx, &stx2, move |t| super::eval_grind_tactic(t, s2))
+    }
+
+    /// `GrindTacticM.run x ctx s` from `TermElabM`.
+    pub fn grind_tactic_m_run(
+        m: &mut lean_types::monad::TermM<'_>,
+        x: Obj,
+        ctx: lean_types::lean::elab::tactic::grind::basic::Context,
+        s: State,
+    ) -> Res<lean_types::Prod<Obj, State>> {
+        let x = Closure::from_obj(x);
+        let (r, s) = super::grind_tactic_m_run(m, &ctx, s, |t| run(t, &x))?;
+        Ok(lean_types::Prod::new(r, s))
+    }
+
     /// `focus k`.
     pub fn focus(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
         let k = Closure::from_obj(k);
